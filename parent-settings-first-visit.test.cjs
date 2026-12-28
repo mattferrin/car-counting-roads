@@ -69,7 +69,7 @@ const installHtml = read('install.html');
   }
   ok(!/less important/i.test(indexHtml) && !/fine as they are/i.test(indexHtml),
     'panel: no less-important / fine-as-they-are section language');
-  ok(indexHtml.includes('<strong>Solve</strong><small>Every move helps solve the problem.</small>'),
+  ok(indexHtml.includes('<strong>Solve</strong><small>Numbers and Words, mixed in one game. Every tap helps reach the answer.</small>'),
     'games: Solve leads with its game name and approved description');
   ok(indexHtml.includes('<strong>Explore</strong><small>Move, transfer, and cancel numbers freely.</small>'),
     'games: Explore leads with its game name and approved description');
@@ -81,13 +81,14 @@ const installHtml = read('install.html');
     'games: independent answers stay nested between Solve and Explore');
 
   /* The copy fix: no extra-rewards claim for independent answers
-   * anywhere user-facing, and the replacement keeps its three
-   * facts (keypad, three tries, back to moving and counting). */
+   * anywhere user-facing. The description itself was generalised
+   * (Matt, 2026-12-28) to one subject-neutral sentence — Solve is
+   * now Numbers and Words, so the keypad/three-tries specifics of
+   * the old maths-only wording no longer appear in it. */
   ok(!indexHtml.includes('extra rewards'),
     'copy fix: index.html has no extra-rewards claim');
-  ok(indexHtml.includes('Children may enter an answer on a keypad. ' +
-    'Three tries, then they go back to moving and counting, and can try again.'),
-    'copy fix: replacement description present verbatim');
+  ok(indexHtml.includes('Children may enter an answer with or without looking first.'),
+    'copy fix: generalised description present verbatim');
   for (const f of ['games.html', 'games.js', 'parent-settings.js', 'profiles.js']) {
     ok(!read(f).includes('extra rewards'), `copy fix: ${f} has no extra-rewards claim`);
   }

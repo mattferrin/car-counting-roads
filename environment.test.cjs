@@ -451,7 +451,7 @@ function mermaidRefs(d) {
         'games: defaults show one mixed Quest card and the Explore card');
       const questCard = d.querySelector('[data-card="addition-quest"]');
       assert.equal(questCard.querySelector('p').textContent,
-        'Every move helps solve the problem. Or enter your own answer.',
+        'Numbers and Words, mixed in one game. Every tap helps reach the answer. Or enter your own answer.',
         'games: Solve copy includes the independent-answer sentence by default');
       assert([...questCard.querySelectorAll('.choose-world')]
         .every((a) => a.textContent.trim() === 'Play' && a.querySelector('.choose-play')),
@@ -545,7 +545,7 @@ function mermaidRefs(d) {
         [['cancellation-quest', 'Solve'], ['free-play', 'Explore']],
         'games /: stored subtraction-only config shows its Solve and Explore');
       assert.equal(dom.window.document.querySelector('[data-card="cancellation-quest"] p').textContent,
-        'Every move helps solve the problem. Or enter your own answer.',
+        'Numbers and Words, mixed in one game. Every tap helps reach the answer. Or enter your own answer.',
         'games /: independent answers append the enter-your-own sentence');
       dom.window.close();
     }

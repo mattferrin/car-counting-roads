@@ -24,7 +24,7 @@
   /* Solve (formerly Quest): one name and description for every
    * operation mix; the independent-answer sentence appears only
    * when independent answering is enabled. */
-  var SOLVE_COPY = 'Every move helps solve the problem.' +
+  var SOLVE_COPY = 'Numbers and Words, mixed in one game. Every tap helps reach the answer.' +
     (config.independentAnswers ? ' Or enter your own answer.' : '');
   function card(name) { return doc.querySelector('[data-card="' + name + '"]'); }
   function renderCards() {

@@ -1,41 +1,33 @@
 /* Word Quest session settings — and its Parental Settings categories.
  * Two halves, one file:
  *
- * 1. The session settings store (window.WordQuestSettings). The record
- *    holds the Words operation ranges — how many SOUNDS (phonemes) a
- *    word has, for Sounds → Letters (encoding) and Letters → Sounds
- *    (decoding) alike: sound count is the honest measure of the game's
- *    load (letters lie: CAKE and SHIP are 4 letters but 3 sounds;
- *    syllables are too coarse); the app counts, parents never do. Every
- *    range runs on the shared two-ended slider (dual-range.js): 3 to 5
- *    sounds, integer steps. It also carries the part-2 category
- *    state: masters, Words switches, sync preferences, and the
- *    Numbers per-operation ranges (Subtraction's span; Addition's
- *    is the config's own).
- *    Defaults carry the developmental lag: decoding 3–4, encoding 3–3.
- *    Everything else is automatic (the chant always plays; new words
- *    start at their first sound). The record lives in session
- *    storage under the registered `word-quest:settings` key — session
- *    only, never persisted; read() validates with validSettings and
- *    falls back to the defaults on any defect (a span-only record
- *    validates, the rest defaulted).
+ * 1. The session settings store (window.WordQuestSettings): the Words
+ *    ranges — how many SOUNDS (phonemes) a word has, for Sounds →
+ *    Letters (encoding) and Letters → Sounds (decoding) alike (sound
+ *    count, not letters or syllables, is the load measure) — plus the
+ *    category state (masters, Words switches, sync preferences) and
+ *    the Numbers per-operation ranges (Subtraction's span; Addition's
+ *    is the config's own). Every range runs on the shared two-ended
+ *    slider (dual-range.js). Defaults carry the developmental lag
+ *    (decoding 3–4, encoding 3–3); everything else is automatic. The
+ *    record lives in session storage under the registered
+ *    `word-quest:settings` key — session only, never persisted;
+ *    read() validates with validSettings and falls back to the
+ *    defaults on any defect.
  *
  * 2. The Parental Settings categories (gate only). While the
- *    `wordQuest` flag (product-flags.js) is on, Operations ("What
- *    they'll practise") groups into two sibling CARDS of identical
- *    grammar — Numbers and Words — each crowned by a header band with
- *    a master switch (off collapses the card to its header plus one
- *    line: hidden in play, progress kept) and holding one boxed
- *    section per operation: name, own switch, own slider, own examples
- *    (its own operation, its own range). Numbers' switches are the
- *    existing operation selections re-presented; its Addition slider
- *    is the existing numbers range. Words holds decoding first, then
- *    encoding — settings only, real preferences for a game not yet
- *    built. Each category gets "Use the same range for both". Off
- *    categories are absent from the game list, never greyed
- *    (word-quest-card.js). Flag off, this script changes nothing.
- *    On /test/, #wordQuest=session is the session override — the
- *    flag's initializer — and opens the panel; ignored elsewhere.
+ *    `wordQuest` flag is on, Operations ("What they'll practise")
+ *    groups into two sibling CARDS of identical grammar — Numbers and
+ *    Words — each crowned by a header band with a master switch (off
+ *    collapses it to its header plus one line: hidden in play,
+ *    progress kept), one boxed section per operation (name, own
+ *    switch, own slider, own examples) and a sync row. Numbers
+ *    re-presents the existing operation selections and numbers range;
+ *    Words holds decoding first, then encoding — settings only, real
+ *    preferences for a game not yet built. Off categories are absent
+ *    from the game list, never greyed (word-quest-card.js). Flag off,
+ *    this script changes nothing. On /test/, #wordQuest=session is
+ *    the session override and opens the panel.
  */
 (function (root) {
   'use strict';
@@ -175,9 +167,8 @@
   /* ----- shared pieces: one switch, one slider grammar ----- */
 
   /* Every switch is the same control (.parent-switch-input) at
-   * three sizes: the header-band master is enlarged by context,
-   * the sync switch carries .parent-switch-sm, operations use
-   * the base size. Numbers' are the existing inputs reclassed. */
+   * three sizes: master enlarged by context, sync .parent-switch-sm,
+   * operations the base size; Numbers' are existing inputs reclassed. */
   function switchInput(attr, name, checked) {
     var input = el('input', 'parent-switch-input');
     input.type = 'checkbox';
@@ -187,8 +178,7 @@
     return input;
   }
 
-  /* A sounds range in the numbers range's own grammar (caption,
-   * From/To values row, two-ended DualRange line with ticks). */
+  /* A sounds range in the numbers range's own grammar (caption, From/To row, DualRange line, ticks). */
   function buildSoundsRange(prefix, span) {
     var wrap = el('div');
     wrap.appendChild(el('p', 'parent-wq-label', 'Sounds in a word'));
@@ -290,7 +280,6 @@
     return row;
   }
 
-  /* One operation's boxed section: its row and its range. */
   function opSection(row, rangeEl) {
     var s = el('section', 'parent-op-section');
     s.appendChild(row);
@@ -331,9 +320,8 @@
     return label;
   }
 
-  /* The Subtraction slider is a clone of the Addition range
-   * fieldset, re-keyed to its own data attributes; its examples
-   * line is re-keyed too (renderExamples fills it). */
+  /* The Subtraction slider is a clone of the Addition range fieldset,
+   * re-keyed to its own data attributes, examples line included. */
   function buildSubtractionRange() {
     if (!rangeFieldset) return el('div');
     var clone = rangeFieldset.cloneNode(true);
@@ -410,9 +398,8 @@
     if (subRange) subRange.sync(subtractionSpan());
   }
 
-  /* Addition outputs observer: parent-settings.js re-renders
-   * them (and its mixed examples line) on every change; this
-   * syncs Subtraction's span, then re-scopes the examples. */
+  /* Addition outputs observer: parent-settings.js re-renders them on
+   * every change; this syncs Subtraction's span, then re-scopes examples. */
   function watchAddition() {
     if (!root.MutationObserver) return;
     var observer = new root.MutationObserver(function () {
@@ -504,6 +491,18 @@
   }
 
   /* ----- assembly ----- */
+
+  /* Framing for the modes fieldset ("Games that are on"): the shared
+   * Solve flow's on/off layer, named as such only while this script
+   * runs (flag on); the flag-off panel stays exactly as it ships. */
+  var modes = panel.querySelector('.parent-modes');
+  if (modes && !modes.querySelector('.parent-modes-framing')) {
+    var modesLegend = modes.querySelector('legend');
+    modes.insertBefore(el('p', 'parent-modes-framing',
+      'Solve is one game. Numbers and Words are the subjects in it. ' +
+      'Set them under What they\'ll practise.'),
+      modesLegend ? modesLegend.nextSibling : modes.firstChild);
+  }
 
   fieldset.classList.add('wq-on');
   var cards = el('div', 'parent-cat-cards');
