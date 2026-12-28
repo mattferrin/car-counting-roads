@@ -194,6 +194,35 @@ function wiring() {
     css.indexOf('@keyframes qc-accent-beat') + 160);
   ok(accentBeat.includes('scale: .94') && accentBeat.includes('scale: 1.1'),
     'the chorus bob moves in and out (smaller/farther to larger/nearer) on the beat');
+  /* App-wide depth rollout (Matt approved the prototype
+   * 2026-12-28): the same in/out treatment reaches every
+   * music-synced dance, each through its own mechanism so no
+   * choreography, timing or unison rule changes. */
+  ok(css.includes('@keyframes qc-depth-weave') &&
+     css.includes('.qc-stage.qc-playing:not(.qc-look-again) .qc-actor,') &&
+     css.includes('animation: qc-depth-weave var(--qc-dur, 1600ms) ease-in-out 1 both;'),
+    'every one-shot celebration dance rides one shared depth weave on its wrapper for the performance duration');
+  const weave = css.slice(css.indexOf('@keyframes qc-depth-weave'),
+    css.indexOf('@keyframes qc-depth-weave') + 200);
+  ok(weave.includes('scale: .93') && weave.includes('rotate: y -13deg') &&
+     weave.includes('scale: 1.07') && weave.includes('rotate: y 11deg'),
+    'the depth weave arcs in and out: smaller/turned away, then nearer/angled toward the viewer, settling true');
+  ok(css.includes('.qc-stage.qc-playing:not(.qc-look-again) { perspective: 520px; }'),
+    'the stage lends its perspective only during the dance phase; the song phase keeps the beat sway exactly as approved');
+  ok(css.includes('qc-pattern-unit-dance 1.35s ease-in-out 2,\n      qc-depth-weave 2.7s ease-in-out 1 both;') &&
+     css.includes('qc-pattern-token-pulse 1.35s ease-in-out 2,\n      qc-depth-weave 2.7s ease-in-out 1 both;'),
+    'the pattern motif dances ride the same weave across their two pulses, timings unchanged');
+  const base = read('counting-base.css');
+  ok(base.includes('rotateY(-15deg)') && base.includes('rotateY(13deg)'),
+    'the equation song dance angles its featured element in depth, alternating turn per element');
+  const iqCss = read('inverse-quest.css');
+  ok(iqCss.includes('scale:.97; rotate:y -7deg') && iqCss.includes('scale:1.05; rotate:y 7deg'),
+    'the inverse completion dance bobs in and out in depth on its own beat period, board itself unmoved');
+  const power = read('power-of-ten.css');
+  ok((power.match(/rotateY\(-12deg\)/g) || []).length >= 2 &&
+     (power.match(/rotateY\(12deg\)/g) || []).length >= 2 &&
+     power.includes('power-ten-result-bounce') && power.includes('rotateY(-9deg)'),
+    'the Power of Ten dip/rise pair and result bounce turn in depth in every duration context');
   const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
   ok(!!patternBeatRule,
     'one CSS rule gives the pattern units the same 1170ms beat cycle with the stagger delays overridden — unison flips on the beat');

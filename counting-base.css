@@ -126,8 +126,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
  * beat. Reduced motion never dances (the controllers also
  * refuse to start it). */
 .equation.eq-dancing > span { transition: transform .287s ease-in-out; }
-.equation.eq-dancing > span.eq-featured { transform: translateY(-.09em) rotate(-2deg) scale(1.07); }
-.equation.eq-dancing > span:nth-child(even).eq-featured { transform: translateY(-.09em) rotate(2deg) scale(1.07); }
+.equation.eq-dancing > span.eq-featured { transform: perspective(300px) translateY(-.09em) rotateY(-15deg) rotate(-2deg) scale(1.07); }
+.equation.eq-dancing > span:nth-child(even).eq-featured { transform: perspective(300px) translateY(-.09em) rotateY(13deg) rotate(2deg) scale(1.07); }
 .equation.eq-dancing.eq-accent > span { transform: translateY(-.045em) scale(1.03); }
 @media (prefers-reduced-motion: reduce) {
   .equation.eq-dancing > span { transition: none; }
