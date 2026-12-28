@@ -92,7 +92,7 @@ ok(porcelain.includes('.choice-btn {border:3px solid #f2b705'),
    'yellow Solve choices keep yellow rim on white with the gray ledge');
 ok(porcelain.includes('.choice-btn.need-choice') && porcelain.includes('border-style:dashed'),
    'need-choice dashed gold teaching cue survives porcelain');
-ok(porcelain.includes('.equation .i-know {border:2px solid var(--mh-action);color:var(--mh-action);}'), 'I know! is white porcelain');
+ok(porcelain.includes('.route-step .i-know {border:2px solid var(--mh-action);color:var(--mh-action);}'), 'I know! is white porcelain');
 ok(porcelain.includes('.super-peek-btn {border:2px solid var(--mh-power-edge);color:var(--mh-power-ink);}'), 'Peek loses its gradient');
 ok(porcelain.includes('#celebrate-banner .super-mystery {border:2px solid var(--mh-power-ink);color:var(--mh-power-ink);}'),
    'Super Mystery loses its purple/gold gradient');

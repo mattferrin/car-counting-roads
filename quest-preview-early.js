@@ -42,7 +42,7 @@
   function applyParam(spec, key, value) {
     if (key === 'v') return value === String(VERSION);
     if (key === 'kind') {
-      if (value !== 'power' && value !== 'reset') return false;
+      if (value !== 'power' && value !== 'reset' && value !== 'solve') return false;
       spec.kind = value; return true;
     }
     if (key === 'op') {
@@ -78,7 +78,7 @@
       if (!applyParam(spec, entry[0], entry[1])) return null;
     }
     if (!seen.v || !spec.kind) return null;
-    if (spec.kind === 'power' && !spec.operation) return null;
+    if ((spec.kind === 'power' || spec.kind === 'solve') && !spec.operation) return null;
     if (spec.kind === 'reset' && spec.operation) return null;
     return spec;
   }

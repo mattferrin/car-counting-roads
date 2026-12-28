@@ -501,7 +501,7 @@ const ENTRIES = [
   {
     id: 'i-know', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', id: 'i-know', classes: ['i-know'] },
-    ancestors: [{ classes: ['equation'] }],
+    ancestors: [{ classes: ['route-step'] }],
     exception: null,
     expect: {
       rest: { background: '#ffffff', color: 'var(--mh-action)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mh-action)', shadow: RAISED },
@@ -509,8 +509,8 @@ const ENTRIES = [
       active: { shadow: PRESSED },
     },
     claims: [
-      '.equation .i-know', '.equation .i-know:active', '.equation .i-know:disabled',
-      'body:has(> .page .stacked-garages) .equation .i-know',
+      '.route-step .i-know', '.route-step .i-know:active', '.route-step .i-know:disabled',
+      'body:has(> .page .stacked-garages) .route-step .i-know',
     ],
     anchors: ['id="i-know"'],
   },

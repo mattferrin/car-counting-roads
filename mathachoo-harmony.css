@@ -414,7 +414,7 @@ body:has(> .page .stacked-garages) .top-home-badge {box-shadow:none;}
 body:has(> .page .stacked-garages) .keypad-close {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
 body:has(> .page .stacked-garages) .keypad-key.confirm {border-color:#17643F;color:#17643F;}
 body:has(> .page .stacked-garages) .choice-btn {border:3px solid #f2b705;}
-body:has(> .page .stacked-garages) .equation .i-know {border:2px solid var(--mh-action);color:var(--mh-action);}
+body:has(> .page .stacked-garages) .route-step .i-know {border:2px solid var(--mh-action);color:var(--mh-action);}
 body:has(> .page .stacked-garages) .super-peek-btn {border:2px solid var(--mh-power-edge);color:var(--mh-power-ink);}
 /* Next inverted like Play (Button Whites A): white face, world-colour
  * text and 3px border; padding compensates the border so the banner
@@ -524,7 +524,7 @@ body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.co
 body:has(> .page .stacked-garages) .keypad-close,
 body:has(> .page .stacked-garages) .keypad-key.confirm,
 body:has(> .page .stacked-garages) .choice-btn,
-body:has(> .page .stacked-garages) .equation .i-know,
+body:has(> .page .stacked-garages) .route-step .i-know,
 body:has(> .page .stacked-garages) .super-peek-btn,
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .new-mystery:not(.power-next,.transfer-next),
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .super-mystery,

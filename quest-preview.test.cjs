@@ -46,6 +46,12 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     'parse power-add');
   eq(QP.parseFragment('#v=2&kind=power&op=add'), null, 'future version rejected');
   eq(QP.parseFragment('#v=1&kind=power'), null, 'power without op rejected');
+  deep(QP.parseFragment('#v=1&kind=solve&op=sub'),
+    { kind: 'solve', operation: 'cancellation', range: null, seed: 1, theme: null },
+    'parse solve-sub');
+  eq(QP.parseFragment('#v=1&kind=solve'), null, 'solve without op rejected');
+  eq(QP.buildFragment({ kind: 'solve', operation: 'addition' }, Profiles),
+    '#v=1&kind=solve&op=add', 'solve-add canonical link');
   eq(QP.parseFragment('#v=1&kind=power&op=add&op=sub'), null, 'duplicate key rejected');
   eq(QP.parseFragment('#v=1&kind=power&op=add&bogus=1'), null, 'unknown key rejected');
   deep(QP.parseFragment('#v=1&kind=reset&range=0-5'),
@@ -138,6 +144,49 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     } finally { loaded.game.close(); }
   }
 
+  /* ---- kind=solve: a fresh Solve view of one operation ----
+   * The "Any tap is good." state links: each commits one fixed
+   * ordinary problem as the journey's active exercise, so the
+   * page boots straight into that operation's Solve view (not
+   * the session's opening pattern invitation), with the new
+   * action line on screen. Entry-only: capture names no solve
+   * state. */
+  for (const [page, opKey, operation] of [
+    ['addition-quest.html', 'add', 'addition'],
+    ['cancellation-quest.html', 'sub', 'cancellation']]) {
+    const loaded = await drive.loadGolden({ id: 'any-tap-' + opKey, page, kind: 'solve' },
+      '#v=1&kind=solve&op=' + opKey);
+    try {
+      eq(loaded.previewActive, true, 'solve-' + opKey + ': preview active');
+      const journey = loaded.records.session.journey;
+      eq(journey.active.kind, 'ordinary', 'solve-' + opKey + ': ordinary exercise committed');
+      eq(journey.active.operation, operation, 'solve-' + opKey + ': operation');
+      deep({ a: journey.active.a, b: journey.active.b },
+        QP.SOLVE_PROBLEMS[operation],
+        'solve-' + opKey + ': the fixed problem');
+      const d = loaded.game.d;
+      eq(d.body.classList.contains('pattern-entry'), false,
+        'solve-' + opKey + ': not the pattern invitation');
+      const step = d.querySelector('#route-step');
+      const text = d.querySelector('#route-text');
+      const know = d.querySelector('#i-know');
+      ok(step && !step.hidden, 'solve-' + opKey + ': action line shown');
+      eq(text && text.textContent.trim(), 'Any tap is good.',
+        'solve-' + opKey + ': invitation text is exact');
+      ok(text && !text.hidden, 'solve-' + opKey + ': invitation shown');
+      ok(know && know.parentElement === step && !know.hidden,
+        'solve-' + opKey + ': I know! in the action line, shown');
+      ok(!d.querySelector('.eqbar #i-know'),
+        'solve-' + opKey + ': I know! outside the equation box');
+      eq(loaded.capture, null,
+        'solve-' + opKey + ': capture names no solve state (entry-only)');
+      eq(loaded.sentinels.session, 'REAL-SESSION-SENTINEL',
+        'solve-' + opKey + ': real session record untouched');
+      eq(loaded.sentinels.config, 'REAL-CONFIG-SENTINEL',
+        'solve-' + opKey + ': real parent config untouched');
+    } finally { loaded.game.close(); }
+  }
+
   /* ---- infeasible range: documented fallback ---- */
   {
     const scenario = drive.SCENARIOS.find((s) => s.id === 'power-add');
@@ -217,8 +266,10 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation',
       'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rival',
       'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=placement',
-      'https://mathachoo.com/test/index.html#wordQuest=session'],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links)');
+      'https://mathachoo.com/test/index.html#wordQuest=session',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add',
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub'],
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views)');
   }
 
   console.log(`quest-preview: ${checks} checks passed`);

@@ -208,14 +208,17 @@ body.startup-blocked .page{visibility:hidden}
   </div>
   <header class="eqbar">
     <div class="equation" role="heading" aria-label="Subtraction problem">
-      <span id="eq-a">84</span><span class="op op-sign" data-operation="subtraction">−</span><span id="eq-b">27</span><span class="op">=</span><span class="q" id="eq-q">?</span><button type="button" class="i-know" id="i-know" hidden disabled aria-label="I know! Enter your answer">I know!</button>
+      <span id="eq-a">84</span><span class="op op-sign" data-operation="subtraction">−</span><span id="eq-b">27</span><span class="op">=</span><span class="q" id="eq-q">?</span>
     </div>
   </header>
-  <!-- Solve clarity: the step route, named directly above the move
-       buttons so the quantities read as moves, not answers. The
-       quest controller shows/hides it with the real state; guided-
-       only play omits the "or" (and the I know! button above). -->
-  <p class="route-step" id="route-step" hidden><span class="route-or" id="route-or" hidden>or</span><span>Tap to move</span></p>
+  <!-- Solve clarity: one action line directly above the move
+       buttons, outside the equation box: the I know! button and
+       the "Any tap is good." invitation live together here, so
+       the quantities read as moves, not answers. The quest
+       controller shows/hides each piece with the real state;
+       guided-only play omits the button, and the invitation
+       retires after the first successful move. -->
+  <div class="route-step" id="route-step" hidden><button type="button" class="i-know" id="i-know" hidden disabled aria-label="I know! Enter your answer">I know!</button><span class="route-text" id="route-text" hidden>Any tap is good.</span></div>
 
   <!-- v2: the instant cheer for a correct guess — a fixed pop, filled in by JS. -->
   <p class="guess-cheer" id="guess-cheer" hidden aria-live="polite"></p>

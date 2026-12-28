@@ -574,7 +574,7 @@
     getKeypadOpen: function () { return keypadOpen; },
     getIKnowBtn: function () { return iKnowBtn; },
     getRouteStepEl: function () { return routeStepEl; },
-    getRouteOrEl: function () { return routeOrEl; },
+    getRouteTextEl: function () { return routeTextEl; },
     getAutoCompleting: function () { return autoCompleting; },
     setAutoCompleting: function (v) { autoCompleting = v; },
     setSilentAuto: function (v) { silentAuto = v; },
@@ -834,7 +834,7 @@
       keypadSheet, keypadEquation, keypadOk, guessCheerEl,
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekBtn, keypadCloseBtn, keypadFeedback,
       superChestEl, superChestMiniEl, superFlashEl,
-      iKnowBtn, routeStepEl, routeOrEl;
+      iKnowBtn, routeStepEl, routeTextEl;
 
   /* ---------- voices: pre-recorded clips, two distinct voices ---------- */
   /* Counts are spoken from short recorded clips — one male voice for the
@@ -3374,7 +3374,7 @@
     choiceRowEl = $('#choice-row');
     iKnowBtn = $('#i-know');
     routeStepEl = $('#route-step');
-    routeOrEl = $('#route-or');
+    routeTextEl = $('#route-text');
 
     keypadSheet = $('#keypad-sheet');
     keypadEquation = $('#keypad-equation');

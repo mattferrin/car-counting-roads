@@ -88,17 +88,20 @@
      * the controls themselves use — never a parallel state machine.
      * Structural eligibility (does this route exist on this problem?)
      * is split from temporary locks (animating, voices loading,
-     * keypad open): a temporarily locked route
-     * stays geometrically present but disabled/muted, so nothing
-     * jumps; a structurally absent route (guided-only, hidden
-     * objects, Power, solved, auto-completing, entry presentations,
+     * keypad open): since the "Any tap is good." contender
+     * (Matt, 2026-12-27) BOTH kinds of absence hide the I know!
+     * button outright — hide, don't disable — and the action
+     * line's fixed height keeps its appearing/retiring from
+     * moving anything beneath it. A structurally absent route
+     * (guided-only, hidden objects, Power, solved,
+     * auto-completing, entry presentations,
      * exhausted-awaiting-move) shows no invitation at all. */
     function predictRouteShown() {
       deps.refreshProfile();
-      /* Exhausted and awaiting a successful move: I know! (and
-       * the "or") are removed entirely, exactly as in guided-only
-       * play — Tap to move remains. It returns, replenished, only
-       * when a mathematical move succeeds. */
+      /* Exhausted and awaiting a successful move: I know! is
+       * removed entirely, exactly as in guided-only play — the
+       * step route remains. It returns, replenished, only when
+       * a mathematical move succeeds. */
       return deps.ordinarySolving() && deps.getProfile().mentalAnswer && !deps.getPrediction() &&
         !attemptAwaitingMove();
     }

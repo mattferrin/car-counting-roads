@@ -314,11 +314,11 @@ function starCount(t) {
     assert.equal(sheet(t).hidden, true, game + ': Back fully dismisses');
     assert.equal(d.querySelector('#i-know').hidden, true,
       game + ': I know! is removed after exhausted Back, not just disabled');
-    assert.equal(d.querySelector('#route-or').hidden, true,
-      game + ': "or" is gone with I know!');
+    assert.equal(d.querySelector('#route-text').hidden, false,
+      game + ': "Any tap is good." remains (no move made yet)');
     assert.equal(d.querySelector('#route-step').hidden, false,
-      game + ': Tap to move remains');
-    assert(d.querySelector('#route-step').textContent.includes('Tap to move'),
+      game + ': action line remains');
+    assert(d.querySelector('#route-step').textContent.includes('Any tap is good.'),
       game + ': step route still named');
     // Blocked taps restore nothing: hidden I know! and the ? itself.
     d.querySelector('#i-know').click(); eq(t).click(); await tick();
@@ -335,8 +335,8 @@ function starCount(t) {
       game + ': I know! returns after a successful move');
     assert.equal(d.querySelector('#i-know').disabled, false,
       game + ': returned I know! is usable');
-    assert.equal(d.querySelector('#route-or').hidden, false,
-      game + ': "or" returns with I know!');
+    assert.equal(d.querySelector('#route-text').hidden, true,
+      game + ': "Any tap is good." retires after the successful move');
     d.querySelector('#i-know').click();
     assert.equal(sheet(t).hidden, false, game + ': replenished keypad opens');
     assert.deepEqual(dimmed(t), [false, false, false],
