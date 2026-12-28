@@ -202,12 +202,12 @@ function wiring() {
   ok(depth.includes('@keyframes depth-weave') && depth.includes('@keyframes depth-sway-loop'),
     'depth.css defines the one shared depth arc and its ambient loop');
   const weave = depth.slice(depth.indexOf('@keyframes depth-weave'),
-    depth.indexOf('@keyframes depth-weave') + 260);
-  ok(weave.includes('scale: .86') && weave.includes('rotate: y -24deg') &&
-     weave.includes('scale: 1.14') && weave.includes('rotate: y 20deg') &&
+    depth.indexOf('@keyframes depth-weave') + 560);
+  ok(weave.includes('scale: .86') && weave.includes('rotate: 0 1 0.45 -26deg') &&
+     weave.includes('scale: 1.14') && weave.includes('rotate: 0 1 0.45 22deg') &&
      weave.includes('scale: .92') && weave.includes('scale: 1.08') &&
      weave.includes('translate: 0 0 -22px') && weave.includes('translate: 0 0 18px'),
-    'the shared arc dances: a decaying sway in and out — pushed back/smaller/turned away, nearer/larger/angled toward the viewer, back and forth smaller each swing, settling true');
+    'the shared arc dances: a decaying sway in and out — pushed back/smaller/turned away, nearer/larger/angled toward the viewer, back and forth smaller each swing, settling true; the rotation is about a tilted axis (mostly Y, part Z) so flat artwork visibly tilts as it turns instead of only foreshortening');
   ok(!css.includes('@keyframes qc-depth-weave') && !css.includes('qc-depth-weave'),
     'the celebration sheet defines no depth keyframes of its own — depth.css is the single source');
   ok(css.includes('.qc-stage.qc-playing:not(.qc-look-again) .qc-actor,') &&
