@@ -1717,9 +1717,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Problem setup renders the operation’s board: addition resets regroup label rows and renders side roles and the total; cancellation clears difference-stage artefacts, resets and lays out the corridor, and renders the next move. Annotation clearing follows the applyResize family. Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its untouched-restore opening-song call landed inside this function identically in both bodies; the declared difference itself is unchanged. Hashes re-pinned 2026-12-26 (inverse song redesign, Matt): the inverse mount call gained its fifth argument identically in both bodies — the full-song hooks (play/playing over the transport's inverse-song surfaces) the completed pair's speak button sings through; the declared difference itself is unchanged.",
-  "addHash": "aee08856393c40ec",
-  "canHash": "0013493ee5114a81"
+  "reason": "Problem setup renders the operation’s board: addition resets regroup label rows and renders side roles and the total; cancellation clears difference-stage artefacts, resets and lays out the corridor, and renders the next move. Annotation clearing follows the applyResize family. Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its untouched-restore opening-song call landed inside this function identically in both bodies; the declared difference itself is unchanged. Hashes re-pinned 2026-12-26 (inverse song redesign, Matt): the inverse mount call gained its fifth argument identically in both bodies — the full-song hooks (play/playing over the transport's inverse-song surfaces) the completed pair's speak button sings through; the declared difference itself is unchanged. Hashes re-pinned 2026-12-27 (speak polish, Matt): the mount's song hooks gained a fade surface identically in both bodies — the transport's fadeInverseSong, which a speak re-press's graceful restart fades the sounding replay through; the declared difference itself is unchanged.",
+  "addHash": "9a4151bd9c0dde14",
+  "canHash": "991db7a641ba636a"
  },
  {
   "name": "newRandomProblem",

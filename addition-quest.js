@@ -3289,7 +3289,8 @@
          * are all it needs. */
         song: {
           play: function (lead) { return questAudio.playInverseSong ? questAudio.playInverseSong(lead) : null; },
-          playing: function (lead) { return questAudio.inverseSongPlaying ? questAudio.inverseSongPlaying(lead) : false; }
+          playing: function (lead) { return questAudio.inverseSongPlaying ? questAudio.inverseSongPlaying(lead) : false; },
+          fade: function (lead) { return questAudio.fadeInverseSong ? questAudio.fadeInverseSong(lead) : null; }
         }
       });
       if (!opts.inPlace && restoredBoard && pair && pair.restoreProgress) {

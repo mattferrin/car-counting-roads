@@ -312,7 +312,15 @@
 #celebrate-banner.show:has(> .iv-replay) {display:flex; flex-wrap:wrap;
   align-items:center; justify-content:center; column-gap:10px}
 #celebrate-banner.show:has(> .iv-replay) > :not(button) {flex:0 0 100%}
-#celebrate-banner.show:has(> .iv-replay) .new-mystery {width:auto; flex:1 1 150px}
+/* In this row, either Next face joins as the same primary flex
+ * item and carries no stacked-banner margins: align-items:center
+ * centres margin boxes, so the review Next's 4px top margin (and
+ * the ordinary Next's 8px one) otherwise drops its face below
+ * Speak's centre. The stronger selector is needed only where
+ * solve-clarity's review rule otherwise wins; the rule remains
+ * scoped to a banner that actually contains Speak. */
+body #celebrate-banner.show:has(> .iv-replay) > :is(.new-mystery, #review-next).show {
+  width:auto; flex:1 1 132px; min-height:58px; margin:0}
 /* The strip medallion's fly-off clone: fixed at the medallion's
  * rect, animated to the earned stamp's celebration home. */
 .iv-medal-fly {position:fixed; z-index:200; pointer-events:none; margin:0}

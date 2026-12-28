@@ -140,8 +140,10 @@ function completedPair({ones = 3, soundOff = false, reducedFn = null} = {}) {
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date',
       'performance', 'requestAnimationFrame', 'cancelAnimationFrame']
   });
-  const song = { lead: null, live: true,
-    play(lead) { song.lead = lead; return { promise: Promise.resolve(true), durationMs: 19765 }; },
+  const song = { lead: null, live: false, plays: 0, fades: [],
+    play(lead) { song.lead = lead; song.live = true; song.plays++;
+      return { promise: Promise.resolve(true), durationMs: 19765 }; },
+    fade(lead) { song.fades.push(lead); song.live = false; },
     playing() { return song.live; } };
   const total = 10 + ones;
   const view = w.InverseQuest.mount({a: total, b: ones, operation: 'cancellation', inverse: 2},
@@ -261,10 +263,8 @@ async function arrowUpLabelTest() {
   const dEnds = pathEnds(direct[0].getAttribute('d'));
   assert.deepEqual(dEnds.from, pointOf(add, 10), 'direct arrow starts at the same 10 corner');
   assert.deepEqual(dEnds.to, pointOf(add, 13), 'direct arrow ends at the same 13 corner');
-  assert.ok(dEnds.ctrl.x > pathEnds(hops[0].getAttribute('d')).ctrl.x,
-    'the direct arrow sweeps wider than the hops, in its own band outside them');
-  assert.ok(arrows(add, 'iv-arrow-hop').every(p => p.classList.contains('iv-arrow-soft')),
-    'the stepped arrows soften once the direct arrow draws');
+  assert.ok(dEnds.ctrl.x > pathEnds(hops[0].getAttribute('d')).ctrl.x, 'the direct sweeps wider than the hops');
+  assert.ok(arrows(add, 'iv-arrow-hop').every(p => p.classList.contains('iv-arrow-soft')), 'the hops soften');
   t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
@@ -277,44 +277,34 @@ async function arrowDownTest() {
   // Down segment: the turn releases the up answer's held glow;
   // the hops mirror in the subtraction lane, 13->12->11->10.
   tickTo(t, at(9375));
-  assert.ok(!regionTerms(t.doc).some(x => x.classList.contains('iv-glow')),
-    'the turn releases the held up-answer glow');
+  assert.ok(!regionTerms(t.doc).some(x => x.classList.contains('iv-glow')), 'the turn releases the held glow');
   tickTo(t, at(9375 + 950));
   tickTo(t, at(11500 + 950));
   tickTo(t, at(13625 + 1000));
   const downHops = arrows(sub, 'iv-arrow-hop');
   assert.equal(downHops.length, 3, 'three down hops in the subtraction lane');
-  assert.deepEqual(pathEnds(downHops[0].getAttribute('d')).from, pointOf(sub, 13),
-    'down hop 1 starts at the 13 corner');
-  assert.deepEqual(pathEnds(downHops[2].getAttribute('d')).to, pointOf(sub, 10),
-    'down hop 3 lands home on 10');
-  assert.ok(pathEnds(downHops[0].getAttribute('d')).ctrl.x <
-    pathEnds(downHops[0].getAttribute('d')).from.x,
+  assert.deepEqual(pathEnds(downHops[0].getAttribute('d')).from, pointOf(sub, 13), 'down hop 1 starts at 13');
+  assert.deepEqual(pathEnds(downHops[2].getAttribute('d')).to, pointOf(sub, 10), 'down hop 3 lands home on 10');
+  assert.ok(pathEnds(downHops[0].getAttribute('d')).ctrl.x < pathEnds(downHops[0].getAttribute('d')).from.x,
     'the down hops bow OUTSIDE their column too (its left), away from the digits');
-  assert.ok(regionTerms(t.doc).every(x => x.classList.contains('iv-glow')),
-    'the down answer landing lights the whole sequence region, both boxes');
+  assert.ok(regionTerms(t.doc).every(x => x.classList.contains('iv-glow')), 'the down answer lights the region');
   coloured('after the down answer');
   // Down label (15980ms): the subtraction lane's direct arrow.
   tickTo(t, at(15980 + 100));
   const subDirect = arrows(sub, 'iv-arrow-direct');
   assert.equal(subDirect.length, 1, 'the down label draws its direct arrow');
-  assert.deepEqual(pathEnds(subDirect[0].getAttribute('d')).from, pointOf(sub, 13),
-    'down direct starts at 13');
-  assert.deepEqual(pathEnds(subDirect[0].getAttribute('d')).to, pointOf(sub, 10),
-    'down direct ends at 10');
-  assert.ok(pathEnds(subDirect[0].getAttribute('d')).ctrl.x <
-    pathEnds(downHops[0].getAttribute('d')).ctrl.x,
+  assert.deepEqual(pathEnds(subDirect[0].getAttribute('d')).from, pointOf(sub, 13), 'down direct starts at 13');
+  assert.deepEqual(pathEnds(subDirect[0].getAttribute('d')).to, pointOf(sub, 10), 'down direct ends at 10');
+  assert.ok(pathEnds(subDirect[0].getAttribute('d')).ctrl.x < pathEnds(downHops[0].getAttribute('d')).ctrl.x,
     'the down direct arrow sweeps wider than its hops, outside them');
   // The song's end: the end picture stands, then both lanes'
   // overlays fade together and go; the board rests coloured.
   tickTo(t, at(19765 + 350));
   const overlays = t.doc.querySelectorAll('.iv-arrows');
-  assert.ok(overlays.length === 2 &&
-    [...overlays].every(s => s.classList.contains('iv-arrows-done')),
+  assert.ok(overlays.length === 2 && [...overlays].every(s => s.classList.contains('iv-arrows-done')),
     'both arrow pairs fade together at the end');
   tickTo(t, at(19765 + 350 + 900));
-  assert.equal(t.doc.querySelectorAll('.iv-arrows').length, 0,
-    'the overlays are gone after the fade');
+  assert.equal(t.doc.querySelectorAll('.iv-arrows').length, 0, 'the overlays are gone after the fade');
   coloured('after the fade — the board rests coloured');
   t.song.live = false;
   tickTo(t, at(19765 + 1600));
@@ -343,13 +333,90 @@ async function tapStopTest() {
   assert.equal(arrows(add, 'iv-arrow-hop').length, 1,
     'the frozen arrow is still there long after the stop');
   assert.ok(t.board.classList.contains('iv-compare'), 'the colouring is untouched');
-  // A fresh replay clears the frozen arrows and redraws.
+  // The song is still sounding (a tap stops the dance, not
+  // the song), so the next press is a re-press: it fades and
+  // restarts it (the full discipline is restartTest's).
   t.doc.querySelector('.iv-replay').click();
   await flush();
-  assert.ok(t.board.classList.contains('iv-dancing'), 'second replay dances again');
-  tickTo(t, at(9000) + 585 + 950);
+  assert.deepEqual(t.song.fades, ['addition'], 'the re-press fades the still-sounding song');
+  assert.ok(!t.board.classList.contains('iv-dancing'), 'the restart waits out its fade beat');
+  t.clock.tick(550);
+  await flush();
+  assert.ok(t.board.classList.contains('iv-dancing'), 'the restarted replay dances again');
+  tickTo(t, at(9000) + 550 + 585 + 950);
   assert.equal(arrows(add, 'iv-arrow-hop').length, 1,
-    'the second replay draws its own first hop (the frozen one was cleared)');
+    'the restarted replay draws its own first hop (the frozen one was cleared)');
+  t.view.remove(); t.clock.uninstall(); t.w.close();
+}
+
+/* A re-press while the replay is sounding: the song fades
+ * out on the transport's fade, the arrow picture fades with
+ * it (never vanishes), and the song starts again from the
+ * top. A second press inside the fade: exactly one restart. */
+async function restartTest() {
+  const t = completedPair();
+  const { at } = await startReplay(t);
+  const add = laneOf(t.doc, 'addition');
+  tickTo(t, at(2800 + 950));
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 2, 'two hops drawn before the re-press');
+  assert.equal(t.song.plays, 1, 'one song start before the re-press');
+  t.doc.querySelector('.iv-replay').click();
+  await flush();
+  assert.deepEqual(t.song.fades, ['addition'], 'the re-press fades the sounding song');
+  assert.ok(!t.board.classList.contains('iv-dancing'), 'the dance stands down for the restart');
+  const fading = [...t.doc.querySelectorAll('.iv-arrows')];
+  assert.ok(fading.length > 0 && fading.every(s => s.classList.contains('iv-arrows-done')),
+    'the arrow picture fades out — it does not vanish');
+  // A second press inside the fade changes nothing.
+  t.doc.querySelector('.iv-replay').click();
+  await flush();
+  assert.equal(t.song.fades.length, 1, 'a press during the fade starts no second fade');
+  assert.equal(t.song.plays, 1, 'a press during the fade starts no second song');
+  // The restart beat lands: the song starts again, once.
+  t.clock.tick(550);
+  await flush();
+  assert.equal(t.song.plays, 2, 'exactly one restart follows the fade');
+  assert.ok(t.board.classList.contains('iv-dancing'), 'the restarted dance runs');
+  // And it redraws from the first hop, at the first corner.
+  tickTo(t, at(2800 + 950) + 550 + 585 + 400);
+  const hops = arrows(add, 'iv-arrow-hop');
+  assert.equal(hops.length, 1, 'the restarted dance redraws from the first hop');
+  assert.deepEqual(pathEnds(hops[0].getAttribute('d')).from, pointOf(add, 10),
+    'the redrawn first hop starts at the 10 corner again');
+  t.view.remove(); t.clock.uninstall(); t.w.close();
+}
+
+/* The presence gate: the speak button belongs to the
+ * completed board only. It survives the phase review (the
+ * board stays on screen through it) and leaves the moment
+ * the pattern view takes the page, restart pending or not. */
+async function gateTest() {
+  const t = completedPair();
+  await driveToCompletion(t);
+  const banner = t.doc.getElementById('celebrate-banner');
+  const replayBtn = t.doc.querySelector('.iv-replay');
+  assert.ok(replayBtn && banner.contains(replayBtn), 'the button is seated at completion');
+  t.doc.body.classList.add('quest-review-ready');
+  await flush();
+  assert.ok(t.doc.querySelector('.iv-replay'), 'the phase review keeps the button');
+  t.doc.body.classList.remove('quest-review-ready');
+  // Start a replay, re-press into a pending restart, then
+  // the pattern view takes the page before the beat lands.
+  t.clock.tick(3300);
+  t.doc.querySelector('.iv-replay').click();
+  await flush();
+  assert.ok(t.board.classList.contains('iv-dancing'), 'replay dance running');
+  const at = line => 3300 + line;
+  tickTo(t, at(585 + 400));
+  t.doc.querySelector('.iv-replay').click();
+  await flush();
+  assert.equal(t.song.fades.length, 1, 'the restart fade began');
+  t.doc.body.classList.add('pattern-entry');
+  await flush();
+  assert.ok(!t.doc.querySelector('.iv-replay'), 'the pattern view takes the page: button gone');
+  t.clock.tick(2000);
+  await flush();
+  assert.equal(t.song.plays, 1, 'the pending restart was cancelled with the button');
   t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
@@ -373,19 +440,15 @@ async function colourGateTest() {
     'still no dance at 3s: the colouring settles at 3.22s for this pair');
   t.clock.tick(300);
   await flush();
-  assert.ok(t.board.classList.contains('iv-dancing'),
-    'the dance begins once the colour has settled, song still sounding');
+  assert.ok(t.board.classList.contains('iv-dancing'), 'the dance begins once the colour has settled');
   const add = laneOf(t.doc, 'addition');
   // The dance began at ~3.3s of song time; the third phrase
   // (5.015s) is 1715ms later, its hop landed 950ms after that.
   t.clock.tick(1715 + 950);
   const hops = arrows(add, 'iv-arrow-hop');
-  assert.equal(hops.length, 1,
-    'the two past phrases were skipped, not shifted: only the answer hop draws');
-  assert.deepEqual(pathEnds(hops[0].getAttribute('d')).from, pointOf(add, 10),
-    'the answer hop starts at the corner the dot never left');
-  assert.deepEqual(pathEnds(hops[0].getAttribute('d')).to, pointOf(add, 13),
-    'the third phrase still lands the answer');
+  assert.equal(hops.length, 1, 'the two past phrases were skipped: only the answer hop draws');
+  assert.deepEqual(pathEnds(hops[0].getAttribute('d')).from, pointOf(add, 10), 'the hop starts at the corner');
+  assert.deepEqual(pathEnds(hops[0].getAttribute('d')).to, pointOf(add, 13), 'the third phrase lands the answer');
   t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
@@ -400,16 +463,12 @@ async function onesTwoTest() {
   tickTo(t, at(585 + 950));
   tickTo(t, at(2800 + 1000));
   assert.equal(arrows(add, 'iv-arrow-hop').length, 2, 'ones=2: two hops for two landings');
-  assert.ok(regionTerms(t.doc).every(x => x.classList.contains('iv-glow')),
-    'ones=2: the second phrase lands the answer — the sequence region glows, both boxes');
+  assert.ok(regionTerms(t.doc).every(x => x.classList.contains('iv-glow')), 'ones=2: the answer region glows');
   tickTo(t, at(5015 + 950));
-  assert.equal(arrows(add, 'iv-arrow-hop').length, 2,
-    'ones=2: the third phrase holds on the answer and draws nothing new');
-  assert.ok(regionTerms(t.doc).every(x => x.classList.contains('iv-glow')),
-    'ones=2: the answer region glow is still held after the hold phrase');
+  assert.equal(arrows(add, 'iv-arrow-hop').length, 2, 'ones=2: the third phrase holds, draws nothing new');
+  assert.ok(regionTerms(t.doc).every(x => x.classList.contains('iv-glow')), 'ones=2: the glow is still held');
   tickTo(t, at(6810 + 100));
-  assert.equal(arrows(add, 'iv-arrow-direct').length, 1,
-    'ones=2: the label still draws the direct arrow');
+  assert.equal(arrows(add, 'iv-arrow-direct').length, 1, 'ones=2: the label still draws the direct arrow');
   t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
@@ -510,6 +569,16 @@ function arrowPins() {
     source.indexOf('function showReplay'));
   assert.ok(!onclick.includes("classList.remove('iv-compare')"),
     'the replay never removes the colouring (no re-colour, no flash)');
+  assert.equal((source.match(/songHooks\.play\(/g) || []).length, 1,
+    'one start path: a first press and a restart both sing through startReplay');
+  assert.ok(onclick.includes("stopDance(false, 'fade')") && source.includes("mode === 'fade'"),
+    'a re-press restarts through the fade: song faded, picture faded, never cut');
+  const stopper = source.slice(source.indexOf('function armDanceStopper'),
+    source.indexOf('function beginDance'));
+  assert.ok(stopper.includes("closest('.iv-replay')"), 'the tap-stopper exempts the speak button');
+  assert.ok(source.includes('function syncReplayGate') &&
+    source.includes("classList.contains('pattern-entry')") &&
+    source.includes('new MutationObserver(syncReplayGate)'), 'the presence gate, watched');
 }
 
 (async () => {
@@ -517,10 +586,12 @@ function arrowPins() {
   await arrowUpLabelTest();
   await arrowDownTest();
   await tapStopTest();
+  await restartTest();
+  await gateTest();
   await colourGateTest();
   await onesTwoTest();
   await reducedMotionTest();
   timelinePinTest();
   arrowPins();
-  console.log('Inverse end replay arrow dance passed: colour gate, song-start anchor with past lines skipped, outside hop chains with hand-drawn heads, region glows across both boxes, direct label arrows, end fade, tap-stop freeze, ones=2 hold, reduced motion, timeline pins.');
+  console.log('Inverse end replay arrow dance passed: colour gate, song-start anchor with past lines skipped, outside hop chains with hand-drawn heads, region glows across both boxes, direct label arrows, end fade, tap-stop freeze, re-press graceful restart (fade, one restart, redraw from the top), presence gate (pattern view removes the button, review keeps it), ones=2 hold, reduced motion, timeline pins.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

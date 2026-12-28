@@ -26,24 +26,17 @@
  * stage's operation is 'cancellation'), INVERSE_SLICES (the
  * intervals) and the flipped playlist.
  *
- * This suite pins the wiring (the one table entry and asset,
- * the four clip files gone, the declared tables, the generic
- * surfaces, the trigger sites in the shared song-dance
- * factory and both controllers, the speak button in the
- * inverse board) and the mocked-transport discipline (the
- * master fetched/decoded once for the whole family, slice
- * identity by sample offset, phrase replay within an
- * exercise, phrase close semantics, label/segment
- * once-per-exercise claims, full-song surfaces in both
- * orders, priority deferral — a song attempted during a
- * segment or a floor hold waits and starts when the floor
- * lifts; the speak tap instead preempts a sounding
- * non-priority song by fading it — unknown pairs no-op, warm claims nothing, muted
- * skip, and the shared interruption discipline). The
- * full-page pair drives live in inverse-cue-drives.test.cjs.
- * Mocked transport establishes control flow, not device
- * audio fidelity; how the songs sound on the iPad is a
- * device verdict. */
+ * This suite pins the wiring (the one table entry and asset, the four clip files gone, the declared
+ * tables, the generic surfaces, the trigger sites in the shared song-dance factory and both
+ * controllers, the speak button in the inverse board) and the mocked-transport discipline (the
+ * master fetched/decoded once for the whole family, slice identity by sample offset, phrase replay
+ * within an exercise, phrase close semantics, label/segment once-per-exercise claims, full-song
+ * surfaces in both orders, priority deferral — a song attempted during a segment or a floor hold
+ * waits and starts when the floor lifts; the speak tap instead preempts a sounding non-priority
+ * song by fading it — unknown pairs no-op, warm claims nothing, muted skip, and the shared
+ * interruption discipline). The full-page pair drives live in inverse-cue-drives.test.cjs. Mocked
+ * transport establishes control flow, not device audio fidelity; how the songs sound on the iPad
+ * is a device verdict. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -116,6 +109,8 @@ function wiringTransportSurface() {
     'the full songs alone are declared preempting — the speak tap fades a sounding song');
   ok(qa.includes('playInverseSong:playInverseSong'), 'quest-audio exports playInverseSong');
   ok(qa.includes('inverseSongPlaying:inverseSongPlaying'), 'quest-audio exports inverseSongPlaying');
+  ok(qa.includes('fadeInverseSong:fadeInverseSong') && qa.includes('function fadeInverseSong(lead)'),
+    'quest-audio exports fadeInverseSong — the restart fade, targeted at the one full song by lead');
   ok(!qa.includes('holdSongFloor'), 'no song-floor hold remains — its only sequence (the stage-end replay) is gone');
   ok(!qa.includes('resetInverseCue'),
     'no per-cue reset surface remains (the label no longer plays at introductions)');
@@ -174,6 +169,7 @@ function controllerCueSites(f) {
     f + ': the stage end is awaited at the stage\'s last move, before the exercise completes');
   ok(src.includes('questAudio.playInverseSong ? questAudio.playInverseSong(lead) : null'),
     f + ': the pair mount receives the transport\'s full-song surfaces');
+  ok(src.includes('questAudio.fadeInverseSong ? questAudio.fadeInverseSong(lead) : null'), f + ': the pair mount receives the restart fade surface too');
   ok(src.includes('var result = await pair.move(state, k,'),
     f + ': the pair move itself is called unmodified, hooks aside');
 }
@@ -383,11 +379,11 @@ async function transportLabelSegmentClaims() {
     'the whole family still shares the one fetch of the recording');
 }
 
-/* The full songs: the addition-led song IS the recording;
- * the subtraction-led song is the reversed arrangement
- * rendered from it (~19.77s); both are cues — a press can
- * sing again — and neither is closed by a commitment (the
- * button exists only after it). */
+/* The full songs: the addition-led song IS the recording; the
+ * subtraction-led song is the reversed arrangement rendered
+ * from it (~19.77s); both are cues — a press can sing again —
+ * and neither is closed by a commitment (the button exists
+ * only after it). The restart fade is exercised at the end. */
 async function transportFullSongs() {
   const w = freshAudio();
   w.audio.setJingleExercise('ex1');
@@ -416,6 +412,16 @@ async function transportFullSongs() {
     'full song: an unknown lead no-ops');
   ok(w.log.fetches.filter((u) => u === SINGLE).length === 1,
     'full songs: still the one fetch for the whole family');
+  /* The graceful restart's transport half: a sounding song fades on its own fade and frees its slot at once, so the restart's fresh play() can start; the stage cues are never the fade's target. */
+  const hr = w.audio.playInverseSong('addition');
+  ok(hr && await hr.promise === true && w.audio.inverseSongPlaying('addition'), 'restart: the song sounds again, playing before the fade');
+  w.audio.fadeInverseSong('addition');
+  ok(!w.audio.inverseSongPlaying('addition'), 'restart: the fade frees the song slot at once (the tail lands on the jingle\'s own fade)');
+  const hr2 = w.audio.playInverseSong('addition');
+  ok(hr2 && await hr2.promise === true, 'restart: a fresh play starts after the fade');
+  w.log.starts[w.log.starts.length - 1].onended();
+  w.audio.fadeInverseSong('multiplication');
+  ok(!w.audio.inverseSongPlaying('addition'), 'restart: an unknown lead fades nothing');
 }
 
 /* Priority: another song attempted while a priority segment

@@ -234,9 +234,11 @@ async function geometryAt(boardW) {
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date',
       'performance', 'requestAnimationFrame', 'cancelAnimationFrame']
   });
-  const song = { lead: null, live: true,
-    play(lead) { song.lead = lead; return { promise: Promise.resolve(true), durationMs: 19765 }; },
-    playing() { return song.live; } };
+  const song = { lead: null, live: false,
+    play(lead) { song.lead = lead; song.live = true;
+      return { promise: Promise.resolve(true), durationMs: 19765 }; },
+    playing() { return song.live; },
+    fade() { song.live = false; } };
   const view = w.InverseQuest.mount({a: 13, b: 3, operation: 'cancellation', inverse: 2},
     {leftSym: 'car-blue', rightSym: 'car-gold'}, () => false,
     doc.querySelector('#choice-row'), { song });
