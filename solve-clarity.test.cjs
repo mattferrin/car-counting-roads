@@ -3,11 +3,17 @@
  * The equation box holds only the equation; beneath it, in one
  * action line above the move buttons, "I know!" opens the
  * existing keypad and "Any tap is good." invites the first tap.
- * Guided-only omits I know!. The invitation retires after the
- * first successful move, and I know! is hidden — never merely
- * disabled — whenever it cannot be used (keypad open, locks,
- * structurally absent routes like hidden objects or solved).
- * Both operations share the contract. */
+ * Guided-only omits I know!. The reassurance does NOT retire
+ * after the first successful move (Matt, 2026-12-27 22:53: it
+ * is a truth, not an instruction — the hide-after-tap rule is
+ * for instruction wording like "Tap to move"); it stays while
+ * the action line shows and leaves only with the line. I know!
+ * is hidden — never merely disabled — whenever it cannot be
+ * used (keypad open, locks, structurally absent routes like
+ * hidden objects or solved). Both operations share the
+ * contract. (This header previously pinned the #186
+ * retire-after-first-move behaviour; that pin was changed by
+ * the same correction.) */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -156,11 +162,15 @@ function routes(d) {
       // An ordinary move neither replenishes nor dims the treasures.
       d.querySelector('.choice-btn').click();
       await settle(t);
-      // The first successful move retires the invitation for the
-      // rest of the exercise; the action line itself stays (the
-      // button holds its height) and I know! returns usable.
+      // The first successful move does NOT retire the
+      // reassurance: it remains true for the whole exercise
+      // (Matt, 2026-12-27 22:53, superseding the #186 pin that
+      // asserted it gone here). The action line stays and
+      // I know! returns usable.
       r = routes(d);
-      assert(r.text.hidden, op + ': invitation gone after the first move');
+      assert(!r.text.hidden, op + ': reassurance stays after the first move');
+      assert.equal(r.text.textContent.trim(), 'Any tap is good.',
+        op + ': reassurance text still painted after the first move');
       assert(!r.step.hidden, op + ': action line stays after the first move');
       assert(!r.know.hidden && !r.know.disabled, op + ': I know! usable after the first move');
       r.know.click(); await flush();
@@ -181,12 +191,13 @@ function routes(d) {
       assert(r.know.hidden, op + ' guided: no I know!');
       assert(!r.step.hidden && !r.text.hidden, op + ' guided: Any tap is good without I know!');
       assert(!r.q.getAttribute('role') && !r.q.hasAttribute('tabindex'), op + ' guided: ? is a plain placeholder');
-      // Guided first move retires the invitation too; the line
-      // itself stays put so nothing beneath it jumps.
+      // Guided first move does not retire the reassurance
+      // either; the line itself stays put so nothing beneath
+      // it jumps.
       d.querySelector('.choice-btn').click();
       await settle(t);
       r = routes(d);
-      assert(r.text.hidden, op + ' guided: invitation gone after the first move');
+      assert(!r.text.hidden, op + ' guided: reassurance stays after the first move');
       assert(!r.step.hidden, op + ' guided: action line stays after the first move');
       assert(r.know.hidden, op + ' guided: still no I know! after the move');
       checks++;
