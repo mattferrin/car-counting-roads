@@ -35,6 +35,10 @@ function boot(url, opts) {
   if (opts.flagOn) w.ProductFlags.wordQuest = true;
   w.eval(scripts[1]); // profiles.js
   w.eval(scripts[2]); // games.js
+  if (opts.seedSettings) {
+    w.sessionStorage.setItem('word-quest:settings',
+      JSON.stringify(opts.seedSettings));
+  }
   w.eval(scripts[3]); // word-quest-card.js
   return dom;
 }
@@ -163,6 +167,40 @@ function wordCard(doc) {
     { storedConfig: { version: 2, modes: { guided: false, free: true } } });
   eq(wordCard(dom.window.document), null,
     'guided challenges off: no Solve card for words either');
+  dom.window.close();
+}
+
+/* ---- category switches reflect here: absent, never greyed ---- */
+{
+  const dom = boot('https://mathachoo.com/test/games.html#wordQuest=session',
+    { seedSettings: { categories: { words: false } } });
+  const doc = dom.window.document;
+  eq(wordCard(doc), null, 'words off: no Word Quest card is rendered');
+  deep(cards(doc), ['addition-quest', 'cancellation-quest', 'free-play'],
+    'words off: the maths cards and Explore remain');
+  eq(doc.querySelectorAll('.card-art-glyph').length, 4,
+    'words off: the maths circle glyphs still render (Numbers is on)');
+  dom.window.close();
+}
+{
+  const dom = boot('https://mathachoo.com/test/games.html#wordQuest=session',
+    { seedSettings: { categories: { numbers: false } } });
+  const doc = dom.window.document;
+  ok(wordCard(doc), 'numbers off: the Word Quest card still renders');
+  ok(doc.querySelector('.choose-games').classList.contains('wq-numbers-off'),
+    'numbers off: the game list carries the numbers-off class ' +
+    '(the stylesheet hides the maths Solve cards)');
+  eq(doc.querySelectorAll('.card-art-glyph').length, 0,
+    'numbers off: no glyphs are injected into the hidden maths cards');
+  dom.window.close();
+}
+{
+  const dom = boot('https://mathachoo.com/test/games.html#wordQuest=session',
+    { seedSettings: { categories: { numbers: false, words: false } } });
+  const doc = dom.window.document;
+  eq(wordCard(doc), null, 'both off: no Word Quest card');
+  ok(doc.querySelector('.choose-games').classList.contains('wq-numbers-off'),
+    'both off: the maths cards are hidden too — only Explore remains');
   dom.window.close();
 }
 

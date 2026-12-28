@@ -320,12 +320,13 @@ module.exports = [
     sites: [
       'word-quest-settings.js::read::settingsKey()',
       'word-quest-settings.js::write::settingsKey()',
+      'word-quest-card.js::categoryState::settingsKey()',
     ],
     anchors: ['word-quest:settings'],
     boundary: {
       mirror: 'None — session storage only; a new tab session starts from the clean defaults, which is the point: the record is a state link\u2019s session state, not a persisted preference.',
       gate: 'Cleared at gate arrival with the whole tab session (sessionStorage is cleared wholesale there); the Parental Settings Words block sits on the gate itself and re-reads after the clear, so a settings visit starts from the defaults unless this same session set them.',
-      restore: 'Read only through WordQuestSettings.read (word-quest-settings.js), which validates the record with validSettings and falls back to the defaults on any defect. Written only by that module\u2019s Parental Settings block, and only while the wordQuest flag is on for the session (product flag or the /test/ session override); the reading page reads it when a state link boots the game.',
+      restore: 'Read through WordQuestSettings.read (word-quest-settings.js), which validates the record with validSettings and falls back to the defaults on any defect; the game list (word-quest-card.js) additionally reads only the record\u2019s category switches, defensively, to reflect an off category\u2019s absence. Written only by that module\u2019s Parental Settings block, and only while the wordQuest flag is on for the session (product flag or the /test/ session override); the reading page reads it when a state link boots the game.',
       claim: 'n/a',
     },
   },

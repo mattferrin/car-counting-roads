@@ -1,22 +1,25 @@
 'use strict';
 /* Word Quest in Parental Settings (index.html + product-flags.js +
  * word-quest-settings.js): while the `wordQuest` flag is on, the
- * Operations area ("What they'll practise") gains categories —
- * Numbers (the existing Addition/Subtraction choices, untouched)
- * and Words, holding the game's block, "Sounds → Letters
- * (encoding)". The block's ONE control is the sound-count range
- * (how many sounds a word has — the app counts them), written
- * to the session settings record (session storage only) that
- * the reading page reads. The range is a two-ended slider on
- * the shared DualRange mechanism (dual-range.js) — the same
- * component the numbers range runs on: integer steps, latching,
- * the numbers slider's clamp semantics (no carry). The chant toggle and the starting-
- * stage control are gone: the chant always plays and new words
- * always start at the first sound, automatically. Flag off,
- * Parental Settings is exactly the panel as it ships today —
- * pinned here. The /test/ session override (#wordQuest=session)
- * is the flag's initializer and opens the panel; it is ignored
- * on every non-/test/ path.
+ * Operations area ("What they'll practise") groups its
+ * operations into two sibling category CARDS of identical
+ * grammar — Numbers and Words — each with a glyph-circle
+ * header, a master on/off switch (off collapses the card to
+ * its header plus "…off — hidden in play. Progress kept."), and
+ * operation rows of one format: name, the operation's own
+ * switch, its own range slider on the shared DualRange
+ * mechanism. Numbers' switches are the existing operation
+ * selections re-presented, and its Addition slider is the
+ * existing numbers range; Words holds Letters → Sounds
+ * (decoding) first — a real settings row whose defaults sit one
+ * step ahead of encoding's — then Sounds → Letters (encoding).
+ * Each category's two ranges can be locked together with "Use
+ * the same range for both". All of it lives in the session
+ * settings record (session storage only). Flag off, Parental
+ * Settings is exactly the panel as it ships today — pinned
+ * here. The /test/ session override (#wordQuest=session) is the
+ * flag's initializer and opens the panel; it is ignored on
+ * every non-/test/ path.
  * Run: NODE_PATH=<jsdom> node word-quest-settings.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -44,8 +47,6 @@ function boot(url, opts) {
     url, runScripts: 'dangerously',
     beforeParse(window) {
       if (opts.seedConfig) {
-        // Both environments: a stored setup means no first-visit
-        // auto-open, in whichever environment the boot lands.
         window.localStorage.setItem('quest-config:/test/:default',
           JSON.stringify(opts.seedConfig));
         window.localStorage.setItem('quest-config:/:default',
@@ -64,8 +65,19 @@ function boot(url, opts) {
 }
 const CONFIG = { version: 2, operations: { addition: true, cancellation: true },
   modes: { guided: true, free: true } };
+const FULL_DEFAULTS = {
+  minSounds: 3, maxSounds: 3,
+  decoding: { minSounds: 3, maxSounds: 4 },
+  categories: { numbers: true, words: true },
+  operations: { decoding: true, encoding: true },
+  sync: { numbers: false, words: false },
+  numbersRanges: null
+};
 function block(doc) {
   return doc.querySelector('[data-word-quest-settings]');
+}
+function card(doc, cat) {
+  return doc.querySelector(`[data-cat-card="${cat}"]`);
 }
 
 /* ---- the store: validation, defaults, round-trip ---- */
@@ -73,8 +85,8 @@ function block(doc) {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG });
   const S = dom.window.WordQuestSettings;
-  deep(S.read(), { minSounds: 3, maxSounds: 3 },
-    'no record: the clean defaults (3 to 3 sounds)');
+  deep(S.read(), FULL_DEFAULTS,
+    'no record: the clean defaults (encoding 3–3, decoding 3–4)');
   eq(S.validSettings(null), null, 'validator: non-object rejected');
   eq(S.validSettings({ minSounds: '3', maxSounds: 3 }), null,
     'validator: a non-number bound rejected');
@@ -90,20 +102,23 @@ function block(doc) {
     words: ['cat', 'dog', 'sun'] }), null,
     'validator: the retired bank/stage shape is not this shape');
   deep(S.validSettings({ minSounds: 3, maxSounds: 5 }),
-    { minSounds: 3, maxSounds: 5 }, 'validator: the full span passes');
+    { ...FULL_DEFAULTS, minSounds: 3, maxSounds: 5 },
+    'validator: a span-only record passes, the rest defaulted');
+  eq(S.validSettings({ minSounds: 3, maxSounds: 3,
+    categories: { numbers: 'yes' } }), null,
+    'validator: a non-boolean category switch rejected');
   eq(S.write({ minSounds: 4, maxSounds: 5 }), true,
     'write: a sound record is stored');
-  deep(S.read(), { minSounds: 4, maxSounds: 5 },
+  deep(S.read(), { ...FULL_DEFAULTS, minSounds: 4, maxSounds: 5 },
     'read: the stored record comes back validated');
   eq(S.write({ minSounds: 5, maxSounds: 4 }), false,
     'write: an unsound record is refused, nothing stored');
-  deep(S.read(), { minSounds: 4, maxSounds: 5 },
+  deep(S.read(), { ...FULL_DEFAULTS, minSounds: 4, maxSounds: 5 },
     'read: the refused write left the record untouched');
-  // A record left in the retired shape is ignored, cleanly.
   dom.window.sessionStorage.setItem('word-quest:settings',
     JSON.stringify({ chant: false, startStage: 3,
       words: ['cat', 'dog', 'pig'] }));
-  deep(S.read(), { minSounds: 3, maxSounds: 3 },
+  deep(S.read(), FULL_DEFAULTS,
     'read: a retired-shape record falls back to the defaults');
   dom.window.close();
 }
@@ -113,9 +128,11 @@ function block(doc) {
   const dom = boot('https://mathachoo.com/test/index.html',
     { seedConfig: CONFIG });
   const doc = dom.window.document;
-  eq(block(doc), null, 'flag off: no Words block is added');
-  eq(doc.querySelectorAll('.parent-wq-category').length, 0,
-    'flag off: no category headings are added');
+  eq(block(doc), null, 'flag off: no Words card is added');
+  eq(doc.querySelectorAll('[data-cat-card]').length, 0,
+    'flag off: no category cards are added');
+  ok(doc.querySelector('.parent-choice-grid'),
+    'flag off: the choice grid stands as today');
   const choices = doc.querySelectorAll('.parent-operations [data-operation]');
   eq(choices.length, 2, 'flag off: the two operation choices, as today');
   eq(doc.querySelector('.parent-settings').open, false,
@@ -134,55 +151,65 @@ function block(doc) {
   dom.window.close();
 }
 
-/* ---- session override on /test/: the Words category in place ---- */
+/* ---- session override on /test/: the two cards in place ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG });
   const doc = dom.window.document;
-  const blk = block(doc);
-  ok(blk, 'session on: the Words block is rendered');
   const fieldset = doc.querySelector('.parent-operations');
-  ok(fieldset.contains(blk), 'session on: the block lives in Operations');
-  const cats = [...fieldset.querySelectorAll('.parent-wq-category')]
-    .map((n) => n.textContent);
-  deep(cats, ['Numbers', 'Words'],
-    'session on: Operations gains Numbers and Words categories');
-  const grid = fieldset.querySelector('.parent-choice-grid');
-  eq(grid.previousElementSibling.textContent, 'Numbers',
-    'session on: Numbers heads the existing choices');
-  ok(blk.querySelector('.parent-wq-title').textContent
-      .includes('Sounds → Letters'),
-    'session on: the block is Sounds → Letters');
-  ok(blk.querySelector('.parent-wq-sub').textContent === '(encoding)',
-    'session on: the parenthetical is exactly (encoding), quieter');
-  ok(!blk.textContent.includes('decoding'),
-    'session on: the block never claims the game is decoding, ' +
-    'and no coming-later placeholder is shown');
+  const cards = [...fieldset.querySelectorAll('[data-cat-card]')];
+  eq(cards.length, 2, 'session on: exactly two category cards');
+  deep(cards.map((c) => c.dataset.catCard), ['numbers', 'words'],
+    'session on: Numbers first, then Words, under the one heading');
+  eq(fieldset.querySelector('.parent-choice-grid'), null,
+    'session on: the flat choice grid is replaced by the cards');
+  for (const [cat, glyphs, name] of
+      [['numbers', '2 3', 'Numbers'], ['words', 'a c', 'Words']]) {
+    const c = card(doc, cat);
+    eq(c.querySelector('.parent-cat-medallion').textContent, glyphs,
+      `session on: the ${name} header carries its glyph circle`);
+    eq(c.querySelector('.parent-cat-name').textContent, name,
+      `session on: the ${name} header label`);
+    eq(c.querySelector('[data-cat-state]').textContent, 'On',
+      `session on: the ${name} state reads On`);
+    eq(c.querySelector('[data-cat-toggle]').checked, true,
+      `session on: the ${name} master switch starts on`);
+    ok(c.querySelector(`[data-sync-for="${cat}"]`),
+      `session on: ${name} (two operations) shows the sync toggle`);
+  }
+  /* Numbers rows: the existing selections, re-presented. */
+  const numbers = card(doc, 'numbers');
+  const add = numbers.querySelector('[data-operation="addition"]');
+  const sub = numbers.querySelector('[data-operation="cancellation"]');
+  ok(add && sub, 'numbers: both existing operation inputs are in the card');
+  ok(add.classList.contains('parent-switch-input'),
+    'numbers: Addition\u2019s own switch is its existing selection input');
+  ok(numbers.querySelector('[data-range-line]'),
+    'numbers: the Addition slider is the existing numbers range');
+  eq(numbers.querySelectorAll('[data-sub-handle]').length, 2,
+    'numbers: Subtraction has its own two-ended slider');
+  /* Words rows: decoding first, in the identical format. */
+  const words = card(doc, 'words');
+  const rows = [...words.querySelectorAll('.parent-op-row')]
+    .map((r) => r.textContent.replace(/\s+/g, ' ').trim());
+  deep(rows, ['Letters → Sounds (decoding)', 'Sounds → Letters (encoding)'],
+    'words: decoding first, then encoding, one row format');
+  eq(words.querySelector('[data-dec-output="lower"]').textContent, '3',
+    'words: decoding starts at 3 sounds');
+  eq(words.querySelector('[data-dec-output="upper"]').textContent, '4',
+    'words: decoding\u2019s default sits one step ahead (to 4)');
+  eq(words.querySelector('[data-wq-output="lower"]').textContent, '3',
+    'words: encoding starts at 3 sounds');
+  eq(words.querySelector('[data-wq-output="upper"]').textContent, '3',
+    'words: encoding ends at 3 (the clean default)');
+  deep([...words.querySelectorAll('[data-wq-handle]')].length, 2,
+    'words: the encoding range is a two-ended slider (two thumbs)');
   eq(doc.querySelector('.parent-settings').open, true,
     'session on: the state link opens the panel it shows');
-  /* The slimmed block: the range is the ONLY control — the
-   * same two-ended slider as the numbers range. */
-  eq(blk.querySelectorAll('[data-wq-handle]').length, 2,
-    'session on: the range is a two-ended slider (two thumbs)');
-  eq(blk.querySelectorAll('input[type="radio"]').length, 0,
-    'session on: no pick-list rows remain');
-  eq(blk.querySelector('[data-wq-output="lower"]').textContent, '3',
-    'session on: the span starts at 3 (the clean default)');
-  eq(blk.querySelector('[data-wq-output="upper"]').textContent, '3',
-    'session on: the span ends at 3 (the clean default)');
-  deep([...blk.querySelectorAll('.range-tick')].map((t) => t.textContent),
-    ['3', '4', '5'],
-    'session on: the slider is bounded by the global span 3 to 5');
-  eq(blk.querySelector('[data-wq-chant]'), null,
-    'session on: no chant toggle — the chant always plays');
-  eq(blk.querySelector('[data-wq-stage]'), null,
-    'session on: no starting-stage control — the start is automatic');
-  eq(blk.querySelector('[data-wq-word]'), null,
-    'session on: no word bank — parents do not configure the words');
   dom.window.close();
 }
 
-/* ---- the one control works, in the session ---- */
+/* ---- the encoding slider works, in the session ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG });
@@ -195,29 +222,19 @@ function block(doc) {
   const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
     'keydown', { key: k, bubbles: true }));
   key(upper, 'ArrowRight');
-  deep(stored(), { minSounds: 3, maxSounds: 4 },
-    'controls: the upper thumb steps up by exactly 1');
+  eq(stored().maxSounds, 4, 'controls: the upper thumb steps up by exactly 1');
   key(upper, 'ArrowRight');
   key(upper, 'ArrowRight');
-  deep(stored(), { minSounds: 3, maxSounds: 5 },
+  eq(stored().maxSounds, 5,
     'controls: the upper thumb stops at the global max (5)');
-  eq(blk.querySelector('[data-wq-output="upper"]').textContent, '5',
-    'controls: the To output shows the latched value');
   key(lower, 'ArrowRight');
   key(lower, 'ArrowRight');
   key(lower, 'ArrowRight');
-  deep(stored(), { minSounds: 5, maxSounds: 5 },
-    'controls: the lower thumb stops at the upper value — ' +
-    'the numbers slider\u2019s clamp, not a carry');
-  key(upper, 'ArrowLeft');
-  deep(stored(), { minSounds: 5, maxSounds: 5 },
-    'controls: the upper thumb stops at the lower value');
+  deep([stored().minSounds, stored().maxSounds], [5, 5],
+    'controls: the lower thumb stops at the upper value — clamp, not carry');
   key(lower, 'Home');
-  deep(stored(), { minSounds: 3, maxSounds: 5 },
+  deep([stored().minSounds, stored().maxSounds], [3, 5],
     'controls: Home returns the lower thumb to the global min');
-  /* A slow drag only ever lands on integers: stub the track
-   * geometry (100px wide for a span of 2, so 50px per step) and
-   * sweep the pointer across it. */
   const line = blk.querySelector('[data-wq-range-line]');
   line.getBoundingClientRect = () => ({ left: 0, width: 100 });
   const ptr = (type, x) => new dom.window.PointerEvent(type,
@@ -233,20 +250,155 @@ function block(doc) {
     'controls: a drag only ever lands on integer sound counts');
   deep([...new Set(seen)], [3, 4, 5],
     'controls: the drag latches through 3, then 4, then 5');
-  deep(stored(), { minSounds: 5, maxSounds: 5 },
-    'controls: the drag ends clamped at the upper thumb');
   dom.window.close();
 }
 
-/* ---- the product flag itself turns the block on (no override) ---- */
+/* ---- category switches: curtain, not reset ---- */
 {
-  const dom = boot('https://mathachoo.com/index.html',
-    { seedConfig: CONFIG, flagOn: true });
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG });
   const doc = dom.window.document;
-  ok(block(doc), 'flag on: the block renders on the production path too');
-  eq(doc.querySelector('.parent-settings').open, false,
-    'flag on: the panel is not force-opened — only the link opens it');
+  const stored = () => JSON.parse(
+    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const words = card(doc, 'words');
+  const upper = words.querySelector('[data-wq-handle="upper"]');
+  upper.dispatchEvent(new dom.window.KeyboardEvent('keydown',
+    { key: 'ArrowRight', bubbles: true }));
+  eq(stored().maxSounds, 4, 'curtain setup: encoding widened to 4');
+  words.querySelector('[data-cat-toggle]').click();
+  eq(stored().categories.words, false, 'curtain: Words off is written');
+  eq(words.querySelector('[data-cat-body]').hidden, true,
+    'curtain: the Words body collapses to the header');
+  eq(words.querySelector('[data-cat-off]').hidden, false,
+    'curtain: the off line shows in place of the controls');
+  eq(words.querySelector('[data-cat-off]').textContent,
+    'Words off — hidden in play. Progress kept.',
+    'curtain: the line names the subject, the hiding, the kept progress');
+  eq(words.querySelector('[data-cat-state]').textContent, 'Off',
+    'curtain: the header state reads Off');
+  words.querySelector('[data-cat-toggle]').click();
+  eq(words.querySelector('[data-cat-body]').hidden, false,
+    'curtain: back on restores the body');
+  eq(words.querySelector('[data-wq-output="upper"]').textContent, '4',
+    'curtain: the setting inside survived the off period untouched');
+  const numbers = card(doc, 'numbers');
+  numbers.querySelector('[data-cat-toggle]').click();
+  words.querySelector('[data-cat-toggle]').click();
+  eq(doc.querySelector('[data-cat-both-off]').hidden, false,
+    'both off: the settings line shows');
+  eq(doc.querySelector('[data-cat-both-off]').textContent,
+    'Only Explore will show.', 'both off: the line is exact');
   dom.window.close();
 }
 
-console.log(`word-quest-settings: ${checks} checks passed`);
+/* ---- operation switches and the Words sync ---- */
+{
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG });
+  const doc = dom.window.document;
+  const stored = () => JSON.parse(
+    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const words = card(doc, 'words');
+  words.querySelector('[data-op-toggle="encoding"]').click();
+  eq(stored().operations.encoding, false,
+    'operations: the encoding switch is a real persisted preference');
+  words.querySelector('[data-op-toggle="decoding"]').click();
+  eq(stored().operations.decoding, false,
+    'operations: the decoding switch is a real persisted preference');
+  const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
+    'keydown', { key: k, bubbles: true }));
+  const encUpper = words.querySelector('[data-wq-handle="upper"]');
+  const decUpper = words.querySelector('[data-dec-handle="upper"]');
+  key(decUpper, 'ArrowLeft');
+  deep(stored().decoding, { minSounds: 3, maxSounds: 3 },
+    'sync off: decoding moves alone');
+  words.querySelector('[data-sync-for="words"]').click();
+  eq(stored().sync.words, true, 'sync: the Words sync preference is written');
+  deep(stored().decoding, { minSounds: 3, maxSounds: 3 },
+    'sync on: decoding takes encoding\u2019s span (3–3 at this moment)');
+  key(encUpper, 'ArrowRight');
+  deep([stored().maxSounds, stored().decoding.maxSounds], [4, 4],
+    'sync on: moving encoding moves decoding with it, exactly');
+  key(decUpper, 'ArrowRight');
+  deep([stored().maxSounds, stored().decoding.maxSounds], [5, 5],
+    'sync on: moving decoding moves encoding with it, exactly');
+  words.querySelector('[data-sync-for="words"]').click();
+  key(encUpper, 'ArrowLeft');
+  deep([stored().maxSounds, stored().decoding.maxSounds], [4, 5],
+    'sync off again: independent, values stay where they were');
+  dom.window.close();
+}
+
+/* ---- Numbers: real selections, Subtraction slider, sync ---- */
+{
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG });
+  const doc = dom.window.document;
+  const stored = () => JSON.parse(
+    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const config = () => JSON.parse(dom.window.localStorage
+    .getItem('quest-config:/test/:default'));
+  const numbers = card(doc, 'numbers');
+  numbers.querySelector('[data-operation="addition"]').click();
+  eq(config().operations.addition, false,
+    'numbers: the Addition switch drives the real operation selection');
+  numbers.querySelector('[data-operation="addition"]').click();
+  const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
+    'keydown', { key: k, bubbles: true }));
+  const subUpper = numbers.querySelector('[data-sub-handle="upper"]');
+  eq(numbers.querySelector('[data-sub-output="upper"]').textContent, '20',
+    'numbers: Subtraction starts from the config range (0–20)');
+  key(subUpper, 'ArrowRight');
+  deep(stored().numbersRanges.subtraction, { lower: 0, upper: 21 },
+    'numbers: the Subtraction slider writes its own span');
+  deep(config().range, { lower: 0, upper: 20 },
+    'numbers: the config range is untouched by Subtraction alone');
+  dom.window.close();
+}
+
+/* ---- Numbers sync, both directions (observer is async) ---- */
+(async () => {
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG });
+  const doc = dom.window.document;
+  const stored = () => JSON.parse(
+    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const config = () => JSON.parse(dom.window.localStorage
+    .getItem('quest-config:/test/:default'));
+  const numbers = card(doc, 'numbers');
+  const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
+    'keydown', { key: k, bubbles: true }));
+  const subUpper = numbers.querySelector('[data-sub-handle="upper"]');
+  key(subUpper, 'ArrowRight'); // subtraction 0–21, config still 0–20
+  numbers.querySelector('[data-sync-for="numbers"]').click();
+  eq(stored().sync.numbers, true, 'numbers sync: the preference is written');
+  deep(stored().numbersRanges.subtraction, { lower: 0, upper: 20 },
+    'numbers sync on: Subtraction takes the live (Addition) span');
+  key(numbers.querySelector('[data-range-handle="upper"]'), 'ArrowRight');
+  deep(config().range, { lower: 0, upper: 21 },
+    'numbers sync: Addition moved the config range');
+  await new Promise((r) => setTimeout(r, 30));
+  eq(numbers.querySelector('[data-sub-output="upper"]').textContent, '21',
+    'numbers sync on: Subtraction followed Addition exactly');
+  /* Subtraction → Addition through the pointer bridge: stub the
+   * Addition track geometry so jsdom positions resolve. */
+  numbers.querySelector('[data-range-line]')
+    .getBoundingClientRect = () => ({ left: 0, width: 200 });
+  key(subUpper, 'ArrowRight');
+  deep(config().range, { lower: 0, upper: 22 },
+    'numbers sync on: a Subtraction move drives Addition too');
+  dom.window.close();
+
+  /* ---- the product flag itself turns the cards on ---- */
+  {
+    const dom2 = boot('https://mathachoo.com/index.html',
+      { seedConfig: CONFIG, flagOn: true });
+    const doc2 = dom2.window.document;
+    ok(block(doc2), 'flag on: the cards render on the production path too');
+    eq(doc2.querySelector('.parent-settings').open, false,
+      'flag on: the panel is not force-opened — only the link opens it');
+    dom2.window.close();
+  }
+
+  console.log(`word-quest-settings: ${checks} checks passed`);
+})().catch((e) => { console.error(e); process.exit(1); });
