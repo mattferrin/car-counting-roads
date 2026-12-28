@@ -495,8 +495,8 @@ function arrowPins() {
     'arrow points are computed in lane-local layout coordinates (offsets), never from scrollable rects');
   assert.ok(css.includes('.iv-arrow-soft {opacity:.6}'),
     'softened hops recede only to .6, so their hand-drawn heads stay readable');
-  assert.ok(css.includes('animation:iv-replay-pulse 1.7s ease-in-out infinite'),
-    'the speak button breathes continuously on the completed board — look at me, click me');
+  assert.ok(css.includes('animation:iv-replay-pulse 1.5s ease-in-out infinite'),
+    'the speak button invites continuously on the completed board — look at me, click me');
   assert.ok(css.includes('.iv-replay.iv-replay-seen'),
     'once pressed, the invitation settles to its static gold ring');
   assert.ok(css.includes('.iv-glow {box-shadow:'),
@@ -507,7 +507,7 @@ function arrowPins() {
   assert.ok(begin.slice(0, 900).includes('if (!colourReady())'),
     'the replay dance gates on the colour before anything draws');
   const onclick = source.slice(source.indexOf('function pressReplay'),
-    source.indexOf('progress.append(replay)'));
+    source.indexOf('function showReplay'));
   assert.ok(!onclick.includes("classList.remove('iv-compare')"),
     'the replay never removes the colouring (no re-colour, no flash)');
 }

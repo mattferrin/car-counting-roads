@@ -612,6 +612,26 @@
         : top + (window.scrollY || 0) - (vh - height) / 2;
       scrollWindowTo(Math.max(0, Math.round(dest)));
     }
+    /* The speak press's framing (Matt, 2026-12-27): scroll
+     * just enough to frame the whole board — both boxes — so
+     * the full arrow dance is visible while the song plays,
+     * and not at all when the board is already fully framed.
+     * Minimal by design, where the celebration dance's trip
+     * above centres on the numbers: reveal whichever edge is
+     * cut (the top, on a board taller than the view), no
+     * further. scrollWindowTo picks the motion — smooth, or
+     * instant under reduced motion. */
+    function frameBoard() {
+      const rect = board.getBoundingClientRect();
+      const vh = window.innerHeight || 0;
+      if (!rect.height || !vh) return;
+      if (rect.top >= 0 && rect.bottom <= vh) return;
+      const y = window.scrollY || 0;
+      const dest = rect.height >= vh || rect.top < 0
+        ? y + rect.top - 8
+        : y + rect.bottom - vh + 8;
+      scrollWindowTo(Math.max(0, Math.round(dest)));
+    }
     function startDance() {
       if (reduced()) return;
       let waited = 0, stageSeen = false;
@@ -1259,7 +1279,9 @@
      * waits for the colour, then begins on the coloured
      * board, its late lines skipped rather than shifted (its
      * poll re-checks the song at once). Under reduced motion
-     * the arrows simply appear, fully drawn. */
+     * the arrows simply appear, fully drawn. Either way the
+     * start first frames the board (frameBoard): the press
+     * travels just enough to see the whole dance. */
     function beginSongDance(lead, durationMs, enteredAt) {
       if (!colourReady()) {
         if (danceStartTimer) clearTimeout(danceStartTimer);
@@ -1275,12 +1297,16 @@
        * truthiness — the anchor must stay the song's start. */
       const startedAt = enteredAt == null ? Date.now() : enteredAt;
       if (reduced()) {
+        /* Reduced motion still frames the board for the
+         * dance — instantly (scrollWindowTo's auto branch),
+         * where the old path simply never travelled. */
+        frameBoard();
         startArrowDance(lead, startedAt, durationMs, true);
         return;
       }
       danceHome = window.scrollY || 0;
       danceBeganAt = Date.now();
-      scrollToNumbers();
+      frameBoard();
       startArrowDance(lead, startedAt, durationMs, false);
       board.classList.add('iv-dancing');
       armDanceStopper();
@@ -1383,15 +1409,39 @@
         '<span class="iv-replay-label">Speak</span>';
       replay.setAttribute('aria-label', 'Play the inverse song');
       replay.onclick = pressReplay;
-      progress.append(replay);
+      /* The seat (Matt, 2026-12-27, superseding the seam
+       * strip): directly beside the celebration banner's Next
+       * button, on its right — the exact spot the completing
+       * hand already travels to, so the song is found by the
+       * reaching hand instead of hunted for mid-board. The
+       * banner carries two Nexts across the completed board's
+       * life: its own #new-mystery, and the phase review's
+       * #review-next, which is the visible one in the settled
+       * review state (the banner's own sits display:none
+       * there) and already waits in the banner, after it.
+       * Speak follows the review Next when it is present, so
+       * in every state it stands directly right of the Next
+       * the child actually sees; a hidden Next in between
+       * renders nothing, so the fallback order costs nothing.
+       * One button only: the strip keeps the medallion during
+       * play and remains the fallback seat if a page ever
+       * lacks the banner. The banner's row layout for the
+       * pair is inverse-quest.css's :has(> .iv-replay) rules. */
+      const banner = document.getElementById('celebrate-banner');
+      const next = [document.getElementById('review-next'),
+        document.getElementById('new-mystery')]
+        .find(el => el && banner && el.parentElement === banner);
+      if (next) next.after(replay);
+      else progress.append(replay);
       layout();
     }
 
     // At pair completion the strip medallion flies off to become
     // the reward: a clone travels from the strip to the earned
     // stamp's celebration home (falling back to the equation bar),
-    // the strip medallion is gone, and Replay appears in its place
-    // wearing its continuous invitation pulse (see inverse-quest.css). Under
+    // the strip medallion is gone, and Speak appears beside the
+    // banner's Next wearing its continuous invitation (see
+    // inverse-quest.css). Under
     // reduced motion — or with no animation support — the swap is
     // immediate: no flight, medallion gone, Replay present.
     function flyOff() {

@@ -79,12 +79,12 @@ async function verify(add, second, moves, ones = 3) {
     second ? 2 * (ones + 1) : 0);
   if (second) {
     const rows = [...doc.querySelectorAll('.iv-compare .iv-row')];
-    // At pair completion the medallion flies off to become the
-    // reward (immediate under this harness's reduced motion): the
-    // strip medallion is gone and Replay stands in its place.
+    // At pair completion the medallion flies off to become the reward
+    // (immediate under reduced motion): Speak stands beside Next.
     assert.equal(doc.querySelectorAll('.iv-medal').length, 0,
       'strip medallion flew off at completion');
-    assert.ok(doc.querySelector('.iv-replay'), 'replay appears after the fly-off');
+    const replayEl = doc.querySelector('.iv-replay');
+    assert.ok(replayEl && replayEl.previousElementSibling === doc.querySelector('#new-mystery'), 'speak sits in the banner, directly right of Next');
     doc.querySelector('.iv-replay').click();
     assert.ok(rows.every(line => line.isConnected));
     for (const line of rows) {
@@ -180,8 +180,8 @@ async function verify(add, second, moves, ones = 3) {
     // centred on the perceived object (face + 5px ledge), not the
     // flat circle; the strip's 7px padding gives the centred ring
     // clear space on every side.
-    assert.ok(pulseBlock.includes('0 2.5px 0 5px #f2b23455') &&
-      pulseBlock.includes('0 2.5px 14px 3px #f2b23488'),
+    assert.ok(pulseBlock.includes('0 2.5px 0 7px #f2b2347a') &&
+      pulseBlock.includes('0 2.5px 20px 4px #f2b234a6'),
       'replay pulse halo is centred on the face+ledge silhouette');
     assert.ok(!pulseBlock.includes('0 0 0 5px') && !pulseBlock.includes('0 0 14px'),
       'no box-centred halo layer remains in the replay pulse');
