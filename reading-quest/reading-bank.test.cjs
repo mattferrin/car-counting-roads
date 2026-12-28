@@ -51,6 +51,10 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
     lastTier[w.sounds] = w.tier;
     ok(html.includes(`<symbol id="${w.pic}"`),
       `${w.id}: its picture symbol exists in the page`);
+    ok(w.emoji && typeof w.emoji.name === 'string' && w.emoji.name.length > 0,
+      `${w.id}: it records its Fluent Emoji asset name`);
+    ok(w.emoji && /^[0-9A-F]{4,6}( [0-9A-F]{4,6})*$/.test(w.emoji.cp),
+      `${w.id}: it records its Fluent codepoint(s)`);
     if (w.rival) {
       const r = w.rival;
       ok(r.pos >= 0 && r.pos < w.units.length,
@@ -66,6 +70,14 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
         `${w.id}: the rival party text names the word itself`);
     }
   }
+  eq(W.WORDS.filter((w) => w.emoji).length, 30,
+    'every word in the bank carries a Fluent mapping (no custom remainder)');
+  eq(new Set(W.WORDS.map((w) => w.emoji.cp)).size, 30,
+    'no two words share a Fluent pictogram');
+  ok(!W.wordById('sofa') && !W.wordById('muffin'),
+    'sofa and muffin are out (no unambiguous Fluent pictogram)');
+  ok(W.wordById('taco') && W.wordById('rabbit'),
+    'taco and rabbit replaced them at the same counts and tiers');
   const list = W.bankListText();
   for (const w of W.WORDS) {
     ok(list.includes(w.word), `the grown-up bank list names ${w.word}`);
@@ -111,7 +123,7 @@ function activeIds(doc) {
   const d4 = bootWithSettings(
     'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
     { minSounds: 4, maxSounds: 4 });
-  eq(activeIds(d4.window.document).join(','), 'sofa,hammer,train',
+  eq(activeIds(d4.window.document).join(','), 'taco,hammer,train',
     'range 4–4: the rotation is the first 4-sound words, in bank order');
   d4.window.close();
   const d5 = bootWithSettings(
@@ -132,12 +144,12 @@ function activeIds(doc) {
   d3.window.close();
 }
 {
-  // The sounds4 link IS the range: SOFA, four slots, 4-sound
+  // The sounds4 link IS the range: TACO, four slots, 4-sound
   // rotation, straight onto the keyboard (chant skipped).
   const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=sounds4');
   const doc = dom.window.document;
-  eq(doc.getElementById('pic-use').getAttribute('href'), '#pic-sofa',
-    'sounds4: the first encounter is SOFA');
+  eq(doc.getElementById('pic-use').getAttribute('href'), '#pic-taco',
+    'sounds4: the first encounter is TACO');
   eq(doc.querySelectorAll('.rq-slot').length, 4, 'sounds4: four slots');
   eq(doc.querySelectorAll('.rq-slot')[0].textContent, '?',
     'sounds4: stage 1 blanks the first sound');
