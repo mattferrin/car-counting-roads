@@ -35,62 +35,9 @@ const deep = (a, b, m) => {
 };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
-const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const indexHtml = read('index.html');
-const FILES = ['product-flags.js', 'theme-switch.js', 'profiles.js',
-  'quest-range.js', 'dual-range.js', 'parent-settings.js',
-  'subject-badges.js', 'reading-words.js',
-  'word-quest-settings.js'];
-
-function boot(url, opts) {
-  opts = opts || {};
-  const dom = new JSDOM(indexHtml, {
-    url, runScripts: 'dangerously',
-    beforeParse(window) {
-      if (opts.seedConfig) {
-        window.localStorage.setItem('quest-config:/test/:default',
-          JSON.stringify(opts.seedConfig));
-        window.localStorage.setItem('quest-config:/:default',
-          JSON.stringify(opts.seedConfig));
-      }
-    }
-  });
-  const w = dom.window;
-  for (const f of FILES) {
-    w.eval(read(f));
-    if (f === 'product-flags.js' && opts.flagOn) {
-      w.ProductFlags.wordQuest = true;
-    }
-  }
-  return dom;
-}
-const CONFIG = { version: 2, operations: { addition: true, cancellation: true },
-  modes: { guided: true, free: true } };
-const FULL_DEFAULTS = {
-  minSounds: 3, maxSounds: 3,
-  decoding: { minSounds: 3, maxSounds: 4 },
-  categories: { numbers: true, words: true },
-  operations: { decoding: true, encoding: true },
-  sync: { numbers: false, words: false },
-  numbersRanges: null
-};
-function block(doc) {
-  return doc.querySelector('[data-word-quest-settings]');
-}
-function card(doc, cat) {
-  return doc.querySelector(`[data-cat-card="${cat}"]`);
-}
-/* The one canonical Solve description: the Solve line in the
- * modes fieldset ("Games that are on"). */
-function solveDesc(doc) {
-  const input = doc.querySelector('.parent-modes [data-mode="guided"]');
-  const label = input && input.closest('label');
-  return label ? label.querySelector('small') : null;
-}
-const SOLVE_MIXED = 'Numbers and Words, mixed in one game. ' +
-  'Every tap helps reach the answer.';
-const SOLVE_NUMBERS = 'Every move helps solve the problem.';
-const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
+const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
+  WORDS_ON_RECORD, SOLVE_MIXED, SOLVE_NUMBERS, SOLVE_WORDS } =
+  require('./test-helpers/word-quest-settings-harness.cjs');
 
 /* ---- the store: validation, defaults, round-trip ---- */
 {
@@ -167,7 +114,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- the session override is /test/-only ---- */
 {
   const dom = boot('https://mathachoo.com/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   eq(block(dom.window.document), null,
     'production path: #wordQuest=session is ignored');
   dom.window.close();
@@ -176,7 +123,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- session override on /test/: the two cards in place ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const fieldset = doc.querySelector('.parent-operations');
   const cards = [...fieldset.querySelectorAll('[data-cat-card]')];
@@ -216,9 +163,10 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
     'badges: the Words header badge carries a letter');
   for (const cat of ['numbers', 'words']) {
     const head = card(doc, cat).querySelector('.parent-cat-head');
-    const kids = [...head.children];
-    ok(kids.indexOf(head.querySelector('.wq-badge')) <
-      kids.indexOf(head.querySelector('.parent-cat-name')),
+    const badge = head.querySelector('.wq-badge');
+    const name = head.querySelector('.parent-cat-name');
+    ok(badge.compareDocumentPosition(name) &
+      badge.DOCUMENT_POSITION_FOLLOWING,
       `badges: the ${cat} header badge leads the name`);
   }
   const solveBadge = doc.querySelector('.parent-modes [data-mode="guided"]')
@@ -294,7 +242,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- the encoding slider works, in the session ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const blk = block(doc);
   const stored = () => JSON.parse(
@@ -338,7 +286,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- category switches: curtain, not reset ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const stored = () => JSON.parse(
     dom.window.sessionStorage.getItem('word-quest:settings'));
@@ -386,7 +334,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- operation switches and the Words sync ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const stored = () => JSON.parse(
     dom.window.sessionStorage.getItem('word-quest:settings'));
@@ -442,7 +390,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- Numbers: real selections, Subtraction slider, sync ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const stored = () => JSON.parse(
     dom.window.sessionStorage.getItem('word-quest:settings'));
@@ -469,7 +417,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- per-operation examples ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const numbers = card(doc, 'numbers');
   const addEx = numbers.querySelector('.parent-range-examples');
@@ -497,7 +445,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- the Solve badge follows the masters; Words examples ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const badge = () => doc.querySelector('.parent-modes [data-mode="guided"]')
     .closest('label').querySelector('.wq-badge');
@@ -536,7 +484,7 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 /* ---- Numbers sync, both directions (observer is async) ---- */
 (async () => {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG });
+    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const stored = () => JSON.parse(
     dom.window.sessionStorage.getItem('word-quest:settings'));

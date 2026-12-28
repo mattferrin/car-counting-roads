@@ -108,8 +108,11 @@ function wordCard(doc) {
     'session on: the card sits inside the Solve group — after the ' +
     'cancellation Solve card, before Explore');
   eq(card.hidden, false, 'session on: the card is visible');
-  eq(card.querySelector('h2').textContent, 'Solve',
+  eq(card.querySelector('h2').childNodes[0].textContent.trim(), 'Solve',
     'session on: it is a Solve card (Solve is the mode, words a subject)');
+  var expTag = card.querySelector('h2 .wq-exp-tag');
+  ok(expTag && expTag.textContent === 'Experimental',
+    'session on: the card carries the EXPERIMENTAL tag on its title');
   ok(card.querySelector('p').textContent.includes('find the letter'),
     'session on: its line names the word subject');
   const links = [...card.querySelectorAll('.choose-world')];
@@ -148,18 +151,30 @@ function wordCard(doc) {
   dom.window.close();
 }
 
-/* ---- the product flag itself turns the card on (no override) ---- */
+/* ---- the product flag, no override: Words defaults OFF ---- */
 {
   const dom = boot('https://mathachoo.com/games.html', { flagOn: true });
   const doc = dom.window.document;
-  ok(wordCard(doc), 'flag on: the card renders on the production path too');
-  deep(cards(doc),
-    ['addition-quest', 'cancellation-quest', 'word-quest', 'free-play'],
-    'flag on: same place in the Solve group');
+  eq(wordCard(doc), null,
+    'flag on, no settings record: Words defaults OFF — no card until ' +
+    'a parent turns Words on in Parental Settings');
+  deep(cards(doc), ['addition-quest', 'cancellation-quest', 'free-play'],
+    'flag on, no record: Solve presents as numbers only');
   eq(dom.window.sessionStorage.getItem('mathachoo:entered:/test/'), null,
     'flag on: no entry marker is written — entry stays Play\u2019s own business');
   dom.window.close();
 }
+{
+  const dom = boot('https://mathachoo.com/games.html',
+    { flagOn: true, seedSettings: { categories: { words: true } } });
+  const doc = dom.window.document;
+  ok(wordCard(doc), 'flag on, Words turned on: the card renders');
+  deep(cards(doc),
+    ['addition-quest', 'cancellation-quest', 'word-quest', 'free-play'],
+    'flag on, Words on: same place in the Solve group');
+  dom.window.close();
+}
+
 
 /* ---- a Solve card follows the Solve visibility rule ---- */
 {
@@ -184,7 +199,7 @@ function wordCard(doc) {
 }
 {
   const dom = boot('https://mathachoo.com/test/games.html#wordQuest=session',
-    { seedSettings: { categories: { numbers: false } } });
+    { seedSettings: { categories: { numbers: false, words: true } } });
   const doc = dom.window.document;
   ok(wordCard(doc), 'numbers off: the Word Quest card still renders');
   ok(doc.querySelector('.choose-games').classList.contains('wq-numbers-off'),

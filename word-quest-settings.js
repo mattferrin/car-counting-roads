@@ -1,26 +1,19 @@
-/* Word Quest session settings + its Parental Settings categories.
- * The store (window.WordQuestSettings): the Words ranges — SOUNDS (phonemes)
- * per word, for encoding and decoding alike (sound count is the load
- * measure) — plus the category state (masters, Words switches, sync
- * preferences) and the Numbers per-operation ranges (Subtraction's span;
- * Addition's is the config's own). Every range runs on the shared two-ended
- * slider (dual-range.js); defaults carry the developmental lag (decoding
- * 3–4, encoding 3–3). The record lives in session storage under the
- * registered `word-quest:settings` key — session only, never persisted.
+/* Word Solve session settings + its Parental Settings categories.
+ * The store (window.WordQuestSettings): the Words ranges — SOUNDS
+ * (phonemes) per word, encoding and decoding alike — plus the category
+ * state (masters, switches, sync) and the Numbers per-operation ranges.
+ * Every range runs on the shared slider (dual-range.js); defaults carry
+ * the lag (decoding 3–4, encoding 3–3) and Words OFF (a parent turns it
+ * on). The record lives in session storage under the registered
+ * `word-quest:settings` key — session only, never persisted.
  * The categories (gate only): with the `wordQuest` flag on, Operations
- * groups into two sibling CARDS of identical grammar — Numbers and Words —
- * each crowned by a header band (medallion, subject badge, master switch;
- * off collapses the card to its header plus one line: hidden in play,
- * progress kept), one boxed section per operation (name, own switch, own
- * slider, own examples), and a sync bridge — a centred pill straddling the
- * seam between the sections. Numbers re-presents the existing operation
- * selections and range; Words holds decoding first, then encoding — real
- * preferences
- * for Word Solve (both operations live on word-quest.html). Off categories are absent from the game list, never
- * greyed (word-quest-card.js). This script also owns the one canonical
- * Solve description and its state-aware subject badge. Flag off, it changes
- * nothing. On /test/, #wordQuest=session is the session override and opens
- * the panel. */
+ * groups into two sibling CARDS — Numbers and Words — each crowned by a
+ * header band (medallion, badge, master switch; off collapses it to its
+ * header plus one line), one boxed section per operation, and a sync
+ * bridge on the seam. Words holds decoding first, then encoding (both
+ * live on word-quest.html); this script also owns the one canonical
+ * Solve description and its state-aware badge. Flag off, it changes
+ * nothing; on /test/, #wordQuest=session opens the panel. */
 (function (root) {
   'use strict';
   /* ---------- the session settings store ---------- */
@@ -73,7 +66,7 @@
     var out = { minSounds: enc.minSounds, maxSounds: enc.maxSounds };
     out.decoding = spanOr(value.decoding, DECODING_DEFAULTS);
     if (!out.decoding) return null;
-    out.categories = flagsOr(value.categories, { numbers: true, words: true });
+    out.categories = flagsOr(value.categories, { numbers: true, words: false });
     if (!out.categories) return null;
     out.operations = flagsOr(value.operations, { decoding: true, encoding: true });
     if (!out.operations) return null;
@@ -92,7 +85,7 @@
   function defaults() {
     return { minSounds: ENCODING_DEFAULTS.minSounds, maxSounds: ENCODING_DEFAULTS.maxSounds,
       decoding: { minSounds: DECODING_DEFAULTS.minSounds, maxSounds: DECODING_DEFAULTS.maxSounds },
-      categories: { numbers: true, words: true }, operations: { decoding: true, encoding: true },
+      categories: { numbers: true, words: false }, operations: { decoding: true, encoding: true },
       sync: { numbers: false, words: false }, numbersRanges: null };
   }
 
@@ -169,7 +162,7 @@
     return s;
   }
 
-  /* A sounds range in the numbers range's own grammar (caption, From/To row, DualRange line, ticks). */
+  /* A sounds range in the numbers range's own grammar. */
   function buildSoundsRange(prefix, span) {
     var wrap = el('div');
     wrap.appendChild(el('p', 'parent-wq-label', 'Sounds in a word'));
@@ -243,7 +236,17 @@
     medallion.setAttribute('aria-hidden', 'true');
     head.appendChild(medallion);
     head.appendChild(badgeEl(cat === 'numbers' ? 'numbers' : 'letters', true));
-    head.appendChild(el('span', 'parent-cat-name', name));
+    if (cat === 'words') {
+      /* The tag rides under the name: the header row is at capacity. */
+      var nameWrap = el('span', 'parent-cat-name-wrap');
+      nameWrap.appendChild(el('span', 'parent-cat-name', name));
+      var expTag = el('span', 'wq-exp-tag', 'Experimental');
+      expTag.setAttribute('data-exp-tag', 'words');
+      nameWrap.appendChild(expTag);
+      head.appendChild(nameWrap);
+    } else {
+      head.appendChild(el('span', 'parent-cat-name', name));
+    }
     var state = el('span', 'parent-cat-state', 'On');
     state.setAttribute('data-cat-state', cat); head.appendChild(state);
     var toggle = switchInput('data-cat-toggle', cat, read().categories[cat]);
@@ -269,17 +272,17 @@
     return s;
   }
 
-  /* The sync bridge: a centred pill straddling the seam between the
-   * sections — link icon, label, small switch; not a third row. */
+  /* The sync bridge: a centred pill on the seam — switch, icon, label. */
   var LINK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
   function syncBridge(cat) {
     var row = el('label', 'parent-sync-bridge');
+    var input = switchInput('data-sync-for', cat, read().sync[cat]);
+    input.classList.add('parent-switch-sm');
+    input.setAttribute('aria-label', 'Use the same range for both');
+    row.appendChild(input);
     var icon = el('span', 'parent-sync-icon'); icon.innerHTML = LINK_SVG;
     row.appendChild(icon);
     row.appendChild(el('span', 'parent-sync-label', 'Use the same range for both'));
-    var input = switchInput('data-sync-for', cat, read().sync[cat]);
-    input.classList.add('parent-switch-sm');
-    input.setAttribute('aria-label', 'Use the same range for both'); row.appendChild(input);
     return row;
   }
 
@@ -406,7 +409,7 @@
     var sign = op === 'addition' ? ' + ' : ' \u2212 ';
     return 'Examples: ' + picks.map(function (p) { return p.a + sign + p.b; }).join(' \u00b7 ');
   }
-  /* Each line shows only its own operation, from its own range (Subtraction's span is the shared range while sync is on); guided off, Subtraction's empties. */
+  /* Each line shows only its own operation, from its own range. */
   function renderExamples() {
     var cfg;
     try { cfg = root.QuestProfiles.loadConfig(root.location.pathname).config; }
@@ -423,8 +426,7 @@
 
   var decExamples = null;
   var encExamples = null;
-  /* Words examples: the Numbers pattern, from the bank (reading-words.js
-   * owns the picks). Decoding reads whole words; encoding blanks letter 1. */
+  /* Words examples: the Numbers pattern, from the bank's own picks. */
   function renderWordExamples() {
     var RW = root.ReadingWords;
     if (!RW || !RW.examplesLine) return;
@@ -477,9 +479,8 @@
 
   /* ----- assembly ----- */
 
-  /* The one canonical Solve description: the modes fieldset's Solve line,
-   * read live from the category masters on every flip (applyCategories
-   * re-renders it); the row's subject badge rides the same render. */
+  /* The one canonical Solve description, read live from the category
+   * masters on every flip; the row's subject badge rides the render. */
   var modes = panel.querySelector('.parent-modes');
   var guidedInput = modes && modes.querySelector('[data-mode="guided"]');
   var guidedLabel = guidedInput && guidedInput.closest('label');
@@ -502,7 +503,6 @@
     solveDesc.textContent = cats.numbers
       ? (cats.words ? SOLVE_TEXT.both : SOLVE_TEXT.numbers) : SOLVE_TEXT.words;
   }
-  /* Row badges trail the name (headers lead it): Solve's is state-aware. */
   var solveBadge = null;
   var gStrong = guidedLabel && guidedLabel.querySelector('strong');
   if (gStrong) { solveBadge = badgeEl('mixed', false); gStrong.appendChild(solveBadge); }

@@ -40,6 +40,12 @@ body:has(> :is(#gate,#games,#install), > .page .stacked-garages, > .page .wq-boa
   --mh-one-tint: #F9E8D8;
   --mh-op-ink: #2F3E50;
   --mh-op-tint: #EAE6DA;
+  /* The warm-attention set, declared in this scope too (same values
+   * as the quest scope's block below): the gate's resolution card,
+   * warning notes and the EXPERIMENTAL tag draw on it. */
+  --mh-reward-paper: #FFF5DC;
+  --mh-reward-edge: #C99B48;
+  --mh-reward-ink: #79500B;
   background: radial-gradient(ellipse at 10% 0%, #FFF4D9 0%, transparent 44%),
     linear-gradient(180deg, #DCEBF4 0%, #E8EEE8 53%, #CBDCC0 100%);
   background-attachment: fixed;
@@ -111,7 +117,7 @@ body:has(> #install) {
 #gate .parent-resolution-confirm {background:var(--mh-tint);color:var(--mh-control-ink);border-color:var(--mh-control-line);}
 #gate .parent-privacy-link a, #gate .parent-install-link a {color:var(--mh-brand);}
 #gate :is(.range-values output,.parent-range-examples,.parent-settings-chevron) {border-color:var(--mh-line);}
-#gate .range-track {background:var(--mh-track);border-color:#A7B7BE;}
+#gate .range-track {background:var(--mh-track);border-color:var(--pc-rim);}
 #gate :is(.range-fill,.range-handle) {background:var(--mh-action);}
 #gate .level-card[aria-pressed="true"] {background:var(--mh-tint);border-color:var(--mh-control-line);box-shadow:var(--tap-shadow),inset 0 0 0 2px var(--mh-control-ink);}
 #gate .parent-choice:has(input:focus-visible),
@@ -295,6 +301,14 @@ body:has(> main:not(.page)) .privacy-return {
   padding:0 .25rem;font-weight:700;text-decoration:none;
 }
 body:has(> main:not(.page)) .privacy-return:hover {text-decoration:underline;}
+
+/* The Word Solve EXPERIMENTAL tag: ONE component, worn where a
+ * grown-up first meets Words — the game-list card and the Words
+ * category header in Parental Settings (the test links carry it
+ * as label text). Never inside the child's exercise surface.
+ * The warm-attention tokens, so it follows the world theme like
+ * every other harmonized surface. */
+.wq-exp-tag{flex:none;display:inline-block;vertical-align:middle;font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;line-height:1;padding:4px 7px 3px;border-radius:999px;background:var(--mh-reward-paper);border:1.5px solid var(--mh-reward-edge);color:var(--mh-reward-ink)}
 
 /* Porcelain & Color I — candidate to append to mathachoo-harmony.css.
  * Reviewed reference: reference/samples.html, .porcelain rules.
