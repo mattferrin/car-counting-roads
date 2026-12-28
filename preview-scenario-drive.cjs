@@ -55,7 +55,7 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation' },
   { id: 'reading-rival', label: 'Word Solve prototype — rival trio, CAT with K blown up in place',
     link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rival' },
-  { id: 'reading-sounds4', label: 'Word Solve prototype — 4-sound encounter, SOFA (the link sets the range 4–4)',
+  { id: 'reading-sounds4', label: 'Word Solve prototype — 4-sound encounter, TACO (the link sets the range 4–4)',
     link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=sounds4' },
   { id: 'reading-sounds5', label: 'Word Solve prototype — 5-sound encounter, MELON (the link sets the range 5–5)',
     link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=sounds5' },

@@ -471,7 +471,7 @@ function bootWithSettings(url, record, stubSpeech) {
     { minSounds: 4, maxSounds: 5 }, false);
   const doc = start(dom);
   const state = doc.getElementById('rotation-state').textContent;
-  ok(state.includes('sofa · stage 1') && !state.includes('cat · stage 1'), 'settings: the 4–5 span runs its own words now — no fallback');
+  ok(state.includes('taco · stage 1') && !state.includes('cat · stage 1'), 'settings: the 4–5 span runs its own words now — no fallback');
   dom.window.close();
 }
 {
