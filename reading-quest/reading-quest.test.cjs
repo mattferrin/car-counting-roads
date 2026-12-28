@@ -234,7 +234,8 @@ function mulberry(seed) {
 
 /* ---- the page and its state links ---- */
 const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8');
-const scripts = [fs.readFileSync(path.join(__dirname, '..', 'product-flags.js'), 'utf8')]
+const scripts = [fs.readFileSync(path.join(__dirname, '..', 'product-flags.js'), 'utf8'),
+  fs.readFileSync(path.join(__dirname, '..', 'word-quest-settings.js'), 'utf8')]
   .concat(['reading-words.js', 'reading-rotation.js', 'reading-quest.js']
     .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')));
 
@@ -252,9 +253,9 @@ function start(dom) {
 {
   ok(scripts[0].includes('wordQuest: false'),
     'the wordQuest feature flag lives in product-flags.js and defaults OFF');
-  ok(scripts[3].includes('ProductFlags'),
+  ok(scripts[4].includes('ProductFlags'),
     'the page consults the shared product flag (single source of truth)');
-  ok(scripts[3].includes('flagOnForSession'),
+  ok(scripts[4].includes('flagOnForSession'),
     'the page boots only through the flag gate (link = session override)');
 }
 {
@@ -456,6 +457,57 @@ function start(dom) {
     'rotation: the rescue word (CAT, stage 2) plays first');
   ok(doc.getElementById('rotation-state').textContent.includes('cat · stage 2'),
     'rotation: the grown-up corner shows the mid-rotation state');
+  dom.window.close();
+}
+
+/* ---- Parental Settings' Words block applies to the session ---- */
+function bootWithSettings(url, record, stubSpeech) {
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
+  const w = dom.window;
+  if (stubSpeech) {
+    // A speech backend whose chant never ends on its own: whether
+    // the choices appear is then purely the autoplay setting.
+    w.speechSynthesis = { speak() {}, cancel() {} };
+    w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  }
+  w.eval(scripts[0]);
+  w.eval(scripts[1]);
+  if (record) w.WordQuestSettings.write(record);
+  w.eval(scripts[2]);
+  w.eval(scripts[3]);
+  w.eval(scripts[4]);
+  return dom;
+}
+const ALL_WORDS = ['cat', 'dog', 'sun', 'pig', 'bus', 'hen'];
+{
+  const dom = bootWithSettings(
+    'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
+    { chant: false, startStage: 1, words: ALL_WORDS }, true);
+  const doc = start(dom);
+  eq(doc.getElementById('trio-zone').hidden, false,
+    'settings: chant autoplay off — the letters appear straight away');
+  dom.window.close();
+}
+{
+  const dom = bootWithSettings(
+    'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
+    { chant: true, startStage: 1, words: ALL_WORDS }, true);
+  const doc = start(dom);
+  eq(doc.getElementById('trio-zone').hidden, true,
+    'settings: chant autoplay on — the letters wait for the chant');
+  dom.window.close();
+}
+{
+  const dom = bootWithSettings(
+    'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
+    { chant: true, startStage: 2, words: ['pig', 'cat', 'hen'] }, false);
+  const doc = start(dom);
+  const state = doc.getElementById('rotation-state').textContent;
+  ok(state.includes('cat · stage 2') && state.includes('pig · stage 2') &&
+     state.includes('hen · stage 2'),
+    'settings: the bank and the starting stage shape the rotation');
+  ok(!state.includes('dog · stage'),
+    'settings: words outside the bank stay out of the rotation');
   dom.window.close();
 }
 

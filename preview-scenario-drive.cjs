@@ -55,8 +55,10 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation' },
   { id: 'reading-rival', label: 'Word Quest prototype — rival trio, CAT with K blown up in place',
     link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rival' },
-  { id: 'reading-placement', label: 'Word Quest prototype — placement mock, Word Quest card on Pick a game',
+  { id: 'reading-placement', label: 'Word Quest prototype — placement, Word Quest inside Solve on Pick a game',
     link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=placement' },
+  { id: 'reading-settings', label: 'Word Quest prototype — Parental Settings, Words: Sounds → Letters (encoding)',
+    link: 'https://mathachoo.com/test/index.html#wordQuest=session' },
 ];
 
 function bootWindow(page, url) {

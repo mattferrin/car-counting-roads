@@ -42,6 +42,10 @@
     options = options || {};
     var rng = options.rng || Math.random;
     var allIds = options.wordIds.slice();
+    /* The stage a NEW word enters at (Parental Settings' Words
+     * block sets it for the session; default 1, the first sound).
+     * Retired words drawn back still arrive naked (stage 5). */
+    var startStage = Math.min(3, Math.max(1, options.startStage || 1));
     var active = [];        // {id, stage, streak, encounters, firstTaps, read}
     var counters = {};      // id -> 0..3
     var retired = [];       // ids, mastered (stage 4 streak complete)
@@ -81,7 +85,7 @@
     }
 
     function addWord(id) {
-      var stage = retired.indexOf(id) >= 0 ? 5 : 1;
+      var stage = retired.indexOf(id) >= 0 ? 5 : startStage;
       active.push({ id: id, stage: stage, streak: 0, encounters: 0,
         firstTaps: 0, read: false });
       counters[id] = 3;
@@ -109,7 +113,7 @@
       lastPlayed = null; debutId = null; log = [];
       var first = ids && ids.length ? ids.slice() : allIds.slice(0, ACTIVE_COUNT);
       first.slice(0, ACTIVE_COUNT).forEach(function (id, i) {
-        active.push({ id: id, stage: 1, streak: 0, encounters: 0,
+        active.push({ id: id, stage: startStage, streak: 0, encounters: 0,
           firstTaps: 0, read: false });
         counters[id] = ACTIVE_COUNT - 1 - i; // 2, 1, 0
       });
