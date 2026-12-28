@@ -20,7 +20,14 @@
  * invitation. No new scenery, cards or gradients beyond the
  * shared raised-button language. Visibility/state are owned
  * by the quest controllers (updatePredictionControl); this
- * sheet only styles the pieces. */
+ * sheet only styles the pieces.
+ *
+ * Round 2 (Matt, 2026-12-27 23:54): the invitation gets a
+ * feathered frost behind it so the road art stops competing
+ * with the words; the space above the pill is given back
+ * (the #192 reclaim left it tucked against the equation
+ * card); and the equation, alone in its card since the
+ * button moved out, is centred in the card during play. */
 
 /* The button sits in the action line, left of the invitation.
  * Its min-height is the line's height: while the step route is
@@ -74,9 +81,9 @@
  * while baseline alignment puts them on the same line by
  * construction — no padding tuned by eye. The line's own top
  * margin is 0 (its old 6px was in any case collapsed under
- * the equation bar's larger bottom margin); the space the
- * wider gap below needs is reclaimed from that bottom
- * margin instead — see the eqbar rule below. */
+ * the equation bar's larger bottom margin); the gaps above
+ * and below the line are carried by the eqbar and
+ * choice-row margins — see those rules below. */
 .route-step {
   display: flex;
   align-items: baseline;
@@ -99,6 +106,37 @@
 }
 .route-step[hidden] { display: none; }
 .route-step .route-text[hidden] { display: none; }
+
+/* The invitation's frost (round 2): the words sit directly
+ * over the road scenery, and the road's dashes compete with
+ * the letterforms. Behind the text only, a patch of
+ * translucent white blurs that scenery away. It must never
+ * read as a button — Matt's hard condition — so it has NO
+ * border, NO shadow or ledge, and NO hard outline at all:
+ * the patch is larger than the text and its edges are
+ * feathered away with a radial mask, leaving no silhouette
+ * to mistake for a control. The pill beside it stays the
+ * only button-shaped thing in the line. The pseudo is
+ * absolutely positioned, so the line's baseline geometry
+ * (the #192 pins) is untouched; z-index keeps the frost
+ * behind the words but above the page scenery. */
+.route-step .route-text {
+  position: relative;
+  z-index: 0;
+}
+.route-step .route-text::before {
+  content: "";
+  position: absolute;
+  inset: -7px -14px;
+  z-index: -1;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .5);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  -webkit-mask-image: radial-gradient(closest-side, #000 52%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 52%, transparent 100%);
+  pointer-events: none;
+}
 /* While a temporary lock holds (move in flight, keypad open,
  * voices loading) the line mutes with the buttons it describes,
  * but keeps its exact geometry. */
@@ -109,11 +147,12 @@
  * clear gap under the pill, its 5px ledge overlapping the
  * buttons' glow (Matt, 2026-12-27: too crowded). It is now
  * 15px, the family of the page's other section gaps (the
- * choice row's own gap to the panels below renders ~15px);
- * 6px of it is reclaimed from the equation bar's bottom
- * margin above the line (see the eqbar rule below), so the
- * page grows by only the remaining ~7px. When the label is
- * hidden (hidden-object, Power, solved), the row keeps the
+ * choice row's own gap to the panels below renders ~15px).
+ * Round 1 paid for part of it by reclaiming the equation
+ * bar's bottom margin above the line; round 2 gave that
+ * space back (see the eqbar rule below), so this 15px now
+ * stands on its own. When the label is hidden
+ * (hidden-object, Power, solved), the row keeps the
  * small breathing room it had before. */
 .page:has(.route-step:not([hidden])) .choice-row { margin-top: 15px; }
 
@@ -127,16 +166,37 @@
   margin-top: 8px;
 }
 /* While the action line shows, the equation bar's bottom
- * margin is 2px: this is where 6px of the choice row's wider
- * gap below is reclaimed from (the bar otherwise carries an
- * 8px bottom margin from the theme sheets, which rendered
- * as an 8px gap above the line). The :has(#eq-q) is load-
+ * margin is 9px of clear space above the pill. Round 1 cut
+ * it to 2px to pay for the wider gap below the line, which
+ * left the pill tucked against the card (Matt, 2026-12-27:
+ * too close); round 2 restores it — the bar otherwise
+ * carries an 8px bottom margin from the theme sheets, and
+ * 9px renders as a 9px gap. The :has(#eq-q) is load-
  * bearing, not decoration: the storybook sheet's eqbar rule
  * carries an ID inside its :not(:has(...)), so a plainer
  * selector loses to it and the margin never landed (the
  * earlier margin-bottom: 0 here was dead for the same
  * reason). */
-.page:has(.route-step:not([hidden])) .eqbar:has(#eq-q) { margin-bottom: 2px; }
+.page:has(.route-step:not([hidden])) .eqbar:has(#eq-q) { margin-bottom: 9px; }
+
+/* The equation, centred in its card during play (round 2).
+ * Since the button moved out of the card the equation sits
+ * alone in it, and the base sheet's flex-start left it ~82px
+ * left of centre at phone width, with its centre ~5px above
+ * the card's (10px top padding against 12px bottom padding
+ * plus the equation's own 8px bottom margin — space that
+ * belonged to rows the card no longer holds). Play state
+ * only: the guard is the celebration banner, whose shown
+ * state IS the completed/review composition — that layout
+ * keeps its own padding, margin and alignment untouched.
+ * Vertical fix by construction: margin 0 and bottom padding
+ * equal to the top padding (10px) put the equation's centre
+ * exactly on the card's. */
+.page:not(:has(#celebrate-banner.show)) .eqbar .equation {
+  justify-content: center;
+  margin-bottom: 0;
+}
+.page:not(:has(#celebrate-banner.show)) .eqbar { padding-bottom: 10px; }
 
 
 @media (prefers-reduced-motion: reduce) {
