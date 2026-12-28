@@ -314,7 +314,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-sounds.js",
-  "sharedHash": "ab1d451dbab7d398",
+  "sharedHash": "3f7e42b887d3c1de",
   "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): blip was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
@@ -1597,7 +1597,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-sounds.js",
-  "sharedHash": "bbf2818396a2d401",
+  "sharedHash": "245f80c41a9957ab",
   "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): whooshSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
@@ -1695,9 +1695,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged.",
-  "addHash": "bbd9defcf29c2a74",
-  "canHash": "c1ca93245bc8965a"
+  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten dominance fix: the song hook gained a sounding entry (the transport's powerSounding, read by the lesson's own tone gate) inside this function identically in both bodies; the declared difference itself is unchanged.",
+  "addHash": "0a6a2290d37be9b7",
+  "canHash": "513330c380af8a15"
  },
  {
   "name": "layoutPools",

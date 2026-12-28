@@ -3601,7 +3601,8 @@
           warm: function () { if (questAudio.warmPowerCue) questAudio.warmPowerCue('question1', 'addition'); },
           playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong() : null; },
           playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying() : false; },
-          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; }
+          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; },
+          sounding: function () { return questAudio.powerSounding ? questAudio.powerSounding() : false; }
         },
         anchors: function (spec) {
           var dest = solution.destSide === 'left' ? leftGrid : rightGrid;

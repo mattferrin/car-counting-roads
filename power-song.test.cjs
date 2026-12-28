@@ -23,11 +23,11 @@
  *     Speak's labelled pill, seated in the lesson panel's own
  *     title row) sings the full recording through a
  *     preempting cue, and its re-press fades and restarts it;
- *   - the pieces are cues on the shared lifecycle surfaces:
- *     a committed answer closes their windows
- *     (closeSongWindows), dialogs interrupt them, the mute
- *     fade reaches them — and the full song is NOT closed by
- *     a commitment, exactly like the inverse family's.
+ *   - the family is DOMINANT over the move lifecycle
+ *     (Matt, 2026-12-28, after the first board move cut a
+ *     piece off on device) — pinned in the sibling suite
+ *     power-song-dominance.test.cjs; the wiring pins for the
+ *     gates live here with the family's other wiring.
  *
  * Two layers, as in inverse-cues: source/wiring pins, then a
  * mocked transport driving QuestAudio directly (the master is
@@ -39,23 +39,16 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { bootQuest } = require('./test-helpers/base.cjs');
-const { seedQuest } = require('./quest-test-harness.cjs');
-const PV = require('./pattern-victories.js');
+const drive = require('./test-helpers/power-lesson-drive.cjs');
+const { PIECES, bootPowerQuest, settle, startLesson, tapWrongAnswer,
+  tapAnswer, speakAtCompletion, panelOf, choicesOf,
+  isPiece, isMaster } = drive;
 
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 let checks = 0;
 function ok(cond, label) { assert(cond, label); checks++; }
+drive.bindOk(ok);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/* The four pieces, as (startSample, length) at the mocked
- * 1kHz rate — the declared seconds, exactly. */
-const PIECES = {
-  'question1:addition': [440, 4820],
-  'question2:addition': [5260, 5260],
-  'question1:cancellation': [10520, 5260],
-  'question2:cancellation': [15780, 5530],
-};
 
 function wiringTable() {
   const songs = require('./quest-songs.js');
@@ -97,37 +90,58 @@ function wiringTransport() {
 function wiringJingles() {
   const qa = read('quest-audio.js');
   ok(qa.includes("POWER_SONG_URL, 'mathachoo:' + key + '-played:', key, {\n" +
-      "          priority: true, mode: 'cue',\n" +
+      "          priority: true, mode: 'cue', dominant: true,\n" +
       '          bufferLoader: powerSliceLoader(operation, kind)\n' +
       '        });'),
-    'the pieces are priority cues derived from the master by the declared loader');
+    'the pieces are priority, dominant cues derived from the master by the declared loader');
 }
 
 function wiringFullSong() {
   const qa = read('quest-audio.js');
   ok(qa.includes("POWER_SONG_URL, POWER_SONG_CLAIM, 'make-a-ten', {\n" +
-      "      priority: true, preempt: true, mode: 'cue',\n" +
+      "      priority: true, preempt: true, mode: 'cue', dominant: true,\n" +
       '      bufferLoader: powerFullLoader()\n' +
       '    });'),
-    'the full song is a priority, preempting cue — the speak tap fades a sounding song and starts at once');
+    'the full song is a priority, preempting, dominant cue — the speak tap fades a sounding song and starts at once');
 }
 
 function wiringLifecycle() {
   const qa = read('quest-audio.js');
-  ok(qa.includes('closeInverseCues(); closePowerCues();'),
-    'closeSongWindows closes the power pieces beside the inverse cues');
-  ok(qa.includes('interruptInverseCues(); interruptPowerCues();'),
-    'interruptSongWindows interrupts the power family beside the inverse family');
-  ok(qa.includes('fadeInverseCues(); fadePowerCues();'),
-    'fadeJingles fades the power family beside the inverse family');
+  /* Dominance, pinned at the surfaces: the family stands on
+   * none of the shared fade/close/interrupt surfaces, so no
+   * sweep names it any more — while the inverse family,
+   * unchanged, still stands on all three. */
+  ok(!qa.includes('fadePowerCues') && !qa.includes('closePowerCues') &&
+     !qa.includes('interruptPowerCues'),
+    'no shared-surface function touches the power family — the sweeps cannot reach it');
+  ok(qa.includes('closeInverseCues();\n  }'),
+    'closeSongWindows closes the inverse cues and ends there — no power close follows');
+  ok(qa.includes('interruptInverseCues();\n  }'),
+    'interruptSongWindows interrupts the inverse family and ends there — no power interrupt follows');
+  ok(qa.includes('fadeInverseCues(); }'),
+    'fadeJingles fades the inverse family last — no power fade follows');
+  ok(qa.includes('if (counting && powerSounding()) {'),
+    'playFragment refuses a counting fragment while the song is dominant');
+  ok(qa.includes('spareDominant && dominantSources.indexOf(s) !== -1'),
+    'stopSpeech spares the dominant sources while sound stays on');
   ok(qa.includes('powerSongJingle.scopeExercise(id);'),
     'setJingleExercise scopes the power family');
   for (const surface of ['playPowerCue:playPowerCue', 'warmPowerCue:warmPowerCue',
       'powerCuePlayed:powerCuePlayed', 'powerCuePlaying:powerCuePlaying',
       'playPowerSong:playPowerSong', 'powerSongPlaying:powerSongPlaying',
-      'fadePowerSong:fadePowerSong']) {
+      'fadePowerSong:fadePowerSong', 'powerSounding:powerSounding']) {
     ok(qa.includes(surface), 'the transport exports ' + surface.split(':')[0]);
   }
+  /* The move sounds' own gates, at their sources: the little
+   * sounds and the lesson's tones read the same predicate. */
+  const qs = read('quest-sounds.js');
+  ok((qs.match(/audio\.questAudio\.powerSounding && audio\.questAudio\.powerSounding\(\)\) return;/g) || []).length === 2,
+    'blip and whooshSound both refuse to start while the song is dominant');
+  const pot = read('power-of-ten.js');
+  ok((pot.match(/if \(!soundOn\(\) \|\| songDominant\(\)\) return;/g) || []).length === 2,
+    'the lesson\'s tone and gliss both refuse to start while the song is dominant');
+  ok(pot.includes('hooks.song.sounding()'),
+    'the lesson reads dominance through its song hook');
 }
 
 function wiringHooks() {
@@ -144,6 +158,8 @@ function wiringHooks() {
       file + ': the lesson hook reports the full song sounding');
     ok(src.includes('fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; }'),
       file + ': the lesson hook fades the full song for a restart');
+    ok(src.includes('sounding: function () { return questAudio.powerSounding ? questAudio.powerSounding() : false; }'),
+      file + ': the lesson hook reports the song dominant (the tone gate\'s read)');
   }
   const pot = read('power-of-ten.js');
   ok(pot.includes("hooks.song.playCue(stage === 0 ? 'question1' : 'question2')"),
@@ -276,146 +292,7 @@ async function transportPreempt() {
   } finally { q.close(); }
 }
 
-async function transportLifecycle() {
-  const s = freshAudio();
-  try {
-    s.audio.setJingleExercise('ex1');
-    s.audio.closeSongWindows();
-    ok(s.audio.powerCuePlayed('question1', 'addition') === true,
-      'close: a committed answer closes the pieces\' windows for the exercise');
-    ok(s.audio.playPowerCue('question1', 'addition') === null &&
-       s.log.starts.length === 0,
-      'close: a closed piece never starts');
-    const hs = s.audio.playPowerSong();
-    ok(!!hs && await hs.promise === true && s.log.starts.length === 1,
-      'close: the full song is NOT closed — it is the completed lesson\'s replay');
-    s.log.starts[0].onended();
-    s.audio.setJingleExercise('ex2');
-    const h2 = s.audio.playPowerCue('question1', 'addition');
-    ok(!!h2 && await h2.promise === true,
-      'close: the next exercise scopes the pieces open again');
-    ok(s.audio.powerCuePlaying('question1', 'addition') === true,
-      'interrupt: the piece reports itself sounding');
-    s.audio.interruptSongWindows();
-    ok(s.audio.powerCuePlaying('question1', 'addition') === false &&
-       s.log.stops.some((x) => x.src === s.log.starts[1]),
-      'interrupt: a dialog interruption stops the sounding piece');
-  } finally { s.close(); }
-}
-
 /* ---- full-page drives: a due Power lesson on each quest ---- */
-function bootPowerQuest(page, op, problem) {
-  return bootQuest({
-    page, url: 'https://example.org/test/' + page,
-    matchMediaMatches: true,
-    viewport: { width: 390, height: 844 },
-    audio: 'canonical',
-    setup(w) {
-      /* jsdom reports the page hidden (prerender); a song
-       * attempt on a hidden page is refused by design, so the
-       * drive presents a visible page, as the other song
-       * suites do. */
-      Object.defineProperty(w.document, 'hidden', { value: false, configurable: true });
-      for (const id of ['left-grid', 'right-grid']) {
-        const el = w.document.getElementById(id);
-        if (el) Object.defineProperty(el, 'clientWidth', { value: 250, configurable: true });
-      }
-      w.__questProfile = 'default';
-    },
-    seed(w) {
-      /* The repo's own lesson-drive seeding (power-flight-
-       * freeze): a committed Power obligation in the journey,
-       * so the page boots to the banner offering the Power
-       * continuation and the lesson starts in-flow. */
-      const session = require('./quest-progression.js').freshSession(false);
-      session.pattern = PV.createState();
-      session.journey = { sessionId: 'seed', nextId: 10, active: null,
-        obligation: { kind: 'power', operation: op, problem },
-        reservation: null, presentation: null, reservationOperation: null };
-      seedQuest(w, { path: '/test/', quest: op,
-        range: { lower: 0, upper: 20 }, session });
-    },
-    scripts: { mode: 'document', exclude: ['release-check.js'] },
-  });
-}
-
-/* Advance virtual time, ending every started unit, until the
- * predicate holds; every started buffer-source buffer is
- * recorded in `seen` as it is drained. */
-async function settle(t, seen, pred, label) {
-  for (let i = 0; i < 600; i++) {
-    while (t.pending.length) {
-      const unit = t.pending.shift();
-      if (unit.source && unit.source.buffer) seen.push(unit.source.buffer);
-      if (unit.onend) unit.onend();
-    }
-    if (pred()) return;
-    await t.vt.advance(50);
-  }
-  assert.fail('drive did not reach: ' + label);
-}
-
-const isPiece = (b, slot) => !!b && b._startSample === PIECES[slot][0] &&
-  b.length === PIECES[slot][1];
-const isMaster = (b) => !!b && b.bytes && b.bytes.path === 'audio/make-a-ten.mp3';
-const panelOf = (t) => t.d.querySelector('.power-ten');
-const choicesOf = (t) => [...t.d.querySelectorAll('.power-ten-choices button')];
-
-/* Boot to the offered Power continuation and start the
- * lesson. A real session unlocks the audio context with the
- * child's first tap anywhere (the document pointerdown
- * listener); a synthetic .click() fires no pointerdown, so
- * the drive supplies the tap a real session guarantees
- * before the lesson begins. */
-async function startLesson(t, seen, op) {
-  t.d.body.dispatchEvent(new t.w.MouseEvent('pointerdown', { bubbles: true }));
-  await settle(t, seen, () => {
-    const next = t.d.querySelector('#new-mystery');
-    return next && !next.hidden && !next.disabled &&
-      next.dataset.powerNext === 'true';
-  }, op + ': the Power continuation is offered');
-  t.d.querySelector('#new-mystery').click();
-  seen.length = 0;
-  await settle(t, seen, () => panelOf(t) && !panelOf(t).hidden &&
-      choicesOf(t).length > 0,
-    op + ': the due lesson presents its first question');
-}
-
-async function tapWrongAnswer(t, seen, plan, op) {
-  const wrong = choicesOf(t).find((c) => Number(c.dataset.value) !== plan.distance);
-  const heardBefore = seen.length;
-  wrong.click();
-  await t.vt.advance(300);
-  while (t.pending.length) {
-    const unit = t.pending.shift();
-    if (unit.source && unit.source.buffer) seen.push(unit.source.buffer);
-    if (unit.onend) unit.onend();
-  }
-  ok(seen.slice(heardBefore).every((buf) => !isPiece(buf, 'question1:' + op) && !isMaster(buf)),
-    op + ': a wrong tap sings nothing');
-}
-
-async function tapAnswer(t, seen, value, label) {
-  choicesOf(t).find((c) => Number(c.dataset.value) === value).click();
-  await settle(t, seen, () => seen.some((buf) => isPiece(buf, label.slot)),
-    label.reached);
-}
-
-async function speakAtCompletion(t, seen, op) {
-  const speak = t.d.querySelector('.power-ten-speak');
-  await settle(t, seen, () => panelOf(t).classList.contains('power-ten-complete') &&
-      speak && !speak.hidden, op + ': the completed lesson offers its speak button');
-  ok(speak.textContent.includes('Speak'),
-    op + ': the speak button carries its label');
-  ok(speak.getAttribute('aria-label') === 'Play the Make a Ten song',
-    op + ': the speak button names the song');
-  const mastersBefore = seen.filter(isMaster).length;
-  speak.click();
-  await settle(t, seen, () => seen.filter(isMaster).length > mastersBefore,
-    op + ': the speak tap starts the full recording');
-  ok(true, op + ': the speak button sang the whole song');
-}
-
 async function driveLesson(page, op, problem) {
   const t = bootPowerQuest(page, op, problem);
   const seen = [];
@@ -449,13 +326,13 @@ async function driveLesson(page, op, problem) {
   await transportSlices();
   await transportCues();
   await transportPreempt();
-  await transportLifecycle();
   await driveLesson('addition-quest.html', 'addition',
     { operation: 'addition', a: 9, b: 7 });
   await driveLesson('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 11, b: 7 });
   console.log('power-song: ' + checks + ' checks passed — "Make a Ten" sung by the ' +
     'Power lesson\'s answered questions from the one recording through the shared ' +
-    'transport (declared slices, cue mode, priority floor, preempting speak), ' +
+    'transport (declared slices, cue mode, priority floor, preempting speak; ' +
+    'dominance over the move lifecycle in power-song-dominance.test.cjs), ' +
     'driven end to end on both quests');
 })().catch((e) => { console.error(e); process.exit(1); });

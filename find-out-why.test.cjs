@@ -83,8 +83,8 @@ function wiring() {
     'createJingle takes per-song fade durations, defaulting to the move songs\' 0.15s / 0.06s');
   ok(qa.includes('findOutWhyJingle.scopeExercise(id)'),
     'setJingleExercise scopes the start song alongside the move songs');
-  ok(qa.includes('function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); fadeInverseCues(); fadePowerCues(); }'),
-    'fadeJingles fades the start song with the others');
+  ok(qa.includes('function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); fadeInverseCues(); }'),
+    'fadeJingles fades the start song with the others — the Power family is dominant and stands on no shared sweep');
   ok(qa.includes('playFindOutWhy:playFindOutWhy') && qa.includes('warmFindOutWhy:warmFindOutWhy') &&
      qa.includes('fadeFindOutWhy:fadeFindOutWhy') && qa.includes('findOutWhyPlayed:findOutWhyPlayed') &&
      qa.includes('findOutWhyPlaying:findOutWhyPlaying') && qa.includes('FIND_OUT_WHY_URL:FIND_OUT_WHY_URL') &&
