@@ -50,24 +50,84 @@
  * fallback, defer on an empty pool — one mechanism, with each
  * exercise type's pool and weighting declared at its call site.
  */
-(function (root, factory) {
+/* ---- Types -------------------------------------------------------
+ * JSDoc typedefs for the shapes this module's contract uses, stated
+ * from the header contract above and from the module's callers
+ * (profiles.js supplies the configured range; the engines, Power
+ * and the inverse pair consume the shapes below). Checked with
+ * `tsc --checkJs` via scripts/tsconfig.quest-range.json — see that
+ * file for the one-line command. RangeInput is what a caller may
+ * hand in (normalizeRange coerces and clamps it); RangeBounds is
+ * the normalized shape normalizeRange returns and every internal
+ * enumeration works with. */
+/**
+ * @typedef {'addition'|'cancellation'} QuestOperation
+ * @typedef {{lower?: unknown, upper?: unknown}} RangeInput
+ * @typedef {{lower: number, upper: number}} RangeBounds
+ * @typedef {{a: number, b: number}} Problem
+ * @typedef {'star'|'regroup'|'other'} ProblemCategory
+ * @typedef {'star'|'regroup'|'hundred'} OrdinaryStamp
+ * @typedef {{ten: number, ones: number, total: number}} InversePair
+ * @typedef {{operation: QuestOperation, a: number, b: number}} IllustrativeProblem
+ * @typedef {function(): number} RandFn
+ * @typedef {{gentle?: boolean, rand?: RandFn, avoid?: Problem|Problem[]}} DrawOptions
+ * @typedef {{pool: Problem[], weight: number}} WeightedPool
+ */
+/* The category pools for one operation+range, keyed 'legal',
+ * 'star', 'regroup', 'makeTen', 'pastTen', 'other'. */
+/**
+ * @typedef {Object.<string, Problem[]>} ProblemPools
+ */
+/* The module's public surface, as returned by the factory. */
+/**
+ * @typedef {Object} QuestRangeApi
+ * @property {QuestOperation[]} OPERATIONS
+ * @property {number} REGROUPING_SHARE
+ * @property {function(RangeInput): RangeBounds} normalizeRange
+ * @property {function(RangeInput): number} effectiveLower
+ * @property {function(QuestOperation, number, number): (number|null)} resultOf
+ * @property {function(QuestOperation, number, number, RangeInput): boolean} isLegalOrdinary
+ * @property {function(QuestOperation, RangeInput): Problem[]} legalProblems
+ * @property {function(QuestOperation, RangeInput): boolean} canFormProblem
+ * @property {function(QuestOperation, number, number): boolean} hasRegrouping
+ * @property {function(QuestOperation, number, number): boolean} hasOnesRegrouping
+ * @property {function(QuestOperation, number, number): boolean} crossesHundred
+ * @property {function(QuestOperation, number, number): OrdinaryStamp} ordinaryStamp
+ * @property {function(QuestOperation, number, number): ProblemCategory} categoryOf
+ * @property {function(QuestOperation, RangeInput, DrawOptions=): ProblemCategory[]} attainableCategories
+ * @property {function(QuestOperation, RangeInput, DrawOptions=): ProblemCategory[]} patternCategories
+ * @property {function(QuestOperation, RangeInput, DrawOptions=): (Problem|null)} ordinaryProblem
+ * @property {function(QuestOperation, RangeInput, string, DrawOptions=): (Problem|null)} planCategoryProblem
+ * @property {function(Array<*>, RandFn=): *} drawUniform
+ * @property {function(Array<*>, function(*): *, RandFn=): *} drawByKey
+ * @property {function(Array<*>, function(*): *, *): Array<*>} avoidKey
+ * @property {function(RangeInput): number[]} inversePool
+ * @property {function(RangeInput, (number|null)=, RandFn=): (InversePair|null)} inversePair
+ * @property {function(RangeInput, string[]=): IllustrativeProblem[]} illustrativeProblems
+ */
+(function (/** @type {*} */ root, /** @type {function(): QuestRangeApi} */ factory) {
   var api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.QuestRange = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /** @type {QuestOperation[]} */
   var OPERATIONS = ['addition', 'cancellation'];
   var REGROUPING_SHARE = 0.4;
   var MAKE_TEN_SHARE_OF_REGROUPING = 0.25;
 
+  /** @param {QuestOperation} operation @returns {boolean} */
   function isOperation(operation) { return OPERATIONS.indexOf(operation) !== -1; }
+  /** @param {*} value @param {number} fallback @returns {number} */
   function clampInteger(value, fallback) {
     var n = typeof value === 'number' ? value : Number(value);
     if (!Number.isFinite(n)) n = fallback;
     return Math.max(0, Math.min(100, Math.round(n)));
   }
+  /** @param {RangeInput} range @returns {RangeBounds} */
   function normalizeRange(range) {
+    /** @type {RangeInput} */
     var source = range && typeof range === 'object' ? range : {};
     var lower = clampInteger(source.lower, 0);
     var upper = clampInteger(source.upper, 20);
@@ -75,11 +135,13 @@
     return { lower: lower, upper: upper };
   }
   /* Positive ordinary operands: the first usable starting value. */
+  /** @param {RangeInput} range @returns {number} */
   function effectiveLower(range) {
     return Math.max(1, normalizeRange(range).lower);
   }
   /* The answer a problem asks for — the largest number in it,
    * and the one the range's upper bound also binds. */
+  /** @param {QuestOperation} operation @param {number} a @param {number} b @returns {number|null} */
   function resultOf(operation, a, b) {
     if (!isOperation(operation) || !Number.isInteger(a) || !Number.isInteger(b)) return null;
     return operation === 'addition' ? a + b : a - b;
@@ -89,6 +151,7 @@
    * first >= second, and the answer <= upper. There is no answer
    * lower bound. Every enumeration and authorization in the app
    * goes through this predicate or its enumerated set below. */
+  /** @param {QuestOperation} operation @param {number} a @param {number} b @param {RangeInput} range @returns {boolean} */
   function isLegalOrdinary(operation, a, b, range) {
     if (!isOperation(operation) || !Number.isInteger(a) || !Number.isInteger(b)) return false;
     var normalized = normalizeRange(range);
@@ -100,9 +163,11 @@
   /* The legal set itself: the operand grid filtered by the one
    * predicate above. Draws select from this list; nothing builds
    * a problem any other way. */
+  /** @param {QuestOperation} operation @param {RangeInput} range @returns {Problem[]} */
   function legalProblems(operation, range) {
     var normalized = normalizeRange(range);
     var first = Math.max(1, normalized.lower);
+    /** @type {Problem[]} */
     var out = [];
     if (!isOperation(operation) || normalized.upper < first) return out;
     for (var a = first; a <= normalized.upper; a++) {
@@ -120,10 +185,12 @@
    * effective lower, may already exceed the upper bound.
    * Subtraction always can when one operand fits, because its
    * answer only shrinks.) */
+  /** @param {QuestOperation} operation @param {RangeInput} range @returns {boolean} */
   function canFormProblem(operation, range) {
     return legalProblems(operation, range).length > 0;
   }
 
+  /** @param {QuestOperation} operation @param {number} a @param {number} b @returns {boolean} */
   function hasRegrouping(operation, a, b) {
     var x = a;
     var y = b;
@@ -134,9 +201,11 @@
     }
     return false;
   }
+  /** @param {QuestOperation} operation @param {number} a @param {number} b @returns {boolean} */
   function hasOnesRegrouping(operation, a, b) {
     return operation === 'addition' ? a % 10 + b % 10 >= 10 : a % 10 < b % 10;
   }
+  /** @param {QuestOperation} operation @param {number} a @param {number} b @returns {boolean} */
   function crossesHundred(operation, a, b) {
     return operation === 'addition'
       ? Math.floor(Math.max(a, b) / 100) < Math.floor((a + b) / 100)
@@ -144,11 +213,13 @@
   }
   /* The stamp an ordinary (non-Super, non-Power) win earns. This is
    * the same priority power-of-ten.js uses for ordinary wins. */
+  /** @param {QuestOperation} operation @param {number} a @param {number} b @returns {OrdinaryStamp} */
   function ordinaryStamp(operation, a, b) {
     if (crossesHundred(operation, a, b)) return 'hundred';
     if (hasOnesRegrouping(operation, a, b)) return 'regroup';
     return 'star';
   }
+  /** @param {QuestOperation} operation @param {number} a @param {number} b @returns {ProblemCategory} */
   function categoryOf(operation, a, b) {
     if (ordinaryStamp(operation, a, b) === 'star' && !hasRegrouping(operation, a, b)) {
       return 'star';
@@ -156,23 +227,29 @@
     if (ordinaryStamp(operation, a, b) === 'regroup') return 'regroup';
     return 'other';
   }
+  /** @param {QuestOperation} operation @param {number} a @param {number} b @returns {boolean} */
   function isMakeTen(operation, a, b) {
     return operation === 'addition' && a % 10 + b % 10 === 10;
   }
 
+  /** @param {Problem|Problem[]|undefined} avoid @returns {Object.<string, boolean>} */
   function avoidSet(avoid) {
     var list = Array.isArray(avoid) ? avoid : avoid ? [avoid] : [];
+    /** @type {Object.<string, boolean>} */
     var set = {};
     list.forEach(function (p) {
       if (p && Number.isInteger(p.a) && Number.isInteger(p.b)) set[p.a + ',' + p.b] = true;
     });
     return set;
   }
+  /** @type {Object.<string, ProblemPools>} */
   var poolCache = {};
+  /** @param {QuestOperation} operation @param {RangeInput} range @param {Problem|Problem[]|undefined} [avoid] @returns {ProblemPools} */
   function pools(operation, range, avoid) {
     var avoided = avoidSet(avoid);
     var normalized = normalizeRange(range);
     var cacheKey = operation + ':' + normalized.lower + ':' + normalized.upper;
+    /** @type {ProblemPools} */
     var full = poolCache[cacheKey];
     if (!full) {
       full = { legal: legalProblems(operation, normalized), star: [], regroup: [],
@@ -190,6 +267,7 @@
     /* Avoiding a repeat is a preference, never a feasibility
      * filter: in a narrow range the only genuine category problem
      * may be the avoided one, and it must still be offered. */
+    /** @type {ProblemPools} */
     var out = {};
     Object.keys(full).forEach(function (key) {
       var preferred = full[key].filter(function (p) {
@@ -199,9 +277,11 @@
     });
     return out;
   }
+  /** @param {QuestOperation} operation @param {RangeInput} range @param {DrawOptions} [options] @returns {ProblemCategory[]} */
   function attainableCategories(operation, range, options) {
     var gentle = !!(options && options.gentle);
     var found = pools(operation, range);
+    /** @type {ProblemCategory[]} */
     var categories = [];
     if (found.star.length) categories.push('star');
     if (!gentle && found.regroup.length) categories.push('regroup');
@@ -211,6 +291,7 @@
    * planned in the operation being offered. With mixed operations
    * this is evaluated per opportunity: one operation may support a
    * fork while the other suspends it. */
+  /** @param {QuestOperation} operation @param {RangeInput} range @param {DrawOptions} [options] @returns {ProblemCategory[]} */
   function patternCategories(operation, range, options) {
     if (!isOperation(operation) || (options && options.gentle)) return [];
     return attainableCategories(operation, range, options).length >= 2
@@ -225,6 +306,7 @@
    * exercise type — they are conceptually distinct — but the draw
    * itself lives here exactly once. */
   /* Uniform element of a list, or null when empty. */
+  /** @template T @param {T[]} list @param {RandFn} [rand] @returns {T|null} */
   function drawUniform(list, rand) {
     if (!list || !list.length) return null;
     var r = rand || Math.random;
@@ -234,9 +316,11 @@
    * element uniformly among those carrying it — the answer-first
    * draw that keeps any one answer from dominating a lesson pool
    * just because more problems make it. */
+  /** @template T @template K @param {T[]} list @param {function(T): K} keyOf @param {RandFn} [rand] @returns {T|null} */
   function drawByKey(list, keyOf, rand) {
     if (!list || !list.length) return null;
     var r = rand || Math.random;
+    /** @type {K[]} */
     var keys = [];
     list.forEach(function (item) {
       var key = keyOf(item);
@@ -251,6 +335,7 @@
    * whose key equals the previous key, but only when something
    * else remains — a one-member pool still offers its member, so
    * anti-repeat can never strand or defer an exercise. */
+  /** @template T @template K @param {T[]} list @param {function(T): K} keyOf @param {K|null|undefined} previousKey @returns {T[]} */
   function avoidKey(list, keyOf, previousKey) {
     if (!list || !list.length || previousKey === null ||
         previousKey === undefined) return list;
@@ -294,11 +379,14 @@
    * committed — the cap governs what is served, never what is
    * rendered. */
   var INVERSE_MAX_ONES = 3;
+  /** @param {RangeInput} range @returns {number[]} */
   function inversePool(range) {
     var normalized = normalizeRange(range);
+    /** @param {number} value @returns {boolean} */
     var inRange = function (value) {
       return value >= normalized.lower && value <= normalized.upper;
     };
+    /** @type {number[]} */
     var out = [];
     if (!inRange(INVERSE_TEN)) return out;
     for (var ones = 2; ones <= INVERSE_MAX_ONES; ones++) {
@@ -309,6 +397,7 @@
   /* One inverse pair {ten, ones, total} drawn uniformly from the
    * fit pool, never repeating the previous pair's ones part when
    * the pool offers an alternative; null when the pool is empty. */
+  /** @param {RangeInput} range @param {number|null} [previousOnes] @param {RandFn} [rand] @returns {InversePair|null} */
   function inversePair(range, previousOnes, rand) {
     var pool = inversePool(range);
     if (!pool.length) return null;
@@ -318,6 +407,7 @@
     return { ten: INVERSE_TEN, ones: ones, total: INVERSE_TEN + ones };
   }
 
+  /** @param {Problem[]} list @param {RandFn} [rand] @param {QuestOperation} [operation] @returns {Problem|null} */
   function pick(list, rand, operation) {
     if (!list.length) return null;
     var r = rand || Math.random;
@@ -325,7 +415,9 @@
       /* Preserve the old subtraction shape: first operand uniform
        * over values present in the pool, then second uniform for
        * that first operand, rather than uniform over pairs. */
+      /** @type {Object.<number, Problem[]>} */
       var byFirst = {};
+      /** @type {number[]} */
       var firsts = [];
       list.forEach(function (p) {
         if (!byFirst[p.a]) { byFirst[p.a] = []; firsts.push(p.a); }
@@ -341,6 +433,7 @@
     if (index >= list.length) index = list.length - 1;
     return { a: list[index].a, b: list[index].b };
   }
+  /** @param {WeightedPool[]} entries @param {RandFn} [rand] @param {QuestOperation} [operation] @returns {Problem|null} */
   function weightedPick(entries, rand, operation) {
     var available = entries.filter(function (entry) { return entry.pool.length && entry.weight > 0; });
     if (!available.length) return null;
@@ -361,6 +454,7 @@
    * range admits no complete in-range problem for the operation,
    * which parent configuration's selector floor prevents for every
    * enabled operation. */
+  /** @param {QuestOperation} operation @param {RangeInput} range @param {DrawOptions} [options] @returns {Problem|null} */
   function ordinaryProblem(operation, range, options) {
     options = options || {};
     var found = pools(operation, range, options.avoid);
@@ -396,6 +490,7 @@
    * Chest uses the ordinary distribution (its stamp is earned by
    * independent solving, and peeking falls back to the ordinary
    * stamp these numbers carry). */
+  /** @param {QuestOperation} operation @param {RangeInput} range @param {string} stamp @param {DrawOptions} [options] @returns {Problem|null} */
   function planCategoryProblem(operation, range, stamp, options) {
     options = options || {};
     if (stamp === 'chest') return ordinaryProblem(operation, range, options);
@@ -411,6 +506,7 @@
    * problem the range would not serve. An operation with no legal
    * problem in the range — and a Free-Play-only 0-0 range —
    * illustrates 0. */
+  /** @param {RangeInput} range @param {string[]} [operations] @returns {IllustrativeProblem[]} */
   function illustrativeProblems(range, operations) {
     var normalized = normalizeRange(range);
     var ops = OPERATIONS.filter(function (op) {
