@@ -194,6 +194,22 @@ function card(doc, cat) {
     .map((r) => r.textContent.replace(/\s+/g, ' ').trim());
   deep(rows, ['Letters → Sounds (decoding)', 'Sounds → Letters (encoding)'],
     'words: decoding first, then encoding, one row format');
+  ok(!words.textContent.includes('Turning sounds into letters'),
+    'words: no Words-only explainer paragraph (the cards parse identically)');
+  for (const cat of ['numbers', 'words']) {
+    ok(card(doc, cat).querySelector(`[data-sync-for="${cat}"]`)
+      .classList.contains('parent-switch-sm'),
+      `session on: the ${cat} sync switch carries the small size class`);
+    eq(card(doc, cat).querySelectorAll('.parent-op-section').length, 2,
+      `session on: ${cat} holds two boxed operation sections`);
+    ok(!card(doc, cat).querySelector('.parent-op-section .parent-sync-row'),
+      `session on: the ${cat} sync row is a category footer, not in a section`);
+  }
+  ok(numbers.querySelector('.parent-op-section [data-range-line]'),
+    'numbers: the Addition section frames its row and its slider');
+  ok(numbers.querySelectorAll('.parent-op-section')[1]
+    .querySelector('[data-sub-handle]'),
+    'numbers: the Subtraction section frames its row and its slider');
   eq(words.querySelector('[data-dec-output="lower"]').textContent, '3',
     'words: decoding starts at 3 sounds');
   eq(words.querySelector('[data-dec-output="upper"]').textContent, '4',
@@ -356,6 +372,34 @@ function card(doc, cat) {
   dom.window.close();
 }
 
+/* ---- per-operation examples ---- */
+{
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG });
+  const doc = dom.window.document;
+  const numbers = card(doc, 'numbers');
+  const addEx = numbers.querySelector('.parent-range-examples');
+  const subEx = numbers.querySelector('[data-sub-examples]');
+  ok(addEx && subEx, 'examples: each operation has its own examples line');
+  ok(addEx.textContent.startsWith('Examples: ')
+    && addEx.textContent.includes('+') && !addEx.textContent.includes('\u2212'),
+    'examples: Addition shows additions only');
+  ok(subEx.textContent.startsWith('Examples: ')
+    && subEx.textContent.includes('\u2212') && !subEx.textContent.includes('+'),
+    'examples: Subtraction shows subtractions only');
+  const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
+    'keydown', { key: k, bubbles: true }));
+  const before = subEx.textContent;
+  key(numbers.querySelector('[data-sub-handle="upper"]'), 'ArrowRight');
+  ok(subEx.textContent !== before && !subEx.textContent.includes('+'),
+    'examples: Subtraction re-renders, still subtractions only, when its slider moves');
+  for (const m of subEx.textContent.matchAll(/(\d+) \u2212 (\d+)/g)) {
+    ok(Number(m[1]) - Number(m[2]) >= 0 && Number(m[1]) <= 21,
+      'examples: Subtraction examples honour its own range (0–21 now)');
+  }
+  dom.window.close();
+}
+
 /* ---- Numbers sync, both directions (observer is async) ---- */
 (async () => {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
@@ -380,6 +424,12 @@ function card(doc, cat) {
   await new Promise((r) => setTimeout(r, 30));
   eq(numbers.querySelector('[data-sub-output="upper"]').textContent, '21',
     'numbers sync on: Subtraction followed Addition exactly');
+  const addEx = numbers.querySelector('.parent-range-examples').textContent;
+  const subEx = numbers.querySelector('[data-sub-examples]').textContent;
+  ok(addEx.includes('+') && !addEx.includes('\u2212'),
+    'examples: sync on — Addition still shows additions only');
+  ok(subEx.includes('\u2212') && !subEx.includes('+'),
+    'examples: sync on — Subtraction follows the shared range, subtractions only');
   /* Subtraction → Addition through the pointer bridge: stub the
    * Addition track geometry so jsdom positions resolve. */
   numbers.querySelector('[data-range-line]')
