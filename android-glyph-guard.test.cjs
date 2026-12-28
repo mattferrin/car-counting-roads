@@ -51,7 +51,11 @@ const EXEMPTIONS = [
   { file: 'word-quest-settings.js', hex: '2192', markers: ['Sounds '],
     reason: 'adult settings heading typography: the approved ' +
       'Sounds → Letters (encoding) label — the arrow is the label\u2019s ' +
-      'punctuation, not an icon or control' }
+      'punctuation, not an icon or control' },
+  { file: 'word-quest-settings.js', hex: '2192', markers: ['Letters '],
+    reason: 'adult settings heading typography: the approved ' +
+      'Letters → Sounds (decoding) label — the same directional ' +
+      'label family as its encoding inverse, punctuation not icon' }
 ];
 
 function stripComments(text) {

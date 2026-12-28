@@ -68,9 +68,32 @@
   var games = doc.querySelector('.choose-games');
   if (!games || games.querySelector('[data-card="word-quest"]')) return;
 
+  /* Category reflection: the Parental Settings category
+   * switches (word-quest-settings.js) keep their state in the
+   * session settings record; an off category is ABSENT from
+   * the game list, never greyed. Numbers off hides the maths
+   * Solve cards (a class the stylesheet keys on, so the cards
+   * stay hidden whatever games.js does with their hidden
+   * attribute); Words off means this card is never added. Both
+   * off leaves Explore alone. No record — the common case
+   * outside a settings visit — means both on. */
+  function settingsKey() { return 'word-quest:settings'; }
+  function categoryState() {
+    try {
+      var raw = root.sessionStorage.getItem(settingsKey());
+      if (!raw) return { numbers: true, words: true };
+      var cats = JSON.parse(raw).categories || {};
+      return { numbers: cats.numbers !== false, words: cats.words !== false };
+    } catch (e) { return { numbers: true, words: true }; }
+  }
+  var cats = categoryState();
+  if (!cats.numbers) games.classList.add('wq-numbers-off');
+
   var LINK = 'reading-quest/reading-quest.html' +
     '#v=1&kind=reading&scenario=fresh';
-  var card = doc.createElement('article');
+  var card = null;
+  if (cats.words) {
+  card = doc.createElement('article');
   card.className = 'choose-game';
   card.setAttribute('data-card', 'word-quest');
   /* The letters' x/y centre them on their rendered INK, not on
@@ -117,6 +140,7 @@
   } else {
     games.appendChild(card);
   }
+  }
 
   /* Circle glyphs: ONE treatment for every Solve card (Matt's
    * ruling). This card shows letters in its circles, so the
@@ -155,20 +179,24 @@
       svg.appendChild(t);
     });
   }
-  addNumberGlyphs(games.querySelector('[data-card="addition-quest"]'),
-    ['2', '3']);
-  addNumberGlyphs(games.querySelector('[data-card="cancellation-quest"]'),
-    ['5', '2']);
+  if (cats.numbers) {
+    addNumberGlyphs(games.querySelector('[data-card="addition-quest"]'),
+      ['2', '3']);
+    addNumberGlyphs(games.querySelector('[data-card="cancellation-quest"]'),
+      ['5', '2']);
+  }
 
   /* The Grown-ups world choice themes the card exactly as
    * games.js themes the cards it ships: only the chosen world
    * is offered, and it carries the default ring. */
-  var theme = doc.body.dataset.theme === 'mermaids' ? 'mermaids' : 'cars';
-  Array.prototype.slice.call(card.querySelectorAll('.choose-world'))
-    .forEach(function (link) {
-      var chosen = link.classList.contains(theme);
-      link.hidden = !chosen;
-      link.classList.toggle('is-default', chosen);
-      link.setAttribute('aria-label', 'Play Solve — words');
-    });
+  if (card) {
+    var theme = doc.body.dataset.theme === 'mermaids' ? 'mermaids' : 'cars';
+    Array.prototype.slice.call(card.querySelectorAll('.choose-world'))
+      .forEach(function (link) {
+        var chosen = link.classList.contains(theme);
+        link.hidden = !chosen;
+        link.classList.toggle('is-default', chosen);
+        link.setAttribute('aria-label', 'Play Solve — words');
+      });
+  }
 })(typeof window === 'undefined' ? globalThis : window);

@@ -135,8 +135,8 @@
 
   function bindTrack(range) {
     range.elements.line.addEventListener('pointerdown', function (event) {
-      if (event.target.dataset.rangeHandle ||
-          event.target.dataset.wqHandle) return;
+      if (event.target.classList &&
+          event.target.classList.contains('range-handle')) return;
       var state = range.options.get();
       var value = valueAt(range, event.clientX);
       var which = Math.abs(value - state.lower) <=
