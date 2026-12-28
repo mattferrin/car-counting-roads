@@ -35,6 +35,17 @@
  * form). The scenario catalog built on this module lives in
  * preview-catalog.json; scripts/preview-regenerate.cjs rebuilds
  * its golden links from real app execution.
+ *
+ * Added 2026-12-27 (the "Any tap is good." state links): kind
+ * `solve` — a committed ordinary exercise with one fixed
+ * problem per operation (SOLVE_PROBLEMS below), seeded as the
+ * journey's active record in the game's own format, so the
+ * link drops straight into a fresh Solve view of that
+ * operation instead of the session's opening pattern
+ * invitation. Solve is an entry-only kind: captureFragment
+ * still names only fresh and Power states, so a mid-play
+ * capture returns null rather than an almost-link, exactly as
+ * before.
  */
 (function (root) {
   'use strict';
@@ -93,7 +104,7 @@
     var theme = spec.theme || defaultTheme(Profiles);
     if (spec.kind === 'reset' && isDefaultRange && !spec.theme) return '';
     var parts = ['v=' + VERSION, 'kind=' + spec.kind];
-    if (spec.kind === 'power') parts.push('op=' + OPERATION_KEYS[spec.operation]);
+    if (spec.kind === 'power' || spec.kind === 'solve') parts.push('op=' + OPERATION_KEYS[spec.operation]);
     if (!isDefaultRange) parts.push('range=' + rangeText(range));
     if (spec.seed && spec.seed !== DEFAULT_SEED) parts.push('seed=' + spec.seed);
     if (spec.theme && theme !== defaultTheme(Profiles)) parts.push('theme=' + theme);
@@ -118,16 +129,41 @@
     return config;
   }
 
+  /* The fixed problem each kind=solve link commits, per
+   * operation: legal in the default 0-20 range (answer never
+   * above the maximum) and long enough that a first move does
+   * not finish it, so the after-first-move state is reachable
+   * from the same link. */
+  var SOLVE_PROBLEMS = {
+    addition: { a: 12, b: 7 },
+    cancellation: { a: 17, b: 6 }
+  };
+
   /* Session record (the game's own snapshot format) for a spec.
    * For kind=power the lesson pair is drawn by the injected
    * powerPair planner; when it cannot form a pair in the range,
    * pair is null and the session is an ordinary fresh one — the
-   * documented fallback. deps: { freshSession, createPatternState,
-   * powerPair, rand }. */
+   * documented fallback. For kind=solve the fixed problem is
+   * committed as the journey's active ordinary exercise, in the
+   * same record shape the progression planner itself writes.
+   * deps: { freshSession, createPatternState, powerPair, rand }. */
   function sessionFor(spec, deps) {
     var session = deps.freshSession(false);
     session.pattern = deps.createPatternState();
     var pair = null;
+    if (spec.kind === 'solve') {
+      var problem = SOLVE_PROBLEMS[spec.operation];
+      var solveRange = spec.range || { lower: 0, upper: 20 };
+      session.journey = {
+        sessionId: 'preview', nextId: 2,
+        active: { id: 'preview:1', kind: 'ordinary', operation: spec.operation,
+          a: problem.a, b: problem.b, mode: 'normal',
+          range: { lower: solveRange.lower, upper: solveRange.upper },
+          choice: null, assisted: false },
+        obligation: null, reservation: null, presentation: null,
+        reservationOperation: spec.operation === 'addition' ? 'cancellation' : 'addition' };
+      session.nextOrdinaryOperation = spec.operation;
+    }
     if (spec.kind === 'power') {
       pair = deps.powerPair(spec.operation, { a: 0, b: 0 },
         spec.range || { lower: 0, upper: 20 }, { rand: deps.rand });
@@ -208,6 +244,7 @@
   }
 
   var api = { VERSION: VERSION, DEFAULT_SEED: DEFAULT_SEED,
+    SOLVE_PROBLEMS: SOLVE_PROBLEMS,
     mulberry32: mulberry32, parseFragment: parseFragment,
     buildFragment: buildFragment, configFor: configFor,
     sessionFor: sessionFor, captureFragment: captureFragment,

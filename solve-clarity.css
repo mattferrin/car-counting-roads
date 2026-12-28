@@ -1,23 +1,31 @@
 /* Solve clarity: the two solving routes, named where they live.
  *
- * A parent mistook the move quantities for multiple-choice answers,
- * so the routes are labelled in place: "I know!" sits in the
- * equation area beside the "?" it answers, and "or / Tap to move"
- * sits immediately beneath the equation, adjacent to the move
- * buttons it describes. Guided-only play omits "I know!" and "or".
- * Existing semantic styling only: the world action colour for the
- * answer route (never success green or reward gold, which would
- * imply correctness), quiet ink for the step label. No new scenery,
- * cards or gradients beyond the shared raised-button language.
- * Visibility/state are owned by the quest controllers
- * (updatePredictionControl); this sheet only styles the pieces. */
+ * A parent mistook the move quantities for multiple-choice
+ * answers, and read "I know!" beside the equation as the right
+ * answer and tapping as the wrong one. The accepted fix (Matt,
+ * 2026-12-27): the equation box holds only the equation, and
+ * both routes live together in ONE action line directly beneath
+ * it, adjacent to the move buttons — the "I know!" button and
+ * the invitation "Any tap is good.". Guided-only play omits the
+ * button; the invitation retires after the first successful
+ * move. Hide, don't disable: the button is hidden whenever it
+ * cannot be used, never left faded on screen (the :disabled
+ * rule below remains only as the pressable contract's flat
+ * state for the attribute the controller still sets alongside
+ * hidden). Existing semantic styling only: the world action
+ * colour for the answer route (never success green or reward
+ * gold, which would imply correctness), quiet ink for the
+ * invitation. No new scenery, cards or gradients beyond the
+ * shared raised-button language. Visibility/state are owned
+ * by the quest controllers (updatePredictionControl); this
+ * sheet only styles the pieces. */
 
-/* The button rides inside the equation flex row, pushed to the
- * right edge of the equation card. The equation shrinks a step
- * when it is present so three-digit problems stay on one line. */
-.equation .i-know {
-  margin-left: auto;
-  align-self: center;
+/* The button sits in the action line, left of the invitation.
+ * Its min-height is the line's height: while the step route is
+ * on offer the row keeps exactly this height whether the button
+ * is present or not, so it appearing or retiring never moves
+ * the buttons beneath it. */
+.route-step .i-know {
   flex: 0 0 auto;
   min-height: 44px;
   padding: 8px 16px;
@@ -33,40 +41,35 @@
   cursor: pointer;
   box-shadow: var(--tap-edge), 0 5px 13px rgba(41, 75, 88, .22);
 }
-.equation .i-know:active {
+.route-step .i-know:active {
   transform: translateY(2px);
   box-shadow: var(--tap-edge-pressed), 0 2px 6px rgba(41, 75, 88, .18);
 }
-.equation .i-know:focus-visible {
+.route-step .i-know:focus-visible {
   outline: 3px solid var(--mh-focus, #294B58);
   outline-offset: 3px;
 }
-/* Temporary locks (a move in flight, voices loading, the wrong-
- * guess lock, keypad open) keep the button geometrically present
- * but flat and muted — the route exists, it is just not tappable
- * this instant. Same disabled grammar as the move buttons. */
-.equation .i-know:disabled {
+.route-step .i-know:disabled {
   opacity: .55;
   cursor: default;
   filter: saturate(.5);
   box-shadow: var(--tap-edge-pressed);
   transform: none;
 }
-.equation .i-know[hidden] { display: none; }
-.eqbar:has(.i-know:not([hidden])) .equation {
-  font-size: clamp(26px, 7.5vw, 34px);
-}
+.route-step .i-know[hidden] { display: none; }
 
-/* "or / Tap to move": one quiet line directly under the equation
- * card, above the move buttons. It is a label, not a control —
- * flat, no tap edge, nothing to press. Fixed height so showing or
- * hiding the "or" never moves the buttons beneath it. */
+/* The action line: one line directly under the equation card,
+ * above the move buttons, holding the button and the
+ * invitation. The invitation is a label, not a control — flat,
+ * no tap edge, nothing to press. Fixed height (the button's
+ * 44px) so pieces showing or hiding never move the buttons
+ * beneath it. */
 .route-step {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 34px;
+  gap: 10px;
+  min-height: 44px;
   margin-top: 6px;
   color: var(--mh-ink, #294B58);
   font-size: 18px;
@@ -74,17 +77,9 @@
   letter-spacing: .2px;
 }
 .route-step[hidden] { display: none; }
-.route-step .route-or {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--mh-tint, #E3EDF5);
-  color: var(--mh-control-ink, #315F88);
-  font-size: 15px;
-  font-weight: 800;
-}
-.route-step .route-or[hidden] { display: none; }
+.route-step .route-text[hidden] { display: none; }
 /* While a temporary lock holds (move in flight, keypad open,
- * voices loading) the label mutes with the buttons it describes,
+ * voices loading) the line mutes with the buttons it describes,
  * but keeps its exact geometry. */
 .route-step.route-muted { opacity: .55; }
 
@@ -107,7 +102,7 @@
 
 
 @media (prefers-reduced-motion: reduce) {
-  .equation .i-know:active { transform: none; }
+  .route-step .i-know:active { transform: none; }
 }
 
 /* ---- Phase visibility ----

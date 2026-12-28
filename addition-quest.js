@@ -577,7 +577,7 @@
     getKeypadOpen: function () { return keypadOpen; },
     getIKnowBtn: function () { return iKnowBtn; },
     getRouteStepEl: function () { return routeStepEl; },
-    getRouteOrEl: function () { return routeOrEl; },
+    getRouteTextEl: function () { return routeTextEl; },
     getAutoCompleting: function () { return autoCompleting; },
     setAutoCompleting: function (v) { autoCompleting = v; },
     setSilentAuto: function (v) { silentAuto = v; },
@@ -817,7 +817,7 @@
       keypadSheet, keypadEquation, keypadOk, guessCheerEl,
       superMysteryBtn, normalMysteryBtn, superPeekEl, superPeekBtn, keypadCloseBtn, keypadFeedback,
       superChestEl, superChestMiniEl, superFlashEl,
-      iKnowBtn, routeStepEl, routeOrEl;
+      iKnowBtn, routeStepEl, routeTextEl;
   var exercise = null, committedWin = null;
   var celebration = null; // shared QuestCelebration controller
   var superCheerTimers = [];
@@ -3445,7 +3445,7 @@
     choiceRowEl = $('#choice-row');
     iKnowBtn = $('#i-know');
     routeStepEl = $('#route-step');
-    routeOrEl = $('#route-or');
+    routeTextEl = $('#route-text');
 
     totalBadge = $('#total-badge');
     keypadSheet = $('#keypad-sheet');

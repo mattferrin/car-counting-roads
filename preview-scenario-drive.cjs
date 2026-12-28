@@ -59,6 +59,10 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=placement' },
   { id: 'reading-settings', label: 'Word Quest prototype — Parental Settings, Words: Sounds → Letters (encoding)',
     link: 'https://mathachoo.com/test/index.html#wordQuest=session' },
+  { id: 'any-tap-add', label: 'Any tap is good — fresh addition Solve view',
+    link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add' },
+  { id: 'any-tap-sub', label: 'Any tap is good — fresh subtraction Solve view',
+    link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub' },
 ];
 
 function bootWindow(page, url) {

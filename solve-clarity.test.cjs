@@ -1,12 +1,13 @@
 'use strict';
 /* Solve clarity: the two solving routes are named where they live.
- * "I know!" in the equation area opens the existing keypad;
- * "or / Tap to move" sits beneath the equation above the move
- * buttons. Guided-only omits I know!/or. A wrong independent
- * answer keeps the dialog, treasures and route labels in place;
- * structurally
- * absent routes (hidden objects, solved) show no
- * invitation. Both operations share the contract. */
+ * The equation box holds only the equation; beneath it, in one
+ * action line above the move buttons, "I know!" opens the
+ * existing keypad and "Any tap is good." invites the first tap.
+ * Guided-only omits I know!. The invitation retires after the
+ * first successful move, and I know! is hidden — never merely
+ * disabled — whenever it cannot be used (keypad open, locks,
+ * structurally absent routes like hidden objects or solved).
+ * Both operations share the contract. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -66,7 +67,7 @@ function routes(d) {
   return {
     know: d.querySelector('#i-know'),
     step: d.querySelector('#route-step'),
-    or: d.querySelector('#route-or'),
+    text: d.querySelector('#route-text'),
     q: d.querySelector('#eq-q')
   };
 }
@@ -79,14 +80,22 @@ function routes(d) {
       const t = boot(op, a, b, true), d = t.w.document;
       await settle(t);
       let r = routes(d);
-      assert(r.know && r.step && r.or, op + ': route elements exist');
+      assert(r.know && r.step && r.text, op + ': route elements exist');
       assert.equal(r.know.textContent.trim(), 'I know!');
-      assert.match(r.step.textContent, /or\s*Tap to move/);
-      // DOM order: equation area, then route label, then choices.
+      assert.equal(r.text.textContent.trim(), 'Any tap is good.',
+        op + ': invitation text is exact');
+      assert(!r.step.textContent.includes('Tap to move'),
+        op + ': old step label is gone');
+      // DOM order: equation area, then the action line, then choices.
       const order = [d.querySelector('.eqbar'), r.step, d.querySelector('#choice-row')];
       assert(order[0].compareDocumentPosition(order[1]) & 4, op + ': route after equation');
       assert(order[1].compareDocumentPosition(order[2]) & 4, op + ': route before choices');
-      assert(d.querySelector('.eqbar .equation #i-know'), op + ': I know! in equation area');
+      // The equation box holds only the equation: I know! lives in
+      // the action line, outside the box.
+      assert(!d.querySelector('.eqbar #i-know'), op + ': I know! not in equation box');
+      assert(!d.querySelector('.eqbar .equation button'), op + ': equation box holds no button');
+      assert.equal(r.know.parentElement, r.step, op + ': I know! sits in the action line');
+      assert.equal(r.text.parentElement, r.step, op + ': invitation sits in the action line');
       // Journey order: reward row (JS) -> pattern strip -> banner
       // home -> equation -> route -> choices -> objects.
       const journey = d.querySelector('.journey-region');
@@ -103,7 +112,7 @@ function routes(d) {
       assert(!d.body.classList.contains('quest-initializing'), op + ': initial gate released');
       r = routes(d);
       assert(!r.know.hidden && !r.know.disabled, op + ': I know! shown and enabled');
-      assert(!r.step.hidden && !r.or.hidden, op + ': or / Tap to move shown');
+      assert(!r.step.hidden && !r.text.hidden, op + ': action line with invitation shown');
       assert(!r.q.getAttribute('role') && !r.q.hasAttribute('tabindex'), op + ': ? is a plain placeholder');
       r.q.click(); await flush();
       assert(d.querySelector('#keypad-sheet').hidden, op + ': tapping ? does nothing');
@@ -113,6 +122,11 @@ function routes(d) {
       assert(!d.querySelector('#keypad-sheet').hidden, op + ': keypad opens from I know!');
       assert(!d.querySelector('#keypad-equation .i-know'), op + ': keypad clone has no I know!');
       assert(!r.step.hidden, op + ': step label stays put while keypad open');
+      // Hide, don't disable: while the keypad is open the button
+      // cannot be used, so it is hidden outright — not left on
+      // screen faded/disabled. The invitation stays (no move yet).
+      assert(r.know.hidden, op + ': I know! hidden while keypad open, not disabled-looking');
+      assert(!r.text.hidden, op + ': invitation stays while keypad open');
       // Wrong guess: dialog, phrase, treasures and routes stay put;
       // no lock — Back returns to a live I know!.
       for (const ch of '11') d.querySelector(`.keypad-key[data-digit="${ch}"]`).click();
@@ -131,7 +145,7 @@ function routes(d) {
       assert.equal(d.querySelector('.keypad-key[data-digit="ok"]').disabled, true,
         op + ': OK disabled until new digits');
       r = routes(d);
-      assert(!r.step.hidden && !r.or.hidden, op + ': step route still named');
+      assert(!r.step.hidden && !r.text.hidden, op + ': step route still named');
       checks++;
       d.querySelector('#keypad-close').click();
       await flush();
@@ -142,6 +156,13 @@ function routes(d) {
       // An ordinary move neither replenishes nor dims the treasures.
       d.querySelector('.choice-btn').click();
       await settle(t);
+      // The first successful move retires the invitation for the
+      // rest of the exercise; the action line itself stays (the
+      // button holds its height) and I know! returns usable.
+      r = routes(d);
+      assert(r.text.hidden, op + ': invitation gone after the first move');
+      assert(!r.step.hidden, op + ': action line stays after the first move');
+      assert(!r.know.hidden && !r.know.disabled, op + ': I know! usable after the first move');
       r.know.click(); await flush();
       assert.deepEqual(
         [...d.querySelectorAll('.attempt-treasure')]
@@ -152,14 +173,22 @@ function routes(d) {
       checks++;
       t.close();
     }
-    // Guided-only: Tap to move only, no I know!, no or.
+    // Guided-only: the invitation only, no I know!.
     {
       const t = boot(op, a, b, false), d = t.w.document;
       await settle(t);
-      const r = routes(d);
+      let r = routes(d);
       assert(r.know.hidden, op + ' guided: no I know!');
-      assert(!r.step.hidden && r.or.hidden, op + ' guided: Tap to move without or');
+      assert(!r.step.hidden && !r.text.hidden, op + ' guided: Any tap is good without I know!');
       assert(!r.q.getAttribute('role') && !r.q.hasAttribute('tabindex'), op + ' guided: ? is a plain placeholder');
+      // Guided first move retires the invitation too; the line
+      // itself stays put so nothing beneath it jumps.
+      d.querySelector('.choice-btn').click();
+      await settle(t);
+      r = routes(d);
+      assert(r.text.hidden, op + ' guided: invitation gone after the first move');
+      assert(!r.step.hidden, op + ' guided: action line stays after the first move');
+      assert(r.know.hidden, op + ' guided: still no I know! after the move');
       checks++;
       t.close();
     }

@@ -457,10 +457,10 @@ async function startSuper(t, game) {
     // a dialog with nothing to do but go back.
     assert.equal(d.querySelector('#i-know').hidden, true,
       'I know! removed after exhausted Peek');
-    assert.equal(d.querySelector('#route-or').hidden, true,
-      '"or" gone with I know! after exhausted Peek');
+    assert.equal(d.querySelector('#route-text').hidden, false,
+      '"Any tap is good." remains after exhausted Peek (no move made yet)');
     assert.equal(d.querySelector('#route-step').hidden, false,
-      'Tap to move remains after exhausted Peek');
+      'action line remains after exhausted Peek');
     d.querySelector('#i-know').click(); await tick();
     assert.equal(sheet(t).hidden, true,
       'blocked tap cannot reopen the exhausted dialog');

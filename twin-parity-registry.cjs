@@ -1520,8 +1520,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-solve-routes.js",
-  "sharedHash": "f9e048545ba41213",
-  "reason": "Single-source in quest-solve-routes.js since the 2026-12-24 twin-controller unification (slice 11, solve routes): updateSolveRoutes was byte-identical in both controllers; it now lives in the QuestSolveRoutes factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. predictRouteShown/stepRouteShown are the hosting controller's QuestPrediction functions passed as values; the route DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "1a65a4f1b1f99ce0",
+  "reason": "Single-source in quest-solve-routes.js since the 2026-12-24 twin-controller unification (slice 11, solve routes): updateSolveRoutes was byte-identical in both controllers; it now lives in the QuestSolveRoutes factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. predictRouteShown/stepRouteShown are the hosting controller's QuestPrediction functions passed as values; the route DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-27 for the accepted \"Any tap is good.\" contender: the body now paints the single action line (I know! hidden whenever it cannot be used, never merely disabled; the \"Any tap is good.\" invitation, reached through the renamed getRouteTextEl dep, retires after the first successful move)."
  },
  {
   "name": "updateSoundToggle",
@@ -1673,9 +1673,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged.",
-  "addHash": "be725f90352bf985",
-  "canHash": "89201e8ac8974630"
+  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged.",
+  "addHash": "11cf758d95c1a357",
+  "canHash": "de21edffed1ab5ac"
  },
  {
   "name": "layoutPools",
