@@ -560,25 +560,25 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
   .power-ten-rise { animation: power-ten-rise .46s ease-in-out; }
   @keyframes power-ten-dip {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: translateY(9px) translateX(-3px) rotate(-4deg) scale(1.08); }
+    45% { transform: perspective(400px) translateY(9px) translateX(-3px) rotateY(-12deg) rotate(-4deg) scale(1.08); }
   }
   @keyframes power-ten-rise {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: translateY(-11px) translateX(3px) rotate(4deg) scale(1.12); }
+    45% { transform: perspective(400px) translateY(-11px) translateX(3px) rotateY(12deg) rotate(4deg) scale(1.12); }
   }
   .power-ten-result-bounce { animation: power-ten-result-bounce .8s cubic-bezier(.3,.7,.3,1); }
   .power-ten-result-bounce-strong { animation: power-ten-result-bounce-strong .95s cubic-bezier(.3,.7,.3,1); }
   @keyframes power-ten-result-bounce {
     0%, 100% { transform: scale(1); }
-    35% { transform: scale(1.38) translateY(-6px); }
+    35% { transform: perspective(400px) scale(1.38) translateY(-6px) rotateY(-9deg); }
     60% { transform: scale(1.12); }
-    80% { transform: scale(1.22) translateY(-3px); }
+    80% { transform: perspective(400px) scale(1.22) translateY(-3px) rotateY(7deg); }
   }
   @keyframes power-ten-result-bounce-strong {
     0%, 100% { transform: scale(1); }
-    30% { transform: scale(1.55) translateY(-9px) rotate(-3deg); }
+    30% { transform: perspective(400px) scale(1.55) translateY(-9px) rotateY(-10deg) rotate(-3deg); }
     55% { transform: scale(1.18); }
-    75% { transform: scale(1.38) translateY(-5px) rotate(2deg); }
+    75% { transform: perspective(400px) scale(1.38) translateY(-5px) rotateY(8deg) rotate(2deg); }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -615,11 +615,11 @@ body[data-theme="mermaids"].power-ten-playing .grid > .obj > * { transform: scal
   .power-ten-rise { animation-duration: .54s; }
   @keyframes power-ten-dip {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: translateY(14px) translateX(-4px) rotate(-5deg) scale(1.14); }
+    45% { transform: perspective(400px) translateY(14px) translateX(-4px) rotateY(-12deg) rotate(-5deg) scale(1.14); }
   }
   @keyframes power-ten-rise {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: translateY(-16px) translateX(4px) rotate(5deg) scale(1.18); }
+    45% { transform: perspective(400px) translateY(-16px) translateX(4px) rotateY(12deg) rotate(5deg) scale(1.18); }
   }
 }
 .power-ten-playing .flying .obj > *,
@@ -673,20 +673,20 @@ body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { vi
   .power-ten-remainder .power-ten-rise { animation-name: power-ten-rise-in-card; }
   @keyframes power-ten-dip-in-card {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: translateY(6px) translateX(-2px) rotate(-3deg) scale(1.07); }
+    45% { transform: perspective(400px) translateY(6px) translateX(-2px) rotateY(-10deg) rotate(-3deg) scale(1.07); }
   }
   @keyframes power-ten-rise-in-card {
     0%, 100% { transform: translateY(0) rotate(0deg); }
-    45% { transform: translateY(-7px) translateX(2px) rotate(3deg) scale(1.09); }
+    45% { transform: perspective(400px) translateY(-7px) translateX(2px) rotateY(10deg) rotate(3deg) scale(1.09); }
   }
   .power-ten-remainder .power-ten-result-bounce-strong {
     animation-name: power-ten-result-bounce-strong-in-card;
   }
   @keyframes power-ten-result-bounce-strong-in-card {
     0%, 100% { transform: scale(1); }
-    30% { transform: scale(1.45) translateY(-4px) rotate(-2deg); }
+    30% { transform: perspective(400px) scale(1.45) translateY(-4px) rotateY(-9deg) rotate(-2deg); }
     55% { transform: scale(1.15); }
-    75% { transform: scale(1.32) translateY(-2px) rotate(2deg); }
+    75% { transform: perspective(400px) scale(1.32) translateY(-2px) rotateY(7deg) rotate(2deg); }
   }
 }
 

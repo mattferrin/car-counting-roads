@@ -157,8 +157,8 @@ function wiring() {
   const base = read('counting-base.css');
   ok(base.includes('.equation.eq-dancing > span.eq-featured') &&
      base.includes('.equation.eq-dancing.eq-accent > span') &&
-     base.includes('translateY(-.09em) rotate(-2deg) scale(1.07)'),
-    'counting-base.css carries the gentle transform-only dance (featured wave + phrase accent)');
+     base.includes('perspective(300px) translateY(-.09em) rotateY(-15deg) rotate(-2deg) scale(1.07)'),
+    'counting-base.css carries the gentle transform-only dance (featured wave + phrase accent), angled in depth');
   ok(base.includes('@media (prefers-reduced-motion: reduce)'),
     'the dance CSS is reduced-motion guarded');
   ok(!read('free-play-controller.js').includes('eq-dancing') &&
