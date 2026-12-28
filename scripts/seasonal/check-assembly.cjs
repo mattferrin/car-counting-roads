@@ -68,7 +68,7 @@ function checkAssembly(tooling, sha) {
       '--prod', root, '--test', root, '--prod-sha', sha, '--test-sha', sha, '--out', out]);
     for (const staging of [false, true]) {
       const slice = staging ? path.join(out, 'test') : out;
-      for (const file of ['seasonal-clock.js', 'dev-config.html']) {
+      for (const file of ['seasonal-clock.js', 'dev-config.html', 'error-trap.js']) {
         assert.equal(fs.existsSync(path.join(slice, file)), staging,
           'Pinned assembler produced incorrect slice for ' + file);
       }
