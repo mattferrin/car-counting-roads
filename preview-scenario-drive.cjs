@@ -85,6 +85,8 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4' },
   { id: 'reading-decode-naked', label: 'Word Solve — decoding naked word, CAT mastered, bare word to say · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-naked' },
+  { id: 'reading-alpha', label: 'Word Solve — alpha experiment: alphabet line crossing CAT at C · EXPERIMENTAL',
+    link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha' },
   { id: 'reading-settings', label: 'Word Solve — Parental Settings, Words: Letters → Sounds (decoding) and Sounds → Letters (encoding) · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/index.html#wordQuest=session' },
   { id: 'any-tap-add', label: 'Any tap is good — fresh addition Solve view',

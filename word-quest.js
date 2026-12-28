@@ -175,6 +175,29 @@
 
   /* ---------- rotation + scenario seeding ---------- */
   var session = window.ReadingSession.create(spec, MODE);
+  /* The alpha experiment (the alphabet line) rides only the
+   * session its state link seeded — every other session runs
+   * the plain flow, untouched. */
+  var ALPHA = !!session.alpha;
+  /* The chant's alternating voices (reading-voices.js) are
+   * part of the game itself, not an experiment: every
+   * session's chants run through them. The module pattern is
+   * reading-decode.js / reading-naked.js's — the controller
+   * creates each module once and hands it live state. */
+  var voices = window.ReadingVoices ? window.ReadingVoices.create({
+    synth: function () { return synth; },
+    soundOn: function () { return soundOn; },
+    chantToken: function () { return chantToken; },
+    report: function (info) { window.ReadingQuest.chantVoices = info; }
+  }) : null;
+  /* The experiment itself lives in reading-alpha.js; the
+   * controller creates it for an alpha session only. */
+  var alpha = (ALPHA && window.ReadingAlpha) ? window.ReadingAlpha.create({
+    $: $, el: el,
+    cur: function () { return cur; },
+    mode: function () { return MODE; },
+    currentTarget: currentTarget
+  }) : null;
   var rotation = session.rotation;
   var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
 
@@ -248,6 +271,7 @@
     });
     host.setAttribute('aria-label', 'Word: ' + cur.word.word +
       (target >= 0 && !revealed ? ' — find the missing letter' : ''));
+    if (alpha) alpha.renderLine();
   }
 
   /* ---------- normal encounter ---------- */
@@ -298,13 +322,16 @@
   var pendingChant = null;
   function runChant(token, armWatchdog) {
     var started = false, done = false;
-    speak(W.chantSpoken(cur.word, cur.pos), function () {
+    var finish = function () {
       done = true;
       if (token !== chantToken) return;
       pendingChant = null;
       $('chant-skip').hidden = true;
       revealChoices();
-    }, function () { started = true; });
+    };
+    var begin = function () { started = true; };
+    if (voices) voices.speakChant(token, W.chantParts(cur.word, cur.pos), finish, begin);
+    else speak(W.chantSpoken(cur.word, cur.pos), finish, begin);
     if (!armWatchdog || !synth) return;
     setTimeout(function () {
       if (started || done || token !== chantToken) return;
@@ -547,6 +574,7 @@
    * No start gate: entering lands directly on the first
    * exercise; the scenario's seeded case state applies as it
    * opens. */
+  if (alpha) window.addEventListener('resize', alpha.renderLine);
   updateSoundToggle();
   if (session.startShift) shiftArmed = true;
   if (session.startCaps) capsOn = true;

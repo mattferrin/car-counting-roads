@@ -107,7 +107,8 @@ const AREAS = {
       'word-quest.html', 'word-quest.css', 'word-quest.js',
       'word-quest-celebration.js', 'reading-words.js',
       'reading-rotation.js', 'reading-session.js',
-      'reading-decode.js', 'reading-naked.js',
+      'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
+      'reading-voices.js',
     ],
     suites: [
       'quest-geometry.test.cjs', 'quest-grouping.test.cjs',
@@ -154,7 +155,8 @@ const AREAS = {
       // any of them, so they are quest-scoped as well as tooling.
       'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
       'storage-registry.test.cjs', 'environment.test.cjs',
-      'word-quest.test.cjs', 'reading-bank.test.cjs',
+      'word-quest.test.cjs', 'word-quest-chant.test.cjs',
+      'reading-bank.test.cjs',
       'reading-decode.test.cjs', 'reading-trace.test.cjs',
     ],
     // integration suites (boot one or both quest pages): quest-prediction,
@@ -486,7 +488,10 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'reading-session.js', reason: 'quest silo subject at the root: the Word Solve session setup and state-link parser, loaded by word-quest.html at the slice root path' },
   { file: 'reading-decode.js', reason: 'quest silo subject at the root: the Word Solve decoding encounters, loaded by word-quest.html at the slice root path' },
   { file: 'reading-naked.js', reason: 'quest silo subject at the root: the Word Solve naked-word capstone, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-alpha.js', reason: 'quest silo subject at the root: the Word Solve alpha experiment (scenario=alpha only), loaded by word-quest.html at the slice root path' },
+  { file: 'reading-voices.js', reason: 'quest silo subject at the root: the Word Solve chant voices (alternating girl/guy), loaded by word-quest.html at the slice root path' },
   { file: 'word-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve page)' },
+  { file: 'word-quest-chant.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve chant, its voices and its alpha line)' },
   { file: 'reading-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve bank)' },
   { file: 'reading-decode.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Word Solve decoding)' },
   { file: 'reading-trace.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding arrow trace)' },
@@ -613,7 +618,7 @@ const PAGE_LOADS = {
   'word-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'product-flags.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'reading-decode.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
+    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'product-flags.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'reading-alpha.js', 'reading-decode.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
   },
 };
 
