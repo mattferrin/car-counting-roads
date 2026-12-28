@@ -11,6 +11,14 @@
  * a committed quest exercise via quest-test-harness.cjs (the
  * sharing precedent both scripts already followed for seedQuest).
  * Each script keeps its own scenarios, samplers and seed records.
+ *
+ * Runtime-error capture (error-capture strategy part 1, 2026-12-27):
+ * runScenarios attaches pageerror and console-error listeners to
+ * every page created from the launched browser (via newContext or
+ * newPage), tagged with the running scenario. A scenario whose
+ * pages produced any runtime error is reported and counted as
+ * FAILED even if its own assertions passed — the real-browser
+ * counterpart of the suite gate in scripts/error-capture-preload.cjs.
  */
 const http = require('node:http');
 const fs = require('node:fs');
@@ -77,17 +85,54 @@ async function runScenarios(scenarios, shots, label) {
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await launchChromium();
+  /* Runtime-error capture: every page created from this browser
+   * (through a context or directly) reports pageerror and console
+   * errors, tagged with the scenario running when it was created. */
+  const pageErrors = [];
+  let currentScenario = null;
+  const attachPageCapture = (page, scenario) => {
+    if (page.__errorCaptureAttached) return;
+    page.__errorCaptureAttached = true;
+    page.on('pageerror', (err) => pageErrors.push(
+      { scenario, kind: 'pageerror', text: (err && err.stack) || String(err) }));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        pageErrors.push({ scenario, kind: 'console', text: msg.text() });
+      }
+    });
+  };
+  const originalNewContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => {
+    const context = await originalNewContext(...args);
+    context.on('page', (page) => attachPageCapture(page, currentScenario));
+    return context;
+  };
+  const originalNewPage = browser.newPage.bind(browser);
+  browser.newPage = async (...args) => {
+    const page = await originalNewPage(...args);
+    attachPageCapture(page, currentScenario);
+    return page;
+  };
   let failed = 0;
+  const failedNames = new Set();
   try {
     for (const name of names) {
-      if (!scenarios[name]) { console.error('unknown scenario', name); failed++; continue; }
+      if (!scenarios[name]) { console.error('unknown scenario', name); failed++; failedNames.add(name); continue; }
+      currentScenario = name;
       try { await scenarios[name](browser, base); }
-      catch (e) { failed++; console.error('FAIL', e.message); }
+      catch (e) { failed++; failedNames.add(name); console.error('FAIL', e.message); }
     }
   } finally {
+    currentScenario = null;
     await browser.close();
     server.close();
   }
+  for (const entry of pageErrors) {
+    console.error(`[error-capture] scenario '${entry.scenario}': [${entry.kind}] ${entry.text}`);
+  }
+  const errorOnlyFailures = [...new Set(pageErrors.map((e) => e.scenario))]
+    .filter((name) => !failedNames.has(name)).length;
+  failed += errorOnlyFailures;
   console.log(failed ? `${failed} scenario(s) FAILED`
     : `All ${names.length} ${label} scenarios passed; shots in ${shots}`);
   process.exitCode = failed ? 1 : 0;

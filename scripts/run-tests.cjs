@@ -26,7 +26,18 @@
  * filter, so every entry point is always accounted for. Each suite runs
  * in its own process (isolation: no shared globals, timers or DOM), its
  * output is captured and shown in full on failure, and the runner exits
- * nonzero if any suite fails or times out. Per-file durations and the
+ * nonzero if any suite fails or times out.
+ *
+ * Runtime-error capture (error-capture strategy part 1, 2026-12-27):
+ * every suite process is started with
+ * `--require scripts/error-capture-preload.cjs`, which records
+ * runtime errors occurring during the suite (window errors, jsdom
+ * errors, unhandled rejections, console.error) and forces that
+ * suite's exit code to 1 if any survive the one allowlist
+ * (scripts/error-capture-allowlist.cjs). A runtime error in
+ * development therefore fails the run in the same run instead of
+ * evaporating. Set MATHACHOO_ERROR_CAPTURE=0 to disable injection
+ * (triage/comparison runs only; CI never sets it). Per-file durations and the
  * aggregate wall time are always printed so performance regressions are
  * visible; budgets warn rather than fail until runner variability is
  * characterized (see scripts/TESTING.md). Suites must not share temp
@@ -109,10 +120,15 @@ function shuffled(files, seed) {
   return out;
 }
 
+const ERROR_CAPTURE_PRELOAD = path.join(__dirname, 'error-capture-preload.cjs');
+const ERROR_CAPTURE_ON = process.env.MATHACHOO_ERROR_CAPTURE !== '0' &&
+  fs.existsSync(ERROR_CAPTURE_PRELOAD);
+
 function runOne(file, timeoutMs) {
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(process.execPath, [file], {
+    const args = ERROR_CAPTURE_ON ? ['--require', ERROR_CAPTURE_PRELOAD, file] : [file];
+    const child = spawn(process.execPath, args, {
       cwd: root,
       env: process.env,
       stdio: ['ignore', 'pipe', 'pipe'],

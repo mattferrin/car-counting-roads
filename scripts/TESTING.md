@@ -30,6 +30,45 @@ wall; known CPU-bound exhaustive suites may exceed the per-file
 budget legitimately — the warning is the prompt to look, not a
 verdict.
 
+## Runtime-error capture
+
+Part 1 of the development-time error-capture strategy (2026-12-27;
+production error reporting remains deferred — this is dev-only,
+ships in no site slice, and transmits nothing). The runner starts
+every suite process with
+`--require scripts/error-capture-preload.cjs`. The preload records
+runtime errors that occur while the suite runs — jsdom
+`jsdomError` and window `error` / `unhandledrejection` events on
+every window the suite creates (the JSDOM constructor is wrapped
+at `require('jsdom')`, so every boot helper is covered without
+per-suite code), Node-realm unhandled promise rejections, and
+`console.error` calls — and at process exit forces that suite's
+exit code to 1 if any recorded error survives the allowlist,
+printing each error with its kind. A runtime error in development
+therefore fails the run in the same run, with the error and the
+suite named, instead of evaporating as a maybe-noticed glitch.
+Uncaught exceptions in a suite's own Node code already crash it
+nonzero and need no capture.
+
+The ONE allowlist is `scripts/error-capture-allowlist.cjs`. An
+entry excuses an error only for the named suite, only for the
+exact pattern (substring or RegExp), and only with a reason
+recorded; there is no blanket suppression. Current entries are
+the two jsdom not-implemented classes (`window.scrollTo`,
+navigation to another Document — jsdom limitations, not app
+errors) for the suites that exercise them, and
+startup-resilience's deliberate missing-script stimuli. A genuine
+app error must never be allowlisted silently: fix it, or record
+it as a tracked temporary excuse whose reason names the follow-up
+that removes the entry. Set `MATHACHOO_ERROR_CAPTURE=0` to disable
+injection for triage/comparison runs; CI never sets it.
+
+The real-browser counterpart lives in `scripts/playtest-rig.cjs`:
+`runScenarios` attaches `pageerror` and console-error listeners
+to every page created from the launched browser, and a scenario
+whose pages produced a runtime error counts as FAILED even if its
+own assertions passed.
+
 ## Pipeline gating — one inventory, two scopes
 
 There is a **single inventory** of checks: every suite the runner
