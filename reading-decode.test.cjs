@@ -4,9 +4,9 @@
  * trios with their true rivals) and the decoding page encounters
  * — the exact inverse of encoding, on the same page, keyboard,
  * rotation and streak engines. The encoding suite
- * (reading-quest.test.cjs) pins the shared page and encoding;
+ * (word-quest.test.cjs) pins the shared page and encoding;
  * this suite pins decoding's own behaviour on it.
- * Run: NODE_PATH=<jsdom> node reading-quest/reading-decode.test.cjs */
+ * Run: NODE_PATH=<jsdom> node reading-decode.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -62,11 +62,13 @@ function mulberry(seed) {
 }
 
 /* ---- the page and its state links ---- */
-const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8');
-const scripts = [fs.readFileSync(path.join(__dirname, '..', 'product-flags.js'), 'utf8'),
-  fs.readFileSync(path.join(__dirname, '..', 'word-quest-settings.js'), 'utf8')]
-  .concat(['reading-words.js', 'reading-rotation.js', 'reading-session.js', 'reading-decode.js', 'reading-quest.js']
-    .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')));
+const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
+const scripts = ['product-flags.js', 'word-quest-settings.js',
+  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'reading-decode.js', 'reading-naked.js', 'celebration-fallback.js',
+  'quest-celebration.js',
+  'word-quest-celebration.js', 'word-quest.js']
+  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url, rngValue) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
@@ -81,15 +83,15 @@ function start(dom) {
 
 /* ---- decoding: the exact inverse, on the same page ---- */
 {
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = start(dom);
   ok(doc.getElementById('stat-line').textContent.includes('Mode: decoding'),
     'decode: the session is a decoding session');
   eq(doc.getElementById('encounter').hidden, false, 'decode: the encounter is up');
-  const slots = [...doc.querySelectorAll('.rq-slot')];
+  const slots = [...doc.querySelectorAll('#word-equation > span')];
   deep(slots.map((s) => s.textContent), ['c', 'a', 't'],
     'decode: the whole word is GIVEN, fully spelled — nothing blanked');
-  ok(slots[0].classList.contains('lit'), 'decode stage 1: the first letter is lit');
+  ok(slots[0].classList.contains('wq-lit'), 'decode stage 1: the first letter is lit');
   eq(doc.getElementById('pic-zone').hidden, true,
     'decode: NO picture before the answer — it is the reward');
   eq(doc.getElementById('chant-line').textContent, '',
@@ -98,23 +100,23 @@ function start(dom) {
   // highlighted in place, the stage's key lit, none blown up.
   eq(doc.querySelectorAll('#keyboard [data-letter]').length, 26,
     'decode: all 26 letters on the one keyboard');
-  eq(doc.querySelectorAll('.rq-opt').length, 0,
+  eq(doc.querySelectorAll('.wq-key-live').length, 0,
     'decode: no key is blown up — the keyboard is not the choices');
   const cKey = doc.querySelector('[data-letter="c"]');
-  ok(cKey.classList.contains('rq-key-word') && cKey.classList.contains('rq-key-lit'),
+  ok(cKey.classList.contains('wq-key-word') && cKey.classList.contains('wq-key-lit'),
     'decode: c is highlighted and lit on the keyboard');
-  ok(doc.querySelector('[data-letter="a"]').classList.contains('rq-key-word'),
+  ok(doc.querySelector('[data-letter="a"]').classList.contains('wq-key-word'),
     'decode: a is highlighted too (the whole word is the prompt)');
-  ok(!doc.querySelector('[data-letter="q"]').classList.contains('rq-key-word'),
+  ok(!doc.querySelector('[data-letter="q"]').classList.contains('wq-key-word'),
     'decode: a non-word key is not highlighted');
   // A key tap is free exploration: it sounds, never counts.
   const q = doc.querySelector('[data-letter="q"]');
   q.click();
   eq(q.disabled, false, 'decode: a key tap never locks the key');
-  eq(doc.getElementById('celebrate').hidden, true, 'decode: a key tap is never an answer');
+  eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: a key tap is never an answer');
   // The choices: three sounds carried by pictures.
   eq(doc.getElementById('decode-zone').hidden, false, 'decode: the picture choices are up');
-  const chips = [...doc.querySelectorAll('.rq-chip')];
+  const chips = [...doc.querySelectorAll('.wq-chip')];
   eq(chips.length, 3, 'decode: three picture choices');
   const kite = chips.find((b) => b.dataset.word === 'kite');
   ok(kite, 'decode: KITE is among the pictures (the true rival)');
@@ -122,62 +124,62 @@ function start(dom) {
   const other = chips.find((b) => b.dataset.role === 'other');
   other.click();
   eq(other.disabled, true, 'decode: a plain-wrong picture locks');
-  ok(doc.getElementById('feedback').textContent.includes('says'),
+  ok(doc.getElementById('captions').textContent.includes('says'),
     'decode: a plain-wrong picture speaks its sound line');
   kite.click();
   eq(kite.disabled, true, 'decode: the rival locks after its moment');
   ok(kite.classList.contains('rival-party'), 'decode: the rival is celebrated, not just wrong');
-  eq(doc.getElementById('feedback').textContent,
+  eq(doc.getElementById('captions').textContent,
     'Kite says kuh too! Kite takes K. This word takes C.',
     'decode: the rival speaks the settled line');
-  eq(doc.getElementById('celebrate').hidden, true, 'decode: the rival does not complete the word');
+  eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: the rival does not complete the word');
   chips.find((b) => b.dataset.word === 'cat').click();
-  eq(doc.getElementById('celebrate').hidden, false, 'decode: the target picture completes, in place');
+  eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target picture completes, in place');
   eq(doc.getElementById('pic-zone').hidden, false,
     'decode: the picture ARRIVES as the reward');
   ok(doc.getElementById('chant-line').textContent.includes('CAT'),
     'decode: the chant arrives as the reward too');
-  ok(doc.getElementById('party-line').textContent.includes('Kite takes K'),
+  ok(doc.getElementById('cheer').textContent.includes('Kite takes K'),
     'decode: the party carries the rival line');
   dom.window.close();
 }
 {
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode-rival');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-rival');
   const doc = start(dom);
   eq(doc.getElementById('decode-zone').hidden, false,
     'decode-rival: the pictures are already up (trace skipped)');
-  ok([...doc.querySelectorAll('.rq-chip')].some((b) => b.dataset.word === 'kite'),
+  ok([...doc.querySelectorAll('.wq-chip')].some((b) => b.dataset.word === 'kite'),
     'decode-rival: straight onto the CAT/KITE moment');
   dom.window.close();
 }
 {
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode-stage4');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4');
   const doc = start(dom);
   const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
   eq(doc.getElementById('decode-zone').hidden, true,
     'decode stage 4: no pictures — the blend IS the answer');
   key('a').click(); // out of order: sounds, does not advance
-  let slots = [...doc.querySelectorAll('.rq-slot')];
-  ok(!slots[0].classList.contains('done'), 'decode stage 4: an out-of-order key does not advance the blend');
+  let slots = [...doc.querySelectorAll('#word-equation > span')];
+  ok(!slots[0].classList.contains('wq-done'), 'decode stage 4: an out-of-order key does not advance the blend');
   key('c').click(); key('a').click(); key('t').click();
-  eq(doc.getElementById('feedback').textContent, 'kuh-ah-tuh… cat!',
+  eq(doc.getElementById('captions').textContent, 'kuh-ah-tuh… cat!',
     'decode stage 4: the taps blend into the word');
-  eq(doc.getElementById('celebrate').hidden, false, 'decode stage 4: the blend completes in place');
+  eq(doc.getElementById('celebrate-banner').hidden, false, 'decode stage 4: the blend completes in place');
   eq(doc.getElementById('pic-zone').hidden, false, 'decode stage 4: the picture arrives as the reward');
   dom.window.close();
 }
 {
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode-naked');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-naked');
   const doc = start(dom);
   eq(doc.getElementById('naked').hidden, false, 'decode-naked: the naked screen shows');
-  eq(doc.getElementById('naked-word').textContent, 'cat',
+  eq(doc.getElementById('word-equation').textContent, 'cat',
     'decode-naked: CAT alone — no light, no pictures, no arrow');
   dom.window.close();
 }
 {
   // Encoding is untouched by the mode split: a fresh encoding
   // link still opens on the chant, the blank and the blown-up keys.
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
   const doc = start(dom);
   ok(doc.getElementById('stat-line').textContent.includes('Mode: encoding'),
     'encoding: the fresh link is still an encoding session');

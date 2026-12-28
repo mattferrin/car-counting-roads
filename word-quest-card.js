@@ -89,7 +89,7 @@
   var cats = categoryState();
   if (!cats.numbers) games.classList.add('wq-numbers-off');
 
-  var LINK = 'reading-quest/reading-quest.html' +
+  var LINK = 'word-quest.html' +
     '#v=1&kind=reading&scenario=fresh';
   var card = null;
   if (cats.words) {

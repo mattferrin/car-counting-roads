@@ -15,8 +15,8 @@
  * slider, own examples), and a sync bridge — a centred pill straddling the
  * seam between the sections. Numbers re-presents the existing operation
  * selections and range; Words holds decoding first, then encoding — real
- * preferences for the Word Solve prototype (decoding lives in
- * reading-quest/). Off categories are absent from the game list, never
+ * preferences
+ * for Word Solve (both operations live on word-quest.html). Off categories are absent from the game list, never
  * greyed (word-quest-card.js). This script also owns the one canonical
  * Solve description and its state-aware subject badge. Flag off, it changes
  * nothing. On /test/, #wordQuest=session is the session override and opens

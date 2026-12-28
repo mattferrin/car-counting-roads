@@ -1,4 +1,4 @@
-/* Word Quest (prototype) — word data and keyboard-window logic.
+/* Word Solve — word data and keyboard-window logic.
  *
  * Data model: each word is a list of spelling units (graphemes),
  * one per sound, each carrying the sound it makes AT THAT

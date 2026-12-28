@@ -39,7 +39,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const indexHtml = read('index.html');
 const FILES = ['product-flags.js', 'theme-switch.js', 'profiles.js',
   'quest-range.js', 'dual-range.js', 'parent-settings.js',
-  'subject-badges.js', 'reading-quest/reading-words.js',
+  'subject-badges.js', 'reading-words.js',
   'word-quest-settings.js'];
 
 function boot(url, opts) {

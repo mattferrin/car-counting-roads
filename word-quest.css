@@ -1,0 +1,178 @@
+/* Word Solve — the word game's own surfaces, and nothing else.
+ *
+ * Everything this page shares with the app lives in the shared
+ * sheets: the page shell, equation bar and pills (counting-base.css),
+ * the quest chrome and captions (quest-shared.css), the celebration
+ * banner and stage (quest-celebration.css), the action line
+ * (solve-clarity.css), the adult navigation (adult-nav.css), the
+ * brand footer (brand-footer.css) and the Button Whites faces +
+ * raised ledges (mathachoo-harmony.css, Porcelain — this page's
+ * pressables are registered in pressable-registry.cjs and their
+ * faces resolve there, never as one-off rules here).
+ *
+ * What remains here is genuinely word-specific: the picture, the
+ * keyboard (the one new answer surface in the app), the decoding
+ * trace and chips, the naked-word view, and the grown-up corner.
+ * Colours are the harmony tokens (--mh-*), admitted to this page
+ * by the token scope in mathachoo-harmony.css. */
+
+#test-only { max-width: 430px; margin: 10vh auto; padding: 1rem; text-align: center; }
+
+/* ---- the picture (encoding's given; decoding's reward) ---- */
+.wq-pic { text-align: center; padding-top: 8px; }
+.wq-pic-svg { width: 150px; height: 115px; }
+.wq-scaffold { animation: wq-fade 600ms ease both; }
+@keyframes wq-fade { from { opacity: 0; } to { opacity: 1; } }
+#pic-zone[hidden] { display: none; }
+
+#chant-skip { display: block; margin: 10px auto 0; }
+#chant-skip[hidden] { display: none; }
+
+/* ---- the equation's word states ----
+ * The equation's own spans carry the word; these two classes are
+ * decoding's light: the lit unit (the sound being asked for) and
+ * the units already blended. Encoding's blank is the equation's
+ * own .q box from counting-base.css — no word-specific style. */
+.equation .wq-lit {
+  background: var(--mh-tint); border-radius: 8px;
+  box-shadow: 0 0 0 3px var(--mh-tint);
+}
+.equation .wq-done { border-bottom: 3px solid var(--mh-control-line); }
+/* The naked word is the same equation, read at full size: the
+ * word alone, nothing missing, nothing helping. */
+body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3px; }
+
+/* ---- the keyboard ----
+ * One QWERTY surface in its true layout. Rows keep their
+ * membership, order and stagger; the three live choices blow up
+ * in place to full size, and the small keys around them compress
+ * to fill the gaps (some warping, accepted). Caps and Shift are
+ * medium keys in their real positions. Live/mod/chip faces are
+ * Button Whites via the harmony sheet; the small keys are the
+ * declared exception (see pressable-registry.cjs): quiet,
+ * flat and pale, because they are exploration, never choices —
+ * the pressable grammar belongs to the keys that answer. */
+.wq-board { margin-top: 12px; }
+.wq-trio-zone { position: relative; }
+.wq-keyboard { display: flex; flex-direction: column; gap: 6px; }
+.wq-krow { display: flex; gap: 4px; align-items: center; }
+
+.wq-key-live {
+  font: inherit; cursor: pointer; flex: none; width: 86px; height: 96px;
+  color: var(--mh-ink);
+  border: 3px solid var(--mh-ink); border-radius: 18px;
+  font-size: 54px; font-weight: 800; padding: 0;
+}
+.wq-key-live.locked { opacity: .35; cursor: default; }
+
+.wq-key-small {
+  font: inherit; cursor: pointer; flex: 1 1 0; min-width: 0; height: 28px;
+  background: var(--mh-track); color: var(--mh-muted);
+  border: 2px solid transparent; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 500; padding: 0;
+}
+/* Decoding: the word's keys are highlighted in their true
+ * places, and the stage's key is lit. */
+.wq-key-small.wq-key-word {
+  background: var(--mh-tint); color: var(--mh-ink);
+  border-color: var(--mh-control-line); font-weight: 800;
+}
+.wq-key-small.wq-key-lit {
+  background: var(--mh-action); color: #fff; border-color: var(--mh-action);
+}
+
+.wq-mod {
+  font: inherit; cursor: pointer; flex: none; width: 52px; height: 54px;
+  color: var(--mh-ink);
+  border: 2px solid var(--pc-rim); border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 11px; font-weight: 800; letter-spacing: .5px;
+}
+.wq-mod-icon { width: 22px; height: 22px; }
+/* Armed (Shift one-shot / Caps on) is a state variant declared
+ * in mathachoo-harmony.css beside the other pressable state
+ * rules (engaged = control-line border, control ink, pressed
+ * ledge; the face stays Button Whites) and registered as a
+ * variant in pressable-registry.cjs. */
+
+/* ---- the decoding trace ----
+ * A glowing dot draws little hop arrows across the keyboard in
+ * spelling order, as a semi-transparent overlay — every key
+ * stays visible and readable through it — then fades away
+ * entirely. Geometry is measured from the real keys by
+ * reading-decode.js. */
+.wq-trace {
+  position: absolute; left: 0; top: 0; z-index: 5;
+  pointer-events: none; overflow: visible;
+}
+.wq-trace-path {
+  fill: none; stroke: var(--mh-op-ink); opacity: .5; stroke-width: 5;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.wq-trace-dot { fill: var(--mh-reward-edge); opacity: .8; stroke: rgba(255, 255, 255, .8); stroke-width: 2; }
+.wq-trace-fade { opacity: 0; transition: opacity 650ms ease; }
+
+/* ---- decoding choices: three sounds carried by pictures ---- */
+.wq-decode-zone { margin-top: 14px; }
+.wq-decode-zone[hidden] { display: none; }
+.wq-chips { display: flex; gap: 10px; justify-content: center; }
+.wq-chip {
+  font: inherit; cursor: pointer; flex: none; width: 112px; padding: 10px 6px 8px;
+  color: var(--mh-ink);
+  border: 2px solid var(--pc-rim); border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+}
+.wq-chip-svg { width: 92px; height: 70px; }
+.wq-chip.locked { opacity: .35; cursor: default; }
+/* The rival is honoured, not wrong: its sound is true, and its
+ * reward tint (the app's warm-attention set) is declared in
+ * mathachoo-harmony.css with the other pressable state rules
+ * and registered as a variant; only the dimming lives here. */
+.wq-chip.rival-party { opacity: .75; }
+
+/* ---- the big and small word buttons ---- */
+.wq-big-btn {
+  font: inherit; font-size: 20px; font-weight: 800; cursor: pointer;
+  color: var(--mh-action);
+  border: 2px solid var(--pc-rim); border-radius: 16px;
+  padding: 14px 30px;
+}
+.wq-big-btn.wq-secondary { color: var(--mh-ink); }
+.wq-small {
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  color: var(--mh-muted);
+  border: 2px solid var(--pc-rim); border-radius: 999px;
+  padding: 6px 12px;
+}
+
+/* ---- the naked word ---- */
+.wq-naked-line { text-align: center; font-size: 18px; color: var(--mh-muted); margin: 14px 0; }
+.wq-mic {
+  display: block; margin: 0 auto; width: 76px; height: 76px; border-radius: 50%;
+  color: var(--mh-action); cursor: pointer;
+  border: 2px solid var(--pc-rim);
+}
+.wq-mic-icon { width: 34px; height: 34px; }
+/* Listening is a recording state, not a face: its one filled
+ * treatment is declared in mathachoo-harmony.css with the
+ * other pressable state rules (registry variant). */
+.wq-naked-btns { display: flex; gap: 12px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+
+/* ---- placement view: the real Pick-a-game screen, framed ---- */
+.wq-place-note { color: var(--mh-muted); font-size: 14px; text-align: center; }
+.wq-place-frame {
+  width: 100%; height: 780px; border: 2px solid var(--mh-line);
+  border-radius: 18px; background: #fff; box-sizing: border-box;
+}
+
+/* ---- grown-up corner: session stats, text only ---- */
+.wq-grownup { margin-top: 34px; border-top: 2px solid var(--mh-line); padding-top: 10px; color: var(--mh-muted); font-size: 13px; }
+.wq-grownup pre {
+  white-space: pre-wrap; font-size: 12px; background: #fff;
+  border: 1px solid var(--mh-line); border-radius: 8px; padding: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wq-scaffold { animation: none; }
+}

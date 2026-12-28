@@ -8,7 +8,7 @@
  * SVG path drawn through the word's real key centres in spelling
  * order, the choices waiting for the trace, a keyboard tap
  * finishing the trace early, and the trace fading away entirely.
- * Run: NODE_PATH=<jsdom> node reading-quest/reading-trace.test.cjs */
+ * Run: NODE_PATH=<jsdom> node reading-trace.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,13 +19,14 @@ const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8');
-const css = fs.readFileSync(path.join(__dirname, 'reading-quest.css'), 'utf8');
-const scripts = [fs.readFileSync(path.join(__dirname, '..', 'product-flags.js'), 'utf8'),
-  fs.readFileSync(path.join(__dirname, '..', 'word-quest-settings.js'), 'utf8')]
-  .concat(['reading-words.js', 'reading-rotation.js', 'reading-session.js',
-    'reading-decode.js', 'reading-quest.js']
-    .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')));
+const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
+const css = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
+const scripts = ['product-flags.js', 'word-quest-settings.js',
+  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'reading-decode.js', 'reading-naked.js', 'celebration-fallback.js',
+  'quest-celebration.js',
+  'word-quest-celebration.js', 'word-quest.js']
+  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously', pretendToBeVisual: true });
@@ -55,17 +56,17 @@ function boot(url) {
 }
 
 (async () => {
-  ok(css.includes('stroke: rgba(8, 100, 100, .5)'),
-    'the trace stroke is semi-transparent in the stylesheet — keys read through it');
-  ok(css.includes('.rq-trace-fade') && css.includes('opacity: 0'),
+  ok(css.includes('stroke: var(--mh-op-ink); opacity: .5'),
+    'the trace stroke is the harmony ink at half opacity — keys read through it');
+  ok(css.includes('.wq-trace-fade') && css.includes('opacity: 0'),
     'the trace has a fade-away state');
 
-  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode');
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = dom.window.document;
   await sleep(120); // rAF + first frame
   const svg = doc.getElementById('trace-svg');
   ok(svg, 'trace: the SVG overlay is drawn over the keyboard');
-  const pathEl = svg && svg.querySelector('.rq-trace-path');
+  const pathEl = svg && svg.querySelector('.wq-trace-path');
   ok(pathEl, 'trace: a path is drawn');
   const d = pathEl.getAttribute('d');
   // c (bottom row, x≈36+2*36+16=124, y≈88+18=106) → a (home row,
@@ -74,9 +75,9 @@ function boot(url) {
   ok(d.startsWith('M 124 106'), 'trace: the path starts at c, in its true place — ' + d);
   ok(d.includes('34 62'), 'trace: the path hops to a, in its true place');
   ok(d.includes('160 18'), 'trace: the path lands on t, in its true place');
-  eq(pathEl.getAttribute('marker-end'), 'url(#rq-arrowhead)',
+  eq(pathEl.getAttribute('marker-end'), 'url(#wq-arrowhead)',
     'trace: the path ends in the hand-drawn-style arrowhead');
-  ok(svg.querySelector('.rq-trace-dot'), 'trace: the glowing dot rides the path');
+  ok(svg.querySelector('.wq-trace-dot'), 'trace: the glowing dot rides the path');
   eq(doc.getElementById('decode-zone').hidden, true,
     'trace: the choices wait while the trace draws');
 
@@ -89,7 +90,7 @@ function boot(url) {
   dom.window.close();
 
   // Untouched, the trace reveals the choices and fades entirely.
-  const dom2 = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode');
+  const dom2 = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc2 = dom2.window.document;
   await sleep(120);
   ok(doc2.getElementById('trace-svg'), 'trace (untouched): drawn');

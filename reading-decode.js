@@ -1,7 +1,7 @@
 /* Word Solve — DECODING encounters (Letters → Sounds), the
- * exact inverse of the encoding encounter in reading-quest.js.
+ * exact inverse of the encoding encounter in word-quest.js.
  * The two operations share one page, one keyboard, one rotation
- * and one streak engine: the controller (reading-quest.js) owns
+ * and one streak engine: the controller (word-quest.js) owns
  * the shared machinery and hands this module a context object
  * (S) at the start of every decode encounter; everything that
  * is decoding's own lives here. Loaded before the controller. */
@@ -53,11 +53,13 @@ function startDecodeEncounter(entry) {
     seq: 0, clean: true, wrong: {}, decoding: true });
   S.show('encounter');
   S.$('chant-replay').hidden = true; // no chant exists to replay yet
-  S.$('celebrate').hidden = true; S.resetCaseBudget();
+  S.hideCelebration();
   S.$('pic-zone').hidden = true;   // the picture is the reward
   S.$('chant-line').textContent = '';
+  S.$('chant-line').hidden = true;
+  S.$('route-step').hidden = true; // no chant exists before the answer
   S.$('pic-use').setAttribute('href', '#' + word.pic);
-  S.$('feedback').textContent = '';
+  S.$('captions').textContent = '';
   renderDecodeSlots();
   buildDecodeKeyboard();
   S.syncMods();
@@ -75,14 +77,14 @@ function decodeTargetPos() {
 }
 
 function renderDecodeSlots() {
-  var host = S.$('slots');
+  var host = S.$('word-equation');
   host.textContent = '';
   var lit = decodeTargetPos();
   S.cur().word.units.forEach(function (u, i) {
     var done = S.cur().stage === 4 && i < S.cur().seq;
-    var slot = S.el('div', 'rq-slot filled' +
+    var slot = S.el('span',
       (i === lit && !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length)
-        ? ' lit' : '') + (done ? ' done' : ''));
+        ? 'wq-lit' : '') + (done ? ' wq-done' : ''));
     slot.textContent = u.g;
     host.appendChild(slot);
   });
@@ -91,26 +93,26 @@ function renderDecodeSlots() {
 /* The decoding keyboard: the same one QWERTY surface, but no
  * key is blown up and no key is a choice — the word's keys are
  * highlighted where they live and the stage's key is lit.
- * Shift/Caps keep their real places and their budget; case
+ * Shift/Caps keep their real places, free to press; case
  * play changes only how the labels look, never a sound. */
 function buildDecodeKeyboard() {
   var kb = S.$('keyboard');
   kb.appendChild(S.$('caps-btn'));
   kb.appendChild(S.$('shift-btn'));
-  kb.querySelectorAll('.rq-krow').forEach(function (r) { r.remove(); });
+  kb.querySelectorAll('.wq-krow').forEach(function (r) { r.remove(); });
   var wordLetters = S.cur().word.units.map(function (u) { return u.g; });
   var litLetter = S.cur().stage === 4
     ? (S.cur().seq < S.cur().word.units.length ? S.cur().word.units[S.cur().seq].g : null)
     : S.cur().word.units[decodeTargetPos()].g;
   S.W.ROWS.forEach(function (rowStr, r) {
-    var rowEl = S.el('div', 'rq-krow');
+    var rowEl = S.el('div', 'wq-krow');
     rowEl.dataset.row = rowStr;
     if (r === 1) rowEl.appendChild(S.$('caps-btn'));
     if (r === 2) rowEl.appendChild(S.$('shift-btn'));
     rowStr.split('').forEach(function (g, col) {
-      var cls = 'rq-key-small';
-      if (wordLetters.indexOf(g) >= 0) cls += ' rq-key-word';
-      if (g === litLetter) cls += ' rq-key-lit';
+      var cls = 'wq-key-small';
+      if (wordLetters.indexOf(g) >= 0) cls += ' wq-key-word';
+      if (g === litLetter) cls += ' wq-key-lit';
       var b = S.el('button', cls, S.displayCase(g));
       b.type = 'button';
       b.dataset.letter = g;
@@ -143,7 +145,7 @@ function onDecodeKey(letter) {
     if (S.cur().seq >= S.cur().word.units.length) {
       // The blend: her taps, joined — then the whole word.
       S.speak(S.W.blendSpoken(S.cur().word), null);
-      S.$('feedback').textContent = S.W.blendText(S.cur().word);
+      S.$('captions').textContent = S.W.blendText(S.cur().word);
       finishDecode();
     }
   } else {
@@ -188,15 +190,15 @@ function drawTrace() {
     if (!m) { revealDecodeChoices(); return; }
     var NS = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'rq-trace');
+    svg.setAttribute('class', 'wq-trace');
     svg.setAttribute('viewBox', '0 0 ' + m.w + ' ' + m.h);
     svg.setAttribute('aria-hidden', 'true');
     svg.id = 'trace-svg';
     var defs = document.createElementNS(NS, 'defs');
-    defs.innerHTML = '<marker id="rq-arrowhead" viewBox="0 0 10 10" ' +
+    defs.innerHTML = '<marker id="wq-arrowhead" viewBox="0 0 10 10" ' +
       'refX="8" refY="5" markerWidth="3.2" markerHeight="3.2" ' +
       'orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" ' +
-      'fill="rgba(8,100,100,.55)"/></marker>';
+      'fill="#2F3E50" fill-opacity=".55"/></marker>';
     svg.appendChild(defs);
     // One smooth path through the hop landings, bowed at the
     // midpoints like a hand-drawn stroke.
@@ -208,12 +210,12 @@ function drawTrace() {
     }
     var path = document.createElementNS(NS, 'path');
     path.setAttribute('d', d);
-    path.setAttribute('class', 'rq-trace-path');
-    path.setAttribute('marker-end', 'url(#rq-arrowhead)');
+    path.setAttribute('class', 'wq-trace-path');
+    path.setAttribute('marker-end', 'url(#wq-arrowhead)');
     svg.appendChild(path);
     var dot = document.createElementNS(NS, 'circle');
     dot.setAttribute('r', '7');
-    dot.setAttribute('class', 'rq-trace-dot');
+    dot.setAttribute('class', 'wq-trace-dot');
     dot.setAttribute('cx', m.pts[0].x); dot.setAttribute('cy', m.pts[0].y);
     svg.appendChild(dot);
     zone.appendChild(svg);
@@ -238,11 +240,11 @@ function drawTrace() {
     setTimeout(function () {
       if (token !== traceToken) return;
       revealDecodeChoices();
-      svg.classList.add('rq-trace-hold');
+      svg.classList.add('wq-trace-hold');
     }, drawMs + 60);
     setTimeout(function () {
       if (token !== traceToken) return;
-      svg.classList.add('rq-trace-fade');
+      svg.classList.add('wq-trace-fade');
       setTimeout(function () { if (svg.parentNode) svg.remove(); }, 700);
     }, drawMs + 1100);
   }
@@ -263,12 +265,12 @@ function revealDecodeChoices() {
   var host = S.$('decode-choices');
   host.textContent = '';
   trio.items.forEach(function (item) {
-    var b = S.el('button', 'rq-chip');
+    var b = S.el('button', 'wq-chip');
     b.type = 'button';
     b.dataset.word = item.id;
     b.dataset.role = item.role;
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'rq-chip-svg');
+    svg.setAttribute('class', 'wq-chip-svg');
     svg.setAttribute('aria-hidden', 'true');
     var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
     use.setAttribute('href', '#' + item.pic);
@@ -292,11 +294,11 @@ function onDecodePick(btn, item) {
     // tapping it again gets nothing, and the target word is
     // the clear winner.
     btn.classList.add('rival-party');
-    S.$('feedback').textContent = item.line;
+    S.$('captions').textContent = item.line;
     S.speak(item.line, null);
   } else {
     var line = S.W.soundLine(item.letter, item.sound, item.word.toUpperCase());
-    S.$('feedback').textContent = line;
+    S.$('captions').textContent = line;
     S.speak(line, null);
   }
 }

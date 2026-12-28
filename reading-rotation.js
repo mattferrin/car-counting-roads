@@ -1,4 +1,4 @@
-/* Word Quest (prototype) — the word rotation, exactly as decided.
+/* Word Solve — the word rotation, exactly as decided.
  *
  * Three active words. Each word carries a waiting counter (turns
  * since it last appeared; counters are always all different).

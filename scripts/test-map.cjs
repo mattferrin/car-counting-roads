@@ -97,6 +97,13 @@ const AREAS = {
       // The treasures engine is embedded in both quest pages (via
       // little-treasures-quest.js); quest suites exercise it there.
       'little-treasures.js',
+      // Word Solve (2026-12-28): the third Solve page — a declared
+      // subject variant of the shared Solve machinery, at the root
+      // beside the twin quests it shares it with.
+      'word-quest.html', 'word-quest.css', 'word-quest.js',
+      'word-quest-celebration.js', 'reading-words.js',
+      'reading-rotation.js', 'reading-session.js',
+      'reading-decode.js', 'reading-naked.js',
     ],
     suites: [
       'quest-geometry.test.cjs', 'quest-grouping.test.cjs',
@@ -143,6 +150,8 @@ const AREAS = {
       // any of them, so they are quest-scoped as well as tooling.
       'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
       'storage-registry.test.cjs', 'environment.test.cjs',
+      'word-quest.test.cjs', 'reading-bank.test.cjs',
+      'reading-decode.test.cjs', 'reading-trace.test.cjs',
     ],
     // integration suites (boot one or both quest pages): quest-prediction,
     // quest-completion, quest-super-mystery, unified-quest, solve-clarity,
@@ -275,7 +284,6 @@ const AREAS = {
 // ---------------------------------------------------------------------
 const DIRECTORY_RULES = [
   { prefix: 'tooling/', suites: AREAS.tooling.suites, reason: 'tooling silo folder (first silo, 2026-12-25): suites whose subjects are the deployment/build tooling' },
-  { prefix: 'reading-quest/', suites: ['reading-quest.test.cjs', 'reading-bank.test.cjs', 'reading-trace.test.cjs', 'reading-decode.test.cjs'], reason: 'reading-quest silo folder (2026-12-27): the test-only Word Quest prototype — page, word data, rotation engine and their suites live together; the page is reached only by its state links on the test slice' },
   { prefix: '.github/', full: true, reason: 'workflow definitions gate everything' },
   { prefix: 'scripts/deployment/', full: true, reason: 'trusted deployment tooling' },
   { prefix: 'scripts/cloudflare/', full: true, reason: 'trusted deployment tooling' },
@@ -463,10 +471,23 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'parent-settings-first-visit.test.cjs', reason: 'site silo suite (Parental settings restructure + first-visit direction, 2026-12-27): root until the dedicated site silo move, with every other gate suite' },
   { file: 'profiles-junk.test.cjs', reason: 'site silo suite (the normalizeConfig junk-input contract attack — generated and legacy-fixture inputs, output contract, idempotence, save/load round-trip): root until the dedicated site silo move, with every other site suite' },
-  { file: 'product-flags.js', reason: 'truly shared: the product feature-flag source — the game list and the reading page consult the same flags, so every silo reads it and no single silo owns it' },
+  { file: 'word-quest.html', reason: 'pin-blocked: page URL — the Word Solve page, reached on the test slice by its state links; the pinned assembler enumerates root pages and requires it at the slice root' },
+  { file: 'word-quest.css', reason: 'quest silo subject at the root: the Word Solve page sheet, loaded by word-quest.html at the slice root path, beside every other quest sheet' },
+  { file: 'word-quest.js', reason: 'quest silo subject at the root: the Word Solve page controller, loaded by word-quest.html at the slice root path, beside every other quest module' },
+  { file: 'word-quest-celebration.js', reason: 'quest silo subject at the root: the Word Solve page\u2019s binding to the shared QuestCelebration system, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-words.js', reason: 'quest silo subject at the root: the Word Solve word bank and keyboard data, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-rotation.js', reason: 'quest silo subject at the root: the Word Solve rotation engine, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-session.js', reason: 'quest silo subject at the root: the Word Solve session setup and state-link parser, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-decode.js', reason: 'quest silo subject at the root: the Word Solve decoding encounters, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-naked.js', reason: 'quest silo subject at the root: the Word Solve naked-word capstone, loaded by word-quest.html at the slice root path' },
+  { file: 'word-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve page)' },
+  { file: 'reading-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve bank)' },
+  { file: 'reading-decode.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Word Solve decoding)' },
+  { file: 'reading-trace.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding arrow trace)' },
+  { file: 'product-flags.js', reason: 'truly shared: the product feature-flag source — the game list and the Word Solve page consult the same flags, so every silo reads it and no single silo owns it' },
   { file: 'word-quest-card.js', reason: 'site silo subject (the game list\u2019s flag-gated Word Quest Solve card, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
   { file: 'word-quest-card.test.cjs', reason: 'site silo suite (the flag-gated Solve card on the game list): root until the dedicated site silo move, with every other site suite' },
-  { file: 'word-quest-settings.js', reason: 'site silo subject (the Word Quest session settings store + its Parental Settings Words block, loaded by the gate and the reading page at the slice root): root until the dedicated site silo move' },
+  { file: 'word-quest-settings.js', reason: 'site silo subject (the Word Quest session settings store + its Parental Settings Words block, loaded by the gate and the Word Solve page at the slice root): root until the dedicated site silo move' },
   { file: 'subject-badges.js', reason: 'site silo subject (the Parental Settings subject badges — pure SVG glyph-circle builders consumed only by word-quest-settings.js, loaded by the gate at the slice root beside it): root until the dedicated site silo move' },
   { file: 'word-quest-settings.test.cjs', reason: 'site silo suite (the flag-gated Words category in Parental Settings + the session settings store): root until the dedicated site silo move, with every other site suite' },
   { file: 'dual-range.js', reason: 'site silo subject (the shared two-ended range slider every Parental Settings range runs on, loaded by the gate at the slice root beside parent-settings.js): root until the dedicated site silo move' },
@@ -581,6 +602,11 @@ const PAGE_LOADS = {
       'little-treasures.test.cjs', 'telemetry.test.cjs',
     ],
     loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-quest.css', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'free-play-board.js', 'free-play-controller.js', 'free-play-state.js', 'free-play.css', 'holiday-effects.js', 'holiday-engine.js', 'little-treasures-controls.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'power-of-ten.css', 'profiles.js', 'quantity-annotations.css', 'quest-audio.js', 'quest-celebration.css', 'quest-clip-preload.js', 'quest-geometry.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'release-check.js', 'road-controls.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js'],
+  },
+  'word-quest.html': {
+    bootArea: 'quest',
+    bootSuites: [],
+    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'product-flags.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'reading-decode.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
   },
 };
 

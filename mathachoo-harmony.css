@@ -3,7 +3,7 @@
  * geometry, controller, or configuration changes. Legacy routes
  * untouched. Direction B: Cars blue / Mermaids berry world actions,
  * with semantic place-value and operation colours kept distinct. */
-body:has(> :is(#gate,#games,#install), > .page .stacked-garages) {
+body:has(> :is(#gate,#games,#install), > .page .stacked-garages, > .page .wq-board) {
   --mh-paper: #FDF8EC;
   --mh-ink: #294B58;
   --mh-secondary: #455D68;
@@ -320,7 +320,9 @@ body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery),
 body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token,
 body:has(> .page .stacked-garages) #operation-switch,
-body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button) {
+body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button),
+body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small),
+body:has(> .page .wq-board) #celebrate-banner .new-mystery {
   --tap-edge: 0 5px 0 var(--pc-ledge);
   --tap-lift: 0 7px 10px rgba(35,63,84,.12);
   --tap-shadow: var(--pc-raised);
@@ -410,6 +412,7 @@ body:has(> .page .stacked-garages) .play-road button[data-action^="enter"].is-ex
 body:has(> .page .stacked-garages) .play-road button[data-action^="leave"].is-executing:disabled {color:var(--mh-op-ink);}
 /* Solve, navigation and keypad. Keep native icon assets, grouping and labels. */
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm)) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
+body:has(> .page .wq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .stacked-garages) .top-home-badge {box-shadow:none;}
 body:has(> .page .stacked-garages) .keypad-close {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
 body:has(> .page .stacked-garages) .keypad-key.confirm {border-color:#17643F;color:#17643F;}
@@ -427,6 +430,21 @@ body:has(> .page .stacked-garages) .super-peek-btn {border:2px solid var(--mh-po
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .new-mystery:not(.power-next,.transfer-next) {
   border:3px solid var(--mh-action);color:var(--mh-action);box-shadow:var(--pc-raised);
   box-sizing:border-box;padding-top:7px;padding-bottom:7px;
+}
+/* Word Solve's banner Next wears the identical treatment (the
+ * word page has no pattern peers, so its selector needs no
+ * :not(.pattern-choices) guard). */
+body:has(> .page .wq-board) #celebrate-banner .new-mystery {
+  border:3px solid var(--mh-action);color:var(--mh-action);box-shadow:var(--pc-raised);
+  box-sizing:border-box;padding-top:7px;padding-bottom:7px;
+}
+/* Word Solve pressable states, in the system's state language
+ * (border / ink / ledge — the face stays Button Whites):
+ * a case key armed is an engaged control. The two states that
+ * DO repaint the face (the rival's reward tint, the listening
+ * mic) live after the whites list below, where they can win. */
+body:has(> .page .wq-board) .wq-mod[aria-pressed="true"] {
+  border-color:var(--mh-control-line);color:var(--mh-control-ink);box-shadow:var(--pc-pressed);
 }
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .super-mystery {border:2px solid var(--mh-power-ink);color:var(--mh-power-ink);}
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .normal-mystery {border:2px solid #1668d6;color:#1668d6;}
@@ -452,7 +470,9 @@ body:has(> main:not(.page)) .privacy-return {border:2px solid var(--pc-rim);bord
 #gate :is(.gate-start,.parent-resolution-confirm,.level-card):disabled,
 #gate .parent-choice:has(input:disabled),
 body:has(> .page .stacked-garages) :is(.choice-btn,.keypad-key,.keypad-close,.i-know,.super-peek-btn,.pattern-eraser,.power-ten-title button,.power-ten-choices button,.qc-down-cue,.pill.sound):disabled,
-body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):disabled {box-shadow:none!important;}
+body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):disabled,
+body:has(> .page .wq-board) :is(.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small,.pill.sound):disabled,
+body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled {box-shadow:none!important;}
 /* Install busy is flat too: install.css's own :disabled rule
  * loses to the #install ownership rule above on specificity
  * (#install :is(...) beats .install-primary:disabled), so the
@@ -463,6 +483,8 @@ body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-my
 body:has(> main:not(.page)) .privacy-return:active,
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled),
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):active:not(:disabled),
+body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small):active:not(:disabled),
+body:has(> .page .wq-board) #celebrate-banner .new-mystery:active:not(:disabled),
 body:has(> .page .stacked-garages) .play-road button:active:not(:disabled),
 body:has(> .page .stacked-garages) #operation-switch:active,
 body:has(> .page .stacked-garages) .play-wheel:not(.is-fixed):not([aria-disabled="true"]):active {box-shadow:var(--pc-pressed)!important;}
@@ -539,4 +561,18 @@ body:has(> .page .stacked-garages) .qc-down-cue,
 #install .install-primary,
 #install .install-play,
 body:has(> main:not(.page)) .privacy-return,
-body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.review-next {background:#fff;}
+body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.review-next,
+body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small),
+body:has(> .page .wq-board) #celebrate-banner .new-mystery {background:#fff;}
+/* Word Solve's two BACKGROUND-changing states live AFTER the
+ * whites list on purpose: at equal specificity the later rule
+ * wins, and these are the only wq states that repaint the face
+ * (the rival's reward tint; the listening mic's action fill).
+ * Every other wq state rides border/ink/ledge and sits with
+ * the state rules above. */
+body:has(> .page .wq-board) .wq-chip.rival-party {
+  background:var(--mh-reward-paper);border-color:var(--mh-reward-edge);
+}
+body:has(> .page .wq-board) .wq-mic.listening {
+  background:var(--mh-action);color:#fff;border-color:var(--mh-action);
+}
