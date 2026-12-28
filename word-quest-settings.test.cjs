@@ -7,7 +7,10 @@
  * (encoding)". The block's ONE control is the sound-count range
  * (how many sounds a word has — the app counts them), written
  * to the session settings record (session storage only) that
- * the reading page reads. The chant toggle and the starting-
+ * the reading page reads. The range is a two-ended slider on
+ * the shared DualRange mechanism (dual-range.js) — the same
+ * component the numbers range runs on: integer steps, latching,
+ * the numbers slider's clamp semantics (no carry). The chant toggle and the starting-
  * stage control are gone: the chant always plays and new words
  * always start at the first sound, automatically. Flag off,
  * Parental Settings is exactly the panel as it ships today —
@@ -32,7 +35,8 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const indexHtml = read('index.html');
 const FILES = ['product-flags.js', 'theme-switch.js', 'profiles.js',
-  'quest-range.js', 'parent-settings.js', 'word-quest-settings.js'];
+  'quest-range.js', 'dual-range.js', 'parent-settings.js',
+  'word-quest-settings.js'];
 
 function boot(url, opts) {
   opts = opts || {};
@@ -156,17 +160,19 @@ function block(doc) {
     'and no coming-later placeholder is shown');
   eq(doc.querySelector('.parent-settings').open, true,
     'session on: the state link opens the panel it shows');
-  /* The slimmed block: the range is the ONLY control. */
-  eq(blk.querySelector('[data-wq-min]:checked')
-    .getAttribute('data-wq-min'), '3',
+  /* The slimmed block: the range is the ONLY control — the
+   * same two-ended slider as the numbers range. */
+  eq(blk.querySelectorAll('[data-wq-handle]').length, 2,
+    'session on: the range is a two-ended slider (two thumbs)');
+  eq(blk.querySelectorAll('input[type="radio"]').length, 0,
+    'session on: no pick-list rows remain');
+  eq(blk.querySelector('[data-wq-output="lower"]').textContent, '3',
     'session on: the span starts at 3 (the clean default)');
-  eq(blk.querySelector('[data-wq-max]:checked')
-    .getAttribute('data-wq-max'), '3',
+  eq(blk.querySelector('[data-wq-output="upper"]').textContent, '3',
     'session on: the span ends at 3 (the clean default)');
-  eq(blk.querySelectorAll('[data-wq-min]').length, 3,
-    'session on: the From row offers 3, 4, 5');
-  eq(blk.querySelectorAll('[data-wq-max]').length, 3,
-    'session on: the To row offers 3, 4, 5');
+  deep([...blk.querySelectorAll('.range-tick')].map((t) => t.textContent),
+    ['3', '4', '5'],
+    'session on: the slider is bounded by the global span 3 to 5');
   eq(blk.querySelector('[data-wq-chant]'), null,
     'session on: no chant toggle — the chant always plays');
   eq(blk.querySelector('[data-wq-stage]'), null,
@@ -184,24 +190,51 @@ function block(doc) {
   const blk = block(doc);
   const stored = () => JSON.parse(
     dom.window.sessionStorage.getItem('word-quest:settings'));
-  blk.querySelector('[data-wq-max="5"]').click();
+  const lower = blk.querySelector('[data-wq-handle="lower"]');
+  const upper = blk.querySelector('[data-wq-handle="upper"]');
+  const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
+    'keydown', { key: k, bubbles: true }));
+  key(upper, 'ArrowRight');
+  deep(stored(), { minSounds: 3, maxSounds: 4 },
+    'controls: the upper thumb steps up by exactly 1');
+  key(upper, 'ArrowRight');
+  key(upper, 'ArrowRight');
   deep(stored(), { minSounds: 3, maxSounds: 5 },
-    'controls: widening the top of the span is written');
-  blk.querySelector('[data-wq-min="4"]').click();
-  deep(stored(), { minSounds: 4, maxSounds: 5 },
-    'controls: raising the bottom of the span is written');
-  blk.querySelector('[data-wq-max="3"]').click();
-  deep(stored(), { minSounds: 3, maxSounds: 3 },
-    'controls: pushing To below From carries From down with it');
-  eq(blk.querySelector('[data-wq-min]:checked')
-    .getAttribute('data-wq-min'), '3',
-    'controls: the From row shows the carried value');
-  blk.querySelector('[data-wq-min="5"]').click();
+    'controls: the upper thumb stops at the global max (5)');
+  eq(blk.querySelector('[data-wq-output="upper"]').textContent, '5',
+    'controls: the To output shows the latched value');
+  key(lower, 'ArrowRight');
+  key(lower, 'ArrowRight');
+  key(lower, 'ArrowRight');
   deep(stored(), { minSounds: 5, maxSounds: 5 },
-    'controls: pushing From above To carries To up with it');
-  eq(blk.querySelector('[data-wq-max]:checked')
-    .getAttribute('data-wq-max'), '5',
-    'controls: the To row shows the carried value');
+    'controls: the lower thumb stops at the upper value — ' +
+    'the numbers slider\u2019s clamp, not a carry');
+  key(upper, 'ArrowLeft');
+  deep(stored(), { minSounds: 5, maxSounds: 5 },
+    'controls: the upper thumb stops at the lower value');
+  key(lower, 'Home');
+  deep(stored(), { minSounds: 3, maxSounds: 5 },
+    'controls: Home returns the lower thumb to the global min');
+  /* A slow drag only ever lands on integers: stub the track
+   * geometry (100px wide for a span of 2, so 50px per step) and
+   * sweep the pointer across it. */
+  const line = blk.querySelector('[data-wq-range-line]');
+  line.getBoundingClientRect = () => ({ left: 0, width: 100 });
+  const ptr = (type, x) => new dom.window.PointerEvent(type,
+    { pointerId: 7, clientX: x, bubbles: true });
+  lower.dispatchEvent(ptr('pointerdown', 0));
+  const seen = [];
+  for (let x = 0; x <= 100; x += 7) {
+    lower.dispatchEvent(ptr('pointermove', x));
+    seen.push(stored().minSounds);
+  }
+  lower.dispatchEvent(ptr('pointerup', 100));
+  ok(seen.every((v) => v === 3 || v === 4 || v === 5),
+    'controls: a drag only ever lands on integer sound counts');
+  deep([...new Set(seen)], [3, 4, 5],
+    'controls: the drag latches through 3, then 4, then 5');
+  deep(stored(), { minSounds: 5, maxSounds: 5 },
+    'controls: the drag ends clamped at the upper thumb');
   dom.window.close();
 }
 

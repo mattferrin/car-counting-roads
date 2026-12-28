@@ -164,7 +164,7 @@ function boot(envPath, seed) {
     beforeParse(window) { if (seed) seed(window); }
   });
   const w = dom.window;
-  for (const f of ['theme-switch.js', 'profiles.js', 'quest-range.js', 'parent-settings.js']) {
+  for (const f of ['theme-switch.js', 'profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js']) {
     w.eval(read(f));
   }
   return dom;

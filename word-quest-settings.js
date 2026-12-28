@@ -9,9 +9,11 @@
  *    (letters lie: CAKE and SHIP are 4 letters but 3 sounds;
  *    syllables are too coarse: CAT, CAKE and SHIP are all one
  *    syllable but different jobs). The app counts the sounds;
- *    parents never do. The range mirrors the maths operations'
- *    min–max range pattern: difficulty is cumulative, so it is
- *    a span (3 to 5 sounds), never a pick-list with holes.
+ *    parents never do. The range runs on the SAME two-ended
+ *    slider mechanism as the maths operations' number range
+ *    (dual-range.js): difficulty is cumulative, so it is a span
+ *    (3 to 5 sounds), never a pick-list with holes, and the
+ *    slider steps in integers, latching point to point.
  *    Everything else about the game is automatic and NOT
  *    configured here: the chant always plays (the app's global
  *    sound on/off governs sound), and every new word starts at
@@ -114,37 +116,53 @@
     if (text != null) n.textContent = text;
     return n;
   }
-  function input(type, attrs) {
-    var n = doc.createElement('input');
-    n.type = type;
-    for (var k in attrs) n.setAttribute(k, attrs[k]);
-    return n;
-  }
-  function choice(ctrl, strong, small) {
-    var label = el('label', 'parent-choice');
-    label.appendChild(ctrl);
-    var copy = el('span', 'parent-choice-copy');
-    copy.appendChild(el('strong', null, strong));
-    if (small) copy.appendChild(el('small', null, small));
-    label.appendChild(copy);
-    return label;
-  }
 
-  /* One row of the range: "From [3] [4] [5]" / "To [3] [4] [5]".
-   * Radios in the panel's choice grammar; the pair of rows is a
-   * min–max span — the maths range's shape at this scale. */
-  function rangeRow(state, which, label) {
-    var wrap = el('div', 'parent-wq-range-row');
-    wrap.appendChild(el('span', 'parent-wq-range-word', label));
-    var grid = el('div', 'parent-choice-grid parent-wq-range');
-    for (var n = SOUND_MIN; n <= SOUND_MAX; n++) {
-      var attrs = { name: 'wq-' + which + '-sounds' };
-      attrs['data-wq-' + which] = String(n);
-      var radio = input('radio', attrs);
-      radio.checked = state[which + 'Sounds'] === n;
-      grid.appendChild(choice(radio, String(n)));
-    }
-    wrap.appendChild(grid);
+  /* The range, in the numbers range's own grammar: a values row
+   * (From n · To n) over a two-ended slider line — track, fill,
+   * two handle buttons, end ticks. The slider itself is the
+   * shared DualRange mechanism (dual-range.js), the very
+   * component the numbers range runs on: integer values only,
+   * latching point to point, bounded by SOUND_MIN/SOUND_MAX. */
+  function buildRange(state) {
+    var wrap = el('div');
+    wrap.setAttribute('data-wq-range', '');
+    var values = el('div', 'range-values');
+    [['lower', 'From'], ['upper', 'To']].forEach(function (pair) {
+      var span = el('span', null, pair[1] + ' ');
+      var out = el('output');
+      out.setAttribute('data-wq-output', pair[0]);
+      out.textContent = String(pair[0] === 'lower'
+        ? state.minSounds : state.maxSounds);
+      span.appendChild(out);
+      values.appendChild(span);
+    });
+    wrap.appendChild(values);
+    var line = el('div', 'range-line');
+    line.setAttribute('data-wq-range-line', '');
+    var trackEl = el('span', 'range-track');
+    trackEl.setAttribute('aria-hidden', 'true');
+    line.appendChild(trackEl);
+    var fill = el('span', 'range-fill');
+    fill.setAttribute('aria-hidden', 'true');
+    line.appendChild(fill);
+    [['lower', 'Fewest sounds in a word'],
+     ['upper', 'Most sounds in a word']].forEach(function (pair) {
+      var h = el('button', 'range-handle');
+      h.type = 'button';
+      h.setAttribute('data-wq-handle', pair[0]);
+      h.setAttribute('role', 'slider');
+      h.setAttribute('aria-label', pair[1]);
+      h.setAttribute('aria-valuemin', String(SOUND_MIN));
+      h.setAttribute('aria-valuemax', String(SOUND_MAX));
+      line.appendChild(h);
+    });
+    [[SOUND_MIN, 'range-tick-0'], [4, 'range-tick-50'],
+     [SOUND_MAX, 'range-tick-100']].forEach(function (pair) {
+      var tick = el('span', 'range-tick ' + pair[1], String(pair[0]));
+      tick.setAttribute('aria-hidden', 'true');
+      line.appendChild(tick);
+    });
+    wrap.appendChild(line);
     return wrap;
   }
 
@@ -159,40 +177,46 @@
       'Turning sounds into letters — the Word Quest game. ' +
       'These choices last for this session only.'));
     block.appendChild(el('p', 'parent-wq-label', 'Sounds in a word'));
-    block.appendChild(rangeRow(state, 'min', 'From'));
-    block.appendChild(rangeRow(state, 'max', 'To'));
+    block.appendChild(buildRange(state));
     block.appendChild(el('p', 'parent-wq-note',
       'Words with this many sounds take turns. ' +
       'The game counts the sounds.'));
     return block;
   }
 
-  /* Wiring: a change writes the whole session record. The span
-   * cannot invert: pushing one end past the other carries the
-   * other end with it, so the range never inverts and never
-   * opens a hole at its heart. */
+  /* Wiring: the shared DualRange mechanism over the session
+   * record. The span cannot invert — the component carries the
+   * numbers slider's clamp semantics (each thumb stops at the
+   * other), not a carry — and every change writes the whole
+   * session record, whose shape is unchanged. */
   function wireBlock(block) {
-    function checked(which) {
-      var n = block.querySelector('[data-wq-' + which + ']:checked');
-      return n ? Number(n.getAttribute('data-wq-' + which)) : null;
+    var line = block.querySelector('[data-wq-range-line]');
+    if (!line || !root.DualRange) return;
+    var handles = {}, outputs = {};
+    Array.prototype.slice.call(block.querySelectorAll('[data-wq-handle]'))
+      .forEach(function (h) { handles[h.dataset.wqHandle] = h; });
+    Array.prototype.slice.call(block.querySelectorAll('[data-wq-output]'))
+      .forEach(function (o) { outputs[o.dataset.wqOutput] = o; });
+    function span() {
+      var s = read();
+      return { lower: s.minSounds, upper: s.maxSounds };
     }
-    function setChecked(which, value) {
-      var n = block.querySelector(
-        '[data-wq-' + which + '="' + value + '"]');
-      if (n) n.checked = true;
-    }
-    block.addEventListener('change', function (event) {
-      var min = checked('min'), max = checked('max');
-      if (min === null || max === null) return;
-      if (min > max) {
-        if (event.target.hasAttribute('data-wq-min')) {
-          max = min; setChecked('max', max);
-        } else {
-          min = max; setChecked('min', min);
-        }
+    var range = root.DualRange.create({
+      line: line, fill: block.querySelector('.range-fill'),
+      handles: handles, outputs: outputs
+    }, {
+      min: SOUND_MIN, max: SOUND_MAX, pageStep: 10,
+      upperFloor: function () { return SOUND_MIN; },
+      get: span,
+      onChange: function (which, value) {
+        var s = read();
+        if (which === 'lower') s.minSounds = value;
+        else s.maxSounds = value;
+        write(s);
+        range.sync(span());
       }
-      write({ minSounds: min, maxSounds: max });
     });
+    if (range) range.sync(span());
   }
 
   var state = read();

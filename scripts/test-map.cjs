@@ -207,7 +207,7 @@ const AREAS = {
     files: [
       'index.html', 'games.html', 'games.js', 'profiles.js',
       'product-flags.js', 'word-quest-card.js', 'word-quest-settings.js',
-      'parent-settings.js', 'adult-nav.css', 'adult-nav.js',
+      'parent-settings.js', 'dual-range.js', 'adult-nav.css', 'adult-nav.js',
       'brand-footer.css', 'brand-footer.js', 'install.css',
       'install.html', 'install.js', 'privacy.html', 'no-zoom.js',
       'theme-switch.js', 'play-controls.js', 'counting-worlds.css',
@@ -237,7 +237,7 @@ const AREAS = {
       'quest-clip-preload.test.cjs', 'audio-preload.test.cjs',
       'durable-restore.test.cjs', 'stuck-next-recovery.test.cjs',
       'little-treasures.test.cjs', 'word-quest-card.test.cjs',
-      'word-quest-settings.test.cjs',
+      'word-quest-settings.test.cjs', 'dual-range.test.cjs',
     ],
     gates: ['telemetry'],
     // integration suites: navigation-terminology, visual-harmony,
@@ -460,6 +460,8 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'word-quest-card.test.cjs', reason: 'site silo suite (the flag-gated Solve card on the game list): root until the dedicated site silo move, with every other site suite' },
   { file: 'word-quest-settings.js', reason: 'site silo subject (the Word Quest session settings store + its Parental Settings Words block, loaded by the gate and the reading page at the slice root): root until the dedicated site silo move' },
   { file: 'word-quest-settings.test.cjs', reason: 'site silo suite (the flag-gated Words category in Parental Settings + the session settings store): root until the dedicated site silo move, with every other site suite' },
+  { file: 'dual-range.js', reason: 'site silo subject (the shared two-ended range slider every Parental Settings range runs on, loaded by the gate at the slice root beside parent-settings.js): root until the dedicated site silo move' },
+  { file: 'dual-range.test.cjs', reason: 'site silo suite (the shared range slider mechanism — integer latching, clamping, keyboard): root until the dedicated site silo move, with every other site suite' },
   // Repo pointer: the workflow reads it at the root by contract.
   { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
 ];
