@@ -1,0 +1,32 @@
+{
+  // Scoped type check for quest-range.js ONLY — the first step of the
+  // JSDoc-types policy (core data modules, added piggyback as each is
+  // touched; no .ts files, no build step, nothing shipped: scripts/
+  // is excluded from the assembled site). Deliberately NOT wired
+  // into CI or the deploy pipeline.
+  //
+  // Run from the repo root:
+  //   npx --yes -p typescript@5.7.3 tsc -p scripts/tsconfig.quest-range.json
+  //
+  // strictNullChecks is intentionally OFF (the one strict flag not
+  // enabled): the module's draw primitives return null on an empty
+  // pool by contract, and several call sites rely on non-emptiness
+  // established by a check in a DIFFERENT function (avoidKey's
+  // fallback guarantees inversePair a non-empty pool; resultOf
+  // cannot return null once isLegalOrdinary's own guards pass).
+  // The checker cannot follow those invariants across functions,
+  // so the flag produced exactly three false positives, fixable
+  // only by casts. Every other strict flag is on; no @ts-ignore
+  // or @ts-nocheck comments in the checked file.
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "strictNullChecks": false,
+    "forceConsistentCasingInFileNames": true
+  },
+  "files": ["../quest-range.js"]
+}
