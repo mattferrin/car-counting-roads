@@ -335,8 +335,8 @@ function starCount(t) {
       game + ': I know! returns after a successful move');
     assert.equal(d.querySelector('#i-know').disabled, false,
       game + ': returned I know! is usable');
-    assert.equal(d.querySelector('#route-text').hidden, true,
-      game + ': "Any tap is good." retires after the successful move');
+    assert.equal(d.querySelector('#route-text').hidden, false,
+      game + ': "Any tap is good." stays after the successful move (reassurance, not instruction — Matt, 2026-12-27 22:53; #186 pin reversed)');
     d.querySelector('#i-know').click();
     assert.equal(sheet(t).hidden, false, game + ': replenished keypad opens');
     assert.deepEqual(dimmed(t), [false, false, false],

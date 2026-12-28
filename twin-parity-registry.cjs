@@ -1520,8 +1520,19 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-solve-routes.js",
-  "sharedHash": "1a65a4f1b1f99ce0",
-  "reason": "Single-source in quest-solve-routes.js since the 2026-12-24 twin-controller unification (slice 11, solve routes): updateSolveRoutes was byte-identical in both controllers; it now lives in the QuestSolveRoutes factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. predictRouteShown/stepRouteShown are the hosting controller's QuestPrediction functions passed as values; the route DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-27 for the accepted \"Any tap is good.\" contender: the body now paints the single action line (I know! hidden whenever it cannot be used, never merely disabled; the \"Any tap is good.\" invitation, reached through the renamed getRouteTextEl dep, retires after the first successful move)."
+  "sharedHash": "98e4bcc7198853d7",
+  "reason": "Single-source in quest-solve-routes.js since the 2026-12-24 twin-controller unification (slice 11, solve routes): updateSolveRoutes was byte-identical in both controllers; it now lives in the QuestSolveRoutes factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. predictRouteShown/stepRouteShown are the hosting controller's QuestPrediction functions passed as values; the route DOM slots arrive through getters. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-27 for the accepted \"Any tap is good.\" contender: the body now paints the single action line (I know! hidden whenever it cannot be used, never merely disabled; the \"Any tap is good.\" invitation, reached through the renamed getRouteTextEl dep, retires after the first successful move). Re-pinned again 2026-12-27 for the move-invitation unification + Matt's instruction/reassurance correction (22:53): the body now paints the reassurance text itself from the factory's REASSURANCE_TEXT (the one copy of the literal; both pages ship the span empty) and the reassurance shows exactly while the action line shows — as a truth it no longer retires after the first move; only instruction wording retires."
+ },
+ {
+  "name": "nextMoveAnnouncement",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-solve-routes.js",
+  "sharedHash": "9cc08732c679670a",
+  "reason": "Single-source in quest-solve-routes.js since the 2026-12-27 move-invitation unification: the ONE writer of the cancellation page's screen-reader next-move chip text (all five branches — voices pending, solved, inverse pair, strategic, guided). The chip exists only on the cancellation page (twin registry: renderNextMove is cancellation-only; addition announces through its progress status instead), so only the cancellation controller consumes it, through renderNextMove as a thin state-snapshot delegate; the wording lives here so no chip literal lives in a controller. Before this change the five literals lived in renderNextMove's body in cancellation-quest.js, including the inverse-pair branch's retired instruction 'Tap to move' — the pair branch now names the pair stage's choice. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite (move-invitation-guard.test.cjs additionally locks the literals to this file)."
  },
  {
   "name": "updateSoundToggle",
@@ -2599,7 +2610,7 @@ const ENTRIES = [
    "addition": 0,
    "cancellation": 1
   },
-  "reason": "Next-move cue renderer (referenced by the onClipsReady and revealSuperObjects declared differences; addition renders its total instead)."
+  "reason": "Next-move cue renderer (referenced by the onClipsReady and revealSuperObjects declared differences; addition renders its total instead). Since the 2026-12-27 move-invitation unification its body is a thin delegate: it snapshots live state and applies QuestSolveRoutes.nextMoveAnnouncement's result — the chip wording itself is single-source in quest-solve-routes.js."
  },
  {
   "name": "reviveStillTenMoment",

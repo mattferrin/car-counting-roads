@@ -259,6 +259,7 @@ const AREAS = {
       'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
       'storage-registry.test.cjs', 'pressable-contract.test.cjs',
       'hygiene.test.cjs', 'android-glyph-guard.test.cjs',
+      'move-invitation-guard.test.cjs',
     ],
   },
 };
@@ -421,6 +422,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'ui-contracts.cjs', reason: 'truly shared: shared UI contracts used across silos' },
   { file: 'holiday-pack-battery.cjs', reason: 'truly shared: cross-pack test battery tooling, not one pack\u2019s silo' },
   { file: 'android-glyph-guard.test.cjs', reason: 'truly shared: whole-tree glyph guard — scans every silo\u2019s UI source, no single silo owns it' },
+  { file: 'move-invitation-guard.test.cjs', reason: 'truly shared: whole-tree move-invitation lock — scans every shipped root source for the invitation literals and second writers, no single silo owns it' },
   // (b2) Seasonal pack assets: the pack contract (HOLIDAYS.md) and
   // the pinned assembler place every pack's three assets at the
   // slice root — the loader fetches holiday-<id>.js/.css and

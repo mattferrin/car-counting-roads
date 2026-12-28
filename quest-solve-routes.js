@@ -47,11 +47,38 @@
  * accepted "Any tap is good." contender): updateSolveRoutes
  * now renders the single action line under the equation box —
  * I know! moved out of the equation into that line, the
- * "or / Tap to move" label became "Any tap is good.", the
+ * "or / Tap to move" label became "Any tap is good.", and the
  * button is hidden (never merely disabled) whenever it cannot
- * be used, and the invitation retires after the first
- * successful move. The getRouteOrEl dep became getRouteTextEl
+ * be used. The getRouteOrEl dep became getRouteTextEl
  * in the same change.
+ *
+ * Move-invitation unification (Matt, 2026-12-27, follow-on to
+ * the contender): this factory is the ONE source for the move
+ * invitation across Solve and the inverse stages — it owns
+ * the reassurance text itself (REASSURANCE_TEXT, painted into
+ * the route-text element on every updateSolveRoutes call, so
+ * the pages carry no copy of the literal), its show/hide
+ * verdict (the text shows exactly while the action line
+ * shows), and the next-move announcement text
+ * (nextMoveAnnouncement, consumed by the cancellation
+ * controller's renderNextMove delegate — the only next-move
+ * chip; addition has no such chip). No move-invitation
+ * literal or second writer lives in a controller or a page;
+ * move-invitation-guard.test.cjs locks that.
+ *
+ * Instruction vs reassurance (Matt, 2026-12-27 22:53,
+ * correcting the contender as first shipped): instruction
+ * text tells the child what they CAN do ("Tap to move") and
+ * retires once they have tapped; reassurance text states a
+ * truth ("Any tap is good.") and remains true for the whole
+ * exercise — its audience is the parent watching DURING play.
+ * So the reassurance does NOT retire after the first move:
+ * it stays in every active-play state where the action line
+ * shows, and leaves only with the line itself in non-play
+ * states (dialog open, presentation, review, celebration,
+ * solved). The retired instruction wording never returns —
+ * including on the next-move chip's inverse-pair branch,
+ * which now names the pair stage's choice instead.
  * A change here lands in both quests at once; the twin-parity
  * registry declares these functions shared (hash-pinned in
  * quest-solve-routes.js) and its suite fails if a controller
@@ -59,6 +86,49 @@
  */
 (function (root) {
   'use strict';
+
+  /* The one copy of the reassurance text (see the header
+   * note): updateSolveRoutes paints it into the route-text
+   * element, so neither page's markup carries the literal.
+   * Module-level: it and nextMoveAnnouncement below are pure
+   * (no deps), so they live outside the factory and every
+   * factory instance shares the same function object. */
+  var REASSURANCE_TEXT = 'Any tap is good.';
+
+  /* The next-move announcement: the ONE writer of the
+   * cancellation page's screen-reader next-move chip text.
+   * The chip is a functional label — it names the next move
+   * (amount/direction) or the standing choice — never a
+   * bare "you can tap" instruction. Its branches, in the
+   * delegate's original order:
+   *   voices pending  -> the loading status;
+   *   solved / no moves left -> the completion line (the
+   *     caller supplies the party icon HTML, the one piece
+   *     of markup this module does not own);
+   *   inverse pair stage -> the pair stage's own choice
+   *     label (the inverse board's choices carry the same
+   *     words as their aria-label). The pair branch used to
+   *     write the retired instruction "Tap to move" — the
+   *     last copy of it in shipped code;
+   *   strategic -> the standing choice prompt;
+   *   guided -> "Next: <amount> from each side", with the
+   *     amount supplied by the caller's engine
+   *     (describeMove stays the engine's own).
+   * Input is a plain state snapshot; the return is
+   * { text } or { html } for the delegate to apply. */
+  function nextMoveAnnouncement(input) {
+    if (input.voicesPending) return { text: 'Getting the voices ready…' };
+    if (input.solved || !input.movesRemain) {
+      return { html: 'All cancelled! ' + (input.partyHtml || '') };
+    }
+    if (input.pair) return { text: 'Next: choose how much to cancel!' };
+    if (input.strategic) {
+      return { text: 'Tap a glowing button — choose how much to cancel!' };
+    }
+    return {
+      html: 'Next: <span class="amt">' + input.nextAmountLabel + '</span> from each side — tap the button!'
+    };
+  }
 
   function createQuestSolveRoutes(deps) {
     /* Solve clarity: the two routes, derived from the same state
@@ -70,9 +140,9 @@
      * button outright — hide, don't disable — and the action
      * line's fixed height keeps its appearing/retiring from
      * moving anything beneath it. A structurally absent route
-     * (guided-only, hidden objects, Power, solved,
-     * auto-completing, entry presentations,
-     * exhausted-awaiting-move) shows no invitation at all. */
+     * (guided-only, hidden objects, Power, solved, auto-
+     * completing, entry presentations, exhausted-awaiting-move)
+     * shows no invitation at all. */
     function ordinarySolving() {
       return !!deps.getSolution() && !deps.getSolved() && !deps.getSuperHidden() && !deps.getAutoCompleting() && !deps.getPrediction() &&
         !(deps.getPowerTen() && deps.getPowerTen().active()) &&
@@ -113,11 +183,10 @@
      * a faded, disabled-looking invitation on screen; the
      * disabled attribute still tracks the same verdict as a
      * second line of defence, but it is never the visible state.
-     * The invitation shows only until the first successful move
-     * (stepIndex still 0): once the child has tapped, the line
-     * stops telling them they can tap. The row keeps its fixed
-     * height while the step route is on offer, so pieces
-     * appearing or retiring never move the buttons beneath it. */
+     * The reassurance shows exactly while the action line
+     * shows (showStep) and is painted from REASSURANCE_TEXT
+     * on every call — a truth, not an instruction, so it does
+     * NOT retire after the first move (header note). */
     function updateSolveRoutes(predictOk) {
       var showKnow = deps.predictRouteShown() && predictOk;
       var showStep = deps.stepRouteShown();
@@ -135,7 +204,8 @@
       }
       var routeTextEl = deps.getRouteTextEl();
       if (routeTextEl) {
-        routeTextEl.hidden = !(showStep && deps.getStepIndex() === 0);
+        routeTextEl.textContent = REASSURANCE_TEXT;
+        routeTextEl.hidden = !showStep;
       }
     }
 
@@ -170,7 +240,8 @@
       movesRemain: movesRemain,
       ordinarySolving: ordinarySolving,
       updateSolveRoutes: updateSolveRoutes,
-      autoCompleteRemaining: autoCompleteRemaining
+      autoCompleteRemaining: autoCompleteRemaining,
+      nextMoveAnnouncement: nextMoveAnnouncement, REASSURANCE_TEXT: REASSURANCE_TEXT
     };
   }
 

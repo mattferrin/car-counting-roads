@@ -6,9 +6,11 @@
  * 2026-12-27): the equation box holds only the equation, and
  * both routes live together in ONE action line directly beneath
  * it, adjacent to the move buttons — the "I know!" button and
- * the invitation "Any tap is good.". Guided-only play omits the
- * button; the invitation retires after the first successful
- * move. Hide, don't disable: the button is hidden whenever it
+ * the reassurance "Any tap is good.". Guided-only play omits the
+ * button; the reassurance stays for the whole exercise while
+ * the action line shows (it is a truth, not an instruction —
+ * Matt, 2026-12-27 22:53) and leaves only with the line.
+ * Hide, don't disable: the button is hidden whenever it
  * cannot be used, never left faded on screen (the :disabled
  * rule below remains only as the pressable contract's flat
  * state for the attribute the controller still sets alongside

@@ -1210,22 +1210,29 @@
 
   
 
+  /* Thin delegate (move-invitation unification, 2026-12-27):
+   * the chip's text is owned by the shared solve-route source
+   * (QuestSolveRoutes.nextMoveAnnouncement) — this function
+   * only snapshots this quest's live state, supplies the two
+   * pieces the shared writer does not own (the engine's
+   * describeMove label and the party icon HTML), and applies
+   * the result. No chip literal lives here any more; the
+   * inverse-pair branch's retired "Tap to move" was the last
+   * controller copy. */
   function renderNextMove() {
     if (!solution) return;
-    if (!clipsReady && soundOn) { nextChip.textContent = 'Getting the voices ready…'; return; }
-    if (solved || !movesRemain()) {
-      nextChip.innerHTML = 'All cancelled! ' +
-        iconHtml('celebrations/party', 'lt-after');
-      return;
-    }
-    if (pair) { nextChip.textContent = 'Tap to move'; return; }
-    if (strategicMode) {
-      // No single next move to name: the glowing buttons ARE the choice.
-      nextChip.textContent = 'Tap a glowing button — choose how much to cancel!';
-      return;
-    }
-    var amt = solution.moves[stepIndex];
-    nextChip.innerHTML = 'Next: <span class="amt">' + E.describeMove(amt) + '</span> from each side — tap the button!';
+    var announcement = questSolveRoutes.nextMoveAnnouncement({
+      voicesPending: !clipsReady && soundOn,
+      solved: solved,
+      movesRemain: movesRemain(),
+      pair: !!pair,
+      strategic: strategicMode,
+      nextAmountLabel: solution.moves[stepIndex] === undefined
+        ? null : E.describeMove(solution.moves[stepIndex]),
+      partyHtml: iconHtml('celebrations/party', 'lt-after')
+    });
+    if (announcement.html !== undefined) nextChip.innerHTML = announcement.html;
+    else nextChip.textContent = announcement.text;
   }
 
   
