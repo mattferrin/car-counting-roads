@@ -65,18 +65,37 @@
  * invitation. The invitation is a label, not a control — flat,
  * no tap edge, nothing to press. Fixed height (the button's
  * 44px) so pieces showing or hiding never move the buttons
- * beneath it. */
+ * beneath it.
+ * The two texts share one BASELINE (align-items: baseline), so
+ * "[I know!] Any tap is good." reads as a single sentence: with
+ * centre alignment the invitation's baseline rode ~0.5px above
+ * the button's (its 18px line box centred against the pill's
+ * 19px one, the pill's ledge making the eye read it as more),
+ * while baseline alignment puts them on the same line by
+ * construction — no padding tuned by eye. The line's own top
+ * margin is 0 (its old 6px was in any case collapsed under
+ * the equation bar's larger bottom margin); the space the
+ * wider gap below needs is reclaimed from that bottom
+ * margin instead — see the eqbar rule below. */
 .route-step {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: center;
   gap: 10px;
   min-height: 44px;
-  margin-top: 6px;
+  margin-top: 0;
   color: var(--mh-ink, #294B58);
   font-size: 18px;
   font-weight: 800;
   letter-spacing: .2px;
+}
+/* When the button is not on offer (guided-only, keypad open,
+ * attempts spent) the invitation stands alone in the line:
+ * there is no pill baseline to share, so it keeps the centred
+ * seat it has always had in that state instead of jumping to
+ * the line's top under baseline alignment. */
+.route-step:not(:has(.i-know:not([hidden]))) .route-text {
+  align-self: center;
 }
 .route-step[hidden] { display: none; }
 .route-step .route-text[hidden] { display: none; }
@@ -85,11 +104,18 @@
  * but keeps its exact geometry. */
 .route-step.route-muted { opacity: .55; }
 
-/* The choice row no longer needs its own top margin: the route
- * label is the spacer between equation and buttons now. When the
- * label is hidden (hidden-object, Power, solved), the row keeps
- * the small breathing room it had before. */
-.page:has(.route-step:not([hidden])) .choice-row { margin-top: 2px; }
+/* The choice row's top margin is the breathing room between
+ * the action line and the move buttons. It was 2px — a ~2px
+ * clear gap under the pill, its 5px ledge overlapping the
+ * buttons' glow (Matt, 2026-12-27: too crowded). It is now
+ * 15px, the family of the page's other section gaps (the
+ * choice row's own gap to the panels below renders ~15px);
+ * 6px of it is reclaimed from the equation bar's bottom
+ * margin above the line (see the eqbar rule below), so the
+ * page grows by only the remaining ~7px. When the label is
+ * hidden (hidden-object, Power, solved), the row keeps the
+ * small breathing room it had before. */
+.page:has(.route-step:not([hidden])) .choice-row { margin-top: 15px; }
 
 /* Upper journey region: pattern strip, then celebration banner,
  * above the equation. No card or placeholder of its own — when
@@ -100,7 +126,17 @@
 .journey-region:has(.celebrate-banner.show, .pattern-strip:not([hidden])) + .eqbar {
   margin-top: 8px;
 }
-.page:has(.route-step:not([hidden])) .eqbar { margin-bottom: 0; }
+/* While the action line shows, the equation bar's bottom
+ * margin is 2px: this is where 6px of the choice row's wider
+ * gap below is reclaimed from (the bar otherwise carries an
+ * 8px bottom margin from the theme sheets, which rendered
+ * as an 8px gap above the line). The :has(#eq-q) is load-
+ * bearing, not decoration: the storybook sheet's eqbar rule
+ * carries an ID inside its :not(:has(...)), so a plainer
+ * selector loses to it and the margin never landed (the
+ * earlier margin-bottom: 0 here was dead for the same
+ * reason). */
+.page:has(.route-step:not([hidden])) .eqbar:has(#eq-q) { margin-bottom: 2px; }
 
 
 @media (prefers-reduced-motion: reduce) {
