@@ -447,7 +447,7 @@ function create(options){
    *    quest-celebration.js); this transport owns only the
    *    playback discipline, exactly as for the move songs.
    *  - "Now We Go Up, Now We Go Down" (audio/now-we-go-
-   *    up-down-single.mp3) is the inverse pair's song, and
+   *    up-down-single-d.mp3) is the inverse pair's song, and
    *    it belongs to the inverse relationship exercises
    *    only — the one exercise type that has it. It is ONE
    *    recording (the whole song, addition half first), and
@@ -1211,7 +1211,7 @@ function create(options){
     cancellation: { phrase: 'now-we-go-down', label: 'subtraction-goes-down' }
   };
   /* Every interval the family sings, in seconds into the one
-   * recording (audio/now-we-go-up-down-single.mp3, 18.77s):
+   * recording (audio/now-we-go-up-down-single-d.mp3, 18.77s):
    * the phrases and labels are the middle repetitions (clean
    * air on both sides), and each segment is the stage's whole
    * half of the song — its three phrases and its label — as

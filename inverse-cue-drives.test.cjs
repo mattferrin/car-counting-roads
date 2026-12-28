@@ -40,7 +40,7 @@ function ok(cond, label) { assert(cond, label); checks++; }
 
 const FOWY = 'audio/lets-find-out-why-a-major.mp3';
 const LOOK_AGAIN = 'audio/look-again.mp3';
-const SINGLE_PATH = 'audio/now-we-go-up-down-single.mp3';
+const SINGLE_PATH = 'audio/now-we-go-up-down-single-d.mp3';
 const SLICE_NAMES = {
   '2800,1390': 'phrase-up', '6810,1870': 'label-add', '585,8075': 'segment-add',
   '11500,2080': 'phrase-down', '15980,2000': 'label-sub', '9375,8595': 'segment-sub'

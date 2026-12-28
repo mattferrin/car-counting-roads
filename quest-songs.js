@@ -46,8 +46,14 @@
      * render of the same samples, never a second file). The
      * four per-clip files this entry replaces were extracts of
      * this same recording; the one file is the single source,
-     * so a cue can never drift from the song it was cut from. */
-    ['now-we-go-up-down', 'now-we-go-up-down-single']
+     * so a cue can never drift from the song it was cut from.
+     * The -d stem (2026-12-27) is the D-major recording: the
+     * same performance pitch-shifted up a whole step at the
+     * same tempo (Matt's pick over the C-major original), so
+     * every interval of the one map still lands exactly; the
+     * stem is bumped, per the discipline above, because the
+     * recording under it changed. */
+    ['now-we-go-up-down', 'now-we-go-up-down-single-d']
   ];
   return ENTRIES.map(function (pair) {
     var key = pair[0];
