@@ -153,34 +153,53 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
 /* Operations category cards: two sibling cards of identical
  * grammar under "What they'll practise" (flag-on only — the
  * .wq-on scope exists only when word-quest-settings.js built
- * the cards; the flag-off panel never carries it). The card
- * chrome is the settings cards' own: white surface, the same
- * border and radius as the "Start here" card. */
-.parent-cat-cards{display:grid;gap:14px;margin-top:6px}
-.parent-cat-card{background:#fff;border:1px solid #d9d2bf;border-radius:17px;padding:14px 16px 16px}
-.parent-cat-head{display:flex;align-items:center;gap:10px}
-.parent-cat-head .parent-cat-medallion{font-size:12.5px;letter-spacing:1px;white-space:nowrap;background:#EAE6DA;color:#2F3E50}
+ * the cards; the flag-off panel never carries it). The cards
+ * sit on a tray of the panel's own muted surface so each white
+ * card reads as one object against it, with a doubled edge in
+ * the settings cards' border tone. Each card's header is a
+ * tinted band (the panel header band's own tint) carrying the
+ * medallion, the name, the state and the master switch; inside
+ * the card's frame, each operation is its own boxed section —
+ * a tint a step off the card body, its own border and rounded
+ * corners — so containment alone says the band's switch
+ * governs both sections; the sync row stays a quiet category
+ * footer below the sections. */
+.parent-cat-cards{display:grid;gap:14px;margin-top:6px;background:#f0ebe0;border-radius:14px;padding:10px}
+.parent-cat-card{background:#fff;border:2px solid #d9d2bf;border-radius:17px;padding:14px 16px 16px;box-shadow:0 1px 0 rgba(35,63,84,.08)}
+.parent-cat-head{display:flex;align-items:center;gap:10px;margin:-14px -16px 0;padding:11px 16px;background:#fdf0d5;border-radius:15px 15px 0 0}
+.parent-cat-head .parent-cat-medallion{font-size:12.5px;letter-spacing:1px;white-space:nowrap;background:#fff;color:#2F3E50}
 .parent-cat-name{font-size:17px;font-weight:800;color:#1e3f4d}
 .parent-cat-state{margin-left:auto;font-size:13px;font-weight:700;color:#5b737b}
-.parent-cat-body{margin-top:12px;display:grid;gap:14px}
+.parent-cat-body{margin-top:12px;display:grid;gap:12px}
 .parent-cat-body[hidden]{display:none}
 .parent-cat-off{font-size:13.5px;line-height:1.45;font-weight:600;color:#3a565e;margin:12px 0 2px}
 .parent-cat-both-off{font-size:13.5px;line-height:1.45;font-weight:600;color:#3a565e;margin:12px 0 0}
+.parent-op-section{background:#EAE6DA;border:1px solid #d9d2bf;border-radius:13px;padding:12px 14px 14px;display:grid;gap:10px}
 .parent-op-row{display:flex;align-items:center;gap:10px}
 .parent-op-name{font-size:16px;font-weight:800;color:#1e3f4d;white-space:nowrap}
 .parent-op-row .parent-switch-input{margin-left:auto;order:2}
-.parent-sync-row{display:flex;align-items:center;gap:10px;cursor:pointer}
+.parent-sync-row{display:flex;align-items:center;gap:10px;cursor:pointer;padding:2px 2px 0}
 .parent-sync-label{font-size:14px;font-weight:700;color:#1e3f4d}
 .parent-sync-row .parent-switch-input{margin-left:auto}
 /* The one switch: a checkbox input rendered as a switch, used
- * for the category masters, the Words operation toggles, the
- * sync toggles, and (flag-on) Numbers' operation selections. */
+ * for the category masters, the operation toggles, the sync
+ * toggles, and (flag-on) Numbers' operation selections — one
+ * control at three sizes, so the hierarchy reads at a glance:
+ * the master in the header band is the largest (54×32), an
+ * operation switch is the base size (46×28), and the sync
+ * switch is the smallest and quietest (38×23). */
 .parent-switch-input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:46px;height:28px;border-radius:999px;background:#c3ced1;margin:0;cursor:pointer;vertical-align:middle}
 .parent-switch-input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(30,63,77,.35);transition:transform .15s ease}
 .parent-switch-input:checked{background:#1668d6}
 body[data-theme="mermaids"] .parent-switch-input:checked{background:#0b8798}
 .parent-switch-input:checked::after{transform:translateX(18px)}
 .parent-switch-input:focus-visible{outline:3px solid #1668d6;outline-offset:2px}
+.parent-cat-head .parent-switch-input{width:54px;height:32px}
+.parent-cat-head .parent-switch-input::after{width:26px;height:26px}
+.parent-cat-head .parent-switch-input:checked::after{transform:translateX(22px)}
+.parent-switch-input.parent-switch-sm{width:38px;height:23px}
+.parent-switch-input.parent-switch-sm::after{width:17px;height:17px}
+.parent-switch-input.parent-switch-sm:checked::after{transform:translateX(15px)}
 /* Numbers' operation rows inside the card: the existing choice
  * labels with the choice class removed (word-quest-settings.js),
  * so the shared row grammar above is all they carry. */
