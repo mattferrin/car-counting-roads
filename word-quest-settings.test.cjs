@@ -139,6 +139,8 @@ function card(doc, cat) {
     'flag off: the panel is not opened by this script');
   eq(dom.window.sessionStorage.getItem('word-quest:settings'), null,
     'flag off: nothing is written to any storage');
+  eq(doc.querySelector('.parent-modes-framing'), null,
+    'flag off: no Solve framing line is added to Games that are on');
   dom.window.close();
 }
 
@@ -163,6 +165,15 @@ function card(doc, cat) {
     'session on: Numbers first, then Words, under the one heading');
   eq(fieldset.querySelector('.parent-choice-grid'), null,
     'session on: the flat choice grid is replaced by the cards');
+  const framing = doc.querySelector('.parent-modes .parent-modes-framing');
+  ok(framing, 'session on: the Games that are on fieldset gains the Solve framing line');
+  eq(framing && framing.textContent,
+    'Solve is one game. Numbers and Words are the subjects in it. ' +
+    'Set them under What they\'ll practise.',
+    'session on: the framing names Solve as one game with two subjects');
+  eq(framing && framing.previousElementSibling &&
+     framing.previousElementSibling.tagName, 'LEGEND',
+    'session on: the framing sits directly under the Games that are on legend');
   for (const [cat, glyphs, name] of
       [['numbers', '2 3', 'Numbers'], ['words', 'a c', 'Words']]) {
     const c = card(doc, cat);
