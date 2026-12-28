@@ -46,8 +46,8 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { JSDOM } = require('jsdom');
 const FakeTimers = require('@sinonjs/fake-timers');
-const source = readFileSync('inverse-quest.js', 'utf8');
-const css = readFileSync('inverse-quest.css', 'utf8');
+const source = readFileSync('inverse-quest.js', 'utf8'),
+  css = readFileSync('inverse-quest.css', 'utf8'), speakCss = readFileSync('quest-celebration.css', 'utf8');
 const audioSource = readFileSync('quest-audio.js', 'utf8');
 
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
@@ -61,6 +61,8 @@ function setup(path) {
   window.CountingPlan = require('./counting-plan.js');
   window.CountingPresentation = require('./counting-presentation.js');
   window.QuestProfiles = require('./profiles.js');
+  /* quest-celebration.js loads before the pair, as on the pages: its Speak is the shared component. */
+  window.eval(readFileSync('quest-celebration.js', 'utf8'));
   window.eval(source);
   return window;
 }
@@ -554,9 +556,9 @@ function arrowPins() {
     'arrow points are computed in lane-local layout coordinates (offsets), never from scrollable rects');
   assert.ok(css.includes('.iv-arrow-soft {opacity:.6}'),
     'softened hops recede only to .6, so their hand-drawn heads stay readable');
-  assert.ok(css.includes('animation:iv-replay-pulse 1.5s ease-in-out infinite'),
+  assert.ok(speakCss.includes('animation:qc-speak-pulse 1.5s ease-in-out infinite'),
     'the speak button invites continuously on the completed board — look at me, click me');
-  assert.ok(css.includes('.iv-replay.iv-replay-seen'),
+  assert.ok(speakCss.includes('.qc-speak.qc-speak-seen'),
     'once pressed, the invitation settles to its static gold ring');
   assert.ok(css.includes('.iv-glow {box-shadow:'),
     'a landing\'s glow is a halo, never a repaint');

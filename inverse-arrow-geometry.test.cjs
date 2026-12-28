@@ -49,6 +49,8 @@ function setup(path) {
   window.CountingPlan = require('./counting-plan.js');
   window.CountingPresentation = require('./counting-presentation.js');
   window.QuestProfiles = require('./profiles.js');
+  /* quest-celebration.js loads before the pair, as on the pages: its Speak is the shared component. */
+  window.eval(readFileSync('quest-celebration.js', 'utf8'));
   window.eval(source);
   return window;
 }

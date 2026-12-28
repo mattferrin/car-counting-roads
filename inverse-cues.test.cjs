@@ -179,9 +179,11 @@ function wiringControllerSites() {
 
 function wiringSpeakButton() {
   const iq = read('inverse-quest.js');
-  ok(iq.includes("LT.html('controls/speak', 'iv-replay-icon')"),
-    'the replay button wears the speak-the-number icon (controls/speak)');
-  ok(iq.includes("replay.setAttribute('aria-label', 'Play the inverse song')"),
+  ok(iq.includes('QC.buildSpeak(document,'),
+    'the replay button is built by the shared completion Speak component');
+  ok(iq.includes("className: 'iv-replay'"),
+    'the replay button wears the pair\'s own class as the component\'s declared variant (its controls/speak icon and Speak word come from the builder)');
+  ok(iq.includes("ariaLabel: 'Play the inverse song'"),
     'the button is named for what it now does');
   ok(iq.includes('const INVERSE_SONG_LINES ='), 'the replay dance is timed by the inverse song\'s own line table (the arrow sequencer)');
   ok(iq.includes('const LOOK_AGAIN_DANCE_PERIOD_MS = 1170'), 'the Look Again dance period stays its measured two-beat grid (2 x 0.585s)');

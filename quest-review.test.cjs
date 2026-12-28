@@ -17,7 +17,7 @@ function element() {
 function setup() {
   const body=element(), button=element(), calls=[];
   const plans={star:{a:14,b:7},bridge:{a:12,b:8}};
-  const ctx={doc:{body,createElement:element,querySelectorAll:()=>[]},banner:{appendChild(){}},root:{scrollTo(){},setTimeout:(fn,ms)=>{ctx.watchdog={fn,ms};return 1;},clearTimeout(){ctx.watchdog=null;}},hooks:{canStartChoice:()=>ctx.canStart,onReviewAdvance:()=>calls.push('advance')},canStart:true,waiting:true,completionShown:null,discoveryShown:null,fusionShown:null,collectedOverride:null,plannedChoices:plans,shelfAnimGen:0,awaitingPresentation:()=>ctx.waiting,gateButtons:()=>[button],renderBannerOffer:()=>calls.push('banner'),renderShelf:()=>calls.push('shelf'),renderFork:()=>calls.push('fork'),progression:{settle(id){if(id!=='win'||!ctx.waiting)return false;ctx.waiting=false;return true}},updateSession:()=>calls.push('receipt'),settlePresentation:()=>{calls.push('settle');ctx.collectedOverride=null;if(ctx.maybeReviewReady)ctx.maybeReviewReady();}};
+  const ctx={doc:{body,createElement:element,querySelectorAll:()=>[]},banner:{appendChild(){}},root:{scrollTo(){},setTimeout:(fn,ms)=>{ctx.watchdog={fn,ms};return 1;},clearTimeout(){ctx.watchdog=null;}},hooks:{canStartChoice:()=>ctx.canStart,onReviewAdvance:()=>calls.push('advance')},parkSpeak:()=>calls.push('park'),canStart:true,waiting:true,completionShown:null,discoveryShown:null,fusionShown:null,collectedOverride:null,plannedChoices:plans,shelfAnimGen:0,awaitingPresentation:()=>ctx.waiting,gateButtons:()=>[button],renderBannerOffer:()=>calls.push('banner'),renderShelf:()=>calls.push('shelf'),renderFork:()=>calls.push('fork'),progression:{settle(id){if(id!=='win'||!ctx.waiting)return false;ctx.waiting=false;return true}},updateSession:()=>calls.push('receipt'),settlePresentation:()=>{calls.push('settle');ctx.collectedOverride=null;if(ctx.maybeReviewReady)ctx.maybeReviewReady();}};
   vm.createContext(ctx);
   vm.runInContext(extract("    var reviewPhase = '';",'    function gateButtons()')+extract('    function finishPresentation(id, status)', '    /* Present the win in the banner.'),ctx);
   return {ctx,body,button,plans,calls};
@@ -30,7 +30,7 @@ function setup() {
   assert.equal(c.finishPresentation('win','presented'),true);assert(!c.reviewNext.hidden);assert(!c.reviewNext.disabled);assert(body.classList.contains('quest-review-ready'));
   assert.equal(c.finishPresentation('win','presented'),false);
   c.canStart=false;assert.equal(c.advanceReview(),false);c.canStart=true;
-  assert.equal(c.advanceReview(),true);assert.equal(c.plannedChoices,plans);assert.deepEqual(c.plannedChoices,plans);assert(body.classList.contains('pattern-entry'));assert(c.reviewNext.hidden);assert(!c.reviewPending());assert(button.focused);assert.equal(c.advanceReview(),false);assert.equal(calls.filter(x=>x==='receipt').length,1);assert.equal(calls.filter(x=>x==='advance').length,1);
+  assert.equal(c.advanceReview(),true);assert.equal(c.plannedChoices,plans);assert.deepEqual(c.plannedChoices,plans);assert(body.classList.contains('pattern-entry'));assert(c.reviewNext.hidden);assert(!c.reviewPending());assert(button.focused);assert.equal(c.advanceReview(),false);assert.equal(calls.filter(x=>x==='receipt').length,1);assert.equal(calls.filter(x=>x==='advance').length,1);assert.equal(calls.filter(x=>x==='park').length,1,'the speak button is parked exactly once, on the successful advance only');
 }
 {
   // A receipt during active regrouping beats must not settle/kill

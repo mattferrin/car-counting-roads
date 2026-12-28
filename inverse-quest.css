@@ -246,88 +246,12 @@
  * (its colouring) and transform (its shift) are untouched, so
  * a glowing number is a coloured number, exactly as resting. */
 .iv-glow {box-shadow:0 0 0 2px #f2b234, 0 0 14px 3px #f2b23488}
-/* Speak (the completed pair's replay) wears the standard raised
- * button language (Porcelain / Button Whites A), like every
- * other tap target: pure-white face, a 2px rim (the keypad
- * speaker's precedent for a small white button) and the deep
- * 5px lower ledge in the shared ledge grey, so white + ledge =
- * tap reads here too. The attention pulse keeps the ledge in
- * every frame — the gold glow is added around it, never instead
- * of it — and a press compresses the ledge to the standard 2px
- * pressed form. Since 2026-12-27 it is a wide pill, not the
- * original 40px circle: the boy-speaking icon plus the word
- * "Speak" (see showReplay in inverse-quest.js), 44px tall like
- * the keypad speaker's tap target, its width grown from its
- * contents so nothing else in the strip moves when it appears.
- * border-box keeps the rim from growing the pill. The pulse
- * ring/glow layers are offset +2.5px so the halo is centred on
- * the perceived object (face + ledge), not the flat box; the
- * banner's padding gives that centred ring room around the
- * pill (the blur tail beyond it paints only over the banner).
- * The seat (Matt, 2026-12-27, superseding the seam strip):
- * the button lives in the celebration banner, directly right
- * of Next (see showReplay in inverse-quest.js and the banner
- * row rules below) — where the completing hand already is.
- * The pulse itself is the completed board's invitation
- * (Matt, 2026-12-27): with the stage-end half-song gone, the
- * full song lives only behind this button, so on the
- * completed board the button must stand out — "look at me,
- * click me" — for as long as it waits. The first cut (a 1.7s
- * breathing swell in the strip) read too subtle on device,
- * so the invitation is stronger now: a 1.5s cycle that LIFTS
- * the pill a few px as it swells, on a wider, brighter gold
- * halo, with a faint ring held even at the cycle's quiet
- * point. It is still an invitation, not an alarm: the motion
- * is transform-only, so nothing around it shifts, and the
- * halo paints only over the banner. Once pressed, the
- * invitation settles (.iv-replay-seen, stamped by the press
- * handler): the motion stops and the button keeps the static
- * gold ring — the reduced-motion face — as its quiet "the
- * song lives here" marker. Under reduced motion there is no
- * motion at all: a gold outline joins the static ring, so
- * the emphasis is strong from the start. */
-.iv-replay {height:44px; box-sizing:border-box; padding:0 15px 0 11px;
-  display:inline-flex; align-items:center; justify-content:center; gap:7px;
-  font-family:inherit;
-  border:2px solid var(--pc-rim,#a1adb1);border-radius:999px;background:white;color:#205974;
-  box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12));z-index:6;cursor:pointer;
-  animation:iv-replay-pulse 1.5s ease-in-out infinite}
-.iv-replay.iv-replay-seen {animation:none;
-  box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466}
-.iv-replay svg {width:24px;height:24px;display:block;flex:none;margin:0}
-.iv-replay-label {font-size:18px;font-weight:800;line-height:1}
-.iv-replay:active {box-shadow:var(--pc-pressed,0 2px 0 #66777d)}
-@keyframes iv-replay-pulse {
-  0%,100% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23440; transform:scale(1)}
-  50% {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 7px #f2b2347a, 0 2.5px 20px 4px #f2b234a6; transform:scale(1.08) translateY(-3px)}
-}
-/* The completed pair's banner row (Matt, 2026-12-27): with
- * Speak seated in the banner, the banner lays out as a row —
- * the cheer and any celebration furniture keep full-width
- * lines of their own, Next stays the wide primary target
- * (flex-grow, where the banner alone gives it width:100%),
- * and Speak sits directly at its right across a 10px gap.
- * Layout only — no face property of either button changes —
- * and a banner without the replay button is untouched. */
-#celebrate-banner.show:has(> .iv-replay) {display:flex; flex-wrap:wrap;
-  align-items:center; justify-content:center; column-gap:10px}
-#celebrate-banner.show:has(> .iv-replay) > :not(button) {flex:0 0 100%}
-/* In this row, either Next face joins as the same primary flex
- * item and carries no stacked-banner margins: align-items:center
- * centres margin boxes, so the review Next's 4px top margin (and
- * the ordinary Next's 8px one) otherwise drops its face below
- * Speak's centre. The stronger selector is needed only where
- * solve-clarity's review rule otherwise wins; the rule remains
- * scoped to a banner that actually contains Speak. */
-body #celebrate-banner.show:has(> .iv-replay) > :is(.new-mystery, #review-next).show {
-  width:auto; flex:1 1 132px; min-height:58px; margin:0}
 /* The strip medallion's fly-off clone: fixed at the medallion's
  * rect, animated to the earned stamp's celebration home. */
 .iv-medal-fly {position:fixed; z-index:200; pointer-events:none; margin:0}
 .iv-medal-fly svg {width:100%; height:100%; display:block}
 @media(prefers-reduced-motion:reduce) {
   .iv-board.iv-compare .iv-row,.iv-board.iv-compare .iv-row span {animation-duration:0s;animation-delay:0s}
-  .iv-replay {animation:none; box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466; outline:2px solid #f2b234b3; outline-offset:2px}
 }
 
 .iv-playing .choice-row,.iv-playing .choice-btn {height:70px}

@@ -734,6 +734,11 @@
           (hooks.canStartChoice && !hooks.canStartChoice())) return false;
       // This tap neither selects nor replans an exercise.
       setReviewPhase('');
+      /* The pattern view takes the page from here: a
+       * completed lesson's speak button is parked out of the
+       * shared banner before the hand-off, so it cannot ride
+       * the banner into the pattern view's own choices. */
+      parkSpeak();
       if (hooks.onReviewAdvance) hooks.onReviewAdvance();
       doc.body.classList.add('pattern-entry');
       gateButtons().forEach(function (button) { button.disabled = button.hidden; });
@@ -973,43 +978,72 @@
       operationCueTimer = root.setTimeout(dismissCue, 2400);
       return true;
     }
-    /* The lesson's speak button (Matt, 2026-12-28): the same
-     * labelled pill as the inverse pair's Speak — the
-     * controls/speak artwork beside the word "Speak" — seated
-     * in the lesson panel's own title row, beside the earned
-     * markers, so it lives and dies with the lesson and can
-     * never leak into another view's shared containers. It
-     * appears only when the lesson completes (the pieces have
-     * sung; the whole song is the replay) and a press sings
-     * the full "Make a Ten" through the transport hook the
-     * quest supplies. A re-press while it sounds fades it and
-     * starts it again, as the inverse Speak does; the song
-     * itself is preempting, so a press also fades whatever
-     * else is sounding and starts at once. With no song hook
-     * (a surface that never supplied one) the button is inert
-     * decoration and stays hidden with the lesson. */
-    var speakBtn = doc.createElement('button');
-    speakBtn.type = 'button';
-    speakBtn.className = 'power-ten-speak';
-    speakBtn.hidden = true;
-    speakBtn.innerHTML = iconHtml('controls/speak', 'power-ten-speak-icon') +
-      '<span class="power-ten-speak-label">Speak</span>';
-    speakBtn.setAttribute('aria-label', 'Play the Make a Ten song');
+    /* The lesson's speak button (Matt, 2026-12-28): the
+     * shared completion Speak component
+     * (QuestCelebration.buildSpeak) — the same labelled pill
+     * the inverse pair offers — wearing the lesson's own
+     * class as its declared variant. Between lessons it is
+     * PARKED in the lesson panel's own title row, hidden; when
+     * the lesson completes it seats in the celebration banner
+     * beside the banner's Next (QuestCelebration.seatSpeak),
+     * in the same central, prominent arrangement as the
+     * inverse pair's completion controls, so the song is
+     * found where the completing hand already travels. A
+     * press sings the full "Make a Ten" through the
+     * transport hook the quest supplies. A re-press while it
+     * sounds fades it and starts it again, as the inverse
+     * Speak does; the song itself is preempting, so a press
+     * also fades whatever else is sounding and starts at
+     * once. With no song hook (a surface that never supplied
+     * one) a press is inert, exactly as before. With no
+     * shared component (a harness boot that never loaded
+     * quest-celebration.js) the lesson has no speak button
+     * at all, exactly as it has no celebration controller
+     * there — the button is that module's furniture. */
+    var QC = root.QuestCelebration;
     var speakRestartTimer = null;
-    speakBtn.addEventListener('click', function () {
-      if (!hooks.song || !hooks.song.playSong) return;
-      if (speakRestartTimer) return;
-      if (hooks.song.playingSong && hooks.song.playingSong()) {
-        if (hooks.song.fadeSong) hooks.song.fadeSong();
-        speakRestartTimer = root.setTimeout(function () {
-          speakRestartTimer = null;
-          if (speakBtn.isConnected && !speakBtn.hidden) hooks.song.playSong();
-        }, POWER_SPEAK_RESTART_MS);
-        return;
+    var speakBtn = QC && QC.buildSpeak ? QC.buildSpeak(doc, {
+      className: 'power-ten-speak',
+      ariaLabel: 'Play the Make a Ten song',
+      onPress: function () {
+        if (!hooks.song || !hooks.song.playSong) return;
+        if (speakRestartTimer) return;
+        if (hooks.song.playingSong && hooks.song.playingSong()) {
+          if (hooks.song.fadeSong) hooks.song.fadeSong();
+          speakRestartTimer = root.setTimeout(function () {
+            speakRestartTimer = null;
+            if (speakBtn.isConnected && !speakBtn.hidden) hooks.song.playSong();
+          }, POWER_SPEAK_RESTART_MS);
+          return;
+        }
+        hooks.song.playSong();
       }
-      hooks.song.playSong();
-    });
-    panel.querySelector('.power-ten-title').appendChild(speakBtn);
+    }) : null;
+    if (speakBtn) {
+      speakBtn.hidden = true;
+      panel.querySelector('.power-ten-title').appendChild(speakBtn);
+    }
+    /* Park the speak button: any pending restart cancelled,
+     * the button hidden and back in the title row. The banner
+     * is a shared container and outlives the lesson — the
+     * button must never ride it into another view (the
+     * pattern view above all, the inverse Speak's presence
+     * gate's twin concern, answered here at the lesson's own
+     * lifecycle points): a new lesson starting, a clear, and
+     * the review advance that hands the page to the pattern
+     * view. */
+    function parkSpeak() {
+      if (speakRestartTimer) {
+        root.clearTimeout(speakRestartTimer);
+        speakRestartTimer = null;
+      }
+      if (!speakBtn) return;
+      speakBtn.hidden = true;
+      var title = panel.querySelector('.power-ten-title');
+      if (title && speakBtn.parentNode !== title) {
+        title.appendChild(speakBtn);
+      }
+    }
     /* Persistent earned markers: one slot per Power question in
      * the title's right corner. A correct piece fills its slot
      * (gold, then purple) and it STAYS for the rest of the lesson
@@ -5042,9 +5076,18 @@
           clearCues();
           showFinalBox();
           panel.classList.add('power-ten-complete');
-          /* The lesson is complete: its speak button appears
-           * in the title row, offering the whole song again. */
-          speakBtn.hidden = false;
+          /* The lesson is complete: its speak button seats
+           * in the celebration banner beside the banner's
+           * Next (the shared completion seat), offering the
+           * whole song again where the completing hand is
+           * already headed. The banner itself is presented by
+           * the ordinary celebration below; the seat is in
+           * place before it shows. */
+          if (speakBtn) {
+            QC.seatSpeak(doc, speakBtn,
+              panel.querySelector('.power-ten-title'));
+            speakBtn.hidden = false;
+          }
           MUSIC.final();
           await frameFocal([A.eqResult, result], t);
           if (!alive(t)) return;
@@ -5800,8 +5843,7 @@
          * warms the song's master through the first piece's
          * cue, so the first answered question can sing at
          * once. */
-        speakBtn.hidden = true;
-        if (speakRestartTimer) { root.clearTimeout(speakRestartTimer); speakRestartTimer = null; }
+        parkSpeak();
         if (hooks.song && hooks.song.warm) hooks.song.warm();
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
@@ -5839,8 +5881,7 @@
         renderBannerOffer();
         observed = assisted = false;
         playing = false;
-        speakBtn.hidden = true;
-        if (speakRestartTimer) { root.clearTimeout(speakRestartTimer); speakRestartTimer = null; }
+        parkSpeak();
         clearCues();
         clearArt();
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
