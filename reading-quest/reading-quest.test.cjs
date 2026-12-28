@@ -29,12 +29,12 @@ function mulberry(seed) {
 
 /* ---- word data + keyboard windows ---- */
 {
-  eq(W.WORDS.length, 6, 'six starter words');
+  eq(W.WORDS.length, 30, 'the grown bank: thirty words');
   for (const w of W.WORDS) {
     eq(typeof w.sounds, 'number',
       `${w.id} carries a sound count (the settings length measure)`);
   }
-  ok(W.WORDS.every((w) => w.sounds === 3), 'the starter words are all 3 sounds — segmenting load, not letters');
+  ok(W.WORDS.slice(0, 6).every((w) => w.sounds === 3), 'the original starters are all 3 sounds — segmenting load, not letters');
   const cat = W.wordById('cat');
   deep(cat.units.map((u) => u.g), ['c', 'a', 't'], 'cat units');
   eq(cat.rival.pos, 0, 'cat rival is at the first sound');
@@ -51,9 +51,11 @@ function mulberry(seed) {
     'l is a row edge: only one window');
   for (const w of W.WORDS) {
     for (const u of w.units) {
-      ok(W.windowsFor(u.g).length >= 1, `window exists for ${u.g}`);
-      for (const win of W.windowsFor(u.g)) {
-        eq(win.row.indexOf(win.letters.join('')), win.start, 'window letters are consecutive in their row');
+      for (const g of u.g) { // units are spelled letter by letter
+        ok(W.windowsFor(g).length >= 1, `window exists for ${g}`);
+        for (const win of W.windowsFor(g)) {
+          eq(win.row.indexOf(win.letters.join('')), win.start, 'window letters are consecutive in their row');
+        }
       }
     }
   }
@@ -62,9 +64,8 @@ function mulberry(seed) {
   eq(W.chantDisplay(cat, 0), 'CAT — kuh kuh CAT — CAT', 'first-letter chant: word, sound sound word, word');
   eq(W.chantDisplay(cat, 2), 'CAT — CAT tuh tuh CAT', 'last-letter chant flips: word, word sound sound word');
 
-  /* Window randomization: across many draws, every valid window
-   * position occurs for a mid-row letter — the target is NOT
-   * pinned to one spot by the draw. */
+  /* Window randomization: every valid window position occurs
+   * for a mid-row letter — the target is NOT pinned to one spot. */
   for (const letter of ['c', 't']) {
     const posSeen = new Set();
     const rng = mulberry(42);
@@ -73,8 +74,7 @@ function mulberry(seed) {
       `all three window positions occur for ${letter}`);
   }
 
-  /* Rival trios: target + true rival + one same-row neighbour,
-   * each key carrying its true keyboard coordinates. */
+  /* Rival trios: target + true rival + one same-row neighbour. */
   eq(cat.rival.letter, 'k', 'cat rival letter is k');
   eq(cat.rival.example, 'KITE', 'cat rival example word is KITE');
   ok(cat.rival.line.includes('KITE'), 'cat rival tap line names KITE');
@@ -464,14 +464,14 @@ function bootWithSettings(url, record, stubSpeech) {
   dom.window.close();
 }
 {
-  // A span no starter word falls inside cannot empty the game:
-  // the full bank stands in.
+  // The 4–5 span used to fall back to the full bank (no word
+  // stood inside it); with the grown bank it stands on its own.
   const dom = bootWithSettings(
     'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh',
     { minSounds: 4, maxSounds: 5 }, false);
   const doc = start(dom);
   const state = doc.getElementById('rotation-state').textContent;
-  ok(state.includes('cat · stage 1'), 'settings: a span with no standing words falls back to the full bank');
+  ok(state.includes('sofa · stage 1') && !state.includes('cat · stage 1'), 'settings: the 4–5 span runs its own words now — no fallback');
   dom.window.close();
 }
 {
@@ -583,7 +583,7 @@ function bootWithSettings(url, record, stubSpeech) {
   const ids = catalog.preexisting.map((p) => p.id);
   for (const id of ['reading-fresh', 'reading-stage4', 'reading-naked',
     'reading-shift', 'reading-caps', 'reading-rotation', 'reading-rival',
-    'reading-placement']) {
+    'reading-placement', 'reading-sounds4', 'reading-sounds5', 'reading-digraph']) {
     ok(ids.includes(id), `catalog lists ${id}`);
     const link = catalog.preexisting.find((p) => p.id === id).link;
     ok(link.startsWith('https://mathachoo.com/test/reading-quest/reading-quest.html#'),

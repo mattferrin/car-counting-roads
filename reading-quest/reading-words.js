@@ -1,8 +1,10 @@
 /* Word Quest (prototype) — word data and keyboard-window logic.
  *
  * Data model: each word is a list of spelling units (graphemes),
- * one per letter position for the starter CVC set, each carrying
- * the sound it makes AT THAT POSITION. A rival exists only where
+ * one per sound, each carrying the sound it makes AT THAT
+ * POSITION (a digraph is ONE unit with two letters; a unit is
+ * spelled letter by letter, its letters always adjacent and in
+ * word order). A rival exists only where
  * it is true: another spelling that makes the same sound in some
  * other word. Where a rival exists it JOINS the choices (target +
  * rival + one keyboard neighbour, in true keyboard positions);
@@ -25,30 +27,167 @@
 
   var ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
+  /* The bank, ordered for growing through: by sound count, then
+   * by tier (pattern difficulty WITHIN the count):
+   *   tier 1 plain    — one letter per sound, short vowels (CVC
+   *                     at 3 sounds; plain two-syllable words at
+   *                     4–5, where no one-syllable plain word
+   *                     exists);
+   *   tier 2 digraph  — two letters, one sound (sh, ck, oo, ff,
+   *                     mm, ai, ay);
+   *   tier 3 blend    — consonants sounded one by one, together
+   *                     (fr-, cr-, -lk, -st, pl-…);
+   *   tier 4 silent e — the final e is the vowel's marker; it
+   *                     rides with the last unit (cake = c + a +
+   *                     ke) so every unit's letters stay adjacent,
+   *                     in order, and typeable left to right.
+   * Every unit's letters are adjacent and in word order, so a
+   * multi-letter unit is spelled letter by letter on the same
+   * keyboard. A word is here only if it is ONE concrete object a
+   * 4-year-old knows, drawable as a single clean icon (the
+   * holiday-icon test): no scenes, no actions, no abstracts, no
+   * picture-ambiguous words (bat is out — animal or sports?).
+   * The bank is kept reviewable: thirty words. */
+  var TIER_NAMES = { 1: 'plain', 2: 'digraphs', 3: 'blends', 4: 'silent e' };
+
   var WORDS = [
-    { id: 'cat', word: 'cat', pic: 'pic-cat', sounds: 3,
+    /* ---- 3 sounds, tier 1: plain CVC ---- */
+    { id: 'cat', word: 'cat', pic: 'pic-cat', sounds: 3, tier: 1,
       units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }],
       rival: { pos: 0, letter: 'k', example: 'KITE',
         line: 'K says kuh too — KITE!',
         text: 'K says kuh too — KITE! CAT takes C.' } },
-    { id: 'dog', word: 'dog', pic: 'pic-dog', sounds: 3,
+    { id: 'dog', word: 'dog', pic: 'pic-dog', sounds: 3, tier: 1,
       units: [{ g: 'd', sound: 'duh' }, { g: 'o', sound: 'aw' }, { g: 'g', sound: 'guh' }],
       rival: null },
-    { id: 'sun', word: 'sun', pic: 'pic-sun', sounds: 3,
+    { id: 'sun', word: 'sun', pic: 'pic-sun', sounds: 3, tier: 1,
       units: [{ g: 's', sound: 'sss' }, { g: 'u', sound: 'uh' }, { g: 'n', sound: 'nnn' }],
       rival: { pos: 0, letter: 'c', example: 'CITY',
         line: 'C says sss too — CITY!',
         text: 'C says sss too — CITY! SUN takes S.' } },
-    { id: 'pig', word: 'pig', pic: 'pic-pig', sounds: 3,
+    { id: 'pig', word: 'pig', pic: 'pic-pig', sounds: 3, tier: 1,
       units: [{ g: 'p', sound: 'puh' }, { g: 'i', sound: 'ih' }, { g: 'g', sound: 'guh' }],
       rival: null },
-    { id: 'bus', word: 'bus', pic: 'pic-bus', sounds: 3,
+    { id: 'bus', word: 'bus', pic: 'pic-bus', sounds: 3, tier: 1,
       units: [{ g: 'b', sound: 'buh' }, { g: 'u', sound: 'uh' }, { g: 's', sound: 'sss' }],
       rival: null },
-    { id: 'hen', word: 'hen', pic: 'pic-hen', sounds: 3,
+    { id: 'hen', word: 'hen', pic: 'pic-hen', sounds: 3, tier: 1,
       units: [{ g: 'h', sound: 'huh' }, { g: 'e', sound: 'eh' }, { g: 'n', sound: 'nnn' }],
       rival: null },
+    { id: 'cup', word: 'cup', pic: 'pic-cup', sounds: 3, tier: 1,
+      units: [{ g: 'c', sound: 'kuh' }, { g: 'u', sound: 'uh' }, { g: 'p', sound: 'puh' }],
+      rival: { pos: 0, letter: 'k', example: 'KITE',
+        line: 'K says kuh too — KITE!',
+        text: 'K says kuh too — KITE! CUP takes C.' } },
+    { id: 'bed', word: 'bed', pic: 'pic-bed', sounds: 3, tier: 1,
+      units: [{ g: 'b', sound: 'buh' }, { g: 'e', sound: 'eh' }, { g: 'd', sound: 'duh' }],
+      rival: null },
+    /* ---- 3 sounds, tier 2: digraphs ---- */
+    { id: 'fish', word: 'fish', pic: 'pic-fish', sounds: 3, tier: 2,
+      units: [{ g: 'f', sound: 'fff' }, { g: 'i', sound: 'ih' }, { g: 'sh', sound: 'shh' }],
+      rival: null },
+    { id: 'duck', word: 'duck', pic: 'pic-duck', sounds: 3, tier: 2,
+      units: [{ g: 'd', sound: 'duh' }, { g: 'u', sound: 'uh' }, { g: 'ck', sound: 'kuh' }],
+      rival: null },
+    { id: 'moon', word: 'moon', pic: 'pic-moon', sounds: 3, tier: 2,
+      units: [{ g: 'm', sound: 'mmm' }, { g: 'oo', sound: 'ooo' }, { g: 'n', sound: 'nnn' }],
+      rival: null },
+    /* ---- 3 sounds, tier 4: silent e ---- */
+    { id: 'cake', word: 'cake', pic: 'pic-cake', sounds: 3, tier: 4,
+      units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ay' }, { g: 'ke', sound: 'kuh' }],
+      rival: { pos: 0, letter: 'k', example: 'KITE',
+        line: 'K says kuh too — KITE!',
+        text: 'K says kuh too — KITE! CAKE takes C.' } },
+    { id: 'kite', word: 'kite', pic: 'pic-kite', sounds: 3, tier: 4,
+      units: [{ g: 'k', sound: 'kuh' }, { g: 'i', sound: 'eye' }, { g: 'te', sound: 'tuh' }],
+      rival: { pos: 0, letter: 'c', example: 'CAT',
+        line: 'C says kuh too — CAT!',
+        text: 'C says kuh too — CAT! KITE takes K.' } },
+    /* ---- 4 sounds, tier 1: plain ---- */
+    { id: 'sofa', word: 'sofa', pic: 'pic-sofa', sounds: 4, tier: 1,
+      units: [{ g: 's', sound: 'sss' }, { g: 'o', sound: 'oh' }, { g: 'f', sound: 'fff' }, { g: 'a', sound: 'uh' }],
+      rival: { pos: 0, letter: 'c', example: 'CITY',
+        line: 'C says sss too — CITY!',
+        text: 'C says sss too — CITY! SOFA takes S.' } },
+    /* ---- 4 sounds, tier 2: digraphs ---- */
+    { id: 'hammer', word: 'hammer', pic: 'pic-hammer', sounds: 4, tier: 2,
+      units: [{ g: 'h', sound: 'huh' }, { g: 'a', sound: 'ah' }, { g: 'mm', sound: 'mmm' }, { g: 'er', sound: 'er' }],
+      rival: null },
+    { id: 'train', word: 'train', pic: 'pic-train', sounds: 4, tier: 2,
+      units: [{ g: 't', sound: 'tuh' }, { g: 'r', sound: 'rrr' }, { g: 'ai', sound: 'ay' }, { g: 'n', sound: 'nnn' }],
+      rival: null },
+    /* ---- 4 sounds, tier 3: blends ---- */
+    { id: 'frog', word: 'frog', pic: 'pic-frog', sounds: 4, tier: 3,
+      units: [{ g: 'f', sound: 'fff' }, { g: 'r', sound: 'rrr' }, { g: 'o', sound: 'aw' }, { g: 'g', sound: 'guh' }],
+      rival: null },
+    { id: 'crab', word: 'crab', pic: 'pic-crab', sounds: 4, tier: 3,
+      units: [{ g: 'c', sound: 'kuh' }, { g: 'r', sound: 'rrr' }, { g: 'a', sound: 'ah' }, { g: 'b', sound: 'buh' }],
+      rival: { pos: 0, letter: 'k', example: 'KITE',
+        line: 'K says kuh too — KITE!',
+        text: 'K says kuh too — KITE! CRAB takes C.' } },
+    { id: 'drum', word: 'drum', pic: 'pic-drum', sounds: 4, tier: 3,
+      units: [{ g: 'd', sound: 'duh' }, { g: 'r', sound: 'rrr' }, { g: 'u', sound: 'uh' }, { g: 'm', sound: 'mmm' }],
+      rival: null },
+    { id: 'milk', word: 'milk', pic: 'pic-milk', sounds: 4, tier: 3,
+      units: [{ g: 'm', sound: 'mmm' }, { g: 'i', sound: 'ih' }, { g: 'l', sound: 'lll' }, { g: 'k', sound: 'kuh' }],
+      rival: null },
+    { id: 'nest', word: 'nest', pic: 'pic-nest', sounds: 4, tier: 3,
+      units: [{ g: 'n', sound: 'nnn' }, { g: 'e', sound: 'eh' }, { g: 's', sound: 'sss' }, { g: 't', sound: 'tuh' }],
+      rival: null },
+    /* ---- 4 sounds, tier 4: silent e ---- */
+    { id: 'snake', word: 'snake', pic: 'pic-snake', sounds: 4, tier: 4,
+      units: [{ g: 's', sound: 'sss' }, { g: 'n', sound: 'nnn' }, { g: 'a', sound: 'ay' }, { g: 'ke', sound: 'kuh' }],
+      rival: { pos: 0, letter: 'c', example: 'CITY',
+        line: 'C says sss too — CITY!',
+        text: 'C says sss too — CITY! SNAKE takes S.' } },
+    { id: 'plane', word: 'plane', pic: 'pic-plane', sounds: 4, tier: 4,
+      units: [{ g: 'p', sound: 'puh' }, { g: 'l', sound: 'lll' }, { g: 'a', sound: 'ay' }, { g: 'ne', sound: 'nnn' }],
+      rival: null },
+    /* ---- 5 sounds, tier 1: plain ---- */
+    { id: 'melon', word: 'melon', pic: 'pic-melon', sounds: 5, tier: 1,
+      units: [{ g: 'm', sound: 'mmm' }, { g: 'e', sound: 'eh' }, { g: 'l', sound: 'lll' }, { g: 'o', sound: 'uh' }, { g: 'n', sound: 'nnn' }],
+      rival: null },
+    { id: 'lemon', word: 'lemon', pic: 'pic-lemon', sounds: 5, tier: 1,
+      units: [{ g: 'l', sound: 'lll' }, { g: 'e', sound: 'eh' }, { g: 'm', sound: 'mmm' }, { g: 'o', sound: 'uh' }, { g: 'n', sound: 'nnn' }],
+      rival: null },
+    { id: 'robot', word: 'robot', pic: 'pic-robot', sounds: 5, tier: 1,
+      units: [{ g: 'r', sound: 'rrr' }, { g: 'o', sound: 'oh' }, { g: 'b', sound: 'buh' }, { g: 'o', sound: 'aw' }, { g: 't', sound: 'tuh' }],
+      rival: null },
+    { id: 'mango', word: 'mango', pic: 'pic-mango', sounds: 5, tier: 1,
+      units: [{ g: 'm', sound: 'mmm' }, { g: 'a', sound: 'ah' }, { g: 'n', sound: 'ng' }, { g: 'g', sound: 'guh' }, { g: 'o', sound: 'oh' }],
+      rival: null },
+    /* ---- 5 sounds, tier 2: digraphs ---- */
+    { id: 'muffin', word: 'muffin', pic: 'pic-muffin', sounds: 5, tier: 2,
+      units: [{ g: 'm', sound: 'mmm' }, { g: 'u', sound: 'uh' }, { g: 'ff', sound: 'fff' }, { g: 'i', sound: 'ih' }, { g: 'n', sound: 'nnn' }],
+      rival: null },
+    /* ---- 5 sounds, tier 3: blends ---- */
+    { id: 'plant', word: 'plant', pic: 'pic-plant', sounds: 5, tier: 3,
+      units: [{ g: 'p', sound: 'puh' }, { g: 'l', sound: 'lll' }, { g: 'a', sound: 'ah' }, { g: 'n', sound: 'nnn' }, { g: 't', sound: 'tuh' }],
+      rival: null },
+    { id: 'crayon', word: 'crayon', pic: 'pic-crayon', sounds: 5, tier: 3,
+      units: [{ g: 'c', sound: 'kuh' }, { g: 'r', sound: 'rrr' }, { g: 'ay', sound: 'ay' }, { g: 'o', sound: 'aw' }, { g: 'n', sound: 'nnn' }],
+      rival: { pos: 0, letter: 'k', example: 'KITE',
+        line: 'K says kuh too — KITE!',
+        text: 'K says kuh too — KITE! CRAYON takes C.' } },
   ];
+
+  /* The bank for the grown-up corner: grouped by sound count,
+   * tiers in order inside each count, words in bank order. */
+  function bankListText() {
+    var lines = [];
+    [3, 4, 5].forEach(function (count) {
+      var inCount = WORDS.filter(function (w) { return w.sounds === count; });
+      if (!inCount.length) return;
+      lines.push(count + ' sounds');
+      [1, 2, 3, 4].forEach(function (tier) {
+        var inTier = inCount.filter(function (w) { return w.tier === tier; });
+        if (!inTier.length) return;
+        lines.push('  ' + TIER_NAMES[tier] + ': ' +
+          inTier.map(function (w) { return w.word; }).join(' · '));
+      });
+    });
+    return lines.join('\n');
+  }
 
   function wordById(id) {
     for (var i = 0; i < WORDS.length; i++) if (WORDS[i].id === id) return WORDS[i];
@@ -162,7 +301,8 @@
     return chantParts(wordObj, pos).join('. ') + '.';
   }
 
-  var api = { ROWS: ROWS, WORDS: WORDS, wordById: wordById,
+  var api = { ROWS: ROWS, WORDS: WORDS, TIER_NAMES: TIER_NAMES,
+    bankListText: bankListText, wordById: wordById,
     windowsFor: windowsFor, pickWindow: pickWindow,
     keyCoord: keyCoord, rowNeighbours: rowNeighbours,
     rivalTrio: rivalTrio,
