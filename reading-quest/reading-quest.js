@@ -82,6 +82,23 @@
   }
   document.getElementById('app').hidden = false;
 
+  /* Back goes to game selection — the real quests' top-nav Back
+   * is a plain games.html link, and this chip mirrors it. But a
+   * session that exists only because of a state link never went
+   * through Play, so it holds no entry marker and a plain
+   * games.html arrival would bounce to the gate (the landing
+   * page) — the bug Matt hit. Carry the session override across
+   * instead: the picker then renders as the incorporated view
+   * (flag on for the session, Word Quest in Solve) and
+   * word-quest-card.js records the entry as it does so. With
+   * the product flag on, the ordinary link stands. */
+  if (!productFlags[WORD_QUEST_FLAG]) {
+    var backChip = document.querySelector('.rq-back');
+    if (backChip) {
+      backChip.setAttribute('href', '../games.html#wordQuest=session');
+    }
+  }
+
   /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {

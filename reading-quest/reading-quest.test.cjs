@@ -511,6 +511,36 @@ const ALL_WORDS = ['cat', 'dog', 'sun', 'pig', 'bus', 'hen'];
   dom.window.close();
 }
 
+/* ---- Back: game selection, and the session survives it ---- */
+{
+  const dom = boot('https://mathachoo.com/test/reading-quest/' +
+    'reading-quest.html#v=1&kind=reading&scenario=rival');
+  eq(dom.window.document.querySelector('.rq-back').getAttribute('href'),
+    '../games.html#wordQuest=session',
+    'back: a state-link session carries the override to the picker ' +
+    '(a plain arrival would bounce to the gate — no Play entry)');
+  dom.window.close();
+}
+{
+  const dom = new JSDOM(html, {
+    url: 'https://mathachoo.com/test/reading-quest/reading-quest.html',
+    runScripts: 'dangerously' });
+  const w = dom.window;
+  w.eval(scripts[0]);
+  w.ProductFlags.wordQuest = true;
+  w.eval(scripts[1]);
+  w.eval(scripts[2]);
+  w.eval(scripts[3]);
+  w.eval(scripts[4]);
+  eq(dom.window.document.getElementById('app').hidden, false,
+    'back: the product-flag path boots without a state link');
+  eq(dom.window.document.querySelector('.rq-back').getAttribute('href'),
+    '../games.html',
+    'back: with the product flag on, the plain games link stands ' +
+    '(the real quests\u2019 own Back target)');
+  dom.window.close();
+}
+
 /* ---- the catalog lists every reading link ---- */
 {
   const catalog = JSON.parse(fs.readFileSync(
