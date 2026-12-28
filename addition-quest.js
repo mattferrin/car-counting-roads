@@ -719,6 +719,7 @@
   var disableBannerButtons = questPlanners.disableBannerButtons;
   var forwardToOperation = questPlanners.forwardToOperation;
   var forwardToLandingOrGames = questPlanners.forwardToLandingOrGames;
+  var forwardToGames = questPlanners.forwardToGames;
   var startPlannedChoice = questPlanners.startPlannedChoice;
   var startPlannedOrdinary = questPlanners.startPlannedOrdinary;
   var startRequired = questPlanners.startRequired;
@@ -3689,7 +3690,7 @@
         return;
       }
       if (pair && inverse.preview && exercise.inverse === 2) {
-        location.replace('games.html');
+        forwardToGames();
         return;
       }
       if (powerTen && powerTen.startChoiceForButton('new')) return;
@@ -3757,7 +3758,7 @@
     });
     window.addEventListener('resize', scheduleResize);
     document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else { /* Return from idle: release a final-move song wait whose timers died with the backgrounded page, and let PowerOfTen settle any win presentation or review whose beats died too, so continuation can never stay disabled. */ reviveTenInOneMoment(); if (powerTen && powerTen.recoverOnReturn) powerTen.recoverOnReturn(); if (soundOn) { questAudio.state.audioDegradedShown = false; if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } } });
-    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); stopSongDance(); });
+    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); stopSongDance(); if (celebration) celebration.cancelAudio(); });
     window.addEventListener('online', function () { if (soundOn) { unlockAudio(); retrySpritesNow(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
