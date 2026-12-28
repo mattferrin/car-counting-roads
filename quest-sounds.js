@@ -28,7 +28,12 @@
  * parameterise a real difference, never 'correct' one.
  *
  * Behaviour is the verbatim pre-extraction behaviour: same
- * frequencies, durations, volumes and timers. A change here
+ * frequencies, durations, volumes and timers. One gate has
+ * been added since (Matt, 2026-12-28): while the Power
+ * lesson's song is dominant (the transport's powerSounding),
+ * blip and whooshSound do not start — the lesson's song
+ * outranks the little sounds, and outside the song nothing
+ * changes. A change here
  * lands in both quests at once; the twin-parity registry
  * declares these functions shared (hash-pinned in
  * quest-sounds.js) and its suite fails if a controller
@@ -42,6 +47,14 @@
     function blip(freq, dur, type, vol) {
       var audio = deps.audio();
       if (!audio.isSoundOn()) return;
+      /* The Power lesson's song is dominant (Matt, 2026-12-28):
+       * while a piece or the full song sounds, the little
+       * sounds do not start at all — the gate reads the
+       * transport's one dominance predicate, so every blip-
+       * built sound (pop, boom, cheer, treasure) is spared
+       * the song the same way, and outside the song nothing
+       * changes. */
+      if (audio.questAudio.powerSounding && audio.questAudio.powerSounding()) return;
       try {
         audio.questAudio.state.audioCtx = audio.ensureAudioCtx(); if (!audio.questAudio.state.audioCtx) return;
         if (audio.questAudio.state.audioCtx.state === 'suspended') audio.questAudio.state.audioCtx.resume();
@@ -59,6 +72,9 @@
     function whooshSound() {
       var audio = deps.audio();
       if (!audio.isSoundOn()) return;
+      /* Dominant-song gate, as in blip above: the flight's
+       * whoosh is a move sound, and the song outranks it. */
+      if (audio.questAudio.powerSounding && audio.questAudio.powerSounding()) return;
       try {
         var ctx = audio.ensureAudioCtx(); if (!ctx) return;
         var o = ctx.createOscillator(), g = ctx.createGain();

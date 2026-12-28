@@ -3537,7 +3537,8 @@
           warm: function () { if (questAudio.warmPowerCue) questAudio.warmPowerCue('question1', 'cancellation'); },
           playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong() : null; },
           playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying() : false; },
-          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; }
+          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; },
+          sounding: function () { return questAudio.powerSounding ? questAudio.powerSounding() : false; }
         },
         anchors: function (spec) {
           var leftCars = $all('.obj', leftGrid), rightCars = $all('.obj', rightGrid);

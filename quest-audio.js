@@ -158,8 +158,28 @@ function create(options){
     if (state.spriteRetryTimer) { clearTimeout(state.spriteRetryTimer); state.spriteRetryTimer = null; }
     state.speechToken++;
     cancelSpokenLine();
-    state.clipSources.forEach(function (s) { try { s.stop(); } catch (e) {} });
-    state.clipSources = [];
+    /* Dominant sources (the Power lesson's song family — see
+     * the dominant opt in createJingle) are spared while sound
+     * stays on and the page is present: a move's stopSpeech is
+     * part of the move lifecycle the song outranks, so the
+     * piece a correct answer started plays to its natural end
+     * across the move's entry. Turning sound OFF still stops
+     * everything at once — the spare is keyed to the sound
+     * staying on, so a mute tap silences the song like
+     * everything else. And the page going away is not a move:
+     * the controllers' visibility/pagehide handlers call
+     * stopSpeech as the page leaves, and there the spare
+     * lapses with the document hidden, so a backgrounded or
+     * closing page silences the song like everything else. */
+    var spareDominant = options.isSoundOn() &&
+      !(window.document && window.document.hidden);
+    state.clipSources.forEach(function (s) {
+      if (spareDominant && dominantSources.indexOf(s) !== -1) return;
+      try { s.stop(); } catch (e) {}
+    });
+    state.clipSources = state.clipSources.filter(function (s) {
+      return spareDominant && dominantSources.indexOf(s) !== -1;
+    });
     if (state.cancelPlayback) state.cancelPlayback();
     clearEmphasis();
     updateSoundToggle(); paintStatus();
@@ -506,11 +526,24 @@ function create(options){
    *    The family shares the disciplines below with the same
    *    declared variants as the inverse family's cues: the
    *    pieces and the full song are CUES (replayable, no
-   *    once-per-exercise claim; a committed answer still
-   *    closes the pieces' windows for the exercise), the
-   *    whole family is PRIORITY, and the full song alone is
-   *    PREEMPTING — the speak tap fades a sounding
-   *    celebration song and starts at once.
+   *    once-per-exercise claim), the whole family is
+   *    PRIORITY, and the full song alone is PREEMPTING —
+   *    the speak tap fades a sounding celebration song and
+   *    starts at once. One further declared variant is this
+   *    family's alone: it is DOMINANT (Matt, 2026-12-28 —
+   *    on device the first board move after the answer cut
+   *    the piece off mid-line). The shared fade/close/
+   *    interrupt surfaces and the move lifecycle never
+   *    touch it: a piece the correct answer started plays
+   *    to its natural end across the lesson's moves, and
+   *    while a piece or the full song sounds, the move's
+   *    own sounds — its counting fragments, the little
+   *    beeps, the lesson's own tones — do not start at all
+   *    (see the gates in playFragment, quest-sounds.js and
+   *    power-of-ten.js). The family's only stops are its
+   *    natural end, its own targeted surfaces (the speak
+   *    re-press's fadePowerSong) and sound being turned
+   *    off, which stops everything at once.
    * Eligibility is decided by the quest controllers; this
    * transport owns only playback discipline, shared by all seven:
    *  - each song plays at most once per exercise, under its
@@ -592,7 +625,11 @@ function create(options){
    * The child's taps are not
    * songs: stopSpeech and the fade surfaces still interrupt
    * everything at once, exactly as before, and a faded holder
-   * lifts the floor with it.
+   * lifts the floor with it. The one carve-out is the Power
+   * family's dominance (see its note above): stopSpeech
+   * spares a dominant song's sources while sound stays on
+   * and the page is present, and the fade surfaces do not
+   * reach it at all.
    *
    * One declared exception, the mirror direction (Matt,
    * 2026-12-27): a PREEMPTING priority song — the speak
@@ -608,6 +645,13 @@ function create(options){
   var SONG_WAIT_CAP_MS = 30000;
   var priorityJingles = [];
   var allJingles = [];
+  /* The live sources of dominant jingles (the Power lesson's
+   * song family — see the dominant opt in createJingle):
+   * stopSpeech spares exactly these while sound stays on, so
+   * the move lifecycle's entry silence can never cut the
+   * song a correct answer started. A source registers at its
+   * start and unregisters at its release, like clipSources. */
+  var dominantSources = [];
   /* When the songs OTHER than `self` that are sounding now
    * end, as far as a waiting priority attempt can estimate
    * it: the mirror of the floor for the priority family's
@@ -713,7 +757,19 @@ function create(options){
    *    sounding non-priority song and starts at once instead
    *    of queueing behind it (see the floor note). Automatic
    *    priority songs do NOT pass it: their attempts keep
-   *    the wait, so a stage cue can never cut a song off. */
+   *    the wait, so a stage cue can never cut a song off.
+   *  - dominant: true: this jingle outranks the move
+   *    lifecycle (Matt, 2026-12-28; the Power lesson's song
+   *    family alone passes it). The shared fade/close/
+   *    interrupt surfaces never reach it (its family is
+   *    simply not on them), a new speech token never aborts
+   *    its pending attempt, and stopSpeech spares its live
+   *    sources while sound stays on — so a piece started by
+   *    a correct answer plays to its natural end across the
+   *    moves it accompanies. Sound turning off, the page
+   *    hiding or the context closing still end it, exactly
+   *    as for every song, and its own targeted surfaces
+   *    (the speak re-press's fade) still reach it. */
   function createJingle(url, sessionKey, fetchName, transportOpts) {
     var fadeSec = transportOpts && transportOpts.fadeSec
       ? transportOpts.fadeSec : 0.15;
@@ -724,6 +780,7 @@ function create(options){
     var cueMode = !!(transportOpts && transportOpts.mode === 'cue');
     var priority = !!(transportOpts && transportOpts.priority);
     var preempt = !!(transportOpts && transportOpts.preempt);
+    var dominant = !!(transportOpts && transportOpts.dominant);
     var closedScopes = {};  // cue mode: claimKey -> true (window closed)
     /* The start-of-exercise song passes closeOnFade: for it,
      * ANY supersession (a tap, a move beginning, narration,
@@ -1051,6 +1108,9 @@ function create(options){
       function release() {
         if (src) {
           state.clipSources = state.clipSources.filter(function (x) { return x !== src; });
+          if (dominant) {
+            dominantSources = dominantSources.filter(function (x) { return x !== src; });
+          }
         }
         if (current === handle) current = null;
       }
@@ -1088,7 +1148,13 @@ function create(options){
       /* Hard blockers abort at once; a non-running context is
        * NOT one of them (see the play() note): it defers below. */
       function conditionsBroken() {
-        return state.speechToken !== speechTokenAtCall ||
+        /* A dominant attempt is never aborted by a new speech
+         * token: the move lifecycle bumps the token at every
+         * move entry (stopSpeech), and the song a correct
+         * answer started must survive the moves it
+         * accompanies, pending or sounding. Every other
+         * hard blocker still applies to it. */
+        return (state.speechToken !== speechTokenAtCall && !dominant) ||
           !options.isSoundOn() ||
           (options.isSoundAllowed && !options.isSoundAllowed()) ||
           (window.document && window.document.hidden) ||
@@ -1182,6 +1248,7 @@ function create(options){
           markProven();
           src.onended = function () { settled = true; clearDefer(); release(); };
           state.clipSources.push(src);
+          if (dominant) dominantSources.push(src);
           src.start();
           resolveAttempt(true);
         } catch (e) {
@@ -1574,28 +1641,30 @@ function create(options){
    * after a failed move is answered again, and that tap
    * sings again), the full song is a cue (one per
    * speak-button press, replayable) — and all of them are
-   * priority, holding the song floor while they sound. The
-   * full song alone is also preempting (Matt, 2026-12-28,
-   * as for the inverse family's speak): it is the family's
-   * one deliberate user tap, so a press fades a sounding
-   * celebration song and starts at once instead of queueing
-   * behind it; the automatic pieces keep the wait. Claim
-   * keys are built from the clip names, never spelled out a
-   * second time. */
+   * priority, holding the song floor while they sound, and
+   * dominant, outranking the move lifecycle while they
+   * sound (see the family's note in the createJingle
+   * header). The full song alone is also preempting (Matt,
+   * 2026-12-28, as for the inverse family's speak): it is
+   * the family's one deliberate user tap, so a press fades
+   * a sounding celebration song and starts at once instead
+   * of queueing behind it; the automatic pieces keep the
+   * wait. Claim keys are built from the clip names, never
+   * spelled out a second time. */
   var powerCueJingles = {};
   Object.keys(POWER_CUE_KEYS).forEach(function (operation) {
     ['question1', 'question2'].forEach(function (kind) {
       var key = POWER_CUE_KEYS[operation][kind];
       powerCueJingles[kind + ':' + operation] = createJingle(
         POWER_SONG_URL, 'mathachoo:' + key + '-played:', key, {
-          priority: true, mode: 'cue',
+          priority: true, mode: 'cue', dominant: true,
           bufferLoader: powerSliceLoader(operation, kind)
         });
     });
   });
   var powerSongJingle = createJingle(
     POWER_SONG_URL, POWER_SONG_CLAIM, 'make-a-ten', {
-      priority: true, preempt: true, mode: 'cue',
+      priority: true, preempt: true, mode: 'cue', dominant: true,
       bufferLoader: powerFullLoader()
     });
   function powerCue(kind, operation) {
@@ -1624,28 +1693,36 @@ function create(options){
   }
   function playPowerSong() { return powerSongJingle.play(); }
   function powerSongPlaying() { return powerSongJingle.playing(); }
+  /* Whether the family's song is dominant right now — a
+   * piece or the full song pending or sounding. The move
+   * sounds' gates (playFragment's counting gate below, the
+   * little sounds in quest-sounds.js, the lesson's own
+   * tones in power-of-ten.js) all read this one predicate:
+   * while it holds, the song is the only thing that sounds,
+   * and the board counts and moves in silence. It is false
+   * whenever the family is silent, so every gated sound
+   * behaves exactly as before outside the song. */
+  function powerSounding() {
+    if (powerSongJingle.playing()) return true;
+    var sounding = false;
+    eachPowerCue(function (jingle) {
+      if (jingle.playing()) sounding = true;
+    });
+    return sounding;
+  }
   /* Fade the one full power song: the speak button's
    * graceful restart surface (a re-press fades the sounding
    * replay out on the jingle's own fade, then starts it
-   * again). Targeted, unlike fadePowerCues — a restart must
-   * never touch the question pieces. */
+   * again). Targeted — a restart must never touch the
+   * question pieces. It is the family's only fade surface:
+   * the family is dominant, so it stands on none of the
+   * shared fade/close/interrupt surfaces below (fadeJingles,
+   * closeSongWindows, interruptSongWindows) — a committed
+   * answer no longer closes the pieces' windows either,
+   * because in this lesson the committed answer IS the
+   * pieces' trigger, and its own move must not be able to
+   * silence what it started. */
   function fadePowerSong() { powerSongJingle.fade(); }
-  function fadePowerCues() {
-    eachPowerCue(function (jingle) { jingle.fade(); });
-    powerSongJingle.fade();
-  }
-  /* A committed answer closes the pieces' windows, like
-   * every move/opening song's. The full song is NOT closed:
-   * it is the completed lesson's replay, not a move song —
-   * the inverse family's full songs are the precedent — and
-   * its button only exists after the lesson completes. */
-  function closePowerCues() {
-    eachPowerCue(function (jingle) { jingle.close(); });
-  }
-  function interruptPowerCues() {
-    eachPowerCue(function (jingle) { jingle.interrupt(); });
-    powerSongJingle.interrupt();
-  }
 
   /* Point every jingle at the exercise now being played. The
    * controllers call this on every committed-move computation
@@ -1702,8 +1779,8 @@ function create(options){
   function closeHereToStay() { hereToStayJingle.close(); }
   function closeFindOutWhy() { findOutWhyJingle.close(); }
   /* A committed answer closes every song window for the
-   * exercise: the opening song, all three move jingles, the
-   * inverse stage cues and the Power lesson's pieces. A sounding song fades, a pending
+   * exercise: the opening song, all three move jingles and
+   * the inverse stage cues. A sounding song fades, a pending
    * one is aborted, and each song's once-per-exercise slot is
    * claimed, so none of them can start over answer entry,
    * counting or narration later in the exercise. (For an
@@ -1714,8 +1791,12 @@ function create(options){
    * other song's. The full inverse songs are not closed —
    * they are
    * the completed pair's replay, not a move/opening song.)
-   * Look Again is not a move/opening song — its celebration
-   * lifecycle is untouched. The claim lands
+   * The Power lesson's family is NOT closed here either —
+   * it is dominant (see its note above): in that lesson the
+   * committed answer is the pieces' own trigger, so a
+   * commitment must never close, fade or interrupt what it
+   * just started. Look Again is not a move/opening song —
+   * its celebration lifecycle is untouched. The claim lands
    * at the commitment itself (quest-keypad's keypadPress
    * 'ok'), NOT at the keypad opening: since the dialog rule
    * below, opening the keypad is only an interruption, so a
@@ -1724,7 +1805,7 @@ function create(options){
    * answer entry always was. */
   function closeSongWindows() {
     closeFindOutWhy(); closeTenInOne(); closeStillTen(); closeHereToStay();
-    closeInverseCues(); closePowerCues();
+    closeInverseCues();
   }
   /* Dialog interruption (Matt, 2026-12-24): a dialog visit —
    * the keypad opened and closed without a committed answer,
@@ -1739,7 +1820,7 @@ function create(options){
   function interruptSongWindows() {
     findOutWhyJingle.interrupt(); tenInOneJingle.interrupt();
     stillTenJingle.interrupt(); hereToStayJingle.interrupt();
-    interruptInverseCues(); interruptPowerCues();
+    interruptInverseCues();
   }
   function findOutWhyPlayed() { return findOutWhyJingle.played(); }
   function findOutWhyPlaying() { return findOutWhyJingle.playing(); }
@@ -1750,8 +1831,13 @@ function create(options){
   function lookAgainPlayed() { return lookAgainJingle.played(); }
   function lookAgainPlaying() { return lookAgainJingle.playing(); }
   /* Continuation, new narration, mute, navigation and page
-   * hiding interrupt whichever jingle is sounding. */
-  function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); fadeInverseCues(); fadePowerCues(); }
+   * hiding interrupt whichever jingle is sounding — except
+   * the Power lesson's family, which is dominant and stands
+   * on no shared surface (see its note above): the move
+   * lifecycle reaches this sweep at every move entry
+   * (beginMove), and the piece the answer started must play
+   * through the moves it accompanies. */
+  function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); fadeInverseCues(); }
 
   /* One fragment. Resolves {started, failed} — failed means the
    * caller must silence the rest of its sequence, except when
@@ -1775,10 +1861,24 @@ function create(options){
     if (!options.isSoundOn() || token !== state.speechToken) {
       return Promise.resolve({ started: false, failed: true, cancelled: true, retryNextPair: false });
     }
+    var counting = frag.indexOf('num-') === 0 && !p.noSpeechFallback;
+    /* The Power lesson's song is dominant (Matt, 2026-12-28):
+     * while a piece or the full song sounds, a counting
+     * fragment — a move sound, one of the sequence sounds
+     * the board makes under the lesson's choreography —
+     * does not start at all. It resolves exactly as a
+     * cancelled fragment does, so the sequence counts
+     * visually in silence and nothing is faded or disturbed
+     * on the way. Sentence narration (noSpeechFallback:
+     * the victory sentence, the keypad speaker, the
+     * try-again phrases) is not a move sound and keeps its
+     * ordinary path below. */
+    if (counting && powerSounding()) {
+      return Promise.resolve({ started: false, failed: true, cancelled: true, retryNextPair: false });
+    }
     /* New narration supersedes the jingles: fade them out
      * promptly rather than ever overlapping speech. */
     fadeJingles();
-    var counting = frag.indexOf('num-') === 0 && !p.noSpeechFallback;
     if (counting && state.sequencePolicy === 'silent') {
       return Promise.resolve({ started: false, failed: true, retryNextPair: false });
     }
@@ -2037,7 +2137,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,fadePowerSong:fadePowerSong,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
