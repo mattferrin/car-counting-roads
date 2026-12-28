@@ -213,15 +213,22 @@
  * sway, so a direction switch lands on every beat), started by
  * the controller at the moment playback begins and removed the
  * moment it stops. Identical duration and no delay on both
- * dancers: they always switch direction in unison. */
+ * dancers: they always switch direction in unison.
+ * Depth (Matt, 2026-12-28): the sway is not a flat slide —
+ * each extreme is angled in 3D under one perspective: the
+ * left extreme is turned away and smaller (.93, farther),
+ * the right extreme is angled toward the viewer and larger
+ * (1.09, nearer), so every beat switch is also an in/out
+ * move and the dancers read as dancing in depth, not
+ * sliding side to side on a plane. */
 .qc-stage.qc-look-again .qc-actor-inner,
 .qc-stage.qc-look-again .qc-prop-inner {
   animation: qc-beat-sway 1170ms ease-in-out infinite;
 }
 @keyframes qc-beat-sway {
-  0% { transform: translateX(-9px) rotate(-5deg); }
-  50% { transform: translateX(9px) rotate(5deg); }
-  100% { transform: translateX(-9px) rotate(-5deg); }
+  0% { transform: perspective(460px) translate(-10px, 1px) rotateY(-21deg) rotate(-4deg) scale(.93); }
+  50% { transform: perspective(460px) translate(10px, -3px) rotateY(19deg) rotate(4deg) scale(1.09); }
+  100% { transform: perspective(460px) translate(-10px, 1px) rotateY(-21deg) rotate(-4deg) scale(.93); }
 }
 /* The pattern stage rides the same beat: while the song
  * sounds, the pattern units sway on the shared 1170ms cycle
@@ -238,8 +245,8 @@
   animation-delay: 0s !important;
 }
 @keyframes qc-pattern-beat-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.18); }
+  0%, 100% { transform: perspective(380px) rotateY(-16deg) scale(.95); }
+  50% { transform: perspective(380px) rotateY(14deg) scale(1.22); }
 }
 .qc-dance-duet { animation-name: qc-duet; }
 @keyframes qc-duet {
