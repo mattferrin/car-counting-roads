@@ -587,11 +587,29 @@ const PAGE_LOADS = {
 // verify; 'telemetry' = telemetry adversarial tests + call-site
 // validator; 'hygiene' = Phase B duplication + dead-file ratchet
 // (scripts/check-hygiene.cjs, stdlib only, ~6–9 s local measured
-// 2026-12-25 — fast enough to stay pre-merge). All always run
-// post-merge (full inventory); pre-merge, seasonal/telemetry run
-// when their scope is touched or the mode is full, and hygiene
-// runs on any non-docs change set (its scope is the whole tree).
-const GATES = ['seasonal', 'telemetry', 'hygiene'];
+// 2026-12-25 — fast enough to stay pre-merge); 'types' = the two
+// scoped JSDoc type checks (scripts/check-types.cjs) over
+// quest-range.js and profiles.js, the typed core data modules.
+// All always run post-merge (full inventory); pre-merge,
+// seasonal/telemetry run when their scope is touched or the mode
+// is full, hygiene runs on any non-docs change set (its scope is
+// the whole tree), and types runs when its scope is touched (see
+// TYPE_GATE_FILES in resolveChangeSet) or the mode is full.
+const GATES = ['seasonal', 'telemetry', 'hygiene', 'types'];
+
+// The types gate's scope: the two typed modules, their scoped
+// checker configs, and the checker itself. (The three scripts/
+// files would select the full inventory via the scripts/ directory
+// rule anyway; they are named here so the gate's scope is declared
+// in one place, next to the gate.) A change to any of these files
+// selects the gate pre-merge; post-merge it always runs.
+const TYPE_GATE_FILES = [
+  'quest-range.js',
+  'profiles.js',
+  'scripts/tsconfig.quest-range.json',
+  'scripts/tsconfig.profiles.json',
+  'scripts/check-types.cjs',
+];
 
 // ---------------------------------------------------------------------
 // Workflow-step inventory (pipeline-principles enforcement, 2026-12-25).
@@ -636,6 +654,7 @@ const WORKFLOW_STEPS = {
     { step: 'Install pinned telemetry tooling', kind: 'exception', scope: 'both', reason: 'infrastructure: pinned dependencies for the telemetry gate; runs no check' },
     { step: 'Run telemetry adversarial tests and call-site validator', kind: 'inventory-gate', gate: 'telemetry', scope: 'subset-selected pre-merge; always post-merge' },
     { step: 'Run hygiene gate (duplication + dead files)', kind: 'inventory-gate', gate: 'hygiene', scope: 'any non-docs change pre-merge; always post-merge' },
+    { step: 'Run type-contract gate (JSDoc types for quest-range + profiles)', kind: 'inventory-gate', gate: 'types', scope: 'subset-selected pre-merge (typed modules, their configs, or the checker touched); always post-merge' },
   ],
   prepare: [
     { step: 'Check out trusted assembly tooling', kind: 'exception', scope: 'post-merge only', reason: 'infrastructure: sparse checkout of pinned tooling; runs no check' },
@@ -795,6 +814,10 @@ function resolveChangeSet(files) {
   // duplicate block can be created by any code/asset change), so
   // any non-docs change set selects it; docs-only sets skip it.
   if (anyNonDocs) gates.add('hygiene');
+  // The types gate's scope is the two typed modules and their
+  // checker machinery (TYPE_GATE_FILES above): a change to any of
+  // them selects it, whatever area the file otherwise belongs to.
+  if (files.some((rel) => TYPE_GATE_FILES.includes(rel))) gates.add('types');
   if (full) return { mode: 'full', suites: [], gates: [...GATES], reasons };
   return { mode: 'subset', suites: [...suites].sort(), gates: [...gates].sort(), reasons };
 }

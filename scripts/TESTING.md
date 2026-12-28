@@ -69,11 +69,51 @@ to every page created from the launched browser, and a scenario
 whose pages produced a runtime error counts as FAILED even if its
 own assertions passed.
 
+## Type contracts (JSDoc + checkJs)
+
+Two core data modules carry their contracts as JSDoc types,
+checked by TypeScript in checkJs mode — no `.ts` files, no build
+step, nothing shipped (the configs live under `scripts/`, which
+the assembler excludes). Run them from the repo root:
+
+```sh
+npx --yes -p typescript@5.7.3 tsc -p scripts/tsconfig.quest-range.json
+npx --yes -p typescript@5.7.3 tsc -p scripts/tsconfig.profiles.json
+```
+
+- `quest-range.js` is the consumer side of the range contract:
+  the legal-problem enumeration every generator draws from, its
+  inputs and results typed against the shapes its callers use.
+- `profiles.js` is the producer side: `normalizeConfig` turns raw
+  storage/settings data (untrusted — strings, stale shapes from
+  older versions) into the `NormalizedConfig`, whose range is
+  quest-range's `RangeBounds`. One shape, named in both modules;
+  the two checks together seal the chain from raw input to every
+  generated problem.
+
+CI runs both via the **types** gate (`scripts/check-types.cjs`,
+which runs exactly the commands above with the same pinned
+TypeScript): pre-merge when a typed module, a scoped config, or
+the checker changes, and always post-merge — see "Pipeline
+gating" below. A shape break — a renamed field, a string bound
+leaking past normalization, a refactor that misses a caller —
+therefore fails the build instead of drifting silently.
+
+Standing rule: when the checker and the code disagree, that is a
+**question to resolve** against the contract — work out which
+side is wrong. Never edit the type to match the code just to go
+green, and never silence a finding with `@ts-ignore` or
+`@ts-nocheck`. (The one declared exception is documented in
+`scripts/tsconfig.quest-range.json` itself: `strictNullChecks`
+is off there, because the module's null invariants are
+established across function boundaries the checker cannot
+follow; every other strict flag is on in both configs.)
+
 ## Pipeline gating — one inventory, two scopes
 
 There is a **single inventory** of checks: every suite the runner
 discovers (`test.cjs`, `test-themes.cjs`, `*.test.cjs`) plus the
-three verify-job gates (seasonal, telemetry, hygiene). Nothing has a separate
+four verify-job gates (seasonal, telemetry, hygiene, types). Nothing has a separate
 pre-merge list and post-merge list. The only difference between the
 stages is scope:
 
