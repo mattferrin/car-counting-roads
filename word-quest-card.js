@@ -78,9 +78,9 @@
     'preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
     '<circle cx="100" cy="110" r="100" fill="#eff3f9" stroke="#ffffff" stroke-width="5"/>' +
     '<circle cx="260" cy="110" r="100" fill="#faf0e9" stroke="#ffffff" stroke-width="5"/>' +
-    '<text x="100" y="152" font-size="128" font-weight="800" ' +
+    '<text x="99.3" y="154" font-size="128" font-weight="800" ' +
     'text-anchor="middle" fill="#b9cfe2">a</text>' +
-    '<text x="260" y="152" font-size="128" font-weight="800" ' +
+    '<text x="260" y="154" font-size="128" font-weight="800" ' +
     'text-anchor="middle" fill="#e2c9b4">c</text></svg>' +
     '<h2>Solve</h2>' +
     '<p>Listen to the chant, then find the letter.</p>' +
@@ -107,6 +107,45 @@
   } else {
     games.appendChild(card);
   }
+
+  /* Circle glyphs: ONE treatment for every Solve card (Matt's
+   * ruling). This card shows letters in its circles, so the
+   * maths Solve cards show NUMBERS in the equivalent circles —
+   * same circles, same glyph colour per circle fill, optically
+   * centred: the lift below (baseline below circle centre, as
+   * a fraction of font size) is tuned from rendered
+   * bounding-box measurements, not eyeballed, and the browser
+   * verification re-measures it. This runs only when this
+   * script runs — flag on or the /test/ session override — so
+   * the flag-off game list keeps exactly the card art it ships
+   * today, and the maths cards' own markup is never edited. */
+  var GLYPH_FILL = { '#eff3f9': '#b9cfe2', '#faf0e9': '#e2c9b4' };
+  var DIGIT_LIFT = 0.344; // of font size, below the circle centre
+  function addNumberGlyphs(cardEl, numbers) {
+    var svg = cardEl.querySelector('svg.card-art');
+    if (!svg || svg.querySelector('.card-art-glyph')) return;
+    var circles = svg.querySelectorAll('circle');
+    numbers.forEach(function (ch, i) {
+      var c = circles[i];
+      if (!c) return;
+      var fs = Math.round(Number(c.getAttribute('r')) * 1.28);
+      var t = doc.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', c.getAttribute('cx'));
+      t.setAttribute('y', String(Number(c.getAttribute('cy')) +
+        Math.round(DIGIT_LIFT * fs * 10) / 10));
+      t.setAttribute('font-size', String(fs));
+      t.setAttribute('font-weight', '800');
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('fill', GLYPH_FILL[c.getAttribute('fill')] || '#b9cfe2');
+      t.setAttribute('class', 'card-art-glyph');
+      t.textContent = ch;
+      svg.appendChild(t);
+    });
+  }
+  addNumberGlyphs(games.querySelector('[data-card="addition-quest"]'),
+    ['2', '3']);
+  addNumberGlyphs(games.querySelector('[data-card="cancellation-quest"]'),
+    ['5', '2']);
 
   /* The Grown-ups world choice themes the card exactly as
    * games.js themes the cards it ships: only the chosen world

@@ -67,9 +67,6 @@ main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
 }
 .rq-small:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
 
-#start-overlay { text-align: center; padding: 8vh 0; }
-.rq-start-line { font-size: 17px; color: var(--rq-muted); margin-bottom: 22px; }
-
 .rq-pic { text-align: center; padding-top: 8px; }
 .rq-pic-svg { width: 150px; height: 115px; }
 .rq-scaffold { animation: rq-fade 600ms ease both; }
@@ -112,6 +109,14 @@ main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
 .rq-mod:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
 .rq-mod-icon { width: 22px; height: 22px; }
 .rq-mod[aria-pressed="true"] { background: var(--rq-accent); color: #fff; border-color: var(--rq-accent); }
+/* Anti-mash budget (Matt's spec): the key dims progressively
+ * with each press — a little after the 1st, more after the
+ * 2nd — and after the 3rd it is flat and disabled like any
+ * other button, but stays visible in its keyboard position. */
+.rq-mod.rq-mod-dim1 { opacity: .72; }
+.rq-mod.rq-mod-dim2 { opacity: .48; }
+.rq-mod.rq-mod-spent { opacity: .3; box-shadow: none; cursor: default; }
+.rq-mod.rq-mod-spent:active { box-shadow: none; transform: none; }
 
 /* Contrast step 1 (Matt, 2026-12-27): live keys bigger and
  * heavier, minor keys smaller and lighter — one deliberate step,

@@ -71,6 +71,9 @@ function wordCard(doc) {
     'flag off: the mixed Solve card shows as today');
   eq(doc.querySelector('[data-card="free-play"]').hidden, false,
     'flag off: Explore shows as today');
+  eq(doc.querySelectorAll('.card-art-glyph').length, 0,
+    'flag off: no circle glyphs are added to any card — the maths ' +
+    'cards keep exactly the art they ship today');
   eq(dom.window.sessionStorage.getItem('mathachoo:entered:/test/'), null,
     'flag off: nothing is written to any storage');
   dom.window.close();
@@ -116,6 +119,19 @@ function wordCard(doc) {
     'session on: the default world (cars) is the offered one');
   eq(dom.window.sessionStorage.getItem('mathachoo:entered:/test/'), '1',
     'session on: direct entry is recorded for the session, as Play records it');
+  /* One circle-glyph treatment for every Solve card: the word
+   * card's letters come with numbers in the maths circles. */
+  const glyphsOf = (sel) => [...doc.querySelectorAll(sel)]
+    .map((t) => t.textContent);
+  deep(glyphsOf('[data-card="addition-quest"] .card-art-glyph'),
+    ['2', '3'],
+    'session on: the addition Solve card shows numbers in its circles');
+  deep(glyphsOf('[data-card="cancellation-quest"] .card-art-glyph'),
+    ['5', '2'],
+    'session on: the cancellation Solve card shows numbers in its circles');
+  deep(glyphsOf('[data-card="word-quest"] svg.card-art text'),
+    ['a', 'c'],
+    'session on: the word card shows its letters in its circles');
   dom.window.close();
 }
 

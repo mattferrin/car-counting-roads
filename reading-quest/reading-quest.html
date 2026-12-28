@@ -86,11 +86,10 @@
     <button type="button" id="chant-replay" class="rq-small" hidden>Hear the chant again</button>
   </header>
 
-  <section id="start-overlay">
-    <p class="rq-start-line">A word game. Tap Start, listen to the chant, then find the letter.</p>
-    <button type="button" id="start-btn" class="rq-big-btn">Start</button>
-  </section>
-
+  <!-- No start gate: the page boots straight into the first
+       exercise. If the browser holds the chant until a first
+       tap, the pending chant plays on that tap — there is no
+       "tap to start" element anywhere. -->
   <section id="encounter" hidden>
     <div class="rq-pic" id="pic-zone">
       <svg class="rq-pic-svg" aria-hidden="true"><use id="pic-use" href="#pic-cat"></use></svg>

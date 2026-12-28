@@ -4,12 +4,16 @@
  * Operations area ("What they'll practise") gains categories —
  * Numbers (the existing Addition/Subtraction choices, untouched)
  * and Words, holding the game's block, "Sounds → Letters
- * (encoding)". The block's controls write the session settings
- * record (session storage only) that the reading page reads.
- * Flag off, Parental Settings is exactly the panel as it ships
- * today — pinned here. The /test/ session override
- * (#wordQuest=session) is the flag's initializer and opens the
- * panel; it is ignored on every non-/test/ path.
+ * (encoding)". The block's ONE control is the sound-count range
+ * (how many sounds a word has — the app counts them), written
+ * to the session settings record (session storage only) that
+ * the reading page reads. The chant toggle and the starting-
+ * stage control are gone: the chant always plays and new words
+ * always start at the first sound, automatically. Flag off,
+ * Parental Settings is exactly the panel as it ships today —
+ * pinned here. The /test/ session override (#wordQuest=session)
+ * is the flag's initializer and opens the panel; it is ignored
+ * on every non-/test/ path.
  * Run: NODE_PATH=<jsdom> node word-quest-settings.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -65,35 +69,38 @@ function block(doc) {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG });
   const S = dom.window.WordQuestSettings;
-  eq(S.WORD_IDS.join(','), require('./reading-quest/reading-words.js').WORDS
-    .map((w) => w.id).join(','),
-    'the bank ids are the game\u2019s word ids, in order');
-  deep(S.read(), { chant: true, startStage: 1,
-    words: ['cat', 'dog', 'sun', 'pig', 'bus', 'hen'] },
-    'no record: the clean defaults');
+  deep(S.read(), { minSounds: 3, maxSounds: 3 },
+    'no record: the clean defaults (3 to 3 sounds)');
   eq(S.validSettings(null), null, 'validator: non-object rejected');
-  eq(S.validSettings({ chant: 'yes', startStage: 1, words: S.WORD_IDS }),
-    null, 'validator: non-boolean chant rejected');
-  eq(S.validSettings({ chant: true, startStage: 4, words: S.WORD_IDS }),
-    null, 'validator: a stage beyond the middle sound rejected');
-  eq(S.validSettings({ chant: true, startStage: 1, words: ['cat', 'dog'] }),
-    null, 'validator: a bank under three words rejected');
+  eq(S.validSettings({ minSounds: '3', maxSounds: 3 }), null,
+    'validator: a non-number bound rejected');
+  eq(S.validSettings({ minSounds: 2, maxSounds: 3 }), null,
+    'validator: below the span floor rejected');
+  eq(S.validSettings({ minSounds: 3, maxSounds: 6 }), null,
+    'validator: above the span ceiling rejected');
+  eq(S.validSettings({ minSounds: 4, maxSounds: 3 }), null,
+    'validator: an inverted span rejected');
+  eq(S.validSettings({ minSounds: 3.5, maxSounds: 4 }), null,
+    'validator: a fractional sound count rejected');
   eq(S.validSettings({ chant: true, startStage: 1,
-    words: ['cat', 'dog', 'eel'] }), null, 'validator: unknown word rejected');
-  eq(S.validSettings({ chant: true, startStage: 1,
-    words: ['cat', 'dog', 'dog'] }), null, 'validator: duplicate word rejected');
-  deep(S.validSettings({ chant: false, startStage: 2,
-    words: ['hen', 'cat', 'pig'] }),
-    { chant: false, startStage: 2, words: ['cat', 'pig', 'hen'] },
-    'validator: a sound record passes, bank in canonical order');
-  eq(S.write({ chant: false, startStage: 3, words: ['sun', 'bus', 'cat'] }),
-    true, 'write: a sound record is stored');
-  deep(S.read(), { chant: false, startStage: 3, words: ['cat', 'sun', 'bus'] },
+    words: ['cat', 'dog', 'sun'] }), null,
+    'validator: the retired bank/stage shape is not this shape');
+  deep(S.validSettings({ minSounds: 3, maxSounds: 5 }),
+    { minSounds: 3, maxSounds: 5 }, 'validator: the full span passes');
+  eq(S.write({ minSounds: 4, maxSounds: 5 }), true,
+    'write: a sound record is stored');
+  deep(S.read(), { minSounds: 4, maxSounds: 5 },
     'read: the stored record comes back validated');
-  eq(S.write({ chant: true, startStage: 9, words: S.WORD_IDS }), false,
+  eq(S.write({ minSounds: 5, maxSounds: 4 }), false,
     'write: an unsound record is refused, nothing stored');
-  deep(S.read(), { chant: false, startStage: 3, words: ['cat', 'sun', 'bus'] },
+  deep(S.read(), { minSounds: 4, maxSounds: 5 },
     'read: the refused write left the record untouched');
+  // A record left in the retired shape is ignored, cleanly.
+  dom.window.sessionStorage.setItem('word-quest:settings',
+    JSON.stringify({ chant: false, startStage: 3,
+      words: ['cat', 'dog', 'pig'] }));
+  deep(S.read(), { minSounds: 3, maxSounds: 3 },
+    'read: a retired-shape record falls back to the defaults');
   dom.window.close();
 }
 
@@ -149,17 +156,27 @@ function block(doc) {
     'and no coming-later placeholder is shown');
   eq(doc.querySelector('.parent-settings').open, true,
     'session on: the state link opens the panel it shows');
-  eq(blk.querySelector('[data-wq-chant]').checked, true,
-    'session on: the chant starts on (the clean default)');
-  eq(blk.querySelector('[data-wq-stage]:checked')
-    .getAttribute('data-wq-stage'), '1',
-    'session on: new words start at the first sound (the clean default)');
-  eq(blk.querySelectorAll('[data-wq-word]:checked').length, 6,
-    'session on: the whole bank starts in the game');
+  /* The slimmed block: the range is the ONLY control. */
+  eq(blk.querySelector('[data-wq-min]:checked')
+    .getAttribute('data-wq-min'), '3',
+    'session on: the span starts at 3 (the clean default)');
+  eq(blk.querySelector('[data-wq-max]:checked')
+    .getAttribute('data-wq-max'), '3',
+    'session on: the span ends at 3 (the clean default)');
+  eq(blk.querySelectorAll('[data-wq-min]').length, 3,
+    'session on: the From row offers 3, 4, 5');
+  eq(blk.querySelectorAll('[data-wq-max]').length, 3,
+    'session on: the To row offers 3, 4, 5');
+  eq(blk.querySelector('[data-wq-chant]'), null,
+    'session on: no chant toggle — the chant always plays');
+  eq(blk.querySelector('[data-wq-stage]'), null,
+    'session on: no starting-stage control — the start is automatic');
+  eq(blk.querySelector('[data-wq-word]'), null,
+    'session on: no word bank — parents do not configure the words');
   dom.window.close();
 }
 
-/* ---- the controls work, in the session ---- */
+/* ---- the one control works, in the session ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG });
@@ -167,22 +184,24 @@ function block(doc) {
   const blk = block(doc);
   const stored = () => JSON.parse(
     dom.window.sessionStorage.getItem('word-quest:settings'));
-  blk.querySelector('[data-wq-chant]').click();
-  eq(stored().chant, false, 'controls: chant off is written to the session');
-  blk.querySelector('[data-wq-stage="3"]').click();
-  eq(stored().startStage, 3, 'controls: the starting stage is written');
-  for (const id of ['hen', 'bus', 'sun']) {
-    blk.querySelector(`[data-wq-word="${id}"]`).click();
-  }
-  deep(stored().words, ['cat', 'dog', 'pig'],
-    'controls: the bank narrows to three words');
-  const pig = blk.querySelector('[data-wq-word="pig"]');
-  pig.click();
-  eq(pig.checked, true, 'controls: the third-from-last word cannot leave');
-  deep(stored().words, ['cat', 'dog', 'pig'],
-    'controls: the refused uncheck wrote nothing');
-  eq(blk.querySelector('[data-wq-bank-note]').hidden, false,
-    'controls: the floor explains itself');
+  blk.querySelector('[data-wq-max="5"]').click();
+  deep(stored(), { minSounds: 3, maxSounds: 5 },
+    'controls: widening the top of the span is written');
+  blk.querySelector('[data-wq-min="4"]').click();
+  deep(stored(), { minSounds: 4, maxSounds: 5 },
+    'controls: raising the bottom of the span is written');
+  blk.querySelector('[data-wq-max="3"]').click();
+  deep(stored(), { minSounds: 3, maxSounds: 3 },
+    'controls: pushing To below From carries From down with it');
+  eq(blk.querySelector('[data-wq-min]:checked')
+    .getAttribute('data-wq-min'), '3',
+    'controls: the From row shows the carried value');
+  blk.querySelector('[data-wq-min="5"]').click();
+  deep(stored(), { minSounds: 5, maxSounds: 5 },
+    'controls: pushing From above To carries To up with it');
+  eq(blk.querySelector('[data-wq-max]:checked')
+    .getAttribute('data-wq-max'), '5',
+    'controls: the To row shows the carried value');
   dom.window.close();
 }
 

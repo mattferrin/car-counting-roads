@@ -8,6 +8,15 @@
  * rival + one keyboard neighbour, in true keyboard positions);
  * everywhere else the choices are a consecutive keyboard window.
  *
+ * Each word also carries `sounds`: its phoneme count, counted
+ * the way the game loads it (CAT = /k/+/a/+/t/ = 3). Sound-count
+ * is the Parental Settings length measure — the game's load is
+ * segmenting and mapping sound-units — and it is deliberately
+ * NOT the letter count (a silent-e word is 4 letters, 3 sounds).
+ * Spelling-pattern difficulty at the same sound-count (a silent
+ * e is a harder job than a plain CVC) is gated HERE, in the
+ * data's ordering, never by a parent control.
+ *
  * Pure logic, no DOM, no storage. Loaded by reading-quest.html;
  * required by reading-quest.test.cjs in Node.
  */
@@ -17,26 +26,26 @@
   var ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
   var WORDS = [
-    { id: 'cat', word: 'cat', pic: 'pic-cat',
+    { id: 'cat', word: 'cat', pic: 'pic-cat', sounds: 3,
       units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }],
       rival: { pos: 0, letter: 'k', example: 'KITE',
         line: 'K says kuh too — KITE!',
         text: 'K says kuh too — KITE! CAT takes C.' } },
-    { id: 'dog', word: 'dog', pic: 'pic-dog',
+    { id: 'dog', word: 'dog', pic: 'pic-dog', sounds: 3,
       units: [{ g: 'd', sound: 'duh' }, { g: 'o', sound: 'aw' }, { g: 'g', sound: 'guh' }],
       rival: null },
-    { id: 'sun', word: 'sun', pic: 'pic-sun',
+    { id: 'sun', word: 'sun', pic: 'pic-sun', sounds: 3,
       units: [{ g: 's', sound: 'sss' }, { g: 'u', sound: 'uh' }, { g: 'n', sound: 'nnn' }],
       rival: { pos: 0, letter: 'c', example: 'CITY',
         line: 'C says sss too — CITY!',
         text: 'C says sss too — CITY! SUN takes S.' } },
-    { id: 'pig', word: 'pig', pic: 'pic-pig',
+    { id: 'pig', word: 'pig', pic: 'pic-pig', sounds: 3,
       units: [{ g: 'p', sound: 'puh' }, { g: 'i', sound: 'ih' }, { g: 'g', sound: 'guh' }],
       rival: null },
-    { id: 'bus', word: 'bus', pic: 'pic-bus',
+    { id: 'bus', word: 'bus', pic: 'pic-bus', sounds: 3,
       units: [{ g: 'b', sound: 'buh' }, { g: 'u', sound: 'uh' }, { g: 's', sound: 'sss' }],
       rival: null },
-    { id: 'hen', word: 'hen', pic: 'pic-hen',
+    { id: 'hen', word: 'hen', pic: 'pic-hen', sounds: 3,
       units: [{ g: 'h', sound: 'huh' }, { g: 'e', sound: 'eh' }, { g: 'n', sound: 'nnn' }],
       rival: null },
   ];
