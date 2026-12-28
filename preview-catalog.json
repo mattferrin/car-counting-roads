@@ -119,8 +119,28 @@
       "link": "https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=placement"
     },
     {
+      "id": "reading-decode",
+      "label": "Word Solve prototype — decoding (Letters → Sounds), fresh CAT stage 1, arrow trace over the keys",
+      "link": "https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode"
+    },
+    {
+      "id": "reading-decode-rival",
+      "label": "Word Solve prototype — decoding rival moment, CAT with KITE among the pictures",
+      "link": "https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode-rival"
+    },
+    {
+      "id": "reading-decode-stage4",
+      "label": "Word Solve prototype — decoding stage 4, CAT tapped out key by key and blended",
+      "link": "https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode-stage4"
+    },
+    {
+      "id": "reading-decode-naked",
+      "label": "Word Solve prototype — decoding naked word, CAT mastered, bare word to say",
+      "link": "https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=decode-naked"
+    },
+    {
       "id": "reading-settings",
-      "label": "Word Solve prototype — Parental Settings, Words: Sounds → Letters (encoding)",
+      "label": "Word Solve prototype — Parental Settings, Words: Letters → Sounds (decoding) and Sounds → Letters (encoding)",
       "link": "https://mathachoo.com/test/index.html#wordQuest=session"
     },
     {

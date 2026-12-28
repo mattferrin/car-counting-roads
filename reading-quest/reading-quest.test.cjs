@@ -2,8 +2,7 @@
 /* Word Quest prototype (reading-quest/): word data, keyboard
  * windows, the decided rotation algorithm (counters + coin-flip +
  * rescue at 3), stages/promotion/retirement/park rules, and the
- * test-only state links that seed the page.
- * Run: NODE_PATH=<jsdom> node reading-quest/reading-quest.test.cjs */
+ * test-only state links that seed the page. Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -236,7 +235,7 @@ function mulberry(seed) {
 const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8');
 const scripts = [fs.readFileSync(path.join(__dirname, '..', 'product-flags.js'), 'utf8'),
   fs.readFileSync(path.join(__dirname, '..', 'word-quest-settings.js'), 'utf8')]
-  .concat(['reading-words.js', 'reading-rotation.js', 'reading-quest.js']
+  .concat(['reading-words.js', 'reading-rotation.js', 'reading-session.js', 'reading-decode.js', 'reading-quest.js']
     .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')));
 
 function boot(url, rngValue) {
@@ -252,8 +251,8 @@ function start(dom) {
 
 {
   ok(scripts[0].includes('wordQuest: false'), 'the wordQuest feature flag lives in product-flags.js and defaults OFF');
-  ok(scripts[4].includes('ProductFlags'), 'the page consults the shared product flag (single source of truth)');
-  ok(scripts[4].includes('flagOnForSession'), 'the page boots only through the flag gate (link = session override)');
+  ok(scripts[6].includes('ProductFlags'), 'the page consults the shared product flag (single source of truth)');
+  ok(scripts[6].includes('flagOnForSession'), 'the page boots only through the flag gate (link = session override)');
 }
 {
   // Production path: the game never starts.
@@ -445,9 +444,7 @@ function bootWithSettings(url, record, stubSpeech) {
   w.eval(scripts[0]);
   w.eval(scripts[1]);
   if (record) w.WordQuestSettings.write(record);
-  w.eval(scripts[2]);
-  w.eval(scripts[3]);
-  w.eval(scripts[4]);
+  for (const src of scripts.slice(2)) w.eval(src);
   return dom;
 }
 {
@@ -485,9 +482,7 @@ function bootWithSettings(url, record, stubSpeech) {
   w.eval(scripts[1]);
   w.sessionStorage.setItem('word-quest:settings', JSON.stringify(
     { chant: false, startStage: 3, words: ['pig', 'cat', 'hen'] }));
-  w.eval(scripts[2]);
-  w.eval(scripts[3]);
-  w.eval(scripts[4]);
+  for (const src of scripts.slice(2)) w.eval(src);
   const state = w.document.getElementById('rotation-state').textContent;
   ok(state.includes('cat · stage 1') && !state.includes('stage 3'),
     'settings: a retired-shape record is ignored — defaults, stage 1');
@@ -565,9 +560,7 @@ function bootWithSettings(url, record, stubSpeech) {
   w.eval(scripts[0]);
   w.ProductFlags.wordQuest = true;
   w.eval(scripts[1]);
-  w.eval(scripts[2]);
-  w.eval(scripts[3]);
-  w.eval(scripts[4]);
+  for (const src of scripts.slice(2)) w.eval(src);
   eq(dom.window.document.getElementById('app').hidden, false, 'back: the product-flag path boots without a state link');
   eq(dom.window.document.querySelector('.rq-back').getAttribute('href'),
     '../games.html',
@@ -583,7 +576,8 @@ function bootWithSettings(url, record, stubSpeech) {
   const ids = catalog.preexisting.map((p) => p.id);
   for (const id of ['reading-fresh', 'reading-stage4', 'reading-naked',
     'reading-shift', 'reading-caps', 'reading-rotation', 'reading-rival',
-    'reading-placement', 'reading-sounds4', 'reading-sounds5', 'reading-digraph']) {
+    'reading-placement', 'reading-sounds4', 'reading-sounds5', 'reading-digraph', 'reading-decode',
+    'reading-decode-rival', 'reading-decode-stage4', 'reading-decode-naked']) {
     ok(ids.includes(id), `catalog lists ${id}`);
     const link = catalog.preexisting.find((p) => p.id === id).link;
     ok(link.startsWith('https://mathachoo.com/test/reading-quest/reading-quest.html#'),

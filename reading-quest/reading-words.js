@@ -66,7 +66,10 @@
       units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }],
       rival: { pos: 0, letter: 'k', example: 'KITE',
         line: 'K says kuh too — KITE!',
-        text: 'K says kuh too — KITE! CAT takes C.' } },
+        text: 'K says kuh too — KITE! CAT takes C.' },
+      decodeRival: { id: 'kite', word: 'kite', pic: 'pic-kite',
+        letter: 'k', sound: 'kuh',
+        line: 'Kite says kuh too! Kite takes K. This word takes C.' } },
     { id: 'dog', word: 'dog', pic: 'pic-dog', sounds: 3, tier: 1,
       emoji: { cp: '1F436', name: 'Dog face' },
       units: [{ g: 'd', sound: 'duh' }, { g: 'o', sound: 'aw' }, { g: 'g', sound: 'guh' }],
@@ -76,7 +79,10 @@
       units: [{ g: 's', sound: 'sss' }, { g: 'u', sound: 'uh' }, { g: 'n', sound: 'nnn' }],
       rival: { pos: 0, letter: 'c', example: 'CITY',
         line: 'C says sss too — CITY!',
-        text: 'C says sss too — CITY! SUN takes S.' } },
+        text: 'C says sss too — CITY! SUN takes S.' },
+      decodeRival: { id: 'city', word: 'city', pic: 'pic-city',
+        letter: 'c', sound: 'sss',
+        line: 'City says sss too! City takes C. This word takes S.' } },
     { id: 'pig', word: 'pig', pic: 'pic-pig', sounds: 3, tier: 1,
       emoji: { cp: '1F437', name: 'Pig face' },
       units: [{ g: 'p', sound: 'puh' }, { g: 'i', sound: 'ih' }, { g: 'g', sound: 'guh' }],
@@ -340,13 +346,85 @@
     return chantParts(wordObj, pos).join('. ') + '.';
   }
 
+  /* ---------- decoding (Letters → Sounds): the exact inverse ----------
+   * A letter's default sound, for keys that are not part of the
+   * word on screen (a word letter always plays the sound it makes
+   * IN that word — see the page). One letter → one sound here is a
+   * starter-bank simplification, not a rule of English: key-teams
+   * (sh, ch…) and second sounds (c in CITY) arrive as data on the
+   * words that carry them (the decodeRival entries), never as a
+   * second entry in this map. */
+  var LETTER_SOUNDS = { a: 'ah', b: 'buh', c: 'kuh', d: 'duh', e: 'eh',
+    f: 'fff', g: 'guh', h: 'huh', i: 'ih', j: 'juh', k: 'kuh', l: 'lll',
+    m: 'mmm', n: 'nnn', o: 'aw', p: 'puh', q: 'kwuh', r: 'rrr', s: 'sss',
+    t: 'tuh', u: 'uh', v: 'vvv', w: 'wuh', x: 'ks', y: 'yuh', z: 'zzz' };
+
+  function letterSound(letter) { return LETTER_SOUNDS[letter] || letter; }
+
+  /* The spoken line a plain-wrong picture earns in decoding: it
+   * names the sound that picture's word starts with, exactly as a
+   * wrong letter tap in encoding names its letter. */
+  function soundLine(letter, sound, wordUpper) {
+    return letter.toUpperCase() + ' says ' + sound + ' — ' + wordUpper;
+  }
+
+  /* Decoding choices for a word at a stage position: three SOUNDS
+   * carried by pictures — the target word, the TRUE RIVAL's word
+   * where the lit position has one (KITE for CAT: right sound,
+   * wrong letter and wrong word — never KITTEN, whose picture
+   * collides with a cat), and other bank words for the remaining
+   * slots. No rival is ever faked: a position without one simply
+   * gets two other-sound pictures. Items come back shuffled by
+   * rng so the target's place among the pictures varies. */
+  function decodeTrio(wordObj, pos, rng) {
+    var rand = rng || Math.random;
+    var items = [{ id: wordObj.id, word: wordObj.word, pic: wordObj.pic,
+      role: 'target', letter: wordObj.units[0].g,
+      sound: wordObj.units[0].sound }];
+    var rival = (wordObj.decodeRival && wordObj.rival && wordObj.rival.pos === pos)
+      ? wordObj.decodeRival : null;
+    if (rival) {
+      items.push({ id: rival.id, word: rival.word, pic: rival.pic,
+        role: 'rival', letter: rival.letter, sound: rival.sound,
+        line: rival.line });
+    }
+    var others = WORDS.filter(function (w) { return w.id !== wordObj.id; });
+    for (var i = others.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var t = others[i]; others[i] = others[j]; others[j] = t;
+    }
+    while (items.length < 3 && others.length) {
+      var o = others.shift();
+      items.push({ id: o.id, word: o.word, pic: o.pic, role: 'other',
+        letter: o.units[0].g, sound: o.units[0].sound });
+    }
+    for (var k = items.length - 1; k > 0; k--) {
+      var m = Math.floor(rand() * (k + 1));
+      var tmp = items[k]; items[k] = items[m]; items[m] = tmp;
+    }
+    return { target: wordObj, rival: rival, items: items };
+  }
+
+  /* The stage-4 blend: each sound in order, then the whole word. */
+  function blendText(wordObj) {
+    return wordObj.units.map(function (u) { return u.sound; }).join('-') +
+      '… ' + wordObj.word + '!';
+  }
+  function blendSpoken(wordObj) {
+    return wordObj.units.map(function (u) { return u.sound; }).join('. ') +
+      '… ' + wordObj.word + '!';
+  }
+
   var api = { ROWS: ROWS, WORDS: WORDS, TIER_NAMES: TIER_NAMES,
     bankListText: bankListText, wordById: wordById,
     windowsFor: windowsFor, pickWindow: pickWindow,
     keyCoord: keyCoord, rowNeighbours: rowNeighbours,
     rivalTrio: rivalTrio,
     displayRows: displayRows, chantParts: chantParts,
-    chantDisplay: chantDisplay, chantSpoken: chantSpoken };
+    chantDisplay: chantDisplay, chantSpoken: chantSpoken,
+    LETTER_SOUNDS: LETTER_SOUNDS, letterSound: letterSound,
+    soundLine: soundLine, decodeTrio: decodeTrio,
+    blendText: blendText, blendSpoken: blendSpoken };
   root.ReadingWords = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);
