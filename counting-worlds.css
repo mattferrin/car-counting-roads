@@ -162,8 +162,9 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
  * the card's frame, each operation is its own boxed section —
  * a tint a step off the card body, its own border and rounded
  * corners — so containment alone says the band's switch
- * governs both sections; the sync row stays a quiet category
- * footer below the sections. */
+ * governs both sections; on the seam between the sections sits
+ * the sync bridge — a centred pill (link icon, label, small
+ * switch) whose checked state joins the two ranges. */
 .parent-cat-cards{display:grid;gap:14px;margin-top:6px;background:#f0ebe0;border-radius:14px;padding:10px}
 .parent-cat-card{background:#fff;border:2px solid #d9d2bf;border-radius:17px;padding:14px 16px 16px;box-shadow:0 1px 0 rgba(35,63,84,.08)}
 .parent-cat-head{display:flex;align-items:center;gap:10px;margin:-14px -16px 0;padding:11px 16px;background:#fdf0d5;border-radius:15px 15px 0 0}
@@ -178,9 +179,12 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
 .parent-op-row{display:flex;align-items:center;gap:10px}
 .parent-op-name{font-size:16px;font-weight:800;color:#1e3f4d;white-space:nowrap}
 .parent-op-row .parent-switch-input{margin-left:auto;order:2}
-.parent-sync-row{display:flex;align-items:center;gap:10px;cursor:pointer;padding:2px 2px 0}
-.parent-sync-label{font-size:14px;font-weight:700;color:#1e3f4d}
-.parent-sync-row .parent-switch-input{margin-left:auto}
+.parent-sync-bridge{justify-self:center;align-self:center;position:relative;z-index:1;display:flex;align-items:center;gap:8px;cursor:pointer;background:#fff;border:1.5px solid #d9d2bf;border-radius:999px;padding:4px 6px 4px 12px;margin:-18px 0;box-shadow:0 1px 0 rgba(35,63,84,.08)}
+.parent-sync-bridge:has(input:checked){background:#eaf3fd;border-color:#a3c4ec}
+body[data-theme="mermaids"] .parent-sync-bridge:has(input:checked){background:#e2f4f1;border-color:#93cfca}
+.parent-sync-icon{display:grid;place-items:center;color:#5b737b}
+.parent-sync-bridge:has(input:checked) .parent-sync-icon{color:#135eb0}
+.parent-sync-label{font-size:13.5px;font-weight:700;color:#1e3f4d;white-space:nowrap}
 /* The one switch: a checkbox input rendered as a switch, used
  * for the category masters, the operation toggles, the sync
  * toggles, and (flag-on) Numbers' operation selections — one

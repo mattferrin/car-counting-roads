@@ -3,16 +3,15 @@
  *
  * 1. The session settings store (window.WordQuestSettings): the Words
  *    ranges — how many SOUNDS (phonemes) a word has, for encoding and
- *    decoding alike (sound count, not letters or syllables, is the
- *    load measure) — plus the category state (masters, Words switches,
- *    sync preferences) and the Numbers per-operation ranges
- *    (Subtraction's span; Addition's is the config's own). Every range
- *    runs on the shared two-ended slider (dual-range.js); defaults
- *    carry the developmental lag (decoding 3–4, encoding 3–3);
- *    everything else is automatic. The record lives in session
- *    storage under the registered `word-quest:settings` key — session
- *    only, never persisted; read() validates with validSettings and
- *    falls back to the defaults on any defect.
+ *    decoding alike (sound count is the load measure) — plus the
+ *    category state (masters, Words switches, sync preferences) and
+ *    the Numbers per-operation ranges (Subtraction's span; Addition's
+ *    is the config's own). Every range runs on the shared two-ended
+ *    slider (dual-range.js); defaults carry the developmental lag
+ *    (decoding 3–4, encoding 3–3); everything else is automatic. The
+ *    record lives in session storage under the registered
+ *    `word-quest:settings` key — session only, never persisted;
+ *    read() validates with validSettings, falling back to defaults.
  *
  * 2. The Parental Settings categories (gate only). While the
  *    `wordQuest` flag is on, Operations ("What they'll practise")
@@ -20,15 +19,15 @@
  *    Words — each crowned by a header band with a master switch (off
  *    collapses it to its header plus one line: hidden in play,
  *    progress kept), one boxed section per operation (name, own
- *    switch, own slider, own examples) and a sync row. Numbers
+ *    switch, own slider, own examples), and a sync bridge — a
+ *    centred pill straddling the seam between the sections. Numbers
  *    re-presents the existing operation selections and numbers range;
- *    Words holds decoding first, then encoding — real preferences for
- *    the Word Solve prototype; decoding lives in reading-quest/. Off
- *    categories are absent from the game list, never greyed
- *    (word-quest-card.js). This script also owns the one canonical
- *    Solve description (below). Flag off, this script changes
- *    nothing. On /test/, #wordQuest=session is the session
- *    override and opens the panel.
+ *    Words holds decoding first, then encoding — real preferences
+ *    for the Word Solve prototype; decoding lives in reading-quest/.
+ *    Off categories are absent from the game list, never greyed
+ *    (word-quest-card.js). Flag off, this script changes nothing.
+ *    On /test/, #wordQuest=session is the session override and
+ *    opens the panel.
  */
 (function (root) {
   'use strict';
@@ -167,8 +166,7 @@
 
   /* ----- shared pieces: one switch, one slider grammar ----- */
 
-  /* Every switch is the same control (.parent-switch-input) at three
-   * sizes: master enlarged, sync .parent-switch-sm, operations base. */
+  /* Every switch is one control (.parent-switch-input) at three sizes: master enlarged, sync .parent-switch-sm, operations base. */
   function switchInput(attr, name, checked) {
     var input = el('input', 'parent-switch-input');
     input.type = 'checkbox';
@@ -287,8 +285,13 @@
     return s;
   }
 
-  function syncRow(cat) {
-    var row = el('label', 'parent-sync-row');
+  /* The sync bridge: a centred pill straddling the seam between the
+   * sections — link icon, label, small switch; not a third row. */
+  var LINK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+  function syncBridge(cat) {
+    var row = el('label', 'parent-sync-bridge');
+    var icon = el('span', 'parent-sync-icon'); icon.innerHTML = LINK_SVG;
+    row.appendChild(icon);
     row.appendChild(el('span', 'parent-sync-label', 'Use the same range for both'));
     var input = switchInput('data-sync-for', cat, read().sync[cat]);
     input.classList.add('parent-switch-sm');
@@ -429,8 +432,7 @@
     var sign = op === 'addition' ? ' + ' : ' \u2212 ';
     return 'Examples: ' + picks.map(function (p) { return p.a + sign + p.b; }).join(' \u00b7 ');
   }
-  /* Each line shows only its own operation, from its own range (Subtraction's
-   * span is the shared range while sync is on); guided off, Subtraction's empties. */
+  /* Each line shows only its own operation, from its own range (Subtraction's span is the shared range while sync is on); guided off, Subtraction's empties. */
   function renderExamples() {
     var cfg;
     try { cfg = root.QuestProfiles.loadConfig(root.location.pathname).config; }
@@ -485,11 +487,9 @@
 
   /* ----- assembly ----- */
 
-  /* The one canonical Solve description: the Solve line in the modes
-   * fieldset ("Games that are on"). No second description is added —
-   * this script reads the existing line from the category masters,
-   * live on every flip (applyCategories re-renders it). Both subjects
-   * off, the line hides; "Only Explore will show." covers that state. */
+  /* The one canonical Solve description: the modes fieldset's Solve
+   * line, read live from the category masters on every flip
+   * (applyCategories re-renders it); both off, it hides. */
   var modes = panel.querySelector('.parent-modes');
   var guidedInput = modes && modes.querySelector('[data-mode="guided"]');
   var guidedLabel = guidedInput && guidedInput.closest('label');
@@ -514,8 +514,8 @@
   addExamples = rangeFieldset ? rangeFieldset.querySelector('.parent-range-examples') : null;
   subExamples = subClone.querySelector('[data-sub-examples]');
   numbers.body.appendChild(opSection(numbersOpRow('addition'), rangeFieldset));
+  numbers.body.appendChild(syncBridge('numbers'));
   numbers.body.appendChild(opSection(numbersOpRow('cancellation'), subClone));
-  numbers.body.appendChild(syncRow('numbers'));
   cards.appendChild(numbers.card);
 
   var words = categoryCard('words', 'a c', 'Words');
@@ -523,10 +523,10 @@
   var encEl = buildSoundsRange('wq', { minSounds: read().minSounds, maxSounds: read().maxSounds });
   var decEl = buildSoundsRange('dec', read().decoding);
   words.body.appendChild(opSection(wordsOpRow('Letters → Sounds', '(decoding)', 'decoding'), decEl));
+  words.body.appendChild(syncBridge('words'));
   words.body.appendChild(opSection(wordsOpRow('Sounds → Letters', '(encoding)', 'encoding'), encEl));
   words.body.appendChild(el('p', 'parent-wq-note',
     'Words with this many sounds take turns. The game counts the sounds.'));
-  words.body.appendChild(syncRow('words'));
   cards.appendChild(words.card);
 
   var bothOff = el('p', 'parent-cat-both-off', 'Only Explore will show.');
