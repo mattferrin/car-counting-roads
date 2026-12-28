@@ -225,8 +225,18 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
       `session on: the ${cat} sync switch carries the small size class`);
     eq(card(doc, cat).querySelectorAll('.parent-op-section').length, 2,
       `session on: ${cat} holds two boxed operation sections`);
-    ok(!card(doc, cat).querySelector('.parent-op-section .parent-sync-row'),
-      `session on: the ${cat} sync row is a category footer, not in a section`);
+    eq(card(doc, cat).querySelectorAll('[data-sync-for]').length, 1,
+      `session on: the ${cat} sync control exists exactly once`);
+    eq(card(doc, cat).querySelector('.parent-sync-row'), null,
+      `session on: the ${cat} sync footer row is gone`);
+    const bridge = card(doc, cat).querySelector('.parent-sync-bridge');
+    ok(bridge && bridge.querySelector('svg'),
+      `session on: the ${cat} sync bridge is a pill with the link icon`);
+    const kids = [...card(doc, cat).querySelector('[data-cat-body]').children];
+    const secs = card(doc, cat).querySelectorAll('.parent-op-section');
+    ok(kids.indexOf(secs[0]) < kids.indexOf(bridge)
+      && kids.indexOf(bridge) < kids.indexOf(secs[1]),
+      `session on: the ${cat} sync bridge sits between the two sections`);
   }
   ok(numbers.querySelector('.parent-op-section [data-range-line]'),
     'numbers: the Addition section frames its row and its slider');
