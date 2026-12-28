@@ -55,37 +55,37 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/addition-quest.html?inverse=add' },
   { id: 'inverse-sub', label: 'Inverse pair — subtraction first',
     link: 'https://mathachoo.com/test/cancellation-quest.html?inverse=sub' },
-  { id: 'reading-fresh', label: 'Word Solve — fresh start, CAT stage 1',
+  { id: 'reading-fresh', label: 'Word Solve — fresh start, CAT stage 1 · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh' },
-  { id: 'reading-stage4', label: 'Word Solve — PIG stage 4, whole word',
+  { id: 'reading-stage4', label: 'Word Solve — PIG stage 4, whole word · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4' },
-  { id: 'reading-naked', label: 'Word Solve — naked word, SUN mastered',
+  { id: 'reading-naked', label: 'Word Solve — naked word, SUN mastered · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=naked' },
-  { id: 'reading-shift', label: 'Word Solve — Shift armed',
+  { id: 'reading-shift', label: 'Word Solve — Shift armed · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=shift' },
-  { id: 'reading-caps', label: 'Word Solve — Caps on',
+  { id: 'reading-caps', label: 'Word Solve — Caps on · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=caps' },
-  { id: 'reading-rotation', label: 'Word Solve — mid-rotation, rescue due',
+  { id: 'reading-rotation', label: 'Word Solve — mid-rotation, rescue due · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rotation' },
-  { id: 'reading-rival', label: 'Word Solve — rival trio, CAT with K blown up in place',
+  { id: 'reading-rival', label: 'Word Solve — rival trio, CAT with K blown up in place · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival' },
-  { id: 'reading-sounds4', label: 'Word Solve — 4-sound encounter, TACO (the link sets the range 4–4)',
+  { id: 'reading-sounds4', label: 'Word Solve — 4-sound encounter, TACO (the link sets the range 4–4) · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds4' },
-  { id: 'reading-sounds5', label: 'Word Solve — 5-sound encounter, MELON (the link sets the range 5–5)',
+  { id: 'reading-sounds5', label: 'Word Solve — 5-sound encounter, MELON (the link sets the range 5–5) · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds5' },
-  { id: 'reading-digraph', label: 'Word Solve — digraph target, FISH stage 2 (spell sh letter by letter)',
+  { id: 'reading-digraph', label: 'Word Solve — digraph target, FISH stage 2 (spell sh letter by letter) · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph' },
-  { id: 'reading-placement', label: 'Word Solve — placement, Word Solve inside Solve on Pick a game',
+  { id: 'reading-placement', label: 'Word Solve — placement, Word Solve inside Solve on Pick a game · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement' },
-  { id: 'reading-decode', label: 'Word Solve — decoding (Letters → Sounds), fresh CAT stage 1, arrow trace over the keys',
+  { id: 'reading-decode', label: 'Word Solve — decoding (Letters → Sounds), fresh CAT stage 1, arrow trace over the keys · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode' },
-  { id: 'reading-decode-rival', label: 'Word Solve — decoding rival moment, CAT with KITE among the pictures',
+  { id: 'reading-decode-rival', label: 'Word Solve — decoding rival moment, CAT with KITE among the pictures · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-rival' },
-  { id: 'reading-decode-stage4', label: 'Word Solve — decoding stage 4, CAT tapped out key by key and blended',
+  { id: 'reading-decode-stage4', label: 'Word Solve — decoding stage 4, CAT tapped out key by key and blended · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4' },
-  { id: 'reading-decode-naked', label: 'Word Solve — decoding naked word, CAT mastered, bare word to say',
+  { id: 'reading-decode-naked', label: 'Word Solve — decoding naked word, CAT mastered, bare word to say · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-naked' },
-  { id: 'reading-settings', label: 'Word Solve — Parental Settings, Words: Letters → Sounds (decoding) and Sounds → Letters (encoding)',
+  { id: 'reading-settings', label: 'Word Solve — Parental Settings, Words: Letters → Sounds (decoding) and Sounds → Letters (encoding) · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/index.html#wordQuest=session' },
   { id: 'any-tap-add', label: 'Any tap is good — fresh addition Solve view',
     link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add' },
@@ -281,7 +281,12 @@ function renderLinksHtml(catalog) {
     lines.push(`  <li data-scenario="${s.id}"><a href="${href}">${s.id}</a> — ${href}</li>`);
   }
   for (const p of catalog.preexisting) {
-    lines.push(`  <li data-scenario="${p.id}"><a href="${p.link}">${p.id}</a> — ${p.link} (pre-existing preview entry)</li>`);
+    /* Word Solve is experimental (Matt, 2026-12-28): its test
+     * links carry the tag in their labels, like the picker card
+     * and the settings header carry the component. */
+    const exp = (p.link.includes('word-quest.html')
+      || p.link.includes('#wordQuest=session')) ? ' · EXPERIMENTAL' : '';
+    lines.push(`  <li data-scenario="${p.id}"><a href="${p.link}">${p.id}</a> — ${p.link}${exp} (pre-existing preview entry)</li>`);
   }
   lines.push('</ul>');
   return lines.join('\n');

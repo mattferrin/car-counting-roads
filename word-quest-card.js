@@ -81,12 +81,21 @@
   function categoryState() {
     try {
       var raw = root.sessionStorage.getItem(settingsKey());
-      if (!raw) return { numbers: true, words: true };
+      if (!raw) return { numbers: true, words: false };
       var cats = JSON.parse(raw).categories || {};
-      return { numbers: cats.numbers !== false, words: cats.words !== false };
-    } catch (e) { return { numbers: true, words: true }; }
+      return { numbers: cats.numbers !== false, words: cats.words === true };
+    } catch (e) { return { numbers: true, words: false }; }
   }
   var cats = categoryState();
+  /* Words defaults OFF in flag-on sessions (Matt, 2026-12-28): a
+   * parent turns it on deliberately in Parental Settings. The
+   * session override is a state link, and state links seed the
+   * state they need — with no settings record yet, an override
+   * arrival previews the card exactly as before; an existing
+   * record is the parent's deliberate state and always wins. */
+  if (viaOverride && !root.sessionStorage.getItem(settingsKey())) {
+    cats.words = true;
+  }
   if (!cats.numbers) games.classList.add('wq-numbers-off');
 
   var LINK = 'word-quest.html' +
@@ -115,7 +124,7 @@
     'text-anchor="middle" fill="#b9cfe2">a</text>' +
     '<text x="259.5" y="144" font-size="128" font-weight="800" ' +
     'text-anchor="middle" fill="#e2c9b4">c</text></svg>' +
-    '<h2>Solve</h2>' +
+    '<h2>Solve <span class="wq-exp-tag">Experimental</span></h2>' +
     '<p>Listen to the chant, then find the letter.</p>' +
     '<div class="choose-worlds">' +
     '<a class="choose-world cars" href="' + LINK + '">' +
