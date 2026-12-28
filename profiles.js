@@ -41,7 +41,98 @@
  *   <script src="profiles.js"> -> window.QuestProfiles
  *   const P = require('./profiles.js');
  */
-(function (root, factory) {
+/* ---- Types -------------------------------------------------------
+ * JSDoc typedefs for the shapes this module's contract uses, stated
+ * from the header contract above and from the module's consumers
+ * (the settings page and every entry point consume the normalized
+ * config; quest-range.js consumes its range). Checked with
+ * `tsc --checkJs` via scripts/tsconfig.profiles.json — see that
+ * file for the one-line command.
+ *
+ * Two sides of one door. The raw input is deliberately untyped
+ * (`*` at every boundary below): it may be a stored JSON string or
+ * an in-memory value of any shape, written by this or an older
+ * version of the app, any field present, missing, or of the wrong
+ * type — RawConfig inventories the fields an input may carry, each
+ * one unknown. NormalizedConfig is what normalizeConfig returns:
+ * every field present, the range bounds finite integers (never
+ * strings, never NaN), ordered and clamped per the header
+ * contract. Its range is named RangeBounds, the same name and
+ * shape quest-range.js declares for the normalized range it
+ * consumes — one shape, named once in each module that speaks
+ * it. */
+/**
+ * @typedef {{lower: number, upper: number}} RangeBounds
+ * @typedef {'cars'|'mermaids'} ThemeName
+ * @typedef {{addition: boolean, cancellation: boolean}} OperationFlags
+ * @typedef {{guided: boolean, free: boolean}} ModeFlags
+ * @typedef {{quest: OperationFlags, play: OperationFlags}} NeedsResolution
+ * @typedef {Object} RawConfig
+ * @property {unknown} [version]
+ * @property {unknown} [operations]
+ * @property {unknown} [modes]
+ * @property {unknown} [independentAnswers]
+ * @property {unknown} [soundAllowed]
+ * @property {unknown} [theme]
+ * @property {unknown} [range]
+ * @property {unknown} [needsResolution]
+ * @property {unknown} [quest]
+ * @property {unknown} [play]
+ * @typedef {Object} NormalizedConfig
+ * @property {number} version
+ * @property {OperationFlags} operations
+ * @property {ModeFlags} modes
+ * @property {boolean} independentAnswers
+ * @property {boolean} soundAllowed
+ * @property {ThemeName} theme
+ * @property {RangeBounds} range
+ * @property {NeedsResolution} [needsResolution]
+ * @typedef {Object} QuestProfile
+ * @property {boolean} mentalAnswer
+ * @property {boolean} strategic
+ * @property {string} objectives
+ * @property {ThemeName} theme
+ * @property {RangeBounds} defaultRange
+ * @property {boolean} defaultIndependentAnswers
+ * @property {string[]} questOperations
+ * @property {string[]} playOperations
+ * @typedef {Object} LoadedConfig
+ * @property {string} profileName
+ * @property {QuestProfile} profile
+ * @property {NormalizedConfig} config
+ * @property {string} configKey
+ * @property {boolean} hadStoredConfig
+ * @property {boolean} hadLegacyLevel
+ * @property {boolean} adoptedLegacyConfig
+ */
+/* The module's public surface, as returned by the factory. */
+/**
+ * @typedef {Object} QuestProfilesApi
+ * @property {number} CONFIG_VERSION
+ * @property {string[]} OPERATIONS
+ * @property {string[]} MODES
+ * @property {ThemeName[]} THEMES
+ * @property {Object.<string, RangeBounds>} LEVEL_RANGES
+ * @property {Object.<string, QuestProfile>} profiles
+ * @property {function(*, *): string} resolveProfile
+ * @property {function(*): QuestProfile} getProfile
+ * @property {function(string=): string} environmentFor
+ * @property {function(string=): string} storageKeyFor
+ * @property {function(string=): string} levelStorageKeyFor
+ * @property {function(string=, *): string} configStorageKeyFor
+ * @property {function(*): boolean} isKnownLevel
+ * @property {function(*): NormalizedConfig} defaultConfig
+ * @property {function(*, *, *): NormalizedConfig} normalizeConfig
+ * @property {function(NormalizedConfig=): string[]} enabledOperations
+ * @property {function(NormalizedConfig=): string[]} enabledModes
+ * @property {function(NormalizedConfig=): string[]} enabledQuestOperations
+ * @property {function(NormalizedConfig=): string[]} enabledPlayOperations
+ * @property {function(NormalizedConfig, string, string): boolean} isEnabled
+ * @property {function(NormalizedConfig, *): boolean} effectiveIndependentAnswers
+ * @property {function(string=, *): LoadedConfig} loadConfig
+ * @property {function(string=, *, *, *): NormalizedConfig} saveConfig
+ */
+(function (/** @type {*} */ root, /** @type {function(): QuestProfilesApi} */ factory) {
   var api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.QuestProfiles = api;
@@ -51,7 +142,9 @@
   var CONFIG_VERSION = 2;
   var OPERATIONS = ['addition', 'cancellation'];
   var MODES = ['guided', 'free'];
+  /** @type {ThemeName[]} */
   var THEMES = ['cars', 'mermaids'];
+  /** @type {Object.<string, RangeBounds>} */
   var LEVEL_RANGES = {
     easy: { lower: 2, upper: 20 },
     medium: { lower: 10, upper: 50 },
@@ -64,18 +157,23 @@
    * not parent configuration. questOperations/playOperations
    * remain as the (currently both-operations) ceilings for older
    * callers. */
+  /** @type {Object.<string, QuestProfile>} */
   var profiles = {
     default: { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars',
       defaultRange: { lower: 0, upper: 20 }, defaultIndependentAnswers: true,
       questOperations: ['addition', 'cancellation'], playOperations: ['addition', 'cancellation'] }
   };
 
+  /** @param {*} name @returns {boolean} */
   function isKnown(name) {
     return typeof name === 'string' && Object.prototype.hasOwnProperty.call(profiles, name);
   }
+  /** @param {*} name @returns {string} */
   function profileName(name) { return isKnown(name) ? name : 'default'; }
+  /** @param {*} name @returns {QuestProfile} */
   function getProfile(name) { return profiles[profileName(name)]; }
 
+  /** @param {*} pathname @param {*} storedOverride @returns {string} */
   function resolveProfile(pathname, storedOverride) {
     /* One profile for every environment: the retired kid
      * environments no longer resolve a personalized profile, and
@@ -85,34 +183,49 @@
     return 'default';
   }
 
+  /** @param {string} [pathname] @returns {string} */
   function environmentFor(pathname) {
     pathname = pathname || '';
     if (pathname.indexOf('/test/') !== -1) return '/test/';
     return '/';
   }
+  /** @param {string} [pathname] @returns {string} */
   function storageKeyFor(pathname) { return 'quest-profile:' + environmentFor(pathname); }
+  /** @param {string} [pathname] @returns {string} */
   function levelStorageKeyFor(pathname) { return 'quest-level:' + environmentFor(pathname); }
+  /** @param {string|undefined} pathname @param {*} name @returns {string} */
   function configStorageKeyFor(pathname, name) {
     return 'quest-config:' + environmentFor(pathname) + ':' + profileName(name);
   }
+  /** @param {*} name @returns {boolean} */
   function isKnownLevel(name) {
     return name === 'easy' || name === 'medium' || name === 'big';
   }
 
+  /** @template T @param {T} value @returns {T} */
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  /** @param {*} raw @returns {*} */
   function parse(raw) {
     if (typeof raw !== 'string') return raw;
     try { return JSON.parse(raw); } catch (e) { return null; }
   }
+  /** @param {*} value @returns {boolean} */
   function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
   }
+  /** @param {*} value @param {number} fallback @returns {number} */
   function clampInteger(value, fallback) {
     var n = typeof value === 'number' ? value : Number(value);
     if (!Number.isFinite(n)) n = fallback;
     return Math.max(0, Math.min(100, Math.round(n)));
   }
+  /** @template {Object.<string, boolean>} T
+   * @param {*} raw @param {string[]} keys @param {T} defaults @returns {T} */
   function normalizeFlags(raw, keys, defaults) {
+    /* Built key by key from the caller's key list, so the scratch
+     * object itself is dynamic; the declared T at the boundary is
+     * the contract, and the junk suite verifies it at runtime. */
+    /** @type {*} */
     var out = {};
     keys.forEach(function (key) {
       out[key] = isObject(raw) && typeof raw[key] === 'boolean' ? raw[key] : defaults[key];
@@ -122,6 +235,7 @@
     }
     return out;
   }
+  /** @param {*} raw @param {RangeBounds} fallback @param {boolean} [guided] @returns {RangeBounds} */
   function normalizeRange(raw, fallback, guided) {
     var source = isObject(raw) ? raw : {};
     var lower = clampInteger(source.lower, fallback.lower);
@@ -149,6 +263,7 @@
    * gets no floor. When the floor itself exceeds 100, lower
    * comes down to 50, the largest lower bound whose floor (100)
    * still fits. */
+  /** @param {RangeBounds} range @param {OperationFlags} operations @param {boolean} guided @returns {RangeBounds} */
   function rangeWithFeasibilityFloor(range, operations, guided) {
     if (!guided || !operations || !operations.addition) return range;
     var floor = 2 * Math.max(1, range.lower);
@@ -157,6 +272,7 @@
     return range;
   }
 
+  /** @param {*} name @returns {NormalizedConfig} */
   function defaultConfig(name) {
     var prof = getProfile(name);
     return {
@@ -170,6 +286,7 @@
     };
   }
 
+  /** @param {*} raw @param {string} group @returns {OperationFlags} */
   function legacyRow(raw, group) {
     var source = isObject(raw) && isObject(raw[group]) ? raw[group] : {};
     var row = {
@@ -182,6 +299,7 @@
     }
     return row;
   }
+  /** @param {OperationFlags} a @param {OperationFlags} b @returns {boolean} */
   function sameRow(a, b) {
     return a.addition === b.addition && a.cancellation === b.cancellation;
   }
@@ -189,6 +307,7 @@
   /* Normalize v2, migrate the legacy shape, or return the profile
    * default. legacy may be { level: 'easy'|'medium'|'big' } — the
    * stored level for this environment, read by loadConfig(). */
+  /** @param {*} raw @param {*} [name] @param {{level?: *}} [legacy] @returns {NormalizedConfig} */
   function normalizeConfig(raw, name, legacy) {
     var prof = getProfile(name);
     var defaults = defaultConfig(name);
@@ -207,6 +326,7 @@
 
     if (parsed.version === CONFIG_VERSION) {
       var modes = normalizeFlags(parsed.modes, MODES, defaults.modes);
+      /** @type {NormalizedConfig} */
       var out = {
         version: CONFIG_VERSION,
         operations: normalizeFlags(parsed.operations, OPERATIONS, defaults.operations),
@@ -255,36 +375,45 @@
   }
 
 
+  /** @param {NormalizedConfig} [config] @returns {string[]} */
   function enabledOperations(config) {
+    /** @type {Object.<string, boolean>} */
     var flags = config && config.operations ? config.operations : {};
     var ops = OPERATIONS.filter(function (op) { return flags[op] !== false; });
     return ops.length ? ops : OPERATIONS.slice();
   }
+  /** @param {NormalizedConfig} [config] @returns {string[]} */
   function enabledModes(config) {
+    /** @type {Object.<string, boolean>} */
     var flags = config && config.modes ? config.modes : {};
     var modes = MODES.filter(function (mode) { return flags[mode] !== false; });
     return modes.length ? modes : MODES.slice();
   }
+  /** @param {NormalizedConfig} [config] @returns {string[]} */
   function enabledQuestOperations(config) {
     return config && config.modes && config.modes.guided === false
       ? [] : enabledOperations(config);
   }
+  /** @param {NormalizedConfig} [config] @returns {string[]} */
   function enabledPlayOperations(config) {
     return config && config.modes && config.modes.free === false
       ? [] : enabledOperations(config);
   }
+  /** @param {NormalizedConfig} config @param {string} operation @param {string} mode @returns {boolean} */
   function isEnabled(config, operation, mode) {
     if (!config || config.needsResolution) return false;
     if (OPERATIONS.indexOf(operation) === -1 || MODES.indexOf(mode) === -1) return false;
     return enabledOperations(config).indexOf(operation) !== -1 &&
       enabledModes(config).indexOf(mode) !== -1;
   }
+  /** @param {NormalizedConfig} config @param {*} name @returns {boolean} */
   function effectiveIndependentAnswers(config, name) {
     return !!(config && !config.needsResolution && config.modes &&
       config.modes.guided !== false && config.independentAnswers &&
       getProfile(name).mentalAnswer);
   }
 
+  /** @param {*} storage @returns {*} */
   function storageOrNull(storage) {
     if (storage) return storage;
     try { return (typeof localStorage !== 'undefined' && localStorage) || null; } catch (e) { return null; }
@@ -307,6 +436,7 @@
    * and saved under this environment's key, so a kid's iPad keeps
    * the setup a parent configured there. Only the configuration
    * migrates — no progress or other storage is touched. */
+  /** @param {string} [pathname] @param {*} [storage] @returns {LoadedConfig} */
   function loadConfig(pathname, storage) {
     var store = storageOrNull(storage);
     var name = resolveProfile(pathname, null);
@@ -345,6 +475,7 @@
       adoptedLegacyConfig: false
     };
   }
+  /** @param {string|undefined} pathname @param {*} name @param {*} config @param {*} [storage] @returns {NormalizedConfig} */
   function saveConfig(pathname, name, config, storage) {
     var store = storageOrNull(storage);
     var normalized = normalizeConfig(config, name);
