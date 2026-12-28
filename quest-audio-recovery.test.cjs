@@ -300,7 +300,7 @@ async function firstTapRace(game, a, b, landmark) {
         * before the fetch — the shared transport loads while its
         * one bounded resume runs, then aborts unclaimed if the
         * context never comes back. */
-       'audio/lets-find-out-why.mp3'].sort(),
+       'audio/lets-find-out-why-a-major.mp3'].sort(),
       'sprites + victory + attempt-feedback phrases preload eagerly, and the celebration song warms at exercise start');
     assert(!d.querySelector('.choice-btn').disabled,
       'choice buttons stay open while sprites load');

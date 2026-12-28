@@ -58,7 +58,7 @@ async function settle(t) {
  * entry wherever a speech accessor would otherwise meet it
  * (its deferred start can land after the boot settle drains). */
 function skipSong(t) {
-  while (t.pending[0] && t.pending[0].text === 'audio/lets-find-out-why.mp3') {
+  while (t.pending[0] && t.pending[0].text === 'audio/lets-find-out-why-a-major.mp3') {
     const u = t.pending.shift(); if (u.onend) u.onend();
   }
 }

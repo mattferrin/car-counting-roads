@@ -292,8 +292,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-song-dance.js",
-  "sharedHash": "52c82391ec1aa242",
-  "reason": "Single-source in quest-song-dance.js since the 2026-12-24 twin-controller unification (slice 10, song dance): beginSongDance was byte-identical in both controllers; it now lives in the QuestSongDance factory, with the song-dance state and the 540ms FIND_OUT_WHY_BEAT_MS grid as factory instance state (only the four song-dance functions ever touched them), the QuestAudio transport and reducedMotion passed as stable values, and the equation DOM slots eqA/eqB/eqQ — which stay controller slots — read through deps getters at call time in the same order the mirrored body read them, so no call timing changes by construction. It calls the factory's own stopSongDance / applySongDanceBeat directly. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "688b37b33f23107f",
+  "reason": "Single-source in quest-song-dance.js since the 2026-12-24 twin-controller unification (slice 10, song dance): beginSongDance was byte-identical in both controllers; it now lives in the QuestSongDance factory, with the song-dance state and the 574ms FIND_OUT_WHY_BEAT_MS grid as factory instance state (only the four song-dance functions ever touched them), the QuestAudio transport and reducedMotion passed as stable values, and the equation DOM slots eqA/eqB/eqQ — which stay controller slots — read through deps getters at call time in the same order the mirrored body read them, so no call timing changes by construction. It calls the factory's own stopSongDance / applySongDanceBeat directly. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "bigCheerSound",

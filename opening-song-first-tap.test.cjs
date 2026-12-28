@@ -59,7 +59,7 @@ const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setIm
 let checks = 0;
 function ok(cond, label) { assert(cond, label); checks++; }
 
-const SONG_URL = 'audio/lets-find-out-why.mp3';
+const SONG_URL = 'audio/lets-find-out-why-a-major.mp3';
 
 /* ================= transport: sounding vs pending ================= */
 function makeStorage() {
@@ -78,8 +78,8 @@ function freshAudio() {
     constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
     resume() { this.state = 'running'; return Promise.resolve(); }
     decodeAudioData() {
-      return Promise.resolve({ duration: 18.1, sampleRate: 48000,
-        length: 868800, numberOfChannels: 2, getChannelData: () => new Float32Array(8) });
+      return Promise.resolve({ duration: 19.163, sampleRate: 48000,
+        length: 919824, numberOfChannels: 2, getChannelData: () => new Float32Array(8) });
     }
     createBufferSource() {
       const src = { buffer: null, onended: null, connect() {}, disconnect() {},
