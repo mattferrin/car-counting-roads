@@ -100,8 +100,13 @@
     },
     {
       "id": "reading-placement",
-      "label": "Word Quest prototype — placement mock, Word Quest card on Pick a game",
+      "label": "Word Quest prototype — placement, Word Quest inside Solve on Pick a game",
       "link": "https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=placement"
+    },
+    {
+      "id": "reading-settings",
+      "label": "Word Quest prototype — Parental Settings, Words: Sounds → Letters (encoding)",
+      "link": "https://mathachoo.com/test/index.html#wordQuest=session"
     }
   ]
 }

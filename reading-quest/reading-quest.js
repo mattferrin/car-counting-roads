@@ -124,7 +124,21 @@
 
   /* ---------- rotation + scenario seeding ---------- */
   var IDS = W.WORDS.map(function (w) { return w.id; });
-  var rotation = R.create({ wordIds: IDS });
+  /* Parental Settings' Words block (word-quest-settings.js)
+   * writes session settings; this page is their other reader.
+   * The bank and the starting stage shape only the ordinary
+   * rotation — the pinned scenarios (stage4 / naked / rotation)
+   * restore their exact states and ignore them. The chant
+   * preference applies to every encounter. No record (an
+   * ordinary state-link visit) means the clean defaults. */
+  var wqSettings = (window.WordQuestSettings && window.WordQuestSettings.read)
+    ? window.WordQuestSettings.read() : null;
+  var pinnedScenario = ['stage4', 'naked', 'rotation']
+    .indexOf(spec.scenario) >= 0;
+  var bank = (!pinnedScenario && wqSettings) ? wqSettings.words : IDS;
+  var startStage = (!pinnedScenario && wqSettings) ? wqSettings.startStage : 1;
+  var chantAutoplay = !wqSettings || wqSettings.chant !== false;
+  var rotation = R.create({ wordIds: bank, startStage: startStage });
   var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
   var firstPick = null;       // {id, via} forced by the state link
   var skipChant = false;
@@ -158,8 +172,8 @@
       log: ['seed rotation scenario — cat is at counter 3, rescue due'] });
     // First pick comes from rotation.next(): the rescue.
   } else {
-    rotation.seed(['cat', 'dog', 'sun']);
-    firstPick = { id: 'cat', via: 'forced' };
+    rotation.seed(bank);
+    firstPick = { id: bank[0], via: 'forced' };
     if (spec.scenario === 'shift') { skipChant = true; startShift = true; }
     if (spec.scenario === 'caps') { skipChant = true; startCaps = true; }
     if (spec.scenario === 'rival') { skipChant = true; }
@@ -247,7 +261,11 @@
     var line = W.chantDisplay(cur.word, cur.pos);
     $('chant-line').textContent = line;
     $('trio-zone').hidden = true;
-    if (skipChant) { skipChant = false; revealChoices(); return; }
+    if (skipChant || !chantAutoplay) {
+      skipChant = false;
+      revealChoices();
+      return;
+    }
     $('chant-skip').hidden = false;
     var token = ++chantToken;
     speak(W.chantSpoken(cur.word, cur.pos), function () {

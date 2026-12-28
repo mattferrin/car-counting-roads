@@ -47,7 +47,11 @@ const EXEMPTIONS = [
       'surface outside the settled Android icon set (follow-up)' },
   { file: 'power-of-ten.js', hex: '2192', markers: ['equationText'],
     reason: 'incomplete-equation suffix in the fusion equation string: ' +
-      'equation typography, not an icon' }
+      'equation typography, not an icon' },
+  { file: 'word-quest-settings.js', hex: '2192', markers: ['Sounds '],
+    reason: 'adult settings heading typography: the approved ' +
+      'Sounds → Letters (encoding) label — the arrow is the label\u2019s ' +
+      'punctuation, not an icon or control' }
 ];
 
 function stripComments(text) {
