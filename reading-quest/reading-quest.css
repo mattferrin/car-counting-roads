@@ -206,7 +206,7 @@ main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
 #celebrate, #naked-celebrate { text-align: center; margin-top: 14px; }
 .rq-stars { font-size: 30px; min-height: 44px; }
 .rq-stars .rq-star { display: inline-block; animation: rq-pop 500ms ease both; color: #d9a62e; }
-@keyframes rq-pop { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rq-pop { from { transform: perspective(300px) scale(0.2) rotateY(-32deg); opacity: 0; } to { transform: perspective(300px) scale(1) rotateY(0deg); opacity: 1; } }
 .rq-party-line { font-size: 17px; color: var(--rq-muted); min-height: 26px; margin: 0 0 16px; }
 
 /* Placement view: the real Pick-a-game screen, framed live. */
