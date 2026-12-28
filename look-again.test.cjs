@@ -182,6 +182,18 @@ function wiring() {
     css.indexOf('@keyframes qc-pattern-beat-pulse') + 220);
   ok(tokenPulse.includes('rotateY(') && tokenPulse.includes('perspective('),
     'the pattern token beat pulse turns in depth on the same cycle, not a flat scale');
+  const fall = css.slice(css.indexOf('@keyframes qc-accent-fall'),
+    css.indexOf('@keyframes qc-accent-fall') + 700);
+  ok(fall.includes('rotateY(') && fall.includes('perspective(') && fall.includes('scale(1.14)'),
+    'the holiday accent icons tumble in depth as they fall (angled turn + in/out scale), not a flat drop');
+  ok(css.includes('.qc-stage.qc-look-again .qc-accent-flake') &&
+     css.includes('animation-name: qc-accent-fall, qc-accent-beat;') &&
+     css.includes('@keyframes qc-accent-beat'),
+    'while the song sounds, the fallen holiday icons join the beat as a chorus line (second animation on the independent translate/scale properties)');
+  const accentBeat = css.slice(css.indexOf('@keyframes qc-accent-beat'),
+    css.indexOf('@keyframes qc-accent-beat') + 160);
+  ok(accentBeat.includes('scale: .94') && accentBeat.includes('scale: 1.1'),
+    'the chorus bob moves in and out (smaller/farther to larger/nearer) on the beat');
   const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
   ok(!!patternBeatRule,
     'one CSS rule gives the pattern units the same 1170ms beat cycle with the stagger delays overridden — unison flips on the beat');
