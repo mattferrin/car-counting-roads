@@ -250,7 +250,8 @@ const AREAS = {
       'quest-clip-preload.test.cjs', 'audio-preload.test.cjs',
       'durable-restore.test.cjs', 'stuck-next-recovery.test.cjs',
       'little-treasures.test.cjs', 'word-quest-card.test.cjs',
-      'word-quest-settings.test.cjs', 'dual-range.test.cjs',
+      'word-quest-settings.test.cjs', 'word-quest-settings-harmony.test.cjs',
+      'dual-range.test.cjs',
     ],
     gates: ['telemetry'],
     // integration suites: navigation-terminology, visual-harmony,
@@ -490,6 +491,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'word-quest-settings.js', reason: 'site silo subject (the Word Quest session settings store + its Parental Settings Words block, loaded by the gate and the Word Solve page at the slice root): root until the dedicated site silo move' },
   { file: 'subject-badges.js', reason: 'site silo subject (the Parental Settings subject badges — pure SVG glyph-circle builders consumed only by word-quest-settings.js, loaded by the gate at the slice root beside it): root until the dedicated site silo move' },
   { file: 'word-quest-settings.test.cjs', reason: 'site silo suite (the flag-gated Words category in Parental Settings + the session settings store): root until the dedicated site silo move, with every other site suite' },
+  { file: 'word-quest-settings-harmony.test.cjs', reason: 'site silo suite (the Parental Settings harmonization pins — harmony tokens, bridge form, Words default-off, EXPERIMENTAL tag — split from word-quest-settings.test.cjs at the size cap): root until the dedicated site silo move' },
   { file: 'dual-range.js', reason: 'site silo subject (the shared two-ended range slider every Parental Settings range runs on, loaded by the gate at the slice root beside parent-settings.js): root until the dedicated site silo move' },
   { file: 'dual-range.test.cjs', reason: 'site silo suite (the shared range slider mechanism — integer latching, clamping, keyboard): root until the dedicated site silo move, with every other site suite' },
   // Repo pointer: the workflow reads it at the root by contract.

@@ -7,16 +7,13 @@
  * on). The record lives in session storage under the registered
  * `word-quest:settings` key — session only, never persisted.
  * The categories (gate only): with the `wordQuest` flag on, Operations
- * groups into two sibling CARDS of identical grammar — Numbers and
- * Words — each crowned by a header band (medallion, subject badge,
- * master switch; off collapses it to its header plus one line), one
- * boxed section per operation (name, switch, slider, examples), and a
- * sync bridge on the seam between them. Words holds decoding first,
- * then encoding (both live on word-quest.html). Off categories are
- * absent from the game list, never greyed (word-quest-card.js). This
- * script also owns the one canonical Solve description and its
- * state-aware badge. Flag off, it changes nothing. On /test/,
- * #wordQuest=session opens the panel. */
+ * groups into two sibling CARDS — Numbers and Words — each crowned by a
+ * header band (medallion, badge, master switch; off collapses it to its
+ * header plus one line), one boxed section per operation, and a sync
+ * bridge on the seam. Words holds decoding first, then encoding (both
+ * live on word-quest.html); this script also owns the one canonical
+ * Solve description and its state-aware badge. Flag off, it changes
+ * nothing; on /test/, #wordQuest=session opens the panel. */
 (function (root) {
   'use strict';
   /* ---------- the session settings store ---------- */
@@ -240,8 +237,7 @@
     head.appendChild(medallion);
     head.appendChild(badgeEl(cat === 'numbers' ? 'numbers' : 'letters', true));
     if (cat === 'words') {
-      /* The header row is at capacity at phone width: the tag rides
-       * under the name rather than forcing the row wider than the card. */
+      /* The tag rides under the name: the header row is at capacity. */
       var nameWrap = el('span', 'parent-cat-name-wrap');
       nameWrap.appendChild(el('span', 'parent-cat-name', name));
       var expTag = el('span', 'wq-exp-tag', 'Experimental');
@@ -276,8 +272,7 @@
     return s;
   }
 
-  /* The sync bridge: a centred pill straddling the seam between the
-   * sections — small switch, link icon, label; not a third row. */
+  /* The sync bridge: a centred pill on the seam — switch, icon, label. */
   var LINK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
   function syncBridge(cat) {
     var row = el('label', 'parent-sync-bridge');
@@ -431,8 +426,7 @@
 
   var decExamples = null;
   var encExamples = null;
-  /* Words examples: the Numbers pattern, from the bank (reading-words.js
-   * owns the picks). Decoding reads whole words; encoding blanks letter 1. */
+  /* Words examples: the Numbers pattern, from the bank's own picks. */
   function renderWordExamples() {
     var RW = root.ReadingWords;
     if (!RW || !RW.examplesLine) return;
@@ -485,9 +479,8 @@
 
   /* ----- assembly ----- */
 
-  /* The one canonical Solve description: the modes fieldset's Solve line,
-   * read live from the category masters on every flip (applyCategories
-   * re-renders it); the row's subject badge rides the same render. */
+  /* The one canonical Solve description, read live from the category
+   * masters on every flip; the row's subject badge rides the render. */
   var modes = panel.querySelector('.parent-modes');
   var guidedInput = modes && modes.querySelector('[data-mode="guided"]');
   var guidedLabel = guidedInput && guidedInput.closest('label');
@@ -510,7 +503,6 @@
     solveDesc.textContent = cats.numbers
       ? (cats.words ? SOLVE_TEXT.both : SOLVE_TEXT.numbers) : SOLVE_TEXT.words;
   }
-  /* Row badges trail the name (headers lead it): Solve's is state-aware. */
   var solveBadge = null;
   var gStrong = guidedLabel && guidedLabel.querySelector('strong');
   if (gStrong) { solveBadge = badgeEl('mixed', false); gStrong.appendChild(solveBadge); }
