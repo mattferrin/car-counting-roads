@@ -414,7 +414,7 @@ typeof-exercise guard was always true (exercise is a
 declared slot) and is read through the exercise getter.
 The journey/planning/routing core (parentConfig,
 guidedEnabled, disableBannerButtons, forwardToOperation,
-forwardToLandingOrGames, startPlannedChoice,
+forwardToLandingOrGames, forwardToGames, startPlannedChoice,
 startPlannedOrdinary, startRequired, showJourney,
 refreshChoices) is likewise single-source in
 `quest-planners.js` (`QuestPlanners.create(deps)`, slice

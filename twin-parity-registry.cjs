@@ -634,6 +634,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): flyGuessIntoEquation was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "forwardToGames",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-planners.js",
+  "sharedHash": "86865c34a6c05223",
+  "reason": "Single-source in quest-planners.js since 2026-12-28 (Solve exit-door inventory follow-up): the inverse preview's stage-2 New/Next exit was a raw location.replace('games.html') hand-mirrored inside both controllers' initQuest — the one programmatic exit bypassing the planners routing door; it now routes through this shared body, gaining the door's disableBannerButtons and the __questForward marker (a same-window stand-down signal only: the startup guard, adult-nav's overlay suppression and the presentation gate read it on the source page; games.html never reads it, and forwardToLandingOrGames already records the same 'games.html' value for the same destination). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
   "name": "forwardToLandingOrGames",
   "kind": "shared",
   "counts": {
@@ -1684,9 +1695,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged.",
-  "addHash": "11cf758d95c1a357",
-  "canHash": "de21edffed1ab5ac"
+  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged.",
+  "addHash": "9967477141254ab0",
+  "canHash": "14b54373dc9bfdc6"
  },
  {
   "name": "layoutPools",

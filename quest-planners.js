@@ -7,7 +7,8 @@
  * What lives here, single-source: the parent-config reads
  * (parentConfig, guidedEnabled), the banner/forward routing
  * (disableBannerButtons, forwardToOperation,
- * forwardToLandingOrGames), the planned-exercise starters
+ * forwardToLandingOrGames, forwardToGames), the
+ * planned-exercise starters
  * (startPlannedChoice, startPlannedOrdinary, startRequired),
  * the journey entry itself (showJourney, 74 lines — the
  * largest mirrored body in either controller) and the choice
@@ -88,6 +89,24 @@
       disableBannerButtons();
       window.__questForward = target;
       try { location.replace(target); } catch (e) {}
+      return true;
+    }
+
+    /* The inverse preview's exit: stage 2's New/Next leaves the
+     * preview for the games page. Until 2026-12-28 this was a raw
+     * location.replace('games.html') hand-mirrored inside both
+     * controllers' initQuest — the one programmatic exit that
+     * bypassed this door (Solve exit-door inventory). It gains
+     * the door's banner disabling and the __questForward marker.
+     * The marker is a same-window stand-down signal only (the
+     * startup guard, adult-nav's overlay suppression and the
+     * presentation gate read it on THIS page); games.html never
+     * reads it, and forwardToLandingOrGames already records the
+     * same 'games.html' value for the same destination. */
+    function forwardToGames() {
+      disableBannerButtons();
+      window.__questForward = 'games.html';
+      try { location.replace(window.__questForward); } catch (e) {}
       return true;
     }
 
@@ -249,6 +268,7 @@
       disableBannerButtons: disableBannerButtons,
       forwardToOperation: forwardToOperation,
       forwardToLandingOrGames: forwardToLandingOrGames,
+      forwardToGames: forwardToGames,
       startPlannedChoice: startPlannedChoice,
       startPlannedOrdinary: startPlannedOrdinary,
       startRequired: startRequired,

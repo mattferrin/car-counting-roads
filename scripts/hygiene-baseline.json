@@ -38,8 +38,8 @@
    "reason": "legacy-actionable: shared move-generation scaffolding; unify under the quest-range pattern when next touched"
   },
   {
-   "key": "duplicate-block:addition-quest.js|cancellation-quest.js:538",
-   "reason": "declared-twin: hand-mirrored twin controllers; every function is registered in twin-parity-registry.cjs (mirrored / declared-difference / shared-extracted) and hash-locked by twin-parity.test.cjs. Block grew 533 -> 538 on 2026-12-27: the onPatternReturnVisit hook landed identically in both controllers' PowerOfTen.create options (pattern Undo return visit)."
+   "key": "duplicate-block:addition-quest.js|cancellation-quest.js:539",
+   "reason": "declared-twin: hand-mirrored twin controllers; every function is registered in twin-parity-registry.cjs (mirrored / declared-difference / shared-extracted) and hash-locked by twin-parity.test.cjs. Block grew 533 -> 538 on 2026-12-27: the onPatternReturnVisit hook landed identically in both controllers' PowerOfTen.create options (pattern Undo return visit). Block grew 538 -> 539 on 2026-12-28: the forwardToGames alias line landed identically in both controllers (Solve exit-door dedup: the inverse-preview exit now routes through quest-planners.js)."
   },
   {
    "key": "duplicate-block:addition-strategic-quest.test.cjs|strategic-quest.test.cjs:29",
