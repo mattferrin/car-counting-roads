@@ -5,7 +5,7 @@
  *
  * The inverse pair is the one exercise type with stage songs,
  * and the redesign sings ALL of them from ONE file: the whole
- * recording (audio/now-we-go-up-down-single.mp3) is the only
+ * recording (audio/now-we-go-up-down-single-d.mp3) is the only
  * inverse entry in the quest-songs.js table; the transport
  * decodes it once and derives every clip in memory — the
  * direction phrase that cues each counted beat ("Now we go
@@ -47,7 +47,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 let checks = 0;
 function ok(cond, label) { assert(cond, label); checks++; }
 
-const SINGLE = 'audio/now-we-go-up-down-single.mp3';
+const SINGLE = 'audio/now-we-go-up-down-single-d.mp3';
 /* Slice identity in the mocked realm (sample rate 1000, so
  * one second is 1000 samples): [startSample, length]. */
 const SLICES = {
@@ -74,7 +74,7 @@ function wiringSongs() {
   const songs = require('./quest-songs');
   const entry = songs.find((s) => s.key === 'now-we-go-up-down');
   ok(!!entry, 'quest-songs: now-we-go-up-down is enumerated in the one table');
-  ok(entry && entry.stem === 'now-we-go-up-down-single' &&
+  ok(entry && entry.stem === 'now-we-go-up-down-single-d' &&
      entry.url === SINGLE && entry.claim === 'mathachoo:now-we-go-up-down-played:',
     'quest-songs: the one inverse entry is the whole recording');
   const asset = path.join(__dirname, SINGLE);
