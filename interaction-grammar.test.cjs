@@ -397,10 +397,10 @@ has(worlds, '.parent-settings summary:active .parent-settings-chevron', 'box-sha
 has(worlds, '.parent-choice:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
 has(worlds, '.world-toggle', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
 has(worlds, '.world-choice', 'min-height:58px', 'counting-worlds.css');
-has(worlds, '.parent-settings summary:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
+has(worlds, '.parent-settings summary:focus-visible', 'outline:3px solid var(--mh-focus)', 'counting-worlds.css');
 has(worlds, '.parent-resolution-confirm', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
 has(worlds, '.parent-resolution-confirm', 'min-height:48px', 'counting-worlds.css');
-has(worlds, '.parent-resolution-confirm:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
+has(worlds, '.parent-resolution-confirm:focus-visible', 'outline:3px solid var(--mh-focus)', 'counting-worlds.css');
 /* Dual-handle range: 44px touch handles with a drawn bottom edge,
  * track/fill/ticks are pictures (pointer-events none), the line
  * itself owns the drag (touch-action none). */
@@ -410,7 +410,7 @@ has(worlds, '.range-handle', 'border-radius:50%', 'counting-worlds.css');
 has(worlds, '.range-handle', 'box-shadow:0 3px 0 rgba(35,63,84,.35)', 'counting-worlds.css (handle edge)');
 has(worlds, '.range-handle', 'touch-action:none', 'counting-worlds.css');
 has(worlds, '.range-handle:active', 'transform:scale(.96)', 'counting-worlds.css');
-has(worlds, '.range-handle:focus-visible', 'outline:3px solid #1668d6', 'counting-worlds.css');
+has(worlds, '.range-handle:focus-visible', 'outline:3px solid var(--mh-focus)', 'counting-worlds.css');
 ok(worlds.includes('.range-track,.range-fill{position:absolute;top:25px;height:10px;border-radius:999px;pointer-events:none}'),
    'counting-worlds: range track/fill are pictures, not pressable');
 has(worlds, '.range-tick', 'pointer-events:none', 'counting-worlds.css');
