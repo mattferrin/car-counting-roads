@@ -48,8 +48,13 @@
   box-shadow: 0 1px 0 rgba(35, 63, 84, .08), 0 18px 36px rgba(41, 75, 88, .12);
 }
 .install-card > * { position: relative; z-index: 1; }
+/* The tagline is a standalone reassurance and the heading below it
+ * is the task — two separate thoughts, separated by whitespace
+ * alone (no rule or dash, which would add a third element to parse
+ * in a card that separates everything else by space). The gap is a
+ * full 24px so the break reads at a glance, not as one block. */
 .install-tagline {
-  margin: 0 auto 8px; max-width: 40ch;
+  margin: 0 auto 24px; max-width: 40ch;
   font-size: 16.5px; line-height: 1.4; font-weight: 700;
   color: var(--mh-ink, #294B58);
 }

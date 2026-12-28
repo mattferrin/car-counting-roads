@@ -307,6 +307,10 @@ async function main() {
       'install.css: paints from harmony tokens + shared tap grammar');
     ok(!/#245c49|#243247|#f8fafc/i.test(css),
       'install.css: reference generic slate/green palette discarded');
+    const taglineBlock = (css.match(/\.install-tagline \{([^}]*)\}/) || [])[1] || '';
+    const taglineGap = Number((taglineBlock.match(/margin: 0 auto (\d+)px/) || [])[1]);
+    ok(taglineGap >= 20,
+      'install.css: tagline stands clear of the heading (whitespace separation, >= 20px)');
     ok(css.includes('@media (prefers-reduced-motion: reduce)'),
       'install.css: reduced motion respected');
     ok(css.includes(':focus-visible'), 'install.css: visible focus');
