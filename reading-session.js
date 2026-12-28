@@ -81,6 +81,10 @@
     if (spec.scenario === 'rival' || spec.scenario === 'sounds4' ||
       spec.scenario === 'sounds5') { out.skipChant = true; }
     if (spec.scenario === 'decode-rival') { out.skipTrace = true; }
+    /* The alpha experiment (alphabet line + alternating chant
+     * voices) rides the ordinary seed — CAT first, chant and
+     * all; the flag is the only difference it makes. */
+    if (spec.scenario === 'alpha') { out.alpha = true; }
   }
 
   function create(spec, mode) {
@@ -116,7 +120,8 @@
     }
     var rotation = R.create({ wordIds: bank, startStage: 1 });
     var out = { bank: bank, rotation: rotation, firstPick: null,
-      skipChant: false, skipTrace: false, startShift: false, startCaps: false };
+      skipChant: false, skipTrace: false, startShift: false, startCaps: false,
+      alpha: false };
     var seed = SEEDS[spec.scenario];
     if (seed) seed(rotation, out); else seedOrdinary(spec, bank, rotation, out);
     return out;
@@ -131,7 +136,7 @@
  * ordinary (unplayable, flag-off) one. */
 var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
   'rival', 'placement', 'sounds4', 'sounds5', 'digraph',
-  'decode', 'decode-rival', 'decode-stage4', 'decode-naked'];
+  'decode', 'decode-rival', 'decode-stage4', 'decode-naked', 'alpha'];
 
 function validPair(key, value) {
   if (key === 'v') return value === '1';

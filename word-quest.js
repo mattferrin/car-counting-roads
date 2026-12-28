@@ -175,6 +175,10 @@
 
   /* ---------- rotation + scenario seeding ---------- */
   var session = window.ReadingSession.create(spec, MODE);
+  /* The alpha experiment (alphabet line + alternating chant
+   * voices) rides only the session its state link seeded —
+   * every other session runs the plain flow, untouched. */
+  var ALPHA = !!session.alpha;
   var rotation = session.rotation;
   var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
 
@@ -248,6 +252,45 @@
     });
     host.setAttribute('aria-label', 'Word: ' + cur.word.word +
       (target >= 0 && !revealed ? ' — find the missing letter' : ''));
+    renderAlphaLine();
+  }
+
+  /* ---------- alpha experiment: the alphabet crosses the word ----------
+   * EXPERIMENT (scenario=alpha only, encoding): a faint a–z line
+   * runs diagonally through the equation — lower-left to
+   * upper-right — crossing exactly at the letter being asked
+   * for, so she can see that letter inside the alphabet, with
+   * its two neighbours beside it. The target letter stands at
+   * full strength, the neighbours a step behind, the rest
+   * faint; the word remains the main thing. Geometry is
+   * measured from the real target box, like the decoding
+   * trace. One variant, no settings, nothing stored. */
+  var ALPHA_CELL = 16, ALPHA_TILT = -14;
+  function renderAlphaLine() {
+    var host = $('word-equation');
+    var old = host.querySelector('.wq-alpha');
+    if (old) old.remove();
+    if (!ALPHA || MODE !== 'encoding' || !cur || cur.stage === 5) return;
+    var targetSpan = host.querySelector('.q');
+    if (!targetSpan) return;
+    var idx = currentTarget().charCodeAt(0) - 97;
+    if (idx < 0 || idx > 25) return;
+    var wrap = el('div', 'wq-alpha');
+    wrap.setAttribute('aria-hidden', 'true');
+    var strip = el('div', 'wq-alpha-strip');
+    'abcdefghijklmnopqrstuvwxyz'.split('').forEach(function (g, i) {
+      strip.appendChild(el('span',
+        i === idx ? 'wq-alpha-target'
+          : Math.abs(i - idx) === 1 ? 'wq-alpha-near' : null, g));
+    });
+    wrap.appendChild(strip);
+    host.appendChild(wrap);
+    var cx = targetSpan.offsetLeft + targetSpan.offsetWidth / 2;
+    var cy = targetSpan.offsetTop + targetSpan.offsetHeight / 2;
+    var ox = (idx + 0.5) * ALPHA_CELL;
+    strip.style.transformOrigin = ox + 'px 50%';
+    strip.style.transform = 'translate(' + (cx - ox) + 'px,' +
+      (cy - strip.offsetHeight / 2) + 'px) rotate(' + ALPHA_TILT + 'deg)';
   }
 
   /* ---------- normal encounter ---------- */
@@ -289,6 +332,78 @@
     runChant(++chantToken, true);
   }
 
+  /* ---------- alpha experiment: alternating chant voices ----------
+   * EXPERIMENT (scenario=alpha only): the chant's repetitions
+   * alternate voices — girl, guy, girl — the way Solve alternates
+   * its two recorded voices on the answer. Device speech has no
+   * canonical pair, so the two slots are filled from
+   * speechSynthesis.getVoices() by name where the device offers
+   * a recognisable female and a male voice; where it does not,
+   * the slots fall back to the one voice at two pitches. Which
+   * mode a chant actually used is reported on
+   * window.ReadingQuest.alphaVoices, so a hearing test never
+   * has to guess which one it heard. */
+  var FEMALE_VOICE = /female|samantha|zira|aria|jenny|joanna|salli|kimberly|kendra|ivy|allison|ava|susan|serena|fiona|moira|tessa|veena|lekha|karen|catherine/i;
+  var MALE_VOICE = /\bmale\b|david|daniel|alex|fred|tom|mark|guy|christopher|eric|brian|arthur|albert|bruce|james/i;
+  function chantVoices() {
+    var pick = { mode: 'pitch', girl: null, guy: null };
+    if (!synth) { pick.mode = 'none'; return pick; }
+    if (typeof synth.getVoices !== 'function') return pick; // pitch slots
+    
+    var voices = synth.getVoices() || [];
+    var en = voices.filter(function (v) { return /^en([-_]|$)/i.test(v.lang || ''); });
+    var pool = en.length ? en : voices;
+    pool.forEach(function (v) {
+      var name = v.name || '';
+      if (!pick.girl && FEMALE_VOICE.test(name) && !MALE_VOICE.test(name)) pick.girl = v;
+      else if (!pick.guy && MALE_VOICE.test(name) && !/female/i.test(name)) pick.guy = v;
+    });
+    if (pick.girl && pick.guy) pick.mode = 'named';
+    return pick;
+  }
+  function speakChantParts(token, onend, onstart) {
+    var pick = chantVoices();
+    window.ReadingQuest.alphaVoices = { mode: pick.mode,
+      girl: pick.girl ? pick.girl.name : null,
+      guy: pick.guy ? pick.guy.name : null };
+    if (!synth || !soundOn || pick.mode === 'none') {
+      if (onstart) onstart();
+      if (onend) onend();
+      return;
+    }
+    var parts = W.chantParts(cur.word, cur.pos);
+    var i = 0, begun = false;
+    function next() {
+      if (token !== chantToken) return; // stopped mid-chant: stay silent
+      if (i >= parts.length) { if (onend) onend(); return; }
+      var partIndex = i;
+      i++;
+      var slot = partIndex % 2; // girl, guy, girl
+      var u = new SpeechSynthesisUtterance(parts[partIndex]);
+      u.rate = 0.95;
+      if (pick.mode === 'named') u.voice = slot ? pick.guy : pick.girl;
+      else u.pitch = slot ? 0.85 : 1.15;
+      u.onstart = function () {
+        if (!begun) { begun = true; if (onstart) onstart(); }
+      };
+      var advanced = false;
+      function advance() {
+        if (advanced) return;
+        advanced = true;
+        /* The first part ending before it ever started is the
+         * browser's hold being cancelled by the watchdog: the
+         * chain dies here and the pending-chant path owns the
+         * replay, exactly as in the plain flow. */
+        if (!begun && partIndex === 0) return;
+        next();
+      }
+      u.onend = advance;
+      u.onerror = advance;
+      synth.speak(u);
+    }
+    next();
+  }
+
   /* The chant, spoken. Mobile browsers hold speechSynthesis
    * until a user gesture; there is no start gate to provide
    * one, so if this attempt never starts, the chant stays
@@ -298,13 +413,16 @@
   var pendingChant = null;
   function runChant(token, armWatchdog) {
     var started = false, done = false;
-    speak(W.chantSpoken(cur.word, cur.pos), function () {
+    var finish = function () {
       done = true;
       if (token !== chantToken) return;
       pendingChant = null;
       $('chant-skip').hidden = true;
       revealChoices();
-    }, function () { started = true; });
+    };
+    var begin = function () { started = true; };
+    if (ALPHA) speakChantParts(token, finish, begin);
+    else speak(W.chantSpoken(cur.word, cur.pos), finish, begin);
     if (!armWatchdog || !synth) return;
     setTimeout(function () {
       if (started || done || token !== chantToken) return;
@@ -547,6 +665,7 @@
    * No start gate: entering lands directly on the first
    * exercise; the scenario's seeded case state applies as it
    * opens. */
+  if (ALPHA) window.addEventListener('resize', renderAlphaLine);
   updateSoundToggle();
   if (session.startShift) shiftArmed = true;
   if (session.startCaps) capsOn = true;

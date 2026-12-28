@@ -28,6 +28,15 @@
 #chant-skip { display: block; margin: 10px auto 0; }
 #chant-skip[hidden] { display: none; }
 
+/* Hear again: the shared speaker artwork (the Little Treasures
+ * controls/speak symbol, the same one source the keypad speaker
+ * and the celebration's Speak button use) beside two early-reader
+ * words. The icon is sized here the way the nav's sound pill
+ * sizes its own lt icon. */
+#chant-replay { display: inline-flex; align-items: center; gap: 6px; }
+#chant-replay[hidden] { display: none; }
+#chant-replay .lt-icon { width: 22px; height: 22px; }
+
 /* ---- the equation's word states ----
  * The equation's own spans carry the word; these two classes are
  * decoding's light: the lit unit (the sound being asked for) and
@@ -41,6 +50,28 @@
 /* The naked word is the same equation, read at full size: the
  * word alone, nothing missing, nothing helping. */
 body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3px; }
+
+/* ---- alpha experiment: the alphabet crosses the word ----
+ * EXPERIMENT (scenario=alpha only; the controller builds this
+ * only there): a faint a–z line runs diagonally through the
+ * equation, crossing at the letter being asked for. The word
+ * stays the main thing — the line is small and faint, its
+ * target letter stands at full strength, its two alphabet
+ * neighbours a step behind the rest. The strip's transform
+ * (measured from the real target box) is set by word-quest.js;
+ * only the look lives here. */
+.equation { position: relative; }
+.wq-alpha { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+.wq-alpha-strip { position: absolute; left: 0; top: 0; display: flex; align-items: center; }
+.wq-alpha-strip span {
+  width: 16px; flex: none; text-align: center;
+  font-size: 13px; font-weight: 700; line-height: 1;
+  color: var(--mh-muted); opacity: .28;
+}
+.wq-alpha-strip span.wq-alpha-near { opacity: .6; }
+.wq-alpha-strip span.wq-alpha-target {
+  color: var(--mh-ink); opacity: 1; font-size: 17px; font-weight: 800;
+}
 
 /* ---- the keyboard ----
  * One QWERTY surface in its true layout. Rows keep their
@@ -89,7 +120,7 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 11px; font-weight: 800; letter-spacing: .5px;
 }
-.wq-mod-icon { width: 22px; height: 22px; }
+.wq-mod-icon { width: 26px; height: 26px; }
 /* Armed (Shift one-shot / Caps on) is a state variant declared
  * in mathachoo-harmony.css beside the other pressable state
  * rules (engaged = control-line border, control ink, pressed

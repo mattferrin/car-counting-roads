@@ -409,6 +409,10 @@ body.startup-blocked .page{visibility:hidden}
   <symbol id="icon-shift" viewBox="0 0 24 24">
     <path d="M12 3l7 8h-4v9h-6v-9H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
   </symbol>
+  <symbol id="icon-caps" viewBox="0 0 24 24">
+    <path d="M12 3l7 8h-4v7h-6v-7H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M8 21h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
   <symbol id="icon-mic" viewBox="0 0 24 24">
     <rect x="9" y="2" width="6" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
     <path d="M5 10a7 7 0 0 0 14 0M12 19v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -472,7 +476,7 @@ body.startup-blocked .page{visibility:hidden}
          paints every encounter kind into this one element. -->
     <div class="equation" id="word-equation" role="heading" aria-label="Word problem"></div>
     <div class="toggles">
-      <button type="button" id="chant-replay" class="pill" hidden>Hear the chant again</button>
+      <button type="button" id="chant-replay" class="pill" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
     </div>
   </header>
   <!-- Solve clarity: one action line directly above the answer
@@ -509,13 +513,11 @@ body.startup-blocked .page{visibility:hidden}
                row); the script moves these two buttons into their
                rows. -->
           <div class="wq-keyboard" id="keyboard">
-            <button type="button" id="caps-btn" class="wq-mod" aria-pressed="false">
-              <svg class="wq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
-              <span>Caps</span>
+            <button type="button" id="caps-btn" class="wq-mod" aria-pressed="false" aria-label="Caps lock">
+              <svg class="wq-mod-icon" aria-hidden="true"><use href="#icon-caps"></use></svg>
             </button>
-            <button type="button" id="shift-btn" class="wq-mod" aria-pressed="false">
+            <button type="button" id="shift-btn" class="wq-mod" aria-pressed="false" aria-label="Shift">
               <svg class="wq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
-              <span>Shift</span>
             </button>
           </div>
         </div>
