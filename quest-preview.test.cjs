@@ -214,7 +214,9 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=naked',
       'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=shift',
       'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=caps',
-      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation'],
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation',
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rival',
+      'https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=placement'],
       'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links)');
   }
 

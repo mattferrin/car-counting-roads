@@ -59,6 +59,49 @@ function mulberry(seed) {
     'first-letter chant: word, sound sound word, word');
   eq(W.chantDisplay(cat, 2), 'CAT — CAT tuh tuh CAT',
     'last-letter chant flips: word, word sound sound word');
+
+  /* Window randomization: across many draws, every valid window
+   * position occurs for a mid-row letter — the target is NOT
+   * pinned to one spot by the draw. */
+  for (const letter of ['c', 't']) {
+    const posSeen = new Set();
+    const rng = mulberry(42);
+    for (let i = 0; i < 600; i++) posSeen.add(W.pickWindow(letter, rng).pos);
+    deep([...posSeen].sort(), [0, 1, 2],
+      `all three window positions occur for ${letter}`);
+  }
+
+  /* Rival trios: target + true rival + one same-row neighbour,
+   * each key carrying its true keyboard coordinates. */
+  eq(cat.rival.letter, 'k', 'cat rival letter is k');
+  eq(cat.rival.example, 'KITE', 'cat rival example word is KITE');
+  ok(cat.rival.line.includes('KITE'), 'cat rival tap line names KITE');
+  const sun = W.wordById('sun');
+  eq(sun.rival.letter, 'c', 'sun rival letter is c');
+  eq(sun.rival.example, 'CITY', 'sun rival example word is CITY');
+  const seenNear = new Set();
+  for (let s = 1; s <= 40; s++) {
+    const rt = W.rivalTrio(cat, 0, mulberry(s));
+    eq(rt.items.length, 3, 'rival trio has exactly three keys');
+    const kc = rt.items.find((i) => i.g === 'k');
+    const cc = rt.items.find((i) => i.g === 'c');
+    const nn = rt.items.find((i) => i.role === 'neighbour');
+    ok(kc.row < cc.row, 'K sits above C (home row over bottom row)');
+    ok(kc.x > cc.x, 'K sits to the right of C');
+    eq(nn.row, cc.row, 'the neighbour shares the target row');
+    ok(Math.abs(nn.col - cc.col) === 1, 'the neighbour is immediately beside C');
+    seenNear.add(rt.neighbour);
+  }
+  deep([...seenNear].sort(), ['v', 'x'],
+    'the neighbour side is random: both x and v occur across draws');
+  const rtSun = W.rivalTrio(sun, 0, mulberry(2));
+  const sIt = rtSun.items.find((i) => i.g === 's');
+  const cIt = rtSun.items.find((i) => i.g === 'c');
+  ok(cIt.row > sIt.row && cIt.x > sIt.x, 'for SUN, C sits below-right of S');
+  eq(W.rivalTrio(W.wordById('dog'), 0, mulberry(1)), null,
+    'dog has no rival: no rival trio');
+  eq(W.rivalTrio(cat, 1, mulberry(1)), null,
+    'the cat rival applies only at its own position');
 }
 
 /* ---- rotation: the decided algorithm ---- */
@@ -194,8 +237,9 @@ const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8')
 const scripts = ['reading-words.js', 'reading-rotation.js', 'reading-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
-function boot(url) {
+function boot(url, rngValue) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
+  if (rngValue !== undefined) dom.window.Math.random = () => rngValue;
   for (const src of scripts) dom.window.eval(src);
   return dom;
 }
@@ -204,6 +248,12 @@ function start(dom) {
   return dom.window.document;
 }
 
+{
+  ok(scripts[2].includes('wordQuest: false'),
+    'the wordQuest feature flag exists in code and defaults OFF');
+  ok(scripts[2].includes('flagOnForSession'),
+    'the page boots only through the flag gate (link = session override)');
+}
 {
   // Production path: the game never starts.
   const dom = boot('https://mathachoo.com/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh');
@@ -229,24 +279,86 @@ function start(dom) {
   const slots = doc.querySelectorAll('.rq-slot');
   eq(slots[0].textContent, '?', 'fresh: stage 1 blanks the first letter');
   eq(slots[1].textContent, 'a', 'fresh: the rest of the word is given');
+  // The keyboard IS the buttons: all 26 letters on one surface,
+  // three of them blown up live in their true places.
   const opts = [...doc.querySelectorAll('.rq-opt')];
-  eq(opts.length, 3, 'fresh: three keyboard choices');
-  ok(opts.some((b) => b.dataset.letter === 'c'), 'fresh: c is among them');
-  const letters = opts.map((b) => b.dataset.letter).join('');
-  ok('zxcvbnm'.includes(letters), 'fresh: choices are consecutive in the row');
-  ok(doc.querySelectorAll('.rq-key.win').length === 3,
-    'fresh: the window is highlighted on the shrunken keyboard');
-  // A wrong tap locks; the right tap completes and parties.
-  const wrong = opts.find((b) => b.dataset.letter !== 'c');
-  wrong.click();
-  eq(wrong.disabled, true, 'a wrong tap locks that letter');
-  opts.find((b) => b.dataset.letter === 'c').click();
-  eq(doc.getElementById('party').hidden, false, 'completion shows the party');
+  eq(opts.length, 3, 'fresh: three live choices blown up on the keyboard');
+  ok(opts.some((b) => b.dataset.letter === 'c'), 'fresh: c is live');
+  ok(opts.some((b) => b.dataset.letter === 'k'),
+    'fresh: the rival k is live for CAT (both K and C can be chosen)');
+  const third = opts.find((b) => !['c', 'k'].includes(b.dataset.letter));
+  ok(['x', 'v'].includes(third.dataset.letter),
+    'fresh: the third live key is a same-row neighbour of c');
+  const kBtn = opts.find((b) => b.dataset.letter === 'k');
+  const cBtn = opts.find((b) => b.dataset.letter === 'c');
+  eq(kBtn.dataset.row, 'asdfghjkl', 'fresh: K blows up in the home row, its true place');
+  eq(cBtn.dataset.row, 'zxcvbnm', 'fresh: C blows up in the bottom row');
+  ok(Number(kBtn.dataset.col) > Number(cBtn.dataset.col),
+    'fresh: K sits to the right of C on the surface');
+  eq(doc.querySelectorAll('#keyboard [data-letter]').length, 26,
+    'fresh: all 26 letters are on the one keyboard surface');
+  const smalls = [...doc.querySelectorAll('.rq-key-small')];
+  eq(smalls.length, 23, 'fresh: the other 23 letters stay small');
+  eq(doc.getElementById('caps-btn').closest('.rq-krow').dataset.row, 'asdfghjkl',
+    'fresh: Caps is a key at the left of the home row');
+  eq(doc.getElementById('shift-btn').closest('.rq-krow').dataset.row, 'zxcvbnm',
+    'fresh: Shift is a key at the left of the bottom row');
+  // A small key is exploration only: never a pick, never locks.
+  const q = smalls.find((b) => b.dataset.letter === 'q');
+  q.click();
+  eq(q.disabled, false, 'a small key never locks');
+  eq(doc.getElementById('celebrate').hidden, true, 'a small key is never a pick');
+  // The rival tap locks like a wrong tap; the round continues.
+  kBtn.click();
+  eq(kBtn.disabled, true, 'the rival tap locks that letter');
+  eq(doc.getElementById('celebrate').hidden, true,
+    'the rival tap does not complete the round');
+  third.click();
+  eq(third.disabled, true, 'a wrong neighbour tap locks too');
+  // The right tap completes IN PLACE: same screen, banner over it.
+  cBtn.click();
+  eq(doc.getElementById('encounter').hidden, false,
+    'completion stays on the encounter screen (no cut away)');
+  eq(doc.getElementById('celebrate').hidden, false,
+    'the celebration banner shows in context');
   ok(doc.getElementById('party-line').textContent.includes('This would be a jingle'),
     'the party speaks a labelled jingle placeholder');
   ok(doc.getElementById('party-line').textContent.includes('KITE'),
     'the rival note is in the party for CAT stage 1');
   dom.window.close();
+}
+{
+  // The rival scenario drops straight onto the CAT rival trio.
+  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rival');
+  const doc = start(dom);
+  eq(doc.getElementById('trio-zone').hidden, false,
+    'rival: the keyboard is already up (chant skipped)');
+  const live = [...doc.querySelectorAll('.rq-opt')].map((b) => b.dataset.letter);
+  ok(live.includes('c') && live.includes('k'),
+    'rival: both c and k are live choices');
+  dom.window.close();
+}
+{
+  // Per-encounter randomness, pinned by stubbed draws: the rival
+  // neighbour side and the window position both follow the draw.
+  const d1 = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh', 0);
+  const live1 = [...start(d1).querySelectorAll('.rq-opt')].map((b) => b.dataset.letter);
+  ok(live1.includes('x') && !live1.includes('v'),
+    'draw 0: the neighbour beside c is x');
+  d1.window.close();
+  const d2 = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=fresh', 0.999);
+  const live2 = [...start(d2).querySelectorAll('.rq-opt')].map((b) => b.dataset.letter);
+  ok(live2.includes('v') && !live2.includes('x'),
+    'draw ~1: the neighbour beside c is v');
+  d2.window.close();
+  const d3 = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation', 0);
+  const win1 = [...start(d3).querySelectorAll('.rq-opt')].map((b) => b.dataset.letter).sort().join('');
+  eq(win1, 'ert', 'draw 0: the t window is ert (t sits 3rd)');
+  d3.window.close();
+  const d4 = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=rotation', 0.999);
+  const win2 = [...start(d4).querySelectorAll('.rq-opt')].map((b) => b.dataset.letter).sort().join('');
+  eq(win2, 'tuy', 'draw ~1: the t window is tyu (t sits 1st)');
+  d4.window.close();
 }
 {
   const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=shift');
@@ -255,7 +367,10 @@ function start(dom) {
     'shift link: Shift is armed');
   const opts = [...doc.querySelectorAll('.rq-opt')];
   ok(opts.every((b) => b.textContent === b.dataset.letter.toUpperCase()),
-    'shift link: the trio shows capitals');
+    'shift link: the live keys show capitals');
+  ok([...doc.querySelectorAll('.rq-key-small')].every(
+    (b) => b.textContent === b.dataset.letter.toUpperCase()),
+    'shift link: every small key flips case too (iOS-style)');
   opts.find((b) => b.dataset.letter !== 'c').click();
   eq(doc.getElementById('shift-btn').getAttribute('aria-pressed'), 'false',
     'any pick consumes Shift');
@@ -268,7 +383,7 @@ function start(dom) {
     'caps link: Caps is on');
   const opts = [...doc.querySelectorAll('.rq-opt')];
   opts.find((b) => b.dataset.letter === 'c').click();
-  eq(doc.getElementById('party').hidden, false,
+  eq(doc.getElementById('celebrate').hidden, false,
     'caps link: a capital C still completes CAT (case never affects correctness)');
   dom.window.close();
 }
@@ -278,6 +393,10 @@ function start(dom) {
   const slots = [...doc.querySelectorAll('.rq-slot')];
   ok(slots.every((s) => s.textContent === '?'),
     'stage 4: the whole word is blank');
+  const live4 = [...doc.querySelectorAll('.rq-opt')]
+    .map((b) => b.dataset.letter).join('');
+  ok('qwertyuiop'.includes(live4),
+    'stage 4: no rival for p — live keys are a consecutive window');
   dom.window.close();
 }
 {
@@ -295,9 +414,34 @@ function start(dom) {
   const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=naked');
   const doc = start(dom);
   doc.getElementById('said-btn').click();
-  eq(doc.getElementById('party').hidden, false, 'naked: She said it parties');
+  eq(doc.getElementById('naked').hidden, false,
+    'naked: the celebration stays on the naked screen');
+  eq(doc.getElementById('naked-celebrate').hidden, false,
+    'naked: She said it celebrates in place');
   ok(doc.getElementById('stat-line').textContent.includes('Naked reads: 1'),
     'naked: the read is recorded in the grown-up corner');
+  dom.window.close();
+}
+{
+  // Placement: the mock selection screen exists only behind its
+  // link; the real games.html never gains the card.
+  const dom = boot('https://mathachoo.com/test/reading-quest/reading-quest.html#v=1&kind=reading&scenario=placement');
+  const doc = dom.window.document;
+  eq(doc.getElementById('placement').hidden, false, 'placement: the mock shows');
+  eq(doc.getElementById('start-overlay').hidden, true,
+    'placement: the game itself does not start');
+  const cards = [...doc.querySelectorAll('.rq-place-card')];
+  eq(cards.length, 4, 'placement: the three real cards plus Word Quest');
+  deep(cards.map((c) => c.dataset.card),
+    ['addition-quest', 'cancellation-quest', 'word-quest', 'free-play'],
+    'placement: Word Quest sits after the two Solve cards, before Explore');
+  ok(cards[2].textContent.includes('Word Quest'),
+    'placement: the third card is Word Quest');
+  const games = fs.readFileSync(path.join(__dirname, '..', 'games.html'), 'utf8');
+  ok(!games.includes('Word Quest'),
+    'the real Pick-a-game screen has NO Word Quest card');
+  ok(!games.includes('reading-quest'),
+    'the real Pick-a-game screen does not link to the prototype');
   dom.window.close();
 }
 {
@@ -316,7 +460,8 @@ function start(dom) {
     path.join(__dirname, '..', 'preview-catalog.json'), 'utf8'));
   const ids = catalog.preexisting.map((p) => p.id);
   for (const id of ['reading-fresh', 'reading-stage4', 'reading-naked',
-    'reading-shift', 'reading-caps', 'reading-rotation']) {
+    'reading-shift', 'reading-caps', 'reading-rotation', 'reading-rival',
+    'reading-placement']) {
     ok(ids.includes(id), `catalog lists ${id}`);
     const link = catalog.preexisting.find((p) => p.id === id).link;
     ok(link.startsWith('https://mathachoo.com/test/reading-quest/reading-quest.html#'),
