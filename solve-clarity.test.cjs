@@ -99,9 +99,28 @@ function pinRouteCss() {
     'route-step: lone invitation keeps its centred seat');
   assert(css.includes('.page:has(.route-step:not([hidden])) .choice-row { margin-top: 15px; }'),
     'choice-row: 15px breathing room below the action line');
-  assert(css.includes('.page:has(.route-step:not([hidden])) .eqbar:has(#eq-q) { margin-bottom: 2px; }'),
-    'eqbar: 6px reclaimed above the line, with the ID-bearing selector that actually wins');
-  console.log('solve-clarity geometry: 6 checks passed');
+  assert(css.includes('.page:has(.route-step:not([hidden])) .eqbar:has(#eq-q) { margin-bottom: 9px; }'),
+    'eqbar: 9px clear above the pill (round 2 gave the round-1 reclaim back), ID-bearing selector that actually wins');
+  // Round 2: the invitation's frost — present, blurred,
+  // feathered, and never button-like (no border, no shadow).
+  const frostBlock = css.match(/\.route-step \.route-text::before \{([^}]*)\}/)[1];
+  assert(frostBlock.includes('background: rgba(255, 255, 255, .5);'),
+    'frost: translucent white patch behind the invitation');
+  assert(frostBlock.includes('backdrop-filter: blur(5px);'),
+    'frost: backdrop blur softens the road art behind the words');
+  assert(frostBlock.includes('mask-image: radial-gradient(closest-side, #000 52%, transparent 100%);'),
+    'frost: edges feathered away by a radial mask — no outline, no silhouette');
+  assert(!frostBlock.includes('border:') && !frostBlock.includes('box-shadow'),
+    'frost: no border and no shadow/ledge — it cannot read as a button');
+  // Round 2: the equation centred in its card during play,
+  // guarded away from the completed/review composition.
+  assert(css.includes('.page:not(:has(#celebrate-banner.show)) .eqbar .equation'),
+    'equation: play-state centring is guarded from the celebration composition');
+  assert(css.includes('justify-content: center;'),
+    'equation: centred horizontally in its card during play');
+  assert(css.includes('.page:not(:has(#celebrate-banner.show)) .eqbar { padding-bottom: 10px; }'),
+    'equation: vertical centre by construction (bottom padding equals top)');
+  console.log('solve-clarity geometry: 13 checks passed');
 }
 pinRouteCss();
 
