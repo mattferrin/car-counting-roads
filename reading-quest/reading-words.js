@@ -415,6 +415,22 @@
       '… ' + wordObj.word + '!';
   }
 
+  /* Two deterministic example words inside a sounds span, in
+   * bank order — the Parental Settings examples line for a Words
+   * operation (the same thirds the Numbers examples pick by).
+   * With `blank`, each word takes the encoding exercise's form,
+   * its first letter blanked (Stage 1's blank); without, the
+   * whole word — decoding's form, a word to read. */
+  function examplesLine(span, blank) {
+    var pool = WORDS.filter(function (w) {
+      return w.sounds >= span.minSounds && w.sounds <= span.maxSounds; });
+    if (!pool.length) return '';
+    var i = Math.floor(pool.length / 3), j = Math.floor(2 * pool.length / 3);
+    var picks = i === j ? [pool[i]] : [pool[i], pool[j]];
+    return 'Examples: ' + picks.map(function (w) {
+      return blank ? '_' + w.word.slice(1) : w.word; }).join(' \u00b7 ');
+  }
+
   var api = { ROWS: ROWS, WORDS: WORDS, TIER_NAMES: TIER_NAMES,
     bankListText: bankListText, wordById: wordById,
     windowsFor: windowsFor, pickWindow: pickWindow,
@@ -424,7 +440,8 @@
     chantDisplay: chantDisplay, chantSpoken: chantSpoken,
     LETTER_SOUNDS: LETTER_SOUNDS, letterSound: letterSound,
     soundLine: soundLine, decodeTrio: decodeTrio,
-    blendText: blendText, blendSpoken: blendSpoken };
+    blendText: blendText, blendSpoken: blendSpoken,
+    examplesLine: examplesLine };
   root.ReadingWords = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

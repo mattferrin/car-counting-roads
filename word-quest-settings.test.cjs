@@ -39,6 +39,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const indexHtml = read('index.html');
 const FILES = ['product-flags.js', 'theme-switch.js', 'profiles.js',
   'quest-range.js', 'dual-range.js', 'parent-settings.js',
+  'subject-badges.js', 'reading-quest/reading-words.js',
   'word-quest-settings.js'];
 
 function boot(url, opts) {
@@ -156,6 +157,10 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
     'flag off: the Solve description is the restored pre-Words line ' +
     '(Numbers is the only subject that exists)');
   eq(solveDesc(doc).hidden, false, 'flag off: the description shows');
+  eq(doc.querySelectorAll('.wq-badge').length, 0,
+    'flag off: no subject badges are added anywhere');
+  eq(doc.querySelectorAll('[data-wq-examples],[data-dec-examples]').length, 0,
+    'flag off: no Words examples pills are added');
   dom.window.close();
 }
 
@@ -200,6 +205,34 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
     ok(c.querySelector(`[data-sync-for="${cat}"]`),
       `session on: ${name} (two operations) shows the sync toggle`);
   }
+  /* Subject badges: a header badge leads its name; a row badge trails. */
+  const headBadge = (cat) =>
+    card(doc, cat).querySelector('.parent-cat-head .wq-badge');
+  eq(headBadge('numbers').querySelectorAll('circle').length, 1,
+    'badges: the Numbers header badge is one circle');
+  eq(headBadge('numbers').textContent, '3',
+    'badges: the Numbers header badge carries a digit');
+  eq(headBadge('words').textContent, 'a',
+    'badges: the Words header badge carries a letter');
+  for (const cat of ['numbers', 'words']) {
+    const head = card(doc, cat).querySelector('.parent-cat-head');
+    const kids = [...head.children];
+    ok(kids.indexOf(head.querySelector('.wq-badge')) <
+      kids.indexOf(head.querySelector('.parent-cat-name')),
+      `badges: the ${cat} header badge leads the name`);
+  }
+  const solveBadge = doc.querySelector('.parent-modes [data-mode="guided"]')
+    .closest('label').querySelector('.wq-badge');
+  eq(solveBadge.querySelectorAll('circle').length, 2,
+    'badges: both subjects on — the Solve badge is the two circles together');
+  eq(solveBadge.textContent, '3a',
+    'badges: the mixed badge is the digit and the letter, side by side');
+  ok(!/[·×+−]/.test(solveBadge.innerHTML),
+    'badges: no operator anywhere in the mixed badge — coexistence, not computation');
+  const exploreBadge = doc.querySelector('.parent-modes [data-mode="free"]')
+    .closest('label').querySelector('.wq-badge');
+  eq(exploreBadge.textContent, '3',
+    'badges: Explore wears the numbers badge (it is numbers-only today)');
   /* Numbers rows: the existing selections, re-presented. */
   const numbers = card(doc, 'numbers');
   const add = numbers.querySelector('[data-operation="addition"]');
@@ -358,6 +391,8 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
   const stored = () => JSON.parse(
     dom.window.sessionStorage.getItem('word-quest:settings'));
   const words = card(doc, 'words');
+  const decEx = words.querySelector('[data-dec-examples]');
+  const encEx = words.querySelector('[data-wq-examples]');
   words.querySelector('[data-op-toggle="encoding"]').click();
   eq(stored().operations.encoding, false,
     'operations: the encoding switch is a real persisted preference');
@@ -375,16 +410,32 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
   eq(stored().sync.words, true, 'sync: the Words sync preference is written');
   deep(stored().decoding, { minSounds: 3, maxSounds: 3 },
     'sync on: decoding takes encoding\u2019s span (3–3 at this moment)');
+  eq(decEx.textContent, 'Examples: bus · fish',
+    'words examples: sync on — decoding\u2019s pill follows the shared span (3–3)');
+  eq(encEx.textContent, 'Examples: _us · _ish',
+    'words examples: encoding\u2019s pill at the shared span (3–3)');
   key(encUpper, 'ArrowRight');
   deep([stored().maxSounds, stored().decoding.maxSounds], [4, 4],
     'sync on: moving encoding moves decoding with it, exactly');
+  eq(decEx.textContent, 'Examples: bed · train',
+    'words examples: sync on — both pills reflect the shared span (3–4)');
+  eq(encEx.textContent, 'Examples: _ed · _rain',
+    'words examples: sync on — encoding\u2019s pill at the shared span (3–4)');
   key(decUpper, 'ArrowRight');
   deep([stored().maxSounds, stored().decoding.maxSounds], [5, 5],
     'sync on: moving decoding moves encoding with it, exactly');
+  eq(decEx.textContent, 'Examples: moon · nest',
+    'words examples: sync on — decoding\u2019s pill at the shared span (3–5)');
+  eq(encEx.textContent, 'Examples: _oon · _est',
+    'words examples: sync on — encoding\u2019s pill at the shared span (3–5)');
   words.querySelector('[data-sync-for="words"]').click();
   key(encUpper, 'ArrowLeft');
   deep([stored().maxSounds, stored().decoding.maxSounds], [4, 5],
     'sync off again: independent, values stay where they were');
+  eq(encEx.textContent, 'Examples: _ed · _rain',
+    'words examples: sync off — encoding\u2019s pill back to its own span (3–4)');
+  eq(decEx.textContent, 'Examples: moon · nest',
+    'words examples: sync off — decoding\u2019s pill keeps its own span (3–5)');
   dom.window.close();
 }
 
@@ -440,6 +491,45 @@ const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
     ok(Number(m[1]) - Number(m[2]) >= 0 && Number(m[1]) <= 21,
       'examples: Subtraction examples honour its own range (0–21 now)');
   }
+  dom.window.close();
+}
+
+/* ---- the Solve badge follows the masters; Words examples ---- */
+{
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG });
+  const doc = dom.window.document;
+  const badge = () => doc.querySelector('.parent-modes [data-mode="guided"]')
+    .closest('label').querySelector('.wq-badge');
+  const words = card(doc, 'words');
+  const decEx = words.querySelector('[data-dec-examples]');
+  const encEx = words.querySelector('[data-wq-examples]');
+  ok(decEx && encEx, 'words examples: each Words operation has its pill');
+  eq(decEx.textContent, 'Examples: bed · train',
+    'words examples: decoding shows whole words from its own span (3–4)');
+  eq(encEx.textContent, 'Examples: _us · _ish',
+    'words examples: encoding blanks the first letter, its own span (3–3)');
+  const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
+    'keydown', { key: k, bubbles: true }));
+  key(words.querySelector('[data-wq-handle="upper"]'), 'ArrowRight');
+  eq(encEx.textContent, 'Examples: _ed · _rain',
+    'words examples: encoding re-renders when its own slider moves (3–4)');
+  eq(decEx.textContent, 'Examples: bed · train',
+    'words examples: decoding is untouched by encoding\u2019s slider');
+  key(words.querySelector('[data-dec-handle="upper"]'), 'ArrowRight');
+  eq(decEx.textContent, 'Examples: moon · nest',
+    'words examples: decoding re-renders when its own slider moves (3–5)');
+  words.querySelector('[data-cat-toggle]').click();
+  eq(badge().querySelectorAll('circle').length, 1,
+    'badges: Words off — the Solve badge narrows to one circle');
+  eq(badge().textContent, '3', 'badges: Words off — the digit alone');
+  words.querySelector('[data-cat-toggle]').click();
+  card(doc, 'numbers').querySelector('[data-cat-toggle]').click();
+  eq(badge().textContent, 'a',
+    'badges: Numbers off — the Solve badge is the letter alone');
+  words.querySelector('[data-cat-toggle]').click();
+  eq(badge().hidden, true,
+    'badges: both off — the Solve badge hides with the description');
   dom.window.close();
 }
 
