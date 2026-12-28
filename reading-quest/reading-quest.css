@@ -140,6 +140,53 @@ main { max-width: 430px; margin: 0 auto; padding: 14px 14px 30px; }
 }
 .rq-key-small:active { background: var(--rq-surface); border-color: var(--rq-border); }
 
+/* Decoding (Letters → Sounds): the keyboard is the prompt.
+ * The word's keys are highlighted in their true places, the
+ * stage's key is lit, and the spelling path is drawn over the
+ * keys as a semi-transparent overlay — every key stays visible
+ * and readable through it — then fades away entirely. */
+.rq-trio-zone { position: relative; }
+.rq-key-small.rq-key-word {
+  background: #dcefec;
+  color: var(--rq-ink); border-color: var(--rq-accent); font-weight: 800;
+}
+.rq-key-small.rq-key-lit {
+  background: var(--rq-accent); color: #fff; border-color: var(--rq-accent);
+  box-shadow: 0 0 0 3px #bfe0dd;
+}
+.rq-slot.lit { background: #e8f4f2; border: 2px solid var(--rq-accent); color: var(--rq-ink); box-shadow: 0 0 0 3px #bfe0dd; }
+.rq-slot.done { border-color: var(--rq-accent); }
+.rq-trace {
+  position: absolute; left: 0; top: 0; z-index: 5;
+  pointer-events: none; overflow: visible;
+}
+.rq-trace-path {
+  fill: none; stroke: rgba(8, 100, 100, .5); stroke-width: 5;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.rq-trace-dot { fill: rgba(217, 166, 46, .75); stroke: rgba(255, 255, 255, .8); stroke-width: 2; }
+.rq-trace-hold { }
+.rq-trace-fade { opacity: 0; transition: opacity 650ms ease; }
+
+/* Decoding choices: three sounds carried by pictures. Faces
+ * follow the same Button Whites grammar as every other
+ * pressable on this page. */
+.rq-decode-zone { margin-top: 14px; }
+.rq-decode-zone[hidden] { display: none; }
+.rq-chips { display: flex; gap: 10px; justify-content: center; }
+.rq-chip {
+  font: inherit; cursor: pointer; flex: none; width: 112px; padding: 10px 6px 8px;
+  background: var(--rq-surface); color: var(--rq-ink);
+  border: 2px solid var(--rq-border); border-radius: 16px;
+  box-shadow: var(--rq-ledge);
+  display: flex; align-items: center; justify-content: center;
+}
+.rq-chip:active { box-shadow: var(--rq-ledge-pressed); transform: translateY(3px); }
+.rq-chip-svg { width: 92px; height: 70px; }
+.rq-chip.locked { opacity: 0.35; box-shadow: none; cursor: default; transform: none; }
+.rq-chip.rival-party { border-color: #d9a62e; background: #fdf6ec; opacity: 0.75; }
+#pic-zone[hidden] { display: none; }
+
 .rq-feedback { text-align: center; min-height: 24px; font-size: 16px; margin: 10px 0 0; }
 
 .rq-naked-word { text-align: center; font-size: 76px; font-weight: 800; letter-spacing: 3px; margin: 9vh 0 4px; }

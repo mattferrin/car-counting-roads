@@ -23,9 +23,10 @@
  *    progress kept), one boxed section per operation (name, own
  *    switch, own slider, own examples) and a sync row. Numbers
  *    re-presents the existing operation selections and numbers range;
- *    Words holds decoding first, then encoding — settings only, real
- *    preferences for a game not yet built. Off categories are absent
- *    from the game list, never greyed (word-quest-card.js). Flag off,
+ *    Words holds decoding first, then encoding — real preferences for
+ *    the Word Solve prototype; decoding lives in reading-quest/. Off
+ *    categories are absent from the game list, never greyed
+ *    (word-quest-card.js). Flag off,
  *    this script changes nothing. On /test/, #wordQuest=session is
  *    the session override and opens the panel.
  */

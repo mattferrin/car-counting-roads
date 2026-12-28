@@ -90,7 +90,8 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const html = fs.readFileSync(path.join(__dirname, 'reading-quest.html'), 'utf8');
 const scripts = [fs.readFileSync(path.join(__dirname, '..', 'product-flags.js'), 'utf8'),
   fs.readFileSync(path.join(__dirname, '..', 'word-quest-settings.js'), 'utf8')]
-  .concat(['reading-words.js', 'reading-rotation.js', 'reading-quest.js']
+  .concat(['reading-words.js', 'reading-rotation.js', 'reading-session.js',
+    'reading-decode.js', 'reading-quest.js']
     .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8')));
 
 function boot(url, rngValue) {
@@ -107,9 +108,7 @@ function bootWithSettings(url, record, rngValue) {
   w.eval(scripts[0]);
   w.eval(scripts[1]);
   if (record) w.WordQuestSettings.write(record);
-  w.eval(scripts[2]);
-  w.eval(scripts[3]);
-  w.eval(scripts[4]);
+  for (const src of scripts.slice(2)) w.eval(src);
   return dom;
 }
 function activeIds(doc) {

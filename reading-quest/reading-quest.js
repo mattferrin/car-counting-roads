@@ -14,7 +14,8 @@
 
   /* ---------- state-link parsing (fragment, /test/ only) ---------- */
   var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
-    'rival', 'placement', 'sounds4', 'sounds5', 'digraph'];
+    'rival', 'placement', 'sounds4', 'sounds5', 'digraph',
+    'decode', 'decode-rival', 'decode-stage4', 'decode-naked'];
 
   function validPair(key, value) {
     if (key === 'v') return value === '1';
@@ -118,82 +119,19 @@
     return;
   }
 
+  /* ---------- the operation this session plays ----------
+   * A decode* state link opens a DECODING session (Letters →
+   * Sounds, the exact inverse of encoding); every other link
+   * opens encoding, as before. The mode is fixed for the page's
+   * session: the two operations share this controller, the
+   * keyboard, the rotation and the streak engines — one source,
+   * opposite directions. */
+  var MODE = spec.scenario.indexOf('decode') === 0 ? 'decoding' : 'encoding';
+
   /* ---------- rotation + scenario seeding ---------- */
-  var IDS = W.WORDS.map(function (w) { return w.id; });
-  /* Parental Settings' Words block (word-quest-settings.js)
-   * writes session settings; this page is their other reader.
-   * Its one control — the sound-count range — shapes only the
-   * ordinary rotation: words inside the span take turns (pinned
-   * scenarios ignore it). Everything else is automatic; no
-   * record means the defaults. If a span ever left fewer than
-   * three words standing, the full bank would stand in — with
-   * the grown bank every legal span leaves at least seven, so
-   * the guard is a safety net, not a path play can reach. */
-  var wqSettings = (window.WordQuestSettings && window.WordQuestSettings.read)
-    ? window.WordQuestSettings.read() : null;
-  var pinnedScenario = ['stage4', 'naked', 'rotation', 'digraph',
-    'sounds4', 'sounds5'].indexOf(spec.scenario) >= 0;
-  var bank = IDS;
-  if (!pinnedScenario && wqSettings) {
-    var inSpan = IDS.filter(function (id) {
-      var s = W.wordById(id).sounds;
-      return s >= wqSettings.minSounds && s <= wqSettings.maxSounds;
-    });
-    if (inSpan.length >= 3) bank = inSpan;
-  }
-  if (spec.scenario === 'sounds4' || spec.scenario === 'sounds5') {
-    var want = spec.scenario === 'sounds4' ? 4 : 5; // the link IS the range
-    bank = IDS.filter(function (id) { return W.wordById(id).sounds === want; });
-  }
-  var rotation = R.create({ wordIds: bank, startStage: 1 });
+  var session = window.ReadingSession.create(spec, MODE);
+  var rotation = session.rotation;
   var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
-  var firstPick = null;       // {id, via} forced by the state link
-  var skipChant = false;
-  var startShift = false, startCaps = false;
-
-  function entryState(id, stage, streak, encounters, firstTaps) {
-    return { id: id, stage: stage, streak: streak, encounters: encounters,
-      firstTaps: firstTaps, read: false };
-  }
-
-  if (spec.scenario === 'stage4') {
-    rotation.restore({
-      active: [entryState('cat', 1, 0, 0, 0), entryState('dog', 1, 0, 0, 0),
-        entryState('pig', 4, 1, 5, 3)],
-      counters: { cat: 2, dog: 1, pig: 0 }, retired: [], parked: [],
-      lastPlayed: 'pig', debutId: null, log: ['seed stage4 scenario'] });
-    firstPick = { id: 'pig', via: 'forced' };
-  } else if (spec.scenario === 'naked') {
-    rotation.restore({
-      active: [entryState('cat', 1, 0, 0, 0), entryState('dog', 1, 0, 0, 0),
-        entryState('sun', 5, 0, 9, 6)],
-      counters: { cat: 2, dog: 1, sun: 0 }, retired: ['sun'], parked: [],
-      lastPlayed: 'sun', debutId: null, log: ['seed naked scenario'] });
-    firstPick = { id: 'sun', via: 'forced' };
-  } else if (spec.scenario === 'digraph') {
-    rotation.restore({
-      active: [entryState('cat', 1, 0, 0, 0), entryState('dog', 1, 0, 0, 0),
-        entryState('fish', 2, 0, 2, 1)],
-      counters: { cat: 2, dog: 1, fish: 0 }, retired: [], parked: [],
-      lastPlayed: 'fish', debutId: null, log: ['seed digraph scenario'] });
-    firstPick = { id: 'fish', via: 'forced' };
-    skipChant = true;
-  } else if (spec.scenario === 'rotation') {
-    rotation.restore({
-      active: [entryState('cat', 2, 1, 4, 2), entryState('dog', 1, 0, 3, 1),
-        entryState('sun', 3, 2, 6, 4)],
-      counters: { cat: 3, dog: 1, sun: 2 }, retired: [], parked: [],
-      lastPlayed: 'dog', debutId: null,
-      log: ['seed rotation scenario — cat is at counter 3, rescue due'] });
-    // First pick comes from rotation.next(): the rescue.
-  } else {
-    rotation.seed(bank);
-    firstPick = { id: bank[0], via: 'forced' };
-    if (spec.scenario === 'shift') { skipChant = true; startShift = true; }
-    if (spec.scenario === 'caps') { skipChant = true; startCaps = true; }
-    if (spec.scenario === 'rival' || spec.scenario === 'sounds4' ||
-      spec.scenario === 'sounds5') { skipChant = true; }
-  }
 
   /* ---------- encounter state ---------- */
   var cur = null; // {id, stage, word, pos, letterIdx, clean, wrong:Set, nakedStage}
@@ -214,7 +152,8 @@
 
   function renderGrownup() {
     $('bank-list').textContent = W.bankListText();
-    $('stat-line').textContent = 'Scenario: ' + spec.scenario +
+    $('stat-line').textContent = 'Mode: ' + MODE +
+      ' · Scenario: ' + spec.scenario +
       ' · Encounters completed: ' + stats.encounters +
       ' · First-tap completions: ' + stats.firstTaps +
       ' · Naked reads: ' + stats.nakedReads;
@@ -235,12 +174,15 @@
     var entry = rotation.entry(id);
     if (!entry) { nextTurn(); return; }
     if (entry.stage === 5) { startNaked(id); return; }
+    if (MODE === 'decoding') { window.ReadingDecode.start(decodeShared(), entry); return; }
     var word = W.wordById(id);
     cur = { id: id, stage: entry.stage, word: word,
       pos: entry.stage === 4 ? 0 : targetPos(entry), letterIdx: 0,
       clean: true, wrong: {} };
     show('encounter');
     $('celebrate').hidden = true; resetCaseBudget();
+    $('decode-zone').hidden = true;
+    $('pic-zone').hidden = false;
     $('scaffold-pic').hidden = true;
     $('pic-use').setAttribute('href', '#' + word.pic); $('feedback').textContent = '';
     renderSlots();
@@ -274,8 +216,8 @@
     var line = W.chantDisplay(cur.word, cur.pos);
     $('chant-line').textContent = line;
     $('trio-zone').hidden = true;
-    if (skipChant) {
-      skipChant = false;
+    if (session.skipChant) {
+      session.skipChant = false;
       revealChoices();
       return;
     }
@@ -469,6 +411,23 @@
     showParty(cur.word, firstTap, events, nakedConverted);
   }
 
+  /* The decoding module's window into this controller: the
+   * shared machinery both operations run on (one source — the
+   * keyboard's case handling, the party, the rotation), handed
+   * over at the start of every decode encounter. */
+  function decodeShared() {
+    return { W: W, $: $, el: el, speak: speak, mode: MODE, targetPos: targetPos,
+      show: show, renderGrownup: renderGrownup, syncMods: syncMods,
+      resetCaseBudget: resetCaseBudget, displayCase: displayCase,
+      showParty: showParty, rotation: rotation, stats: stats,
+      cur: function () { return cur; },
+      setCur: function (v) { cur = v; },
+      takeSkipTrace: function () {
+        var v = session.skipTrace; session.skipTrace = false; return v;
+      } };
+  }
+
+
   /* ---------- the party (full, every time, IN CONTEXT) ----------
    * Completion never leaves the screen she is on: the board
    * stays visible and the celebration plays over it. */
@@ -484,7 +443,9 @@
     var bits = [];
     var chant = W.chantDisplay(word, word.rival ? word.rival.pos : 0);
     bits.push(jinglePlaceholder(chant + '!'));
-    if (word.rival) bits.push(word.rival.text);
+    if (cur && cur.decoding) {
+      if (word.decodeRival) bits.push(word.decodeRival.line);
+    } else if (word.rival) bits.push(word.rival.text);
     if (nakedRead) bits.push(jinglePlaceholder('You read ' + word.word.toUpperCase() + ' all by yourself!'));
     if (events.indexOf('promoted') >= 0) bits.push(jinglePlaceholder(
       word.word.toUpperCase() + ' moves up — a new sound to find!'));
@@ -500,6 +461,9 @@
       $('keyboard').querySelectorAll('button').forEach(function (b) {
         b.disabled = true;
       });
+      $('decode-choices').querySelectorAll('button').forEach(function (b) {
+        b.disabled = true;
+      });
       $('chant-skip').hidden = true;
     }
     $(onNaked ? 'naked-celebrate' : 'celebrate').hidden = false;
@@ -511,8 +475,8 @@
   $('naked-next-btn').addEventListener('click', function () { nextTurn(); });
 
   function nextTurn() {
-    var pick = firstPick || rotation.next();
-    firstPick = null;
+    var pick = session.firstPick || rotation.next();
+    session.firstPick = null;
     if (!pick) return;
     if (pick.via === 'forced') rotation.forcePlay(pick.id);
     startEncounter(pick.id);
@@ -593,7 +557,7 @@
    * exercise; the scenario's seeded case state applies as it
    * opens. A browser-held chant is playChant's pending path —
    * no visible prompt, nothing to press to begin. */
-  if (startShift) shiftArmed = true;
-  if (startCaps) capsOn = true;
+  if (session.startShift) shiftArmed = true;
+  if (session.startCaps) capsOn = true;
   nextTurn();
 })();
