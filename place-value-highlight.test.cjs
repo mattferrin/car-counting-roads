@@ -72,7 +72,7 @@ async function aqSettle(t) {
  * entry wherever a speech accessor would otherwise meet it
  * (its deferred start can land after the boot settle drains). */
 function skipSong(t) {
-  while (t.pending[0] && t.pending[0].text === 'audio/lets-find-out-why.mp3') {
+  while (t.pending[0] && t.pending[0].text === 'audio/lets-find-out-why-a-major.mp3') {
     const u = t.pending.shift(); if (u.onend) u.onend();
   }
 }
@@ -241,7 +241,7 @@ async function cqPlayMove(t) {
      * settle's drains) and this collector is the first to drain
      * its entry. Both songs are music, not speech: the spoken
      * sequence is unchanged. */
-    assert.deepEqual(heard, ['audio/lets-find-out-why.mp3',
+    assert.deepEqual(heard, ['audio/lets-find-out-why-a-major.mp3',
       'ninety-six', 'four', 'ninety-seven', 'three',
       'ninety-eight', 'two', 'ninety-nine', 'one', 'one hundred', 'zero',
       'audio/ten-in-one-smooth.mp3',
@@ -301,7 +301,7 @@ async function cqPlayMove(t) {
      * landed after the boot settle's drains) and this collector
      * is the first to drain its entry. It is music, not speech:
      * the spoken sequence is unchanged. */
-    assert.deepEqual(heard, ['audio/lets-find-out-why.mp3',
+    assert.deepEqual(heard, ['audio/lets-find-out-why-a-major.mp3',
       'one hundred twenty-four', 'thirty',
       'one hundred fourteen', 'twenty', 'one hundred four', 'ten',
       'ninety-four', 'zero',

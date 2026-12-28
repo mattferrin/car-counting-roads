@@ -133,7 +133,7 @@ const E=require('./addition-engine');
    // its deferred start lands late. Both are music, not speech,
    // so drain any song item before asserting that no speech is
    // pending at this move's start.
-   for(let s=t.pending.length-1;s>=0;s--) if(['audio/ten-in-one-smooth.mp3','audio/lets-find-out-why.mp3'].includes(t.pending[s].text)){const u=t.pending.splice(s,1)[0]; if(u.onend)u.onend();}
+   for(let s=t.pending.length-1;s>=0;s--) if(['audio/ten-in-one-smooth.mp3','audio/lets-find-out-why-a-major.mp3'].includes(t.pending[s].text)){const u=t.pending.splice(s,1)[0]; if(u.onend)u.onend();}
    // Synchronized counting: the first spoken word establishes the
    // starting count (or continues the sequence) as movement begins.
    assert.equal(t.pending.length,0);
@@ -199,7 +199,7 @@ const E=require('./addition-engine');
   // The start-of-exercise song is music, not an announcement:
   // drain its entry (its deferred start can land during the
   // boot settle) before asserting nothing is pending.
-  for(let s=t.pending.length-1;s>=0;s--) if(t.pending[s].text==='audio/lets-find-out-why.mp3'){const u=t.pending.splice(s,1)[0]; if(u.onend)u.onend();}
+  for(let s=t.pending.length-1;s>=0;s--) if(t.pending[s].text==='audio/lets-find-out-why-a-major.mp3'){const u=t.pending.splice(s,1)[0]; if(u.onend)u.onend();}
   assert.equal(t.pending.length,0, 'no pre-move amount announcement via button either');
   await settle(t);
   assert.equal(+d.querySelector('#left-num').textContent,48);
@@ -275,7 +275,7 @@ const E=require('./addition-engine');
     const u=t.pending.shift();
     // The start-of-exercise song is music, not a count: its
     // entry never counts toward the spoken fragments.
-    if(u){if(u.text!=='audio/lets-find-out-why.mp3')seen.push(u.text);u.onend();}
+    if(u){if(u.text!=='audio/lets-find-out-why-a-major.mp3')seen.push(u.text);u.onend();}
     await t.vt.advance(50);
   }
   assert.deepEqual(seen, a===69 ? ['sixty-nine','four','seventy','three'] : ['four','sixty-nine','three','seventy'],

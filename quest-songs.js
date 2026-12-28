@@ -15,7 +15,7 @@
  * their song's key, which is exactly how a hand-kept name list
  * and a hand-kept claim list used to drift: Ten in One's file
  * is ten-in-one-smooth, and Let's Find Out Why's file is
- * lets-find-out-why while its key and claim are find-out-why.
+ * lets-find-out-why-a-major while its key and claim are find-out-why.
  * Order is the preload/transport declaration order.
  *
  * The song names carry no content hash, so force-cache comes
@@ -33,7 +33,7 @@
     ['ten-in-one', 'ten-in-one-smooth'],
     ['still-ten', 'still-ten'],
     ['here-to-stay', 'here-to-stay'],
-    ['find-out-why', 'lets-find-out-why'],
+    ['find-out-why', 'lets-find-out-why-a-major'],
     ['look-again', 'look-again'],
     /* "Now We Go Up, Now We Go Down" (2026-12-26): the inverse
      * pair's song, carried as ONE file — the whole original

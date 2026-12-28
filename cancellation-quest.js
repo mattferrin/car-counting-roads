@@ -516,7 +516,7 @@
    * changed — newProblem's tail, the mute/pagehide paths and
    * the tap-to-end listener call the aliases exactly as
    * before, and no jingle trigger or cancellation semantics
-   * moved. The song-dance state and the 540ms beat constant
+   * moved. The song-dance state and the 574ms beat constant
    * moved into the factory, as only these four functions ever
    * touched them; the QuestAudio transport and this
    * controller's QuestAttempt currentExerciseId and QuestDom

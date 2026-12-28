@@ -60,14 +60,14 @@ const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setIm
 let checks = 0;
 function ok(cond, label) { assert(cond, label); checks++; }
 
-const SONG_URL = 'audio/lets-find-out-why.mp3';
+const SONG_URL = 'audio/lets-find-out-why-a-major.mp3';
 const CLAIM = 'mathachoo:find-out-why-played:/test/#';
 
 /* ================= wiring (source) ================= */
 function wiring() {
   const qa = read('quest-audio.js');
   ok(qa.includes("FIND_OUT_WHY_URL = songEntry('find-out-why').url") &&
-     require('./quest-songs').find((s) => s.key === 'find-out-why').url === 'audio/lets-find-out-why.mp3',
+     require('./quest-songs').find((s) => s.key === 'find-out-why').url === 'audio/lets-find-out-why-a-major.mp3',
     'shared asset path derives from the quest-songs table');
   ok(qa.includes("FIND_OUT_WHY_SESSION_KEY = songEntry('find-out-why').claim") &&
      require('./quest-songs').find((s) => s.key === 'find-out-why').claim === 'mathachoo:find-out-why-played:',
@@ -90,9 +90,9 @@ function wiring() {
      qa.includes('findOutWhyPlaying:findOutWhyPlaying') && qa.includes('FIND_OUT_WHY_URL:FIND_OUT_WHY_URL') &&
      qa.includes('FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC'),
     'quest-audio exports the full start-song surface');
-  ok(fs.existsSync(path.join(__dirname, 'audio', 'lets-find-out-why.mp3')) &&
-     fs.statSync(path.join(__dirname, 'audio', 'lets-find-out-why.mp3')).size > 100000,
-    'asset present at audio/lets-find-out-why.mp3');
+  ok(fs.existsSync(path.join(__dirname, 'audio', 'lets-find-out-why-a-major.mp3')) &&
+     fs.statSync(path.join(__dirname, 'audio', 'lets-find-out-why-a-major.mp3')).size > 100000,
+    'asset present at audio/lets-find-out-why-a-major.mp3');
   /* startExerciseSong / beginSongDance / stopSongDance /
    * applySongDanceBeat are single-source in quest-song-dance.js
    * (slice 10); the pins for the moved bodies read that module,
@@ -113,8 +113,8 @@ function wiring() {
     ok(src.includes("document.addEventListener('click', function (e) {") &&
        src.includes("t.closest('button')") && src.includes('questAudio.fadeFindOutWhy()'),
       f + ': any-button tap-to-end click listener present');
-    ok(sd.includes('FIND_OUT_WHY_BEAT_MS = 540'),
-      f + ': the beat grid is 540ms (~111 BPM)');
+    ok(sd.includes('FIND_OUT_WHY_BEAT_MS = 574'),
+      f + ': the beat grid is 574ms (~104 BPM)');
     ok(sd.includes('function beginSongDance(durationMs)') &&
        sd.includes('function stopSongDance()') &&
        sd.includes('if (started) beginSongDance(handle.durationMs);'),
@@ -168,7 +168,7 @@ function wiring() {
                    'power-of-ten.js', 'inverse-quest.js']) {
     const src = read(f);
     ok(!src.includes('findOutWhy') && !src.includes('find-out-why') &&
-       !src.includes('lets-find-out-why'),
+       !src.includes('lets-find-out-why-a-major'),
       f + ' has no start-song wiring (Explore / guided Power lesson module / inverse board excluded)');
   }
 }
@@ -199,8 +199,8 @@ function freshAudio(opts) {
     }
     resume() { this.state = 'running'; return Promise.resolve(); }
     decodeAudioData() {
-      return Promise.resolve({ duration: 18.1, sampleRate: 48000,
-        length: 868800, numberOfChannels: 2, getChannelData: () => new Float32Array(8) });
+      return Promise.resolve({ duration: 19.163, sampleRate: 48000,
+        length: 919824, numberOfChannels: 2, getChannelData: () => new Float32Array(8) });
     }
     createBufferSource() {
       const src = { buffer: null, onended: null,
@@ -249,7 +249,7 @@ async function playback() {
     const h = w.audio.playFindOutWhy();
     ok(h, 'suitable opportunity returns a handle');
     ok(await h.promise === true, 'song starts');
-    ok(h.started && h.durationMs === 18100, 'duration reported from the decoded asset (18.1s)');
+    ok(h.started && h.durationMs === 19163, 'duration reported from the decoded asset (19.163s)');
     ok(w.log.starts.length === 1, 'exactly one source started');
     ok(w.log.fetches.filter((u) => u === SONG_URL).length === 1,
       'fetched the shared asset path');
@@ -758,7 +758,7 @@ async function drives() {
     await until(t, () => panel() && !panel().hidden && panel().dataset.beat === 'question1',
       'guided lesson reaches its first question');
     ok(t.songs.length === 0, 'guided Power of Ten lesson: the song never sounds');
-    ok(!fetches.some((u) => u.includes('lets-find-out-why')),
+    ok(!fetches.some((u) => u.includes('lets-find-out-why-a-major')),
       'guided Power of Ten lesson: the song is never fetched');
     ok(claimKeys(t).length === 0, 'guided lesson: no start-song claim written');
     t.close();
@@ -853,7 +853,7 @@ async function drives() {
     t.close();
   }
   /* (h) The beat dance: while the song sounds, the equation
-   * steps on the 540ms grid anchored to the song's actual
+   * steps on the 574ms grid anchored to the song's actual
    * start — wave a → op → b → = → ?, a rest beat, one
    * all-together phrase accent, a rest, then the cycle
    * repeats. A button tap settles it with the song; the
@@ -883,7 +883,7 @@ async function drives() {
       'dance: beat 0 features the first operand, anchored to the song start');
     const expected = [1, 2, 3, 4, -1, -2, -1, 0];
     for (let i = 0; i < expected.length; i++) {
-      await pump(t, 540);
+      await pump(t, 574);
       s = danceState(t);
       if (expected[i] === -2) {
         ok(s.dancing && s.accent && s.featured === -1,
@@ -893,7 +893,7 @@ async function drives() {
           'dance: beat ' + (i + 1) + ' rests — no element featured, no accent');
       } else {
         ok(s.dancing && !s.accent && s.featured === expected[i],
-          'dance: beat ' + (i + 1) + ' features element ' + expected[i] + ' on the 540ms grid');
+          'dance: beat ' + (i + 1) + ' features element ' + expected[i] + ' on the 574ms grid');
       }
     }
     const songSrc = t.songs[0].source;
@@ -961,7 +961,7 @@ async function drives() {
     'full-page drives (ordinary addition + subtraction beginnings, ' +
     'next exercise, both reload shapes, Power follow-up included, ' +
     'guided Power lesson and presentation boards excluded, inverse ' +
-    'pair singing at both stages, and the 540ms beat dance: the ' +
+    'pair singing at both stages, and the 574ms beat dance: the ' +
     'equation wave on the song\'s grid, tap/end settle, no dance ' +
     'without the song or under reduced motion).');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

@@ -116,13 +116,13 @@ async function preloadScript() {
       'preload: songs use force-cache like the hashed sprites (bytes local after first load)');
     // One-shot decoded handoff for a song.
     ok(typeof preload.takeSong === 'function', 'preload: takeSong handoff exists');
-    const taken = preload.takeSong('lets-find-out-why');
+    const taken = preload.takeSong('lets-find-out-why-a-major');
     ok(!!taken, 'preload: the opening song can be taken in flight');
-    ok(preload.takeSong('lets-find-out-why') === null,
+    ok(preload.takeSong('lets-find-out-why-a-major') === null,
       'preload: song handoff is one-shot, like the sprites');
     ok(preload.takeSong('no-such-song') === null,
       'preload: an unknown song takes nothing');
-    t.pending.get('audio/lets-find-out-why.mp3')({
+    t.pending.get('audio/lets-find-out-why-a-major.mp3')({
       ok: true, arrayBuffer: async () => ({ clip: 'song:find-out-why' })
     });
     const got = await taken;
@@ -224,10 +224,10 @@ async function transport() {
     const h = w.audio.playFindOutWhy();
     ok(h && await h.promise === true, 'adopt: the opening song starts from the preload');
     ok(h.durationMs === 7500, 'adopt: duration comes from the preloaded buffer');
-    assert.deepEqual(w.log.takeSongCalls, ['lets-find-out-why'],
+    assert.deepEqual(w.log.takeSongCalls, ['lets-find-out-why-a-major'],
       'adopt: the transport takes its own song from the preload');
     checks++;
-    ok(w.log.fetches.filter((f) => f.url === 'audio/lets-find-out-why.mp3').length === 0,
+    ok(w.log.fetches.filter((f) => f.url === 'audio/lets-find-out-why-a-major.mp3').length === 0,
       'adopt: the song is NOT refetched');
     ok(w.audio.findOutWhyPlayed() === true, 'adopt: the slot is claimed at the start, as before');
   }
@@ -260,7 +260,7 @@ async function transport() {
     const h = w.audio.playFindOutWhy();
     ok(h && await h.promise === true, 'adopt-bytes: the song starts after a local decode');
     ok(w.log.decodedBytes === bytes, 'adopt-bytes: the preloaded bytes were decoded, not refetched bytes');
-    ok(w.log.fetches.filter((f) => f.url === 'audio/lets-find-out-why.mp3').length === 0,
+    ok(w.log.fetches.filter((f) => f.url === 'audio/lets-find-out-why-a-major.mp3').length === 0,
       'adopt-bytes: no refetch');
   }
   // Preload reported a transient error: one force-cache fetch
@@ -273,7 +273,7 @@ async function transport() {
     }) });
     const h = w.audio.playFindOutWhy();
     ok(h && await h.promise === true, 'fallback: a preload error falls back to a direct fetch and plays');
-    const songFetch = w.log.fetches.find((f) => f.url === 'audio/lets-find-out-why.mp3');
+    const songFetch = w.log.fetches.find((f) => f.url === 'audio/lets-find-out-why-a-major.mp3');
     ok(!!songFetch, 'fallback: the song was fetched directly');
     ok(songFetch && songFetch.init && songFetch.init.cache === 'force-cache',
       'fallback: the direct fetch is force-cache (bytes may already be local from warming)');
@@ -285,7 +285,7 @@ async function transport() {
     const w = freshAudio();
     const h = w.audio.playFindOutWhy();
     ok(h && await h.promise === true, 'no-preload: the song still plays');
-    const songFetch = w.log.fetches.find((f) => f.url === 'audio/lets-find-out-why.mp3');
+    const songFetch = w.log.fetches.find((f) => f.url === 'audio/lets-find-out-why-a-major.mp3');
     ok(songFetch && songFetch.init && songFetch.init.cache === 'force-cache',
       'no-preload: loadBuffer fetches with force-cache, not a plain fetch');
   }

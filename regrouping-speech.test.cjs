@@ -169,7 +169,7 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
      * settle's drains) and this collector is the first to drain
      * its entry. Both songs are music, not speech: the spoken
      * sequence is unchanged. */
-    assert.deepEqual(heard, ['audio/lets-find-out-why.mp3',
+    assert.deepEqual(heard, ['audio/lets-find-out-why-a-major.mp3',
       'sixty-nine', 'one', 'seventy', 'zero',
       'audio/ten-in-one-smooth.mp3',
       'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',

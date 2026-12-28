@@ -89,7 +89,7 @@ function quotedSongLiterals(src) {
   const byKey = Object.fromEntries(SONGS.map((s) => [s.key, s]));
   ok(byKey['ten-in-one'].stem === 'ten-in-one-smooth',
     'quest-songs: Ten in One keeps its -smooth stem');
-  ok(byKey['find-out-why'].stem === 'lets-find-out-why',
+  ok(byKey['find-out-why'].stem === 'lets-find-out-why-a-major',
     'quest-songs: Find Out Why keeps its lets- stem');
 
   /* ---- consumers derive, never restate ---- */

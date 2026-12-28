@@ -428,7 +428,7 @@ function create(options){
    *  - Here to Stay (audio/here-to-stay.mp3) reinforces a
    *    subtraction move leaving only whole tens to subtract
    *    with unmatched ones remaining on the larger side;
-   *  - Let's Find Out Why (audio/lets-find-out-why.mp3) is
+   *  - Let's Find Out Why (audio/lets-find-out-why-a-major.mp3) is
    *    the start-of-exercise song: it plays once per exercise
    *    when a new Solve exercise begins, over the freshly
    *    presented board. The quest controllers own that

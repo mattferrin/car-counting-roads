@@ -64,7 +64,7 @@
  * (quest-audio.js); this factory owns only the sequencing.
  *
  * Behaviour is the verbatim pre-extraction behaviour: same
- * 540ms beat grid, same 8-beat phrase, same deadline, same
+ * 574ms beat grid, same 8-beat phrase, same deadline, same
  * 150ms playing poll. A change here lands in both quests at
  * once; the twin-parity registry declares these functions
  * shared (hash-pinned in quest-song-dance.js) and its suite
@@ -258,7 +258,7 @@
 
     /* The start song's beat dance: while — and only while —
      * the song is actually sounding, the equation dances on
-     * its beat (~111 BPM, one beat every 540ms), anchored to
+     * its beat (~104 BPM, one beat every 574ms), anchored to
      * the moment playback actually began (the transport
      * handle's start resolution in startExerciseSong above —
      * never to the exercise's presentation). One fixed grid
@@ -278,7 +278,7 @@
      * every tap stops the dance first) never shares the
      * stage with it. No song, no dance; reduced motion never
      * dances. */
-    var FIND_OUT_WHY_BEAT_MS = 540;
+    var FIND_OUT_WHY_BEAT_MS = 574;
     var songDanceTimer = null, songDancePoll = null;
     var songDanceStart = 0, songDanceBeat = -1, songDanceDeadline = 0;
     var songDanceEq = null, songDanceEls = [];
@@ -314,7 +314,7 @@
       eq.classList.add('eq-dancing');
       songDanceStart = Date.now();
       songDanceBeat = -1;
-      songDanceDeadline = songDanceStart + (durationMs || 18100) + 600;
+      songDanceDeadline = songDanceStart + (durationMs || 19163) + 600;
       var step = function () {
         songDanceTimer = null;
         if (!songDanceEq) return;

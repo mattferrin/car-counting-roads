@@ -88,8 +88,8 @@ function freshAudio(opts) {
     }
     resume() { this.state = 'running'; return Promise.resolve(); }
     decodeAudioData() {
-      return Promise.resolve({ duration: 18.1, sampleRate: 48000,
-        length: 868800, numberOfChannels: 2, getChannelData: () => new Float32Array(8) });
+      return Promise.resolve({ duration: 19.163, sampleRate: 48000,
+        length: 919824, numberOfChannels: 2, getChannelData: () => new Float32Array(8) });
     }
     createBufferSource() {
       const src = { buffer: null, onended: null,

@@ -38,7 +38,7 @@ const { flush, dumpStorage, wiped, bootQuest,
 let checks = 0;
 function ok(cond, label) { assert(cond, label); checks++; }
 
-const FOWY = 'audio/lets-find-out-why.mp3';
+const FOWY = 'audio/lets-find-out-why-a-major.mp3';
 const LOOK_AGAIN = 'audio/look-again.mp3';
 const SINGLE_PATH = 'audio/now-we-go-up-down-single.mp3';
 const SLICE_NAMES = {
