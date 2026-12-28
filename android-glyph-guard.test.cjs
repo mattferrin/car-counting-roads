@@ -48,11 +48,11 @@ const EXEMPTIONS = [
   { file: 'power-of-ten.js', hex: '2192', markers: ['equationText'],
     reason: 'incomplete-equation suffix in the fusion equation string: ' +
       'equation typography, not an icon' },
-  { file: 'word-quest-settings.js', hex: '2192', markers: ['Sounds '],
+  { file: 'word-quest-settings.js', hex: '2192', markers: ['Sounds →'],
     reason: 'adult settings heading typography: the approved ' +
       'Sounds → Letters (encoding) label — the arrow is the label\u2019s ' +
       'punctuation, not an icon or control' },
-  { file: 'word-quest-settings.js', hex: '2192', markers: ['Letters '],
+  { file: 'word-quest-settings.js', hex: '2192', markers: ['Letters →'],
     reason: 'adult settings heading typography: the approved ' +
       'Letters → Sounds (decoding) label — the same directional ' +
       'label family as its encoding inverse, punctuation not icon' }
