@@ -65,9 +65,11 @@ function completedPair({ones = 3} = {}) {
   const clock = FakeTimers.withGlobal(w).install({
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
   });
-  const song = { lead: null, live: true,
-    play(lead) { song.lead = lead; return { promise: Promise.resolve(true), durationMs: 19765 }; },
-    playing() { return song.live; } };
+  const song = { lead: null, live: false,
+    play(lead) { song.lead = lead; song.live = true;
+      return { promise: Promise.resolve(true), durationMs: 19765 }; },
+    playing() { return song.live; },
+    fade() { song.live = false; } };
   const total = 10 + ones;
   const view = w.InverseQuest.mount({a: total, b: ones, operation: 'cancellation', inverse: 2},
     {leftSym: 'car-blue', rightSym: 'car-gold'}, () => false,
@@ -159,6 +161,9 @@ async function restingStateTest() {
   t.clock.tick(19765 + 1500);
   probeResting(t, baseline, 'after the replay ends');
   // A second replay, tap-stopped mid-dance: colour still on.
+  // (The first song has ended by now; the stub's live flag
+  // falls with it, as the transport's playing() does.)
+  t.song.live = false;
   t.doc.querySelector('.iv-replay').click();
   await flush();
   assert.ok(t.board.classList.contains('iv-dancing'), 'second replay running');

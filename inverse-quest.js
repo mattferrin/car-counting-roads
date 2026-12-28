@@ -561,6 +561,14 @@
      * arrowDance (declared with the arrow engine below) holds
      * the replay's sequencer state. */
     let colourSettledAt = 0, danceStartTimer = 0;
+    /* Speak restart + presence-gate state (Matt, 2026-12-27):
+     * replayRestartTimer holds the one pending graceful
+     * restart while a re-press fades the sounding replay out
+     * (a press during the fade is absorbed by it — exactly one
+     * restart); replayGate watches the page's view state so
+     * the speak button leaves with the completed board it
+     * belongs to (see syncReplayGate). */
+    let replayRestartTimer = 0, replayGate = null;
     /* The compare colouring's duration, derived from the
      * board's own step data — inverse-quest.css staggers every
      * term's colouring animations (iv-match / iv-shift) by
@@ -735,9 +743,15 @@
       danceStopper = event => {
         /* The sound toggle is exempt: its hurry/retry tap is how
          * a parent REVIVES the audio this dance rides on, so it
-         * must never kill the dance it is trying to save. Every
+         * must never kill the dance it is trying to save. The
+         * speak button is exempt for the mirror reason: its
+         * press handler owns the dance's fate (a re-press is a
+         * graceful fade-and-restart, sequenced by pressReplay
+         * itself) — a freeze here first would fight the
+         * restart and scroll the view home under it. Every
          * other button tap still stops the dance at once. */
         if (event.target.closest && event.target.closest('#sound-toggle')) return;
+        if (event.target.closest && event.target.closest('.iv-replay')) return;
         if (event.target.closest && event.target.closest('button')) stopDance(true);
       };
       document.addEventListener('click', danceStopper, true);
@@ -1241,7 +1255,13 @@
      * release, and the arrows drawn so far STAY — unless the
      * dance had already finished drawing, whose end picture
      * fades as composed. 'clear' (teardown, a fresh replay):
-     * the overlays go at once. Overlay and glow only: the
+     * the overlays go at once. 'fade' (a speak re-press's
+     * graceful restart): the dot freezes where it rides and
+     * the whole picture — arrows and dot together — fades out
+     * on the end picture's own .iv-arrows-done transition,
+     * the captured overlays removing themselves after it; a
+     * dance that starts inside the fade clears what is left,
+     * as any fresh start does. Overlay and glow only: the
      * colouring (.iv-compare and every term's --val/--step) is
      * never touched here. */
     function clearArrowDance(mode) {
@@ -1257,11 +1277,15 @@
       state.handles.forEach(handle => {
         if (handle.raf) (typeof cancelAnimationFrame === 'function'
           ? cancelAnimationFrame : clearTimeout)(handle.raf);
-        if (handle.dot) handle.dot.remove();
+        if (handle.dot && mode !== 'fade') handle.dot.remove();
       });
       releaseGlow();
       if (mode === 'clear') {
         board.querySelectorAll('.iv-arrows').forEach(svg => svg.remove());
+      } else if (mode === 'fade') {
+        const fading = [...board.querySelectorAll('.iv-arrows')];
+        fading.forEach(svg => svg.classList.add('iv-arrows-done'));
+        setTimeout(() => fading.forEach(svg => svg.remove()), 900);
       } else if (state.done) {
         fadeArrowOverlays();
       }
@@ -1318,10 +1342,12 @@
       };
       dancePoll = setTimeout(poll, 150);
     }
-    function stopDance(restoreView) {
+    function stopDance(restoreView, mode) {
       /* A tap (restoreView) freezes the arrow dance where it
-       * stands; teardown and a fresh replay clear it. */
-      clearArrowDance(restoreView ? 'freeze' : 'clear');
+       * stands; teardown and a fresh replay clear it; a speak
+       * re-press's restart passes 'fade' so the picture fades
+       * out instead of vanishing (see clearArrowDance). */
+      clearArrowDance(mode || (restoreView ? 'freeze' : 'clear'));
       if (danceTimer) { clearTimeout(danceTimer); danceTimer = 0; }
       if (danceWatch) { clearTimeout(danceWatch); danceWatch = 0; }
       if (dancePoll) { clearTimeout(dancePoll); dancePoll = 0; }
@@ -1348,14 +1374,40 @@
       }
     }
 
+    /* A re-press's restart beat: long enough for the faded
+     * song's tail (the transport's own 0.15s fade plus its
+     * stop tail) to land and the arrow picture to be well
+     * into its .85s fade, short enough that the restart
+     * still reads as one gesture. */
+    const REPLAY_RESTART_MS = 550;
+    /* Start the replay's song; the dance begins when the
+     * song actually starts sounding (the handle's start
+     * resolution anchors the choreography to that moment).
+     * The one start path: a first press and a re-press's
+     * restart both arrive here. */
+    function startReplay(lead) {
+      const handle = songHooks.play(lead);
+      if (handle && handle.promise) {
+        handle.promise.then(started => {
+          if (started) beginSongDance(lead, handle.durationMs, Date.now());
+        });
+      }
+    }
     /* The Speak press: settle the invitation, then sing the
-     * full inverse song and dance to it (see showReplay). */
+     * full inverse song and dance to it (see showReplay). A
+     * press while the replay is still sounding is a graceful
+     * RESTART (Matt, 2026-12-27): the song fades out on the
+     * transport's own fade, the arrow picture fades with it,
+     * and the song starts again from the top — a press during
+     * that fade is absorbed, so the restart happens exactly
+     * once. (Before this, the press simply died: the
+     * transport refuses a second play() while one is in
+     * flight, so the song played on and nothing restarted.) */
     function pressReplay() {
       /* Pressed once, the invitation settles: the pulse
        * stops and the button keeps its static gold ring
        * (the .iv-replay-seen face in inverse-quest.css). */
       replay.classList.add('iv-replay-seen');
-      stopDance(false);
       /* Colour forever (Matt, 2026-12-27): the replay dances
        * on the board exactly as the completion coloured it.
        * This handler used to remove and re-add .iv-compare
@@ -1363,24 +1415,61 @@
        * removed or re-applied now, so it can neither flash
        * nor clear, and the dance that follows starts on
        * fully coloured numbers (beginSongDance's gate). */
-      if (!songHooks) return;
+      if (!songHooks) { stopDance(false); return; }
       /* The exercise's order: the stage that led the pair
        * leads the song — an addition-led pair hears the
        * recording as recorded, a subtraction-led pair hears
-       * the reversed arrangement. The dance begins only
-       * when the song actually starts sounding, on the
-       * inverse song's own beat. */
+       * the reversed arrangement. */
       const lead = second
         ? (add ? 'cancellation' : 'addition')
         : (add ? 'addition' : 'cancellation');
-      const handle = songHooks.play(lead);
-      if (handle && handle.promise) {
-        handle.promise.then(started => {
-          /* The song's own start anchors the choreography:
-           * this resolution is the moment it began to sound. */
-          if (started) beginSongDance(lead, handle.durationMs, Date.now());
-        });
+      if (replayRestartTimer) return;
+      if (songHooks.playing(lead)) {
+        if (songHooks.fade) songHooks.fade(lead);
+        stopDance(false, 'fade');
+        replayRestartTimer = setTimeout(() => {
+          replayRestartTimer = 0;
+          startReplay(lead);
+        }, REPLAY_RESTART_MS);
+        return;
       }
+      stopDance(false);
+      startReplay(lead);
+    }
+    /* The speak button's presence gate (Matt, 2026-12-27):
+     * the button belongs to the inverse completed board ONLY.
+     * It is seated in the shared celebration banner, and the
+     * banner outlives the board — the pattern view that
+     * follows a win reuses the same banner for its own
+     * choices, and the button used to ride along into it,
+     * sitting beside the pattern view's Next on a page it
+     * does not belong to. The gate is the mechanism, not a
+     * per-view cleanup: while the button lives, a watcher on
+     * the page's view state removes it the moment the
+     * pattern view takes the page (body.pattern-entry — the
+     * class its owners, advanceReview and enterPatternView,
+     * always land), and a pending restart is cancelled with
+     * it, so nothing of the replay survives into the view
+     * that replaced the board. The phase review is NOT a
+     * takeover: the completed board stays on screen through
+     * it by design, so the button stays — it leaves with
+     * the board, not before it. Pair teardown (remove())
+     * disconnects the watcher. */
+    function syncReplayGate() {
+      if (!replay) return;
+      if (!document.body.classList.contains('pattern-entry')) return;
+      if (replayRestartTimer) {
+        clearTimeout(replayRestartTimer);
+        replayRestartTimer = 0;
+      }
+      replay.remove();
+      replay = null;
+    }
+    function watchReplayGate() {
+      if (replayGate || !window.MutationObserver) return;
+      replayGate = new MutationObserver(syncReplayGate);
+      replayGate.observe(document.body,
+        { attributes: true, attributeFilter: ['class'] });
     }
     function showReplay() {
       if (replay) return;
@@ -1433,6 +1522,10 @@
         .find(el => el && banner && el.parentElement === banner);
       if (next) next.after(replay);
       else progress.append(replay);
+      /* Seated: arm the presence gate and run it once — the
+       * button exists only while the completed board does. */
+      watchReplayGate();
+      syncReplayGate();
       layout();
     }
 
@@ -1539,6 +1632,11 @@
       },
       remove() {
         stopDance(false);
+        if (replayRestartTimer) {
+          clearTimeout(replayRestartTimer);
+          replayRestartTimer = 0;
+        }
+        if (replayGate) { replayGate.disconnect(); replayGate = null; }
         if (observer) observer.disconnect();
         board.removeEventListener('click', tap);
         board.classList.remove('iv-board','iv-compare','iv-setup','iv-dancing');
