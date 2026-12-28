@@ -12,8 +12,8 @@ const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 
 /* Exact mode labels and descriptions, picker and Grown-ups alike. */
 const index = read('index.html');
-ok(index.includes('<strong>Solve</strong><small>Numbers and Words, mixed in one game. Every tap helps reach the answer.</small>'),
-   'index: Solve label + description');
+ok(index.includes('<strong>Solve</strong><small>Every move helps solve the problem.</small>'),
+   'index: Solve label + the restored pre-Words description (the flag-on panel rewrites it from the category toggles)');
 ok(index.includes('<strong>Explore</strong><small>Move, transfer, and cancel numbers freely.</small>'),
    'index: Explore label + description');
 ok(index.includes('Problems start between these two numbers. Answers stay at or below the higher one.'),
@@ -22,8 +22,8 @@ ok(index.includes('across Solve and Explore'), 'index: migration explanation');
 ok(index.includes('Parental settings') && !index.includes('For grown-ups'),
    'index: Parental settings wording, no For grown-ups');
 const games = read('games.html');
-ok(games.includes('<h2>Solve</h2><p>Numbers and Words, mixed in one game. Every tap helps reach the answer.</p>'),
-   'games: Solve card matches Grown-ups');
+ok(games.includes('<h2>Solve</h2>') && !games.includes('mixed in one game'),
+   'games: Solve cards carry the name only — the description lives in Parental Settings');
 ok(games.includes('<h2>Explore</h2><p>Move, transfer, and cancel numbers freely.</p>'),
    'games: Explore card matches Grown-ups');
 const settings = read('parent-settings.js');

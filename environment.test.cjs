@@ -450,9 +450,8 @@ function mermaidRefs(d) {
         [['addition-quest', 'Solve'], ['free-play', 'Explore']],
         'games: defaults show one mixed Quest card and the Explore card');
       const questCard = d.querySelector('[data-card="addition-quest"]');
-      assert.equal(questCard.querySelector('p').textContent,
-        'Numbers and Words, mixed in one game. Every tap helps reach the answer. Or enter your own answer.',
-        'games: Solve copy includes the independent-answer sentence by default');
+      assert.equal(questCard.querySelector('p'), null,
+        'games: the Solve card carries its name only — the one description lives in Parental Settings');
       assert([...questCard.querySelectorAll('.choose-world')]
         .every((a) => a.textContent.trim() === 'Play' && a.querySelector('.choose-play')),
         'games: entry buttons are artwork + Play + triangle, no theme name');
@@ -544,9 +543,8 @@ function mermaidRefs(d) {
       assert.deepEqual(visibleCards(dom.window.document),
         [['cancellation-quest', 'Solve'], ['free-play', 'Explore']],
         'games /: stored subtraction-only config shows its Solve and Explore');
-      assert.equal(dom.window.document.querySelector('[data-card="cancellation-quest"] p').textContent,
-        'Numbers and Words, mixed in one game. Every tap helps reach the answer. Or enter your own answer.',
-        'games /: independent answers append the enter-your-own sentence');
+      assert.equal(dom.window.document.querySelector('[data-card="cancellation-quest"] p'), null,
+        'games /: the Solve card carries its name only — no description on the picker');
       dom.window.close();
     }
     // Corrupt stored config heals to profile defaults.

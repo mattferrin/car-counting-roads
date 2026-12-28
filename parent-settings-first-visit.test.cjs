@@ -69,8 +69,8 @@ const installHtml = read('install.html');
   }
   ok(!/less important/i.test(indexHtml) && !/fine as they are/i.test(indexHtml),
     'panel: no less-important / fine-as-they-are section language');
-  ok(indexHtml.includes('<strong>Solve</strong><small>Numbers and Words, mixed in one game. Every tap helps reach the answer.</small>'),
-    'games: Solve leads with its game name and approved description');
+  ok(indexHtml.includes('<strong>Solve</strong><small>Every move helps solve the problem.</small>'),
+    'games: Solve leads with its game name and the restored pre-Words description');
   ok(indexHtml.includes('<strong>Explore</strong><small>Move, transfer, and cancel numbers freely.</small>'),
     'games: Explore leads with its game name and approved description');
   ok(!/guided challenges|free exploration/i.test(indexHtml),
