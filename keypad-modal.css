@@ -151,8 +151,8 @@
  * before the treasures. The compact tiers below shrink
  * both gaps together on short viewports. In the Super
  * variant the chest sits between Peek and the equation
- * instead (see below): Peek's gap to the chest shrinks to
- * the chest's old 6px gap and the chest carries this 18px
+ * instead (see below): Peek's gap to the chest is its own
+ * 14px (see below) and the chest carries this 18px
  * gap on to the equation, so the equation's air is the
  * same and nothing below it moves. */
 .keypad-close, .keypad-peek {
@@ -182,14 +182,20 @@
  * inside the dialog — painted by quest-super.js and hidden
  * again outside Super. Its 18px bottom margin is the gap
  * Peek/Back otherwise gives the equation, and Peek's own
- * bottom margin shrinks to this chest's old 6px gap in Super
- * (the :has rule below; the exhausted-emphasis margin is
- * Peek's own and is left alone), so the card's total rhythm
- * — and the equation's position — is unchanged. In the
- * ordinary dialog the chest is display:none, so this order
- * changes nothing there. */
+ * bottom margin in Super is 14px (the :has rule below;
+ * Matt, 2026-12-29: at the chest's old 6px the button and
+ * the chest read as one lump — 14px separates them while
+ * staying under the chest's 18px onward gap, and the card
+ * simply grows by the 8px difference, reclaimed nowhere).
+ * The compact tiers scale that gap down with the chest's
+ * own gap (10px / 8px against its 10px), and the
+ * exhausted-emphasis margin stays exactly 8px above the
+ * normal gap at every tier (22px / 18px / 16px), so the
+ * emphasis state never sits closer to the chest than the
+ * normal state. In the ordinary dialog the chest is
+ * display:none, so this order changes nothing there. */
 .keypad-super-chest { text-align: center; margin: 0 0 18px; }
-.keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 6px; }
+.keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 14px; }
 .keypad-super-chest[hidden] { display: none; }
 .keypad-super-chest .lt-icon.keypad-super-chest-icon { width: 76px; height: 76px; }
 
@@ -217,7 +223,7 @@
  * the rendered box in a real browser, 2026-12-29. */
 .lt-icon.keypad-peek-icon { width: 36px; height: 36px; vertical-align: middle; }
 .keypad-peek.attempt-back-emphasis {
-  min-width: 188px; min-height: 64px; margin-bottom: 14px;
+  min-width: 188px; min-height: 64px; margin-bottom: 22px;
   border-color: #d99a16; background: #ffedb3;
   box-shadow: var(--tap-shadow), 0 2.5px 0 4px rgba(227, 179, 65, .45);
   animation: attempt-back-pulse .9s ease-in-out 3;
@@ -259,12 +265,14 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphas
   .keypad-key { min-height: 48px; font-size: 24px; }
   .keypad-close, .keypad-peek { margin-bottom: 10px; min-height: 48px; }
   .keypad-super-chest { margin-bottom: 10px; }
+  .keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 10px; }
   .lt-icon.keypad-peek-icon { width: 32px; height: 32px; }
 }
 @media (max-height: 430px) {
   .keypad-equation { font-size: 34px; }
   .keypad-key { min-height: 44px; }
   .keypad-close, .keypad-peek { min-height: 44px; }
+  .keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 8px; }
   .lt-icon.keypad-peek-icon { width: 28px; height: 28px; }
 }
 
@@ -344,6 +352,7 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-close.attempt-back-empha
   .attempt-treasure, .attempt-treasure .lt-icon.attempt-treasure-icon { width: 36px; height: 36px; }
   .keypad-feedback { font-size: 18px; min-height: 26px; margin-bottom: 6px; }
   .keypad-close.attempt-back-emphasis, .keypad-peek.attempt-back-emphasis { min-height: 56px; }
+  .keypad-peek.attempt-back-emphasis { margin-bottom: 18px; }
   .keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 40px; height: 40px; }
 }
 @media (max-height: 430px) {
@@ -351,5 +360,6 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-close.attempt-back-empha
   .attempt-treasure, .attempt-treasure .lt-icon.attempt-treasure-icon { width: 30px; height: 30px; }
   .keypad-feedback { font-size: 16px; min-height: 22px; margin-bottom: 4px; }
   .keypad-close.attempt-back-emphasis, .keypad-peek.attempt-back-emphasis { min-height: 50px; }
+  .keypad-peek.attempt-back-emphasis { margin-bottom: 16px; }
   .keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 34px; height: 34px; }
 }
