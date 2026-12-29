@@ -43,6 +43,9 @@
   background: var(--mh-tint); border-radius: 8px;
   box-shadow: 0 0 0 3px var(--mh-tint);
 }
+/* Decoding's word is one group, not a left-reading problem:
+ * it sits centred in the bar, asking and answered alike. */
+.equation.wq-eq-centred { justify-content: center; }
 .equation .wq-done { border-bottom: 3px solid var(--mh-control-line); }
 /* The naked word is the same equation, read at full size: the
  * word alone, nothing missing, nothing helping. */
@@ -102,14 +105,16 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   display: flex; align-items: center; justify-content: center;
   font-size: 11px; font-weight: 500; padding: 0;
 }
-/* Decoding: the word's keys are highlighted in their true
- * places, and the stage's key is lit. */
+/* Decoding: the word's keys are enlarged in their true
+ * places to the live keys' size — geometry only. The face
+ * stays the minor keys' own (pale track, muted ink, no
+ * border, flat): white-and-raised is the answer's language,
+ * and these keys are the prompt, never the choices. No key
+ * wears a filled "current" treatment; the trace and the lit
+ * letter in the word do the pointing. */
 .wq-key-small.wq-key-word {
-  background: var(--mh-tint); color: var(--mh-ink);
-  border-color: var(--mh-control-line); font-weight: 800;
-}
-.wq-key-small.wq-key-lit {
-  background: var(--mh-action); color: #fff; border-color: var(--mh-action);
+  flex: none; width: 86px; height: 96px;
+  border-radius: 18px; font-size: 54px;
 }
 
 .wq-mod {
@@ -129,9 +134,9 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 /* ---- the decoding trace ----
  * A glowing dot draws little hop arrows across the keyboard in
  * spelling order, as a semi-transparent overlay — every key
- * stays visible and readable through it — then fades away
- * entirely. Geometry is measured from the real keys by
- * reading-decode.js. */
+ * stays visible and readable through it — and once drawn the
+ * arrows stay for the rest of the encounter. Geometry is
+ * measured from the real keys by reading-decode.js. */
 .wq-trace {
   position: absolute; left: 0; top: 0; z-index: 5;
   pointer-events: none; overflow: visible;
@@ -141,7 +146,6 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   stroke-linecap: round; stroke-linejoin: round;
 }
 .wq-trace-dot { fill: var(--mh-reward-edge); opacity: .8; stroke: rgba(255, 255, 255, .8); stroke-width: 2; }
-.wq-trace-fade { opacity: 0; transition: opacity 650ms ease; }
 
 /* ---- decoding choices: three sounds carried by pictures ---- */
 .wq-decode-zone { margin-top: 14px; }
@@ -154,12 +158,9 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   display: flex; align-items: center; justify-content: center;
 }
 .wq-chip-svg { width: 92px; height: 70px; }
-.wq-chip.locked { opacity: .35; cursor: default; }
-/* The rival is honoured, not wrong: its sound is true, and its
- * reward tint (the app's warm-attention set) is declared in
- * mathachoo-harmony.css with the other pressable state rules
- * and registered as a variant; only the dimming lives here. */
-.wq-chip.rival-party { opacity: .75; }
+/* A wrong chip is never locked or dimmed: the tap is simply
+ * not accepted (the Power of Ten rule) and the choice stays
+ * live — see onDecodePick in reading-decode.js. */
 
 /* ---- the big word buttons ---- */
 .wq-big-btn {

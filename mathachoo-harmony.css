@@ -578,15 +578,11 @@ body:has(> main:not(.page)) .privacy-return,
 body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.review-next,
 body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery {background:#fff;}
-/* Word Solve's two BACKGROUND-changing states live AFTER the
+/* Word Solve's one BACKGROUND-changing state lives AFTER the
  * whites list on purpose: at equal specificity the later rule
- * wins, and these are the only wq states that repaint the face
- * (the rival's reward tint; the listening mic's action fill).
- * Every other wq state rides border/ink/ledge and sits with
- * the state rules above. */
-body:has(> .page .wq-board) .wq-chip.rival-party {
-  background:var(--mh-reward-paper);border-color:var(--mh-reward-edge);
-}
+ * wins, and the listening mic's action fill is the only wq
+ * state that repaints the face. Every other wq state rides
+ * border/ink/ledge and sits with the state rules above. */
 body:has(> .page .wq-board) .wq-mic.listening {
   background:var(--mh-action);color:#fff;border-color:var(--mh-action);
 }

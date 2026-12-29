@@ -15,11 +15,12 @@
     if (!listenerBound) {
       listenerBound = true;
       /* A tap on the keyboard while the trace is still drawing
-       * finishes it at once — the prompt never holds her hostage. */
+       * finishes it at once — the prompt never holds her hostage.
+       * The finished arrows stay up; only the drawing is hurried. */
       S.$('keyboard').addEventListener('pointerdown', function () {
         if (!S || S.mode !== 'decoding' || !S.cur() || !S.cur().decoding) return;
         if (S.cur().stage === 4) return;
-        if (S.$('decode-zone').hidden) { traceToken++; clearTrace(); revealDecodeChoices(); }
+        if (S.$('decode-zone').hidden) { traceToken++; finishTraceNow(); revealDecodeChoices(); }
       });
     }
     startDecodeEncounter(entry);
@@ -31,11 +32,13 @@
  * - The whole word is GIVEN, fully spelled — no picture and
  *   no chant before the answer; both arrive only as the reward.
  * - The keyboard is the PROMPT, not the choices: the word's
- *   keys are highlighted in their true places, the stage's
- *   letter is lit, and a glowing dot draws the spelling path
- *   across the keys (see drawTrace). Tapping any key plays
- *   that letter's SOUND — free exploration, never an answer,
- *   never counted, never locked.
+ *   keys are enlarged in their true places (minor-key skin —
+ *   size only, never the answer's button language), the
+ *   stage's letter is lit in the word, and a glowing dot
+ *   draws the spelling path across the keys (see drawTrace);
+ *   the drawn arrows stay up for the whole encounter.
+ *   Tapping any key plays that letter's SOUND — free
+ *   exploration, never an answer, never counted, never locked.
  * - The ANSWER is a sound, carried by a picture (stages 1–3),
  *   or the key-by-key blend itself (stage 4). The question is
  *   always the whole word — the rival picture (KITE for CAT)
@@ -60,6 +63,11 @@ function startDecodeEncounter(entry) {
   S.$('route-step').hidden = true; // no chant exists before the answer
   S.$('pic-use').setAttribute('href', '#' + word.pic);
   S.$('captions').textContent = '';
+  /* Decoding asks for the whole word: the word group sits
+   * centred in the equation bar, asking and answered alike
+   * (encoding's problems read from the left; a word is a
+   * single group, and the bar centres it). */
+  S.$('word-equation').classList.add('wq-eq-centred');
   renderDecodeSlots();
   buildDecodeKeyboard();
   S.syncMods();
@@ -91,19 +99,22 @@ function renderDecodeSlots() {
 }
 
 /* The decoding keyboard: the same one QWERTY surface, but no
- * key is blown up and no key is a choice — the word's keys are
- * highlighted where they live and the stage's key is lit.
- * Shift/Caps keep their real places, free to press; case
- * play changes only how the labels look, never a sound. */
+ * key is a choice — the word's keys are enlarged in place to
+ * the live keys' size, yet keep the minor keys' pale, flat
+ * skin: size is their only prominence, because white-and-
+ * raised is the app's language for a tappable answer and
+ * here the keys are the prompt, never the choices. No key
+ * wears a filled "current" treatment either — the pointing
+ * is carried by the trace resting on the stage's key and by
+ * the lit letter in the word. Shift/Caps keep their real
+ * places, free to press; case play changes only how the
+ * labels look, never a sound. */
 function buildDecodeKeyboard() {
   var kb = S.$('keyboard');
   kb.appendChild(S.$('caps-btn'));
   kb.appendChild(S.$('shift-btn'));
   kb.querySelectorAll('.wq-krow').forEach(function (r) { r.remove(); });
   var wordLetters = S.cur().word.units.map(function (u) { return u.g; });
-  var litLetter = S.cur().stage === 4
-    ? (S.cur().seq < S.cur().word.units.length ? S.cur().word.units[S.cur().seq].g : null)
-    : S.cur().word.units[decodeTargetPos()].g;
   S.W.ROWS.forEach(function (rowStr, r) {
     var rowEl = S.el('div', 'wq-krow');
     rowEl.dataset.row = rowStr;
@@ -112,7 +123,6 @@ function buildDecodeKeyboard() {
     rowStr.split('').forEach(function (g, col) {
       var cls = 'wq-key-small';
       if (wordLetters.indexOf(g) >= 0) cls += ' wq-key-word';
-      if (g === litLetter) cls += ' wq-key-lit';
       var b = S.el('button', cls, S.displayCase(g));
       b.type = 'button';
       b.dataset.letter = g;
@@ -157,14 +167,17 @@ function onDecodeKey(letter) {
  * across the keyboard in spelling order (c→a→t), chaining
  * into one path, hand-drawn in the inverse arrows' spirit —
  * but as a SEMI-TRANSPARENT overlay, so every key stays
- * visible and readable through it. The finished trace holds
- * briefly, then fades away entirely; the key highlights stay
- * until she answers. Geometry is measured from the real keys
- * (the inverse-arrow rule: anchor to the live layout, never
- * to a guessed grid). Where measurement is impossible the
- * trace is skipped and the choices simply appear. The
- * choices wait for the trace; a tap on the keyboard finishes
- * it early. */
+ * visible and readable through it. Once drawn, the arrows
+ * STAY for the rest of the encounter — through the answer
+ * and the completion moment, matching the key highlights;
+ * the next encounter's draw replaces them. Geometry is
+ * measured from the real keys (the inverse-arrow rule:
+ * anchor to the live layout, never to a guessed grid).
+ * Where measurement is impossible the trace is skipped and
+ * the choices simply appear. The choices wait for the
+ * trace; a tap on the keyboard finishes the drawing early
+ * (the arrows themselves remain). */
+var traceArt = null; // { path, dot, last } of the live trace
 function drawTrace() {
   var token = ++traceToken;
   clearTrace();
@@ -219,6 +232,8 @@ function drawTrace() {
     dot.setAttribute('cx', m.pts[0].x); dot.setAttribute('cy', m.pts[0].y);
     svg.appendChild(dot);
     zone.appendChild(svg);
+    var last = m.pts[m.pts.length - 1];
+    traceArt = { path: path, dot: dot, last: last };
     var len = 600;
     try { len = path.getTotalLength(); } catch (e) { /* keep default */ }
     path.style.strokeDasharray = String(len);
@@ -231,7 +246,6 @@ function drawTrace() {
       path.style.strokeDashoffset = '0';
       dot.style.transition = 'cx ' + drawMs + 'ms ease-in-out, cy ' +
         drawMs + 'ms ease-in-out';
-      var last = m.pts[m.pts.length - 1];
       dot.setAttribute('cx', last.x); dot.setAttribute('cy', last.y);
     });
     schedule(svg, drawMs, token);
@@ -242,19 +256,31 @@ function drawTrace() {
       revealDecodeChoices();
       svg.classList.add('wq-trace-hold');
     }, drawMs + 60);
-    setTimeout(function () {
-      if (token !== traceToken) return;
-      svg.classList.add('wq-trace-fade');
-      setTimeout(function () { if (svg.parentNode) svg.remove(); }, 700);
-    }, drawMs + 1100);
   }
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go);
   else go();
 }
 
 function clearTrace() {
+  traceArt = null;
   var old = S.$('trace-svg');
   if (old) old.remove();
+}
+
+/* Snap a still-drawing trace to its finished state — the
+ * full path drawn, the dot resting on the last key — without
+ * removing it: the arrows stay up for the rest of the
+ * encounter. Used by the keyboard tap that hurries the draw
+ * and by the completion moment itself. */
+function finishTraceNow() {
+  if (!traceArt) return;
+  traceArt.path.style.transition = 'none';
+  traceArt.path.style.strokeDashoffset = '0';
+  traceArt.dot.style.transition = 'none';
+  traceArt.dot.setAttribute('cx', traceArt.last.x);
+  traceArt.dot.setAttribute('cy', traceArt.last.y);
+  var svg = S.$('trace-svg');
+  if (svg) svg.classList.add('wq-trace-hold');
 }
 
 
@@ -285,29 +311,21 @@ function revealDecodeChoices() {
 function onDecodePick(btn, item) {
   if (btn.disabled) return;
   if (item.role === 'target') { finishDecode(); return; }
-  S.cur().clean = false;
-  btn.disabled = true;
-  btn.classList.add('locked');
-  if (item.role === 'rival') {
-    // The rival is honoured, not wrong: its sound is TRUE.
-    // It gets its celebration and its line, then locks —
-    // tapping it again gets nothing, and the target word is
-    // the clear winner.
-    btn.classList.add('rival-party');
-    S.$('captions').textContent = item.line;
-    S.speak(item.line, null);
-  } else {
-    var line = S.W.soundLine(item.letter, item.sound, item.word.toUpperCase());
-    S.$('captions').textContent = line;
-    S.speak(line, null);
-  }
+  /* A wrong picture — the rival included — is simply NOT
+   * ACCEPTED, the Power of Ten rule: nothing is said, nothing
+   * is shown, nothing greys or locks, and the encounter state
+   * is untouched; the choice stays live and she chooses
+   * again. The rival's line survives only where it was never
+   * a wrong-tap response: the completion party carries it
+   * (showParty), because there it is the word's own story,
+   * not feedback on a tap. */
 }
 
 /* The reward, in place: the picture and the chant arrive —
  * the two things the encounter withheld — and the shared
  * party celebrates on this same screen. */
 function finishDecode() {
-  traceToken++; clearTrace();
+  finishTraceNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
   S.$('chant-line').textContent = S.W.chantDisplay(S.cur().word, S.cur().pos);
   var firstTap = S.cur().clean;

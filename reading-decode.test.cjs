@@ -58,7 +58,24 @@ function mulberry(seed) {
   eq(W.blendText(cat), 'kuh-ah-tuh… cat!', 'the blend joins the sounds, then the word');
   eq(W.letterSound('k'), 'kuh', 'letter sound map: k');
   eq(W.letterSound('s'), 'sss', 'letter sound map: s');
-  eq(W.soundLine('s', 'sss', 'SUN'), 'S says sss — SUN', 'the plain-wrong decoding line');
+  eq(typeof W.soundLine, 'undefined',
+    'the plain-wrong decoding line is retired — a wrong tap earns no line');
+}
+
+/* ---- the word keys' treatment and the centred word (CSS) ---- */
+const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
+{
+  const wordRule = /\.wq-key-small\.wq-key-word \{([^}]*)\}/.exec(wqCss);
+  ok(wordRule, 'decode keys: the word-key rule exists');
+  ok(wordRule[1].includes('width: 86px') && wordRule[1].includes('height: 96px'),
+    'decode keys: word keys take the live keys\' size (86x96) — prominence by size');
+  ok(!wordRule[1].includes('background') && !wordRule[1].includes('color') &&
+     !wordRule[1].includes('box-shadow'),
+    'decode keys: the word-key rule paints nothing — the minor skin shows through');
+  ok(!wqCss.includes('wq-key-lit'),
+    'decode keys: no filled lit-key style remains anywhere');
+  ok(wqCss.includes('.equation.wq-eq-centred { justify-content: center; }'),
+    'decode: the whole word is centred in the question bar');
 }
 
 /* ---- the page and its state links ---- */
@@ -70,9 +87,20 @@ const scripts = ['product-flags.js', 'word-quest-settings.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
-function boot(url, rngValue) {
+function boot(url, rngValue, spoken) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
   if (rngValue !== undefined) dom.window.Math.random = () => rngValue;
+  if (spoken) {
+    // A recording speech synthesiser: every spoken line lands
+    // in `spoken`, so a test can prove a tap said NOTHING.
+    dom.window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+    dom.window.speechSynthesis = {
+      speak: function (u) { spoken.push(u.text); },
+      cancel: function () {},
+      getVoices: function () { return []; },
+      addEventListener: function () {},
+    };
+  }
   for (const src of scripts) dom.window.eval(src);
   return dom;
 }
@@ -97,18 +125,25 @@ function start(dom) {
   eq(doc.getElementById('chant-line').textContent, '',
     'decode: NO chant before the answer');
   // The keyboard is the prompt: all 26 keys, the word's keys
-  // highlighted in place, the stage's key lit, none blown up.
+  // enlarged in place in the minor skin, none of them a live
+  // button, none wearing a filled "current" treatment.
   eq(doc.querySelectorAll('#keyboard [data-letter]').length, 26,
     'decode: all 26 letters on the one keyboard');
   eq(doc.querySelectorAll('.wq-key-live').length, 0,
-    'decode: no key is blown up — the keyboard is not the choices');
+    'decode: no key is a live button — the keyboard is not the choices');
   const cKey = doc.querySelector('[data-letter="c"]');
-  ok(cKey.classList.contains('wq-key-word') && cKey.classList.contains('wq-key-lit'),
-    'decode: c is highlighted and lit on the keyboard');
+  ok(cKey.classList.contains('wq-key-word') && cKey.classList.contains('wq-key-small'),
+    'decode: c is a word key — enlarged, in the minor keys\' skin');
+  ok(!cKey.classList.contains('wq-key-lit'),
+    'decode: the stage\'s key wears no filled treatment — the trace does the pointing');
+  eq(doc.querySelectorAll('.wq-key-lit').length, 0,
+    'decode: no key anywhere wears a filled lit treatment');
   ok(doc.querySelector('[data-letter="a"]').classList.contains('wq-key-word'),
-    'decode: a is highlighted too (the whole word is the prompt)');
+    'decode: a is a word key too (the whole word is the prompt)');
   ok(!doc.querySelector('[data-letter="q"]').classList.contains('wq-key-word'),
-    'decode: a non-word key is not highlighted');
+    'decode: a non-word key is not enlarged');
+  ok(doc.getElementById('word-equation').classList.contains('wq-eq-centred'),
+    'decode: the equation bar centres the word group');
   // A key tap is free exploration: it sounds, never counts.
   const q = doc.querySelector('[data-letter="q"]');
   q.click();
@@ -123,24 +158,53 @@ function start(dom) {
   eq(kite.dataset.role, 'rival', 'decode: kite carries the rival role');
   const other = chips.find((b) => b.dataset.role === 'other');
   other.click();
-  eq(other.disabled, true, 'decode: a plain-wrong picture locks');
-  ok(doc.getElementById('captions').textContent.includes('says'),
-    'decode: a plain-wrong picture speaks its sound line');
+  eq(other.disabled, false,
+    'decode: a plain-wrong picture is NOT accepted — it stays live (Power of Ten rules)');
+  ok(!other.classList.contains('locked'), 'decode: a wrong picture never greys or locks');
+  eq(doc.getElementById('captions').textContent, '',
+    'decode: a wrong picture shows no line');
   kite.click();
-  eq(kite.disabled, true, 'decode: the rival locks after its moment');
-  ok(kite.classList.contains('rival-party'), 'decode: the rival is celebrated, not just wrong');
-  eq(doc.getElementById('captions').textContent,
-    'Kite says kuh too! Kite takes K. This word takes C.',
-    'decode: the rival speaks the settled line');
-  eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: the rival does not complete the word');
+  eq(kite.disabled, false,
+    'decode: the rival is NOT accepted either — it stays live');
+  ok(!kite.classList.contains('rival-party'),
+    'decode: the rival earns no celebration from a wrong tap');
+  eq(doc.getElementById('captions').textContent, '',
+    'decode: the rival line is not a wrong-tap response');
+  eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: wrong taps do not complete the word');
   chips.find((b) => b.dataset.word === 'cat').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target picture completes, in place');
+  ok(doc.getElementById('stat-line').textContent.includes('First-tap completions: 1'),
+    'decode: the wrong taps left the encounter untouched — the completion counts as first-tap');
   eq(doc.getElementById('pic-zone').hidden, false,
     'decode: the picture ARRIVES as the reward');
   ok(doc.getElementById('chant-line').textContent.includes('CAT'),
     'decode: the chant arrives as the reward too');
   ok(doc.getElementById('cheer').textContent.includes('Kite takes K'),
-    'decode: the party carries the rival line');
+    'decode: the rival line lives in the completion party, where it belongs');
+  dom.window.close();
+}
+{
+  // The same wrong taps, heard: with a recording synthesiser,
+  // a wrong picture — rival included — produces NO speech at
+  // all, and the encounter completes as if they never happened.
+  const spoken = [];
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode', undefined, spoken);
+  const doc = start(dom);
+  eq(doc.getElementById('decode-zone').hidden, false, 'decode (heard): the picture choices are up');
+  eq(spoken.length, 0, 'decode (heard): nothing is said before the answer');
+  const chips = [...doc.querySelectorAll('.wq-chip')];
+  chips.find((b) => b.dataset.role === 'other').click();
+  chips.find((b) => b.dataset.role === 'rival').click();
+  eq(spoken.length, 0, 'decode (heard): wrong taps — the rival included — say NOTHING');
+  eq(doc.getElementById('captions').textContent, '',
+    'decode (heard): wrong taps show no line');
+  ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')),
+    'decode (heard): every choice stays live after wrong taps');
+  chips.find((b) => b.dataset.role === 'target').click();
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    'decode (heard): the target still completes after wrong taps');
+  ok(doc.getElementById('stat-line').textContent.includes('First-tap completions: 1'),
+    'decode (heard): the completion counts as first-tap — the state was untouched');
   dom.window.close();
 }
 {

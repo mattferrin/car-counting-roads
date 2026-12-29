@@ -996,17 +996,12 @@ const ENTRIES = [
     id: 'wq-key-small', kind: 'pressable', pages: ['word-quest'],
     element: { tag: 'button', classes: ['wq-key-small'] },
     ancestors: [{ id: 'keyboard' }],
-    exception: 'quiet-exploration — the minor keyboard keys are exploration, never a pick: a deliberately quiet track face so the three live keys carry the question; in decoding the same keys are the prompt, and their highlight/lit states are the declared variants below',
+    exception: 'quiet-exploration — the minor keyboard keys are exploration, never a pick: a deliberately quiet track face so the three live keys carry the question; in decoding the same keys are the prompt, and the word\'s keys are enlarged in place at live-key size by a geometry-only rule (wq-key-word in word-quest.css declares no face at all — this same minor face at a bigger size), so the prompt never wears the answer\'s button language',
     expect: {
       rest: { background: 'var(--mh-track)', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'transparent', shadow: 'none' },
     },
-    variants: [
-      { name: 'word', addClasses: ['wq-key-word'],
-        expect: { rest: { background: 'var(--mh-tint)', color: 'var(--mh-ink)', borderColor: 'var(--mh-control-line)' } } },
-      { name: 'lit', addClasses: ['wq-key-lit'],
-        expect: { rest: { background: 'var(--mh-action)', color: '#ffffff', borderColor: 'var(--mh-action)' } } },
-    ],
-    claims: ['.wq-key-small', '.wq-key-small.wq-key-word', '.wq-key-small.wq-key-lit'],
+    variants: [],
+    claims: ['.wq-key-small'],
     anchors: ['wq-key-small'],
   },
   {
@@ -1039,13 +1034,9 @@ const ENTRIES = [
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
-    variants: [
-      { name: 'rival-party', addClasses: ['rival-party'],
-        expect: { rest: { background: 'var(--mh-reward-paper)', borderColor: 'var(--mh-reward-edge)' } } },
-    ],
+    variants: [],
     claims: [
       '.wq-chip',
-      'body:has(> .page .wq-board) .wq-chip.rival-party',
     ],
     anchors: ['wq-chip'],
   },
