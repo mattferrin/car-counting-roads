@@ -242,14 +242,27 @@
  * the right extreme is angled toward the viewer and larger
  * (1.09, nearer), so every beat switch is also an in/out
  * move and the dancers read as dancing in depth, not
- * sliding side to side on a plane. */
+ * sliding side to side on a plane.
+ * Full depth on the same beat (Matt, 2026-12-29): the two
+ * beat extremes above are the approved anchors and are
+ * unchanged, as are the 1170ms cycle and the unison flip —
+ * but a bare pendulum between them read flat next to the
+ * depth weave that waits for the song to end. Each travel
+ * now arcs: rising and coming forward through the centre
+ * on the way out (25%), dipping back and down on the way
+ * home (75%), so the two half-cycles differ and the depth
+ * varies inside every beat while the beat itself — the
+ * extremes, hit on the beat, in unison — is exactly the
+ * approved one. */
 .qc-stage.qc-look-again .qc-actor-inner,
 .qc-stage.qc-look-again .qc-prop-inner {
   animation: qc-beat-sway 1170ms ease-in-out infinite;
 }
 @keyframes qc-beat-sway {
   0% { transform: perspective(460px) translate(-10px, 1px) rotateY(-21deg) rotate(-4deg) scale(.93); }
+  25% { transform: perspective(460px) translate(-1px, -7px) rotateY(-6deg) rotate(-1deg) scale(1.05); }
   50% { transform: perspective(460px) translate(10px, -3px) rotateY(19deg) rotate(4deg) scale(1.09); }
+  75% { transform: perspective(460px) translate(1px, 5px) rotateY(7deg) rotate(1deg) scale(.95); }
   100% { transform: perspective(460px) translate(-10px, 1px) rotateY(-21deg) rotate(-4deg) scale(.93); }
 }
 /* The pattern stage rides the same beat: while the song
