@@ -54,6 +54,14 @@
  * on: `promise` (the default; the wordless promise screen) or
  * `dialog` (the keypad dialog itself, promise skipped).
  * Entry-only like solve.
+ *
+ * Added 2026-12-28 (landing on a ten): kind `landing` — an
+ * ordinary exercise whose FIRST offered move lands a number
+ * exactly on a ten without composing or splitting one
+ * (LANDING_PROBLEMS below), so the silent moment a landing
+ * gets today — no move jingle at all — can be dropped into
+ * and triggered by hand, for both operations. Entry-only
+ * like solve.
  */
 (function (root) {
   'use strict';
@@ -106,7 +114,7 @@
    * fragment — capturing an untouched reset state yields no
    * fragment at all. */
   /* Kinds whose link names an operation. */
-  var OP_KINDS = { power: true, solve: true, super: true };
+  var OP_KINDS = { power: true, solve: true, super: true, landing: true };
 
   /* The trailing optional keys, in canonical order: range,
    * seed, theme — each present only when it differs from the
@@ -158,6 +166,34 @@
     cancellation: { a: 17, b: 6 }
   };
 
+  /* The fixed problem each kind=landing link commits, per
+   * operation, and the first offered move that makes it a
+   * landing (verified against the move engines and both
+   * controllers' jingle predicates):
+   * - addition 20 + 15 (link range 0-40): "Move 10" transfers
+   *   an intact ten, destination 20 -> 30, source 15 -> 5.
+   *   Ten in One needs a compose-of-ones grouping event on
+   *   the destination; an intact-ten move produces none (the
+   *   addition controller names 20 -> 30 as its example), so
+   *   the landing is silent.
+   * - cancellation 44 - 26 (link range 0-50): "Cancel 4"
+   *   (the engines' L10 offer) lands the top 44 -> 40, bottom
+   *   26 -> 22. Still Ten needs a decompose grouping event —
+   *   ones cancel inside their decades on both sides, no ten
+   *   opens — and Here to Stay needs the remaining-to-cancel
+   *   to end on whole tens, which 22 is not, so the landing
+   *   is silent. (The lookalike 44 - 41 / cancel 1 lands the
+   *   BOTTOM on 40 and DOES earn Here to Stay, so it is
+   *   deliberately not the scenario.)
+   * Each problem is legal in its link's range (starting
+   * numbers and answer both within it) and the landing move
+   * does not finish the exercise, so play continues past the
+   * moment in silence. */
+  var LANDING_PROBLEMS = {
+    addition: { a: 20, b: 15 },
+    cancellation: { a: 44, b: 26 }
+  };
+
   /* Session record (the game's own snapshot format) for a spec.
    * For kind=power the lesson pair is drawn by the injected
    * powerPair planner; when it cannot form a pair in the range,
@@ -170,14 +206,16 @@
     var session = deps.freshSession(false);
     session.pattern = deps.createPatternState();
     var pair = null;
-    if (spec.kind === 'solve' || spec.kind === 'super') {
-      /* One committed fixed problem (SOLVE_PROBLEMS): solve in
-       * normal mode, Super with mode 'super' — the page boots
-       * straight into the Super Mystery, on the promise screen
-       * or (stage=dialog) in the keypad dialog itself;
+    if (spec.kind === 'solve' || spec.kind === 'super' || spec.kind === 'landing') {
+      /* One committed fixed problem (SOLVE_PROBLEMS; the
+       * landing kind's own LANDING_PROBLEMS): solve and landing
+       * in normal mode, Super with mode 'super' — the page
+       * boots straight into the Super Mystery, on the promise
+       * screen or (stage=dialog) in the keypad dialog itself;
        * applySuperToCurrentProblem reads the stage off the
-       * spec. Entry-only, like solve: capture names neither. */
-      var problem = SOLVE_PROBLEMS[spec.operation];
+       * spec. Entry-only, like solve: capture names none. */
+      var problem = spec.kind === 'landing'
+        ? LANDING_PROBLEMS[spec.operation] : SOLVE_PROBLEMS[spec.operation];
       var solveRange = spec.range || { lower: 0, upper: 20 };
       session.journey = {
         sessionId: 'preview', nextId: 2,
@@ -270,7 +308,7 @@
   }
 
   var api = { VERSION: VERSION, DEFAULT_SEED: DEFAULT_SEED,
-    SOLVE_PROBLEMS: SOLVE_PROBLEMS,
+    SOLVE_PROBLEMS: SOLVE_PROBLEMS, LANDING_PROBLEMS: LANDING_PROBLEMS,
     mulberry32: mulberry32, parseFragment: parseFragment,
     buildFragment: buildFragment, configFor: configFor,
     sessionFor: sessionFor, captureFragment: captureFragment,

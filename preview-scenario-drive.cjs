@@ -101,6 +101,10 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog' },
   { id: 'super-sub-dialog', label: 'Super Mystery — keypad dialog, subtraction',
     link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog' },
+  { id: 'landing-add', label: 'Landing on a ten — addition, 20 + 15: tap Move 10, the destination lands on 30, no ten composes, no jingle',
+    link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=landing&op=add&range=0-40' },
+  { id: 'landing-sub', label: 'Landing on a ten — subtraction, 44 − 26: tap Cancel 4, the top lands on 40, no ten splits, no jingle',
+    link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50' },
 ];
 
 function bootWindow(page, url) {
