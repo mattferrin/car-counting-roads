@@ -1073,6 +1073,17 @@
      * (.power-ten-flight-num) are a different element and
      * are never part of this unison. */
     var songDanceCars = null;
+    var songDanceKind = null;
+    /* The question-2 piece's snapshot, kept for the Speak
+     * replay: by the time the full song plays, the board is
+     * the completed state and anchors() resolves against it
+     * — in subtraction the taken cars have left the left
+     * grid, so a fresh snapshot's "anchor cars" are the
+     * ANSWER cars, and the end-line emphasis landed on a
+     * non-ten (Matt, 2026-12-29). The ten the song means is
+     * the one question 2's piece snapshotted before its
+     * move; those elements are what Speak must re-emphasise. */
+    var songFinalSnap = null;
     function snapshotCars() {
       var snap = { selected: [], remainder: [], base: [], final: [], anchor: [],
         selectedNum: null, remainderNum: null, baseNum: null };
@@ -1170,7 +1181,7 @@
           pairs.push([n, 'song-cue-ten-glow']);
           pairs.push([n, 'song-cue-dance']);
         });
-        push(snap.anchor);
+        push(finalTenAnchor(songDanceKind));
         els.forEach(function (n) { pairs.push([n, 'song-cue-dance']); });
         return pairs;
       } else if (move === 'ten') {
@@ -1189,46 +1200,75 @@
       }
       return els.map(function (el) { return [el, 'song-cue-dance']; });
     }
+    /* The ten the final line means: for the Speak replay,
+     * question 2's persisted snapshot (the completed board's
+     * own resolution names the answer in subtraction); for a
+     * piece, the piece's own snapshot. */
+    function finalTenAnchor(kind) {
+      if (kind === 'song' && songFinalSnap && songFinalSnap.anchor.length) {
+        return songFinalSnap.anchor;
+      }
+      return songDanceCars ? songDanceCars.anchor : [];
+    }
+    function fireSongCue(cue, isFinalTen, kind) {
+      var byEl = new Map();
+      songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
+        if (!byEl.has(pair[0])) byEl.set(pair[0], []);
+        byEl.get(pair[0]).push(pair[1]);
+      });
+      byEl.forEach(function (classes, el) {
+        el.classList.remove.apply(el.classList, SONG_CUE_CLASSES);
+        void el.offsetWidth;
+        classes.forEach(function (cl) { el.classList.add(cl); });
+      });
+      var anchor = finalTenAnchor(kind);
+      if (isFinalTen && anchor.length) {
+        clearSongTenBox();
+        try {
+          songDanceTenBox = boxAround(anchor,
+            COLORS.green, false, 'power-ten-tenbox');
+        } catch (e) { /* presentation only */ }
+      }
+    }
+    function clearSongCue(cue, isFinalTen) {
+      songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
+        pair[0].classList.remove(pair[1]);
+      });
+      if (isFinalTen) clearSongTenBox();
+    }
     function startSongDance(kind) {
       stopSongDance();
       if (reduced() || !hooks.song || !hooks.song.cues) return;
       var cues = hooks.song.cues(kind);
       if (!cues || !cues.length) return;
+      songDanceKind = kind;
       songDanceCars = snapshotCars();
+      if (kind === 'question2') songFinalSnap = songDanceCars;
       /* The end-line ten (question2's last cue, and the full
        * song's) gets the re-emphasis treatment; question1's
        * tens keep the settled targets. */
       var finalTenIdx = -1;
       if (kind !== 'question1') {
-        cues.forEach(function (c, i) { if (c[1] === 'ten') finalTenIdx = i; });
+        cues.forEach(function (cue, i) { if (cue[1] === 'ten') finalTenIdx = i; });
       }
       cues.forEach(function (cue, idx) {
         var isFinalTen = idx === finalTenIdx;
         songDanceTimers.push(root.setTimeout(function () {
-          var byEl = new Map();
-          songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
-            if (!byEl.has(pair[0])) byEl.set(pair[0], []);
-            byEl.get(pair[0]).push(pair[1]);
-          });
-          byEl.forEach(function (classes, el) {
-            el.classList.remove.apply(el.classList, SONG_CUE_CLASSES);
-            void el.offsetWidth;
-            classes.forEach(function (c) { el.classList.add(c); });
-          });
-          if (isFinalTen && songDanceCars && songDanceCars.anchor.length) {
-            clearSongTenBox();
-            try {
-              songDanceTenBox = boxAround(songDanceCars.anchor,
-                COLORS.green, false, 'power-ten-tenbox');
-            } catch (e) { /* presentation only */ }
-          }
+          fireSongCue(cue, isFinalTen, kind);
         }, Math.round(cue[0] * 1000)));
-        songDanceTimers.push(root.setTimeout(function () {
-          songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
-            pair[0].classList.remove(pair[1]);
-          });
-          if (isFinalTen) clearSongTenBox();
-        }, Math.round(cue[0] * 1000) + 1250));
+        /* The full song's final emphasis PERSISTS (Matt,
+         * 2026-12-29): the lesson is complete and still, so
+         * the glow and the tenbox stay on the ten until the
+         * dance is stopped (dismiss, next lesson, a replay)
+         * — a 1.25s flash can be too quick for a child to
+         * find. The pieces keep their transient beat: their
+         * lesson is still moving. stopSongDance strips the
+         * classes and the box, so nothing outlives the view. */
+        if (!(isFinalTen && kind === 'song')) {
+          songDanceTimers.push(root.setTimeout(function () {
+            clearSongCue(cue, isFinalTen);
+          }, Math.round(cue[0] * 1000) + 1250));
+        }
       });
     }
     /* Park the speak button: any pending restart cancelled,
