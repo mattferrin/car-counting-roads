@@ -258,8 +258,9 @@ pending.push((async () => {
 pending.push((async () => {
   // The middle-sound rule and the silent-sound rule, driven
   // straight at the voices channel: TACO's middle kuh x3;
-  // SUN's uh and CAKE's ay middles (both won by the edge-case
-  // experiment) x3; PIG's ih middle (still unwon) omitted.
+  // SUN's uh middle (won by the edge-case experiment) x3;
+  // CAKE's ay middle (won there, revoked by Matt's ear
+  // 2026-12-29) and PIG's ih middle (never won) omitted.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
   const w = dom.window;
@@ -283,9 +284,8 @@ pending.push((async () => {
   await chant('pig', 1, ['audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
     'silent anchor: PIG at its middle I chants whole / whole — no middle');
   await chant('cake', 1,
-    ['audio/boy/word-cake.mp3', 'audio/girl/letter-sound-ay.mp3',
-     'audio/boy/letter-sound-ay.mp3', 'audio/girl/letter-sound-ay.mp3', 'audio/boy/word-cake.mp3'],
-    'upgraded anchor: CAKE at its middle A chants whole / ay x3 / whole');
+    ['audio/boy/word-cake.mp3', 'audio/girl/word-cake.mp3'],
+    'silent anchor: CAKE at its middle A chants whole / whole — no middle (ay revoked by ear)');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'silent anchor: no device speech sounds for a silent sound');
   dom.window.close();
