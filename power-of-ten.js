@@ -1039,12 +1039,21 @@
      * The Speak replay runs the same runner with the derived
      * full-song cue list — a re-performance, not audio alone.
      * Presentation only: every failure here is silent. */
-    var SONG_CUE_CLASSES = ['song-cue-dance'];
+    var SONG_CUE_CLASSES = ['song-cue-dance', 'song-cue-ten-glow'];
     var songDanceTimers = [];
+    var songDanceTenBox = null;
+    function clearSongTenBox() {
+      if (!songDanceTenBox) return;
+      var i = boxSpecs.findIndex(function (s) { return s.el === songDanceTenBox; });
+      if (i >= 0) boxSpecs.splice(i, 1);
+      songDanceTenBox.remove();
+      songDanceTenBox = null;
+    }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
       songDanceTimers = [];
       songDanceCars = null;
+      clearSongTenBox();
       doc.querySelectorAll('.' + SONG_CUE_CLASSES.join(', .')).forEach(function (n) {
         n.classList.remove.apply(n.classList, SONG_CUE_CLASSES);
       });
@@ -1065,7 +1074,7 @@
      * are never part of this unison. */
     var songDanceCars = null;
     function snapshotCars() {
-      var snap = { selected: [], remainder: [], base: [], final: [],
+      var snap = { selected: [], remainder: [], base: [], final: [], anchor: [],
         selectedNum: null, remainderNum: null, baseNum: null };
       try {
         var A = anchors();
@@ -1074,6 +1083,7 @@
         snap.remainder = A.remainderCars || [];
         snap.base = A.baseCars || [];
         snap.final = A.finalCars || [];
+        snap.anchor = A.anchorCars || [];
       } catch (e) { /* presentation only */ }
       function sideNum(list) {
         for (var i = 0; i < list.length; i++) {
@@ -1105,9 +1115,9 @@
      * verdict that it destabilized the synchronization he
      * valued; this resolver is the step back, stray fix
      * kept. */
-    function songCueTargets(move) {
+    function songCueTargets(move, finalTen) {
       var els = [];
-      var snap = songDanceCars || { selected: [], remainder: [], base: [], final: [] };
+      var snap = songDanceCars || { selected: [], remainder: [], base: [], final: [], anchor: [] };
       function add(sel) {
         var n = panel.querySelector(sel);
         if (n) els.push(n);
@@ -1139,6 +1149,30 @@
         addEq('eqOperand');
         push(snap.selected);
         push(snap.base);
+      } else if (move === 'ten' && finalTen) {
+        /* The final line ("We did it, hooray, a ten!"): by
+         * then the lesson's emphasis has moved on to the rest
+         * and the answer, and the ten itself — in subtraction
+         * a ten the taken part has since split — no longer
+         * reads as a ten while the song says it is one (Matt,
+         * 2026-12-29). Re-emphasise the ACTUAL ten, both
+         * representations, methods stacked: the two anchor
+         * digits dance AND glow green, the ten cars dance,
+         * and startSongDance boxes the ten cars green (the
+         * sanctioned ten colour and the lesson's own tenbox)
+         * for the length of the line. Nothing else about the
+         * choreography changes; the transfer ten above keeps
+         * the settled targets. */
+        var pairs = [];
+        ['.power-ten-anchor', '.power-ten-anchor-2'].forEach(function (sel) {
+          var n = panel.querySelector(sel);
+          if (!n) return;
+          pairs.push([n, 'song-cue-ten-glow']);
+          pairs.push([n, 'song-cue-dance']);
+        });
+        push(snap.anchor);
+        els.forEach(function (n) { pairs.push([n, 'song-cue-dance']); });
+        return pairs;
       } else if (move === 'ten') {
         add('.power-ten-anchor');
         add('.power-ten-anchor-2');
@@ -1161,18 +1195,39 @@
       var cues = hooks.song.cues(kind);
       if (!cues || !cues.length) return;
       songDanceCars = snapshotCars();
-      cues.forEach(function (cue) {
+      /* The end-line ten (question2's last cue, and the full
+       * song's) gets the re-emphasis treatment; question1's
+       * tens keep the settled targets. */
+      var finalTenIdx = -1;
+      if (kind !== 'question1') {
+        cues.forEach(function (c, i) { if (c[1] === 'ten') finalTenIdx = i; });
+      }
+      cues.forEach(function (cue, idx) {
+        var isFinalTen = idx === finalTenIdx;
         songDanceTimers.push(root.setTimeout(function () {
-          songCueTargets(cue[1]).forEach(function (pair) {
-            pair[0].classList.remove.apply(pair[0].classList, SONG_CUE_CLASSES);
-            void pair[0].offsetWidth;
-            pair[0].classList.add(pair[1]);
+          var byEl = new Map();
+          songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
+            if (!byEl.has(pair[0])) byEl.set(pair[0], []);
+            byEl.get(pair[0]).push(pair[1]);
           });
+          byEl.forEach(function (classes, el) {
+            el.classList.remove.apply(el.classList, SONG_CUE_CLASSES);
+            void el.offsetWidth;
+            classes.forEach(function (c) { el.classList.add(c); });
+          });
+          if (isFinalTen && songDanceCars && songDanceCars.anchor.length) {
+            clearSongTenBox();
+            try {
+              songDanceTenBox = boxAround(songDanceCars.anchor,
+                COLORS.green, false, 'power-ten-tenbox');
+            } catch (e) { /* presentation only */ }
+          }
         }, Math.round(cue[0] * 1000)));
         songDanceTimers.push(root.setTimeout(function () {
-          songCueTargets(cue[1]).forEach(function (pair) {
+          songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
             pair[0].classList.remove(pair[1]);
           });
+          if (isFinalTen) clearSongTenBox();
         }, Math.round(cue[0] * 1000) + 1250));
       });
     }

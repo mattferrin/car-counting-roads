@@ -23,7 +23,19 @@
  * without a suite-level readout; content verified surgical
  * locally — depth.css byte-identical to its pre-story state.)
  * The cue data, triggers and dominance are pinned in
- * power-song.test.cjs and power-song-dominance.test.cjs. */
+ * power-song.test.cjs and power-song-dominance.test.cjs.
+ *
+ * REOPENED for one point (Matt, 2026-12-29): at the song's
+ * final line ("We did it, hooray, a ten!") the emphasis had
+ * moved on to the rest and the answer, and the actual ten —
+ * in subtraction a ten the taken part has since split — was
+ * no longer emphasised while the song celebrated it. The
+ * end-line ten now re-emphasises the ten itself, both
+ * representations, methods stacked (digits dance + green
+ * glow, the ten cars dance, a green tenbox around them),
+ * in both operations and in the Speak re-performance; every
+ * earlier cue keeps the settled targets, the transfer ten
+ * included. Driven below on both quests. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -53,5 +65,93 @@ function wiringStepBack() {
      potCss.includes('.power-ten-finalbox { box-shadow: 0 0 0 4px #dceaff'),
     'green is left for the actual 10: the answer boxes and the settled final glow are the base blue, never the ten green');
 }
-wiringStepBack();
-console.log('power-song-story: ' + checks + ' checks passed — the step back is pinned: story layer gone, the stray-dancer fix and the green fix kept');
+function wiringFinalTen() {
+  const pot = read('power-of-ten.js');
+  const potCss = read('power-of-ten.css');
+  ok(pot.includes("move === 'ten' && finalTen") &&
+     pot.includes("'song-cue-ten-glow'") &&
+     pot.includes('snap.anchor = A.anchorCars || [];') &&
+     pot.includes("boxAround(songDanceCars.anchor,") &&
+     pot.includes("'power-ten-tenbox'"),
+    'the end-line ten re-emphasis is wired: the resolver\'s final-ten branch, the anchor snapshot, the glow class and the green tenbox');
+  ok(potCss.includes('.song-cue-ten-glow { color: #17864e;'),
+    'the glow wears the sanctioned ten green — a colour reserved for the actual ten, applied only to the two 10 digits');
+  const tenBlock = pot.slice(pot.indexOf("} else if (move === 'ten') {"), pot.indexOf("} else if (move === 'rest')"));
+  ok(tenBlock.includes("addEq('eqBase')"),
+    'the non-final ten cues keep the settled targets — the transfer ten is not the complaint and is untouched');
+}
+
+const drive = require('./test-helpers/power-lesson-drive.cjs');
+drive.bindOk(ok);
+const { bootPowerQuest, settle, startLesson, tapAnswer, panelOf, choicesOf } = drive;
+
+/* Advance in small steps with microtask drains, the way
+ * the shared settle() does — a single long jump strands the
+ * promise-chained cue timers. */
+async function tick(t, ms) {
+  for (let i = 0; i < ms; i += 100) await t.vt.advance(100);
+}
+
+async function driveFinalTen(page, op, problem) {
+  const t = bootPowerQuest(page, op, problem);
+  /* The shared drive boots with every media query matching,
+   * which reads as reduced motion — and a reduced-motion
+   * session runs no song dance by design. This drive is
+   * about the dance, so it presents a full-motion page. */
+  t.w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+  /* jsdom's window.scrollTo exists but throws Not implemented;
+   * the quest's answer framing calls it (guarded by typeof) on
+   * this drive's viewport, and the error-capture harness fails
+   * the suite on the captured jsdomError. Stub it like
+   * matchMedia above — a real browser scrolls fine. */
+  t.w.scrollTo = () => {};
+  const seen = [];
+  try {
+    await startLesson(t, seen, op);
+    const a = Number(t.d.querySelector('.power-ten-base').textContent);
+    const b = Number(t.d.querySelector('.power-ten-operand').textContent);
+    const plan = t.w.PowerOfTen.plan(op, a, b);
+    await tapAnswer(t, seen, plan.distance,
+      { slot: 'question1:' + op, reached: op + ': the first piece starts' });
+    await settle(t, seen, () => choicesOf(t).length > 0 &&
+        panelOf(t).dataset.stage === '1', op + ': the second question presents');
+    /* Question 1 (the transfer ten included) never wears
+     * the re-emphasis: the glow is the final line's alone. */
+    ok(!t.d.querySelector('.song-cue-ten-glow'),
+      op + ': no glow anywhere in question 1 — the transfer ten is not the complaint');
+    await tapAnswer(t, seen, plan.remainder,
+      { slot: 'question2:' + op, reached: op + ': the second piece starts' });
+    /* The final line: at +3.9s the ten is re-emphasised —
+     * both digits glowing green and dancing, exactly the
+     * ten cars dancing on the board, the green tenbox
+     * around them. */
+    await tick(t, 4100);
+    const digits = ['.power-ten-anchor', '.power-ten-anchor-2'].map((sel) => t.d.querySelector(sel));
+    ok(digits.every((n) => n && n.classList.contains('song-cue-ten-glow') &&
+        n.classList.contains('song-cue-dance')),
+      op + ': at "hooray, a ten!" both 10 digits glow green and dance');
+    const boardDancers = [...t.d.querySelectorAll('.song-cue-dance')]
+      .filter((n) => !n.closest('.power-ten'));
+    ok(boardDancers.length === 10,
+      op + ': exactly the ten cars dance on the board at the final line (got ' + boardDancers.length + ')');
+    /* The dance's own box, told apart from the settled
+     * final box (which also wears the tenbox halo class and
+     * stays): the final box carries power-ten-finalbox. */
+    const danceBox = () => t.d.querySelector('.power-ten-tenbox:not(.power-ten-finalbox)');
+    ok(!!danceBox(),
+      op + ': the green tenbox is around the ten at the final line');
+    await tick(t, 1400);
+    ok(!danceBox() && !t.d.querySelector('.song-cue-ten-glow'),
+      op + ': the re-emphasis lifts when the line ends — box and glow gone');
+  } finally { t.close(); }
+}
+
+(async () => {
+  wiringStepBack();
+  wiringFinalTen();
+  await driveFinalTen('addition-quest.html', 'addition',
+    { operation: 'addition', a: 9, b: 7 });
+  await driveFinalTen('cancellation-quest.html', 'cancellation',
+    { operation: 'cancellation', a: 11, b: 7 });
+  console.log('power-song-story: ' + checks + ' checks passed — the step back is pinned: story layer gone, the stray-dancer fix and the green fix kept; the end-line ten re-emphasis driven on both quests');
+})().catch((e) => { console.error(e); process.exit(1); });

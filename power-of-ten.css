@@ -1813,6 +1813,12 @@ body[data-theme="mermaids"] .operation-cue-dot {
  * quest-audio.js (POWER_CUES); power-of-ten.js applies and
  * removes this class. */
 .song-cue-dance { animation: depth-weave-soft .9s ease-in-out; }
+/* The end-line ten re-emphasis (Matt, 2026-12-29): the two
+ * anchor digits turn the sanctioned ten green and glow while
+ * they dance, stacked on the green tenbox around the ten
+ * cars. Green is reserved for the actual ten — this class is
+ * only ever applied to the two 10 digits, at that one cue. */
+.song-cue-ten-glow { color: #17864e; text-shadow: 0 0 12px #37ad72aa, 0 0 3px #17864e66; }
 @media (prefers-reduced-motion: reduce) {
   .song-cue-dance { animation: none; }
 }
