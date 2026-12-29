@@ -126,8 +126,7 @@
         (kind === 'seg' ? '-seg' : '') + '.mp3';
     }
     /* (Re)create the context when missing or closed; resume
-     * whenever it is not running. Decoding needs no gesture and
-     * no running context; only playback does. */
+     * whenever it is not running. Only playback needs it. */
     function ensureCtx() {
       try {
         var Ctor = window.AudioContext || window.webkitAudioContext;
@@ -180,9 +179,7 @@
       return p;
     }
     /* Fetch + decode the given words' clips ahead of play —
-     * the rotation's active words only, never the whole bank:
-     * no bulk download, and by the time a word is encountered
-     * its chant is already in hand. */
+     * the rotation's active words only, never the whole bank. */
     function warm(ids) {
       var reg = registry();
       if (!reg || !reg.clips) return;
@@ -203,9 +200,8 @@
       if (chain && !chain.done) chain.finish();
     }
     /* One clip, in its voice. The buffer must already be in
-     * hand — the preflight in speakChantFor is what decides
-     * canonical-or-silent, so a clip here never waits on a
-     * download and never substitutes another voice. */
+     * hand — the preflight in speakChantFor decides
+     * canonical-or-silent, so a clip never waits or substitutes. */
     function playClip(voice, id, kind, my) {
       var buffer = clipBuffers[clipKey(voice, id, kind)];
       if (!audioCtx || !buffer) return Promise.resolve(false);
@@ -250,8 +246,7 @@
     }
     /* The clip chant's second half: with the acquire settled,
      * play the plan in order — or settle visual-only if the
-     * clips are not all in hand, the context is not running,
-     * or the chant was stopped while it acquired. */
+     * clips are not all in hand or the chant was stopped. */
     function runClipPlan(my, plan, needed, token, onstart) {
       if (my.done) return;
       var ready = !!(audioCtx && audioCtx.state === 'running' &&
@@ -283,18 +278,16 @@
       })(0);
     }
     /* A chant that shows but does not sound: the word was
-     * flagged by the verification gate, or this browser cannot
-     * play clips at all. Reported as clips-silent and completed
-     * in the caller's own tick. */
+     * flagged by the gate, or this browser cannot play clips.
+     * Reported as clips-silent; completes in the caller's tick. */
     function visualChant(onend, onstart) {
       deps.report({ mode: 'clips-silent', girl: null, guy: null });
       if (onstart) onstart();
       if (onend) onend();
     }
     /* The three parts for one encounter: the lead voice
-     * alternates per chant; the middle part is the segmented
-     * clip when the gate verified one for this word's stage-1
-     * target (pos 0), else the other voice's whole word. */
+     * alternates per chant; the middle is the segmented clip
+     * when the gate verified one, else the other whole word. */
     function clipPlan(entry, pos, id) {
       var lead = leadGirl ? 'girl' : 'boy';
       leadGirl = !leadGirl;
