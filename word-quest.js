@@ -221,14 +221,15 @@
   window.ReadingQuest.statText = statText;
   window.ReadingQuest.rotationText = rotationText;
   window.ReadingQuest.logText = logText;
-
   /* ---------- the question, as an equation ----------
    * One renderer for every encounter kind, painting into the
    * shared .equation element: known letters stand as plain spans,
    * the asked-for unit is the equation's own dashed ? box (.q),
    * later units in a whole-word encounter wait as ? boxes, and a
    * completed word reveals its answer in the box (.q.revealed).
-   * Decoding paints its own spans into the same element. */
+   * Decoding paints its own spans into the same element; boxed
+   * spans come from the centring module (reading-glyph-centre.js). */
+  function boxedSpan(cls, text) { return window.ReadingGlyphCentre ? window.ReadingGlyphCentre.boxed(cls, text) : el('span', cls, text); }
   function renderEquation(revealed) {
     var host = $('word-equation');
     host.textContent = '';
@@ -240,11 +241,11 @@
       var filled = cur['filled' + i] || '';
       var span;
       if (i === target && !revealed) {
-        span = el('span', 'q', filled + '?'.repeat(u.g.length - filled.length));
+        span = boxedSpan('q', filled + '?'.repeat(u.g.length - filled.length));
       } else if (i === target && revealed) {
-        span = el('span', 'q revealed', filled || u.g);
+        span = boxedSpan('q revealed', filled || u.g);
       } else if (cur.stage === 4 && i > cur.pos) {
-        span = el('span', 'q', '?'.repeat(u.g.length));
+        span = boxedSpan('q', '?'.repeat(u.g.length));
       } else {
         span = el('span', null, filled || u.g);
       }
@@ -252,6 +253,7 @@
     });
     host.setAttribute('aria-label', 'Word: ' + cur.word.word +
       (target >= 0 && !revealed ? ' — find the missing letter' : ''));
+    if (window.ReadingGlyphCentre) window.ReadingGlyphCentre.centreAll(host);
     if (alpha) alpha.renderLine();
   }
 

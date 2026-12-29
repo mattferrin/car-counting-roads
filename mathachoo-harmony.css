@@ -202,8 +202,15 @@ body:has(> .page .stacked-garages) .keypad-key:not(.confirm) {background:linear-
 body:has(> .page .stacked-garages) .keypad-close, body:has(> .page .stacked-garages) .keypad-peek {background:var(--mh-tint);border-color:var(--mh-control-line);color:var(--mh-control-ink);}
 body:has(> .page .stacked-garages) :is(.keypad-key,.keypad-close,.keypad-peek):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
 
-/* Reward hierarchy. All geometry and interaction states remain owned by production CSS/JS. */
-body:has(> .page .stacked-garages) {
+/* Reward hierarchy. All geometry and interaction states remain owned by production CSS/JS.
+ * The reward tokens and the banner re-skin below span both Solve
+ * worlds — the twin quests (.stacked-garages) and Word Solve
+ * (.wq-board) — since the celebration container unification
+ * (2026-12-29): the banner card is one shared surface in
+ * quest-celebration.css, so its harmony skin is one shared skin;
+ * a banner that only the math pages re-skinned would fork the
+ * moment the word page presented the same card. */
+body:has(> .page .stacked-garages), body:has(> .page .wq-board) {
   --mh-reward-paper: #FFF5DC;
   --mh-reward-edge: #C99B48;
   --mh-reward-ink: #79500B;
@@ -216,10 +223,12 @@ body:has(> .page .stacked-garages) {
 /* Keep reward category and state intact; use brighter colors for art,
  * not for ordinary text. Leave seasonal overrides and special Power /
  * pattern choice animations intact. Avoid touching .math-emphasis. */
-body:has(> .page .stacked-garages):not([data-holiday]) .celebrate-banner {
+body:has(> .page .stacked-garages):not([data-holiday]) .celebrate-banner,
+body:has(> .page .wq-board):not([data-holiday]) .celebrate-banner {
   background:var(--mh-reward-paper);border-color:var(--mh-reward-edge);
 }
-body:has(> .page .stacked-garages) .celebrate-banner .cheer {color:var(--mh-success-ink);}
+body:has(> .page .stacked-garages) .celebrate-banner .cheer,
+body:has(> .page .wq-board) .celebrate-banner .cheer {color:var(--mh-success-ink);}
 body:has(> .page .stacked-garages):not(.pattern-choices):not([data-holiday]) #celebrate-banner .new-mystery:not(.power-next,.transfer-next) {
   /* Invitation cadence only: mh-reward-pulse animates box-shadow and
    * tap-cue animates outline, so the pulse survives without a coloured

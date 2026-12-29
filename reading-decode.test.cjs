@@ -112,6 +112,7 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
@@ -156,6 +157,11 @@ function start(dom) {
   deep(slots.map((s) => s.textContent), ['c', 'a', 't'],
     'decode: the whole word is GIVEN, fully spelled — nothing blanked');
   ok(slots[0].classList.contains('wq-lit'), 'decode stage 1: the first letter is lit');
+  const litGlyph = slots[0].querySelector('.wq-glyph');
+  ok(litGlyph && litGlyph.textContent === 'c',
+    'decode stage 1: the lit letter rides in the centring span (.wq-glyph) — the highlight centres its ink, not its text box');
+  ok(!slots[1].querySelector('.wq-glyph'),
+    'decode stage 1: unlit letters carry no centring span — the treatment belongs to the box only');
   eq(doc.getElementById('pic-zone').hidden, true,
     'decode: NO picture before the answer — it is the reward');
   eq(dom.window.ReadingQuest.chantText(), '',
