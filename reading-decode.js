@@ -93,9 +93,7 @@ function renderDecodeSlots() {
       !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length);
     var slot = S.el('span',
       (isLit ? 'wq-lit' : '') + (done ? ' wq-done' : ''));
-    /* The lit letter rides in the glyph span: the centring module
-     * centres its ink horizontally in the highlight and pins it to
-     * the word's shared baseline (reading-glyph-centre.js). */
+    /* The lit letter rides in the glyph span: the module centres its ink horizontally in the highlight and pins it to the word's shared baseline (reading-glyph-centre.js). */
     if (isLit && window.ReadingGlyphCentre) window.ReadingGlyphCentre.wrap(slot, u.g);
     else slot.textContent = u.g;
     host.appendChild(slot);
