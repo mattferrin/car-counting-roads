@@ -199,21 +199,25 @@ async function dismissPromise(t) {
     'the go button no longer carries the chest');
   assert(t.d.querySelector('#super-promise-go .super-promise-arrow'),
     'the go button carries the arrow');
-  /* Glow revision (2026-12-29): the button sits in a gold
-   * halo on the card's ::before scenery layer — behind all
-   * card content, never intercepting taps — while the button
-   * rule itself keeps the standard white face and ledge. */
+  /* Porcelain enrolment (2026-12-29): the rejected gold halo
+   * is gone, and the go button is enrolled in harmony's shared
+   * Porcelain ownership list so its tap tokens resolve to the
+   * same solid raised/pressed ledges as the other game
+   * buttons. The absence pins keep the halo from silently
+   * returning; the ownership pin keeps the button from
+   * silently dropping back to the weaker root ledge. */
   const sharedCss = read('quest-shared.css');
-  assert(sharedCss.includes('.super-promise-card::before'),
-    'the promise card carries the halo layer');
-  assert(/\.super-promise-card::before \{[^}]*radial-gradient\(ellipse at center/.test(sharedCss),
-    'the halo is a radial gold gradient');
-  assert(/\.super-promise-card::before \{[^}]*pointer-events: none/.test(sharedCss),
-    'the halo never intercepts taps');
-  assert(/\.super-promise-card::before \{[^}]*z-index: -1/.test(sharedCss),
-    'the halo sits behind the card content, not over the button face');
+  const harmonyCss = read('mathachoo-harmony.css');
+  assert(!sharedCss.includes('.super-promise-card::before'),
+    'the rejected promise-card halo layer is absent');
+  assert(!/\.super-promise-card::before\s*\{[^}]*radial-gradient/.test(sharedCss),
+    'no radial halo rule remains on the promise card');
+  assert(/body:has\(> \.page \.stacked-garages\) :is\([^)]*\.super-promise-go[^)]*\)/.test(harmonyCss),
+    'the go button is enrolled in the shared Porcelain ownership list');
+  assert(/body:has\(> \.page \.stacked-garages\) :is\([^)]*\.super-promise-go[^)]*\):active:not\(:disabled\)/.test(harmonyCss),
+    'the go button is enrolled in the shared Porcelain pressed list');
   assert(/\.super-promise-go \{[^}]*background: #FFFFFF[^}]*box-shadow: var\(--tap-shadow\)/.test(sharedCss),
-    'the go button itself stays the standard white raised button');
+    'the go button keeps its white face and tap-token shadow declaration');
   const strings = [];
   const walker = t.d.createTreeWalker(promiseEl(t), t.w.NodeFilter.SHOW_TEXT);
   let node;
