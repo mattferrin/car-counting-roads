@@ -47,6 +47,7 @@ const GAMES_FILES = ['profiles.js', 'word-quest-settings.js',
   'games.js', 'word-quest-card.js'];
 const WORD_FILES = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'reading-word-clips.js', 'reading-voices.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',

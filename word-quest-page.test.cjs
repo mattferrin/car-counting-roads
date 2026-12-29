@@ -19,6 +19,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'reading-word-clips.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'quest-range.js', 'addition-engine.js',
@@ -96,6 +97,11 @@ function start(dom) {
   eq(slots[0].textContent, '?', 'fresh: stage 1 blanks the first letter');
   ok(slots[0].classList.contains('q'), 'fresh: the blank is the equation\'s own dashed ? box');
   eq(slots[1].textContent, 'a', 'fresh: the rest of the word is given');
+  const askGlyph = slots[0].querySelector('.wq-glyph');
+  ok(askGlyph && askGlyph.textContent === '?',
+    'fresh: the boxed glyph rides in the centring span (.wq-glyph) — the box centres its ink, not its text box');
+  ok(typeof dom.window.ReadingGlyphCentre.centreAll === 'function',
+    'fresh: the glyph-centring module is loaded with its one door');
   // The keyboard IS the buttons: all 26 letters on one surface, three of them blown up live in their true places.
   const opts = [...doc.querySelectorAll('.wq-key-live')];
   eq(opts.length, 3, 'fresh: three live choices blown up on the keyboard');
@@ -132,6 +138,9 @@ function start(dom) {
     'the banner presents through the shared celebration mechanics (.show)');
   eq(doc.getElementById('cheer').textContent, '', 'no visible celebratory words — the party is spoken only');
   eq(doc.getElementById('cheer').hidden, true, 'the cheer stays empty and hidden, as on the Solve pages');
+  const revGlyph = doc.querySelector('#word-equation .q.revealed .wq-glyph');
+  ok(revGlyph && revGlyph.textContent === 'c',
+    'completion: the revealed box carries its letter in the centring span too — one treatment for both boxes');
   ok(!doc.body.textContent.includes('This would be a jingle'), 'no jingle-placeholder text anywhere on the page');
   dom.window.close();
 }
