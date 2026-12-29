@@ -199,6 +199,21 @@ async function dismissPromise(t) {
     'the go button no longer carries the chest');
   assert(t.d.querySelector('#super-promise-go .super-promise-arrow'),
     'the go button carries the arrow');
+  /* Glow revision (2026-12-29): the button sits in a gold
+   * halo on the card's ::before scenery layer — behind all
+   * card content, never intercepting taps — while the button
+   * rule itself keeps the standard white face and ledge. */
+  const sharedCss = read('quest-shared.css');
+  assert(sharedCss.includes('.super-promise-card::before'),
+    'the promise card carries the halo layer');
+  assert(/\.super-promise-card::before \{[^}]*radial-gradient\(ellipse at center/.test(sharedCss),
+    'the halo is a radial gold gradient');
+  assert(/\.super-promise-card::before \{[^}]*pointer-events: none/.test(sharedCss),
+    'the halo never intercepts taps');
+  assert(/\.super-promise-card::before \{[^}]*z-index: -1/.test(sharedCss),
+    'the halo sits behind the card content, not over the button face');
+  assert(/\.super-promise-go \{[^}]*background: #FFFFFF[^}]*box-shadow: var\(--tap-shadow\)/.test(sharedCss),
+    'the go button itself stays the standard white raised button');
   const strings = [];
   const walker = t.d.createTreeWalker(promiseEl(t), t.w.NodeFilter.SHOW_TEXT);
   let node;

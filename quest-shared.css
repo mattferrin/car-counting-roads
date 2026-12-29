@@ -417,14 +417,37 @@ button:disabled { cursor: default; }
  * Button Whites grammar — flat pure-white face, the raised tap
  * ledge, the squashed ledge when pressed — and stands out
  * because the purple behind it is deeper, not because the
- * button changed dialect. */
+ * button changed dialect.
+ * Glow revision (2026-12-29, Matt's second device verdict:
+ * the deepened purple alone still did not make the button
+ * read instantly as THE standard game button): the button
+ * itself is unchanged, but it now sits in a warm gold light
+ * pool — a radial halo in the chest's own glow family
+ * (the chest icon above already glows gold) painted on the
+ * card's ::before scenery layer: the card is a stacking
+ * context, so the halo (z-index -1) sits behind ALL card
+ * content — behind the white face, not tinting it — and
+ * above the purple overlay, pointer-events-none. The white
+ * face and its slate ledge separate from the saturated
+ * gold at a glance. The halo is centred on the button,
+ * the card's last element, in both size tiers. The bubble
+ * stays on plain purple, so the button's pool is also what
+ * tells it apart from the other white pill on this screen. */
 .super-promise {
   position: fixed; inset: 0; z-index: 96;
   display: flex; align-items: center; justify-content: center;
   background: #4f1d8f; padding: 20px;
 }
 .super-promise[hidden] { display: none; }
-.super-promise-card { text-align: center; }
+.super-promise-card { position: relative; z-index: 0; text-align: center; }
+.super-promise-card::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: 50%; bottom: -48px; width: 400px; height: 176px;
+  transform: translateX(-50%); border-radius: 999px;
+  background: radial-gradient(ellipse at center,
+    rgba(255, 216, 92, .95) 0%, rgba(247, 197, 49, .82) 38%,
+    rgba(242, 183, 5, .45) 62%, rgba(242, 183, 5, 0) 76%);
+}
 .super-promise-nolook {
   display: inline-flex; align-items: center; justify-content: center;
   margin-bottom: 18px;
@@ -467,6 +490,7 @@ button:disabled { cursor: default; }
   .super-promise-bubble { font-size: 25px; padding: 11px 20px 11px 24px; }
   .super-promise-chest .lt-icon.super-promise-chest-icon { width: 128px; height: 128px; }
   .super-promise-go { min-height: 68px; margin-top: 18px; padding: 10px 30px; font-size: 24px; }
+  .super-promise-card::before { bottom: -36px; width: 360px; height: 140px; }
 }
 body.super-hidden .grid .obj { visibility: hidden; }
 body.super-hidden .bignum { visibility: hidden; }
