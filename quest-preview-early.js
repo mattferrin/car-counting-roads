@@ -42,8 +42,18 @@
   function applyParam(spec, key, value) {
     if (key === 'v') return value === String(VERSION);
     if (key === 'kind') {
-      if (value !== 'power' && value !== 'reset' && value !== 'solve') return false;
+      if (value !== 'power' && value !== 'reset' && value !== 'solve' &&
+          value !== 'super') return false;
       spec.kind = value; return true;
+    }
+    if (key === 'stage') {
+      /* Only kind=super carries a stage: which Super surface
+       * the link lands on — the promise screen (the default)
+       * or the keypad dialog itself. Validated against the
+       * kind once the whole fragment is read, since the keys
+       * may arrive in any order. */
+      if (value !== 'promise' && value !== 'dialog') return false;
+      spec.stage = value; return true;
     }
     if (key === 'op') {
       if (!OPERATIONS[value]) return false;
@@ -78,8 +88,12 @@
       if (!applyParam(spec, entry[0], entry[1])) return null;
     }
     if (!seen.v || !spec.kind) return null;
-    if ((spec.kind === 'power' || spec.kind === 'solve') && !spec.operation) return null;
+    if ((spec.kind === 'power' || spec.kind === 'solve' || spec.kind === 'super') &&
+        !spec.operation) return null;
     if (spec.kind === 'reset' && spec.operation) return null;
+    if (spec.kind === 'super') {
+      if (!spec.stage) spec.stage = 'promise';
+    } else if (spec.stage) return null;
     return spec;
   }
 

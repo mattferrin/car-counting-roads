@@ -18,8 +18,13 @@
  * one hides every countable thing (objects, panel
  * numbers, tens/ones captions, next-move chip, landmark strips /
  * choice row) while
- * keeping the layout, opens the keypad by itself in the SAME
- * configured range, and never leaks the answer; a locked treasure chest
+ * keeping the layout, and lands first on the wordless promise
+ * screen (the big locked chest, the no-looking sign, one white
+ * go button — no Back, no words) in the SAME configured range;
+ * tapping go opens the keypad, whose Super variant has no Back
+ * at all: the locked chest sits in the card, looking is its own
+ * Peek button under the keys, and the confirm key promises the
+ * chest. The flow never leaks the answer; a locked treasure chest
  * waits in the peek banner while the child thinks; a correct guess
  * without peeking opens the big chest on screen — lid swings, gold
  * light, treasure bursts OUT of the chest — with its own sound, and
@@ -27,9 +32,9 @@
  * attempt treasures converge on the answer in the dialog first); a
  * wrong guess dims one treasure right-to-left, keeps the keypad,
  * clears the entered answer at once, speaks the exact phrase,
- * exhaustion emphasises Peek/Back, and Peek removes I know!
+ * exhaustion emphasises Peek, and Peek removes I know!
  * until a successful move replenishes three same-type treasures;
- * peeking — keypad button or banner button — reveals the objects and
+ * peeking — the dialog's Peek button or the banner button — reveals the objects and
  * continues as an ordinary quest with every normal prediction reward
  * still available and no chest at all; an ordinary (non-super)
  * correct guess never opens the chest; theme switching while
@@ -166,6 +171,26 @@ function clearAndType(t, str) {
   type(t, str);
 }
 function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
+function promiseEl(t) { return t.d.querySelector('#super-promise'); }
+/* A Super now lands on the promise screen first: assert the
+ * whole promise state (chest painted, go button carrying the
+ * chest, keypad still closed, no Back anywhere on it), then tap
+ * go and assert the keypad opens as the promise dismisses. */
+async function dismissPromise(t) {
+  assert.equal(promiseEl(t).hidden, false, 'the Super lands on the promise screen first');
+  assert(t.d.querySelector('#super-promise-chest svg'), 'the locked chest fills the promise screen');
+  assert(t.d.querySelector('#super-promise-go .super-promise-go-icon'),
+    'the go button carries the chest');
+  assert(t.d.querySelector('#super-promise-go .super-promise-arrow'),
+    'the go button carries the arrow');
+  assert(!promiseEl(t).querySelector('#keypad-close, .keypad-close'),
+    'no Back on the promise screen');
+  assert.equal(sheet(t).hidden, true, 'the keypad waits behind the promise');
+  t.d.querySelector('#super-promise-go').click();
+  await tick();
+  assert.equal(promiseEl(t).hidden, true, 'the promise dismisses on go');
+  assert.equal(sheet(t).hidden, false, 'go opens the keypad');
+}
 function chestCount(t) { return t.d.querySelectorAll('.chest-burst span').length; }
 function chestEl(t) { return t.d.querySelector('#super-chest'); }
 function starText(t) { return [...t.d.querySelectorAll('.stars span use')].map(u => u.getAttribute('href')).join(' '); }
@@ -209,6 +234,7 @@ async function startSuper(t, game) {
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'ready', 'next problem is ready');
     if (t.d.body.classList.contains('super-hidden')) {
+      await dismissPromise(t);
       const p = problem(t);
       return { p, answer: answerFor(game, p) };
     }
@@ -242,12 +268,13 @@ async function startSuper(t, game) {
     assert(read('quest-shared.css').includes('.super-mystery'), 'super button is styled');
     assert(read('quest-shared.css').includes('#7b2fbe'), 'super button is purple, not the pink New Mystery');
     assert(read('quest-shared.css').includes('super-pulse'), 'super button has its own pulse');
-    // The single Next starts the rotation's Super: hidden, with
-    // the keypad open by itself.
+    // The single Next starts the rotation's Super: hidden, and
+    // landed on the promise screen — the keypad opens only
+    // when the child taps go.
     nm.click();
     await drive(t);
     assert(d.body.classList.contains('super-hidden'), 'Next after a first win starts the rotation Super');
-    assert.equal(sheet(t).hidden, false, 'the Super keypad pops up by itself');
+    await dismissPromise(t);
     checks++;
     t.close();
   }
@@ -262,11 +289,24 @@ async function startSuper(t, game) {
     assert.equal(vis(t, '#left-num'), 'hidden', 'panel numbers are hidden');
     assert(!d.querySelector('#left-cap'), 'no tens/ones breakdown caption');
     assert.equal(vis(t, '.landmark-strip, .choice-row'), 'hidden', 'landmark strips / choice row are hidden');
-    assert.equal(sheet(t).hidden, false, 'keypad opens by itself');
+    assert.equal(sheet(t).hidden, false, 'keypad is open after the promise');
     assert(!d.querySelector('#keypad-title'), 'no instructional heading on the keypad');
-    assert(d.querySelector('#keypad-close').getAttribute('aria-label').startsWith('Peek at the'),
-      'return button peeks in super mode');
-    assert(d.querySelector('#keypad-close').getAttribute('aria-label').includes('Peek'), 'keypad close is Peek while hidden');
+    assert.equal(d.querySelector('#keypad-close').hidden, true,
+      'Back is gone in the Super dialog — not disabled, gone');
+    assert.equal(d.querySelector('#keypad-peek').hidden, false,
+      'Peek is its own button in the Super dialog');
+    assert.equal(d.querySelector('#keypad-peek').getAttribute('aria-label'), 'Peek at the cars',
+      'the dialog Peek names the cars');
+    assert(d.querySelector('#keypad-peek').textContent.includes('Peek.'), 'the dialog Peek says Peek.');
+    assert.equal(d.querySelector('#keypad-super-chest').hidden, false,
+      'the locked chest sits at the top of the Super dialog card');
+    assert(d.querySelector('#keypad-super-chest svg'), 'the dialog chest is painted');
+    assert(d.querySelector('#keypad-ok').classList.contains('super-confirm'),
+      'the confirm key promises the chest in Super');
+    assert(d.querySelector('#keypad-ok .keypad-ok-chest-icon'), 'the confirm key carries the chest');
+    assert(d.querySelector('#keypad-ok .keypad-ok-arrow'), 'the confirm key carries the arrow');
+    assert.equal(d.querySelector('#keypad-ok').getAttribute('aria-label'),
+      'Guess this answer to open the treasure chest', 'confirm aria-label promises the chest');
     assert.equal(d.querySelector('#super-peek').hidden, false, 'peek banner shows');
     assert(!d.querySelector('#super-peek-line') && !d.querySelector('#super-peek-sub'), 'no hiding/treasure explanatory lines');
     assert.equal(d.querySelector('#super-peek-btn').textContent.trim(), 'Peek.', 'visible peek label is one word');
@@ -367,7 +407,7 @@ async function startSuper(t, game) {
       'treasures and phrase reveal nothing countable');
     assert.equal(chestEl(t).hidden, true, 'a wrong guess does not open the chest');
     assert.equal(chestCount(t), 0, 'no treasure bursts on a wrong guess');
-    assert(!d.querySelector('#keypad-close').classList.contains('attempt-back-emphasis'),
+    assert(!d.querySelector('#keypad-peek').classList.contains('attempt-back-emphasis'),
       'Peek is not emphasised before exhaustion');
     assert.equal(t.pending.length, 0,
       'unavailable audio is visual-only: no device-speech fallback');
@@ -439,16 +479,18 @@ async function startSuper(t, game) {
       'exhausted Super dialog shows ?, not the wrong answer');
     assert.equal(d.querySelector('.keypad-grid').hidden, true,
       'Super keypad hidden at exhaustion, not disabled');
-    assert(d.querySelector('#keypad-close').classList.contains('attempt-back-emphasis'),
-      'Super Peek/Back emphasised at exhaustion');
-    assert(d.querySelector('#keypad-close').getAttribute('aria-label').includes('Peek'),
-      'exhausted Super Back is still Peek');
+    assert(d.querySelector('#keypad-peek').classList.contains('attempt-back-emphasis'),
+      'Super Peek emphasised at exhaustion');
+    assert.equal(d.querySelector('#keypad-close').hidden, true,
+      'Back stays gone at exhaustion');
+    assert.equal(d.querySelector('#keypad-peek').getAttribute('aria-label'), 'Peek at the cars',
+      'exhausted Super Peek is still Peek');
     assert.equal(vis(t, '#left-grid .obj'), 'hidden',
       'objects stay concealed until the child chooses Peek');
     await sleep(5000); await tick();
     assert.equal(sheet(t).hidden, false, 'exhausted Super dialog never auto-dismisses');
     const exhaustedArt = treasureArt(t);
-    d.querySelector('#keypad-close').click();
+    d.querySelector('#keypad-peek').click();
     await tick();
     assert.equal(sheet(t).hidden, true, 'exhausted Peek dismisses the dialog');
     assert(!d.body.classList.contains('super-hidden'), 'exhausted Peek reveals the objects');
@@ -497,10 +539,12 @@ async function startSuper(t, game) {
   {
     const t = boot('addition', 'mermaids', 47, 26), d = t.d;
     const { p, answer } = await startSuper(t, 'addition');
-    assert(d.querySelector('#keypad-close').getAttribute('aria-label').includes('Peek'), 'keypad close is Peek');
+    assert.equal(d.querySelector('#keypad-close').hidden, true, 'Back is gone in the Super dialog');
+    assert.equal(d.querySelector('#keypad-peek').getAttribute('aria-label'), 'Peek at the mermaids',
+      'the dialog Peek names the mermaids');
     guess(t, String(answer + 1));
     assert.equal(phrase(t), 'Try again. Two more tries.', 'wrong try before peek');
-    d.querySelector('#keypad-close').click();
+    d.querySelector('#keypad-peek').click();
     await tick();
     assert(!d.body.classList.contains('super-hidden'), 'peeking reveals the objects');
     assert.equal(sheet(t).hidden, true, 'keypad closes on a peek');
@@ -512,6 +556,14 @@ async function startSuper(t, game) {
     // guessing now is an ordinary
     // prediction: treasures converge, no chest, no SUPER.
     d.querySelector('#i-know').click();
+    assert.equal(d.querySelector('#keypad-close').hidden, false,
+      'the ordinary dialog restores its Back after a peek');
+    assert.equal(d.querySelector('#keypad-peek').hidden, true,
+      'the Peek button leaves with Super');
+    assert.equal(d.querySelector('#keypad-super-chest').hidden, true,
+      'the card chest leaves with Super');
+    assert(!d.querySelector('#keypad-ok').classList.contains('super-confirm'),
+      'the confirm key is the plain check again after a peek');
     assert.deepEqual(dimmed(t), [false, false, true], 'peek preserves remaining tries');
     assert.equal(display(t).textContent, '?',
       'peek does not resurrect the submitted wrong answer');
@@ -555,6 +607,18 @@ async function startSuper(t, game) {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     await drive(t);
     const answer = answerFor('addition', problem(t));
+    // The ordinary dialog carries none of the Super variant:
+    // Back present, no Peek button, no card chest, plain check.
+    d.querySelector('#i-know').click();
+    assert.equal(sheet(t).hidden, false, 'ordinary keypad opens');
+    assert.equal(d.querySelector('#keypad-close').hidden, false, 'ordinary dialog keeps its Back');
+    assert.equal(d.querySelector('#keypad-peek').hidden, true, 'no Peek button in the ordinary dialog');
+    assert.equal(d.querySelector('#keypad-super-chest').hidden, true, 'no card chest in the ordinary dialog');
+    assert(!d.querySelector('#keypad-ok').classList.contains('super-confirm'),
+      'ordinary confirm carries no chest promise');
+    assert.equal(d.querySelector('#keypad-ok').getAttribute('aria-label'), 'Guess this answer',
+      'ordinary confirm aria-label is the plain one');
+    assert.equal(d.querySelector('#super-promise').hidden, true, 'no promise screen for an ordinary problem');
     guess(t, String(answer));
     await tick();
     assert.equal(sheet(t).hidden, false, 'ordinary correct answer converges in dialog');
@@ -588,6 +652,9 @@ async function startSuper(t, game) {
     await drive(t);
     assert(d.body.classList.contains('super-hidden'),
       'the next problem after a zero-move solve is the rotation Super');
+    assert.equal(d.querySelector('#super-promise').hidden, false,
+      'the rotation Super lands on the promise screen');
+    assert.equal(sheet(t).hidden, true, 'its keypad waits behind the promise');
     checks++;
     t.close();
   }
@@ -603,6 +670,9 @@ async function startSuper(t, game) {
     await drive(t);
     assert(d.body.classList.contains('super-hidden'),
       'the next problem after a zero-move subtraction is the rotation Super');
+    assert.equal(d.querySelector('#super-promise').hidden, false,
+      'the rotation Super lands on the promise screen');
+    assert.equal(sheet(t).hidden, true, 'its keypad waits behind the promise');
     checks++;
     t.close();
   }
@@ -638,7 +708,8 @@ async function startSuper(t, game) {
     await drive(t);
     assert.equal(t.d.body.dataset.phase, 'ready', game + ': Next starts the next problem');
     assert(d.body.classList.contains('super-hidden'), game + ': the next problem is the rotation Super');
-    assert.equal(sheet(t).hidden, false, game + ': the Super keypad pops up by itself');
+    assert.equal(d.querySelector('#super-promise').hidden, false, game + ': the Super lands on the promise screen');
+    assert.equal(sheet(t).hidden, true, game + ': the keypad waits behind the promise');
     checks++;
     t.close();
   }
@@ -666,7 +737,12 @@ async function startSuper(t, game) {
     await drive(t);
     assert.equal(d.querySelector('#mode-picker'), null, 'committed Super has no picker');
     assert(d.body.classList.contains('super-hidden'), 'committed Super hides objects from the start');
-    assert.equal(sheet(t).hidden, false, 'committed Super opens the keypad by itself');
+    assert.equal(d.querySelector('#super-promise').hidden, false, 'committed Super lands on the promise screen');
+    assert.equal(sheet(t).hidden, true, 'committed Super keypad waits behind the promise');
+    d.querySelector('#super-promise-go').click();
+    await tick();
+    assert.equal(d.querySelector('#super-promise').hidden, true, 'the promise dismisses on go');
+    assert.equal(sheet(t).hidden, false, 'go opens the committed Super keypad');
     assert(!d.querySelector('#super-peek-sub'), 'no treasure explanatory line');
     assert(d.querySelector('#super-chest-mini svg'), 'locked chest waits while thinking');
     const p = problem(t), answer = answerFor('addition', p);
@@ -721,7 +797,7 @@ async function startSuper(t, game) {
   {
     const t = boot('addition', 'cars', 47, 26), d = t.d;
     const { answer } = await startSuper(t, 'addition');
-    d.querySelector('#keypad-close').click(); // peek
+    d.querySelector('#keypad-peek').click(); // peek
     await tick();
     assert(!d.body.classList.contains('super-hidden'), 'peeking reveals the objects');
     guess(t, String(answer));
@@ -820,6 +896,10 @@ async function startSuper(t, game) {
     assert(css.includes('.chest-burst'), game + ': chest burst is styled');
     const html = read(game + '-quest.html');
     assert(html.includes('id="super-chest"'), game + ': chest overlay exists');
+    assert(html.includes('id="super-promise"'), game + ': promise screen exists');
+    assert(html.includes('id="super-promise-go"'), game + ': promise go button exists');
+    assert(html.includes('id="keypad-peek"'), game + ': dialog Peek button exists');
+    assert(html.includes('id="keypad-super-chest"'), game + ': dialog chest exists');
     assert(html.includes('id="super-chest-mini"'), game + ': mini chest exists');
     assert(!html.includes('open the treasure') && html.includes('>Peek.</button>'), game + ': peek banner is chest + Peek. only');
     // First paint: static gate, no picker, inline profile/theme script.

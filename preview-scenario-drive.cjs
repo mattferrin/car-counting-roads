@@ -93,6 +93,14 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add' },
   { id: 'any-tap-sub', label: 'Any tap is good — fresh subtraction Solve view',
     link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub' },
+  { id: 'super-add', label: 'Super Mystery — promise screen, addition',
+    link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add' },
+  { id: 'super-sub', label: 'Super Mystery — promise screen, subtraction',
+    link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub' },
+  { id: 'super-add-dialog', label: 'Super Mystery — keypad dialog, addition',
+    link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog' },
+  { id: 'super-sub-dialog', label: 'Super Mystery — keypad dialog, subtraction',
+    link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog' },
 ];
 
 function bootWindow(page, url) {

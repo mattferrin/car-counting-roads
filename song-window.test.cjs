@@ -383,12 +383,21 @@ async function main() {
       /* applySuperToCurrentProblem is single-source in
        * quest-super.js (slice 11); its openKeypad(true) auto-open
        * moved verbatim inside the shared body — pin intent
-       * unchanged: the two auto-opens per quest are onClipsReady's
-       * (still in the controller) and applySuperToCurrentProblem's
-       * (now in quest-super.js). */
+       * unchanged: the auto-opens per quest are onClipsReady's
+       * (still in the controller) and quest-super.js's Super
+       * openings. Since the 2026-12-28 promise screen there are
+       * three of the latter — applySuperToCurrentProblem's
+       * preview-dialog shortcut, showSuperPromise's no-overlay
+       * fallback, and dismissSuperPromise (the promise's go tap
+       * IS the exercise's opening, not a solve-independently
+       * click) — and EVERY openKeypad call in quest-super.js
+       * must be an auto-open, so no Super opening can ever
+       * claim the opening song's window. */
       const superSrc = read('quest-super.js');
-      ok((src.match(/openKeypad\(true\)/g) || []).length +
-         (superSrc.match(/openKeypad\(true\)/g) || []).length === 2 &&
+      const superOpens = superSrc.match(/openKeypad\([^)]*\)/g) || [];
+      ok((src.match(/openKeypad\(true\)/g) || []).length === 1 &&
+         superOpens.length === 3 &&
+         superOpens.every((c) => c === 'openKeypad(true)') &&
          open.includes('autoOpen !== true'),
         f + ': a Super exercise auto-open is not a solve-independently click (opening song keeps its window)');
       const vis = src.slice(src.indexOf("addEventListener('visibilitychange'"),

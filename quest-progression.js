@@ -650,7 +650,16 @@
          * Power and Inverse take precedence: an obligation, a
          * reservation, or an inverse pair committed into the
          * next slot (journey.active set above) all defer Super
-         * to a later eligible win, consuming nothing. */
+         * to a later eligible win, consuming nothing. Power/
+         * transfer spacing parity with Inverse (2026-12-28):
+         * the flag below may only be set when inverseSpacing —
+         * ordinary wins since the last Power lesson or transfer
+         * completion, reset to 0 by either and incremented by
+         * every other win (updated above, beside the pair's own
+         * spacing rule) — is at least 2, so a Super is never
+         * the exercise immediately after a Power lesson or
+         * transfer, nor after just one ordinary win following
+         * one: two special events never sit back to back. */
         if (kind === 'super') {
           next.superSince = 0;
           next.superNext = false;
@@ -664,7 +673,8 @@
          * two special events never sit back to back. */
         if (!journey.active && !journey.obligation && !journey.reservation &&
             kind !== 'super' && exercise.inverse !== 2 && mentalAnswerEnabled() &&
-            (Number.isInteger(next.superSince) ? next.superSince : 0) >= 4) {
+            (Number.isInteger(next.superSince) ? next.superSince : 0) >= 4 &&
+            (next.inverseSpacing === undefined || next.inverseSpacing >= 2)) {
           next.superNext = true;
         }
         return win;

@@ -274,6 +274,7 @@
     var feedbackEl = opts.feedbackEl;
     var gridEl = opts.gridEl;
     var closeBtn = opts.closeBtn;
+    var peekBtn = opts.peekBtn;
     var convergeFinish = null;
     var convergeAnimations = [];
 
@@ -325,6 +326,7 @@
       var exhausted = remaining <= 0;
       if (gridEl) gridEl.hidden = exhausted;
       if (closeBtn) closeBtn.classList.toggle('attempt-back-emphasis', exhausted);
+      if (peekBtn) peekBtn.classList.toggle('attempt-back-emphasis', exhausted);
       if (treasuresEl && treasuresEl.parentNode &&
           treasuresEl.parentNode.classList) {
         treasuresEl.parentNode.classList.toggle('attempts-exhausted', exhausted);
@@ -424,6 +426,7 @@
       if (feedbackEl) feedbackEl.innerHTML = '';
       if (gridEl) gridEl.hidden = false;
       if (closeBtn) closeBtn.classList.remove('attempt-back-emphasis');
+      if (peekBtn) peekBtn.classList.remove('attempt-back-emphasis');
     }
 
     return {

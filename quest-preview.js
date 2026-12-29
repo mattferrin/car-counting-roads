@@ -46,6 +46,14 @@
  * still names only fresh and Power states, so a mid-play
  * capture returns null rather than an almost-link, exactly as
  * before.
+ *
+ * Added 2026-12-28 (the Super Mystery promise screen): kind
+ * `super` — the solve kinds' fixed problem committed with
+ * mode 'super', so the link drops straight into a Super
+ * exercise. Its `stage` key names the surface the link lands
+ * on: `promise` (the default; the wordless promise screen) or
+ * `dialog` (the keypad dialog itself, promise skipped).
+ * Entry-only like solve.
  */
 (function (root) {
   'use strict';
@@ -104,7 +112,8 @@
     var theme = spec.theme || defaultTheme(Profiles);
     if (spec.kind === 'reset' && isDefaultRange && !spec.theme) return '';
     var parts = ['v=' + VERSION, 'kind=' + spec.kind];
-    if (spec.kind === 'power' || spec.kind === 'solve') parts.push('op=' + OPERATION_KEYS[spec.operation]);
+    if (spec.kind === 'power' || spec.kind === 'solve' || spec.kind === 'super') parts.push('op=' + OPERATION_KEYS[spec.operation]);
+    if (spec.kind === 'super' && spec.stage === 'dialog') parts.push('stage=dialog');
     if (!isDefaultRange) parts.push('range=' + rangeText(range));
     if (spec.seed && spec.seed !== DEFAULT_SEED) parts.push('seed=' + spec.seed);
     if (spec.theme && theme !== defaultTheme(Profiles)) parts.push('theme=' + theme);
@@ -159,6 +168,26 @@
         active: { id: 'preview:1', kind: 'ordinary', operation: spec.operation,
           a: problem.a, b: problem.b, mode: 'normal',
           range: { lower: solveRange.lower, upper: solveRange.upper },
+          choice: null, assisted: false },
+        obligation: null, reservation: null, presentation: null,
+        reservationOperation: spec.operation === 'addition' ? 'cancellation' : 'addition' };
+      session.nextOrdinaryOperation = spec.operation;
+    }
+    if (spec.kind === 'super') {
+      /* A committed Super exercise: the solve kinds' fixed
+       * problem, committed with mode 'super', so the page boots
+       * straight into the Super Mystery — on the promise
+       * screen, or (stage=dialog) in the keypad dialog itself;
+       * applySuperToCurrentProblem reads the stage off the
+       * spec. Entry-only, like solve: capture names no Super
+       * state. */
+      var superProblem = SOLVE_PROBLEMS[spec.operation];
+      var superRange = spec.range || { lower: 0, upper: 20 };
+      session.journey = {
+        sessionId: 'preview', nextId: 2,
+        active: { id: 'preview:1', kind: 'ordinary', operation: spec.operation,
+          a: superProblem.a, b: superProblem.b, mode: 'super',
+          range: { lower: superRange.lower, upper: superRange.upper },
           choice: null, assisted: false },
         obligation: null, reservation: null, presentation: null,
         reservationOperation: spec.operation === 'addition' ? 'cancellation' : 'addition' };

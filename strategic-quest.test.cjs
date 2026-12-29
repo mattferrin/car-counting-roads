@@ -543,7 +543,11 @@ function groupRows(t, k) {
     await drive(t);
     assert(d.body.classList.contains('super-hidden'), 'super mode hides the objects');
             assert.equal(vis(t, '.choice-row'), 'hidden', 'choice row hides in place while hidden');
-        assert.equal(sheet(t).hidden, false, 'super keypad opens by itself');
+        assert.equal(d.querySelector('#super-promise').hidden, false, 'super lands on the promise screen first');
+        assert.equal(sheet(t).hidden, true, 'super keypad waits behind the promise');
+    d.querySelector('#super-promise-go').click();
+    await tick();
+        assert.equal(sheet(t).hidden, false, 'go opens the super keypad');
     guess(t, '5');
     await drive(t, 60000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'super solve auto-demos to the end');

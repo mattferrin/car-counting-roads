@@ -400,6 +400,42 @@ button:disabled { cursor: default; }
   padding: 12px 22px; box-shadow: var(--tap-shadow);
 }
 .super-peek-btn:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+/* ---- Super Mystery promise screen ----
+ * The wordless promise a Super exercise opens on (2026-12-28):
+ * a full-viewport opaque overlay in the Super purple — the big
+ * locked chest, the no-looking sign, and one white go button
+ * (chest + arrow). It covers the whole page while it is up; the
+ * keypad dialog is a top-layer modal that opens only after the
+ * promise dismisses, so nothing competes with it and there is
+ * no Back to hit by ordinary-dialog habit. The go button wears
+ * the Button Whites grammar: flat pure-white face, the raised
+ * tap ledge, the squashed ledge when pressed. */
+.super-promise {
+  position: fixed; inset: 0; z-index: 96;
+  display: flex; align-items: center; justify-content: center;
+  background: #7b2fbe; padding: 20px;
+}
+.super-promise[hidden] { display: none; }
+.super-promise-card { text-align: center; }
+.super-promise-chest .lt-icon.super-promise-chest-icon {
+  width: 180px; height: 180px; display: block; margin: 0 auto;
+  filter: drop-shadow(0 0 26px rgba(242, 183, 5, .85));
+  animation: chest-bob 2.2s ease-in-out infinite;
+}
+.super-promise-nolook { margin-top: 10px; }
+.super-promise-nolook .lt-icon.super-promise-nolook-icon { width: 72px; height: 72px; }
+.super-promise-go {
+  margin-top: 26px; background: #FFFFFF; border: none; cursor: pointer;
+  border-radius: 999px; box-shadow: var(--tap-shadow); color: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 64px; padding: 10px 30px;
+}
+.super-promise-go:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+.super-promise-go .lt-icon.super-promise-go-icon { width: 40px; height: 40px; }
+.super-promise-go .super-promise-arrow { width: 34px; height: 34px; }
+@media (prefers-reduced-motion: reduce) {
+  .super-promise-chest .lt-icon.super-promise-chest-icon { animation: none; }
+}
 body.super-hidden .grid .obj { visibility: hidden; }
 body.super-hidden .bignum { visibility: hidden; }
 body.super-hidden .choice-row { visibility: hidden; }

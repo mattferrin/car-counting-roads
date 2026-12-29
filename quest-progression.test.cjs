@@ -728,6 +728,48 @@ test('Super rotation: Inverse takes precedence on a shared slot', () => {
     'Super follows once one ordinary exercise separates it from the pair');
 });
 
+test('Super rotation: Power/transfer spacing parity — no flag at spacing 0 or 1, flag at 2', () => {
+  /* Seeded so the cadence is already earned (superSince 2, two
+   * ordinary wins from the four-win threshold) while the spacing
+   * counter starts at 0, and the first Power lesson falls due on
+   * the second win (dueIn 2): the flag must stay unset through
+   * the Power lesson and its transfer (spacing 0 at both
+   * completions, superSince already >= 4), stay unset after one
+   * ordinary win (spacing 1), and arm only after the second
+   * ordinary win (spacing 2). */
+  const f = fixture('addition', { initial: {
+    wins: 0, powerCount: 0, pending: false, collection: [], dueIn: 2,
+    pattern: ledger.createState(), superSince: 2, inverseSpacing: 0 } });
+  const model = f.reload();
+  const modes = [];
+  driveOrdinary(f, model, 2, modes);
+  assert.equal(model.snapshot().superSince, 4,
+    'cadence earned: four ordinary exercises since the last Super');
+  assert.equal(model.snapshot().superNext, false,
+    'no flag alongside the Power obligation the second win created');
+  driveOrdinary(f, model, 1, modes); // the Power lesson itself
+  assert.equal(model.snapshot().inverseSpacing, 0,
+    'the Power lesson completion resets the spacing counter');
+  assert.equal(model.snapshot().superNext, false,
+    'flag NOT set at inverseSpacing 0 even with superSince >= 4');
+  driveOrdinary(f, model, 1, modes); // the transfer
+  assert.equal(model.snapshot().inverseSpacing, 0,
+    'the transfer completion resets the spacing counter again');
+  assert.equal(model.snapshot().superNext, false,
+    'flag NOT set on the transfer completion either');
+  driveOrdinary(f, model, 1, modes);
+  assert.equal(model.snapshot().inverseSpacing, 1, 'one ordinary win since the transfer');
+  assert.equal(model.snapshot().superNext, false,
+    'flag NOT set at inverseSpacing 1 even with superSince >= 4');
+  driveOrdinary(f, model, 1, modes);
+  assert.equal(model.snapshot().inverseSpacing, 2, 'two ordinary wins since the transfer');
+  assert.equal(model.snapshot().superNext, true,
+    'flag set once inverseSpacing reaches 2');
+  driveOrdinary(f, model, 1, modes);
+  assert.equal(modes[modes.length - 1], 'super',
+    'the armed flag deals the Super on the next ordinary exercise');
+});
+
 test('patternPlayUpdate mutates only the pattern-play state', () => {
   const f = fixture('addition', { patternPlay: PatternPlay });
   const model = f.reload();
