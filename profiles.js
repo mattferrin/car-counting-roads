@@ -235,7 +235,8 @@
     return Math.max(0, Math.min(100, Math.round(n)));
   }
   /** @template {Object.<string, boolean>} T
-   * @param {*} raw @param {string[]} keys @param {T} defaults @returns {T} */
+   * @param {*} raw @param {string[]} keys @param {T} defaults
+   * @param {boolean} [allowAllOff] @returns {T} */
   function normalizeFlags(raw, keys, defaults, allowAllOff) {
     /* Built key by key from the caller's key list, so the scratch
      * object itself is dynamic; the declared T at the boundary is
