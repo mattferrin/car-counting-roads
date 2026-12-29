@@ -158,6 +158,38 @@
     }
     return plan;
   }
+  /* The warming half of the clip channel, as its own
+   * factory over the channel's loader (kept out of the
+   * channel body, like the letter channel below): fetch +
+   * decode the rotation's active words' clips ahead of
+   * play — never the whole bank: each word's whole-word
+   * clip, plus the letter clips of its units' sounds (the
+   * chant's repeated middle), in both voices. Sounds the
+   * letter gate left silent are not fetched — there is no
+   * clip to fetch. */
+  function createWarm(loadClip, registry) {
+    return function warm(ids) {
+      var reg = registry();
+      if (!reg || !reg.clips) return;
+      var words = window.ReadingWords;
+      (ids || []).forEach(function (id) {
+        if (!reg.clips[id]) return;
+        ['girl', 'boy'].forEach(function (voice) {
+          loadClip(voice, id, 'whole');
+        });
+        var w = words && words.wordById ? words.wordById(id) : null;
+        if (!w) return;
+        var seen = {};
+        (w.units || []).forEach(function (u) {
+          if (seen[u.sound] || !soundVouched(u.sound)) return;
+          seen[u.sound] = true;
+          ['girl', 'boy'].forEach(function (voice) {
+            loadClip(voice, 'letter-sound-' + u.sound, 'phrase');
+          });
+        });
+      });
+    };
+  }
   function createClipChannel(deps) {
     var audioCtx = null;
     var clipBuffers = {};  // "girl:cat:whole" -> AudioBuffer (or false)
@@ -224,34 +256,10 @@
       clipPromises[key] = p;
       return p;
     }
-    /* Fetch + decode the given words' clips ahead of play —
-     * the rotation's active words only, never the whole bank:
-     * each word's whole-word clip, plus the letter clips of
-     * its units' sounds (the chant's repeated middle), in
-     * both voices. Sounds the letter gate left silent are
-     * not fetched — there is no clip to fetch. */
-    function warm(ids) {
-      var reg = registry();
-      if (!reg || !reg.clips) return;
-      var words = window.ReadingWords;
-      (ids || []).forEach(function (id) {
-        var entry = reg.clips[id];
-        if (!entry) return;
-        ['girl', 'boy'].forEach(function (voice) {
-          loadClip(voice, id, 'whole');
-        });
-        var w = words && words.wordById ? words.wordById(id) : null;
-        if (!w) return;
-        var seen = {};
-        (w.units || []).forEach(function (u) {
-          if (seen[u.sound] || !soundVouched(u.sound)) return;
-          seen[u.sound] = true;
-          ['girl', 'boy'].forEach(function (voice) {
-            loadClip(voice, 'letter-sound-' + u.sound, 'phrase');
-          });
-        });
-      });
-    }
+    /* Warming is its own factory over this channel's loader
+     * (createWarm, above): the active words' clips, fetched
+     * ahead of play. */
+    var warm = createWarm(loadClip, registry);
     function stop() {
       liveSources.forEach(function (s) {
         try { s.stop(); } catch (e) {}

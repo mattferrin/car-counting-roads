@@ -59,10 +59,9 @@ function mulberry(seed) {
     }
   }
   deep(W.displayRows('c'), ['zxcvbnm', 'asdfghjkl'], 'c shows the Z-row and the A-row');
-  eq(W.chantDisplay(cat, 0), 'CAT — kuh, kuh — CAT', 'first-letter chant: word, the sound alone twice, word — no fragments');
-  eq(W.chantDisplay(cat, 2), 'CAT — tuh, tuh — CAT', 'last-letter chant: the same pattern — word, the sound alone twice, word');
-  eq(W.chantDisplay(W.wordById('taco'), 2), 'TACO — kuh, kuh, kuh — TACO', 'middle-sound chant: the sound alone three times, where it is easier to lose');
-
+  eq(W.chantDisplay(cat, 0), 'CAT — kuh, kuh — CAT', 'edge chant: word, the sound alone twice, word — no fragments');
+  eq(W.chantDisplay(cat, 2), 'CAT — tuh, tuh — CAT', 'last-letter chant: the same edge pattern');
+  eq(W.chantDisplay(W.wordById('taco'), 2), 'TACO — kuh, kuh, kuh — TACO', 'middle-sound chant: the sound alone three times');
   /* Window randomization: every valid window position occurs
    * for a mid-row letter — the target is NOT pinned to one spot. */
   for (const letter of ['c', 't']) {
