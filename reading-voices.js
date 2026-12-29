@@ -418,63 +418,79 @@
         runClipPlan(my, plan, prep.needed, token, onstart);
       });
     }
-    /* The chant for one encounter target: canonical clips for
-     * a bank word the gate verified, visual-only for any word
-     * without a verified entry — flagged by the gate or simply
-     * unlisted. There is no device substitute (the device
-     * channel was retired when the second increment covered
-     * the whole bank, 2026-12-28). */
-    function speakChantFor(token, wordObj, pos, onend, onstart) {
-      var reg = registry();
-      var id = wordObj.id;
-      var entry = reg && reg.clips ? reg.clips[id] : null;
-      if (!entry) {
-        visualChant(onend, onstart);
-        return;
-      }
-      /* No WebAudio or no fetch at all (a headless boot, a
-       * genuinely incapable browser): the channel cannot ever
-       * play, so the visual-only decision is made at once —
-       * there is nothing to wait for. */
-      if (typeof fetch !== 'function' ||
-          !(window.AudioContext || window.webkitAudioContext)) {
-        visualChant(onend, onstart);
-        return;
-      }
-      startClipChant(token, clipPlan(wordObj, pos), onend, onstart);
-    }
-    /* The rival tap's answer: the gated praise phrase, then
-     * the rival word's own chant in the encounter pattern —
-     * whole / its sound repeated (anchored on the rival
-     * sound) / whole — with the voices alternating across
-     * the WHOLE response, praise included. A rival word with no vouched
-     * entry earns silence, never a device voice; a praise the
-     * gate has not vouched for drops out of the plan and the
-     * chant still sounds. */
-    function speakRivalResponse(token, rivalId, onend, onstart) {
-      var reg = registry();
-      if (!rivalEntry(reg, rivalId) && !hasPraise(reg)) {
-        visualChant(onend, onstart);
-        return;
-      }
-      if (typeof fetch !== 'function' ||
-          !(window.AudioContext || window.webkitAudioContext)) {
-        visualChant(onend, onstart);
-        return;
-      }
-      var plan = rivalPlan(reg, rivalId, leadGirl);
+    /* The chant calls (the encounter chant and the rival
+     * response) are their own factory over this channel's
+     * plan machinery, below — the letter channel's shape.
+     * The plan builders stay here, where the lead voice
+     * flips; the calls themselves live in createChantCalls. */
+    function chantPlanFor(wordObj, pos) { return clipPlan(wordObj, pos); }
+    function rivalPlanFor(rivalId) {
+      var plan = rivalPlan(registry(), rivalId, leadGirl);
       leadGirl = !leadGirl;
-      startClipChant(token, plan, onend, onstart);
+      return plan;
     }
+    var chants = createChantCalls({
+      startClipChant: startClipChant, visualChant: visualChant,
+      registry: registry, chantPlan: chantPlanFor, rivalPlan: rivalPlanFor });
     /* The letter clips (the per-key speech) are their own
      * factory over this channel's plan machinery, below. */
     var letters = createLetterChannel({
       startClipChant: startClipChant, visualChant: visualChant,
       registry: registry });
-    return { speakChantFor: speakChantFor,
-      speakRivalResponse: speakRivalResponse,
+    return { speakChantFor: chants.speakChantFor,
+      speakRivalResponse: chants.speakRivalResponse,
       speakLetter: letters.speakLetter, speakBlend: letters.speakBlend,
       warm: warm, stop: stop };
+  }
+
+  /* ================= chant calls =================
+   * The two chant entry points, as a factory over the clip
+   * channel's plan machinery (the letter channel's shape):
+   * each decides canonical-or-silent from the manifests and
+   * hands its plan to the channel. No WebAudio or no fetch
+   * at all (a headless boot, a genuinely incapable browser)
+   * settles visual-only at once — the channel cannot ever
+   * play, so there is nothing to wait for. */
+  function createChantCalls(shared) {
+    function canPlay() {
+      return typeof fetch === 'function' &&
+        !!(window.AudioContext || window.webkitAudioContext);
+    }
+    /* The chant for one encounter target: canonical clips
+     * for a bank word the gate verified, visual-only for any
+     * word without a verified entry — flagged by the gate or
+     * simply unlisted. There is no device substitute (the
+     * device channel was retired when the second increment
+     * covered the whole bank, 2026-12-28). */
+    function speakChantFor(token, wordObj, pos, onend, onstart) {
+      var reg = shared.registry();
+      var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
+      if (!entry || !canPlay()) {
+        shared.visualChant(onend, onstart);
+        return;
+      }
+      shared.startClipChant(token, shared.chantPlan(wordObj, pos),
+        onend, onstart);
+    }
+    /* The rival tap's answer: the gated praise phrase, then
+     * the rival word's own chant in the encounter pattern —
+     * whole / its sound repeated (anchored on the rival
+     * sound) / whole — with the voices alternating across
+     * the WHOLE response, praise included. A rival word with
+     * no vouched entry earns silence, never a device voice;
+     * a praise the gate has not vouched for drops out of the
+     * plan and the chant still sounds. */
+    function speakRivalResponse(token, rivalId, onend, onstart) {
+      var reg = shared.registry();
+      if ((!rivalEntry(reg, rivalId) && !hasPraise(reg)) || !canPlay()) {
+        shared.visualChant(onend, onstart);
+        return;
+      }
+      shared.startClipChant(token, shared.rivalPlan(rivalId),
+        onend, onstart);
+    }
+    return { speakChantFor: speakChantFor,
+      speakRivalResponse: speakRivalResponse };
   }
 
   /* ================= letter clips =================
