@@ -506,6 +506,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'word-quest-chant.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve chant, its voices and its alpha line)' },
   { file: 'word-quest-keyboard.test.cjs', reason: 'quest silo suite (the Word Solve keyboard state: Hear again state fidelity, the completion board treatment and the Shift/Caps case machine — split from word-quest.test.cjs at the size cap): root with every other quest suite, co-located with its subject' },
   { file: 'word-quest-pattern.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Pattern woven into Word Solve sessions: the shared strand, counter and celebration)' },
+  { file: 'celebration-container.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the shared celebration container in quest-celebration.css — no page sheet may grow its own)' },
   { file: 'reading-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve bank)' },
   { file: 'reading-decode.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Word Solve decoding)' },
   { file: 'reading-trace.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding arrow trace)' },

@@ -78,18 +78,20 @@ const RESKIN = new Set([
 function stripComments(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, '');
 }
+const OPEN_BRACE = String.fromCharCode(123);
+const CLOSE_BRACE = String.fromCharCode(125);
 function* walkRules(css) {
   let i = 0;
   const n = css.length;
   while (i < n) {
-    const open = css.indexOf('{', i);
+    const open = css.indexOf(OPEN_BRACE, i);
     if (open === -1) return;
     const prelude = css.slice(i, open).trim();
     let depth = 1;
     let j = open + 1;
     while (j < n && depth > 0) {
-      if (css[j] === '{') depth++;
-      else if (css[j] === '}') depth--;
+      if (css[j] === OPEN_BRACE) depth++;
+      else if (css[j] === CLOSE_BRACE) depth--;
       j++;
     }
     const body = css.slice(open + 1, j - 1);
