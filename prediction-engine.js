@@ -325,8 +325,9 @@
       }
       var exhausted = remaining <= 0;
       if (gridEl) gridEl.hidden = exhausted;
-      if (closeBtn) closeBtn.classList.toggle('attempt-back-emphasis', exhausted);
-      if (peekBtn) peekBtn.classList.toggle('attempt-back-emphasis', exhausted);
+      [closeBtn, peekBtn].forEach(function (btn) {
+        if (btn) btn.classList.toggle('attempt-back-emphasis', exhausted);
+      });
       if (treasuresEl && treasuresEl.parentNode &&
           treasuresEl.parentNode.classList) {
         treasuresEl.parentNode.classList.toggle('attempts-exhausted', exhausted);

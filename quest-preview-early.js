@@ -38,40 +38,57 @@
     return { lower: lower, upper: upper };
   }
 
-  /* One fragment key -> spec field; false rejects the link. */
-  function applyParam(spec, key, value) {
-    if (key === 'v') return value === String(VERSION);
-    if (key === 'kind') {
-      if (value !== 'power' && value !== 'reset' && value !== 'solve' &&
-          value !== 'super') return false;
+  /* One handler per fragment key: spec field in, false rejects
+   * the link. Only kind=super carries a stage: which Super
+   * surface the link lands on — the promise screen (the
+   * default) or the keypad dialog itself; it is validated
+   * against the kind once the whole fragment is read, since
+   * the keys may arrive in any order. */
+  var PARAM_HANDLERS = {
+    v: function (spec, value) { return value === String(VERSION); },
+    kind: function (spec, value) {
+      if (['power', 'reset', 'solve', 'super'].indexOf(value) < 0) return false;
       spec.kind = value; return true;
-    }
-    if (key === 'stage') {
-      /* Only kind=super carries a stage: which Super surface
-       * the link lands on — the promise screen (the default)
-       * or the keypad dialog itself. Validated against the
-       * kind once the whole fragment is read, since the keys
-       * may arrive in any order. */
-      if (value !== 'promise' && value !== 'dialog') return false;
+    },
+    stage: function (spec, value) {
+      if (['promise', 'dialog'].indexOf(value) < 0) return false;
       spec.stage = value; return true;
-    }
-    if (key === 'op') {
+    },
+    op: function (spec, value) {
       if (!OPERATIONS[value]) return false;
       spec.operation = OPERATIONS[value]; return true;
-    }
-    if (key === 'range') {
+    },
+    range: function (spec, value) {
       spec.range = parseRange(value);
       return !!spec.range;
-    }
-    if (key === 'seed') {
+    },
+    seed: function (spec, value) {
       if (!/^\d{1,9}$/.test(value)) return false;
       spec.seed = Number(value); return true;
-    }
-    if (key === 'theme') {
-      if (value !== 'cars' && value !== 'mermaids') return false;
+    },
+    theme: function (spec, value) {
+      if (['cars', 'mermaids'].indexOf(value) < 0) return false;
       spec.theme = value; return true;
     }
-    return false;
+  };
+
+  function applyParam(spec, key, value) {
+    var handler = PARAM_HANDLERS[key];
+    return handler ? handler(spec, value) : false;
+  }
+
+  /* The whole-fragment verdict: version + kind present, an
+   * operation wherever the kind names one (every kind but
+   * reset, which forbids one), and a stage only on Super,
+   * where it defaults to the promise screen. */
+  function validateSpec(spec, seen) {
+    if (!seen.v || !spec.kind) return false;
+    if (spec.kind !== 'reset' && !spec.operation) return false;
+    if (spec.kind === 'reset' && spec.operation) return false;
+    if (spec.kind === 'super') {
+      if (!spec.stage) spec.stage = 'promise';
+    } else if (spec.stage) return false;
+    return true;
   }
 
   /* Fragment -> spec, or null when the fragment is not a valid
@@ -87,14 +104,7 @@
       seen[entry[0]] = true;
       if (!applyParam(spec, entry[0], entry[1])) return null;
     }
-    if (!seen.v || !spec.kind) return null;
-    if ((spec.kind === 'power' || spec.kind === 'solve' || spec.kind === 'super') &&
-        !spec.operation) return null;
-    if (spec.kind === 'reset' && spec.operation) return null;
-    if (spec.kind === 'super') {
-      if (!spec.stage) spec.stage = 'promise';
-    } else if (spec.stage) return null;
-    return spec;
+    return validateSpec(spec, seen) ? spec : null;
   }
 
   var api = { VERSION: VERSION, DEFAULT_SEED: DEFAULT_SEED,

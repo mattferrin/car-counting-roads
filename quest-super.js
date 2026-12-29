@@ -34,16 +34,30 @@
  * controllers held; updateChoiceState — a declared twin
  * difference in the controllers — is apply-wrapped.
  *
- * Behaviour is the verbatim pre-extraction behaviour: the
- * ONLY way into a Super Mystery is still the pattern fork's
- * chest stamp choice (startSuperMystery's guards are
- * unchanged, Power/transfer obligations still cannot be
- * skipped), and applySuperToCurrentProblem is still
- * idempotent for an exercise whose own authorized mode is
- * 'super'. A change here lands in both quests at once; the
- * twin-parity registry declares these functions shared
- * (hash-pinned in quest-super.js) and its suite fails if a
- * controller re-introduces a private copy of any of them.
+ * Entry (2026-12-25 rotation, UX 2026-12-28): a Super
+ * exercise arrives through the scheduler's rotation, a
+ * pattern-fork chest choice, or a committed/reserved Super
+ * exercise (startSuperMystery's guards are unchanged,
+ * Power/transfer obligations still cannot be skipped), and
+ * applySuperToCurrentProblem is still idempotent for an
+ * exercise whose own authorized mode is 'super'. Before the
+ * keypad, the wordless promise screen announces the chest:
+ * the big locked chest, the no-looking sign, and one white
+ * go button (chest + arrow) — no Back, no other button, no
+ * words, no sound; tapping go dismisses it into the keypad,
+ * and there is nothing behind it to hit by habit. In the
+ * dialog the promise persists: the locked chest sits at the
+ * top of the card, the ordinary Back button is GONE (a Back
+ * that peeked was the flaw Matt reported 2026-12-28: Ayan
+ * hit it by ordinary-dialog habit and forfeited the chest),
+ * looking is its own obvious button under the keys (peeking
+ * eyes, the word Peek, a faded chest showing what looking
+ * costs, the world return art), and the confirm key promises
+ * the chest: check, arrow, chest. A change here lands in
+ * both quests at once; the twin-parity registry declares
+ * these functions shared (hash-pinned in quest-super.js) and
+ * its suite fails if a controller re-introduces a private
+ * copy of any of them.
  */
 (function (root) {
   'use strict';
@@ -69,18 +83,8 @@
      * the go button's single click listener. */
     var promisePending = false;
     var promiseWired = false;
-    /* The payoff, and the one moment in the game that looks and sounds
-     * like nothing else — now a staged moment, not a single pop. Beat 1:
-     * the whole screen flashes gold and the chest pops in big. Beat 2
-     * (lid, delayed so the pop settles first): the lid swings open,
-     * gold light spills out, and treasure bursts OUT of the chest.
-     * Beat 3: a second, bigger burst, then treasure spilling at the
-     * chest's feet — something that STAYS while the flying pieces are
-     * gone. One falling wave still follows. The first burst and the wave
-     * are exactly as they were, so reduced motion still sees the same
-     * 30 + 26; the extra beats are skipped there. The chest fades on
-     * its own before the maths checks the guess, so the reward and the
-     * verification get separate beats. */
+    /* The staged payoff flash (see the header note in
+     * quest-chest.js for the beat-by-beat account). */
     function showSuperFlash() {
       var superFlashEl = deps.getSuperFlashEl();
       if (!superFlashEl) return;
@@ -127,20 +131,10 @@
       deps.updatePredictionControl();
     }
 
-    /* The Super dialog variant (2026-12-28): while the objects
-     * hide, the keypad dialog itself carries the promise — the
-     * locked chest sits at the top of the card, the ordinary
-     * Back button is GONE (a hidden Back that peeked was the
-     * old flaw: Ayan hit it by ordinary-dialog habit and
-     * forfeited the chest), looking is its own obvious button
-     * under the keys (peeking eyes, the word Peek, a faded
-     * chest showing what looking costs, the world return art),
-     * and the confirm key promises the chest: check, arrow,
-     * chest. Outside Super every trace is removed again: Back
-     * restored, Peek and the card chest hidden, the confirm key
-     * back to its plain check. The elements live in both quest
-     * pages' dialog markup; updateSuperUI repaints them on
-     * every call, exactly as it already repainted keypadClose. */
+    /* The Super dialog variant (2026-12-28; full rationale in
+     * the file header): card chest on top, Back gone, Peek as
+     * its own button under the keys, confirm = check → chest.
+     * Outside Super every trace is removed again. */
     function paintSuperDialog(superHidden, T) {
       var dialogChest = document.getElementById('keypad-super-chest');
       if (dialogChest) {
@@ -177,14 +171,8 @@
       }
     }
 
-    /* The promise screen (2026-12-28): a Super exercise no
-     * longer drops the child straight into the keypad — first
-     * this wordless full-screen promise announces the chest:
-     * the big locked chest, the no-looking sign, and one white
-     * go button (chest + arrow). No Back, no other button, no
-     * words, no sound. Tapping go dismisses it into the keypad;
-     * there is no other way past it and nothing behind it to
-     * hit by habit. */
+    /* The promise screen (2026-12-28; rationale in the file
+     * header): wordless, one go button, no way past it but go. */
     function showSuperPromise() {
       var promiseEl = document.getElementById('super-promise');
       if (!promiseEl) { deps.openKeypad(true); return; }
