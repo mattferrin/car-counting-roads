@@ -244,7 +244,7 @@ const AREAS = {
       'index.html', 'games.html', 'games.js', 'profiles.js',
       'count-quest-card.js', 'word-quest-settings.js',
       'settings-ui-kit.js', 'counting-settings-ui.js',
-      'solve-session.js',
+      'solve-session.js', 'parent-games.js',
       'subject-badges.js',
       'parent-settings.js', 'dual-range.js', 'adult-nav.css', 'adult-nav.js',
       'brand-footer.css', 'brand-footer.js', 'install.css',
