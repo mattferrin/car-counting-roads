@@ -220,6 +220,14 @@ body[data-theme="mermaids"] .cancel-corridor {
 }
 .corridor-pairs .obj {
   position: absolute; left: 0; top: 0; z-index: 2; padding: 0 1px;
+  /* margin:0 is load-bearing: a cancelled corridor obj carries the
+   * .cancelled class, whose caption rule in cancellation-quest.css
+   * (margin: 2px 0 0, meant for the cancelled-tally text) would
+   * otherwise push every cancelled obj 2px below its slot while the
+   * pair-cross stays on the slot geometry — the cross then rests
+   * 2px above the pair's true centre (measured in-browser,
+   * 2026-12-29). Corridor objs are slot-positioned; no margin. */
+  margin: 0;
   transition: transform .45s ease, opacity .3s ease, filter .3s ease;
 }
 .corridor-pairs .obj svg { width: 100%; height: 100%; display: block; }
@@ -227,18 +235,24 @@ body[data-theme="mermaids"] .cancel-corridor {
  * exactly once, never vanishing, never active again. */
 .corridor-pairs .obj.cancelled {
   opacity: .45; filter: saturate(.3);
+  /* Pairing cue (Matt, 2026-12-29: before the corridor contracts it
+   * was not obvious which two objects form a cancelling pair): the
+   * two marked objs wear one soft slate halo in the cross's own
+   * colour, so pair + connector + cross read as a single group. */
+  box-shadow: 0 0 0 2px rgba(82, 100, 115, .9);
+  border-radius: 6px;
 }
 .pair-bond {
   position: absolute; z-index: 1; width: 2.5px; margin-left: -1px;
   background: #526a7b; border-radius: 2px;
   transition: top .45s ease, height .45s ease, opacity .3s ease;
 }
-.pair-bond.cancelled { opacity: .55; }
+.pair-bond.cancelled { opacity: 1; width: 4px; margin-left: -2px; background: #526473; }
 .pair-cross[hidden] { display: none; }
 .pair-cross {
   position: absolute; z-index: 3; display: grid; place-items: center;
   color: #526473; font-weight: 800; pointer-events: none;
-  transition: top .45s ease, height .45s ease;
+  transition: top .45s ease, height .45s ease, font-size .45s ease;
 }
 .pair-cross .lt-icon.pair-cross-icon {
   display: block; width: 1em; height: 1em;

@@ -91,9 +91,17 @@
 .iv-next:after,.iv-old:after {content:'';position:absolute; left:-4px; bottom:26%; width:8px; height:8px;
   border-right:3px solid; border-bottom:3px solid; transform:rotate(45deg)}
 .iv-up:after {transform:rotate(225deg); top:26%}
-.iv-cross {display:none; position:absolute; top:50%; transform:translate(-50%,-50%); font-size:23px;
+.iv-cross {display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:23px;
   width:var(--unit); line-height:0; text-align:center; color:#963e37}
 .iv-pair,.iv-half {display:block}
+/* Pairing cue (Matt, 2026-12-29): when a pair's cross shows, its
+ * travel path reads at full strength and the two paired cars wear
+ * a soft halo in the cross's own red, so which car cancels which
+ * is obvious before the board condenses. The path widening keeps
+ * its centreline (margin-left offsets the added width). */
+.iv-path:has(> .iv-cross.iv-pair) {width:4px; margin-left:-1px}
+.iv-path:has(> .iv-cross.iv-pair) .iv-old {opacity:.55}
+.iv-car.iv-paired {box-shadow:0 0 0 2px rgba(143,53,42,.55)}
 .iv-half {clip-path:inset(0 0 50%)}
 .iv-shadow svg {display:block; width:100%; opacity:.65; filter:grayscale(1)}
 .iv-mark {position:absolute; left:50%; top:50%; width:23px; height:23px;

@@ -519,6 +519,19 @@ CPres.run = async (opts) => {
     assert.match(css,
       /body\.super-hidden \.corridor-pairs,[^{]*\{ display: none; \}/,
       'super-hidden corridor takes no height');
+    // Cross centring + pairing cue (2026-12-29): corridor objs are
+    // slot-positioned with no margin — the .cancelled caption rule's
+    // 2px top margin must not leak onto them, or the pair-cross
+    // rests 2px above the pair's centre.
+    assert.match(css,
+      /\.corridor-pairs \.obj \{[^}]*margin: 0;/,
+      'corridor objs carry no margin (caption .cancelled leak guard)');
+    assert.match(css,
+      /\.pair-bond\.cancelled \{ opacity: 1; width: 4px; margin-left: -2px; background: #526473; \}/,
+      'a cancelled pair bond reads at full strength in the cross colour');
+    assert.match(css,
+      /\.corridor-pairs \.obj\.cancelled \{[^}]*box-shadow: 0 0 0 2px rgba\(82, 100, 115, \.9\);/,
+      'cancelled pair objs wear the shared slate halo');
   }
 
   console.log('counting-presentation: phases, cadence, lanes, brackets, zero, sprites passed');

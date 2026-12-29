@@ -161,7 +161,16 @@
   display: flex; align-items: center; justify-content: center; gap: 10px;
   width: fit-content; min-width: 132px; min-height: 52px; padding: 6px 18px; color: var(--ink);
 }
-.keypad-back-arrow { width: 26px; height: 26px; vertical-align: middle; }
+/* The Back arrow's size rule is the compound
+ * .lt-icon.keypad-back-arrow on purpose, same as the Peek eyes
+ * below: the svg carries both classes and little-treasures.css
+ * is linked after this sheet, so a single-class rule ties
+ * .lt-icon{width:1.15em} and loses — the arrow rendered 15.33px
+ * whatever this sheet declared (measured in-browser, 2026-12-29;
+ * Matt's go in the micro-check chat the same day). The emphasis
+ * rule (.keypad-close.attempt-back-emphasis .keypad-back-arrow,
+ * 32px) already outranks both and is unchanged. */
+.lt-icon.keypad-back-arrow { width: 26px; height: 26px; vertical-align: middle; }
 .keypad-back-label { font-size: 20px; font-weight: 800; line-height: 1; }
 .keypad-return-art { width: 52px; height: 32px; }
 .keypad-close:active, .keypad-peek:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
