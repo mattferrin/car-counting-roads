@@ -216,11 +216,16 @@ has(worlds, '.parent-settings:not([open])', 'background:transparent',
 for (const [file, css] of quests) {
   isFlat(css, '.side', file);
   isFlat(css, '.caption-bar', file);
-  isFlat(css, '.celebrate-banner', file);
   isFlat(css, '.keypad-card', file);
   isFlat(css, '.super-peek', file);
   has(css, '.keypad-close', 'margin: 0 0 18px;', file);
 }
+/* The celebration banner's card left the quest sheets in the
+ * 2026-12-29 container unification: it is single-source in
+ * quest-celebration.css, so its flatness is pinned there, on the
+ * shared sheet that owns it (celebration-container.test.cjs
+ * guards the ownership itself). */
+isFlat(qc, '.celebrate-banner', 'quest-celebration.css');
 isFlat(power, '.victory-shelf', 'power-of-ten.css');
 ok(bodies(power, '.shelf-banked').some(b => b.includes('box-shadow: none;')),
    'power-of-ten.css: banked tray has no shadow');
