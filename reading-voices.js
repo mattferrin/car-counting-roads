@@ -120,26 +120,26 @@
         synth.speak(u);
       }
       next();
-    }
+    }    var clips = createClipChannel(deps, speakChant);
+    return { speakChant: speakChant, speakChantFor: clips.speakChantFor,
+      warm: clips.warm, stop: clips.stop };
+  }
 
-    /* ================= canonical clip channel ================= */
-
+  /* The canonical clip channel, as its own factory: create()
+   * stays the small composition of the two chant channels. */
+  function createClipChannel(deps, deviceChant) {
     var audioCtx = null;
     var clipBuffers = {};  // "girl:cat:whole" -> AudioBuffer (or false)
-    var clipLoads = {};    // key -> Promise<AudioBuffer|null>
-    var liveSources = [];  // sounding buffer sources, so stop() cuts them
+    var clipPromises = {}; // key -> Promise<AudioBuffer|null>
+    var liveSources = [];  // sounding sources, so stop() cuts them
     var chain = null;      // the in-flight clip chant, if any
     var leadGirl = true;   // the lead voice flips per clip chant
-
-    function registry() {
-      return window.ReadingWordClips || null;
-    }
+    function registry() { return window.ReadingWordClips || null; }
     function clipKey(voice, id, kind) { return voice + ':' + id + ':' + kind; }
     function clipUrl(voice, id, kind) {
       return 'audio/' + voice + '/word-' + id +
         (kind === 'seg' ? '-seg' : '') + '.mp3';
     }
-
     /* (Re)create the context when missing or closed; resume
      * whenever it is not running. Decoding needs no gesture and
      * no running context; only playback does. */
@@ -158,20 +158,18 @@
       } catch (e) { return null; }
     }
     /* The first tap anywhere is the game's audio unlock: keep
-     * the context warm from then on (the celebration transport
-     * does the same on its own context). */
+     * the context warm from then on. */
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('pointerdown', function () {
         if (deps.soundOn()) ensureCtx();
       });
     }
-
     function loadClip(voice, id, kind) {
       var key = clipKey(voice, id, kind);
       if (clipBuffers[key] !== undefined) {
         return Promise.resolve(clipBuffers[key] || null);
       }
-      if (clipLoads[key]) return clipLoads[key];
+      if (clipPromises[key]) return clipPromises[key];
       var ctx = ensureCtx();
       if (!ctx || typeof fetch !== 'function') {
         return Promise.resolve(null);
@@ -184,19 +182,18 @@
         })
         .then(function (buf) { return ctx.decodeAudioData(buf); })
         .then(function (decoded) {
-          delete clipLoads[key];
+          delete clipPromises[key];
           clipBuffers[key] = decoded;
           return decoded;
         }, function () {
           /* A failed load is not latched as missing: the entry
            * clears, so the next chant or warm retries. */
-          delete clipLoads[key];
+          delete clipPromises[key];
           return null;
         });
-      clipLoads[key] = p;
+      clipPromises[key] = p;
       return p;
     }
-
     /* Fetch + decode the given words' clips ahead of play —
      * the rotation's active words only, never the whole bank:
      * no bulk download, and by the time a word is encountered
@@ -213,7 +210,6 @@
         });
       });
     }
-
     function stop() {
       liveSources.forEach(function (s) {
         try { s.stop(); } catch (e) {}
@@ -221,7 +217,6 @@
       liveSources = [];
       if (chain && !chain.done) chain.finish();
     }
-
     /* One clip, in its voice. The buffer must already be in
      * hand — the preflight in speakChantFor is what decides
      * canonical-or-silent, so a clip here never waits on a
@@ -262,14 +257,12 @@
         } catch (e) { finish(true); }
       });
     }
-
     function boundedWait(promises, ms) {
       return Promise.race([
         Promise.all(promises),
         new Promise(function (res) { setTimeout(res, ms); })
       ]);
     }
-
     /* The clip chant's second half: with the acquire settled,
      * play the plan in order — or settle visual-only if the
      * clips are not all in hand, the context is not running,
@@ -279,9 +272,6 @@
       var ready = !!(audioCtx && audioCtx.state === 'running' &&
         needed.every(function (key) { return !!clipBuffers[key]; }));
       if (!ready || token !== deps.chantToken()) {
-        /* Not in hand (or already stopped): this chant is
-         * visual-only — the line is on screen, the choices
-         * open, and the next chant voices once the clips land. */
         deps.report({ mode: 'clips-silent', girl: null, guy: null });
         if (onstart) onstart();
         my.finish();
@@ -307,17 +297,15 @@
           .then(function () { step(i + 1); });
       })(0);
     }
-
     /* A chant that shows but does not sound: the word was
      * flagged by the verification gate, or this browser cannot
-     * play clips at all. Reported honestly as clips-silent and
-     * completed in the caller's own tick. */
+     * play clips at all. Reported as clips-silent and completed
+     * in the caller's own tick. */
     function visualChant(onend, onstart) {
       deps.report({ mode: 'clips-silent', girl: null, guy: null });
       if (onstart) onstart();
       if (onend) onend();
     }
-
     /* The three parts for one encounter: the lead voice
      * alternates per chant; the middle part is the segmented
      * clip when the gate verified one for this word's stage-1
@@ -329,9 +317,8 @@
       var mid = (pos === 0 && entry.seg) ? 'seg' : 'whole';
       return [[lead, 'whole'], [other, mid], [lead, 'whole']];
     }
-
     /* Start loading every distinct clip the plan needs (plus a
-     * context resume); returns the keys and the load promises. */
+     * context resume); returns the keys and the promises. */
     function planLoads(plan, id) {
       var needed = [];
       plan.forEach(function (part) {
@@ -348,7 +335,6 @@
       }
       return { needed: needed, loads: loads };
     }
-
     /* The clip chant's first half: own the chain, then hand
      * the settled acquire to runClipPlan within the grace. */
     function startClipChant(token, id, plan, onend, onstart) {
@@ -373,7 +359,6 @@
         runClipPlan(my, plan, prep.needed, id, token, onstart);
       });
     }
-
     /* The chant for one encounter target, on the right channel
      * for the word: canonical clips for a bank word the gate
      * verified, visual-only for a bank word it flagged, device
@@ -388,7 +373,7 @@
         return;
       }
       if (!entry) {
-        speakChant(token, window.ReadingWords.chantParts(wordObj, pos),
+        deviceChant(token, window.ReadingWords.chantParts(wordObj, pos),
           onend, onstart);
         return;
       }
@@ -403,9 +388,7 @@
       }
       startClipChant(token, id, clipPlan(entry, pos), onend, onstart);
     }
-
-    return { speakChant: speakChant, speakChantFor: speakChantFor,
-      warm: warm, stop: stop };
+    return { speakChantFor: speakChantFor, warm: warm, stop: stop };
   }
 
   window.ReadingVoices = { create: create };
