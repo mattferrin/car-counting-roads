@@ -167,16 +167,14 @@ function wiring() {
     'controller exposes playCelebrationSong');
 
   const css = read('quest-celebration.css');
-  const beatRule = css.match(/\.qc-stage\.qc-look-again \.qc-prop-inner\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;/);
-  ok(!!beatRule, 'props ride the shared 1170ms beat cycle, no delay — unison flips');
-  const actorRule = css.match(/\.qc-stage\.qc-look-again \.qc-actor-inner\s*\{\s*animation: qc-beat-sway-actor 1170ms ease-in-out infinite;/);
-  ok(!!actorRule, 'the hero actor rides the same 1170ms beat on its stage-scale variant, no delay — its flips land on the same beats as the props');
-  const actorSway = css.slice(css.indexOf('@keyframes qc-beat-sway-actor'),
-    css.indexOf('@keyframes qc-beat-sway-actor') + 560);
-  ok(actorSway.includes('25%') && actorSway.includes('75%') &&
-     actorSway.includes('translate(-2px, -14px)') && actorSway.includes('translate(2px, 8px)') &&
-     actorSway.includes('scale(.90)') && actorSway.includes('scale(1.12)'),
-    'actor variant (Matt, 2026-12-29): amplified travel on the same stop times — a real lift out, a deeper dip home, wider in/out scale — so the one they watch dances as big as the drops read');
+  const beatRule = css.match(/\.qc-stage\.qc-look-again \.qc-actor-inner,\s*\.qc-stage\.qc-look-again \.qc-prop-inner\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;/);
+  ok(!!beatRule, 'one CSS rule gives actor and prop the same 1170ms beat cycle, no delay — unison flips');
+  ok(!css.includes('qc-beat-sway-actor'),
+    'no amplified actor variant of the sway: one beat for everyone — the song-phase depth comes from composing the weave under it, not from a second sway');
+  ok(css.includes('.qc-stage.qc-look-again { perspective: 520px; }') &&
+     css.includes('.qc-stage.qc-look-again .qc-actor,') &&
+     css.includes('animation: depth-weave 2340ms ease-in-out infinite;'),
+    'the song phase composes the shared depth arc under the beat (Matt, 2026-12-29): wrappers ride depth-weave at one cycle per two beats for the length of the song, under the stage perspective — the two-motion composition that reads as depth after the song, now inside it');
   ok(css.includes('@keyframes qc-beat-sway'), 'beat sway keyframes exist');
   const sway = css.slice(css.indexOf('@keyframes qc-beat-sway {'), css.indexOf('@keyframes qc-beat-sway {') + 560);
   ok(sway.includes('50%'), 'the sway reverses at the cycle midpoint — a direction switch every 585ms beat');
@@ -225,7 +223,7 @@ function wiring() {
      css.includes('animation: depth-weave var(--qc-dur, 1600ms) ease-in-out 1 both;'),
     'every one-shot celebration dance rides the shared depth arc on its wrapper for the performance duration');
   ok(css.includes('.qc-stage.qc-playing:not(.qc-look-again) { perspective: 520px; }'),
-    'the stage lends its perspective only during the dance phase; the song phase keeps the beat sway exactly as approved');
+    'the stage lends its perspective during the dance phase — and during the song phase too, where it serves only the wrappers weave; the beat sway keeps its own perspective() exactly as approved');
   ok(css.includes('qc-pattern-unit-dance 1.35s ease-in-out 2,\n      depth-weave 2.7s ease-in-out 1 both;') &&
      css.includes('qc-pattern-token-pulse 1.35s ease-in-out 2,\n      depth-weave 2.7s ease-in-out 1 both;'),
     'the pattern motif dances ride the same arc across their two pulses, timings unchanged');
@@ -253,12 +251,12 @@ function wiring() {
      power.includes('animation-name: power-ten-rise-in-card, depth-weave-soft;') &&
      power.includes('animation-name: power-ten-result-bounce-strong-in-card, depth-weave-soft;'),
     'the Power dip/rise pair and result bounces ride the lesson\'s soft variant of the shared arc in every context (Matt\'s settle trim, 2026-12-28), in-card name overrides carrying both names');
-  const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
+  const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite,\s*depth-weave 2340ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
   ok(!!patternBeatRule,
-    'one CSS rule gives the pattern units the same 1170ms beat cycle with the stagger delays overridden — unison flips on the beat');
-  const patternTokenRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-token:not\(\.qc-pattern-rosette\)\s*\{\s*animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
+    'one CSS rule gives the pattern units the same 1170ms beat cycle with the weave composed under it and the stagger delays overridden — unison flips on the beat');
+  const patternTokenRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-token:not\(\.qc-pattern-rosette\)\s*\{\s*animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite,\s*depth-weave 2340ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
   ok(!!patternTokenRule,
-    'the pattern tokens pulse on the same 1170ms beat cycle, no delay (the rosette keeps its own pop)');
+    'the pattern tokens pulse on the same 1170ms beat cycle with the weave composed under it, no delay (the rosette keeps its own pop)');
   ok(css.includes('@keyframes qc-pattern-beat-pulse'),
     'pattern beat pulse keyframes exist');
   const rmBlock = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));

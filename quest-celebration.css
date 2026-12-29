@@ -254,28 +254,9 @@
  * varies inside every beat while the beat itself — the
  * extremes, hit on the beat, in unison — is exactly the
  * approved one. */
+.qc-stage.qc-look-again .qc-actor-inner,
 .qc-stage.qc-look-again .qc-prop-inner {
   animation: qc-beat-sway 1170ms ease-in-out infinite;
-}
-/* The hero actor rides the same beat at stage scale
- * (Matt, 2026-12-29): the shared sway's travel is sized
- * for the small props — on the 68px actor the kids are
- * actually watching, the same pixels read as a gentle
- * rock while the drops bounce. The actor's variant keeps
- * the beat exactly (same 1170ms cycle, same stop times,
- * so every direction switch still lands on the beat in
- * unison with the props) and amplifies the travel: wider
- * swings, a real lift on the way out, a deeper dip on
- * the way home, more turn and more in/out scale. */
-.qc-stage.qc-look-again .qc-actor-inner {
-  animation: qc-beat-sway-actor 1170ms ease-in-out infinite;
-}
-@keyframes qc-beat-sway-actor {
-  0% { transform: perspective(520px) translate(-14px, 2px) rotateY(-25deg) rotate(-5deg) scale(.90); }
-  25% { transform: perspective(520px) translate(-2px, -14px) rotateY(-7deg) rotate(-1deg) scale(1.06); }
-  50% { transform: perspective(520px) translate(14px, -4px) rotateY(23deg) rotate(5deg) scale(1.12); }
-  75% { transform: perspective(520px) translate(2px, 8px) rotateY(8deg) rotate(1deg) scale(.94); }
-  100% { transform: perspective(520px) translate(-14px, 2px) rotateY(-25deg) rotate(-5deg) scale(.90); }
 }
 @keyframes qc-beat-sway {
   0% { transform: perspective(460px) translate(-10px, 1px) rotateY(-21deg) rotate(-4deg) scale(.93); }
@@ -291,11 +272,13 @@
  * the whole pattern flips in unison on every beat instead of
  * rippling off it. The rosette keeps its own one-shot pop. */
 .qc-stage.qc-pattern-stage.qc-look-again .qc-pattern-unit {
-  animation: qc-beat-sway 1170ms ease-in-out infinite;
+  animation: qc-beat-sway 1170ms ease-in-out infinite,
+    depth-weave 2340ms ease-in-out infinite;
   animation-delay: 0s !important;
 }
 .qc-stage.qc-pattern-stage.qc-look-again .qc-pattern-token:not(.qc-pattern-rosette) {
-  animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite;
+  animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite,
+    depth-weave 2340ms ease-in-out infinite;
   animation-delay: 0s !important;
 }
 @keyframes qc-pattern-beat-pulse {
@@ -319,9 +302,12 @@
  * independent translate/scale/rotate properties, so it
  * composes with (never rewrites) each dance's transform,
  * squash-and-stretch included; the stage's perspective
- * (dance phase only — the song phase keeps the beat
- * sway's own perspective exactly as approved) gives the
- * turn real depth. Every dance, contained variants
+ * gives the turn real depth. The song phase composes
+ * the same arc under the beat sway (below): the sway
+ * itself keeps its own perspective() exactly as
+ * approved — the stage perspective serves only the
+ * wrappers' weave, which is what the song phase was
+ * missing. Every dance, contained variants
  * included, plus the pattern stage's motif dances below,
  * share the same arc; depth.css is the only place its
  * shape is tuned. */
@@ -329,6 +315,28 @@
 .qc-stage.qc-playing:not(.qc-look-again) .qc-actor,
 .qc-stage.qc-playing:not(.qc-look-again) .qc-prop {
   animation: depth-weave var(--qc-dur, 1600ms) ease-in-out 1 both;
+}
+
+/* The song phase gets the depth too (Matt, 2026-12-29):
+ * what reads as depth after the song is TWO motions
+ * composed — each dancer's own dance plus this weave on
+ * the wrapper, at different periods. The song phase had
+ * only the single beat cycle, so however the sway was
+ * tuned it read as plain left-right. Amplifying the sway
+ * alone (a stage-scale actor variant) changed nothing he
+ * could see; the missing layer was this one. Now the
+ * wrappers ride the same shared arc through the song —
+ * one weave cycle per two beat cycles (2340ms), looping
+ * until the song ends and the stage leaves this state —
+ * while the inners keep the approved beat sway exactly.
+ * The weave animates only the independent properties,
+ * so the beat's timing, extremes and unison are
+ * untouched; it is the same composition the dance phase
+ * already proved, at song length. */
+.qc-stage.qc-look-again { perspective: 520px; }
+.qc-stage.qc-look-again .qc-actor,
+.qc-stage.qc-look-again .qc-prop {
+  animation: depth-weave 2340ms ease-in-out infinite;
 }
 
 /* ---- prop behaviour by role ---- */
