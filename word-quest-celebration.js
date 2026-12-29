@@ -148,18 +148,14 @@
          * The presentation is a final celebration (above),
          * so the song is its only music — no synthesized
          * motif, no seasonal slot — exactly as in Solve. */
-        if (celebration.playCelebrationSong) {
-          celebration.playCelebrationSong();
-        }
+        if (celebration.playCelebrationSong) celebration.playCelebrationSong();
         return;
       }
       var FB = window.CelebrationFallback;
       var QC = window.QuestCelebration;
-      var presentFb = FB && FB.present
-        ? function (opts) { return FB.present(document, opts); }
-        : QC && QC.presentFallback
-          ? function (opts) { return QC.presentFallback(document, opts); }
-          : null;
+      var presentFb = FB && FB.present ? function (opts) { return FB.present(document, opts); }
+        : QC && QC.presentFallback ? function (opts) { return QC.presentFallback(document, opts); }
+        : null;
       if (presentFb) {
         fallbackCelebration = presentFb({ banner: banner, before: null,
           achievement: null, theme: deps.theme(),
@@ -224,9 +220,7 @@
       transport.warmLookAgain();
     }
 
-    return { present: present, cancel: cancel, cancelAudio: cancelAudio,
-      playOpening: playOpening, fadeOpening: fadeOpening,
-      warmJingles: warmJingles };
+    return { present: present, cancel: cancel, cancelAudio: cancelAudio, playOpening: playOpening, fadeOpening: fadeOpening, warmJingles: warmJingles };
   }
 
   window.WordQuestCelebration = { create: create };

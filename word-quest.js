@@ -174,80 +174,18 @@
   }) : null;
   var rotation = session.rotation;
   /* ---------- the shared Solve session: Pattern in the mix ----------
-   * Pattern is not a Numbers strand (Matt, 2026-12-29: "not
-   * 100% subject isolation"): the pattern step, the victory
-   * ledger and the top-right counter are ONE shared session
-   * across every Solve page, so this page hosts the same
-   * PowerTen instance the Solve pages host, over the same
-   * session key their controllers compute — no copy of the
-   * board, the ledger or the celebration exists here. The
-   * arithmetic journey is simply never presented on this
-   * page; word wins settle into the shared session at the
-   * party (showParty), and the pattern step that follows a
-   * counted win is presented and left through the shared
-   * pattern entry (quest-pattern-entry.js), exactly as on
-   * the Solve pages. The word rotation lives outside the
-   * shared session and is never touched by an interlude. */
-  function patternParentConfig() {
-    if (!window.QuestProfiles) return null;
-    return window.QuestProfiles.loadConfig(location.pathname).config;
-  }
-  var patternHost = null;
-  var patternEntryUi = null;
-  var patternVisitDue = false;
-  var patternInVisit = false;
-  if (window.PowerOfTen && window.QuestProfiles && window.QuestPatternEntry) {
-    patternHost = window.PowerOfTen.create(
-      document.querySelector('.eqbar'), 'addition', {
-        gentle: false,
-        sessionKey: 'counting-worlds:' +
-          window.QuestProfiles.storageKeyFor(location.pathname) + ':default',
-        engine: window.AdditionEngine || null,
-        engines: {
-          addition: window.AdditionEngine || null,
-          cancellation: window.CancellationEngine || null
-        },
-        enabledOperations: function () {
-          var config = patternParentConfig();
-          if (!config || config.needsResolution || !config.modes.guided) return [];
-          return window.QuestProfiles.enabledOperations(config);
-        },
-        range: function () {
-          var config = patternParentConfig();
-          return config ? config.range : { lower: 0, upper: 20 };
-        },
-        guidedEnabled: function () {
-          var config = patternParentConfig();
-          return !!config && !config.needsResolution && !!config.modes.guided;
-        },
-        mentalAnswer: function () {
-          var config = patternParentConfig();
-          return !!config && window.QuestProfiles
-            .effectiveIndependentAnswers(config, 'default');
-        },
-        canStartChoice: function () { return true; },
-        soundOn: function () { return soundOn; },
-        reducedMotion: reducedMotion
-      });
-    /* The pattern entry's controller slots (patternEntry /
-     * solved / the prediction control) belong to the Solve
-     * controllers' solving state, which this page does not
-     * have; the visit state here is patternInVisit above,
-     * and refreshProfile has nothing profile-driven to
-     * repaint — the host reads the parent configuration live
-     * through its hooks on every call. */
-    patternEntryUi = window.QuestPatternEntry.create({
-      getPowerTen: function () { return patternHost; },
-      refreshProfile: function () {},
-      getCelebrateBanner: function () { return $('celebrate-banner'); },
-      getCheerEl: function () { return $('cheer'); },
-      getNewMysteryBtn: function () { return $('new-mystery'); },
-      getNormalMysteryBtn: function () { return null; },
-      setPatternEntry: function () {},
-      setSolved: function () {},
-      updatePredictionControl: function () {}
-    });
-  }
+   * The page's binding to the shared session's Pattern
+   * strand lives in word-quest-pattern.js (the host over
+   * the shared session, the win settlement, the pattern
+   * entry): word completions settle there at the party,
+   * and the pattern step that follows a counted win is
+   * presented and left through it from the Next handler
+   * below. Absent the binding, the page plays as before. */
+  var patternHost = window.WordQuestPattern ? window.WordQuestPattern.create({
+    eqbar: document.querySelector('.eqbar'), $: $, doc: document,
+    soundOn: function () { return soundOn; },
+    reducedMotion: reducedMotion
+  }) : null;
   /* Warm the active words' canonical chant clips ahead of
    * play (the math sprites' pattern): only the rotation's
    * three active words, never the whole bank. */
@@ -568,18 +506,13 @@
     /* Pattern in the mix: this completion is a counted win in
      * the SHARED Solve session, settled here at the one choke
      * point every completion — either operation, the naked
-     * capstone — already funnels through. The win records in
-     * the shared victory ledger (the top-right counter counts
-     * it exactly as it counts a Solve win), the standing
-     * pattern stash lands on it, and a completing landing
-     * makes this party the pattern celebration, presented by
-     * the shared celebration below. The pattern step that
-     * follows the win is owed to the Next handler. */
-    var patternCompletion = null;
-    if (patternHost) {
-      patternCompletion = patternHost.settleSharedWin('star').completion;
-      patternVisitDue = patternHost.patternVisitDue();
-    }
+     * capstone — already funnels through (the binding in
+     * word-quest-pattern.js does the settling: the shared
+     * ledger records it, the standing stash lands on it, a
+     * completing landing makes this party the pattern
+     * celebration). The pattern step that follows the win is
+     * owed to the Next handler. */
+    var patternCompletion = patternHost ? patternHost.settle() : null;
     if (nakedRead) {
       $('said-btn').disabled = true; $('notyet-btn').disabled = true;
       $('mic-btn').disabled = true;
@@ -597,16 +530,12 @@
   }
 
   $('new-mystery').addEventListener('click', function () {
-    if (patternInVisit) {
+    if (patternHost && patternHost.inVisit()) {
       /* Leaving the pattern screen settles the visit through
        * the shared door the Solve pages leave it by; the word
        * rotation then resumes exactly where it left off — the
-       * interlude never touches it. (The controllers clear
-       * the pattern-entry phase in their newProblem; the next
-       * encounter is this page's, so the clear lives here.) */
-      patternInVisit = false;
-      patternEntryUi.openContinuation('');
-      document.body.classList.remove('pattern-entry');
+       * interlude never touches it. */
+      patternHost.leaveVisit();
       hideCelebration();
       nextTurn();
       return;
@@ -617,16 +546,13 @@
      * planned a visit, Next presents it (the shared pattern
      * entry over the same shared session) instead of the
      * next word, and the encounter sections step aside. */
-    if (patternVisitDue && patternEntryUi &&
-        patternEntryUi.showPatternEntry()) {
-      patternVisitDue = false;
-      patternInVisit = true;
+    if (patternHost && patternHost.presentVisit()) {
       $('encounter').hidden = true;
       $('naked').hidden = true;
       $('chant-replay').hidden = true;
       return;
     }
-    patternVisitDue = false;
+    if (patternHost) patternHost.clearDue();
     nextTurn();
   });
 

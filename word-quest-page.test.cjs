@@ -25,6 +25,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'cancellation-engine.js', 'pattern-victories.js', 'pattern-units.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js',
+  'word-quest-pattern.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
