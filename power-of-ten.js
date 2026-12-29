@@ -1053,6 +1053,7 @@
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
       songDanceTimers = [];
       songDanceCars = null;
+      releaseTenEmphasis();
       clearSongTenBox();
       doc.querySelectorAll('.' + SONG_CUE_CLASSES.join(', .')).forEach(function (n) {
         n.classList.remove.apply(n.classList, SONG_CUE_CLASSES);
@@ -1210,6 +1211,42 @@
       }
       return songDanceCars ? songDanceCars.anchor : [];
     }
+    /* While the song's final emphasis holds, it is the ONLY
+     * emphasis (Matt, 2026-12-29): the settled blue box
+     * around the answer and the result digits' standing
+     * prominence otherwise keep pointing at the answer after
+     * "hooray, a ten!" — the answer has had its moments
+     * ('done', the completion); the held moment belongs to
+     * the ten alone, in addition and in subtraction alike,
+     * where the split ten needs the stage to itself. The
+     * final box is hidden (syncFinalBox honours the flag,
+     * so a mid-song reframe cannot resurrect it) and the
+     * result digits dim; stopSongDance releases both. */
+    var finalBoxHeld = false;
+    var tenHoldDimmed = null;
+    function holdTenEmphasis() {
+      finalBoxHeld = true;
+      if (finalBox) finalBox.hidden = true;
+      queueFinalBox();
+      if (tenHoldDimmed) return;
+      tenHoldDimmed = [];
+      var targets = [];
+      var res = panel.querySelector('.power-ten-result');
+      if (res) targets.push(res);
+      try { var eq = anchors().eqResult; if (eq) targets.push(eq); } catch (e) {}
+      targets.forEach(function (el) {
+        tenHoldDimmed.push([el, el.style.opacity]);
+        el.style.opacity = '0.35';
+      });
+    }
+    function releaseTenEmphasis() {
+      if (finalBoxHeld) { finalBoxHeld = false; queueFinalBox(); }
+      if (!tenHoldDimmed) return;
+      tenHoldDimmed.forEach(function (pair) {
+        try { pair[0].style.opacity = pair[1]; } catch (e) { /* rebuilt */ }
+      });
+      tenHoldDimmed = null;
+    }
     function fireSongCue(cue, isFinalTen, kind) {
       var byEl = new Map();
       songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
@@ -1222,6 +1259,7 @@
         classes.forEach(function (cl) { el.classList.add(cl); });
       });
       var anchor = finalTenAnchor(kind);
+      if (isFinalTen && kind === 'song') holdTenEmphasis();
       if (isFinalTen && anchor.length) {
         clearSongTenBox();
         try {
@@ -4945,7 +4983,7 @@
         var value = next[key] + 'px';
         if (finalBox.style[key] !== value) finalBox.style[key] = value;
       });
-      finalBox.hidden = false;
+      finalBox.hidden = finalBoxHeld;
     }
     function queueFinalBox() {
       if (!finalBox || finalBoxFrame !== null) return;
