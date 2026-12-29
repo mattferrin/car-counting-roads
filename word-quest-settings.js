@@ -39,9 +39,8 @@
   var ENCODING_DEFAULTS = { minSounds: 3, maxSounds: 3 };
   var DECODING_DEFAULTS = { minSounds: 3, maxSounds: 4 };
 
-  /* Category keys are the registry's declared subjects
-   * (subjectMeta): founders keep their defaults; a subject
-   * declared later joins the record, default off, alone. */
+  /* Category keys are the registry's declared subjects: founders
+   * keep their defaults; a later declaration joins, default off. */
   function categoryDefaults() {
     var d = { numbers: true, words: false };
     if (root.SolveSession && root.SolveSession.subjectMeta) {
@@ -486,8 +485,7 @@
     'Words with this many sounds take turns. The game counts the sounds.'));
   cards.appendChild(words.card);
 
-  /* The Subjects row (parent-games.js, from the registry's
-   * declared subjects): each chip writes its card's category. */
+  /* Subjects row (parent-games.js): each chip writes its category. */
   var subjectMetas = root.SolveSession && root.SolveSession.subjectMeta
     ? root.SolveSession.subjectMeta() : [];
   var chipsRow = root.ParentGames ? root.ParentGames.buildChips(subjectMetas,
@@ -531,11 +529,9 @@
     bothOff.hidden = r.categories.numbers || r.categories.words;
     if (!bothOff.hidden && root.SolveSession) bothOff.textContent = root.SolveSession.pickerSummary(r.categories);
     if (root.ParentGames) root.ParentGames.render(r.categories);
-    /* Refresh the parent-settings draft (its range floor reads
-     * the derived modes) so a subject flip repaints it too. */
-    if (root.ParentSettings && root.ParentSettings.refresh) {
-      root.ParentSettings.refresh();
-    }
+    /* Refresh the parent-settings draft too: its range floor
+     * reads the derived modes a subject flip just changed. */
+    if (root.ParentSettings && root.ParentSettings.refresh) root.ParentSettings.refresh();
   }
 
   function bindAll(sel, fn) {

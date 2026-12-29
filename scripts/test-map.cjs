@@ -278,6 +278,7 @@ const AREAS = {
       'durable-restore.test.cjs', 'stuck-next-recovery.test.cjs',
       'little-treasures.test.cjs', 'unified-solve.test.cjs',
       'word-quest-settings.test.cjs', 'word-quest-settings-harmony.test.cjs',
+      'word-quest-settings-games.test.cjs',
       'word-quest-integration.test.cjs', 'counting-settings.test.cjs',
       'dual-range.test.cjs',
     ],
@@ -555,6 +556,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'word-quest-settings.test.cjs', reason: 'site silo suite (the Words category in Parental Settings + the persisted settings store): root until the dedicated site silo move, with every other site suite' },
   { file: 'word-quest-integration.test.cjs', reason: 'site silo suite (Word Solve integrated: config migration, settings persistence across pages, and the words-only acceptance flow): root until the dedicated site silo move, with every other site suite' },
   { file: 'word-quest-settings-harmony.test.cjs', reason: 'site silo suite (the Parental Settings harmonization pins — harmony tokens, bridge form, Words default-off, EXPERIMENTAL tag — split from word-quest-settings.test.cjs at the size cap): root until the dedicated site silo move' },
+  { file: 'word-quest-settings-games.test.cjs', reason: 'site silo suite (the Subjects row, the derived Games list, and the last-subject guard — split from word-quest-settings.test.cjs at the size cap): root until the dedicated site silo move' },
   { file: 'dual-range.js', reason: 'site silo subject (the shared two-ended range slider every Parental Settings range runs on, loaded by the gate at the slice root beside parent-settings.js): root until the dedicated site silo move' },
   { file: 'dual-range.test.cjs', reason: 'site silo suite (the shared range slider mechanism — integer latching, clamping, keyboard): root until the dedicated site silo move, with every other site suite' },
   // Repo pointer: the workflow reads it at the root by contract.
