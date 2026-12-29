@@ -9,6 +9,12 @@
  * alphabet, with its two neighbours beside it. The answered
  * letter stands at full strength, the neighbours a step
  * behind, the rest faint; the word remains the main thing.
+ * The line runs BEHIND the word's letters and every control
+ * (the z-order and the card clip live in word-quest.css), and
+ * the answered letter's box is much larger than the word's
+ * other letters — the box is the station the line streams
+ * through, its solid face standing in for the strip's own
+ * target glyph.
  *
  * The line belongs to the completion moment ONLY: it is
  * never present while the question is open. The controller
@@ -32,7 +38,7 @@
      * the equation is not showing a completed word. Called by
      * the controller after every equation render, and on
      * resize. */
-    var ALPHA_CELL = 16, ALPHA_TILT = -14;
+    var ALPHA_CELL = 16, ALPHA_TILT = -18;
     function renderLine() {
       var host = deps.$('word-equation');
       var old = host.querySelector('.wq-alpha');

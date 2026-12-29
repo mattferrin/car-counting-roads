@@ -34,7 +34,6 @@
     S.$('scaffold-pic').hidden = true;
     S.$('scaffold-use').setAttribute('href', '#' + S.cur().word.pic);
     S.renderEquation(false);
-    S.renderGrownup();
   }
 
   function nakedSuccess() {

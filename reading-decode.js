@@ -58,9 +58,7 @@ function startDecodeEncounter(entry) {
   S.$('chant-replay').hidden = true; // no chant exists to replay yet
   S.hideCelebration();
   S.$('pic-zone').hidden = true;   // the picture is the reward
-  S.$('chant-line').textContent = '';
-  S.$('chant-line').hidden = true;
-  S.$('route-step').hidden = true; // no chant exists before the answer
+  S.noteChant(''); // no chant exists before the answer
   S.$('pic-use').setAttribute('href', '#' + word.pic);
   S.$('captions').textContent = '';
   /* Decoding asks for the whole word: the word group sits
@@ -76,7 +74,6 @@ function startDecodeEncounter(entry) {
     S.$('decode-zone').hidden = true;
   }
   drawTrace();
-  S.renderGrownup();
 }
 
 function decodeTargetPos() {
@@ -327,7 +324,9 @@ function onDecodePick(btn, item) {
 function finishDecode() {
   finishTraceNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
-  S.$('chant-line').textContent = S.W.chantDisplay(S.cur().word, S.cur().pos);
+  // The reward chant is recorded as data; it is spoken by the
+  // party, never displayed (the chant has no text surface).
+  S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
   var firstTap = S.cur().clean;
   var events = S.rotation.record(S.cur().id, { firstTap: firstTap, naked: false });
   S.stats.encounters++;
