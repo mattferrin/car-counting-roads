@@ -170,8 +170,11 @@ function wiring() {
   const beatRule = css.match(/\.qc-stage\.qc-look-again \.qc-actor-inner,\s*\.qc-stage\.qc-look-again \.qc-prop-inner\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;/);
   ok(!!beatRule, 'one CSS rule gives actor and prop the same 1170ms beat cycle, no delay — unison flips');
   ok(css.includes('@keyframes qc-beat-sway'), 'beat sway keyframes exist');
-  const sway = css.slice(css.indexOf('@keyframes qc-beat-sway'), css.indexOf('@keyframes qc-beat-sway') + 220);
+  const sway = css.slice(css.indexOf('@keyframes qc-beat-sway'), css.indexOf('@keyframes qc-beat-sway') + 560);
   ok(sway.includes('50%'), 'the sway reverses at the cycle midpoint — a direction switch every 585ms beat');
+  ok(sway.includes('25%') && sway.includes('75%') &&
+     sway.includes('translate(-1px, -7px)') && sway.includes('translate(1px, 5px)'),
+    'full depth on the same beat (Matt, 2026-12-29): each travel arcs — rising and coming forward on the way out, dipping back on the way home — while the beat extremes stay the approved ones');
   ok(sway.includes('perspective(') && sway.includes('rotateY('),
     'the beat sway is a 3D move, not a flat slide: perspective + angled turn on every beat');
   const swayFull = css.slice(css.indexOf('@keyframes qc-beat-sway'),
