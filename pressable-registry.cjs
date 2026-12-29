@@ -532,6 +532,20 @@ const ENTRIES = [
     anchors: ['id="super-peek-btn"'],
   },
   {
+    id: 'super-promise-go', kind: 'pressable', pages: QUESTS,
+    element: { tag: 'button', id: 'super-promise-go', classes: ['super-promise-go'] },
+    ancestors: [{ classes: ['super-promise'] }, { classes: ['super-promise-card'] }],
+    exception: 'tap-grammar-ledge — the promise screen\u2019s one way on ships in quest-shared.css with the root tap grammar ledge (var(--tap-shadow)) rather than the Porcelain token, like the keypad speaker; the face is flat pure white with no rim, so on the solid Super purple the white pill and its ledge are the whole cue',
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--ink)', shadow: 'var(--tap-shadow)' },
+      active: { shadow: 'var(--tap-edge-pressed)' },
+    },
+    claims: [
+      '.super-promise-go', '.super-promise-go:active',
+    ],
+    anchors: ['id="super-promise-go"'],
+  },
+  {
     id: 'choice-btn', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', classes: ['choice-btn'] },
     ancestors: [],
@@ -657,6 +671,28 @@ const ENTRIES = [
       'body:has(> .page .stacked-garages) .keypad-card .keypad-close.attempt-back-emphasis',
     ],
     anchors: ['id="keypad-close"'],
+  },
+  {
+    id: 'keypad-peek', kind: 'pressable', pages: QUESTS,
+    element: { tag: 'button', id: 'keypad-peek', classes: ['keypad-peek'] },
+    ancestors: [],
+    exception: 'tap-grammar-ledge — the Super dialog\u2019s Peek button ships in keypad-modal.css with the root tap grammar ledge (var(--tap-shadow)) rather than the Porcelain token, exactly like its sibling Back (keypad-close) base rule in the same sheet; white face and rim hold, and it is never disabled (outside Super it is hidden, not disabled)',
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: '#d7e3ef', shadow: 'var(--tap-shadow)' },
+      active: { shadow: 'var(--tap-edge-pressed)' },
+    },
+    variants: [
+      { name: 'attempt-back-emphasis', addClasses: ['attempt-back-emphasis'],
+        ancestors: [{ classes: ['keypad-card'] }],
+        expect: { rest: { background: '#ffedb3', borderWidth: '3px', borderStyle: 'solid', borderColor: '#d99a16', shadow: 'var(--tap-shadow), 0 2.5px 0 5px rgba(227,179,65,.5)' } },
+        exception: 'attempts-exhausted-emphasis — in the Super dialog the Peek button takes the gold emphasis Back gets outside Super, so the way on is unmissable when the attempt treasures run out' },
+    ],
+    claims: [
+      '.keypad-peek', '.keypad-peek:active', '.keypad-peek.attempt-back-emphasis',
+      'body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphasis',
+      'body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphasis:active',
+    ],
+    anchors: ['id="keypad-peek"'],
   },
   {
     id: 'keypad-speaker', kind: 'pressable', pages: QUESTS,

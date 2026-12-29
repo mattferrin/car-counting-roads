@@ -5,9 +5,14 @@
  * presentation residue).
  *
  * What lives here, single-source: the super flash
- * (showSuperFlash), the super UI paint (updateSuperUI), the
- * Super Mystery entry (startSuperMystery) and turning the
- * current problem super (applySuperToCurrentProblem). These
+ * (showSuperFlash), the super UI paint (updateSuperUI,
+ * including the Super dialog variant painted by
+ * paintSuperDialog), the Super Mystery entry
+ * (startSuperMystery), turning the current problem super
+ * (applySuperToCurrentProblem) and the wordless promise
+ * screen that now opens every Super exercise
+ * (showSuperPromise / dismissSuperPromise /
+ * hideSuperPromise / superPromisePending). These
  * functions were byte-identical in both controllers.
  *
  * State: superMode / superHidden / flashTimer and the super
@@ -29,33 +34,57 @@
  * controllers held; updateChoiceState — a declared twin
  * difference in the controllers — is apply-wrapped.
  *
- * Behaviour is the verbatim pre-extraction behaviour: the
- * ONLY way into a Super Mystery is still the pattern fork's
- * chest stamp choice (startSuperMystery's guards are
- * unchanged, Power/transfer obligations still cannot be
- * skipped), and applySuperToCurrentProblem is still
- * idempotent for an exercise whose own authorized mode is
- * 'super'. A change here lands in both quests at once; the
- * twin-parity registry declares these functions shared
- * (hash-pinned in quest-super.js) and its suite fails if a
- * controller re-introduces a private copy of any of them.
+ * Entry (2026-12-25 rotation, UX 2026-12-28): a Super
+ * exercise arrives through the scheduler's rotation, a
+ * pattern-fork chest choice, or a committed/reserved Super
+ * exercise (startSuperMystery's guards are unchanged,
+ * Power/transfer obligations still cannot be skipped), and
+ * applySuperToCurrentProblem is still idempotent for an
+ * exercise whose own authorized mode is 'super'. Before the
+ * keypad, the wordless promise screen announces the chest:
+ * the big locked chest, the no-looking sign, and one white
+ * go button (chest + arrow) — no Back, no other button, no
+ * words, no sound; tapping go dismisses it into the keypad,
+ * and there is nothing behind it to hit by habit. In the
+ * dialog the promise persists: the locked chest sits at the
+ * top of the card, the ordinary Back button is GONE (a Back
+ * that peeked was the flaw Matt reported 2026-12-28: Ayan
+ * hit it by ordinary-dialog habit and forfeited the chest),
+ * looking is its own obvious button under the keys (peeking
+ * eyes, the word Peek, a faded chest showing what looking
+ * costs, the world return art), and the confirm key promises
+ * the chest: check, arrow, chest. A change here lands in
+ * both quests at once; the twin-parity registry declares
+ * these functions shared (hash-pinned in quest-super.js) and
+ * its suite fails if a controller re-introduces a private
+ * copy of any of them.
  */
 (function (root) {
   'use strict';
 
+  /* The one inline-SVG right arrow, shared by the promise
+   * screen's go button and the Super dialog's confirm key:
+   * stroke currentColor, the plus-badge pattern, so the way
+   * forward reads the same in both places. */
+  function arrowSvg(cls) {
+    return '<svg class="' + cls + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path d="M4 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.5" ' +
+      'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
   function createQuestSuper(deps) {
-    /* The payoff, and the one moment in the game that looks and sounds
-     * like nothing else — now a staged moment, not a single pop. Beat 1:
-     * the whole screen flashes gold and the chest pops in big. Beat 2
-     * (lid, delayed so the pop settles first): the lid swings open,
-     * gold light spills out, and treasure bursts OUT of the chest.
-     * Beat 3: a second, bigger burst, then treasure spilling at the
-     * chest's feet — something that STAYS while the flying pieces are
-     * gone. One falling wave still follows. The first burst and the wave
-     * are exactly as they were, so reduced motion still sees the same
-     * 30 + 26; the extra beats are skipped there. The chest fades on
-     * its own before the maths checks the guess, so the reward and the
-     * verification get separate beats. */
+    /* Promise-screen state is factory instance state (the
+     * quest-chest timer precedent): only the promise functions
+     * below read or write it. promisePending is true while the
+     * wordless promise covers the screen ahead of the keypad —
+     * the controllers' onClipsReady consults it so a Super that
+     * started before the voices landed still waits on the
+     * promise, never auto-opening past it. promiseWired latches
+     * the go button's single click listener. */
+    var promisePending = false;
+    var promiseWired = false;
+    /* The staged payoff flash (see the header note in
+     * quest-chest.js for the beat-by-beat account). */
     function showSuperFlash() {
       var superFlashEl = deps.getSuperFlashEl();
       if (!superFlashEl) return;
@@ -73,8 +102,9 @@
     function updateSuperUI() {
       deps.refreshProfile();
       var T = deps.themes[deps.getTheme()];
+      var superHidden = deps.getSuperHidden();
       var superPeekEl = deps.getSuperPeekEl();
-      if (superPeekEl) superPeekEl.hidden = !deps.getSuperHidden();
+      if (superPeekEl) superPeekEl.hidden = !superHidden;
       var superPeekBtn = deps.getSuperPeekBtn();
       if (superPeekBtn) {
         superPeekBtn.innerHTML =
@@ -88,13 +118,99 @@
           '<span class="keypad-back-label">Back</span>' +
           '<svg class="keypad-return-art" viewBox="0 0 44 26" aria-hidden="true" focusable="false"><use href="#' +
           (deps.getTheme() === 'mermaids' ? 'mermaid-teal' : 'car-gold') + '"></use></svg>';
-        keypadCloseBtn.setAttribute('aria-label', deps.getSuperHidden()
+        keypadCloseBtn.setAttribute('aria-label', superHidden
           ? 'Peek at the ' + T.things : 'Back to the ' + T.things);
       }
-      document.body.classList.toggle('super-hidden', deps.getSuperHidden());
+      /* Leaving Super (a peek, a new problem) takes the promise
+       * screen down with it; entering or staying in Super is
+       * painted by paintSuperDialog below. */
+      if (!superHidden) hideSuperPromise();
+      paintSuperDialog(superHidden, T);
+      document.body.classList.toggle('super-hidden', superHidden);
       deps.updateChoiceState();
       deps.updatePredictionControl();
     }
+
+    /* The Super dialog variant (2026-12-28; full rationale in
+     * the file header): card chest on top, Back gone, Peek as
+     * its own button under the keys, confirm = check → chest.
+     * Outside Super every trace is removed again. */
+    function paintSuperDialog(superHidden, T) {
+      var dialogChest = document.getElementById('keypad-super-chest');
+      if (dialogChest) {
+        dialogChest.hidden = !superHidden;
+        if (superHidden) {
+          dialogChest.innerHTML =
+            deps.iconHtml('celebrations/treasure-chest-closed', 'keypad-super-chest-icon');
+        }
+      }
+      var keypadCloseBtn = deps.getKeypadCloseBtn();
+      if (keypadCloseBtn) keypadCloseBtn.hidden = superHidden;
+      var peekBtn = document.getElementById('keypad-peek');
+      if (peekBtn) {
+        peekBtn.hidden = !superHidden;
+        if (superHidden) {
+          peekBtn.innerHTML =
+            deps.iconHtml('controls/eyes', 'lt-inline') + '<span>Peek.</span>' +
+            '<span class="keypad-peek-chest-faded">' +
+            deps.iconHtml('celebrations/treasure-chest-closed', 'lt-inline') + '</span>' +
+            '<svg class="keypad-peek-art" viewBox="0 0 44 26" aria-hidden="true" focusable="false"><use href="#' +
+            (deps.getTheme() === 'mermaids' ? 'mermaid-teal' : 'car-gold') + '"></use></svg>';
+          peekBtn.setAttribute('aria-label', 'Peek at the ' + T.things);
+        }
+      }
+      var keypadOk = document.getElementById('keypad-ok');
+      if (keypadOk) {
+        keypadOk.classList.toggle('super-confirm', superHidden);
+        keypadOk.innerHTML = superHidden
+          ? deps.iconHtml('controls/check', 'keypad-check-icon') + arrowSvg('keypad-ok-arrow') +
+            deps.iconHtml('celebrations/treasure-chest-closed', 'keypad-ok-chest-icon')
+          : deps.iconHtml('controls/check', 'keypad-check-icon');
+        keypadOk.setAttribute('aria-label', superHidden
+          ? 'Guess this answer to open the treasure chest' : 'Guess this answer');
+      }
+    }
+
+    /* The promise screen (2026-12-28; rationale in the file
+     * header): wordless, one go button, no way past it but go. */
+    function showSuperPromise() {
+      var promiseEl = document.getElementById('super-promise');
+      if (!promiseEl) { deps.openKeypad(true); return; }
+      var chestEl = document.getElementById('super-promise-chest');
+      if (chestEl) {
+        chestEl.innerHTML =
+          deps.iconHtml('celebrations/treasure-chest-closed', 'super-promise-chest-icon');
+      }
+      var goBtn = document.getElementById('super-promise-go');
+      if (goBtn) {
+        goBtn.innerHTML =
+          deps.iconHtml('celebrations/treasure-chest-closed', 'super-promise-go-icon') +
+          arrowSvg('super-promise-arrow');
+        if (!promiseWired) {
+          promiseWired = true;
+          goBtn.addEventListener('click', dismissSuperPromise);
+        }
+      }
+      promisePending = true;
+      promiseEl.hidden = false;
+    }
+
+    function dismissSuperPromise() {
+      promisePending = false;
+      var promiseEl = document.getElementById('super-promise');
+      if (promiseEl) promiseEl.hidden = true;
+      deps.openKeypad(true);
+    }
+
+    /* Take the promise down WITHOUT opening the keypad (a peek
+     * or a new problem already moved the child on). */
+    function hideSuperPromise() {
+      promisePending = false;
+      var promiseEl = document.getElementById('super-promise');
+      if (promiseEl) promiseEl.hidden = true;
+    }
+
+    function superPromisePending() { return promisePending; }
 
     function startSuperMystery() {
       deps.refreshProfile();
@@ -126,14 +242,28 @@
       deps.hideTreasureChest(true);
       updateSuperUI();
       deps.setIntroCaption();
-      deps.openKeypad(true);
+      /* Real play always lands on the promise screen first;
+       * the one shortcut is a /test/ preview state link that
+       * names the dialog stage itself (kind=super&stage=dialog),
+       * which exists to sanity-check the dialog and so opens
+       * the keypad directly. */
+      var preview = root.QuestPreview;
+      if (preview && preview.active && preview.spec &&
+          preview.spec.kind === 'super' && preview.spec.stage === 'dialog') {
+        deps.openKeypad(true);
+      } else {
+        showSuperPromise();
+      }
     }
 
     return {
       showSuperFlash: showSuperFlash,
       updateSuperUI: updateSuperUI,
       startSuperMystery: startSuperMystery,
-      applySuperToCurrentProblem: applySuperToCurrentProblem
+      applySuperToCurrentProblem: applySuperToCurrentProblem,
+      showSuperPromise: showSuperPromise,
+      hideSuperPromise: hideSuperPromise,
+      superPromisePending: superPromisePending
     };
   }
 

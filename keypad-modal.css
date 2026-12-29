@@ -160,6 +160,66 @@
 .keypad-back-label { font-size: 20px; font-weight: 800; line-height: 1; }
 .keypad-return-art { width: 52px; height: 32px; }
 .keypad-close:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+/* In the Super dialog variant the ordinary Back button is gone
+ * entirely (hidden, never disabled): looking is the Peek button
+ * below the keys instead. The author display:flex above would
+ * otherwise defeat the [hidden] attribute. */
+.keypad-close[hidden] { display: none; }
+
+/* The Super dialog variant's card chest (2026-12-28): the
+ * locked chest at the top of the card while the objects hide —
+ * the promise, inside the dialog — painted by quest-super.js
+ * and hidden again outside Super. */
+.keypad-super-chest { text-align: center; margin: 0 0 6px; }
+.keypad-super-chest[hidden] { display: none; }
+.keypad-super-chest .lt-icon.keypad-super-chest-icon { width: 76px; height: 76px; }
+
+/* Peek (Super dialog only, 2026-12-28): looking is its own
+ * obvious button under the keys — peeking eyes, the word Peek,
+ * a faded chest (what looking costs) and the world return art —
+ * wearing the same white-face grammar as Back. On exhausted
+ * attempts it takes the same gold emphasis Back gets, so the
+ * way on is unmissable in the Super dialog too. */
+.keypad-peek {
+  margin: 12px auto 0; background: #fff; border: 2px solid #d7e3ef; cursor: pointer;
+  border-radius: 999px; box-shadow: var(--tap-shadow);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 6px 20px; color: var(--ink);
+  font-size: 19px; font-weight: 800;
+}
+.keypad-peek[hidden] { display: none; }
+.keypad-peek:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+.keypad-peek-art { width: 52px; height: 32px; }
+.keypad-peek .keypad-peek-chest-faded { display: inline-flex; opacity: .35; filter: grayscale(1); }
+.keypad-peek.attempt-back-emphasis {
+  min-width: 188px; min-height: 64px;
+  border-color: #d99a16; background: #ffedb3;
+  box-shadow: var(--tap-shadow), 0 2.5px 0 4px rgba(227, 179, 65, .45);
+  animation: attempt-back-pulse .9s ease-in-out 3;
+}
+/* The same harmony-cascade beater as Back's emphasis (see the
+ * .keypad-card note there): the gold ring must win over the
+ * ordinary white paint on garage pages. */
+body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphasis {
+  background: #ffedb3; border: 3px solid #d99a16;
+  box-shadow: var(--tap-shadow), 0 2.5px 0 5px rgba(227, 179, 65, .5);
+}
+/* And its pressed state still squashes to the pressed ledge,
+ * at the same strength, as Back's emphasis does through the
+ * harmony pressed list. */
+body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphasis:active {
+  box-shadow: var(--tap-edge-pressed); filter: brightness(.97);
+}
+
+/* Super confirm (2026-12-28): in the Super dialog the green
+ * confirm key promises the chest — check, arrow, chest in a
+ * centred row. Outside Super the class is removed and the key
+ * is the plain check again. */
+.keypad-key.confirm.super-confirm {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.keypad-key.confirm.super-confirm .keypad-ok-arrow { width: 22px; height: 22px; }
+.keypad-key.confirm.super-confirm .lt-icon.keypad-ok-chest-icon { width: 30px; height: 30px; }
 
 /* Short viewports (small phones, landscape): compact the card so
  * every control fits without scrolling; internal scroll above is
@@ -247,6 +307,7 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-close.attempt-back-empha
   .attempt-phrase { transition: none; }
   .keypad-answer-digits { transition: none; }
   .keypad-close.attempt-back-emphasis { animation: none; }
+  .keypad-peek.attempt-back-emphasis { animation: none; }
 }
 @media (max-height: 560px) {
   .attempt-treasures { min-height: 36px; gap: 12px; }

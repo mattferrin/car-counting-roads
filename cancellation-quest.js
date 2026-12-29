@@ -675,6 +675,7 @@
   var updateSuperUI = questSuper.updateSuperUI;
   var startSuperMystery = questSuper.startSuperMystery;
   var applySuperToCurrentProblem = questSuper.applySuperToCurrentProblem;
+  var superPromisePending = questSuper.superPromisePending;
   /* Journey/planning/routing core is single-source in
    * quest-planners.js (QuestPlanners.create, twin-controller
    * unification slice 11): bound to the same local names, so no
@@ -921,7 +922,7 @@
     if (!solved && solution && solution.moves.length > 0 && stepIndex === 0) setIntroCaption();
     // A super problem started before the voices were
     // ready waits for them: open its keypad now that guessing works.
-    if (superHidden && !keypadOpen && !solved) openKeypad(true);
+    if (superHidden && !keypadOpen && !solved && !superPromisePending()) openKeypad(true);
   }
   
   /* Synchronous slice from an already-decoded sprite, or null.
@@ -3395,6 +3396,7 @@
       feedbackEl: keypadFeedback,
       gridEl: $('#keypad-grid'),
       closeBtn: keypadCloseBtn,
+      peekBtn: $('#keypad-peek'),
       iconHtml: iconHtml,
       reducedMotion: reducedMotion
     });
@@ -3682,6 +3684,8 @@
     var keypadClose = $('#keypad-close');
     keypadCloseBtn = keypadClose;
     if (keypadClose) keypadClose.addEventListener('click', function () { if (superHidden) revealSuperObjects(); else closeKeypad(); });
+    var keypadPeekBtn = $('#keypad-peek');
+    if (keypadPeekBtn) keypadPeekBtn.addEventListener('click', function () { if (superHidden) revealSuperObjects(); });
     if (keypadSheet) keypadSheet.addEventListener('click', function (e) {
       if (e.target === keypadSheet) closeKeypad();
     });

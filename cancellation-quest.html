@@ -324,8 +324,21 @@ body.startup-blocked .page{visibility:hidden}
        centred in the safe viewport above navigation,
        branding and holiday decorations, which the backdrop
        covers opaquely and makes inert. Layout: keypad-modal.css. -->
+  <!-- Super Mystery promise: a Super exercise opens on this
+       wordless full-screen promise — the locked chest and the
+       no-looking sign — before its keypad. One way on: the big
+       white button (chest + arrow, painted by quest-super.js).
+       No Back, no words; dismissing it opens the keypad. -->
+  <div class="super-promise" id="super-promise" hidden role="dialog" aria-modal="true" aria-label="Treasure chest mystery">
+    <div class="super-promise-card">
+      <div class="super-promise-chest" id="super-promise-chest" aria-hidden="true"></div>
+      <div class="super-promise-nolook" aria-hidden="true"><svg class="lt-icon super-promise-nolook-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-hide-eyes"></use></svg></div>
+      <button type="button" class="super-promise-go" id="super-promise-go" aria-label="Start the treasure chest mystery"></button>
+    </div>
+  </div>
   <dialog class="keypad-sheet" id="keypad-sheet" aria-label="Enter your answer" hidden>
     <div class="keypad-card" tabindex="-1">
+      <div class="keypad-super-chest" id="keypad-super-chest" hidden aria-hidden="true"></div>
       <button type="button" class="keypad-close" id="keypad-close" aria-label="Back to the objects"></button>
       <p class="equation keypad-equation" id="keypad-equation" aria-live="polite"></p>
       <div class="attempt-treasures" id="attempt-treasures" role="img" aria-label="3 tries left"></div>
@@ -344,6 +357,7 @@ body.startup-blocked .page{visibility:hidden}
         <button type="button" class="keypad-key" data-digit="0">0</button>
         <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer"><svg class="lt-icon keypad-check-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
       </div>
+      <button type="button" class="keypad-peek" id="keypad-peek" hidden></button>
     </div>
   </dialog>
 

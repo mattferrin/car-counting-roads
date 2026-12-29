@@ -193,8 +193,19 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-super.js",
-  "sharedHash": "82ec390381b07afe",
-  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): applySuperToCurrentProblem was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. superMode/superHidden are written through set accessors over the controller slots; hideTreasureChest/openKeypad/setIntroCaption are the same function objects the controllers held. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "656f03adf957750d",
+  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): applySuperToCurrentProblem was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. superMode/superHidden are written through set accessors over the controller slots; hideTreasureChest/openKeypad/setIntroCaption are the same function objects the controllers held. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-28 (Super promise screen): the tail no longer opens the keypad directly — it shows the wordless promise screen (showSuperPromise), with the one shortcut that a /test/ preview state link naming the dialog stage (kind=super&stage=dialog, read defensively off root.QuestPreview) still opens the keypad directly."
+ },
+ {
+  "name": "arrowSvg",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "7434c8a27223a80e",
+  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: the one inline-SVG right arrow (stroke currentColor, the plus-badge pattern) painted into the promise go button and the Super dialog confirm key, so the way forward reads identically in both places. It lives at the module level of quest-super.js (not in the factory) because only quest-super.js paints it. Hash-pinned here so any change to the shared body is re-declared in the same change."
  },
  {
   "name": "attachWave",
@@ -513,6 +524,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): disableBannerButtons was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). The banner DOM slots arrive through getters, so the disable still happens synchronously inside the forward calls, double-tap safe as before. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "dismissSuperPromise",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "53bd2fbfdf94716b",
+  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: dismissing the wordless promise (its go button's one click) clears the factory's promisePending state, hides the overlay and opens the keypad — the promise's only exit. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
   "name": "durableRecordKey",
   "kind": "shared",
   "counts": {
@@ -719,6 +741,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-chest.js since the 2026-12-24 twin-controller unification (slice 7, treasure chest): hideGuessCheer was byte-identical in both controllers; it now lives in the QuestChest factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the QuestDom helpers passed as values and controller functions apply-wrapped. Hash re-pinned in slice 12: it now calls the factory's own starBurst directly instead of deps.starBurst (starBurst moved into this factory in slice 12). The chest/cheer timers are factory instance state except flashTimer, which stays a controller slot (showSuperFlash, which stays in the controllers, also writes it) and arrives through a get/set accessor pair. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "hideSuperPromise",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "16241eaecbac4d78",
+  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: takes the promise overlay down WITHOUT opening the keypad — updateSuperUI calls it whenever Super is left (a peek, a new problem), so a stale promise can never cover an ordinary exercise. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
   "name": "hideTreasureChest",
   "kind": "shared",
   "counts": {
@@ -901,6 +934,17 @@ const ENTRIES = [
   "sharedIn": "quest-status.js",
   "sharedHash": "fc18fd6b5cfdabd3",
   "reason": "Single-source in quest-status.js since the 2026-12-24 twin-controller unification (slice 11, status/equation presentation): paintStatus was byte-identical in both controllers; it now lives in the QuestStatus factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. phase is read through a getter over the controller slot quest-resize.js writes through its own pair; the QuestAudio transport is passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
+  "name": "paintSuperDialog",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "7d0ff92505a29f1c",
+  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: paints the Super dialog variant from updateSuperUI — the locked chest at the top of the keypad card, the ordinary Back button hidden (gone, not disabled) while the objects hide, the Peek button under the keys (peeking eyes, the word Peek, a faded chest, the world return art), and the confirm key's chest promise (check + arrow + chest, super-confirm class, chest aria-label) — and restores the plain dialog outside Super. The dialog elements are read by id from the hosting page, whose markup is byte-identical on both quests. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "parentConfig",
@@ -1293,6 +1337,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): showSuperFlash was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. superFlashEl/flashTimer stay controller slots reached through get/set pairs (quest-chest.js reaches flashTimer through its own pair); the 900ms timer callback re-reads the superFlashEl slot at fire time, exactly as the mirrored closure read the var. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "showSuperPromise",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "f66fc8d5c4d8de83",
+  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: shows the wordless promise a Super exercise opens on — the big locked chest, the no-looking sign already in the static markup, and the go button painted with chest + arrow — wiring the go click once to dismissSuperPromise and latching the factory's promisePending state, which the controllers' onClipsReady consults so a Super never auto-opens past its promise. Falls back to opening the keypad directly on a page without the overlay. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
   "name": "sleep",
   "kind": "shared",
   "counts": {
@@ -1458,6 +1513,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): submitGuess was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "superPromisePending",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-super.js",
+  "sharedHash": "a482d7ebe24418d4",
+  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: the read side of the factory's promisePending state, bound as a same-named alias in both controllers (beside the other QuestSuper aliases) for the onClipsReady guard. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
   "name": "syncAttemptValue",
   "kind": "shared",
   "counts": {
@@ -1564,8 +1630,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-super.js",
-  "sharedHash": "fb376e2fcd94a638",
-  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): updateSuperUI was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value; refreshProfile (quest-boot.js) and updateChoiceState are apply-wrapped and updatePredictionControl is the hosting controller's QuestPrediction function passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "1a3b1c8b74b361a5",
+  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): updateSuperUI was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value; refreshProfile (quest-boot.js) and updateChoiceState are apply-wrapped and updatePredictionControl is the hosting controller's QuestPrediction function passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-28 (Super promise screen): the body now also takes the promise screen down when Super is left (hideSuperPromise) and paints the Super dialog variant through paintSuperDialog; the superHidden reads are unchanged in number and order."
  },
  {
   "name": "userScrolledRecently",
@@ -1695,9 +1761,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten dominance fix: the song hook gained a sounding entry (the transport's powerSounding, read by the lesson's own tone gate) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten cue dance: the song hook gained a cues entry (the transport's declared POWER_CUES choreography data) inside this function identically in both bodies; the declared difference itself is unchanged.",
-  "addHash": "8dffcf7d25b3e751",
-  "canHash": "a2300e0576a67bca"
+  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten dominance fix: the song hook gained a sounding entry (the transport's powerSounding, read by the lesson's own tone gate) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten cue dance: the song hook gained a cues entry (the transport's declared POWER_CUES choreography data) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Super Mystery promise screen: the attempt view gained the identical peekBtn (#keypad-peek) option in both bodies, and the keypad Peek button wiring (revealSuperObjects while superHidden) landed identically in both bodies beside the keypad-close wiring; the declared difference itself is unchanged.",
+  "addHash": "0fb7e0cbf4b03ed7",
+  "canHash": "3208194d6923d2b4"
  },
  {
   "name": "layoutPools",
@@ -1772,9 +1838,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Cancellation additionally calls renderNextMove() (cancellation-only) so the next-move cue repaints when the clips land; addition has no next-move renderer. (Audit asymmetry 4, renderNextMove half — classified, not fixed.)",
-  "addHash": "aa6d75d3e3bc71ee",
-  "canHash": "ef065b66cac73241"
+  "reason": "Cancellation additionally calls renderNextMove() (cancellation-only) so the next-move cue repaints when the clips land; addition has no next-move renderer. (Audit asymmetry 4, renderNextMove half — classified, not fixed.) Re-pinned 2026-12-28 (Super promise screen): both bodies gained the identical guard — the waiting Super keypad opens only when no promise screen is pending (!superPromisePending(), the shared QuestSuper alias bound identically in both controllers); the declared difference itself is unchanged.",
+  "addHash": "f16c738cbbe1cd9e",
+  "canHash": "5eed188dff2e8727"
  },
  {
   "name": "onCorrectGuess",

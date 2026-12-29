@@ -52,6 +52,26 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
   eq(QP.parseFragment('#v=1&kind=solve'), null, 'solve without op rejected');
   eq(QP.buildFragment({ kind: 'solve', operation: 'addition' }, Profiles),
     '#v=1&kind=solve&op=add', 'solve-add canonical link');
+  deep(QP.parseFragment('#v=1&kind=super&op=add'),
+    { kind: 'super', operation: 'addition', range: null, seed: 1, theme: null, stage: 'promise' },
+    'parse super-add (the promise stage is the default)');
+  deep(QP.parseFragment('#v=1&kind=super&op=sub&stage=dialog'),
+    { kind: 'super', operation: 'cancellation', range: null, seed: 1, theme: null, stage: 'dialog' },
+    'parse super-sub with the dialog stage');
+  deep(QP.parseFragment('#v=1&stage=dialog&kind=super&op=add'),
+    { kind: 'super', operation: 'addition', range: null, seed: 1, theme: null, stage: 'dialog' },
+    'stage is honoured whatever order the keys arrive in');
+  eq(QP.parseFragment('#v=1&kind=super'), null, 'super without op rejected');
+  eq(QP.parseFragment('#v=1&kind=solve&op=add&stage=dialog'), null,
+    'stage on a non-super kind rejected');
+  eq(QP.parseFragment('#v=1&kind=super&op=add&stage=sideways'), null,
+    'an unknown stage rejected');
+  eq(QP.buildFragment({ kind: 'super', operation: 'addition' }, Profiles),
+    '#v=1&kind=super&op=add', 'super-add canonical link (promise stage omitted)');
+  eq(QP.buildFragment({ kind: 'super', operation: 'addition', stage: 'promise' }, Profiles),
+    '#v=1&kind=super&op=add', 'an explicit promise stage is still the canonical short link');
+  eq(QP.buildFragment({ kind: 'super', operation: 'cancellation', stage: 'dialog' }, Profiles),
+    '#v=1&kind=super&op=sub&stage=dialog', 'super-sub dialog canonical link');
   eq(QP.parseFragment('#v=1&kind=power&op=add&op=sub'), null, 'duplicate key rejected');
   eq(QP.parseFragment('#v=1&kind=power&op=add&bogus=1'), null, 'unknown key rejected');
   deep(QP.parseFragment('#v=1&kind=reset&range=0-5'),
@@ -59,6 +79,23 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     'reset with a named range parses');
   eq(QP.parseFragment(''), null, 'empty fragment is not a preview link');
   eq(QP.parseFragment('#theme=cars'), null, 'theme alone is not a preview link');
+}
+
+/* ---- pure session: kind=super commits a Super exercise ---- */
+{
+  const deps = {
+    freshSession: require('./quest-progression.js').freshSession,
+    createPatternState: require('./pattern-victories.js').createState,
+    powerPair: () => null, rand: () => 0.5 };
+  const built = QP.sessionFor(QP.parseFragment('#v=1&kind=super&op=sub'), deps);
+  const active = built.session.journey.active;
+  eq(active.kind, 'ordinary', 'super session: an ordinary-kind exercise');
+  eq(active.mode, 'super', 'super session: committed with mode super');
+  eq(active.operation, 'cancellation', 'super session: operation');
+  deep({ a: active.a, b: active.b }, QP.SOLVE_PROBLEMS.cancellation,
+    'super session: the fixed solve problem, made super');
+  deep(active.range, { lower: 0, upper: 20 }, 'super session: default range');
+  eq(built.pair, null, 'super session: no Power pair');
 }
 
 /* ---- pure capture ---- */
@@ -207,6 +244,70 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     } finally { loaded.game.close(); }
   }
 
+  /* ---- kind=super: a Super exercise, on the promise screen
+   * or straight in its dialog ----
+   * The Super Mystery state links: each commits the solve
+   * kinds' fixed problem with mode 'super'. The promise-stage
+   * link lands on the wordless promise screen with the keypad
+   * still closed; the dialog-stage link skips the promise and
+   * lands in the Super keypad dialog itself (Back gone, Peek
+   * and the card chest shown, the confirm key promising the
+   * chest). Entry-only: capture names no Super state. */
+  for (const [page, opKey, operation] of [
+    ['addition-quest.html', 'add', 'addition'],
+    ['cancellation-quest.html', 'sub', 'cancellation']]) {
+    const promiseLoad = await drive.loadGolden(
+      { id: 'super-' + opKey, page, kind: 'super' },
+      '#v=1&kind=super&op=' + opKey);
+    try {
+      eq(promiseLoad.previewActive, true, 'super-' + opKey + ': preview active');
+      const journey = promiseLoad.records.session.journey;
+      eq(journey.active.kind, 'ordinary', 'super-' + opKey + ': ordinary-kind exercise');
+      eq(journey.active.mode, 'super', 'super-' + opKey + ': committed Super mode');
+      eq(journey.active.operation, operation, 'super-' + opKey + ': operation');
+      deep({ a: journey.active.a, b: journey.active.b },
+        QP.SOLVE_PROBLEMS[operation], 'super-' + opKey + ': the fixed problem');
+      const d = promiseLoad.game.d;
+      ok(d.body.classList.contains('super-hidden'),
+        'super-' + opKey + ': objects hidden from the start');
+      eq(d.querySelector('#super-promise').hidden, false,
+        'super-' + opKey + ': lands on the promise screen');
+      eq(d.querySelector('#keypad-sheet').hidden, true,
+        'super-' + opKey + ': keypad still closed behind the promise');
+      ok(d.querySelector('#super-promise-chest svg'),
+        'super-' + opKey + ': the locked chest fills the promise');
+      eq(promiseLoad.capture, null,
+        'super-' + opKey + ': capture names no Super state (entry-only)');
+      eq(promiseLoad.sentinels.session, 'REAL-SESSION-SENTINEL',
+        'super-' + opKey + ': real session record untouched');
+      eq(promiseLoad.sentinels.config, 'REAL-CONFIG-SENTINEL',
+        'super-' + opKey + ': real parent config untouched');
+    } finally { promiseLoad.game.close(); }
+    const dialogLoad = await drive.loadGolden(
+      { id: 'super-' + opKey + '-dialog', page, kind: 'super' },
+      '#v=1&kind=super&op=' + opKey + '&stage=dialog');
+    try {
+      eq(dialogLoad.previewActive, true, 'super-' + opKey + '-dialog: preview active');
+      const d = dialogLoad.game.d;
+      ok(d.body.classList.contains('super-hidden'),
+        'super-' + opKey + '-dialog: objects hidden from the start');
+      eq(d.querySelector('#super-promise').hidden, true,
+        'super-' + opKey + '-dialog: the promise is skipped');
+      eq(d.querySelector('#keypad-sheet').hidden, false,
+        'super-' + opKey + '-dialog: lands in the keypad dialog itself');
+      eq(d.querySelector('#keypad-close').hidden, true,
+        'super-' + opKey + '-dialog: Back is gone in the Super dialog');
+      eq(d.querySelector('#keypad-peek').hidden, false,
+        'super-' + opKey + '-dialog: Peek is shown in the Super dialog');
+      eq(d.querySelector('#keypad-super-chest').hidden, false,
+        'super-' + opKey + '-dialog: the card chest is shown');
+      ok(d.querySelector('#keypad-ok').classList.contains('super-confirm'),
+        'super-' + opKey + '-dialog: the confirm key promises the chest');
+      eq(dialogLoad.capture, null,
+        'super-' + opKey + '-dialog: capture names no Super state (entry-only)');
+    } finally { dialogLoad.game.close(); }
+  }
+
   /* ---- infeasible range: documented fallback ---- */
   {
     const scenario = drive.SCENARIOS.find((s) => s.id === 'power-add');
@@ -296,8 +397,12 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha',
       'https://mathachoo.com/test/index.html#wordQuest=session',
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add',
-      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub'],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views)');
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add',
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog',
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog'],
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links)');
   }
 
   console.log(`quest-preview: ${checks} checks passed`);
