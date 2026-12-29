@@ -397,7 +397,7 @@ const ENTRIES = [
     anchors: ['id="new-mystery"'],
   },
   {
-    id: 'banner-next-regroup', kind: 'pressable', pages: QUESTS,
+    id: 'banner-next-regroup', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
     element: { tag: 'button', id: 'regroup-mystery', classes: ['new-mystery', 'regroup-mystery'] },
     ancestors: [{ id: 'celebrate-banner' }],
     exception: null,
@@ -442,7 +442,7 @@ const ENTRIES = [
     anchors: ['transfer-next'],
   },
   {
-    id: 'banner-next-review', kind: 'pressable', pages: QUESTS,
+    id: 'banner-next-review', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
     element: { tag: 'button', classes: ['new-mystery', 'review-next'] },
     ancestors: [{ id: 'celebrate-banner' }],
     pattern: true,
@@ -609,9 +609,10 @@ const ENTRIES = [
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.keypad-peek,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button)',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm))',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.keypad-peek,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pattern-eraser)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound)',
-      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic):active:not(:disabled)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pattern-eraser):active:not(:disabled)',
     ],
     anchors: ['class="top-home"'],
   },
@@ -792,7 +793,7 @@ const ENTRIES = [
     anchors: ['power-ten-choices'],
   },
   {
-    id: 'pattern-eraser', kind: 'pressable', pages: QUESTS,
+    id: 'pattern-eraser', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
     element: { tag: 'button', classes: ['pattern-eraser', 'pattern-pickup'] },
     ancestors: [],
     exception: null,
@@ -811,11 +812,13 @@ const ENTRIES = [
       '.pattern-pickup', '.pattern-pickup.armed',
       'body:has(> .page .stacked-garages) .pattern-eraser.armed',
       'body:has(> .page .stacked-garages) .pattern-eraser:not(.armed)',
+      'body:has(> .page .wq-board) .pattern-eraser.armed',
+      'body:has(> .page .wq-board) .pattern-eraser:not(.armed)',
     ],
     anchors: ['pattern-eraser'],
   },
   {
-    id: 'pattern-token', kind: 'pressable', pages: QUESTS,
+    id: 'pattern-token', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
     element: { tag: 'button', classes: ['pattern-token'] },
     ancestors: [],
     exception: 'stamp-art face — a token\u2019s background is its stamp artwork, not a colour face; the contract checks only its ledge (flat until the eraser arms it, raised while erasable)',
@@ -835,6 +838,9 @@ const ENTRIES = [
       'body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token',
       'body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token.fusion-next',
       'body:has(> .page .stacked-garages) .pattern-token:not(.erasable)',
+      'body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token',
+      'body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token.fusion-next',
+      'body:has(> .page .wq-board) .pattern-token:not(.erasable)',
     ],
     anchors: ['pattern-token'],
   },
@@ -842,7 +848,7 @@ const ENTRIES = [
     /* Pattern Rework (2026-12-25): one palette button per icon in
      * the pattern tray. Flat pure white with the raised ledge,
      * like every other child-facing control. */
-    id: 'pattern-play-choice', kind: 'pressable', pages: QUESTS,
+    id: 'pattern-play-choice', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
     element: { tag: 'button', classes: ['pattern-play-choice'] },
     ancestors: [],
     exception: null,
@@ -868,7 +874,7 @@ const ENTRIES = [
      * both modes; only the artwork and label change. No
      * confirmation exists anywhere on this control — Undo
      * itself is the safety net. */
-    id: 'pattern-play-undo', kind: 'pressable', pages: QUESTS,
+    id: 'pattern-play-undo', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
     element: { tag: 'button', classes: ['pattern-play-undo'] },
     ancestors: [],
     exception: null,
@@ -1038,7 +1044,7 @@ const ENTRIES = [
     // claimed once, here.
     claims: [
       '.wq-key-live',
-      'body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound):disabled',
+      'body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound,.pattern-eraser):disabled',
     ],
     anchors: ['wq-key-live'],
   },
