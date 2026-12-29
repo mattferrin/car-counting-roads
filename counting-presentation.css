@@ -244,10 +244,20 @@ body[data-theme="mermaids"] .cancel-corridor {
 }
 .pair-bond {
   position: absolute; z-index: 1; width: 2.5px; margin-left: -1px;
+  /* margin-top: 0 is load-bearing, same leak as the corridor objs:
+   * a cancelled bond carries the .cancelled class, whose caption
+   * rule in cancellation-quest.css (margin: 2px 0 0) would push
+   * the line 2px below the pair centre its geometry is computed
+   * from (measured in-browser, 2026-12-29). */
+  margin-top: 0;
   background: #526a7b; border-radius: 2px;
   transition: top .45s ease, height .45s ease, opacity .3s ease;
 }
-.pair-bond.cancelled { opacity: 1; width: 4px; margin-left: -2px; background: #526473; }
+/* Cancelled: full strength in the cross's colour, but finer than
+ * the #256 4px bar — the bond now runs centre-to-centre through
+ * the cross (see cancellation-board.js), so a 3px line reads as
+ * a deliberate connector, not a bar (Matt, 2026-12-29). */
+.pair-bond.cancelled { opacity: 1; width: 3px; margin-left: -1.5px; background: #526473; }
 .pair-cross[hidden] { display: none; }
 .pair-cross {
   position: absolute; z-index: 3; display: grid; place-items: center;

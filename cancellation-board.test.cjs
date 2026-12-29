@@ -113,4 +113,26 @@ function pairCross(withArtwork) {
     'pair cross fallback carries no broken artwork reference');
   w.close();
 }
+{
+  /* Bond span (Matt, 2026-12-29): the line runs through the pair —
+   * 6px past each object's centre, symmetric about the pair centre —
+   * in both the expanded and the compact (collapsed rest) metrics,
+   * so it still shows through the cross after the corridor shrinks. */
+  const { w, host } = pairCross(false);
+  for (const expanded of [true, false]) {
+    const m = Board.corridorMetrics(390, 'cars', 1, expanded);
+    Board.layoutCorridor(host, m, expanded);
+    const bond = host.querySelector('.pair-bond');
+    const top = parseFloat(bond.style.top);
+    const height = parseFloat(bond.style.height);
+    const near = (a, b) => Math.abs(a - b) < 0.01;
+    assert(near(height, m.objH + m.bond + 12),
+      'bond spans centre-to-centre plus 6px overshoot at each end');
+    assert(near(top + height / 2, 2 * m.pairH + m.pairH / 2),
+      'bond stays centred on the pair centre');
+    assert(near(top, 2 * m.pairH + 2 + m.objH / 2 - 6),
+      'bond starts 6px past the top object centre');
+  }
+  w.close();
+}
 console.log('Stacked cancellation board: identity conservation, stable histories, mirrored slots and active/cancelled clearance passed.');
