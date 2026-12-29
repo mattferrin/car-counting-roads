@@ -89,12 +89,16 @@ function renderDecodeSlots() {
   var lit = decodeTargetPos();
   S.cur().word.units.forEach(function (u, i) {
     var done = S.cur().stage === 4 && i < S.cur().seq;
+    var isLit = i === lit &&
+      !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length);
     var slot = S.el('span',
-      (i === lit && !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length)
-        ? 'wq-lit' : '') + (done ? ' wq-done' : ''));
-    slot.textContent = u.g;
+      (isLit ? 'wq-lit' : '') + (done ? ' wq-done' : ''));
+    /* The lit letter's ink is centred by the centring module (reading-glyph-centre.js). */
+    if (isLit && window.ReadingGlyphCentre) window.ReadingGlyphCentre.wrap(slot, u.g);
+    else slot.textContent = u.g;
     host.appendChild(slot);
   });
+  if (window.ReadingGlyphCentre) window.ReadingGlyphCentre.centreAll(host);
 }
 
 /* The decoding keyboard: the same one QWERTY surface, but no
