@@ -33,14 +33,18 @@ const {seedParentConfig}=require('./quest-test-harness.cjs');
    assert.match(link.getAttribute('href'),/^(free-play\.html|.+\.html\?theme=(cars|mermaids))$/,'theme-only or Explore link');
   g.close();
  }
+ const wqSection=(numbers,words)=>({minSounds:3,maxSounds:3,
+  decoding:{minSounds:3,maxSounds:4},categories:{numbers,words},
+  operations:{decoding:true,encoding:true},
+  sync:{numbers:false,words:false},numbersRanges:null});
  {
-  const g=games({modes:{guided:true,free:false}});
-  assert.deepEqual(g.visible,[['solve','Solve']],'guided only hides Play');
+  const g=games({wordQuest:wqSection(false,true)});
+  assert.deepEqual(g.visible,[['solve','Solve']],'Words only: Solve alone — Explore needs Numbers');
   g.close();
  }
  {
-  const g=games({modes:{guided:false,free:true}});
-  assert.deepEqual(g.visible,[['free-play','Explore']],'free only hides Quest, keeps Explore');
+  const g=games({wordQuest:wqSection(false,false)});
+  assert.deepEqual(g.visible,[],'no subjects: no games show');
   g.close();
  }
  {
@@ -54,5 +58,5 @@ const {seedParentConfig}=require('./quest-test-harness.cjs');
   assert.equal(g.w.__gamesForward,'index.html','unresolved config forwards to the landing page');
   g.close();
  }
- console.log('Game list parent config passed: only enabled modes/operations shown, mixed Quest when both operations are on, theme-only links, no capacity picker, unresolved config forwards to the landing page.');
+ console.log('Game list parent config passed: the list derives from the enabled subjects, mixed Quest when both operations are on, theme-only links, no capacity picker, unresolved config forwards to the landing page.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

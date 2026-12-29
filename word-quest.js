@@ -141,23 +141,17 @@
   /* ---------- the operation this session plays ----------
    * A decode* state link opens a DECODING session (Letters →
    * Sounds, encoding's exact inverse); every other link opens
-   * encoding. The mode is fixed for the session. A plan-driven
-   * arrival (the unified Solve session, solve-session.js) names
-   * its own mode instead: the picker entered here directly, or
-   * a math page handed its turn over. */
-  var planArrival = (spec.scenario === 'fresh' || spec.scenario === 'decode') &&
-    window.SolveSession ? window.SolveSession.wordArrival() : null;
+   * encoding. The mode is fixed for the session; a plan-driven
+   * arrival (solve-session.js) names its own mode instead. */
+  var planArrival = window.SolveSession ? window.SolveSession.wordArrival(spec.scenario) : null;
   var MODE = planArrival ? planArrival.mode
     : spec.scenario.indexOf('decode') === 0 ? 'decoding' : 'encoding';
 
   /* ---------- rotation + scenario seeding ---------- */
   var session = window.ReadingSession.create(spec, MODE);
-  /* A returning word turn resumes the rotation it left with —
-   * the plan carried its snapshot across the math visit, so
-   * stages, streaks and counters continue mid-rotation. */
-  if (planArrival && planArrival.snapshot) {
-    session.rotation.restore(planArrival.snapshot);
-  }
+  /* A returning word turn resumes the rotation it left with:
+   * the plan carried its snapshot across the math visit. */
+  if (planArrival && planArrival.snapshot) session.rotation.restore(planArrival.snapshot);
   /* The chant's alternating voices (reading-voices.js) are part
    * of the game itself: every session's chants run through them. */
   var voices = window.ReadingVoices ? window.ReadingVoices.create({
@@ -226,30 +220,11 @@
 
   /* ---------- session state, as data ----------
    * The grown-up corner is GONE from the page (Matt, 2026-12-28):
-   * these builders format live state as text for the suites. */
-  function statText() {
-    return 'Mode: ' + MODE +
-      ' · Scenario: ' + spec.scenario +
-      ' · Encounters completed: ' + stats.encounters +
-      ' · First-tap completions: ' + stats.firstTaps +
-      ' · Naked reads: ' + stats.nakedReads;
-  }
-  function rotationText() {
-    var lines = rotation.active.map(function (w) {
-      return w.id + ' · stage ' + w.stage + ' · streak ' + w.streak +
-        ' · encounters ' + w.encounters + ' · first-taps ' + w.firstTaps +
-        ' · counter ' + rotation.counters[w.id];
-    });
-    lines.push('retired: ' + (rotation.retired.join(', ') || '—'));
-    lines.push('parked: ' + (rotation.parked.join(', ') || '—'));
-    lines.push('last played: ' + (rotation.lastPlayed || '—'));
-    return lines.join('\n');
-  }
-  function logText() { return rotation.log.slice(-14).join('\n'); }
+   * the builders live with the session module (reading-session.js). */
+  var stateText = window.ReadingSession.stateText({
+    mode: MODE, scenario: spec.scenario, stats: stats, rotation: rotation });
   window.ReadingQuest.chantText = function () { return lastChant; };
-  window.ReadingQuest.statText = statText;
-  window.ReadingQuest.rotationText = rotationText;
-  window.ReadingQuest.logText = logText;
+  ['statText', 'rotationText', 'logText'].forEach(function (k) { window.ReadingQuest[k] = stateText[k]; });
   /* ---------- the question, as an equation ----------
    * One renderer for every encounter kind, painting into the
    * shared .equation element: known letters stand as plain spans,
@@ -461,37 +436,22 @@
     presentCelebration(patternCompletion);
   }
 
-  /* The word operation the NEXT word turn plays: with both
-   * word operations on, word turns alternate operations across
-   * a mixed session; with one on, it is always that one. */
-  function nextWordMode() {
-    var ops = (window.WordQuestSettings && window.WordQuestSettings.read)
-      ? window.WordQuestSettings.read().operations : null;
-    if (ops && ops.decoding && ops.encoding) {
-      return MODE === 'encoding' ? 'decoding' : 'encoding';
-    }
-    return MODE;
-  }
-
   /* The unified handoff, one door for both Next paths below:
    * the shared plan (solve-session.js) may hand the session to
    * a math turn, carrying the rotation snapshot with it. */
   function trySolveHandoff() {
+    var ops = window.WordQuestSettings ? WordQuestSettings.read().operations : null;
     return !!(window.SolveSession && SolveSession.advanceFrom('words', {
-      snapshot: rotation.snapshot(),
-      theme: currentTheme(),
-      nextWordMode: nextWordMode()
-    }));
+      snapshot: rotation.snapshot(), wordOps: ops, wordMode: MODE }));
   }
 
   $('new-mystery').addEventListener('click', function () {
     if (patternHost && patternHost.inVisit()) {
       /* Leaving the pattern screen settles the visit through
        * the shared door the Solve pages leave it by; the word
-       * rotation then resumes exactly where it left off — the
-       * interlude never touches it. The visit was this turn's
-       * pattern step, so the turn is complete: the unified
-       * handoff gets its chance before the next word. */
+       * rotation then resumes exactly where it left off. The
+       * visit was this turn's pattern step, so the turn is
+       * complete: the handoff gets its chance before the next word. */
       patternHost.leaveVisit();
       stopForAdvance();
       if (trySolveHandoff()) return;
@@ -511,8 +471,7 @@
       return;
     }
     if (patternHost) patternHost.clearDue();
-    /* The same handoff at the plain boundary, when no pattern
-     * visit intervened. Every other case plays on here. */
+    /* The same handoff at the plain boundary. */
     if (trySolveHandoff()) return;
     nextTurn();
   });

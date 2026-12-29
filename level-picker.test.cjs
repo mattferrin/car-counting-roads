@@ -28,11 +28,12 @@ function boot(envPath = '/test', query = '', seed) {
   });
   const w = dom.window;
   w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-  for (const f of ['theme-switch.js', 'profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js']) w.eval(read(f));
+  for (const f of ['theme-switch.js', 'profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js',
+    'subject-badges.js', 'reading-words.js', 'solve-session.js', 'parent-games.js',
+    'word-quest-settings.js']) w.eval(read(f));
   return { w, d: w.document, close: () => w.close() };
 }
 const opBox = (d, op) => d.querySelector(`[data-operation="${op}"]`);
-const modeBox = (d, mode) => d.querySelector(`[data-mode="${mode}"]`);
 const indBox = d => d.querySelector('[data-independent-answers]');
 const handle = (d, which) => d.querySelector(`[data-range-handle="${which}"]`);
 const output = (d, which) => d.querySelector(`[data-range-output="${which}"]`).textContent;
@@ -71,7 +72,8 @@ function examplesInRange(d, lower, upper) {
     assert.equal(d.querySelector('[data-level]'), null, 'general: no level cards');
     assert.equal(d.querySelector('.parent-settings').open, true, 'general: a first visit opens Parental settings on its own');
     assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked);
-    assert.ok(modeBox(d, 'guided').checked && modeBox(d, 'free').checked);
+    assert.equal(d.querySelector('[data-game-row="solve"] [data-game-state]').textContent, 'On');
+    assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent, 'On');
     assert.equal(d.querySelector('.parent-independent').hidden, false);
     assert.equal(indBox(d).checked, true, 'new general: independent answers on (?level= inert)');
     assert.equal(indBox(d).disabled, false);
@@ -121,25 +123,24 @@ function examplesInRange(d, lower, upper) {
     assert.equal(opBox(d, 'addition').checked, true, 'last operation cannot be unchecked');
     assert.match(d.querySelector('.parent-settings-note').textContent, /at least one/i);
     opBox(d, 'cancellation').click();
-    modeBox(d, 'free').click();
-    cfg = stored(w, 'quest-config:/test/:default');
-    assert.deepEqual(cfg.modes, { guided: true, free: false }, 'auto-saved modes');
-    modeBox(d, 'guided').click();
-    assert.equal(modeBox(d, 'guided').checked, true, 'last mode cannot be unchecked');
-    assert.match(d.querySelector('.parent-settings-note').textContent, /at least one/i);
     indBox(d).click();
     cfg = stored(w, 'quest-config:/test/:default');
     assert.equal(cfg.independentAnswers, false, 'turning independent answers off auto-saves');
-    modeBox(d, 'free').click();
-    modeBox(d, 'guided').click();
-    assert.equal(d.querySelector('.parent-independent').hidden, true,
-      'independent answers hidden when guided is off');
+    assert.equal(d.querySelector('[data-mode="free"]'), null,
+      'no per-game toggles remain — the games list is derived from the subjects');
+    d.querySelector('[data-cat-toggle="numbers"]').click();
     cfg = stored(w, 'quest-config:/test/:default');
-    assert.deepEqual(cfg.modes, { guided: false, free: true });
+    assert.deepEqual(cfg.modes, { guided: false, free: false },
+      'modes derive from the subjects (Numbers off, Words off by default)');
+    assert.equal(d.querySelector('.parent-independent').hidden, true,
+      'independent answers hidden when Solve is off');
     assert.equal(cfg.independentAnswers, false, 'dormant independent value retained');
-    modeBox(d, 'guided').click();
+    d.querySelector('[data-cat-toggle="numbers"]').click();
     assert.equal(d.querySelector('.parent-independent').hidden, false);
-    assert.equal(indBox(d).checked, false, 'independent value restored with guided');
+    assert.equal(indBox(d).checked, false, 'independent value restored with Solve');
+    cfg = stored(w, 'quest-config:/test/:default');
+    assert.deepEqual(cfg.modes, { guided: true, free: true },
+      'the derived modes return with the subject');
     t.close(); checks++;
   }
   // Range keyboard: steps, pages, Home/End, crossing, and the
@@ -180,11 +181,11 @@ function examplesInRange(d, lower, upper) {
     assert.equal(handle(d, 'upper').getAttribute('aria-valuemin'), '1');
     let cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.range, { lower: 0, upper: 2 }, 'range auto-saved');
-    modeBox(d, 'guided').click();
+    d.querySelector('[data-cat-toggle="numbers"]').click();
     key(w, handle(d, 'upper'), 'Home');
-    assert.equal(output(d, 'upper'), '0', 'free-only range may be 0-0');
-    modeBox(d, 'guided').click();
-    assert.equal(output(d, 'upper'), '2', 'enabling guided raises upper to the floor');
+    assert.equal(output(d, 'upper'), '0', 'Solve off: the range may be 0-0');
+    d.querySelector('[data-cat-toggle="numbers"]').click();
+    assert.equal(output(d, 'upper'), '2', 'Solve back on raises upper to the floor');
     cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.range, { lower: 0, upper: 2 });
     t.close(); checks++;

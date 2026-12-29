@@ -128,8 +128,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
     'defaults: Words off — the Solve description is the Numbers line');
   eq(solveDesc(doc).hidden, false, 'defaults: the description shows');
-  const solveBadge = doc.querySelector('.parent-modes [data-mode="guided"]')
-    .closest('label').querySelector('.wq-badge');
+  const solveBadge = doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
   eq(solveBadge.textContent, '3',
     'defaults: the Solve badge is the numbers badge while Words is off');
   ok(wordsCard.querySelector('[data-wq-examples]')
@@ -183,33 +182,28 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     ok(c.querySelector(`[data-sync-for="${cat}"]`),
       `state link: ${name} (two operations) shows the sync toggle`);
   }
-  /* Subject badges: a header badge leads its name; a row badge trails. */
-  const headBadge = (cat) =>
-    card(doc, cat).querySelector('.parent-cat-head .wq-badge');
-  eq(headBadge('numbers').querySelectorAll('circle').length, 1,
-    'badges: the Numbers header badge is one circle');
-  eq(headBadge('numbers').textContent, '3',
-    'badges: the Numbers header badge carries a digit');
-  eq(headBadge('words').textContent, 'a',
-    'badges: the Words header badge carries a letter');
-  for (const cat of ['numbers', 'words']) {
+  /* One glyph per subject header (2026-12-29): the pair
+   * medallion is the header's only glyph element — the single
+   * badge that used to duplicate it is gone at the source, and
+   * this pin keeps the duplication from returning. */
+  for (const [cat, glyphs] of [['numbers', '2 3'], ['words', 'a c']]) {
     const head = card(doc, cat).querySelector('.parent-cat-head');
-    const badge = head.querySelector('.wq-badge');
-    const name = head.querySelector('.parent-cat-name');
-    ok(badge.compareDocumentPosition(name) &
-      badge.DOCUMENT_POSITION_FOLLOWING,
-      `badges: the ${cat} header badge leads the name`);
+    eq(head.querySelectorAll('.wq-badge').length, 0,
+      `one glyph: the ${cat} header carries no badge`);
+    const medallions = head.querySelectorAll('.parent-cat-medallion');
+    eq(medallions.length, 1,
+      `one glyph: the ${cat} header carries exactly one medallion`);
+    eq(medallions[0].textContent, glyphs,
+      `one glyph: the ${cat} medallion is the pair (${glyphs})`);
   }
-  const solveBadge = doc.querySelector('.parent-modes [data-mode="guided"]')
-    .closest('label').querySelector('.wq-badge');
+  const solveBadge = doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
   eq(solveBadge.querySelectorAll('circle').length, 2,
     'badges: both subjects on — the Solve badge is the two circles together');
   eq(solveBadge.textContent, '3a',
     'badges: the mixed badge is the digit and the letter, side by side');
   ok(!/[·×+−]/.test(solveBadge.innerHTML),
     'badges: no operator anywhere in the mixed badge — coexistence, not computation');
-  const exploreBadge = doc.querySelector('.parent-modes [data-mode="free"]')
-    .closest('label').querySelector('.wq-badge');
+  const exploreBadge = doc.querySelector('.parent-modes [data-game-row="explore"] .wq-badge');
   eq(exploreBadge.textContent, '3',
     'badges: Explore wears the numbers badge (it is numbers-only today)');
   /* Numbers rows: the existing selections, re-presented. */
@@ -483,8 +477,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
-  const badge = () => doc.querySelector('.parent-modes [data-mode="guided"]')
-    .closest('label').querySelector('.wq-badge');
+  const badge = () => doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
   const words = card(doc, 'words');
   const decEx = words.querySelector('[data-dec-examples]');
   const encEx = words.querySelector('[data-wq-examples]');
@@ -567,6 +560,82 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
       'integrated: the panel is not force-opened — only a state ' +
       'link opens it');
     dom2.window.close();
+  }
+
+  /* ---- the Subjects row and the derived Games list ---- */
+  {
+    const dom = boot('https://mathachoo.com/test/index.html',
+      { seedConfig: CONFIG });
+    const doc = dom.window.document;
+    const storedModes = () => JSON.parse(dom.window.localStorage
+      .getItem('quest-config:/test/:default')).modes;
+    const chip = (id) => doc.querySelector(`[data-subject-chip="${id}"]`);
+    const gameState = (id) =>
+      doc.querySelector(`[data-game-row="${id}"] [data-game-state]`).textContent;
+    const gameRow = (id) => doc.querySelector(`[data-game-row="${id}"]`);
+    /* The row renders one chip per declared subject — Shapes
+     * included, by its registry declaration alone. */
+    deep([...doc.querySelectorAll('[data-subject-chip]')]
+      .map((c) => c.dataset.subjectChip), ['numbers', 'words', 'shapes'],
+      'subjects row: one chip per declared subject, Shapes by declaration');
+    eq(chip('numbers').getAttribute('aria-pressed'), 'true',
+      'subjects row: Numbers starts on');
+    eq(chip('words').getAttribute('aria-pressed'), 'false',
+      'subjects row: Words starts off');
+    eq(chip('shapes').getAttribute('aria-pressed'), 'false',
+      'subjects row: Shapes starts off');
+    /* No per-game toggles remain anywhere in the panel. */
+    eq(doc.querySelectorAll('[data-mode]').length, 0,
+      'games list: the per-game toggles are gone');
+    /* Defaults: both games derived On; the modes mirror agrees. */
+    eq(gameState('solve'), 'On', 'games list: Solve derived On');
+    eq(gameState('explore'), 'On', 'games list: Explore derived On');
+    deep(storedModes(), { guided: true, free: true },
+      'games list: the derived modes mirror is persisted');
+    /* Words only: the chip drives the same category as the
+     * card master; Explore dulls and names what it needs in
+     * settings, while Solve stays On. */
+    chip('words').click();
+    chip('numbers').click();
+    eq(gameState('explore'), 'Needs Numbers',
+      'words only: Explore is labelled with its missing subject');
+    ok(gameRow('explore').classList.contains('parent-game-off'),
+      'words only: the Explore row is dulled in settings');
+    eq(gameState('solve'), 'On', 'words only: Solve stays On');
+    deep(storedModes(), { guided: true, free: false },
+      'words only: the modes mirror follows the subjects');
+    eq(doc.querySelector('[data-cat-toggle="numbers"]').checked, false,
+      'words only: the card master mirrors the chip');
+    /* Both off: Solve names both missing subjects, the
+     * independent-answers block hides with Solve, and the
+     * modes mirror turns fully off. */
+    chip('words').click();
+    eq(gameState('solve'), 'Needs Numbers or Words',
+      'both off: Solve names every missing subject');
+    eq(doc.querySelector('.parent-independent').hidden, true,
+      'both off: independent answers hide with Solve');
+    deep(storedModes(), { guided: false, free: false },
+      'both off: the modes mirror is fully derived off');
+    chip('numbers').click();
+    eq(doc.querySelector('.parent-independent').hidden, false,
+      'numbers back on: independent answers return with Solve');
+    dom.window.close();
+  }
+
+  /* A subject declared later joins the surface by declaration
+   * alone: chip, persisted category, no settings-code change. */
+  {
+    const dom = boot('https://mathachoo.com/test/index.html',
+      { seedConfig: CONFIG, extendMeta: [{ id: 'colors', title: 'Colors', glyphs: null }] });
+    const doc = dom.window.document;
+    const chip = doc.querySelector('[data-subject-chip="colors"]');
+    ok(chip, 'declared later: the new subject renders a chip');
+    eq(chip.getAttribute('aria-pressed'), 'false',
+      'declared later: the new subject starts off');
+    chip.click();
+    eq(dom.window.WordQuestSettings.read().categories.colors, true,
+      'declared later: toggling the chip persists its category');
+    dom.window.close();
   }
 
   console.log(`word-quest-settings: ${checks} checks passed`);

@@ -381,7 +381,9 @@ function mermaidRefs(d) {
       const dom = boot('index.html', envPath, '', undefined, undefined, seed);
       const w = dom.window;
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-      for (const f of ['profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js']) {
+      for (const f of ['profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js',
+        'subject-badges.js', 'reading-words.js', 'solve-session.js', 'parent-games.js',
+        'word-quest-settings.js']) {
         w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
       }
       return dom;
@@ -411,8 +413,12 @@ function mermaidRefs(d) {
         'gate: a first visit (no stored setup) opens Parental settings on its own');
       assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked,
         'gate: both operations on by default');
-      assert.ok(modeBox(d, 'guided').checked && modeBox(d, 'free').checked,
-        'gate: both modes on by default');
+      assert.equal(d.querySelector('[data-game-row="solve"] [data-game-state]').textContent, 'On',
+        'gate: Solve derived on by default');
+      assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent, 'On',
+        'gate: Explore derived on by default');
+      assert.equal(d.querySelector('[data-mode="guided"]'), null,
+        'gate: no per-game toggles remain — the games list is derived');
       assert.equal(d.querySelector('[data-independent-answers]').checked, true,
         'gate: new general independent answers on');
       assert.equal(d.querySelector('[data-range-output="lower"]').textContent, '0');
@@ -434,9 +440,15 @@ function mermaidRefs(d) {
         'gate: last operation checkbox reverts');
       assert(/at least one/i.test(d.querySelector('.parent-settings-note').textContent),
         'gate: revert explains itself in the aria-live note');
-      modeBox(d, 'free').click();
+      d.querySelector('[data-cat-toggle="numbers"]').click();
       assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
-        { guided: true, free: false }, 'gate: modes written to the shared config');
+        { guided: false, free: false },
+        'gate: modes are derived from the subjects and written to the shared config');
+      assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent,
+        'Needs Numbers', 'gate: Explore names its missing subject in settings');
+      d.querySelector('[data-cat-toggle="numbers"]').click();
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
+        { guided: true, free: true }, 'gate: the derived modes heal with the subjects');
       d.querySelector('#gate-start').click();
       assert.equal(dom.window.__gateForward, 'games.html',
         'gate: Start still forwards after Parental settings use');
@@ -463,18 +475,24 @@ function mermaidRefs(d) {
         'games: mixed Quest links enter addition-quest.html theme-only');
       dom.window.close();
     }
-    // Games reflect the shared config: guided-only single operation,
-    // free-only both operations, unresolved forwards to the gate.
+    // Games reflect the shared config: the subjects derive the
+    // list (Words only → Solve alone; no subjects → no games),
+    // and an unresolved config forwards to the gate.
     {
       const dom = loadGames('/test', (w) => {
         w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
           { version: 2, operations: { addition: true, cancellation: false },
-            modes: { guided: true, free: false }, independentAnswers: false,
-            range: { lower: 0, upper: 20 } }));
+            modes: { guided: true, free: true }, independentAnswers: false,
+            range: { lower: 0, upper: 20 },
+            wordQuest: { minSounds: 3, maxSounds: 3,
+              decoding: { minSounds: 3, maxSounds: 4 },
+              categories: { numbers: false, words: true },
+              operations: { decoding: true, encoding: true },
+              sync: { numbers: false, words: false }, numbersRanges: null } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
         [['solve', 'Solve']],
-        'games: guided-only single operation shows only its Quest');
+        'games: Words only shows only the unified Solve');
       assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
         'untouched', 'games: reading config never touches sessionStorage');
       dom.window.close();
@@ -483,12 +501,17 @@ function mermaidRefs(d) {
       const dom = loadGames('/test', (w) => {
         w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
           { version: 2, operations: { addition: true, cancellation: true },
-            modes: { guided: false, free: true }, independentAnswers: false,
-            range: { lower: 0, upper: 20 } }));
+            modes: { guided: true, free: true }, independentAnswers: false,
+            range: { lower: 0, upper: 20 },
+            wordQuest: { minSounds: 3, maxSounds: 3,
+              decoding: { minSounds: 3, maxSounds: 4 },
+              categories: { numbers: false, words: false },
+              operations: { decoding: true, encoding: true },
+              sync: { numbers: false, words: false }, numbersRanges: null } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['free-play', 'Explore']],
-        'games: free-only keeps Explore, hides Quest');
+        [],
+        'games: no subjects enabled, no games show');
       dom.window.close();
     }
     {

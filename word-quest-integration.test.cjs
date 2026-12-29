@@ -47,7 +47,7 @@ const GATE_FILES = ['theme-switch.js', 'profiles.js', 'quest-range.js',
   'counting-bank.js', 'word-quest-settings.js'];
 const GAMES_FILES = ['profiles.js', 'word-quest-settings.js',
   'solve-session.js', 'games.js'];
-const WORD_FILES = ['profiles.js', 'word-quest-settings.js',
+const WORD_FILES = ['profiles.js', 'solve-session.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
@@ -151,7 +151,7 @@ const pickerCards = (doc) => [...doc.querySelectorAll('article.choose-game')]
   deep(S.read(), FULL_DEFAULTS,
     'junk section: the store falls back to the defaults');
   const next = JSON.parse(JSON.stringify(FULL_DEFAULTS));
-  next.categories = { numbers: true, words: true };
+  next.categories = { numbers: true, words: true, shapes: false };
   eq(S.write(next), true, 'junk section: a good write lands');
   deep(storedConfig(dom.window).wordQuest, next,
     'junk section: the write replaced the section wholesale');
@@ -180,7 +180,7 @@ let flowSnap;
   words.querySelector('[data-cat-toggle]').click();
   numbersCard(doc).querySelector('[data-cat-toggle]').click();
   const cfg = storedConfig(dom.window);
-  deep(cfg.wordQuest.categories, { numbers: false, words: true },
+  deep(cfg.wordQuest.categories, { numbers: false, words: true, shapes: false },
     'flow: the flips persisted into the config\u2019s wordQuest section');
   deep(cfg.operations, { addition: true, cancellation: true },
     'flow: the math operation selections are untouched by the flips');
@@ -232,7 +232,7 @@ let flowSnap;
   eq(wordsCard(doc).querySelector('[data-dec-output="upper"]').textContent, '4',
     'reload: decoding still ends at 4 sounds');
   deep(dom.window.WordQuestSettings.read().categories,
-    { numbers: false, words: true },
+    { numbers: false, words: true, shapes: false },
     'reload: the persisted categories are exactly as set');
   dom.window.close();
 }
@@ -247,7 +247,7 @@ let flowSnap;
   const cfg = storedConfig(dom.window);
   eq(cfg.operations.addition, false,
     'clobber: the math save landed (Addition now off)');
-  deep(cfg.wordQuest.categories, { numbers: false, words: true },
+  deep(cfg.wordQuest.categories, { numbers: false, words: true, shapes: false },
     'clobber: the Words section survived the math save — ' +
     'parent-settings took it from storage, not its stale draft');
   dom.window.close();

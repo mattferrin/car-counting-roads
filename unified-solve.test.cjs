@@ -57,6 +57,28 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     'Only Solve will show.', 'summary: Words only derives from the registry');
   eq(SS.pickerSummary({ numbers: true, words: false }),
     'Solve and Explore will show.', 'summary: Numbers only derives likewise');
+  /* Derived game status (the settings Games list): pure
+   * registry ∩ subjects, missing subjects named generically. */
+  const st = (enabled, games) => SS.gameStatus(enabled, games);
+  deep(st({ numbers: false, words: true }),
+    [{ id: 'solve', title: 'Solve', on: true, missing: ['Numbers'] },
+     { id: 'explore', title: 'Explore', on: false, missing: ['Numbers'] }],
+    'status: Words only — Solve on, Explore off needing Numbers');
+  deep(st({ numbers: false, words: false }).map((g) => g.missing),
+    [['Numbers', 'Words'], ['Numbers']],
+    'status: both off — missing lists name every declared subject');
+  /* Subject declarations are data: Shapes is declared, and a
+   * game naming it flows through every derivation untouched. */
+  deep(SS.subjectMeta().map((m) => m.id), ['numbers', 'words', 'shapes'],
+    'registry: the declared subjects, in display order');
+  const withShapes = [
+    { id: 'solve', title: 'Solve', subjects: ['numbers', 'words', 'shapes'] },
+    { id: 'explore', title: 'Explore', subjects: ['numbers'] }
+  ];
+  deep(ids({ numbers: false, words: false, shapes: true }, withShapes),
+    ['solve'], 'registry: a Shapes-only derivation shows Solve by declaration alone');
+  deep(st({ numbers: true, words: false, shapes: false }, withShapes)[0].missing,
+    ['Words', 'Shapes'], 'status: missing names the new subject generically');
 }
 
 /* ---- the plan dealing, in a live window ---- */
@@ -82,23 +104,25 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   eq(w.__solveForward, 'word-quest.html',
     'plan: the handoff forwards to the word page');
   eq(plan().turn, 1, 'plan: the turn advanced');
-  const arrival = S.wordArrival();
+  const arrival = S.wordArrival('fresh');
   eq(arrival.mode, 'encoding', 'plan: the word arrival carries the mode');
   eq(arrival.snapshot, null, 'plan: the first word turn has no snapshot yet');
-  eq(S.wordArrival(), null, 'plan: the arrival is consumed exactly once');
+  eq(S.wordArrival('fresh'), null, 'plan: the arrival is consumed exactly once');
   const snap = { active: [{ id: 'cat', stage: 2 }], counters: { cat: 1 } };
   eq(S.advanceFrom('words', { snapshot: snap, theme: 'mermaids',
-    nextWordMode: 'decoding' }), true,
+    wordOps: { decoding: true, encoding: true }, wordMode: 'encoding' }), true,
     'plan: the word Next boundary hands back to math');
   eq(w.__solveForward, 'addition-quest.html?theme=mermaids',
     'plan: the return goes to the math page that was left, themed');
   eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
     true, 'plan: and the next math boundary hands off again');
-  const arrival2 = S.wordArrival();
+  const arrival2 = S.wordArrival('decode');
   eq(arrival2.mode, 'decoding',
     'plan: the next word turn alternates the word operation');
   deep(arrival2.snapshot, snap,
     'plan: the rotation snapshot crossed the math visit intact');
+  eq(S.wordArrival('placement'), null,
+    'plan: a non-play scenario never consumes an arrival');
   /* A single-subject plan never hands off. */
   S.begin({ subjects: { numbers: false, words: true }, wordMode: 'decoding' });
   eq(plan().pendingWord, true, 'plan: Words-only Play starts on a word turn');
@@ -227,15 +251,18 @@ const visibleCards = (doc) =>
   dom.window.close();
 }
 
-/* Guided off: no Solve (either subject), Explore unaffected. */
+/* A stored modes mirror that disagrees with the subjects is
+ * not a picker input at all: visibility derives from the
+ * subjects alone (the mirror is settings' own write, for the
+ * gameplay pages). */
 {
   const dom = boot({ cats: { numbers: true, words: true },
     storedConfig: { version: 2,
       operations: { addition: true, cancellation: true },
-      modes: { guided: false, free: true } } });
+      modes: { guided: false, free: false } } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), ['free-play'],
-    'guided off: Solve hides with its mode; Explore remains');
+  deep(visibleCards(doc), ['solve', 'free-play'],
+    'stale modes mirror: the picker still derives from the subjects');
   dom.window.close();
 }
 

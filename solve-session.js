@@ -35,10 +35,34 @@
 
   /* ---------- the capability registry ---------- */
   var SUBJECTS = ['numbers', 'words'];
+  /* Every subject the app knows, in display order, with the
+   * label settings and labels use — declared once, here.
+   * Shapes is a known subject before any game declares it:
+   * it renders in the settings Subjects row by this entry
+   * alone, and a game gains it by naming 'shapes' in its own
+   * declaration — no settings-side edit. `glyphs` is the
+   * subject's pair medallion text, where one exists. */
+  var SUBJECT_META = [
+    { id: 'numbers', title: 'Numbers', glyphs: '2 3' },
+    { id: 'words', title: 'Words', glyphs: 'a c' },
+    { id: 'shapes', title: 'Shapes', glyphs: null }
+  ];
   var GAMES = [
     { id: 'solve', title: 'Solve', subjects: ['numbers', 'words'] },
     { id: 'explore', title: 'Explore', subjects: ['numbers'] }
   ];
+
+  function subjectMeta() {
+    return SUBJECT_META.map(function (m) {
+      return { id: m.id, title: m.title, glyphs: m.glyphs };
+    });
+  }
+  function subjectTitle(id) {
+    for (var i = 0; i < SUBJECT_META.length; i++) {
+      if (SUBJECT_META[i].id === id) return SUBJECT_META[i].title;
+    }
+    return id;
+  }
 
   /* The derivation, and the only one: a game is visible iff
    * its declared subjects intersect the enabled subjects.
@@ -47,6 +71,22 @@
   function visibleGames(enabled, games) {
     return (games || GAMES).filter(function (game) {
       return game.subjects.some(function (s) { return !!(enabled && enabled[s]); });
+    });
+  }
+
+  /* Each game's derived status for the settings Games list:
+   * on, or off with the titles of the subjects it is missing
+   * (every declared subject is missing when a game is off).
+   * The list is a pure function of registry ∩ enabled subjects —
+   * no stored per-game state exists that could contradict it. */
+  function gameStatus(enabled, games) {
+    return (games || GAMES).map(function (game) {
+      var missing = game.subjects.filter(function (s) {
+        return !(enabled && enabled[s]);
+      });
+      return { id: game.id, title: game.title,
+        on: missing.length < game.subjects.length,
+        missing: missing.map(subjectTitle) };
     });
   }
 
@@ -126,7 +166,8 @@
    * clears the mark, so an ordinary arrival — a state link, a
    * bookmark, Back-and-return — never mistakes itself for a
    * plan turn and always plays the ordinary session. */
-  function wordArrival() {
+  function wordArrival(scenario) {
+    if (scenario !== 'fresh' && scenario !== 'decode') return null;
     var plan = read();
     if (!plan || !plan.pendingWord) return null;
     plan.pendingWord = false;
@@ -148,10 +189,12 @@
    * Every other case — no plan, one subject, next turn is this
    * same subject — returns false and play continues in place,
    * exactly as before this door existed.
-   * info: { page, theme, snapshot, nextWordMode } — page/theme
-   * say where a later word turn returns to; snapshot is the
-   * word rotation's state when the word page leaves;
-   * nextWordMode is the operation the next word turn plays. */
+   * info: { page, theme, snapshot, wordOps, wordMode } —
+   * page/theme say where a later word turn returns to;
+   * snapshot is the word rotation's state when the word page
+   * leaves; wordOps + wordMode (the operations in force, the
+   * operation just played) work out the next word turn's
+   * operation below. */
   function advanceFrom(subject, info) {
     info = info || {};
     var plan = read();
@@ -165,12 +208,13 @@
       plan.theme = info.theme === 'mermaids' ? 'mermaids' : 'cars';
     }
     if (info.snapshot !== undefined) plan.wordSnapshot = info.snapshot;
-    /* The caller's nextWordMode names the operation the NEXT
-     * word turn plays whenever it comes — the word page passes
-     * it on its way to a math turn, so it is stored on every
-     * handoff, not only on one landing on a word turn. */
-    if (info.nextWordMode === 'decoding' || info.nextWordMode === 'encoding') {
-      plan.wordMode = info.nextWordMode;
+    /* The next word turn's operation, stored on every handoff:
+     * with both word operations on, word turns alternate; with
+     * one on, it is always that one. */
+    if (info.wordOps && (info.wordMode === 'decoding' || info.wordMode === 'encoding')) {
+      plan.wordMode = info.wordOps.decoding && info.wordOps.encoding
+        ? (info.wordMode === 'encoding' ? 'decoding' : 'encoding')
+        : info.wordMode;
     }
     if (next === 'words') {
       plan.pendingWord = true;
@@ -186,7 +230,10 @@
   var api = {
     SUBJECTS: SUBJECTS,
     GAMES: GAMES,
+    subjectMeta: subjectMeta,
+    subjectTitle: subjectTitle,
     visibleGames: visibleGames,
+    gameStatus: gameStatus,
     pickerSummary: pickerSummary,
     begin: begin,
     read: read,

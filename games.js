@@ -128,7 +128,7 @@
   function renderSolveCard() {
     var solve = card('solve');
     if (!solve) return;
-    solve.hidden = !(shows('solve') && config.modes.guided);
+    solve.hidden = !shows('solve');
     if (solve.hidden) return;
     var glyphs = enabled.numbers && enabled.words
       ? [['2', false], ['c', true]]
@@ -160,7 +160,7 @@
 
   function renderCards() {
     renderSolveCard();
-    card('free-play').hidden = !(shows('explore') && config.modes.free);
+    card('free-play').hidden = !shows('explore');
   }
 
   /* The Grown-ups world choice themes this page and is the only

@@ -42,7 +42,16 @@ function boot(url, opts) {
     }
   });
   const w = dom.window;
-  for (const f of FILES) w.eval(read(f));
+  for (const f of FILES) {
+    w.eval(read(f));
+    /* A test may extend the registry's declared subjects
+     * after solve-session.js loads: the settings surface must
+     * pick the new subject up with no settings-side change. */
+    if (f === 'solve-session.js' && opts.extendMeta) {
+      const baseMeta = w.SolveSession.subjectMeta;
+      w.SolveSession.subjectMeta = () => baseMeta().concat(opts.extendMeta);
+    }
+  }
   return dom;
 }
 const CONFIG = { version: 2, operations: { addition: true, cancellation: true },
@@ -50,7 +59,7 @@ const CONFIG = { version: 2, operations: { addition: true, cancellation: true },
 const FULL_DEFAULTS = {
   minSounds: 3, maxSounds: 3,
   decoding: { minSounds: 3, maxSounds: 4 },
-  categories: { numbers: true, words: false },
+  categories: { numbers: true, words: false, shapes: false },
   operations: { decoding: true, encoding: true },
   sync: { numbers: false, words: false, counting: false },
   numbersRanges: null,
@@ -73,9 +82,8 @@ function card(doc, cat) {
 /* The one canonical Solve description: the Solve line in the
  * modes fieldset ("Games that are on"). */
 function solveDesc(doc) {
-  const input = doc.querySelector('.parent-modes [data-mode="guided"]');
-  const label = input && input.closest('label');
-  return label ? label.querySelector('small') : null;
+  const rowEl = doc.querySelector('.parent-modes [data-game-row="solve"]');
+  return rowEl ? rowEl.querySelector('small') : null;
 }
 const SOLVE_MIXED = 'Numbers and Words, mixed in one game. ' +
   'Every tap helps reach the answer.';

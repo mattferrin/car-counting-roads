@@ -187,6 +187,15 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
 .parent-cat-name{font-size:17px;font-weight:800;color:var(--mh-ink)}
 .parent-cat-name-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
 .parent-cat-state{margin-left:auto;font-size:13px;font-weight:700;color:var(--mh-muted)}
+.parent-subject-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.parent-subject-chip{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.72);border:1px solid var(--mh-line);box-shadow:var(--tap-shadow);cursor:pointer;font:inherit}
+.parent-subject-chip[aria-pressed="true"]{background:#eaf3fd;border-color:#a3c4ec}
+body[data-theme="mermaids"] .parent-subject-chip[aria-pressed="true"]{background:#e2f4f1;border-color:#93cfca}
+.parent-subject-chip .parent-chip-medallion{font-size:11px;letter-spacing:1px;white-space:nowrap;background:#fff;color:var(--mh-op-ink)}
+.parent-chip-name{font-size:15px;font-weight:800;color:var(--mh-ink)}
+.parent-chip-state{font-size:12.5px;font-weight:700;color:var(--mh-muted)}
+.parent-game-state{margin-left:auto;font-size:13px;font-weight:700;color:var(--mh-muted);white-space:nowrap}
+.parent-game-off{opacity:.55}
 .parent-cat-body{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .parent-cat-body[hidden]{display:none}
 .parent-cat-off{font-size:13.5px;line-height:1.45;font-weight:600;color:#3a565e;margin:12px 0 2px}

@@ -236,7 +236,7 @@
   }
   /** @template {Object.<string, boolean>} T
    * @param {*} raw @param {string[]} keys @param {T} defaults @returns {T} */
-  function normalizeFlags(raw, keys, defaults) {
+  function normalizeFlags(raw, keys, defaults, allowAllOff) {
     /* Built key by key from the caller's key list, so the scratch
      * object itself is dynamic; the declared T at the boundary is
      * the contract, and the junk suite verifies it at runtime. */
@@ -245,7 +245,7 @@
     keys.forEach(function (key) {
       out[key] = isObject(raw) && typeof raw[key] === 'boolean' ? raw[key] : defaults[key];
     });
-    if (!keys.some(function (key) { return out[key]; })) {
+    if (!allowAllOff && !keys.some(function (key) { return out[key]; })) {
       keys.forEach(function (key) { out[key] = defaults[key]; });
     }
     return out;
@@ -350,7 +350,10 @@
     if (!isObject(parsed)) return defaults;
 
     if (parsed.version === CONFIG_VERSION) {
-      var modes = normalizeFlags(parsed.modes, MODES, defaults.modes);
+      /* Modes are a derived mirror of the subjects now (both
+       * off is a real state: no subjects, no games), so they
+       * alone skip the at-least-one reset operations keep. */
+      var modes = normalizeFlags(parsed.modes, MODES, defaults.modes, true);
       /** @type {NormalizedConfig} */
       var out = {
         version: CONFIG_VERSION,

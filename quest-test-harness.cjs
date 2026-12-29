@@ -29,6 +29,7 @@ function seedParentConfig(w, options = {}) {
     theme: options.theme || new URLSearchParams(w.location.search).get('theme') || 'cars'
   };
   if (options.needsResolution) config.needsResolution = options.needsResolution;
+  if (options.wordQuest) config.wordQuest = options.wordQuest;
   w.localStorage.setItem(`quest-config:${env}:${profile}`, JSON.stringify(config));
   return config;
 }

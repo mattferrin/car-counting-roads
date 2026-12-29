@@ -45,7 +45,9 @@
       var medallion = el('span', 'parent-choice-medallion parent-cat-medallion', glyphs);
       medallion.setAttribute('aria-hidden', 'true');
       head.appendChild(medallion);
-      head.appendChild(badgeEl(cat === 'numbers' ? 'numbers' : 'letters', true));
+      /* One glyph per header (Matt, 2026-12-29): the pair
+       * medallion alone — a second single-glyph badge beside
+       * it was redundant and is not rendered. */
       if (cat === 'words') {
         /* The tag rides under the name: the header row is at capacity. */
         var nameWrap = el('span', 'parent-cat-name-wrap');
