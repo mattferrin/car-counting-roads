@@ -120,8 +120,11 @@ function buildDecodeKeyboard() {
     rowStr.split('').forEach(function (g, col) {
       var cls = 'wq-key-small';
       if (wordLetters.indexOf(g) >= 0) cls += ' wq-key-word';
-      var b = S.el('button', cls, S.displayCase(g));
+      var b = S.el('button', cls);
       b.type = 'button';
+      // The letter rides in its own span so the trace can
+      // measure the glyph's real box and anchor to its edges.
+      b.appendChild(S.el('span', 'wq-key-glyph', S.displayCase(g)));
       b.dataset.letter = g;
       b.dataset.row = rowStr;
       b.dataset.col = String(col);
@@ -161,20 +164,123 @@ function onDecodeKey(letter) {
 }
 
 /* The arrow trace: a glowing dot draws little hop arrows
- * across the keyboard in spelling order (c→a→t), chaining
- * into one path, hand-drawn in the inverse arrows' spirit —
- * but as a SEMI-TRANSPARENT overlay, so every key stays
- * visible and readable through it. Once drawn, the arrows
- * STAY for the rest of the encounter — through the answer
- * and the completion moment, matching the key highlights;
- * the next encounter's draw replaces them. Geometry is
- * measured from the real keys (the inverse-arrow rule:
- * anchor to the live layout, never to a guessed grid).
- * Where measurement is impossible the trace is skipped and
- * the choices simply appear. The choices wait for the
- * trace; a tap on the keyboard finishes the drawing early
- * (the arrows themselves remain). */
-var traceArt = null; // { path, dot, last } of the live trace
+ * across the keyboard in spelling order (c→a→t), hand-drawn
+ * in the inverse arrows' spirit — but as a SEMI-TRANSPARENT
+ * overlay, so every key stays visible and readable through
+ * it. Once drawn, the arrows STAY for the rest of the
+ * encounter — through the answer and the completion moment,
+ * matching the key highlights; the next encounter's draw
+ * replaces them.
+ *
+ * Geometry never covers a letter (Matt, 2026-12-28): each
+ * key's glyph is measured in its own span, and every hop
+ * runs from the EDGE of one glyph's box to the EDGE of the
+ * next — the pen lifts across each letter's ink (a moveto,
+ * not a stroke), so the line connects the letters without
+ * painting over any of them. The dot is only the drawing
+ * cursor: it rides the path's head while the stroke draws
+ * and is removed the moment the draw finishes, so nothing
+ * sits on the last letter hiding it or the arrowhead — the
+ * arrowhead ends a few px short of the final glyph, fully
+ * visible. Geometry is measured from the real keys (the
+ * inverse-arrow rule: anchor to the live layout, never to a
+ * guessed grid). Where measurement is impossible the trace
+ * is skipped and the choices simply appear. The choices wait
+ * for the trace; a tap on the keyboard finishes the drawing
+ * early (the arrows themselves remain). */
+var TRACE_GAP = 6; // px of clear air kept between ink and stroke
+var traceArt = null; // { path, dot, raf, done } of the live trace
+
+/* Where the ray from a glyph's centre along dir leaves its
+ * ink box, pushed TRACE_GAP further along the ray — the
+ * hop's anchor, just off the letter it belongs to. */
+function traceExit(p, dir) {
+  var t = Infinity;
+  if (dir.x > 0) t = Math.min(t, (p.r - p.x) / dir.x);
+  else if (dir.x < 0) t = Math.min(t, (p.l - p.x) / dir.x);
+  if (dir.y > 0) t = Math.min(t, (p.b - p.y) / dir.y);
+  else if (dir.y < 0) t = Math.min(t, (p.t - p.y) / dir.y);
+  if (!isFinite(t) || t < 0) t = 0;
+  return { x: p.x + dir.x * (t + TRACE_GAP),
+    y: p.y + dir.y * (t + TRACE_GAP) };
+}
+function traceDir(a, b, fallback) {
+  var dx = b.x - a.x, dy = b.y - a.y;
+  var len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 0.5) return fallback;
+  return { x: dx / len, y: dy / len };
+}
+function traceFmt(p) {
+  return (Math.round(p.x * 10) / 10) + ' ' + (Math.round(p.y * 10) / 10);
+}
+
+/* Edge anchors for every glyph in the word: the way out
+ * toward the next letter and the way in from the previous
+ * one, each just off the glyph's ink. */
+function traceAnchors(pts) {
+  var exits = [], entries = [];
+  var lastDir = { x: 1, y: 0 };
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    if (i > 0) entries[i] = traceExit(p,
+      traceDir(p, pts[i - 1], { x: -lastDir.x, y: -lastDir.y }));
+    if (i < pts.length - 1) {
+      var dOut = traceDir(p, pts[i + 1], lastDir);
+      exits[i] = traceExit(p, dOut);
+      lastDir = dOut;
+    }
+  }
+  return { exits: exits, entries: entries };
+}
+
+/* The hops (edge to edge, bowed like a hand-drawn stroke) as
+ * one path string — a Q per hop, an M lift across each
+ * letter — plus the hops sampled into a polyline with
+ * cumulative lengths, so the draw and the dot riding its
+ * head are driven by this geometry itself, not by SVG
+ * measurement APIs. */
+function tracePath(exits, entries) {
+  var hops = [];
+  for (var j = 1; j < entries.length; j++) {
+    var from = exits[j - 1], to = entries[j];
+    var seg = Math.sqrt(Math.pow(to.x - from.x, 2) +
+      Math.pow(to.y - from.y, 2));
+    hops.push({ p0: from, p1: to, c: {
+      x: (from.x + to.x) / 2,
+      y: (from.y + to.y) / 2 - Math.min(14, seg / 4) } });
+  }
+  var d = 'M ' + traceFmt(hops[0].p0);
+  hops.forEach(function (h, hi) {
+    d += ' Q ' + traceFmt(h.c) + ' ' + traceFmt(h.p1);
+    if (hi < hops.length - 1) d += ' M ' + traceFmt(hops[hi + 1].p0);
+  });
+  var line = [hops[0].p0], cum = [0], len = 0;
+  hops.forEach(function (h) {
+    for (var s = 1; s <= 12; s++) {
+      var t = s / 12, u = 1 - t;
+      var pt = {
+        x: u * u * h.p0.x + 2 * u * t * h.c.x + t * t * h.p1.x,
+        y: u * u * h.p0.y + 2 * u * t * h.c.y + t * t * h.p1.y };
+      var prev = line[line.length - 1];
+      len += Math.sqrt(Math.pow(pt.x - prev.x, 2) +
+        Math.pow(pt.y - prev.y, 2));
+      line.push(pt); cum.push(len);
+    }
+  });
+  return { d: d, line: line, cum: cum, len: len };
+}
+
+/* The point at drawn length L along the sampled trace —
+ * where the drawing dot rides. */
+function tracePointAt(tp, L) {
+  var k = 1;
+  while (k < tp.cum.length - 1 && tp.cum[k] < L) k++;
+  var span = tp.cum[k] - tp.cum[k - 1];
+  var f = span > 0 ? (L - tp.cum[k - 1]) / span : 0;
+  return { x: tp.line[k - 1].x + (tp.line[k].x - tp.line[k - 1].x) * f,
+    y: tp.line[k - 1].y + (tp.line[k].y - tp.line[k - 1].y) * f };
+}
+
 function drawTrace() {
   var token = ++traceToken;
   clearTrace();
@@ -189,15 +295,20 @@ function drawTrace() {
       var key = kb.querySelector('[data-letter="' + S.cur().word.units[i].g + '"]');
       if (!key) return null;
       var r = key.getBoundingClientRect();
+      var ink = key.querySelector('.wq-key-glyph');
+      var gr = ink ? ink.getBoundingClientRect() : r;
+      if (!gr.width && !gr.height) gr = r;
       pts.push({ x: r.left - kr.left + r.width / 2,
-        y: r.top - kr.top + r.height / 2 });
+        y: r.top - kr.top + r.height / 2,
+        l: gr.left - kr.left, t: gr.top - kr.top,
+        r: gr.right - kr.left, b: gr.bottom - kr.top });
     }
     return { w: kr.width, h: kr.height, pts: pts };
   }
   function go() {
     if (token !== traceToken || !S.cur() || !S.cur().decoding) return;
     var m = measured();
-    if (!m) { revealDecodeChoices(); return; }
+    if (!m || m.pts.length < 2) { revealDecodeChoices(); return; }
     var NS = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'wq-trace');
@@ -210,72 +321,92 @@ function drawTrace() {
       'orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" ' +
       'fill="#2F3E50" fill-opacity=".55"/></marker>';
     svg.appendChild(defs);
-    // One smooth path through the hop landings, bowed at the
-    // midpoints like a hand-drawn stroke.
-    var d = 'M ' + m.pts[0].x + ' ' + m.pts[0].y;
-    for (var i = 1; i < m.pts.length; i++) {
-      var p = m.pts[i], q = m.pts[i - 1];
-      var mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2 - 14;
-      d += ' Q ' + mx + ' ' + my + ' ' + p.x + ' ' + p.y;
-    }
+    // Edge anchors for every glyph, then the path over them:
+    // a bowed stroke from one glyph's edge to the next, with
+    // a pen lift across each letter — ink is never stroked.
+    var n = m.pts.length;
+    var anchors = traceAnchors(m.pts);
+    var tp = tracePath(anchors.exits, anchors.entries);
     var path = document.createElementNS(NS, 'path');
-    path.setAttribute('d', d);
+    path.setAttribute('d', tp.d);
     path.setAttribute('class', 'wq-trace-path');
     path.setAttribute('marker-end', 'url(#wq-arrowhead)');
     svg.appendChild(path);
     var dot = document.createElementNS(NS, 'circle');
-    dot.setAttribute('r', '7');
+    dot.setAttribute('r', '5');
     dot.setAttribute('class', 'wq-trace-dot');
-    dot.setAttribute('cx', m.pts[0].x); dot.setAttribute('cy', m.pts[0].y);
+    dot.setAttribute('cx', anchors.exits[0].x);
+    dot.setAttribute('cy', anchors.exits[0].y);
     svg.appendChild(dot);
     zone.appendChild(svg);
-    var last = m.pts[m.pts.length - 1];
-    traceArt = { path: path, dot: dot, last: last };
-    var len = 600;
-    try { len = path.getTotalLength(); } catch (e) { /* keep default */ }
-    path.style.strokeDasharray = String(len);
-    path.style.strokeDashoffset = String(len);
+    var art = { path: path, dot: dot, raf: 0, done: false };
+    traceArt = art;
+    path.style.strokeDasharray = String(tp.len);
+    path.style.strokeDashoffset = String(tp.len);
     var per = 420; // ms per hop, at production durations
-    var drawMs = per * (m.pts.length - 1);
-    requestAnimationFrame(function () {
-      if (token !== traceToken) return;
-      path.style.transition = 'stroke-dashoffset ' + drawMs + 'ms ease-in-out';
-      path.style.strokeDashoffset = '0';
-      dot.style.transition = 'cx ' + drawMs + 'ms ease-in-out, cy ' +
-        drawMs + 'ms ease-in-out';
-      dot.setAttribute('cx', last.x); dot.setAttribute('cy', last.y);
-    });
-    schedule(svg, drawMs, token);
+    var drawMs = per * (n - 1);
+    var t0 = null;
+    function frame(ts) {
+      if (traceArt !== art || art.done) return;
+      if (t0 == null) t0 = ts;
+      var f = drawMs > 0 ? Math.min(1, (ts - t0) / drawMs) : 1;
+      var e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+      var L = tp.len * e;
+      path.style.strokeDashoffset = String(tp.len - L);
+      if (art.dot) {
+        var pt = tracePointAt(tp, L);
+        art.dot.setAttribute('cx', pt.x); art.dot.setAttribute('cy', pt.y);
+      }
+      if (f < 1) art.raf = requestAnimationFrame(frame);
+    }
+    art.raf = requestAnimationFrame(frame);
+    schedule(svg, drawMs, token, art);
   }
-  function schedule(svg, drawMs, token) {
+  function schedule(svg, drawMs, token, art) {
     setTimeout(function () {
       if (token !== traceToken) return;
       revealDecodeChoices();
       svg.classList.add('wq-trace-hold');
+      if (traceArt === art) dropTraceDot();
     }, drawMs + 60);
   }
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go);
   else go();
 }
 
+/* The dot was only the drawing cursor: once the stroke is
+ * fully drawn it comes off, so the finished trace is the
+ * arrows alone — nothing parked on the last letter. */
+function dropTraceDot() {
+  if (traceArt && traceArt.dot) {
+    traceArt.dot.remove();
+    traceArt.dot = null;
+  }
+}
+
 function clearTrace() {
+  if (traceArt && traceArt.raf &&
+      typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(traceArt.raf);
+  }
   traceArt = null;
   var old = S.$('trace-svg');
   if (old) old.remove();
 }
 
 /* Snap a still-drawing trace to its finished state — the
- * full path drawn, the dot resting on the last key — without
- * removing it: the arrows stay up for the rest of the
- * encounter. Used by the keyboard tap that hurries the draw
- * and by the completion moment itself. */
+ * full path drawn, the cursor dot off — without removing
+ * the arrows: they stay up for the rest of the encounter.
+ * Used by the keyboard tap that hurries the draw and by
+ * the completion moment itself. */
 function finishTraceNow() {
   if (!traceArt) return;
-  traceArt.path.style.transition = 'none';
+  traceArt.done = true;
+  if (traceArt.raf && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(traceArt.raf);
+  }
   traceArt.path.style.strokeDashoffset = '0';
-  traceArt.dot.style.transition = 'none';
-  traceArt.dot.setAttribute('cx', traceArt.last.x);
-  traceArt.dot.setAttribute('cy', traceArt.last.y);
+  dropTraceDot();
   var svg = S.$('trace-svg');
   if (svg) svg.classList.add('wq-trace-hold');
 }

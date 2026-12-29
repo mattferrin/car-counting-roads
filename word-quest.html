@@ -458,10 +458,13 @@ body.startup-blocked .page{visibility:hidden}
        the keyboard. -->
   <div class="journey-region">
     <div data-quest-banner-home>
-      <!-- The celebration banner: big cheer + big Next button, in
-           the upper journey region — impossible to miss when the
-           word is complete. The shared QuestCelebration stage is
-           presented into this banner by the controller. -->
+      <!-- The celebration banner: the shared stage + big Next
+           button, in the upper journey region — impossible to
+           miss when the word is complete. The shared
+           QuestCelebration stage is presented into this banner
+           by the controller. The cheer element stays empty and
+           hidden for every completion, exactly as on the Solve
+           pages — no visible celebratory words. -->
       <div class="celebrate-banner" id="celebrate-banner" hidden>
         <p class="cheer" id="cheer" hidden></p>
         <button type="button" class="new-mystery" id="new-mystery" hidden disabled>Next</button>

@@ -89,7 +89,9 @@
     function showBanner() {
       banner.hidden = false;
       banner.classList.add('show');
-      cheer.hidden = false;
+      // The cheer is never unhidden here: it stays empty and
+      // hidden for every completion, as on the Solve pages —
+      // the banner carries no text on this page.
       nextBtn.hidden = false;
       nextBtn.disabled = false;
       nextBtn.classList.add('show');

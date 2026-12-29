@@ -5,10 +5,12 @@
  * suite stubs getBoundingClientRect with a plausible keyboard
  * geometry and pretendToBeVisual for requestAnimationFrame, and
  * pins what only a measured layout can show: the semi-transparent
- * SVG path drawn through the word's real key centres in spelling
- * order, the choices waiting for the trace, a keyboard tap
- * finishing the drawing early, and the arrows then STAYING up —
- * through the answer and the completion moment.
+ * SVG path hopping between the word's real glyphs in spelling
+ * order — anchored at the glyphs' EDGES, never over their ink —
+ * the choices waiting for the trace, a keyboard tap finishing
+ * the drawing early, the drawing dot coming off when the draw
+ * finishes (the arrowhead left fully visible), and the arrows
+ * then STAYING up — through the answer and the completion.
  * Run: NODE_PATH=<jsdom> node reading-trace.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,6 +20,7 @@ const { JSDOM } = require('jsdom');
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
+const near = (a, b, m) => { assert.ok(Math.abs(a - b) <= 0.35, `${m} — got ${a}, want ~${b}`); checks++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
@@ -29,6 +32,15 @@ const scripts = ['product-flags.js', 'word-quest-settings.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
+// The stub keyboard's glyph boxes (the letter span inside each
+// key: a centred 16x22 box in the 32x36 key) — the trace must
+// never paint inside any of these.
+const GLYPH = {
+  c: { l: 116, t: 95, r: 132, b: 117 },
+  a: { l: 26, t: 51, r: 42, b: 73 },
+  t: { l: 152, t: 7, r: 168, b: 29 },
+};
+
 function boot(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously', pretendToBeVisual: true });
   const w = dom.window;
@@ -36,24 +48,55 @@ function boot(url) {
   // home row staggered half a key, bottom row a full key.
   const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
   const OFF = [0, 18, 36];
+  function keyRect(g) {
+    for (let r = 0; r < ROWS.length; r++) {
+      const c = ROWS[r].indexOf(g);
+      if (c >= 0) {
+        const left = OFF[r] + c * 36, top = r * 44;
+        return { left, top, width: 32, height: 36, right: left + 32, bottom: top + 36, x: left, y: top };
+      }
+    }
+    return null;
+  }
   w.HTMLElement.prototype.getBoundingClientRect = function () {
     if (this.id === 'keyboard') {
       return { left: 0, top: 0, width: 396, height: 128, right: 396, bottom: 128, x: 0, y: 0 };
     }
+    if (this.classList && this.classList.contains('wq-key-glyph')) {
+      const kr = keyRect(this.parentElement && this.parentElement.dataset.letter);
+      if (kr) {
+        const left = kr.left + 8, top = kr.top + 7;
+        return { left, top, width: 16, height: 22, right: left + 16, bottom: top + 22, x: left, y: top };
+      }
+    }
     const g = this.dataset && this.dataset.letter;
     if (g) {
-      for (let r = 0; r < ROWS.length; r++) {
-        const c = ROWS[r].indexOf(g);
-        if (c >= 0) {
-          const left = OFF[r] + c * 36, top = r * 44;
-          return { left, top, width: 32, height: 36, right: left + 32, bottom: top + 36, x: left, y: top };
-        }
-      }
+      const kr = keyRect(g);
+      if (kr) return kr;
     }
     return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 };
   };
   for (const src of scripts) w.eval(src);
   return dom;
+}
+
+// The path's anchor points: every M point and every Q end
+// point, in order (control points excluded).
+function anchorsOf(d) {
+  const toks = d.trim().split(/\s+/);
+  const pts = [];
+  for (let i = 0; i < toks.length; i++) {
+    if (toks[i] === 'M') { pts.push({ x: +toks[i + 1], y: +toks[i + 2] }); i += 2; }
+    else if (toks[i] === 'Q') { pts.push({ x: +toks[i + 3], y: +toks[i + 4] }); i += 4; }
+  }
+  return pts;
+}
+function clearsInk(p, m) {
+  for (const g of Object.keys(GLYPH)) {
+    const b = GLYPH[g];
+    const inside = p.x > b.l - 3 && p.x < b.r + 3 && p.y > b.t - 3 && p.y < b.b + 3;
+    ok(!inside, `${m} — anchor ${p.x},${p.y} clears the ${g} glyph's ink`);
+  }
 }
 
 (async () => {
@@ -64,32 +107,49 @@ function boot(url) {
 
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = dom.window.document;
-  await sleep(120); // rAF + first frame
+  await sleep(120); // rAF + first frames: the draw is under way
   const svg = doc.getElementById('trace-svg');
   ok(svg, 'trace: the SVG overlay is drawn over the keyboard');
   const pathEl = svg && svg.querySelector('.wq-trace-path');
   ok(pathEl, 'trace: a path is drawn');
   const d = pathEl.getAttribute('d');
-  // c (bottom row, x≈36+2*36+16=124, y≈88+18=106) → a (home row,
-  // x≈18+16=34, y≈44+18=62) → t (top row, x≈4*36+16=160, y≈18):
-  // the path must start at c's centre and land on a then t.
-  ok(d.startsWith('M 124 106'), 'trace: the path starts at c, in its true place — ' + d);
-  ok(d.includes('34 62'), 'trace: the path hops to a, in its true place');
-  ok(d.includes('160 18'), 'trace: the path lands on t, in its true place');
+  // Glyph centres are c (124,106), a (34,62), t (160,18); the
+  // path must NOT pass through them. It starts just off c's
+  // edge, hops to just off a's near edge, lifts across a's ink
+  // (the second M), and lands just off t's edge, where the
+  // arrowhead sits — fully visible, short of the glyph.
+  const anchors = anchorsOf(d);
+  eq(anchors.length, 4, 'trace: four anchors — off c, into a, out of a, into t — ' + d);
+  eq((d.match(/M/g) || []).length, 2,
+    'trace: the pen lifts across the middle letter (two subpaths)');
+  near(anchors[0].x, 110.6, 'trace: the path starts off the c glyph, at its edge');
+  near(anchors[0].y, 99.5, 'trace: the path starts off the c glyph, at its edge');
+  near(anchors[1].x, 47.4, 'trace: the first hop ends at the a glyph\'s near edge');
+  near(anchors[1].y, 68.5, 'trace: the first hop ends at the a glyph\'s near edge');
+  near(anchors[2].x, 47.7, 'trace: the second hop starts at the a glyph\'s far edge');
+  near(anchors[2].y, 57.2, 'trace: the second hop starts at the a glyph\'s far edge');
+  near(anchors[3].x, 146.3, 'trace: the path lands at the t glyph\'s edge');
+  near(anchors[3].y, 22.8, 'trace: the path lands at the t glyph\'s edge');
+  anchors.forEach((p) => clearsInk(p, 'trace: no anchor covers a letter'));
   eq(pathEl.getAttribute('marker-end'), 'url(#wq-arrowhead)',
     'trace: the path ends in the hand-drawn-style arrowhead');
-  ok(svg.querySelector('.wq-trace-dot'), 'trace: the glowing dot rides the path');
+  const dot = svg.querySelector('.wq-trace-dot');
+  ok(dot, 'trace: the glowing dot rides the path while it draws');
+  ok(Math.hypot(+dot.getAttribute('cx') - 124, +dot.getAttribute('cy') - 106) > 10,
+    'trace: the dot starts off the c glyph, not centred on it');
   eq(doc.getElementById('decode-zone').hidden, true,
     'trace: the choices wait while the trace draws');
 
   // A tap on the keyboard finishes the drawing at once —
-  // and the arrows stay up.
+  // the dot comes off, and the arrows stay up.
   doc.getElementById('keyboard').dispatchEvent(
     new dom.window.Event('pointerdown', { bubbles: true }));
   ok(doc.getElementById('trace-svg'),
     'trace: a keyboard tap finishes the draw, and the arrows stay');
-  eq(pathEl.style.transition, 'none',
+  eq(pathEl.style.strokeDashoffset, '0',
     'trace: the tap snaps the path to its finished state');
+  eq(svg.querySelector('.wq-trace-dot'), null,
+    'trace: the finished trace has no dot — the arrowhead is unobscured');
   eq(doc.getElementById('decode-zone').hidden, false,
     'trace: a keyboard tap reveals the choices at once');
   dom.window.close();
@@ -100,9 +160,11 @@ function boot(url) {
   const doc2 = dom2.window.document;
   await sleep(120);
   ok(doc2.getElementById('trace-svg'), 'trace (untouched): drawn');
-  await sleep(1100); // draw (840ms) + hold begins
+  await sleep(1100); // draw (840ms) + the finish beat
   eq(doc2.getElementById('decode-zone').hidden, false,
     'trace (untouched): the choices appear when the draw completes');
+  eq(doc2.querySelector('.wq-trace-dot'), null,
+    'trace (untouched): the dot comes off when the draw finishes');
   await sleep(1900); // long past where the trace once faded away
   ok(doc2.getElementById('trace-svg'),
     'trace (untouched): the arrows stay — no fade, no removal');
@@ -113,6 +175,10 @@ function boot(url) {
     'trace: the target picture completes the word');
   ok(doc2.getElementById('trace-svg'),
     'trace: the arrows remain through the completion moment');
+  eq(doc2.getElementById('cheer').hidden, true,
+    'trace: the completion banner carries no visible cheer text');
+  eq(doc2.getElementById('cheer').textContent, '',
+    'trace: the cheer stays empty — the party line is spoken only');
   dom2.window.close();
 
   console.log(`reading-trace: ${checks} checks passed`);

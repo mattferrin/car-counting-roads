@@ -181,8 +181,10 @@ function start(dom) {
     'decode: the picture ARRIVES as the reward');
   ok(dom.window.ReadingQuest.chantText().includes('CAT'),
     'decode: the chant arrives as the reward too');
-  ok(doc.getElementById('cheer').textContent.includes('Kite takes K'),
-    'decode: the rival line lives in the completion party, where it belongs');
+  eq(doc.getElementById('cheer').textContent, '',
+    'decode: the completion banner carries no prose — the rival line is spoken only');
+  eq(doc.getElementById('cheer').hidden, true,
+    'decode: the cheer stays empty and hidden, exactly as on the Solve pages');
   dom.window.close();
 }
 {
@@ -205,6 +207,10 @@ function start(dom) {
   chips.find((b) => b.dataset.role === 'target').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'decode (heard): the target still completes after wrong taps');
+  ok(spoken.some((t) => t.includes('Kite takes K')),
+    'decode (heard): the rival line is SPOKEN at the completion — and only spoken');
+  eq(doc.getElementById('cheer').textContent, '',
+    'decode (heard): the spoken line never becomes visible prose');
   ok(dom.window.ReadingQuest.statText().includes('First-tap completions: 1'),
     'decode (heard): the completion counts as first-tap — the state was untouched');
   dom.window.close();

@@ -178,7 +178,11 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * spelling order, as a semi-transparent overlay — every key
  * stays visible and readable through it — and once drawn the
  * arrows stay for the rest of the encounter. Geometry is
- * measured from the real keys by reading-decode.js. */
+ * measured from the real glyphs by reading-decode.js: hops run
+ * edge to edge and lift across each letter, so no stroke or
+ * dot ever covers a glyph, and the dot (the drawing cursor)
+ * comes off when the draw finishes, leaving the arrowhead
+ * fully visible at the last letter's edge. */
 .wq-trace {
   position: absolute; left: 0; top: 0; z-index: 5;
   pointer-events: none; overflow: visible;
