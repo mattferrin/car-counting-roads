@@ -1,9 +1,10 @@
 /* Word Solve — the page's binding to the app's celebration
  * system.
  *
- * Word Solve has no win receipts and no Power obligations, so
- * it cannot drive the Solve pages' win sequence — but its
- * completions celebrate through the same system all the same:
+ * Word Solve has no arithmetic win receipts and no Power
+ * obligations, so it cannot drive the Solve pages' win
+ * sequence — but its completions celebrate through the same
+ * system all the same:
  * this binding creates the shared QuestCelebration controller
  * over the page's banner, exactly as the quest controllers
  * create theirs, and presents an ordinary performance on it.
@@ -126,11 +127,18 @@
       nextBtn.classList.add('show');
     }
 
-    function present() {
+    /* A completion whose landing completed the pattern is
+     * the pattern celebration — the same opts shape the Solve
+     * win path presents (patternPlay rides the ordinary
+     * presentation; the celebration builds the pattern stage
+     * from it). Ordinary completions pass null and present
+     * exactly as they always have. */
+    function present(patternCompletion) {
       showBanner();
       if (celebration) {
         celebration.present({ kind: 'ordinary', theme: deps.theme(),
-          finalCelebration: true, ready: Promise.resolve() });
+          finalCelebration: true, ready: Promise.resolve(),
+          patternPlay: patternCompletion || null });
         /* Look Again, the celebration song: the controller's
          * one shared trigger, called once for this completion
          * immediately after the presentation is staged —

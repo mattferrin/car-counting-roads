@@ -159,7 +159,7 @@ const AREAS = {
       'storage-registry.test.cjs', 'environment.test.cjs',
       'word-quest.test.cjs', 'word-quest-page.test.cjs',
       'word-quest-chant.test.cjs',
-      'word-quest-keyboard.test.cjs',
+      'word-quest-keyboard.test.cjs', 'word-quest-pattern.test.cjs',
       'reading-bank.test.cjs',
       'reading-decode.test.cjs', 'reading-trace.test.cjs',
     ],
@@ -629,7 +629,7 @@ const PAGE_LOADS = {
   'word-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-decode.js', 'reading-keyboard.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-decode.js', 'reading-keyboard.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
   },
 };
 

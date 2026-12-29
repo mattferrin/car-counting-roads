@@ -895,6 +895,28 @@
       });
     }
 
+    /* A counted win earned outside the arithmetic journey
+     * (Word Solve hosts this same session): it records in the
+     * shared victory ledger exactly once, as a direct
+     * collection — eligible: false, so it never enters the
+     * eligible stamp sequence, earns no stamp-pattern
+     * completion and plans no cadence, obligation or journey
+     * state. Returns the collected totals before/after plus
+     * the recorded event id; null without the ledger. */
+    function recordSharedWin(stamp) {
+      if (!ledger) return null;
+      return transact((next) => {
+        const before = collected(ledger, next.pattern);
+        const result = ledger.recordWin(next.pattern, {
+          stamp: typeof stamp === 'string' && stamp ? stamp : 'star',
+          eligible: false,
+        }, patternOptions());
+        const after = collected(ledger, next.pattern);
+        return { before, after,
+          eventId: result && result.event ? result.event.id : null };
+      });
+    }
+
     /* Pattern Play completion award: when a landing completes
      * the icon pattern (detected by Pattern Play at win
      * presentation, after this exercise's win was counted at
@@ -957,7 +979,7 @@
       start: startWithTelemetry, reserve, changeMode,
       assist: assistWithTelemetry, complete: completeWithTelemetry,
       repair: repairWithTelemetry, settle, offerPattern, patternPlayUpdate,
-      awardPatternBonus,
+      awardPatternBonus, recordSharedWin,
       retargetNextOperation, retargetReservationOperation, ensureNextOperation, nextOrdinaryOperation });
   }
 
