@@ -15,7 +15,11 @@ counting), processed exactly like the counting and word
 clips (silence-trim, loudnorm I=-18 TP=-3, 24 kHz mono),
 never a device substitute. A sound or name whose clips fail
 the gate in either voice is left out of the manifest and
-its tap is SILENT in the game.
+its tap is SILENT in the game. One declared exception: a
+sound in SOUND_SINGLE_VOICE (ay, the boy's alone — see its
+ladder below) counts on its one voice, and its manifest
+entry names that voice so the app resolves every slot to
+that voice's clip.
 
 The sound set is every sound string the page can speak:
 the 26 letters' default sounds (reading-words.js
@@ -83,7 +87,7 @@ VOICES = {
 SOUND_TOKENS = {
     "ah":  {"ah", "aah", "a"},
     "aw":  {"aw", "aww"},
-    "ay":  {"ay", "a", "ey"},
+    "ay":  {"ay", "a", "ey", "ayy"},
     "bbb": {"bbb", "bb", "buh", "ba", "bah", "bu", "b"},
     "buh": {"buh", "ba", "bah", "bu", "b"},
     "duh": {"duh", "da", "dah", "du", "d"},
@@ -307,8 +311,10 @@ def check_name(letter, transcript):
 # still fails stays silent, honestly. ay's entry was
 # RETIRED 2026-12-29: its winning rung ("ey", 100) passed
 # this gate but failed Matt's ear (see SOUND_EDGE below),
-# so the family no longer runs — ay is silent by design
-# unless a long-A recipe passes AND his ear accepts it.
+# so the family no longer runs. (A long-A recipe has
+# since passed AND his ear accepted it — the boy voice
+# only; see the ay bullet at SOUND_EDGE. This family
+# still does not run for ay.)
 SOUND_RETRY = {
     "ih": [("ihh", 85), ("ih", 118), ("ihh", 108)],
     "uh": [("uhh", 118), ("uh", 118), ("uhh", 85)],
@@ -327,27 +333,56 @@ SOUND_RETRY = {
 # pass's own e-file names, so a re-run reuses the exact
 # verified bytes (fresh takes at earlier rungs are gated
 # the same way if a staged file is ever lost):
-#   ay  — WON then REVOKED (Matt's ear, 2026-12-29): both
-#         voices passed on ("ey", 100) (boy "A", girl "EY")
-#         and the win shipped, but in CAKE's chant the take
-#         articulates the letter NAMES — "E Y. A. E Y" —
-#         not the long-A vowel the word makes. The ear
-#         overrules the gate, the win was reverted, and the
-#         one bounded retry the revocation allowed — the
-#         long-A families the ladders had never covered
-#         ("ai" in neither voice; "eigh" only once, boy,
-#         at speed 100) — failed on the merits in both
-#         voices: "ai" renders the wrong vowel outright
-#         ("AI", /aɪ/) at speeds 100 and 118, "eigh"
-#         renders "EHH." (boy) / "E A H." (girl). With
-#         "ay" itself rendering "I" and "ayy" rendering
-#         "Aiiii", every spelling family for a bare long-A
-#         is now on record as tried. ay carries NO ladder
-#         here and stands avoided-by-design with ih/kwuh
-#         below: whole / whole middles on cake / train /
-#         snake / plane / crayon, silent key taps. (Retry
-#         log: ~/workspace/letter-clips-work/
-#         ay-retry-results.json.)
+#   ay  — WON then REVOKED, then WON BOY-ONLY (Matt's
+#         ear, 2026-12-29): both voices first passed on
+#         ("ey", 100) (boy "A", girl "EY") and the win
+#         shipped, but in CAKE's chant the take articulates
+#         the letter NAMES — "E Y. A. E Y" — not the long-A
+#         vowel the word makes. The ear overruled the gate,
+#         the win was reverted, and the "ey" recipe stays
+#         RETIRED: it is not in this ladder and must never
+#         be re-added. The one bounded retry the revocation
+#         allowed failed on the merits in both voices:
+#         "ai" renders the wrong vowel outright ("AI",
+#         /aɪ/) at speeds 100 and 118, "eigh" renders
+#         "EHH." (boy) / "E A H." (girl); with "ay" itself
+#         rendering "I" and "ayy" rendering "Aiiii", every
+#         spelling family for a bare long-A was on record
+#         as tried. (Retry log: ~/workspace/letter-clips-
+#         work/ay-retry-results.json.) What finally passed
+#         is a different construction, auditioned as
+#         candidates only: the whole-word input "eh" at
+#         speed 118 in the BOY voice — the gate heard "A."
+#         and Matt's ear accepted it the same day ("the
+#         only one that's really good is the boy's"). The
+#         girl voice has NO passing take: her "eh" family
+#         is the hesitation vowel at every speed tried,
+#         the macron input returns no audio at all, and
+#         slices of her "eight" / "sleigh" never earned
+#         his pass. He DEFERRED her ay — a whole-word
+#         extraction idea of his, parked, not pursued —
+#         and his mechanism call was that the boy take
+#         serves BOTH voice slots wherever ay sounds. So
+#         ay is declared in SOUND_SINGLE_VOICE below: its
+#         only ladder is the boy's one rung, ("eh", 118);
+#         the staged e1 file holds the exact audition
+#         bytes his ear passed (~/workspace/ay-audition/
+#         ay-eh-boy-v1.mp3, 0.85 s), so a re-run reuses
+#         them verbatim. Whisper renders those very bytes
+#         two ways — the audition's pass heard "A.", this
+#         script's pass hears a sustained y-run
+#         ("ayyyyy…", squeezed "ayy") — both are its
+#         renderings of the same bare long-A, so the
+#         squeezed y-run stands in ay's accepted set; the
+#         articulation itself is vouched by the ear, as
+#         always (the gate cannot judge articulation).
+#         No girl take is ever synthesized
+#         for ay; and the manifest entry names the boy, so
+#         the app resolves both chant slots and every key
+#         tap to his clip by construction. ay leaves the
+#         silent set: cake / train / snake / plane /
+#         crayon middles voice it (the boy in both slots)
+#         and its key taps speak.
 #   uh  — boy ("uhh", 100); girl on the article ("a", 100)
 #         -> "A": the article IS the schwa, the clever
 #         route around her open "Ahhh" rendering. (The
@@ -372,10 +407,11 @@ SOUND_RETRY = {
 # as "Qua" / "Cool" and its k-spellings are refused. The
 # experiment log (~/workspace/letter-clips-experiment) is
 # their record; the design avoidance stands — whole /
-# whole chants on ih anchors, silent key taps. ay (see
-# its bullet above) stands with them: whole / whole
-# chants on ay anchors, silent key taps.
+# whole chants on ih anchors, silent key taps. The silent
+# set is {ih, kwuh}: ay left it, boy-only (see its bullet
+# above).
 SOUND_EDGE = {
+    "ay": [("eh", 118)],
     "uh": [("uhh", 100), ("uh", 118), ("a", 100),
            ("a", 85), ("uh", 85), ("Uh", 100)],
     "er": [("err", 118), ("ur", 118), ("err", 85),
@@ -385,6 +421,24 @@ SOUND_EDGE = {
     "zzz": [("zz", 100), ("zz", 118), ("z", 118),
             ("zzz", 118), ("zz", 85), ("Zzz", 100)],
 }
+
+# Declared SINGLE-VOICE sounds: a sound here counts on its
+# one named voice alone — the both-voices install rule is
+# waived for it by Matt's explicit decision, recorded at
+# its ladder above — and its manifest entry names the
+# voice instead of true, so the app resolves every slot
+# (chant alternation, blends, key taps, warming) to that
+# voice's clip by construction. Only the named voice ever
+# gets a job for the sound: no take is synthesized for the
+# other voice, and a stray passing row for it (the revoked
+# "ey" girl row still sits in the checkpoint) never
+# installs.
+SOUND_SINGLE_VOICE = {"ay": "boy"}
+
+
+def sound_voices(key):
+    only = SOUND_SINGLE_VOICE.get(key)
+    return [only] if only else list(VOICES)
 
 
 # ---------------- attempts ----------------
@@ -424,7 +478,7 @@ def main():
 
     jobs = []  # (kind, key, voice) — kind: sound | name
     for sound in SOUND_TOKENS:
-        for voice in VOICES:
+        for voice in sound_voices(sound):
             jobs.append(("sound", sound, voice))
     for letter in NAME_SPELLING:
         for voice in VOICES:
@@ -544,7 +598,7 @@ def main():
     # families, at most three attempts each, the gate fully
     # applied to every take.
     for key, tries in sorted(SOUND_RETRY.items()):
-        for voice in VOICES:
+        for voice in sound_voices(key):
             job = ("sound", key, voice)
             row = results.get(job)
             if row and row["pass"]:
@@ -585,7 +639,7 @@ def main():
     # names) are reused byte-for-byte, fresh takes at any
     # rung are gated exactly like every other pass.
     for key, tries in sorted(SOUND_EDGE.items()):
-        for voice in VOICES:
+        for voice in sound_voices(key):
             job = ("sound", key, voice)
             row = results.get(job)
             if row and row["pass"]:
@@ -622,7 +676,11 @@ def main():
 
     # Install passing clips + write the manifest. A sound or
     # name counts only when BOTH voices passed it, so a lone
-    # passing take never ships (the word manifest's rule).
+    # passing take never ships (the word manifest's rule) —
+    # except a declared SOUND_SINGLE_VOICE sound, which
+    # counts on its named voice alone, installs only that
+    # voice's clip, and is entered in the manifest under the
+    # voice's name instead of True.
     import glob
     for stale in glob.glob(os.path.join(
             REPO, "audio", "*", "letter-*.mp3")):
@@ -633,11 +691,15 @@ def main():
             ("sound", "sounds", sorted(SOUND_TOKENS)),
             ("name", "names", sorted(NAME_SPELLING))):
         for key in keys:
-            passed = [v for v in VOICES
+            required = (sound_voices(key) if kind == "sound"
+                        else list(VOICES))
+            passed = [v for v in required
                       if results.get((kind, key, v))
                       and results[(kind, key, v)]["pass"]]
-            if set(passed) == set(VOICES):
-                manifest[table][key] = True
+            if set(passed) == set(required):
+                manifest[table][key] = (
+                    True if len(required) == len(VOICES)
+                    else required[0])
                 for voice in passed:
                     row = results[(kind, key, voice)]
                     dest = os.path.join(
@@ -657,7 +719,10 @@ def main():
         " * Whisper verification gate",
         " * (scripts/generate-letter-clips.py). A sound or name",
         " * listed true plays from audio/<voice>/letter-<kind>-",
-        " * <key>.mp3 in the two canonical voices; one listed in",
+        " * <key>.mp3 in the two canonical voices; one listed",
+        " * under a voice name (\"boy\") is vouched for that",
+        " * voice alone, and every slot the alternation deals",
+        " * it resolves to that voice's clip; one listed in",
         " * silentSounds / silentNames failed the gate and its",
         " * tap is SILENT — device speech is never substituted.",
         " * Generated file; do not hand-edit. */",

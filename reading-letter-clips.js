@@ -5,7 +5,10 @@
  * Whisper verification gate
  * (scripts/generate-letter-clips.py). A sound or name
  * listed true plays from audio/<voice>/letter-<kind>-
- * <key>.mp3 in the two canonical voices; one listed in
+ * <key>.mp3 in the two canonical voices; one listed
+ * under a voice name ("boy") is vouched for that
+ * voice alone, and every slot the alternation deals
+ * it resolves to that voice's clip; one listed in
  * silentSounds / silentNames failed the gate and its
  * tap is SILENT — device speech is never substituted.
  * Generated file; do not hand-edit. */
@@ -15,6 +18,7 @@
     sounds: {
           "ah": true,
           "aw": true,
+          "ay": "boy",
           "bbb": true,
           "buh": true,
           "duh": true,
@@ -72,6 +76,6 @@
           "y": true,
           "z": true
     },
-    silentSounds: ["ay", "ih", "kwuh"],
+    silentSounds: ["ih", "kwuh"],
     silentNames: [] };
 })(typeof self !== 'undefined' ? self : this);
