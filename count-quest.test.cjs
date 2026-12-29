@@ -25,7 +25,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
 const scripts = ['word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'counting-voices.js', 'counting-cars.js',
   'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js', 'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'count-quest.js']

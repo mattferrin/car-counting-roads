@@ -118,7 +118,7 @@ const AREAS = {
       // prefix; they are filed here, with their subject.)
       'count-quest.html', 'count-quest.css', 'count-quest.js',
       'counting-bank.js', 'counting-session.js',
-      'counting-decode.js', 'counting-voices.js',
+      'counting-decode.js', 'counting-voices.js', 'counting-cars.js',
       // The Solve subject pages' shared sound toggle and
       // celebration/exit-duties module (Word Solve + Count
       // Solve controllers both create them).
@@ -241,6 +241,7 @@ const AREAS = {
     files: [
       'index.html', 'games.html', 'games.js', 'profiles.js',
       'word-quest-card.js', 'count-quest-card.js', 'word-quest-settings.js',
+      'settings-ui-kit.js', 'counting-settings-ui.js',
       'subject-badges.js',
       'parent-settings.js', 'dual-range.js', 'adult-nav.css', 'adult-nav.js',
       'brand-footer.css', 'brand-footer.js', 'install.css',
@@ -529,6 +530,9 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'counting-decode.js', reason: 'quest silo subject at the root: the Count Solve decoding encounters, loaded by count-quest.html at the slice root path' },
   { file: 'counting-voices.js', reason: 'quest silo subject at the root: the Count Solve chant voices (the Quests\u2019 canonical number sprites, alternating boy/girl), loaded by count-quest.html at the slice root path' },
   { file: 'solve-sound.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared sound toggle (the app\u2019s sound-button contract + the mute duties), loaded by word-quest.html and count-quest.html at the slice root path' },
+  { file: 'counting-cars.js', reason: 'quest silo subject at the root: the Count Solve car-group builder (one quantity of cars for the encoding given and decoding choices, hue by place value), loaded by count-quest.html at the slice root path' },
+  { file: 'settings-ui-kit.js', reason: 'site silo subject at the root: the Parental Settings panel\u2019s shared UI pieces (element builder, switch, badge, category card, operation row/section, sync bridge) as one factory, loaded by index.html and games.html at the slice root path' },
+  { file: 'counting-settings-ui.js', reason: 'site silo subject at the root: Count Solve\u2019s Parental Settings sections (the counting pair inside Numbers) as one factory over the settings UI kit, loaded by index.html and games.html at the slice root path' },
   { file: 'solve-party.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared celebration binding + exit stop-duties (pagehide/visibilitychange), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'count-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve page and its game-list card)' },
   { file: 'counting-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve bank)' },
@@ -660,7 +664,7 @@ const PAGE_LOADS = {
   'count-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-base.css', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-party.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
+    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-cars.js', 'counting-base.css', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-party.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
   },
 };
 

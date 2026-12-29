@@ -28,7 +28,11 @@
   var Bank = root.CountingBank;
   var Manifest = root.CountingNumbers;
 
-  function create(deps) {
+  /* The transport: the audio context, the decoded sprites
+   * and phrases, and the one-buffer player. The speech
+   * policy (create, below) composes chants and responses
+   * over it. */
+  function createTransport(deps) {
     deps = deps || {};
     var soundOn = deps.soundOn || function () { return true; };
     var getToken = deps.chantToken || function () { return 0; };
@@ -195,6 +199,38 @@
       });
     }
 
+    function notePlan(values) { info.lastPlan = values; note(); }
+    function spriteReady(voice) { return !!sprites[voice]; }
+    function manifestMs(voice, value) {
+      var entry = Manifest && Manifest[voice] && Manifest[voice][value];
+      return entry ? Math.max(240, entry[1] * 1000) : 450;
+    }
+
+    return { capable: capable, ensureCtx: ensureCtx, warm: warm,
+      stop: stop, slice: slice, playBuffer: playBuffer,
+      loadPhrase: loadPhrase, later: later, chantReady: chantReady,
+      notePlan: notePlan, spriteReady: spriteReady,
+      manifestMs: manifestMs,
+      spritesReady: function () { return !!(sprites.boy && sprites.girl); },
+      info: function () { return info; } };
+  }
+
+  /* The speech policy: chant runs and the praise responses,
+   * composed over one transport instance. */
+  function create(deps) {
+    deps = deps || {};
+    var soundOn = deps.soundOn || function () { return true; };
+    var getToken = deps.chantToken || function () { return 0; };
+    var transport = createTransport(deps);
+    var capable = transport.capable;
+    var ensureCtx = transport.ensureCtx;
+    var warm = transport.warm;
+    var slice = transport.slice;
+    var playBuffer = transport.playBuffer;
+    var loadPhrase = transport.loadPhrase;
+    var later = transport.later;
+    var chantReady = transport.chantReady;
+
     /* Run a chant plan: voiced when the preflight passes,
      * paced in silence at the recordings' own durations when
      * it does not (the count still marches, the cars still
@@ -203,8 +239,7 @@
      * A stale token ends the run at the next boundary. */
     function runPlan(token, plan, voiceA, voiceB, cbs) {
       cbs = cbs || {};
-      info.lastPlan = plan.map(function (i) { return i.value; });
-      note();
+      transport.notePlan(plan.map(function (i) { return i.value; }));
       var voiced = chantReady(plan, voiceA, voiceB);
       var began = false;
       function begin() {
@@ -221,8 +256,7 @@
           playBuffer(token, slice(voice, item.value), begin).then(next);
         } else {
           begin();
-          var entry = Manifest && Manifest[voice] && Manifest[voice][item.value];
-          var ms = entry ? Math.max(240, entry[1] * 1000) : 450;
+          var ms = transport.manifestMs(voice, item.value);
           later(next, soundOn() ? ms : 60);
         }
       }
@@ -242,7 +276,7 @@
      * is not in hand — a name is feedback, never a wait. */
     function speakName(token, value, voice, done) {
       var finish = done || function () {};
-      if (!capable() || !sprites[voice]) { finish(); return; }
+      if (!capable() || !transport.spriteReady(voice)) { finish(); return; }
       ensureCtx();
       playBuffer(token, slice(voice, value), null).then(finish);
     }
@@ -283,9 +317,9 @@
     return { create: null, capable: capable, warm: warm,
       speakChantFor: speakChantFor, speakName: speakName,
       speakCorrectResponse: speakCorrectResponse,
-      speakRivalResponse: speakRivalResponse, stop: stop,
-      spritesReady: function () { return !!(sprites.boy && sprites.girl); },
-      info: function () { return info; } };
+      speakRivalResponse: speakRivalResponse, stop: transport.stop,
+      spritesReady: transport.spritesReady,
+      info: transport.info };
   }
 
   root.CountingVoices = { create: create };

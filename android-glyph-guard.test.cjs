@@ -54,14 +54,15 @@ const EXEMPTIONS = [
     reason: 'adult settings heading typography: the approved ' +
       'Letters → Sounds (decoding) label — the same directional ' +
       'label family as its encoding inverse, punctuation not icon' },
-  { file: 'word-quest-settings.js', hex: '2192', markers: ['Cars →'],
-    reason: 'adult settings heading typography: the approved ' +
-      'Cars → Number (encoding) label — the same directional ' +
-      'label family as the Words pair, punctuation not icon' },
-  { file: 'word-quest-settings.js', hex: '2192', markers: ['Number →'],
+  { file: 'counting-settings-ui.js', hex: '2192', markers: ['Number →'],
     reason: 'adult settings heading typography: the approved ' +
       'Number → Cars (decoding) label — the same directional ' +
       'label family as its encoding inverse, punctuation not icon' }
+,
+  { file: 'counting-settings-ui.js', hex: '2192', markers: ['Cars →'],
+    reason: 'adult settings heading typography: the approved ' +
+      'Cars → Number (encoding) label — the same directional ' +
+      'label family as the Words pair, punctuation not icon' }
 ];
 
 function stripComments(text) {
