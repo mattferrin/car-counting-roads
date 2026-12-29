@@ -1457,6 +1457,20 @@
     var songDoneSeen = false;
     var songResolve = null;
     var songLiveSeq = -1;
+    /* Latched by the public cancel() — the advance door every
+     * page leaves a presentation by: a cancelled presentation's
+     * song can never (re)start. Without the latch, an attempt
+     * still in flight at the cancel (loading, deferred behind
+     * speech) settles as FAILED when the page's fade aborts
+     * it, and the one permitted retry below — keyed to the
+     * presentation, which the cancel deliberately leaves
+     * current for the stage's sake — fires the song over
+     * whatever the advance brought next. The internal stage
+     * cancel (present()'s supersede, the art-failure re-stage)
+     * does NOT latch it: the song belongs to the presentation,
+     * whichever stage carries it. present() clears it with
+     * the rest of the song state. */
+    var songRetired = false;
     var songTimer = null;
     var presentSeq = 0;
 
@@ -1522,9 +1536,12 @@
      * done() already passed) makes it. The transport's
      * per-exercise claim is taken only on an actual start, so
      * a retry can never double-play; a song that started is
-     * never re-attempted. */
+     * never re-attempted. A presentation cancelled through
+     * the public cancel() is out of this lifecycle entirely:
+     * its song is retired (see songRetired), and no trigger
+     * or retry fires for it again. */
     function playCelebrationSong() {
-      if (!hooks.celebrationSong || songAttempted) {
+      if (!hooks.celebrationSong || songAttempted || songRetired) {
         return Promise.resolve(false);
       }
       songAttempted = true;
@@ -1553,6 +1570,7 @@
       return promise;
     }
     function fireSongAttempt(seq) {
+      if (songRetired) return;
       if (!songAttempted || seq !== presentSeq) return;
       /* In flight, already sounding, or the one permitted
        * retry already spent: nothing more to fire. A FAILED
@@ -1971,11 +1989,37 @@
       current = null;
       seasonalDone = false;
     }
-    function cancel() {
+    /* The stage cancel, internal: supersede the stage and
+     * settle the presentation's receipt. The song lifecycle
+     * is untouched — it belongs to the presentation, not the
+     * stage (see the songRetired note). */
+    function cancelStage() {
       generation++;
       clearStage();
       /* A cancelled performance has no presentation receipt. */
       finishDone(null, 'cancelled');
+    }
+
+    /* The public cancel — the advance door: Next on every
+     * page reaches the next exercise through here (the Solve
+     * controllers' newProblem teardown, the word page's
+     * banner binding), so the celebration-song contract is
+     * settled HERE, once, for every page: advancing retires
+     * the presentation's song. A pending song trigger
+     * resolves not-started, an in-flight attempt's retry is
+     * refused by the latch, and a sounding song is the
+     * caller's fade (the transport's per-song surfaces) —
+     * this controller holds no song handle to stop, by
+     * design; what it owns is that the song can never start
+     * again for this presentation. */
+    function cancel() {
+      songRetired = true;
+      if (songResolve) {
+        var settle = songResolve;
+        songResolve = null;
+        settle(false);
+      }
+      cancelStage();
     }
 
     function runningContext() {
@@ -2113,7 +2157,8 @@
      * presentRequired() observes the meaningful beat. */
     function present(opts) {
       opts = opts || {};
-      cancel();
+      cancelStage();
+      songRetired = false;
       songAttempted = false;
       songFired = false;
       songStarted = false;
@@ -2511,7 +2556,7 @@
          * with the controller (clearStage) if the exercise is
          * superseded — in which case no receipt is acknowledged
          * for a beat the child never saw. */
-        cancel();
+        cancelStage();
         fallbackHandle = presentFallbackBeat(opts);
         stage = fallbackHandle.element;
         var fbStatus = await fallbackHandle.promise;

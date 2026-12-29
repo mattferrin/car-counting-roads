@@ -31,6 +31,22 @@
  * never uses; the two songs warm through the transport
  * instead (warmJingles, called once at boot).
  *
+ * The page's audio framing duties live here too, as the one
+ * facade every Solve page's shape shares: the per-tap unlock
+ * (the Solve controllers' pointerdown duty — the transport's
+ * shared unlockAudio, never a bare context ensure: a context
+ * nobody resumes stays suspended and every deferred attempt
+ * on it dies inside its window), the narration-begins fade
+ * (fadeMusic: when the chant or a response begins, EVERY song
+ * yields — the transport's own rule for new narration, so a
+ * Hear again replay interrupts the celebration song instead
+ * of duetting with it), and the interrupt guard (once a
+ * presentation's audio has been stopped — Hear again, mute,
+ * pagehide — its celebration song can never (re)start for
+ * that presentation: the celebration controller retries a
+ * failed song attempt once, and the retry must not sing over
+ * a chant the child asked to hear; present() re-arms it).
+ *
  * Reserves, in the win sequence's own order: if the controller
  * is somehow absent, the illustrated CelebrationFallback
  * presents; if that is absent too, QuestCelebration's own
@@ -75,13 +91,41 @@
     }, true);
   }
 
+  /* The shared celebration controller over the page's
+   * banner, created exactly as the quest controllers create
+   * theirs. The song hook's play is guarded by the caller's
+   * interrupt latch (isInterrupted): once a presentation's
+   * audio has been stopped, its song refuses to (re)start —
+   * the celebration controller retries a failed song attempt
+   * once, and the retry must not sing over a chant the child
+   * asked to hear, or over the encounter Next advanced to. */
+  function createController(deps, transport, ensureAudioCtx, isInterrupted) {
+    if (!window.QuestCelebration) return null;
+    return window.QuestCelebration.createController({
+      banner: deps.banner,
+      soundOn: deps.soundOn,
+      audioContext: ensureAudioCtx,
+      unlock: transport
+        ? function () { return transport.unlockAudio(); }
+        : ensureAudioCtx,
+      celebrationSong: transport ? {
+        play: function () {
+          if (isInterrupted()) return null;
+          return transport.playLookAgain();
+        },
+        isPlaying: function () { return transport.lookAgainPlaying(); }
+      } : null,
+      reducedMotion: deps.reducedMotion,
+      seed: 7
+    });
+  }
+
   function create(deps) {
     var banner = deps.banner, cheer = deps.cheer, nextBtn = deps.next;
     var audioCtx = null;
     var fallbackCelebration = null;
 
     var transport = createTransport(deps.soundOn);
-
     function ensureAudioCtx() {
       if (transport) return transport.ensureAudioCtx();
       if (!audioCtx) {
@@ -93,26 +137,26 @@
       }
       return audioCtx;
     }
-    document.addEventListener('pointerdown', function () { ensureAudioCtx(); });
-    bindTapToEndFade(transport);
-
-    var celebration = null;
-    if (window.QuestCelebration) {
-      celebration = window.QuestCelebration.createController({
-        banner: banner,
-        soundOn: deps.soundOn,
-        audioContext: ensureAudioCtx,
-        unlock: transport
-          ? function () { return transport.unlockAudio(); }
-          : ensureAudioCtx,
-        celebrationSong: transport ? {
-          play: function () { return transport.playLookAgain(); },
-          isPlaying: function () { return transport.lookAgainPlaying(); }
-        } : null,
-        reducedMotion: deps.reducedMotion,
-        seed: 7
-      });
+    /* The first tap anywhere is the page's audio unlock,
+     * re-run on every tap — the Solve controllers'
+     * pointerdown duty, through the transport's shared
+     * unlock machinery, not a bare context ensure. */
+    document.addEventListener('pointerdown', onTapUnlock);
+    function onTapUnlock() {
+      if (transport && transport.unlockAudio) {
+        try { transport.unlockAudio(); } catch (e) { /* settles on its own */ }
+        return;
+      }
+      ensureAudioCtx();
     }
+    bindTapToEndFade(transport);
+    /* The interrupt guard: latched when a presentation's
+     * audio is stopped (cancelAudio / cancel), cleared
+     * when the next presentation is staged (present).
+     * While latched, the song's play surface refuses. */
+    var songInterrupted = false;
+    var celebration = createController(deps, transport, ensureAudioCtx,
+      function () { return songInterrupted; });
 
     function showBanner() {
       banner.hidden = false;
@@ -126,12 +170,12 @@
     }
 
     /* A completion whose landing completed the pattern is
-     * the pattern celebration — the same opts shape the Solve
-     * win path presents (patternPlay rides the ordinary
-     * presentation; the celebration builds the pattern stage
-     * from it). Ordinary completions pass null and present
-     * exactly as they always have. */
+     * the pattern celebration — the same opts shape the
+     * Solve win path presents (patternPlay rides the
+     * ordinary presentation). Ordinary completions pass
+     * null and present exactly as they always have. */
     function present(patternCompletion) {
+      songInterrupted = false; // a new presentation re-arms its song
       showBanner();
       if (celebration) {
         celebration.present({ kind: 'ordinary', theme: deps.theme(),
@@ -161,26 +205,26 @@
       }
     }
 
-    /* The two songs this page can start, faded through the
-     * transport's exported per-song surfaces (its internal
-     * all-jingles sweep is not part of its public API). */
+    /* The two songs this page can start, faded through
+     * the transport's exported per-song surfaces. */
     function fadeSongs() {
       if (!transport) return;
       transport.fadeFindOutWhy();
       transport.fadeLookAgain();
     }
 
-    /* The exit choke point's audio duty, exposed on its own:
-     * pagehide stops the celebration's sound without touching
-     * the presentation, exactly as the Solve controllers call
-     * their controller's cancelAudio — and the jingles fade
-     * with it, so nothing of this page sounds after it goes. */
+    /* The exit choke point's audio duty, exposed on its
+     * own: pagehide stops the celebration's sound without
+     * touching the presentation, as the Solve controllers
+     * call their cancelAudio — and the jingles fade too. */
     function cancelAudio() {
+      songInterrupted = true;
       if (celebration && celebration.cancelAudio) celebration.cancelAudio();
       fadeSongs();
     }
 
     function cancel() {
+      songInterrupted = true;
       if (celebration) celebration.cancel();
       if (fallbackCelebration) {
         fallbackCelebration.cancel();
@@ -195,19 +239,34 @@
 
     /* ---------- the shared jingles ----------
      * The opening song attempt for one encounter: the
-     * transport scopes the claim to the exercise id, so the
-     * song can sound once per encounter, and a deferred
-     * attempt (context not yet running) stays the transport's
-     * own bounded business, as on the Solve pages. */
+     * transport scopes the claim to the exercise id, so
+     * the song sounds once per encounter, and a deferred
+     * attempt stays the transport's bounded business.
+     * The handle is returned: the first-tap rescue
+     * re-attempts an attempt that died in its window. */
     function playOpening(id) {
-      if (!transport) return;
+      if (!transport) return null;
       transport.setJingleExercise(id);
-      transport.playFindOutWhy();
+      return transport.playFindOutWhy();
     }
-    /* The chant has begun: the opening song yields, the same
-     * narration-begins fade Solve applies. */
-    function fadeOpening() {
-      if (transport) transport.fadeFindOutWhy();
+    /* The arrival attempt, still in flight: when the
+     * rescue's re-attempt is refused because that attempt
+     * is live, the rescue gates on this handle instead. */
+    function openingAttempt() {
+      if (!transport || !transport.findOutWhyAttempt) return null;
+      return transport.findOutWhyAttempt();
+    }
+    /* Narration has begun: EVERY song yields — the
+     * transport's own rule (in Solve, new narration fades
+     * the jingles wholesale). This page's port once faded
+     * only the opening song, leaving the closing song
+     * playing over a Hear again replay: the chant and the
+     * song are different channels, and only this fade
+     * joins them. fadeJingles, or the per-song fades. */
+    function fadeMusic() {
+      if (!transport) return;
+      if (transport.fadeJingles) transport.fadeJingles();
+      else fadeSongs();
     }
     /* Fetch and decode both songs ahead of their moments. */
     function warmJingles() {
@@ -216,7 +275,9 @@
       transport.warmLookAgain();
     }
 
-    return { present: present, cancel: cancel, cancelAudio: cancelAudio, playOpening: playOpening, fadeOpening: fadeOpening, warmJingles: warmJingles };
+    return { present: present, cancel: cancel, cancelAudio: cancelAudio,
+      playOpening: playOpening, openingAttempt: openingAttempt,
+      fadeMusic: fadeMusic, warmJingles: warmJingles };
   }
 
   window.WordQuestCelebration = { create: create };

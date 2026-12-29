@@ -111,6 +111,23 @@
   function presentCelebration(patternCompletion) {
     party.present(patternCompletion);
   }
+  /* The advance stop (Matt, 2026-12-29, generalised from his
+   * Hear again → Next case): advancing cancels WHATEVER audio
+   * is playing — the celebration's song and visuals through
+   * the binding's cancel, and any in-flight speech on the
+   * chant channel (a Hear again replay, a correct or rival
+   * sequence) through the page's one speech stopper — so the
+   * next thing framed starts clean, whichever control started
+   * the audio and whichever destination Next leads to (the
+   * pattern visit included). The same stopSpeech stands at
+   * startEncounter's head: a new encounter's framing begins
+   * silent of the old one by construction, not by each
+   * caller's memory. Pagehide and mute already perform this
+   * same pair of duties; the advance was the door missing it. */
+  function stopForAdvance() {
+    stopSpeech();
+    hideCelebration();
+  }
 
   /* ---------- placement view (its own scenario, no game) ---------- */
   if (spec.scenario === 'placement') {
@@ -259,6 +276,7 @@
 
   /* ---------- normal encounter ---------- */
   function startEncounter(id) {
+    stopSpeech(); // a new encounter's framing begins clean (stopForAdvance)
     var entry = rotation.entry(id);
     if (!entry) { nextTurn(); return; }
     if (entry.stage === 5) { window.ReadingNaked.start(nakedShared(), id); return; }
@@ -276,103 +294,30 @@
     $('pic-use').setAttribute('href', '#' + word.pic);
     $('captions').textContent = '';
     renderEquation(false);
-    playChant();
+    playChant(true);
   }
 
   function currentTarget() { return cur.word.units[cur.pos].g.charAt(cur.letterIdx || 0); }
 
-  function playChant() {
-    // Spoken only: the chant's text is recorded as data (lastChant), never rendered.
-    lastChant = W.chantDisplay(cur.word, cur.pos);
-    $('trio-zone').hidden = true;
-    if (session.skipChant) {
-      session.skipChant = false;
-      kb.reveal();
-      return;
-    }
-    runChant(++chantToken, true);
-  }
-
-  /* The chant, spoken. No start gate: an attempt that never
-   * begins stays pending, and the FIRST TAP ANYWHERE plays
-   * it (below) — no "tap to start" element, ever. */
-  var pendingChant = null;
-  /* The one chant dispatch: the voices module's clip chant —
-   * canonical clips, or a visual-only settle when the module
-   * is absent or the word has no verified clips. The chant
-   * has no device-speech path (retired 2026-12-28). */
-  function chantWith(token, word, pos, done, begin) {
-    if (voices && voices.speakChantFor) {
-      voices.speakChantFor(token, word, pos, done, begin);
-    } else { begin(); done(); }
-  }
-  /* The correct answer's dispatch, the chant dispatch's
-   * sibling: the voices module's correct response (the
-   * greater praise, then the word's own sequence) — clips,
-   * or a visual-only settle when the module is absent or
-   * the word has no verified clips. */
-  function correctWith(token, word, pos, done, begin, onstep) {
-    if (voices && voices.speakCorrectResponse) {
-      voices.speakCorrectResponse(token, word, pos, done, begin, onstep);
-    } else { begin(); done(); }
-  }
-  /* The rival tap's answer, both operations: the voices module's
-   * canonical rival response (praise, then the rival word's own
-   * chant) — clips or silence, never the retired rival line. */
-  function playRivalResponse(rivalId) {
-    if (voices && voices.speakRivalResponse) {
-      voices.speakRivalResponse(chantToken, rivalId, null, null);
-    }
-  }
-  function runChant(token, armWatchdog, keepBoard) {
-    var started = false, done = false;
-    var finish = function () {
-      done = true;
-      if (token !== chantToken) return;
-      pendingChant = null;
-      // A replay's finish leaves the board exactly as it
-      // stands; only a chant whose choices never appeared
-      // reveals them.
-      if (!keepBoard || !cur.choicesShown) kb.reveal();
-    };
-    var begin = function () {
-      started = true;
-      // The narration-begins fade, the twins' own discipline:
-      // the opening song yields the moment the chant starts.
-      party.fadeOpening();
-    };
-    chantWith(token, cur.word, cur.pos, finish, begin);
-    if (!armWatchdog) return;
-    setTimeout(function () {
-      if (started || done || token !== chantToken) return;
-      // Never began: wait for the first tap to play it.
-      pendingChant = { token: token };
-    }, 1200);
-  }
-  document.addEventListener('pointerdown', function () {
-    if (!pendingChant || !cur) return;
-    var token = pendingChant.token;
-    pendingChant = null;
-    if (token !== chantToken) return;
-    runChant(token, false);
+  /* ---------- the chant: dispatch, framing, replay ----------
+   * reading-chant.js owns it — the framing gate, the first-tap
+   * rescue, Hear again, and the encounter's opening-song
+   * attempt. The chant token and the chant's text stay here,
+   * shared with the letter speech and the decode/naked
+   * windows, and reach it through these accessors. */
+  var chant = window.ReadingChant.create({
+    words: W, session: session, kb: kb, voices: voices, party: party,
+    token: function () { return chantToken; },
+    bumpToken: function () { return ++chantToken; },
+    noteChant: function (text) { lastChant = text; },
+    current: function () { return cur; },
+    mode: function () { return MODE; },
+    el: $
   });
-
-  /* There is no chant skip (Matt, 2026-12-28): only the Next
-   * button skips, and Next belongs to the completed word; the
-   * sound toggle covers the rest. The watchdog and first-tap
-   * replay above are rescues, not controls, and stay. */
-  /* Hear again is AUDIO ONLY (Matt, 2026-12-29): it replays
-   * the chant and touches nothing else — no re-render, no
-   * re-roll, no state change beyond the chant token that
-   * supersedes the old audio. The keyboard's state is the
-   * encounter's, and listening again cannot lose it. (The
-   * replay's finish still reveals the choices when they
-   * never appeared — a chant first tapped mid-play.) */
-  $('chant-replay').addEventListener('click', function () {
-    if (!cur || MODE !== 'encoding') return;
-    lastChant = W.chantDisplay(cur.word, cur.pos);
-    runChant(++chantToken, true, true);
-  });
+  var playChant = chant.playChant;
+  var chantWith = chant.chantWith;
+  var correctWith = chant.correctWith;
+  var playRivalResponse = chant.playRivalResponse;
 
   function onPick(btn, letter) {
     if (btn.disabled) return;
@@ -387,7 +332,7 @@
       } else if (cur.stage === 4 && cur.pos < cur.word.units.length - 1) {
         cur.pos++; cur.letterIdx = 0;
         renderEquation(false);
-        playChant();
+        playChant(false);
       } else {
         renderEquation(true); // the finished word, revealed in its box
         completeEncounter(false);
@@ -430,7 +375,7 @@
      * of decoding's reward, one shape for both operations.) */
     correctWith(++chantToken, cur.word, cur.pos, function () {
       showParty(cur.word, firstTap, events, nakedConverted);
-    }, function () { party.fadeOpening(); });
+    }, function () { party.fadeMusic(); });
   }
 
   /* The decoding module's window into this controller: the
@@ -445,7 +390,7 @@
       noteChant: function (text) { lastChant = text; },
       playCorrectFor: function (word, pos, done, onstep) {
         correctWith(++chantToken, word, pos, done,
-          function () { party.fadeOpening(); }, onstep);
+          function () { party.fadeMusic(); }, onstep);
       },
       displayCase: function (g) { return kb.displayCase(g); },
       showParty: showParty,
@@ -500,7 +445,7 @@
       if (cur) cur.complete = true;
       kb.syncState();
     }
-    party.fadeOpening();
+    party.fadeMusic();
     presentCelebration(patternCompletion);
   }
 
@@ -511,11 +456,11 @@
        * rotation then resumes exactly where it left off — the
        * interlude never touches it. */
       patternHost.leaveVisit();
-      hideCelebration();
+      stopForAdvance();
       nextTurn();
       return;
     }
-    hideCelebration();
+    stopForAdvance();
     /* The pattern step follows every counted win — its
      * cadence in Solve, unchanged: when the last completion
      * planned a visit, Next presents it (the shared pattern
@@ -531,11 +476,6 @@
     nextTurn();
   });
 
-  /* Every encounter opens with the app's opening song, attempted
-   * through the shared transport the way Solve's startExerciseSong
-   * attempts it: scoped to this turn's exercise id, so the song
-   * sounds once per encounter and the chant fades it. */
-  var turnSeq = 0;
   function nextTurn() {
     var pick = session.firstPick || rotation.next();
     session.firstPick = null;
@@ -545,7 +485,7 @@
     }
     if (pick.via === 'forced') rotation.forcePlay(pick.id);
     startEncounter(pick.id);
-    party.playOpening('wq-' + (++turnSeq) + '-' + pick.id);
+    chant.openEncounter(pick.id);
   }
 
   /* ---------- the initial gate ----------
