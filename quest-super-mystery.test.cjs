@@ -22,9 +22,10 @@
  * screen (the big locked chest, the no-looking sign, one white
  * go button — no Back, no words) in the SAME configured range;
  * tapping go opens the keypad, whose Super variant has no Back
- * at all: the locked chest sits in the card, looking is its own
- * Peek button under the keys, and the confirm key promises the
- * chest. The flow never leaks the answer; a locked treasure chest
+ * at all: the locked chest sits in the card, looking is the
+ * Peek button in Back's seat at the top of the card (eyes +
+ * "Peek." only — Matt's 2026-12-28 revision), and the confirm
+ * key promises the chest. The flow never leaks the answer; a locked treasure chest
  * waits in the peek banner while the child thinks; a correct guess
  * without peeking opens the big chest on screen — lid swings, gold
  * light, treasure bursts OUT of the chest — with its own sound, and
@@ -298,6 +299,25 @@ async function startSuper(t, game) {
     assert.equal(d.querySelector('#keypad-peek').getAttribute('aria-label'), 'Peek at the cars',
       'the dialog Peek names the cars');
     assert(d.querySelector('#keypad-peek').textContent.includes('Peek.'), 'the dialog Peek says Peek.');
+    /* Seat + content (Matt, 2026-12-28 revision): Peek sits in
+     * Back's seat — the card-top control right after the hidden
+     * Back, before the equation — and carries JUST the peeking
+     * eyes and the word, in Back's label span; no faded chest,
+     * no world art, and no second Peek anywhere in the dialog. */
+    const card = d.querySelector('.keypad-card');
+    const peekEl = d.querySelector('#keypad-peek');
+    assert.equal(peekEl.parentElement, card, 'Peek is a direct card control');
+    assert.equal(peekEl.previousElementSibling.id, 'keypad-close',
+      'Peek sits immediately in Back\u2019s seat, right after the hidden Back');
+    assert(card.querySelectorAll('#keypad-peek').length === 1 &&
+      d.querySelectorAll('#keypad-peek').length === 1,
+      'exactly one Peek control in the Super dialog');
+    assert(peekEl.querySelector('.keypad-peek-icon, .lt-icon'), 'Peek carries the peeking-eyes icon');
+    assert.equal(peekEl.querySelector('.keypad-back-label').textContent, 'Peek.',
+      'Peek\u2019s word wears Back\u2019s label span and reads Peek.');
+    assert(!peekEl.querySelector('.keypad-peek-chest-faded, .keypad-peek-art, .keypad-return-art, svg use[href="#car-gold"], svg use[href="#mermaid-teal"]'),
+      'no faded chest and no world art on the Peek button');
+    assert.equal(peekEl.textContent.trim(), 'Peek.', 'Peek carries no text beyond its word');
     assert.equal(d.querySelector('#keypad-super-chest').hidden, false,
       'the locked chest sits at the top of the Super dialog card');
     assert(d.querySelector('#keypad-super-chest svg'), 'the dialog chest is painted');

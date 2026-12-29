@@ -150,7 +150,7 @@
  * above it and the equation's own 18px margin below it,
  * before the treasures. The compact tiers below shrink
  * both gaps together on short viewports. */
-.keypad-close {
+.keypad-close, .keypad-peek {
   margin: 0 0 18px; background: #f2f7fc; border: 2px solid #d7e3ef; cursor: pointer;
   border-radius: 999px; box-shadow: var(--tap-shadow);
   display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -159,12 +159,14 @@
 .keypad-back-arrow { width: 26px; height: 26px; vertical-align: middle; }
 .keypad-back-label { font-size: 20px; font-weight: 800; line-height: 1; }
 .keypad-return-art { width: 52px; height: 32px; }
-.keypad-close:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
+.keypad-close:active, .keypad-peek:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 /* In the Super dialog variant the ordinary Back button is gone
  * entirely (hidden, never disabled): looking is the Peek button
- * below the keys instead. The author display:flex above would
- * otherwise defeat the [hidden] attribute. */
-.keypad-close[hidden] { display: none; }
+ * in Back's own seat at the top of the card instead (Matt,
+ * 2026-12-28 revision — eyes + "Peek", like Back's arrow +
+ * "Back"). The author display:flex above would otherwise
+ * defeat the [hidden] attribute on either button. */
+.keypad-close[hidden], .keypad-peek[hidden] { display: none; }
 
 /* The Super dialog variant's card chest (2026-12-28): the
  * locked chest at the top of the card while the objects hide —
@@ -174,29 +176,23 @@
 .keypad-super-chest[hidden] { display: none; }
 .keypad-super-chest .lt-icon.keypad-super-chest-icon { width: 76px; height: 76px; }
 
-/* Peek (Super dialog only, 2026-12-28): looking is its own
- * obvious button under the keys — peeking eyes, the word Peek,
- * a faded chest (what looking costs) and the world return art —
- * wearing the same white-face grammar as Back. On exhausted
- * attempts it takes the same gold emphasis Back gets, so the
- * way on is unmissable in the Super dialog too. */
-.keypad-peek {
-  margin: 12px auto 0; background: #fff; border: 2px solid #d7e3ef; cursor: pointer;
-  border-radius: 999px; box-shadow: var(--tap-shadow);
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 52px; padding: 6px 20px; color: var(--ink);
-  font-size: 19px; font-weight: 800;
-}
-.keypad-peek[hidden] { display: none; }
-.keypad-peek:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-.keypad-peek-art { width: 52px; height: 32px; }
-.keypad-peek .keypad-peek-chest-faded { display: inline-flex; opacity: .35; filter: grayscale(1); }
+/* Peek (Super dialog only, 2026-12-28; seat revised the same
+ * day): the seat, geometry and face are Back's own — the shared
+ * .keypad-close, .keypad-peek rule above — and its content is
+ * just the peeking eyes at the back arrow's size and the word
+ * Peek in the back label's span. On exhausted attempts it
+ * takes the same gold emphasis Back gets (same growth: wider,
+ * taller, icon and label enlarged), so the way on is
+ * unmissable in the Super dialog too. */
+.keypad-peek-icon { width: 26px; height: 26px; vertical-align: middle; }
 .keypad-peek.attempt-back-emphasis {
-  min-width: 188px; min-height: 64px;
+  min-width: 188px; min-height: 64px; margin-bottom: 14px;
   border-color: #d99a16; background: #ffedb3;
   box-shadow: var(--tap-shadow), 0 2.5px 0 4px rgba(227, 179, 65, .45);
   animation: attempt-back-pulse .9s ease-in-out 3;
 }
+.keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 32px; height: 32px; }
+.keypad-peek.attempt-back-emphasis .keypad-back-label { font-size: 24px; }
 /* The same harmony-cascade beater as Back's emphasis (see the
  * .keypad-card note there): the gold ring must win over the
  * ordinary white paint on garage pages. */
@@ -230,12 +226,12 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphas
   .keypad-equation { margin: 0 0 10px; }
   .keypad-grid { gap: 6px; }
   .keypad-key { min-height: 48px; font-size: 24px; }
-  .keypad-close { margin-bottom: 10px; min-height: 48px; }
+  .keypad-close, .keypad-peek { margin-bottom: 10px; min-height: 48px; }
 }
 @media (max-height: 430px) {
   .keypad-equation { font-size: 34px; }
   .keypad-key { min-height: 44px; }
-  .keypad-close { min-height: 44px; }
+  .keypad-close, .keypad-peek { min-height: 44px; }
 }
 
 /* Independent-answer attempt treasures: three identical treasures
@@ -313,11 +309,11 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-close.attempt-back-empha
   .attempt-treasures { min-height: 36px; gap: 12px; }
   .attempt-treasure, .attempt-treasure .lt-icon.attempt-treasure-icon { width: 36px; height: 36px; }
   .keypad-feedback { font-size: 18px; min-height: 26px; margin-bottom: 6px; }
-  .keypad-close.attempt-back-emphasis { min-height: 56px; }
+  .keypad-close.attempt-back-emphasis, .keypad-peek.attempt-back-emphasis { min-height: 56px; }
 }
 @media (max-height: 430px) {
   .attempt-treasures { min-height: 30px; }
   .attempt-treasure, .attempt-treasure .lt-icon.attempt-treasure-icon { width: 30px; height: 30px; }
   .keypad-feedback { font-size: 16px; min-height: 22px; margin-bottom: 4px; }
-  .keypad-close.attempt-back-emphasis { min-height: 50px; }
+  .keypad-close.attempt-back-emphasis, .keypad-peek.attempt-back-emphasis { min-height: 50px; }
 }

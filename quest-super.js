@@ -50,11 +50,14 @@
  * top of the card, the ordinary Back button is GONE (a Back
  * that peeked was the flaw Matt reported 2026-12-28: Ayan
  * hit it by ordinary-dialog habit and forfeited the chest),
- * looking is its own obvious button under the keys (peeking
- * eyes, the word Peek, a faded chest showing what looking
- * costs, the world return art), and the confirm key promises
- * the chest: check, arrow, chest. A change here lands in
- * both quests at once; the twin-parity registry declares
+ * and looking is the button in Back's own seat at the top
+ * of the card (Matt, 2026-12-28 revision): peeking eyes and
+ * the word Peek, nothing else — in that seat the function
+ * always WAS peek in Super, now honestly labelled as such,
+ * instead of a Back-labelled trap or a pill under the keys.
+ * The confirm key promises the chest: check, arrow, chest.
+ * A change here lands in both quests at once; the
+ * twin-parity registry declares
  * these functions shared (hash-pinned in quest-super.js) and
  * its suite fails if a controller re-introduces a private
  * copy of any of them.
@@ -132,8 +135,9 @@
     }
 
     /* The Super dialog variant (2026-12-28; full rationale in
-     * the file header): card chest on top, Back gone, Peek as
-     * its own button under the keys, confirm = check → chest.
+     * the file header): card chest on top, Back gone, Peek in
+     * Back's seat at the top of the card wearing Back's own
+     * geometry (eyes + "Peek." only), confirm = check → chest.
      * Outside Super every trace is removed again. */
     function paintSuperDialog(superHidden, T) {
       var dialogChest = document.getElementById('keypad-super-chest');
@@ -150,12 +154,14 @@
       if (peekBtn) {
         peekBtn.hidden = !superHidden;
         if (superHidden) {
+          /* Just the eyes and the word — the Back label's own
+           * span and conventions, with Peek's established
+           * child text ("Peek."). No faded chest (the card's
+           * big locked chest above already carries the prize)
+           * and no world return art. */
           peekBtn.innerHTML =
-            deps.iconHtml('controls/eyes', 'lt-inline') + '<span>Peek.</span>' +
-            '<span class="keypad-peek-chest-faded">' +
-            deps.iconHtml('celebrations/treasure-chest-closed', 'lt-inline') + '</span>' +
-            '<svg class="keypad-peek-art" viewBox="0 0 44 26" aria-hidden="true" focusable="false"><use href="#' +
-            (deps.getTheme() === 'mermaids' ? 'mermaid-teal' : 'car-gold') + '"></use></svg>';
+            deps.iconHtml('controls/eyes', 'keypad-peek-icon') +
+            '<span class="keypad-back-label">Peek.</span>';
           peekBtn.setAttribute('aria-label', 'Peek at the ' + T.things);
         }
       }
