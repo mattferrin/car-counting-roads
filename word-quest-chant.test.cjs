@@ -210,14 +210,18 @@ pending.push((async () => {
   eq(doc.getElementById('trio-zone').hidden, false,
     'clips: the clip chant completes and the choices appear');
   // Warming fetched exactly the active words that HAVE clips
-  // (cat and dog at the 3-to-3 span; sun is in the rotation
-  // too but failed the gate — it is silent, so nothing is
-  // fetched for it), both voices, whole + segmented.
-  eq(fetched.length, 8,
-    'clips: warming fetched the active clip words only (2 words x 2 voices x 2 clips)');
+  // (cat, dog and sun at the 3-to-3 span — sun ships since
+  // the homophone amendment: its boy whole-word take says
+  // the sound and Whisper writes "son", a documented true
+  // homophone), both voices, whole + segmented.
+  eq(fetched.length, 12,
+    'clips: warming fetched the active clip words only (3 words x 2 voices x 2 clips)');
   ok(fetched.includes('audio/girl/word-cat.mp3') &&
      fetched.includes('audio/boy/word-cat-seg.mp3'),
     'clips: the first word\u2019s clips were warmed');
+  ok(fetched.includes('audio/boy/word-sun.mp3') &&
+     fetched.includes('audio/girl/word-sun-seg.mp3'),
+    'clips: sun clips were warmed — it is silent no longer');
   ok(!fetched.some((u) => /word-(cake|kite|taco)/.test(u)),
     'clips: no bulk download — inactive and out-of-bank words stay unfetched');
   dom.window.close();

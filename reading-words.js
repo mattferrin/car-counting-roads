@@ -381,13 +381,6 @@
 
   function letterSound(letter) { return LETTER_SOUNDS[letter] || letter; }
 
-  /* The spoken line a plain-wrong picture earns in decoding: it
-   * names the sound that picture's word starts with, exactly as a
-   * wrong letter tap in encoding names its letter. */
-  function soundLine(letter, sound, wordUpper) {
-    return letter.toUpperCase() + ' says ' + sound + ' — ' + wordUpper;
-  }
-
   /* Decoding choices for a word at a stage position: three SOUNDS
    * carried by pictures — the target word, the TRUE RIVAL's word
    * where the lit position has one (KITE for CAT: right sound,
@@ -399,14 +392,12 @@
   function decodeTrio(wordObj, pos, rng) {
     var rand = rng || Math.random;
     var items = [{ id: wordObj.id, word: wordObj.word, pic: wordObj.pic,
-      role: 'target', letter: wordObj.units[0].g,
-      sound: wordObj.units[0].sound }];
+      role: 'target' }];
     var rival = (wordObj.decodeRival && wordObj.rival && wordObj.rival.pos === pos)
       ? wordObj.decodeRival : null;
     if (rival) {
       items.push({ id: rival.id, word: rival.word, pic: rival.pic,
-        role: 'rival', letter: rival.letter, sound: rival.sound,
-        line: rival.line });
+        role: 'rival' });
     }
     var others = WORDS.filter(function (w) { return w.id !== wordObj.id; });
     for (var i = others.length - 1; i > 0; i--) {
@@ -415,8 +406,7 @@
     }
     while (items.length < 3 && others.length) {
       var o = others.shift();
-      items.push({ id: o.id, word: o.word, pic: o.pic, role: 'other',
-        letter: o.units[0].g, sound: o.units[0].sound });
+      items.push({ id: o.id, word: o.word, pic: o.pic, role: 'other' });
     }
     for (var k = items.length - 1; k > 0; k--) {
       var m = Math.floor(rand() * (k + 1));
@@ -460,7 +450,7 @@
     segmentedText: segmentedText,
     chantDisplay: chantDisplay, chantSpoken: chantSpoken,
     LETTER_SOUNDS: LETTER_SOUNDS, letterSound: letterSound,
-    soundLine: soundLine, decodeTrio: decodeTrio,
+    decodeTrio: decodeTrio,
     blendText: blendText, blendSpoken: blendSpoken,
     examplesLine: examplesLine };
   root.ReadingWords = api;

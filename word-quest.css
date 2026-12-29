@@ -12,7 +12,9 @@
  *
  * What remains here is genuinely word-specific: the picture, the
  * keyboard (the one new answer surface in the app), the decoding
- * trace and chips, the naked-word view, and the grown-up corner.
+ * trace and chips, and the naked-word view. (The grown-up corner
+ * is gone entirely — Matt, 2026-12-28: the page keeps no
+ * session-stats surface.)
  * Colours are the harmony tokens (--mh-*), admitted to this page
  * by the token scope in mathachoo-harmony.css. */
 
@@ -33,6 +35,14 @@
 #chant-replay { display: inline-flex; align-items: center; gap: 6px; }
 #chant-replay[hidden] { display: none; }
 #chant-replay .lt-icon { width: 22px; height: 22px; }
+/* Hear again fits its box (Matt, 2026-12-28): the button is a
+ * standard app button now (its face and ledge are Button Whites
+ * via the harmony sheet), and the toggles row carries clear
+ * space below it inside the card in every state — the shared
+ * sheets tighten the card's own padding while the celebration
+ * banner shows, which had left the button crowding the card's
+ * lower edge. The row also paints above the alphabet line. */
+.eqbar .toggles { margin-bottom: 8px; position: relative; z-index: 2; }
 
 /* ---- the equation's word states ----
  * The equation's own spans carry the word; these two classes are
@@ -43,6 +53,9 @@
   background: var(--mh-tint); border-radius: 8px;
   box-shadow: 0 0 0 3px var(--mh-tint);
 }
+/* Decoding's word is one group, not a left-reading problem:
+ * it sits centred in the bar, asking and answered alike. */
+.equation.wq-eq-centred { justify-content: center; }
 .equation .wq-done { border-bottom: 3px solid var(--mh-control-line); }
 /* The naked word is the same equation, read at full size: the
  * word alone, nothing missing, nothing helping. */
@@ -59,8 +72,30 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * neighbours a step behind the rest. The strip's transform
  * (measured from the real revealed box) is set by
  * reading-alpha.js; only the look lives here. */
-.equation { position: relative; }
-.wq-alpha { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; animation: wq-fade 700ms ease both; }
+/* The word is centred as a whole in its card, in the question
+ * state and the completed state alike (Matt, 2026-12-28): the
+ * shared sheets centre the equation only while no celebration
+ * banner shows, so the completed word used to jump left when
+ * the letter landed. Centred here, the group's centre is the
+ * card's centre in both states — no layout shift. */
+.equation { position: relative; justify-content: center; }
+/* The card clips the alphabet line: the line lives inside the
+ * card, behind the letters and the Hear again button, and can
+ * never spill onto the picture or the keyboard below. */
+.eqbar { overflow: hidden; }
+/* The answered letter, much larger in its yellow box: the box
+ * is the station the alphabet line streams through. Only the
+ * revealed box grows — the word's other letters keep their
+ * size, and the shared .q face itself is untouched. */
+.equation .q.revealed { font-size: 1.8em; }
+/* The line runs BEHIND the word's letters: the strip sits at
+ * the equation's floor and every letter span paints above it
+ * (the revealed box's solid face occludes the strip's own
+ * target glyph — the box's letter IS the station). */
+.equation > span { position: relative; z-index: 1; }
+.wq-alpha { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: wq-fade 700ms ease both, wq-alpha-drift 9s ease-in-out 800ms infinite alternate; }
+/* A slow, subtle drift along the line's own axis. */
+@keyframes wq-alpha-drift { from { transform: translate(0, 0); } to { transform: translate(9px, -3px); } }
 .wq-alpha-strip { position: absolute; left: 0; top: 0; display: flex; align-items: center; }
 .wq-alpha-strip span {
   width: 16px; flex: none; text-align: center;
@@ -77,11 +112,13 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * membership, order and stagger; the three live choices blow up
  * in place to full size, and the small keys around them compress
  * to fill the gaps (some warping, accepted). Caps and Shift are
- * medium keys in their real positions. Live/mod/chip faces are
- * Button Whites via the harmony sheet; the small keys are the
- * declared exception (see pressable-registry.cjs): quiet,
- * flat and pale, because they are exploration, never choices —
- * the pressable grammar belongs to the keys that answer. */
+ * medium keys in their real positions. EVERY key's face is the
+ * app's standard button — Button Whites with the raised ledge,
+ * via the harmony sheet (Matt, 2026-12-28): live, small, mod
+ * and chip alike speak the one button language; the small keys
+ * stay small, and in decoding their word/lit highlight states
+ * repaint the face from the harmony sheet's state rules, after
+ * the whites list, like the rival chip and the listening mic. */
 .wq-board { margin-top: 12px; }
 .wq-trio-zone { position: relative; }
 .wq-keyboard { display: flex; flex-direction: column; gap: 6px; }
@@ -97,19 +134,22 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 
 .wq-key-small {
   font: inherit; cursor: pointer; flex: 1 1 0; min-width: 0; height: 28px;
-  background: var(--mh-track); color: var(--mh-muted);
+  color: var(--mh-muted);
   border: 2px solid transparent; border-radius: 7px;
   display: flex; align-items: center; justify-content: center;
   font-size: 11px; font-weight: 500; padding: 0;
 }
-/* Decoding: the word's keys are highlighted in their true
- * places, and the stage's key is lit. */
+/* Decoding: the word's keys are enlarged in their true
+ * places to the live keys' size — geometry only. The face
+ * is repainted to the minor keys' own skin in the harmony
+ * sheet (pale track, muted ink, no border, flat): white-
+ * and-raised is the answer's language, and these keys are
+ * the prompt, never the choices. No key wears a filled
+ * "current" treatment; the trace and the lit letter in the
+ * word do the pointing. */
 .wq-key-small.wq-key-word {
-  background: var(--mh-tint); color: var(--mh-ink);
-  border-color: var(--mh-control-line); font-weight: 800;
-}
-.wq-key-small.wq-key-lit {
-  background: var(--mh-action); color: #fff; border-color: var(--mh-action);
+  flex: none; width: 86px; height: 96px;
+  border-radius: 18px; font-size: 54px;
 }
 
 .wq-mod {
@@ -119,19 +159,26 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 11px; font-weight: 800; letter-spacing: .5px;
 }
-.wq-mod-icon { width: 26px; height: 26px; }
+.wq-mod-icon { width: 26px; height: 26px; transition: transform .18s ease; }
 /* Armed (Shift one-shot / Caps on) is a state variant declared
  * in mathachoo-harmony.css beside the other pressable state
  * rules (engaged = control-line border, control ink, pressed
  * ledge; the face stays Button Whites) and registered as a
- * variant in pressable-registry.cjs. */
+ * variant in pressable-registry.cjs. On top of that, the armed
+ * key's ICON grows in place, staying centred (Matt,
+ * 2026-12-28): an obvious activated state, deliberately not
+ * the most playful thing on screen; disarming shrinks it
+ * back. The case-flip of the letter labels is syncMods' work
+ * and is unchanged. */
+#shift-btn[aria-pressed="true"] .wq-mod-icon,
+#caps-btn[aria-pressed="true"] .wq-mod-icon { transform: scale(1.3); }
 
 /* ---- the decoding trace ----
  * A glowing dot draws little hop arrows across the keyboard in
  * spelling order, as a semi-transparent overlay — every key
- * stays visible and readable through it — then fades away
- * entirely. Geometry is measured from the real keys by
- * reading-decode.js. */
+ * stays visible and readable through it — and once drawn the
+ * arrows stay for the rest of the encounter. Geometry is
+ * measured from the real keys by reading-decode.js. */
 .wq-trace {
   position: absolute; left: 0; top: 0; z-index: 5;
   pointer-events: none; overflow: visible;
@@ -141,7 +188,6 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   stroke-linecap: round; stroke-linejoin: round;
 }
 .wq-trace-dot { fill: var(--mh-reward-edge); opacity: .8; stroke: rgba(255, 255, 255, .8); stroke-width: 2; }
-.wq-trace-fade { opacity: 0; transition: opacity 650ms ease; }
 
 /* ---- decoding choices: three sounds carried by pictures ---- */
 .wq-decode-zone { margin-top: 14px; }
@@ -154,12 +200,9 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   display: flex; align-items: center; justify-content: center;
 }
 .wq-chip-svg { width: 92px; height: 70px; }
-.wq-chip.locked { opacity: .35; cursor: default; }
-/* The rival is honoured, not wrong: its sound is true, and its
- * reward tint (the app's warm-attention set) is declared in
- * mathachoo-harmony.css with the other pressable state rules
- * and registered as a variant; only the dimming lives here. */
-.wq-chip.rival-party { opacity: .75; }
+/* A wrong chip is never locked or dimmed: the tap is simply
+ * not accepted (the Power of Ten rule) and the choice stays
+ * live — see onDecodePick in reading-decode.js. */
 
 /* ---- the big word buttons ---- */
 .wq-big-btn {
@@ -190,14 +233,8 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   border-radius: 18px; background: #fff; box-sizing: border-box;
 }
 
-/* ---- grown-up corner: session stats, text only ---- */
-.wq-grownup { margin-top: 34px; border-top: 2px solid var(--mh-line); padding-top: 10px; color: var(--mh-muted); font-size: 13px; }
-.wq-grownup pre {
-  white-space: pre-wrap; font-size: 12px; background: #fff;
-  border: 1px solid var(--mh-line); border-radius: 8px; padding: 8px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .wq-scaffold { animation: none; }
   .wq-alpha { animation: none; }
+  .wq-mod-icon { transition: none; }
 }

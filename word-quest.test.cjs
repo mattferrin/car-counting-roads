@@ -1,9 +1,9 @@
 'use strict';
-/* Word Solve (word-quest.html, a first-class Solve page): word
- * data, keyboard windows, the decided rotation algorithm,
- * stages/promotion/retirement/park rules, the shared equation
- * presentation and celebration system, free case keys, and the
- * test-only state links. Run with NODE_PATH=<jsdom>. */
+/* Word Solve (word-quest.html, a first-class Solve page): word data,
+ * keyboard windows, the decided rotation algorithm, stages/promotion/
+ * retirement/park rules, the shared equation presentation and
+ * celebration system, free case keys, and the test-only state links.
+ * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -172,9 +172,9 @@ function mulberry(seed) {
   eq(rot2.active.length, 3, 'the slot refilled');
   const entered = rot2.active.find((w) => w.id !== 'cat' && w.id !== 'dog');
   eq(rot2.counters[entered.id], 3, 'the new word enters at counter 3');
-  // Entry edge: cat was already at counter 3 when the new word
-  // entered, so cat's rescue fires first and the debut follows
-  // immediately after (the new word's counter is frozen at 3).
+  // Entry edge: cat was already at counter 3 when the new word entered,
+  // so cat's rescue fires first and the debut follows immediately
+  // after (the new word's counter is frozen at 3).
   let debut = null;
   for (let i = 0; i < 3 && !debut; i++) {
     const p = rot2.next();
@@ -231,7 +231,7 @@ function mulberry(seed) {
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['product-flags.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-voices.js', 'celebration-fallback.js',
+  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -283,13 +283,15 @@ function start(dom) {
   const doc = dom.window.document;
   eq(doc.getElementById('start-btn'), null, 'entry: there is no start button — no start gate');
   eq(doc.getElementById('encounter').hidden, false, 'entry: the first exercise is already up');
-  ok(doc.getElementById('chant-line').textContent.includes('CAT'), 'fresh: the chant names CAT');
+  eq(doc.getElementById('chant-line'), null, 'fresh: there is no chant text element — the chant is spoken only');
+  eq(doc.getElementById('route-step'), null, 'fresh: there is no chant line above the board');
+  eq(doc.getElementById('grownup'), null, 'fresh: there is no grown-up corner on the page');
+  ok(dom.window.ReadingQuest.chantText().includes('CAT'), 'fresh: the chant names CAT (as data; it is never displayed)');
   const slots = doc.querySelectorAll('#word-equation > span');
   eq(slots[0].textContent, '?', 'fresh: stage 1 blanks the first letter');
   ok(slots[0].classList.contains('q'), 'fresh: the blank is the equation\'s own dashed ? box');
   eq(slots[1].textContent, 'a', 'fresh: the rest of the word is given');
-  // The keyboard IS the buttons: all 26 letters on one surface,
-  // three of them blown up live in their true places.
+  // The keyboard IS the buttons: all 26 letters on one surface, three of them blown up live in their true places.
   const opts = [...doc.querySelectorAll('.wq-key-live')];
   eq(opts.length, 3, 'fresh: three live choices blown up on the keyboard');
   ok(opts.some((b) => b.dataset.letter === 'c'), 'fresh: c is live');
@@ -323,9 +325,10 @@ function start(dom) {
   eq(doc.getElementById('celebrate-banner').hidden, false, 'the celebration banner shows in context');
   ok(doc.getElementById('celebrate-banner').classList.contains('show'),
     'the banner presents through the shared celebration mechanics (.show)');
-  ok(doc.getElementById('cheer').textContent.includes('This would be a jingle'),
-    'the party speaks a labelled jingle placeholder');
-  ok(doc.getElementById('cheer').textContent.includes('KITE'), 'the rival note is in the party for CAT stage 1');
+  ok(doc.getElementById('cheer').textContent.includes('CAT takes C'),
+    'the party carries the rival\'s own line — no chant text, no placeholder');
+  eq(doc.getElementById('cheer').hidden, false, 'the cheer shows with the party line');
+  ok(!doc.body.textContent.includes('This would be a jingle'), 'no jingle-placeholder text anywhere on the page');
   dom.window.close();
 }
 {
@@ -338,8 +341,7 @@ function start(dom) {
   dom.window.close();
 }
 {
-  // Per-encounter randomness, pinned by stubbed draws: the rival
-  // neighbour side and the window position both follow the draw.
+  // Per-encounter randomness, pinned by stubbed draws: the rival neighbour side and the window position both follow the draw.
   const d1 = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh', 0);
   const live1 = [...start(d1).querySelectorAll('.wq-key-live')].map((b) => b.dataset.letter);
   ok(live1.includes('x') && !live1.includes('v'), 'draw 0: the neighbour beside c is x');
@@ -404,15 +406,14 @@ function start(dom) {
   doc.getElementById('said-btn').click();
   eq(doc.getElementById('naked').hidden, false, 'naked: the celebration stays on the naked screen');
   eq(doc.getElementById('celebrate-banner').hidden, false, 'naked: She said it celebrates in place');
-  ok(doc.getElementById('stat-line').textContent.includes('Naked reads: 1'), 'naked: the read is recorded in the grown-up corner');
+  ok(dom.window.ReadingQuest.statText().includes('Naked reads: 1'), 'naked: the read is recorded in the session state');
   dom.window.close();
 }
 {
-  // Placement: the view exists only behind its link and frames
-  // the REAL main page with the flag switched on for that
-  // session; the real games.html source carries no card and no
-  // link to the prototype (the card is built by word-quest-card.js
-  // only when the flag is on — its own suite pins the behaviour).
+  // Placement: the view exists only behind its link and frames the REAL
+  // main page with the flag switched on for that session; the real
+  // games.html source carries no card and no link to the prototype (the
+  // card is built by word-quest-card.js only when the flag is on).
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement');
   const doc = dom.window.document;
   eq(doc.getElementById('placement').hidden, false, 'placement: the view shows');
@@ -429,8 +430,8 @@ function start(dom) {
 {
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rotation');
   const doc = start(dom);
-  ok(doc.getElementById('chant-line').textContent.includes('tuh, tuh'), 'rotation: the rescue word (CAT, stage 2) plays first');
-  ok(doc.getElementById('rotation-state').textContent.includes('cat · stage 2'), 'rotation: the grown-up corner shows the mid-rotation state');
+  ok(dom.window.ReadingQuest.chantText().includes('tuh, tuh'), 'rotation: the rescue word (CAT, stage 2) plays first');
+  ok(dom.window.ReadingQuest.rotationText().includes('cat · stage 2'), 'rotation: the session state shows the mid-rotation state');
   dom.window.close();
 }
 
@@ -440,9 +441,9 @@ function bootWithSettings(url, record, stubSpeech) {
     pretendToBeVisual: true });
   const w = dom.window;
   if (stubSpeech) {
-    // A speech backend whose chant never ends on its own, so
-    // the choices never appear: there is no skip. (The held
-    // chant's first-tap replay is browser-verified, not here.)
+    // A speech backend whose chant never ends on its own, so the
+    // choices never appear: there is no skip. (The held chant's
+    // first-tap replay is browser-verified, not here.)
     w.speechSynthesis = { speak() {}, cancel() {} };
     w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   }
@@ -453,13 +454,12 @@ function bootWithSettings(url, record, stubSpeech) {
   return dom;
 }
 {
-  // The range shapes the ordinary rotation, and every word
-  // starts at stage 1 — the start is automatic, not configured.
+  // The range shapes the ordinary rotation, and every word starts at stage 1 — the start is automatic, not configured.
   const dom = bootWithSettings(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     { minSounds: 3, maxSounds: 3 }, false);
   const doc = start(dom);
-  const state = doc.getElementById('rotation-state').textContent;
+  const state = dom.window.ReadingQuest.rotationText();
   ok(state.includes('cat · stage 1') && state.includes('dog · stage 1') && state.includes('sun · stage 1'),
     'settings: the 3-to-3 span runs the starter words, all at stage 1');
   dom.window.close();
@@ -471,7 +471,7 @@ function bootWithSettings(url, record, stubSpeech) {
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     { minSounds: 4, maxSounds: 5 }, false);
   const doc = start(dom);
-  const state = doc.getElementById('rotation-state').textContent;
+  const state = dom.window.ReadingQuest.rotationText();
   ok(state.includes('taco · stage 1') && !state.includes('cat · stage 1'), 'settings: the 4–5 span runs its own words — no fallback');
   dom.window.close();
 }
@@ -487,7 +487,7 @@ function bootWithSettings(url, record, stubSpeech) {
   w.sessionStorage.setItem('word-quest:settings', JSON.stringify(
     { chant: false, startStage: 3, words: ['pig', 'cat', 'hen'] }));
   for (const src of scripts.slice(2)) w.eval(src);
-  const state = w.document.getElementById('rotation-state').textContent;
+  const state = w.ReadingQuest.rotationText();
   ok(state.includes('cat · stage 1') && !state.includes('stage 3'), 'settings: a retired-shape record is ignored — defaults, stage 1');
   dom.window.close();
 }

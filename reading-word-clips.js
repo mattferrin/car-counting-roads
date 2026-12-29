@@ -59,7 +59,11 @@
           "pig": {
                 "seg": false,
                 "whole": true
+          },
+          "sun": {
+                "seg": true,
+                "whole": true
           }
     },
-    silent: ["sun"] };
+    silent: [] };
 })(typeof self !== 'undefined' ? self : this);
