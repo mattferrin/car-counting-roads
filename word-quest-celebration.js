@@ -76,9 +76,7 @@
   }
 
   function create(deps) {
-    var banner = deps.banner;
-    var cheer = deps.cheer;
-    var nextBtn = deps.next;
+    var banner = deps.banner, cheer = deps.cheer, nextBtn = deps.next;
     var audioCtx = null;
     var fallbackCelebration = null;
 
@@ -189,11 +187,9 @@
         fallbackCelebration = null;
       }
       fadeSongs();
-      banner.hidden = true;
-      banner.classList.remove('show');
+      banner.hidden = true; banner.classList.remove('show');
       cheer.hidden = true;
-      nextBtn.hidden = true;
-      nextBtn.disabled = true;
+      nextBtn.hidden = true; nextBtn.disabled = true;
       nextBtn.classList.remove('show');
     }
 
