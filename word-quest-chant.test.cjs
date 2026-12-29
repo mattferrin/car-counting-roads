@@ -473,6 +473,63 @@ pending.push((async () => {
   dom.window.close();
 })());
 
+/* ---- No device voice anywhere on the page (Matt, 2026-12-28) ----
+ * The controller and the voices module carry no device-speech
+ * machinery at all; the decode operation reaches speech only
+ * through the two clip doors; the completion party's old
+ * device-spoken farewell is gone. Encoding's key taps play
+ * letter-name clips, and on a page whose synthesiser WOULD
+ * answer, a minor-key tap and a wrong live pick record no
+ * utterance at all. */
+{
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const controller = read('word-quest.js');
+  const voicesSrc = read('reading-voices.js');
+  const decodeSrc = read('reading-decode.js');
+  const binding = read('word-quest-celebration.js');
+  const testMapSrc = read('scripts/test-map.cjs');
+  ok(!/speechSynthesis|SpeechSynthesisUtterance/.test(controller) &&
+     !/\.speak\(/.test(controller),
+    'no-device: the controller carries no device-speech machinery');
+  ok(!/SpeechSynthesisUtterance|getVoices/.test(voicesSrc),
+    'no-device: the voices module has no device channel');
+  ok(!/speechSynthesis|\.speak\(/.test(decodeSrc) &&
+     decodeSrc.includes('S.speakSound') &&
+     decodeSrc.includes('S.speakBlend'),
+    'no-device: decode speaks only through the clip doors');
+  ok(!controller.includes('Have a great rest of your day'),
+    'no-device: the party farewell line is retired');
+  ok(voicesSrc.includes('speakLetter') &&
+     voicesSrc.includes('letterRegistry'),
+    'letter-clips: the letter channel rides the clip machinery');
+  ok(html.includes('reading-letter-clips.js') &&
+     html.indexOf('reading-letter-clips.js') <
+       html.indexOf('reading-voices.js'),
+    'letter-clips: the page loads the letter manifest first');
+  ok(testMapSrc.includes("'reading-letter-clips.js',") &&
+     testMapSrc.includes("file: 'reading-letter-clips.js'"),
+    'letter-clips: the manifest is mapped and top-level-allowed');
+  ok(binding.includes("addEventListener('click'") &&
+     binding.includes('fadeFindOutWhy()') &&
+     binding.includes('findOutWhySounding'),
+    'tap-to-end: the binding fades via the shared transport surface');
+}
+pending.push((async () => {
+  const { dom, heard } = bootVoices(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
+  const doc = start(dom);
+  await until(() => !!doc.querySelector('.wq-key-live'),
+    'heard: encoding keys appear');
+  doc.querySelector('.wq-key-small[data-letter="w"]').click();
+  const wrong = [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => !['c', 'k'].includes(b.dataset.letter));
+  wrong.click();
+  eq(heard.length, 0,
+    'no-device: minor-key tap and wrong pick record no utterance');
+  dom.window.close();
+})());
+
 Promise.all(pending).then(() => {
   console.log(`word-quest-chant: ${checks} checks passed`);
 }, (err) => { console.error(err); process.exit(1); });

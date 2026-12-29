@@ -14,14 +14,12 @@
  * jingles play through the shared QuestAudio transport
  * (word-quest-celebration.js).
  *
- * No device voice speaks for a KEY either: decoding's free
- * key taps (letter sounds), encoding's minor-key taps and
- * wrong-pick feedback (letter names) and the stage-4 blend
- * all run on the canonical letter clips (reading-voices.js's
- * letter channel, vouched by reading-letter-clips.js) — a
- * letter the gate did not vouch for is silent. The
- * completion party speaks nothing at all. This controller
- * initiates no device speech of any kind. */
+ * No device voice speaks for a KEY either: the key taps
+ * (decoding's letter sounds, encoding's letter names) and
+ * the stage-4 blend run on the canonical letter clips
+ * (reading-voices.js; reading-letter-clips.js vouches) — an
+ * unvouched letter is silent, the party speaks nothing, and
+ * this controller initiates no device speech of any kind. */
 (function () {
   'use strict';
 
@@ -99,31 +97,23 @@
    * shown — Matt, 2026-12-28): how the suites observe it. */
   var lastChant = '';
   /* The per-key speech doors: letter NAMES (encoding's
-   * minor-key taps and wrong-pick feedback) and letter SOUNDS
-   * (decoding's free key taps), plus the stage-4 blend — all
-   * canonical letter clips through the voices module, or
-   * silence. No device voice ever speaks on this page: the
-   * old device-speak helper is deleted with its last caller
-   * (the key taps were its final use; the chant's device
-   * channel retired with the second clip increment). */
-  function speakName(letter) {
+   * minor-key taps and wrong-pick feedback), letter SOUNDS
+   * (decoding's key taps) and the stage-4 blend — canonical
+   * letter clips through the voices module, or silence. */
+  function speakLetter(kind, key) {
     if (voices && voices.speakLetter) {
-      voices.speakLetter(chantToken, 'name', letter, null, null, null);
+      voices.speakLetter(chantToken, kind, key, null, null, null);
     }
   }
-  function speakSound(sound) {
-    if (voices && voices.speakLetter) {
-      voices.speakLetter(chantToken, 'sound', sound, null, null, null);
-    }
-  }
+  function speakName(letter) { speakLetter('name', letter); }
+  function speakSound(sound) { speakLetter('sound', sound); }
   function speakBlend(wordObj) {
     if (voices && voices.speakBlend) {
       voices.speakBlend(chantToken, wordObj, null, null);
     }
   }
   function stopSpeech() {
-    // The page's one speech stopper: the token invalidates pending
-    // chant callbacks; sounding chant and letter clips cancel.
+    // The page's one speech stopper: token++ and clips stop.
     chantToken++;
     if (voices && voices.stop) voices.stop();
   }
@@ -317,12 +307,9 @@
     runChant(++chantToken, true);
   }
 
-  /* The chant, spoken. There is no start gate, so if an
-   * attempt never begins — its clips still acquiring when the
-   * browser throttles the page — the chant stays pending and
-   * the FIRST TAP ANYWHERE plays it (the pointerdown listener
-   * below) — no "tap to start" element, ever. Choices stay
-   * hidden until the chant plays. */
+  /* The chant, spoken. No start gate: an attempt that never
+   * begins stays pending, and the FIRST TAP ANYWHERE plays
+   * it (below) — no "tap to start" element, ever. */
   var pendingChant = null;
   /* The one chant dispatch: the voices module's clip chant —
    * canonical clips, or a visual-only settle when the module
@@ -508,8 +495,8 @@
    * handed over at the start of every decode encounter. */
   function decodeShared() {
     return { W: W, $: $, el: el, mode: MODE, targetPos: targetPos,
-      speakSound: speakSound, speakBlend: speakBlend,
-      show: show, syncMods: syncMods, playRivalResponse: playRivalResponse,
+      speakSound: speakSound, speakBlend: speakBlend, show: show,
+      syncMods: syncMods, playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
       playChantFor: function (word, pos, done) {
         chantWith(++chantToken, word, pos, done,
@@ -540,10 +527,8 @@
    * mentions the rival (Matt, 2026-12-28): the rival's moment
    * is its tap, in both operations. No visible celebratory
    * words at all — the cheer stays empty and hidden, as on the
-   * Solve pages — and no spoken line either: the party's sound
-   * is the shared celebration song, via the hook. (A parked
-   * word's farewell used to be spoken here in the device
-   * voice; it has no canonical clip, so it is silent.) */
+   * Solve pages — and no spoken line either: the party's
+   * sound is the shared celebration song, via the hook. */
   function showParty(word, firstTap, events, nakedRead) {
     $('cheer').textContent = '';
     $('cheer').hidden = true;
