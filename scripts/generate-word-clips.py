@@ -28,7 +28,11 @@ VERIFICATION GATE (the point of this script): every processed
 clip is transcribed with the local faster-whisper small.en
 (the Whisper used to slice the Make a Ten song) and must pass:
   * whole word: the transcript, lowercased and punctuation-
-    stripped, IS the word. No homophones, no near misses.
+    stripped, IS the word — or a documented TRUE HOMOPHONE
+    of it (the HOMOPHONES table below; Matt's amendment,
+    2026-12-28: sun/son are the same sound, and no listener
+    can tell them apart). The allowance is per-word and
+    explicit, never a fuzzy match; near misses still fail.
   * segmented: every transcript token is a rendering of the
     target sound or of the remainder chunk (the accepted
     renderings are the tables below — Whisper writes a pure
@@ -225,9 +229,27 @@ def squeeze(tok):
     return re.sub(r"(.)\1{2,}", r"\1\1", tok)
 
 
+# Documented TRUE HOMOPHONES for the whole-word check: same
+# pronunciation, different spelling. Whisper writes what it
+# hears, and /sʌn/ comes back "son" as readily as "sun" —
+# the clip says the right SOUND either way (Matt's ruling,
+# 2026-12-28). Per-word and explicit: only a listed pair
+# passes, and only for whole-word clips — a segmented take
+# transcribing as a different real word still fails below.
+HOMOPHONES = {
+    "sun": {"son"},
+}
+
+
 def check_whole(word, transcript):
     toks = norm_tokens(transcript)
-    return (" ".join(toks) == word,
+    heard = " ".join(toks)
+    if heard == word:
+        return True, "transcript %r is the word" % (transcript,)
+    if heard in HOMOPHONES.get(word, ()):
+        return (True, "transcript %r is a documented true "
+                "homophone of %r" % (transcript, word))
+    return (False,
             "transcript %r != word %r" % (transcript, word))
 
 
