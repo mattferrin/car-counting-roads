@@ -308,46 +308,51 @@
       })(0);
     }
 
-    /* The chant for one encounter target, on the right channel
-     * for the word: canonical clips for a bank word the gate
-     * verified, visual-only for a bank word it flagged, device
-     * speech for a word outside the bank. */
-    function speakChantFor(token, wordObj, pos, onend, onstart) {
-      var reg = registry();
-      var id = wordObj.id;
-      var entry = reg && reg.clips ? reg.clips[id] : null;
-      if (!entry && reg && reg.silent &&
-          reg.silent.indexOf(id) >= 0) {
-        // Flagged by the gate: never a device substitute.
-        deps.report({ mode: 'clips-silent', girl: null, guy: null });
-        if (onstart) onstart();
-        if (onend) onend();
-        return;
-      }
-      if (!entry) {
-        speakChant(token, window.ReadingWords.chantParts(wordObj, pos),
-          onend, onstart);
-        return;
-      }
-      /* No WebAudio or no fetch at all (a headless boot, a
-       * genuinely incapable browser): the channel cannot ever
-       * play, so the visual-only decision is made at once, in
-       * the caller's own tick — there is nothing to wait for. */
-      var capable = typeof fetch === 'function' &&
-        !!(window.AudioContext || window.webkitAudioContext);
-      if (!capable) {
-        deps.report({ mode: 'clips-silent', girl: null, guy: null });
-        if (onstart) onstart();
-        if (onend) onend();
-        return;
-      }
-      if (chain && !chain.done) chain.finish();
+    /* A chant that shows but does not sound: the word was
+     * flagged by the verification gate, or this browser cannot
+     * play clips at all. Reported honestly as clips-silent and
+     * completed in the caller's own tick. */
+    function visualChant(onend, onstart) {
+      deps.report({ mode: 'clips-silent', girl: null, guy: null });
+      if (onstart) onstart();
+      if (onend) onend();
+    }
+
+    /* The three parts for one encounter: the lead voice
+     * alternates per chant; the middle part is the segmented
+     * clip when the gate verified one for this word's stage-1
+     * target (pos 0), else the other voice's whole word. */
+    function clipPlan(entry, pos) {
       var lead = leadGirl ? 'girl' : 'boy';
       leadGirl = !leadGirl;
       var other = lead === 'girl' ? 'boy' : 'girl';
-      var plan = (pos === 0 && entry.seg)
-        ? [[lead, 'whole'], [other, 'seg'], [lead, 'whole']]
-        : [[lead, 'whole'], [other, 'whole'], [lead, 'whole']];
+      var mid = (pos === 0 && entry.seg) ? 'seg' : 'whole';
+      return [[lead, 'whole'], [other, mid], [lead, 'whole']];
+    }
+
+    /* Start loading every distinct clip the plan needs (plus a
+     * context resume); returns the keys and the load promises. */
+    function planLoads(plan, id) {
+      var needed = [];
+      plan.forEach(function (part) {
+        var key = clipKey(part[0], id, part[1]);
+        if (needed.indexOf(key) < 0) needed.push(key);
+      });
+      var loads = needed.map(function (key) {
+        var bits = key.split(':');
+        return loadClip(bits[0], bits[1], bits[2]);
+      });
+      var ctx = ensureCtx();
+      if (ctx && ctx.state !== 'running') {
+        try { loads.push(ctx.resume()); } catch (e) {}
+      }
+      return { needed: needed, loads: loads };
+    }
+
+    /* The clip chant's first half: own the chain, then hand
+     * the settled acquire to runClipPlan within the grace. */
+    function startClipChant(token, id, plan, onend, onstart) {
+      if (chain && !chain.done) chain.finish();
       var my = { done: false, cancelClip: null, onClipStart: null };
       my.finish = function () {
         if (my.done) return;
@@ -363,22 +368,40 @@
         my.finish();
         return;
       }
-      var needed = [];
-      plan.forEach(function (part) {
-        var key = clipKey(part[0], id, part[1]);
-        if (needed.indexOf(key) < 0) needed.push(key);
+      var prep = planLoads(plan, id);
+      boundedWait(prep.loads, CLIP_GRACE_MS).then(function () {
+        runClipPlan(my, plan, prep.needed, id, token, onstart);
       });
-      var loads = needed.map(function (key) {
-        var bits = key.split(':');
-        return loadClip(bits[0], bits[1], bits[2]);
-      });
-      var ctx = ensureCtx();
-      if (ctx && ctx.state !== 'running') {
-        try { loads.push(ctx.resume()); } catch (e) {}
+    }
+
+    /* The chant for one encounter target, on the right channel
+     * for the word: canonical clips for a bank word the gate
+     * verified, visual-only for a bank word it flagged, device
+     * speech for a word outside the bank. */
+    function speakChantFor(token, wordObj, pos, onend, onstart) {
+      var reg = registry();
+      var id = wordObj.id;
+      var entry = reg && reg.clips ? reg.clips[id] : null;
+      if (!entry && reg && reg.silent &&
+          reg.silent.indexOf(id) >= 0) {
+        visualChant(onend, onstart); // flagged: no device substitute
+        return;
       }
-      boundedWait(loads, CLIP_GRACE_MS).then(function () {
-        runClipPlan(my, plan, needed, id, token, onstart);
-      });
+      if (!entry) {
+        speakChant(token, window.ReadingWords.chantParts(wordObj, pos),
+          onend, onstart);
+        return;
+      }
+      /* No WebAudio or no fetch at all (a headless boot, a
+       * genuinely incapable browser): the channel cannot ever
+       * play, so the visual-only decision is made at once —
+       * there is nothing to wait for. */
+      if (typeof fetch !== 'function' ||
+          !(window.AudioContext || window.webkitAudioContext)) {
+        visualChant(onend, onstart);
+        return;
+      }
+      startClipChant(token, id, clipPlan(entry, pos), onend, onstart);
     }
 
     return { speakChant: speakChant, speakChantFor: speakChantFor,
