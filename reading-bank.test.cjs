@@ -198,6 +198,31 @@ function activeIds(doc) {
   dom.window.close();
 }
 {
+  // The edge-case experiment links (2026-12-29): one seed per
+  // newly-won sound, landing on the encounter whose chant the
+  // win upgraded — CAKE stage 3 (ay middle), SUN stage 3
+  // (uh middle), HAMMER stage 2 (er final). Each chant text
+  // names its sound's repeats; before the experiment these
+  // chants were whole / whole.
+  const cases = [
+    ['cake-middle', 'cake', 'ay, ay', 1, '?'],
+    ['sun-middle', 'sun', 'uh, uh', 1, '?'],
+    ['hammer-final', 'hammer', 'er, er', 3, '??'],
+  ];
+  for (const [scenario, id, chant, slotIdx, blank] of cases) {
+    const dom = boot(`https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=${scenario}`);
+    const doc = dom.window.document;
+    eq(doc.getElementById('pic-use').getAttribute('href'), `#pic-${id}`,
+      `${scenario}: the encounter is ${id.toUpperCase()}`);
+    ok(dom.window.ReadingQuest.chantText().includes(chant),
+      `${scenario}: the chant names the won sound (${chant})`);
+    const slots = [...doc.querySelectorAll('#word-equation > span')];
+    eq(slots[slotIdx].textContent, blank,
+      `${scenario}: the target slot starts blank`);
+    dom.window.close();
+  }
+}
+{
   // The wide span really draws the whole bank. Play UNCLEAN
   // encounters (a wrong key first, then the right ones — the
   // right key always derived from the page's own slots and the

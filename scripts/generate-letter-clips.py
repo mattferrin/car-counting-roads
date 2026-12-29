@@ -312,6 +312,57 @@ SOUND_RETRY = {
     "er": [("err", 100), ("urr", 100), ("er", 85)],
 }
 
+# The EDGE-CASE EXPERIMENT pass (Matt, 2026-12-29): the
+# variant SPACE worked deliberately for the sounds the
+# earlier rounds left silent — respelling families, speeds,
+# punctuation/capitalization prosody variants, the article
+# "a" for the schwa, and the sss brevity lever for zzz —
+# at most six attempts per sound x voice, every attempt
+# logged, the gate unchanged. The ladders below are that
+# experiment's, verbatim, for the five sounds it moved at
+# all; the winning takes it found are staged under the
+# pass's own e-file names, so a re-run reuses the exact
+# verified bytes (fresh takes at earlier rungs are gated
+# the same way if a staged file is ever lost):
+#   ay  — BOTH voices on ("ey", 100): boy "A", girl "EY".
+#   uh  — boy ("uhh", 100); girl on the article ("a", 100)
+#         -> "A": the article IS the schwa, the clever
+#         route around her open "Ahhh" rendering. (The
+#         pair is uneven — boy 1.05 s, girl 0.42 s.)
+#   zzz — BOTH voices on ("zz", 100) -> "ZZ": the brevity
+#         lever from the sss fix; "zzz" sustained 4-5.7 s
+#         buzzes in the boy voice and never passed.
+#   ks  — girl ("kss", 100) -> "KSS"; boy ("kss", 118)
+#         -> "X". Boy's take is 2.75 s and hiss-heavy —
+#         inside the gate's 3 s window but the family's
+#         longest member; ks is a key-tap default only,
+#         in no bank word.
+#   er  — boy only, ("urr", 118) -> "...er."; the girl
+#         voice's r-colored schwa collapses to "Ugh." or
+#         expands to the phrase "You are" on every recipe,
+#         so er stays silent under the both-voices rule
+#         and this entry keeps the boy take on record.
+# ih and kwuh won nothing in either voice and carry no
+# entry: ih's direct spellings ("ih", "ih.", "Ih") are
+# refused by the synthesizer outright and "ihh" renders
+# as other sounds ("Eek", "Ew", "ICH"); kwuh renders only
+# as "Qua" / "Cool" and its k-spellings are refused. The
+# experiment log (~/workspace/letter-clips-experiment) is
+# their record; the design avoidance stands — whole /
+# whole chants on ih anchors, silent key taps.
+SOUND_EDGE = {
+    "ay": [("ey", 100), ("ey", 85), ("ay", 118),
+           ("ey", 118), ("Ay", 100), ("ay.", 100)],
+    "uh": [("uhh", 100), ("uh", 118), ("a", 100),
+           ("a", 85), ("uh", 85), ("Uh", 100)],
+    "er": [("err", 118), ("ur", 118), ("err", 85),
+           ("er.", 100), ("urr", 118), ("Er", 100)],
+    "ks": [("kss", 100), ("kss", 118), ("kss", 85),
+           ("cks", 100), ("ks", 118), ("kss.", 100)],
+    "zzz": [("zz", 100), ("zz", 118), ("z", 118),
+            ("zzz", 118), ("zz", 85), ("Zzz", 100)],
+}
+
 
 # ---------------- attempts ----------------
 
@@ -499,6 +550,47 @@ def main():
                     "file": dest}
                 save_partial()
                 print("%s sound %s retry%d: %s (%r)" % (
+                    voice, key, n,
+                    "PASS" if ok else "fail: " + why, transcript),
+                    flush=True)
+                if ok:
+                    break
+
+    # Edge-case experiment pass (SOUND_EDGE above): the
+    # five sounds the 2026-12-29 experiment moved at all,
+    # on its own ladders — staged winning takes (e-file
+    # names) are reused byte-for-byte, fresh takes at any
+    # rung are gated exactly like every other pass.
+    for key, tries in sorted(SOUND_EDGE.items()):
+        for voice in VOICES:
+            job = ("sound", key, voice)
+            row = results.get(job)
+            if row and row["pass"]:
+                continue
+            for n, (text, speed) in enumerate(tries, 1):
+                dest = os.path.join(
+                    staging, "%s-sound-%s-e%d-p.mp3" % (voice, key, n))
+                if os.path.exists(dest) and os.path.getsize(dest) > 2000:
+                    dur = duration(dest)
+                else:
+                    name = "%s-sound-%s-e%d.mp3" % (voice, key, n)
+                    rel = os.path.relpath(os.path.join(staging, name), ws)
+                    raw = synthesize(text, VOICES[voice], speed, rel)
+                    if raw is None:
+                        continue
+                    dur = process(raw, dest)
+                transcript = transcribe(dest)
+                ok, why = judge("sound", key, transcript, dur)
+                results[job] = {
+                    "kind": "sound", "key": key, "voice": voice,
+                    "pass": ok, "attempts": 60 + n,
+                    "transcript": transcript, "text": text,
+                    "speed": speed, "duration": round(dur, 2),
+                    "note": "edge-case experiment variant %r: %s"
+                            % (text, why),
+                    "file": dest}
+                save_partial()
+                print("%s sound %s edge%d: %s (%r)" % (
                     voice, key, n,
                     "PASS" if ok else "fail: " + why, transcript),
                     flush=True)

@@ -195,11 +195,9 @@ pending.push((async () => {
   // sound and Whisper writes "son", a documented true
   // homophone): each word's whole clip in both voices, plus
   // the letter clips of its units' sounds in both voices
-  // (cat kuh/ah/tuh, dog duh/aw/guh, sun sss/nnn — sun's uh
-  // is a silent sound in the letter manifest, so it is not
-  // fetched: there is no clip to fetch).
-  eq(fetched.length, 22,
-    'clips: warming fetched the active words only (3 whole x 2 voices + 8 vouched sounds x 2 voices)');
+  // (cat kuh/ah/tuh, dog duh/aw/guh, sun sss/uh/nnn — uh won by the edge-case experiment; fetched now).
+  eq(fetched.length, 24,
+    'clips: warming fetched the active words only (3 whole x 2 voices + 9 vouched sounds x 2 voices)');
   ok(fetched.includes('audio/girl/word-cat.mp3') &&
      fetched.includes('audio/boy/letter-sound-kuh.mp3'),
     'clips: the first word\u2019s whole and sound clips were warmed');
@@ -259,33 +257,35 @@ pending.push((async () => {
 
 pending.push((async () => {
   // The middle-sound rule and the silent-sound rule, driven
-  // straight at the voices channel (the page scenarios seed
-  // edge anchors): TACO at its middle C repeats kuh THREE
-  // times; SUN at its middle U — uh, a sound the letter
-  // gate left silent even after the rework's bounded retry
-  // round — omits the middle entirely (whole / whole),
-  // never a substitute sound, never device speech.
+  // straight at the voices channel: TACO's middle kuh x3;
+  // SUN's uh and CAKE's ay middles (both won by the edge-case
+  // experiment) x3; PIG's ih middle (still unwon) omitted.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
   const w = dom.window;
   await flush();
-  const base = played.length;
   const voices = w.ReadingVoices.create({
     soundOn: () => true, chantToken: () => 7, report: () => {} });
-  const taco = w.ReadingWords.wordById('taco');
-  voices.speakChantFor(7, taco, 2, null, null);
-  await until(() => played.length >= base + 5, 'the medial chant plays');
-  deep(played.slice(base, base + 5),
+  const chant = async (id, pos, want, label) => {
+    const at = played.length;
+    voices.speakChantFor(7, w.ReadingWords.wordById(id), pos, null, null);
+    await until(() => played.length >= at + want.length, label);
+    deep(played.slice(at, at + want.length), want, label);
+  };
+  await chant('taco', 2,
     ['audio/girl/word-taco.mp3', 'audio/boy/letter-sound-kuh.mp3',
-     'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
-     'audio/girl/word-taco.mp3'],
+     'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-taco.mp3'],
     'medial: TACO at its middle C chants whole / kuh x3 / whole');
-  const sun = w.ReadingWords.wordById('sun');
-  voices.speakChantFor(7, sun, 1, null, null);
-  await until(() => played.length >= base + 7, 'the silent-anchor chant plays');
-  deep(played.slice(base + 5, base + 7),
-    ['audio/boy/word-sun.mp3', 'audio/girl/word-sun.mp3'],
-    'silent anchor: SUN at its middle U chants whole / whole — the silent sound earns no middle');
+  await chant('sun', 1,
+    ['audio/boy/word-sun.mp3', 'audio/girl/letter-sound-uh.mp3',
+     'audio/boy/letter-sound-uh.mp3', 'audio/girl/letter-sound-uh.mp3', 'audio/boy/word-sun.mp3'],
+    'upgraded anchor: SUN at its middle U chants whole / uh x3 / whole');
+  await chant('pig', 1, ['audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
+    'silent anchor: PIG at its middle I chants whole / whole — no middle');
+  await chant('cake', 1,
+    ['audio/boy/word-cake.mp3', 'audio/girl/letter-sound-ay.mp3',
+     'audio/boy/letter-sound-ay.mp3', 'audio/girl/letter-sound-ay.mp3', 'audio/boy/word-cake.mp3'],
+    'upgraded anchor: CAKE at its middle A chants whole / ay x3 / whole');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'silent anchor: no device speech sounds for a silent sound');
   dom.window.close();
