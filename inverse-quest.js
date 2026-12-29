@@ -351,6 +351,14 @@
       }
       return animation.finished.catch(() => {});
     }
+    /* Pairing cue (Matt, 2026-12-29): while a pair's cross shows,
+     * its two cars wear the iv-paired halo (inverse-quest.css) so
+     * which car cancels which reads at a glance. Toggled at exactly
+     * the sites that show/hide the cross itself. */
+    function pairRing(route, on) {
+      route.blue.classList.toggle('iv-paired', on);
+      route.gold.classList.toggle('iv-paired', on);
+    }
     function retrace(part, duration, delay = 0) {
       part.classList.remove('iv-old');
       if (!reduced() && part.animate) {
@@ -375,6 +383,7 @@
         return travel(moving, 100, 0, 290, () => {
           paint(moving, 'left');
           cross.classList.remove('iv-half');
+          pairRing({ blue, gold }, true);
         }).then(() => {
           arrivals.delete(blue);
           blue.classList.remove('iv-empty');
@@ -391,6 +400,7 @@
             partner.remove();
             moving.remove();
             cross.classList.add('iv-pair');
+            pairRing({ blue, gold }, true);
             upper.classList.add('iv-old');
           });
       }
@@ -411,11 +421,13 @@
       if (add) {
         blue.classList.remove('iv-empty');
         cross.classList.remove('iv-half');
+        pairRing({ blue, gold }, true);
         if (!second) upper.classList.add('iv-old');
         else upper.classList.remove('iv-old');
       } else {
         blue.classList.add('iv-empty');
         cross.classList.add('iv-pair');
+        pairRing({ blue, gold }, true);
         upper.classList.add('iv-old');
       }
     }
@@ -438,6 +450,7 @@
       for (const i of order) {
         const {gold, lower, cross} = routes[i];
         cross.classList.replace('iv-pair', 'iv-half');
+        pairRing(routes[i], false);
         const returning = car(board, 'right', i, 100);
         returning.classList.add('iv-return');
         retrace(lower, 300);
