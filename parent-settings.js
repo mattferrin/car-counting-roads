@@ -158,6 +158,16 @@
       render();
       return;
     }
+    /* The config's wordQuest section belongs to the Word Solve
+     * settings store (word-quest-settings.js), which writes it
+     * through its own load/save during this same visit; this
+     * page's copy is boot-time state and may predate a Words
+     * change made moments ago. Take the section from storage,
+     * never from the draft, so neither writer of the record can
+     * clobber the other's fields. */
+    var stored = QP.loadConfig(root.location.pathname).config;
+    if (stored.wordQuest) config.wordQuest = stored.wordQuest;
+    else delete config.wordQuest;
     config = QP.saveConfig(root.location.pathname, profileName, config);
     render();
   }

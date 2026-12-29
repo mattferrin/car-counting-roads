@@ -429,7 +429,8 @@ body.startup-blocked .page{visibility:hidden}
        marker, session storage only; word-quest-card.js does the
        same for arrivals through the game list). The controller
        re-validates the fragment in full; a fragment that fails
-       there lands on the test-only notice, marker or not. -->
+       there is simply an ordinary arrival and plays the
+       ordinary session, marker or not. -->
   <script>
   try {
     var _p = 'default';
@@ -556,25 +557,21 @@ body.startup-blocked .page{visibility:hidden}
     <div class="caption-bar" id="captions" aria-live="polite"></div>
 
     <!-- Placement view (scenario=placement only): the REAL
-         "Pick a game" screen (games.html), framed live below with
-         the wordQuest flag switched on for the frame's session
-         only. Word Solve is part of Solve, so its card sits
-         inside the Solve group. The frame's src is set by
+         "Pick a game" screen (games.html), framed live below.
+         Word Solve is part of Solve, so when Words is on in
+         Parental Settings its card sits inside the Solve group;
+         the frame shows the picker exactly as the persisted
+         settings configure it. The frame's src is set by
          word-quest.js when this scenario opens. -->
     <section id="placement" hidden>
-      <p class="wq-place-note">Placement — the real “Pick a game” screen, live in the frame below, with Word Solve switched on for this session only, inside the Solve group. The real screen (flag off) does not have this card.</p>
+      <p class="wq-place-note">Placement — the real “Pick a game” screen, live in the frame below. Word Solve is part of Solve: with Words on in Parental Settings, its card sits inside the Solve group.</p>
       <iframe id="placement-frame" class="wq-place-frame" title="Pick a game — Word Solve inside Solve"></iframe>
     </section>
 
   </main>
 </div>
 
-<div id="test-only" hidden>
-  <h1>Word Solve</h1>
-  <p>Word Solve runs on the test site, through its test links, while the wordQuest flag is off.</p>
-</div>
-
-<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1" defer></script><script src="product-flags.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="reading-words.js" defer></script><script src="reading-rotation.js" defer></script><script src="reading-session.js" defer></script><script src="reading-decode.js" defer></script>
+<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1" defer></script><script src="profiles.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="reading-words.js" defer></script><script src="reading-rotation.js" defer></script><script src="reading-session.js" defer></script><script src="reading-decode.js" defer></script>
 <script src="reading-naked.js" defer></script><script src="reading-alpha.js" defer></script><script src="reading-keyboard.js" defer></script><script src="reading-word-clips.js" defer></script><script src="reading-letter-clips.js" defer></script><script src="reading-voices.js" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
 <script src="quest-songs.js" defer></script>
 <script src="quest-audio.js" defer></script>

@@ -1,31 +1,26 @@
-/* Word Quest card for the game list (games.html).
+/* Word Solve card for the game list (games.html).
  *
- * Word Quest is part of Solve: Solve is the subject-neutral
+ * Word Solve is part of Solve: Solve is the subject-neutral
  * find-the-missing-piece mode, and words are one subject of it
  * alongside maths. This script adds the game's Solve card to the
- * Solve group on the game list — but only when the `wordQuest`
- * product flag (product-flags.js) is on. The flag is off, so in
- * the product this script does nothing at all and the rendered
- * game list is exactly the page as it ships today: no card, no
- * link to the prototype.
+ * Solve group on the game list when the parent has turned Words
+ * on in Parental Settings. Words defaults OFF — a parent turns
+ * it on deliberately — so with the persisted settings at their
+ * defaults this script changes nothing at all and the rendered
+ * game list is exactly the page as it ships without Words: no
+ * card, no glyph treatment, no class.
  *
- * Session override (preview only): on /test/ paths, a fragment of
- * #wordQuest=session turns the card on for this page view only.
- * The override is a local variable's worth of state — nothing is
- * written to any storage, it dies with the page, and it is
- * ignored on every non-/test/ path, where the product flag is
- * the only gate. This is how the placement state link on the
- * prototype page shows the real game list with the card in
- * place.
+ * The fragment #wordQuest=session (the word page's Back chip
+ * target, and the placement state link) is a legacy parameter
+ * that gates nothing now; its one remaining effect is the
+ * direct-entry marker below.
  */
 (function (root) {
   'use strict';
   if (!root.document) return;
   var doc = root.document;
 
-  function sessionOverride() {
-    var pathname = root.location.pathname || '';
-    if (!/^\/test\//.test(pathname)) return false;
+  function sessionLinkArrival() {
     var hash = root.location.hash || '';
     if (hash.charAt(0) !== '#') return false;
     try {
@@ -37,25 +32,21 @@
     return /^\/test\//.test(root.location.pathname || '') ? '/test/' : '/';
   }
 
-  /* Direct entry: a validated /test/ session override is a
-   * state link, and state links are direct entry — the picker
-   * is a post-Play page, and adult-nav bounces a fresh arrival
-   * that never passed Play. So an override arrival records
-   * entry for this session exactly as the gate's Play forward
-   * does (the registered mathachoo:entered:<env> marker, in
-   * session storage only; it dies with the tab). The marker is
-   * never set when the product flag is what turned the card
-   * on: real entry is then Play's own business, as today. */
+  /* Direct entry: a state-link arrival is direct entry — the
+   * picker is a post-Play page, and adult-nav bounces a fresh
+   * arrival that never passed Play. So an arrival carrying the
+   * state-link fragment records entry for this session exactly
+   * as the gate's Play forward does (the registered
+   * mathachoo:entered:<env> marker, in session storage only; it
+   * dies with the tab). Ordinary arrivals never set it: real
+   * entry is Play's own business, as today. */
   function markSessionEntered() {
     try {
       root.sessionStorage.setItem('mathachoo:entered:' + environment(), '1');
     } catch (e) {}
   }
 
-  var viaOverride = sessionOverride();
-  var productFlag = root.ProductFlags;
-  if (!viaOverride && !(productFlag && productFlag.wordQuest)) return;
-  if (viaOverride) markSessionEntered();
+  if (sessionLinkArrival()) markSessionEntered();
 
   /* The card is a Solve card, so it follows the Solve cards'
    * visibility rule: guided challenges off means no Solve cards. */
@@ -69,33 +60,20 @@
   if (!games || games.querySelector('[data-card="word-quest"]')) return;
 
   /* Category reflection: the Parental Settings category
-   * switches (word-quest-settings.js) keep their state in the
-   * session settings record; an off category is ABSENT from
+   * switches keep their state in the parent configuration's
+   * wordQuest section, read here through the one store
+   * (word-quest-settings.js); an off category is ABSENT from
    * the game list, never greyed. Numbers off hides the maths
    * Solve cards (a class the stylesheet keys on, so the cards
    * stay hidden whatever games.js does with their hidden
    * attribute); Words off means this card is never added. Both
-   * off leaves Explore alone. No record — the common case
-   * outside a settings visit — means both on. */
-  function settingsKey() { return 'word-quest:settings'; }
-  function categoryState() {
-    try {
-      var raw = root.sessionStorage.getItem(settingsKey());
-      if (!raw) return { numbers: true, words: false };
-      var cats = JSON.parse(raw).categories || {};
-      return { numbers: cats.numbers !== false, words: cats.words === true };
-    } catch (e) { return { numbers: true, words: false }; }
-  }
-  var cats = categoryState();
-  /* Words defaults OFF in flag-on sessions (Matt, 2026-12-28): a
-   * parent turns it on deliberately in Parental Settings. The
-   * session override is a state link, and state links seed the
-   * state they need — with no settings record yet, an override
-   * arrival previews the card exactly as before; an existing
-   * record is the parent's deliberate state and always wins. */
-  if (viaOverride && !root.sessionStorage.getItem(settingsKey())) {
-    cats.words = true;
-  }
+   * off leaves Explore alone. No section — the common case
+   * before a parent ever opens Words — means the defaults:
+   * Numbers on, Words off. */
+  var store = root.WordQuestSettings;
+  var cats = (store && store.read)
+    ? store.read().categories
+    : { numbers: true, words: false };
   if (!cats.numbers) games.classList.add('wq-numbers-off');
 
   var LINK = 'word-quest.html' +
@@ -161,10 +139,10 @@
    * re-measures it; the letters use their own ink-centred
    * placement (see the note at the card markup — a digit's ink
    * fills its measured box, a lowercase letter's does not).
-   * This runs only when this script runs — flag on or the
-   * /test/ session override — so the flag-off game list keeps
-   * exactly the card art it ships today, and the maths cards'
-   * own markup is never edited. */
+   * This runs only when Words is on — the unified Solve-card
+   * treatment is part of the Words-on presentation — so with
+   * Words off the game list keeps exactly the card art it ships
+   * today, and the maths cards' own markup is never edited. */
   var GLYPH_FILL = { '#eff3f9': '#b9cfe2', '#faf0e9': '#e2c9b4' };
   var DIGIT_LIFT = 0.344; // of font size, below the circle centre
   function addNumberGlyphs(cardEl, numbers) {
@@ -188,7 +166,7 @@
       svg.appendChild(t);
     });
   }
-  if (cats.numbers) {
+  if (cats.words && cats.numbers) {
     addNumberGlyphs(games.querySelector('[data-card="addition-quest"]'),
       ['2', '3']);
     addNumberGlyphs(games.querySelector('[data-card="cancellation-quest"]'),

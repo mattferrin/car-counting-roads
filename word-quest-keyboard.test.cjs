@@ -27,7 +27,7 @@ const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
-const scripts = ['product-flags.js', 'word-quest-settings.js',
+const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'reading-word-clips.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',

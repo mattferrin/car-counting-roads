@@ -1,0 +1,283 @@
+'use strict';
+/* Word Solve, integrated: migration, persistence, and Matt's
+ * acceptance flow, driven end to end across the three pages
+ * that share the parent configuration.
+ *
+ * The Words settings record used to live in session storage
+ * behind the (now deleted) wordQuest product flag. It now rides
+ * the parent configuration as its `wordQuest` section. These
+ * boots pin:
+ *  - migration: a saved config from before the section existed
+ *    loads with its math state exactly as it was and gains no
+ *    invented section; the store reads the Words defaults. A
+ *    junk section falls back to the defaults and is replaced
+ *    by the first good write, math untouched.
+ *  - persistence: what a parent sets in Parental Settings is
+ *    in the config afterwards, survives a full reload of every
+ *    page, and cannot be clobbered by the config's other
+ *    writer (parent-settings.js takes the section from storage
+ *    at save time — pinned by saving a math change after a
+ *    Words change in the same visit).
+ *  - the flow: fresh load → Words card present (off,
+ *    EXPERIMENTAL) → Words ON + Numbers OFF → the picker offers
+ *    Word Solve and Explore only → a word encounter plays →
+ *    reload → the settings are exactly as set. And the inverse:
+ *    Words off restores the picker exactly as it ships today.
+ * The retired session key is never written by any page.
+ * Run: NODE_PATH=<jsdom> node word-quest-integration.test.cjs */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+let checks = 0;
+const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const deep = (a, b, m) => {
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m); checks++;
+};
+const ok = (v, m) => { assert.ok(v, m); checks++; };
+
+const { FULL_DEFAULTS } =
+  require('./test-helpers/word-quest-settings-harness.cjs');
+const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const GATE_FILES = ['theme-switch.js', 'profiles.js', 'quest-range.js',
+  'dual-range.js', 'parent-settings.js', 'subject-badges.js',
+  'reading-words.js', 'word-quest-settings.js'];
+const GAMES_FILES = ['profiles.js', 'word-quest-settings.js',
+  'games.js', 'word-quest-card.js'];
+const WORD_FILES = ['profiles.js', 'word-quest-settings.js',
+  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
+  'reading-keyboard.js', 'reading-word-clips.js', 'reading-voices.js',
+  'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'quest-celebration.js', 'word-quest-celebration.js', 'word-quest.js'];
+const CONFIG_KEY = 'quest-config:/test/:default';
+const SESSION_KEY = 'word-quest:settings';
+
+function seed(dom, snap) {
+  if (!snap) return;
+  for (const k of Object.keys(snap)) {
+    dom.window.localStorage.setItem(k, snap[k]);
+  }
+}
+function snapshot(w) {
+  const out = {};
+  for (let i = 0; i < w.localStorage.length; i++) {
+    const k = w.localStorage.key(i);
+    out[k] = w.localStorage.getItem(k);
+  }
+  return out;
+}
+function bootGate(snap, url) {
+  const dom = new JSDOM(read('index.html'),
+    { url: url || 'https://mathachoo.com/test/index.html',
+      runScripts: 'dangerously' });
+  seed(dom, snap);
+  for (const f of GATE_FILES) dom.window.eval(read(f));
+  return dom;
+}
+function bootGames(snap, url) {
+  const dom = new JSDOM(read('games.html'),
+    { url: url || 'https://mathachoo.com/test/games.html',
+      runScripts: 'dangerously' });
+  seed(dom, snap);
+  for (const f of GAMES_FILES) dom.window.eval(read(f));
+  return dom;
+}
+function bootWord(snap, url) {
+  const dom = new JSDOM(read('word-quest.html'),
+    { url: url || 'https://mathachoo.com/test/word-quest.html',
+      runScripts: 'dangerously', pretendToBeVisual: true });
+  seed(dom, snap);
+  for (const f of WORD_FILES) dom.window.eval(read(f));
+  return dom;
+}
+const storedConfig = (w) => JSON.parse(w.localStorage.getItem(CONFIG_KEY));
+const wordsCard = (doc) => doc.querySelector('[data-cat-card="words"]');
+const numbersCard = (doc) => doc.querySelector('[data-cat-card="numbers"]');
+const pickerCards = (doc) => [...doc.querySelectorAll('article.choose-game')]
+  .map((c) => c.dataset.card);
+
+/* ---- migration: a pre-section config loads, math exact ---- */
+{
+  const QP = require('./profiles.js');
+  const backing = {};
+  const storage = {
+    getItem: (k) => (k in backing ? backing[k] : null),
+    setItem: (k, v) => { backing[k] = String(v); },
+    removeItem: (k) => { delete backing[k]; }
+  };
+  const before = { version: 2,
+    operations: { addition: true, cancellation: false },
+    modes: { guided: true, free: false },
+    independentAnswers: false, soundAllowed: false,
+    theme: 'mermaids', range: { lower: 5, upper: 50 } };
+  backing[CONFIG_KEY] = JSON.stringify(before);
+  const loaded = QP.loadConfig('/test/index.html', storage);
+  eq(loaded.config.wordQuest, undefined,
+    'migration: no wordQuest section is invented on load');
+  deep({ operations: loaded.config.operations, modes: loaded.config.modes,
+    independentAnswers: loaded.config.independentAnswers,
+    soundAllowed: loaded.config.soundAllowed, theme: loaded.config.theme,
+    range: loaded.config.range }, {
+    operations: before.operations, modes: before.modes,
+    independentAnswers: false, soundAllowed: false,
+    theme: 'mermaids', range: { lower: 5, upper: 50 } },
+    'migration: the math state loads exactly as it was saved');
+  QP.saveConfig('/test/index.html', 'default', loaded.config, storage);
+  eq(JSON.parse(backing[CONFIG_KEY]).wordQuest, undefined,
+    'migration: a plain re-save still carries no section');
+  deep(JSON.parse(backing[CONFIG_KEY]).range, { lower: 5, upper: 50 },
+    'migration: the re-saved math state is unchanged');
+  /* The store reads the same config as the Words defaults. */
+  const dom = bootGate({ [CONFIG_KEY]: backing[CONFIG_KEY] });
+  deep(dom.window.WordQuestSettings.read(), FULL_DEFAULTS,
+    'migration: the store reads the Words defaults for a pre-section config');
+  eq(wordsCard(dom.window.document)
+    .querySelector('[data-cat-toggle]').checked, false,
+    'migration: the Words card stands off for a pre-section config');
+  dom.window.close();
+}
+
+/* ---- migration: a junk section falls back, then is replaced ---- */
+{
+  const junk = { version: 2, range: { lower: 5, upper: 50 },
+    wordQuest: { minSounds: 'many', categories: { words: 'yes' } } };
+  const dom = bootGate({ [CONFIG_KEY]: JSON.stringify(junk) });
+  const S = dom.window.WordQuestSettings;
+  deep(S.read(), FULL_DEFAULTS,
+    'junk section: the store falls back to the defaults');
+  const next = JSON.parse(JSON.stringify(FULL_DEFAULTS));
+  next.categories = { numbers: true, words: true };
+  eq(S.write(next), true, 'junk section: a good write lands');
+  deep(storedConfig(dom.window).wordQuest, next,
+    'junk section: the write replaced the section wholesale');
+  deep(storedConfig(dom.window).range, { lower: 5, upper: 50 },
+    'junk section: the math range is untouched by the Words write');
+  dom.window.close();
+}
+
+/* ---- Matt's flow, end to end ---- */
+let flowSnap;
+{
+  /* Fresh load: the Words card is there, off, EXPERIMENTAL. */
+  const dom = bootGate(null);
+  const doc = dom.window.document;
+  const words = wordsCard(doc);
+  ok(words, 'flow: the Words card is in Parental Settings on a fresh load');
+  eq(words.querySelector('.wq-exp-tag').textContent, 'Experimental',
+    'flow: the Words card carries the EXPERIMENTAL label');
+  eq(words.querySelector('[data-cat-toggle]').checked, false,
+    'flow: Words starts OFF');
+  eq(numbersCard(doc).querySelector('[data-cat-toggle]').checked, true,
+    'flow: Numbers starts on');
+  deep(dom.window.WordQuestSettings.read(), FULL_DEFAULTS,
+    'flow: a fresh load reads the clean defaults');
+  /* Turn Words ON and Numbers OFF, by hand, in settings. */
+  words.querySelector('[data-cat-toggle]').click();
+  numbersCard(doc).querySelector('[data-cat-toggle]').click();
+  const cfg = storedConfig(dom.window);
+  deep(cfg.wordQuest.categories, { numbers: false, words: true },
+    'flow: the flips persisted into the config\u2019s wordQuest section');
+  deep(cfg.operations, { addition: true, cancellation: true },
+    'flow: the math operation selections are untouched by the flips');
+  eq(dom.window.sessionStorage.getItem(SESSION_KEY), null,
+    'flow: the retired session key is never written');
+  flowSnap = snapshot(dom.window);
+  dom.window.close();
+}
+{
+  /* The picker offers Word Solve and Explore only. */
+  const dom = bootGames(flowSnap);
+  const doc = dom.window.document;
+  ok(doc.querySelector('[data-card="word-quest"]'),
+    'flow: the picker offers the Word Solve card');
+  ok(doc.querySelector('.choose-games').classList.contains('wq-numbers-off'),
+    'flow: the maths Solve cards are hidden (numbers-off class)');
+  ok(doc.querySelector('[data-card="free-play"]'),
+    'flow: Explore is still offered');
+  eq(dom.window.sessionStorage.getItem(SESSION_KEY), null,
+    'flow: the picker writes no session record either');
+  dom.window.close();
+}
+{
+  /* A word encounter plays from an ordinary arrival. */
+  const dom = bootWord(flowSnap);
+  const doc = dom.window.document;
+  eq(doc.getElementById('encounter').hidden, false,
+    'flow: the first word encounter is up');
+  ok(dom.window.ReadingQuest.chantText().includes('CAT'),
+    'flow: the encounter is the bank\u2019s first word at the default span');
+  dom.window.close();
+}
+{
+  /* Reload: the settings are exactly as set. */
+  const dom = bootGate(flowSnap);
+  const doc = dom.window.document;
+  eq(wordsCard(doc).querySelector('[data-cat-toggle]').checked, true,
+    'reload: Words is still ON');
+  eq(numbersCard(doc).querySelector('[data-cat-toggle]').checked, false,
+    'reload: Numbers is still OFF');
+  eq(wordsCard(doc).querySelector('[data-wq-output="upper"]').textContent, '3',
+    'reload: encoding still ends at 3 sounds');
+  eq(wordsCard(doc).querySelector('[data-dec-output="upper"]').textContent, '4',
+    'reload: decoding still ends at 4 sounds');
+  deep(dom.window.WordQuestSettings.read().categories,
+    { numbers: false, words: true },
+    'reload: the persisted categories are exactly as set');
+  dom.window.close();
+}
+
+/* ---- the other writer cannot clobber the section ---- */
+{
+  const dom = bootGate(flowSnap);
+  const doc = dom.window.document;
+  /* A math save in the same visit (the Addition selection routes
+   * through parent-settings' own update/save): */
+  numbersCard(doc).querySelector('[data-operation="addition"]').click();
+  const cfg = storedConfig(dom.window);
+  eq(cfg.operations.addition, false,
+    'clobber: the math save landed (Addition now off)');
+  deep(cfg.wordQuest.categories, { numbers: false, words: true },
+    'clobber: the Words section survived the math save — ' +
+    'parent-settings took it from storage, not its stale draft');
+  dom.window.close();
+}
+
+/* ---- the inverse: Words off restores today's picker exactly ---- */
+{
+  const dom = bootGate(flowSnap);
+  const doc = dom.window.document;
+  wordsCard(doc).querySelector('[data-cat-toggle]').click();
+  numbersCard(doc).querySelector('[data-cat-toggle]').click();
+  const snap = snapshot(dom.window);
+  dom.window.close();
+  const games = bootGames(snap);
+  const gdoc = games.window.document;
+  deep(pickerCards(gdoc), ['addition-quest', 'cancellation-quest', 'free-play'],
+    'inverse: the card set is exactly today\u2019s');
+  eq(gdoc.querySelectorAll('.card-art-glyph').length, 0,
+    'inverse: no glyph treatment is added');
+  ok(!gdoc.querySelector('.choose-games').classList.contains('wq-numbers-off'),
+    'inverse: no numbers-off class');
+  games.window.close();
+}
+
+/* ---- both on: Solve presents every enabled operation ---- */
+{
+  const dom = bootGate(null);
+  wordsCard(dom.window.document).querySelector('[data-cat-toggle]').click();
+  const snap = snapshot(dom.window);
+  dom.window.close();
+  const games = bootGames(snap);
+  const gdoc = games.window.document;
+  deep(pickerCards(gdoc),
+    ['addition-quest', 'cancellation-quest', 'word-quest', 'free-play'],
+    'both on: Solve presents the numbers operations and the words ' +
+    'operation side by side');
+  eq(gdoc.querySelectorAll('.card-art-glyph').length, 4,
+    'both on: the unified glyph treatment covers the maths cards');
+  games.window.close();
+}
+
+console.log(`word-quest-integration: ${checks} checks passed`);

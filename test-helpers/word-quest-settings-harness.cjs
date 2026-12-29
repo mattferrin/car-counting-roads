@@ -1,47 +1,47 @@
 'use strict';
 /* The Word Solve settings suites' shared harness
  * (word-quest-settings.test.cjs + word-quest-settings-harmony.
- * test.cjs): boot the gate with the flag on or off, seed the
- * parent config and the session settings record, and read the
- * panel's cards. One mechanism, both suites — the pattern of
- * test-helpers/power-lesson-drive.cjs. Assertions stay in the
- * suites (each counts its own checks); this module only builds
- * worlds and finds elements. */
+ * test.cjs): boot the gate, seed the parent config — the Words
+ * settings record rides inside it as its `wordQuest` section —
+ * and read the panel's cards. One mechanism, both suites — the
+ * pattern of test-helpers/power-lesson-drive.cjs. Assertions
+ * stay in the suites (each counts its own checks); this module
+ * only builds worlds and finds elements. */
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const indexHtml = read('index.html');
-const FILES = ['product-flags.js', 'theme-switch.js', 'profiles.js',
+const FILES = ['theme-switch.js', 'profiles.js',
   'quest-range.js', 'dual-range.js', 'parent-settings.js',
   'subject-badges.js', 'reading-words.js',
   'word-quest-settings.js'];
 
 function boot(url, opts) {
   opts = opts || {};
+  /* The stored config: the caller's seed, with the Words
+   * record placed in its wordQuest section when one is given
+   * (on the harness CONFIG when no config seed is given). */
+  let stored = opts.seedConfig
+    ? JSON.parse(JSON.stringify(opts.seedConfig)) : null;
+  if (opts.seedSettings) {
+    if (!stored) stored = JSON.parse(JSON.stringify(CONFIG));
+    stored.wordQuest = JSON.parse(JSON.stringify(opts.seedSettings));
+  }
   const dom = new JSDOM(indexHtml, {
     url, runScripts: 'dangerously',
     beforeParse(window) {
-      if (opts.seedConfig) {
+      if (stored) {
         window.localStorage.setItem('quest-config:/test/:default',
-          JSON.stringify(opts.seedConfig));
+          JSON.stringify(stored));
         window.localStorage.setItem('quest-config:/:default',
-          JSON.stringify(opts.seedConfig));
+          JSON.stringify(stored));
       }
     }
   });
   const w = dom.window;
-  if (opts.seedSettings) {
-    w.sessionStorage.setItem('word-quest:settings',
-      JSON.stringify(opts.seedSettings));
-  }
-  for (const f of FILES) {
-    w.eval(read(f));
-    if (f === 'product-flags.js' && opts.flagOn) {
-      w.ProductFlags.wordQuest = true;
-    }
-  }
+  for (const f of FILES) w.eval(read(f));
   return dom;
 }
 const CONFIG = { version: 2, operations: { addition: true, cancellation: true },
@@ -56,7 +56,8 @@ const FULL_DEFAULTS = {
 };
 /* A complete valid record with Words deliberately ON — the
  * parent's state the panel blocks exercise (Words defaults OFF
- * on a fresh session; that default is pinned separately). */
+ * until a parent turns it on; that default is pinned
+ * separately). */
 const WORDS_ON_RECORD = JSON.parse(JSON.stringify(FULL_DEFAULTS));
 WORDS_ON_RECORD.categories = { numbers: true, words: true };
 function block(doc) {
