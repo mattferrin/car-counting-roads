@@ -93,9 +93,15 @@ function boot(url, rngValue, spoken) {
   if (spoken) {
     // A recording speech synthesiser: every spoken line lands
     // in `spoken`, so a test can prove a tap said NOTHING.
+    // Utterances end as soon as they are spoken, so chained
+    // speech (the reward chant) runs to completion.
     dom.window.SpeechSynthesisUtterance = function (text) { this.text = text; };
     dom.window.speechSynthesis = {
-      speak: function (u) { spoken.push(u.text); },
+      speak: function (u) {
+        spoken.push(u.text);
+        if (u.onstart) u.onstart();
+        if (u.onend) u.onend();
+      },
       cancel: function () {},
       getVoices: function () { return []; },
       addEventListener: function () {},
@@ -171,7 +177,7 @@ function start(dom) {
   ok(!kite.classList.contains('rival-party'),
     'decode: the rival earns no celebration from a wrong tap');
   eq(doc.getElementById('captions').textContent, '',
-    'decode: the rival line is not a wrong-tap response');
+    'decode: the rival tap shows no line — its answer is spoken clips, never text');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: wrong taps do not complete the word');
   chips.find((b) => b.dataset.word === 'cat').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target picture completes, in place');
@@ -182,15 +188,21 @@ function start(dom) {
   ok(dom.window.ReadingQuest.chantText().includes('CAT'),
     'decode: the chant arrives as the reward too');
   eq(doc.getElementById('cheer').textContent, '',
-    'decode: the completion banner carries no prose — the rival line is spoken only');
+    'decode: the completion banner carries no prose — the party is spoken only');
   eq(doc.getElementById('cheer').hidden, true,
     'decode: the cheer stays empty and hidden, exactly as on the Solve pages');
+  ok(!doc.getElementById('cheer').textContent.includes('Kite'),
+    'decode: the completion party never mentions the rival — its moment was the tap');
   dom.window.close();
 }
 {
   // The same wrong taps, heard: with a recording synthesiser,
-  // a wrong picture — rival included — produces NO speech at
-  // all, and the encounter completes as if they never happened.
+  // a wrong picture produces NO device speech at all — the
+  // rival's answer is the canonical clip response (praise +
+  // the rival word's chant), which this harness cannot play,
+  // so it settles in silence; device speech is never the
+  // substitute. The encounter completes as if the taps never
+  // happened, and its speech is the TARGET's chant alone.
   const spoken = [];
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode', undefined, spoken);
   const doc = start(dom);
@@ -199,7 +211,7 @@ function start(dom) {
   const chips = [...doc.querySelectorAll('.wq-chip')];
   chips.find((b) => b.dataset.role === 'other').click();
   chips.find((b) => b.dataset.role === 'rival').click();
-  eq(spoken.length, 0, 'decode (heard): wrong taps — the rival included — say NOTHING');
+  eq(spoken.length, 0, 'decode (heard): wrong taps — the rival included — say NOTHING on the device voice');
   eq(doc.getElementById('captions').textContent, '',
     'decode (heard): wrong taps show no line');
   ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')),
@@ -207,12 +219,14 @@ function start(dom) {
   chips.find((b) => b.dataset.role === 'target').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'decode (heard): the target still completes after wrong taps');
-  ok(spoken.some((t) => t.includes('Kite takes K')),
-    'decode (heard): the rival line is SPOKEN at the completion — and only spoken');
+  ok(!spoken.some((t) => t.includes('Kite')),
+    'decode (heard): the completion never mentions the rival — its moment was the tap');
   eq(doc.getElementById('cheer').textContent, '',
-    'decode (heard): the spoken line never becomes visible prose');
+    'decode (heard): the completion carries no prose at all');
   ok(dom.window.ReadingQuest.statText().includes('First-tap completions: 1'),
     'decode (heard): the completion counts as first-tap — the state was untouched');
+  deep(spoken, ['CAT', 'kuh, kuh, at', 'CAT'],
+    'decode (heard): the completion speaks the TARGET\'s chant alone — the rival is never mentioned');
   dom.window.close();
 }
 {

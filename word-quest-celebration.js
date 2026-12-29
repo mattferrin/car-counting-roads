@@ -20,7 +20,11 @@
  * calls it from nextTurn, the way Solve's startExerciseSong
  * works); the closing song (Look Again) reaches the
  * celebration through the controller's own celebrationSong
- * hook, exactly the hook the quest controllers pass theirs.
+ * hook, exactly the hook the quest controllers pass theirs —
+ * and present() pulls the controller's single trigger
+ * (playCelebrationSong) once per completion, the way the
+ * quest controllers' win path does, with the presentation
+ * marked a final celebration so the song is its only music.
  * quest-clip-preload.js is deliberately NOT loaded on this
  * page: it would fetch the two counting sprites this page
  * never uses; the two songs warm through the transport
@@ -101,7 +105,19 @@
       showBanner();
       if (celebration) {
         celebration.present({ kind: 'ordinary', theme: deps.theme(),
-          ready: Promise.resolve() });
+          finalCelebration: true, ready: Promise.resolve() });
+        /* Look Again, the celebration song: the controller's
+         * one shared trigger, called once for this completion
+         * immediately after the presentation is staged —
+         * the quest controllers call it from their win path
+         * the same way. Fire-and-forget: nothing waits on it,
+         * and a song that cannot start is skipped silently.
+         * The presentation is a final celebration (above),
+         * so the song is its only music — no synthesized
+         * motif, no seasonal slot — exactly as in Solve. */
+        if (celebration.playCelebrationSong) {
+          celebration.playCelebrationSong();
+        }
         return;
       }
       var FB = window.CelebrationFallback;

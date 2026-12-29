@@ -306,6 +306,7 @@
       return { g: g, role: role, row: c.row, col: c.col, x: c.x };
     }
     return { target: target, rivalLetter: rival.letter,
+      rivalId: rival.example.toLowerCase(),
       line: rival.line, neighbour: near,
       items: [item(target, 'target'), item(rival.letter, 'rival'),
         item(near, 'neighbour')] };

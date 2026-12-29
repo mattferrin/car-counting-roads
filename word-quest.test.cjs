@@ -74,6 +74,7 @@ function mulberry(seed) {
   /* Rival trios: target + true rival + one same-row neighbour. */
   eq(cat.rival.letter, 'k', 'cat rival letter is k');
   eq(cat.rival.example, 'KITE', 'cat rival example word is KITE');
+  eq(W.rivalTrio(cat, 0, mulberry(1)).rivalId, 'kite', 'the trio names the rival word (its tap chants it)');
   ok(cat.rival.line.includes('KITE'), 'cat rival tap line names KITE');
   const sun = W.wordById('sun');
   eq(sun.rival.letter, 'c', 'sun rival letter is c');
@@ -325,8 +326,7 @@ function start(dom) {
   eq(doc.getElementById('celebrate-banner').hidden, false, 'the celebration banner shows in context');
   ok(doc.getElementById('celebrate-banner').classList.contains('show'),
     'the banner presents through the shared celebration mechanics (.show)');
-  eq(doc.getElementById('cheer').textContent, '',
-    'no visible celebratory words — the party line is spoken only, no placeholder');
+  eq(doc.getElementById('cheer').textContent, '', 'no visible celebratory words — the party is spoken only');
   eq(doc.getElementById('cheer').hidden, true, 'the cheer stays empty and hidden, as on the Solve pages');
   ok(!doc.body.textContent.includes('This would be a jingle'), 'no jingle-placeholder text anywhere on the page');
   dom.window.close();

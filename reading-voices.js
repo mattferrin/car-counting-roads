@@ -24,6 +24,15 @@
  * active words ahead of play, one bounded grace, per-clip
  * watchdogs, stop() cuts every source.
  *
+ * THE RIVAL RESPONSE (Matt, 2026-12-28) runs on this channel
+ * too: a rival tap (the rival picture in decoding, the rival
+ * key in encoding) is answered with the gated praise phrase
+ * ("Good job — almost!") and then the RIVAL word's own chant
+ * — same pattern, anchored on the rival sound, voices
+ * alternating across the whole response. Clips or silence,
+ * never a device voice: the rival's clips are vouched in the
+ * manifest's clips/rivals sections like any bank word's.
+ *
  * DEVICE SPEECH (words outside the clip bank — the 4–5-sound
  * words until their increment lands): the repetitions
  * alternate voices — girl, guy, girl — from
@@ -122,11 +131,46 @@
       next();
     }    var clips = createClipChannel(deps, speakChant);
     return { speakChant: speakChant, speakChantFor: clips.speakChantFor,
+      speakRivalResponse: clips.speakRivalResponse,
       warm: clips.warm, stop: clips.stop };
   }
 
   /* The canonical clip channel, as its own factory: create()
    * stays the small composition of the two chant channels. */
+  /* The rival word's clip entry: a bank word's own entry,
+   * or the manifest's rivals section for a non-bank rival. */
+  function rivalEntry(reg, rivalId) {
+    if (reg && reg.clips && reg.clips[rivalId]) {
+      return reg.clips[rivalId];
+    }
+    if (reg && reg.rivals && reg.rivals[rivalId]) {
+      return reg.rivals[rivalId];
+    }
+    return null;
+  }
+  function hasPraise(reg) {
+    return !!(reg && reg.phrases && reg.phrases['praise-almost']);
+  }
+  /* The response plan: the praise phrase (when vouched),
+   * then the rival's chant — whole / segmented (or whole) /
+   * whole — the voices alternating across the whole
+   * response from the lead. */
+  function rivalPlan(reg, rivalId, girlLeads) {
+    var lead = girlLeads ? 'girl' : 'boy';
+    var other = lead === 'girl' ? 'boy' : 'girl';
+    var plan = [];
+    function push(id, kind) {
+      plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
+    }
+    if (hasPraise(reg)) push('praise-almost', 'phrase');
+    var entry = rivalEntry(reg, rivalId);
+    if (entry) {
+      push(rivalId, 'whole');
+      push(rivalId, entry.seg ? 'seg' : 'whole');
+      push(rivalId, 'whole');
+    }
+    return plan;
+  }
   function createClipChannel(deps, deviceChant) {
     var audioCtx = null;
     var clipBuffers = {};  // "girl:cat:whole" -> AudioBuffer (or false)
@@ -137,6 +181,7 @@
     function registry() { return window.ReadingWordClips || null; }
     function clipKey(voice, id, kind) { return voice + ':' + id + ':' + kind; }
     function clipUrl(voice, id, kind) {
+      if (kind === 'phrase') return 'audio/' + voice + '/' + id + '.mp3';
       return 'audio/' + voice + '/word-' + id +
         (kind === 'seg' ? '-seg' : '') + '.mp3';
     }
@@ -267,7 +312,7 @@
      * play the plan in order — or settle visual-only if the
      * clips are not all in hand, the context is not running,
      * or the chant was stopped while it acquired. */
-    function runClipPlan(my, plan, needed, id, token, onstart) {
+    function runClipPlan(my, plan, needed, token, onstart) {
       if (my.done) return;
       var ready = !!(audioCtx && audioCtx.state === 'running' &&
         needed.every(function (key) { return !!clipBuffers[key]; }));
@@ -293,7 +338,7 @@
           my.finish();
           return;
         }
-        playClip(plan[i][0], id, plan[i][1], my)
+        playClip(plan[i][0], plan[i][1], plan[i][2], my)
           .then(function () { step(i + 1); });
       })(0);
     }
@@ -310,19 +355,19 @@
      * alternates per chant; the middle part is the segmented
      * clip when the gate verified one for this word's stage-1
      * target (pos 0), else the other voice's whole word. */
-    function clipPlan(entry, pos) {
+    function clipPlan(entry, pos, id) {
       var lead = leadGirl ? 'girl' : 'boy';
       leadGirl = !leadGirl;
       var other = lead === 'girl' ? 'boy' : 'girl';
       var mid = (pos === 0 && entry.seg) ? 'seg' : 'whole';
-      return [[lead, 'whole'], [other, mid], [lead, 'whole']];
+      return [[lead, id, 'whole'], [other, id, mid], [lead, id, 'whole']];
     }
     /* Start loading every distinct clip the plan needs (plus a
      * context resume); returns the keys and the promises. */
-    function planLoads(plan, id) {
+    function planLoads(plan) {
       var needed = [];
       plan.forEach(function (part) {
-        var key = clipKey(part[0], id, part[1]);
+        var key = clipKey(part[0], part[1], part[2]);
         if (needed.indexOf(key) < 0) needed.push(key);
       });
       var loads = needed.map(function (key) {
@@ -337,7 +382,7 @@
     }
     /* The clip chant's first half: own the chain, then hand
      * the settled acquire to runClipPlan within the grace. */
-    function startClipChant(token, id, plan, onend, onstart) {
+    function startClipChant(token, plan, onend, onstart) {
       if (chain && !chain.done) chain.finish();
       var my = { done: false, cancelClip: null, onClipStart: null };
       my.finish = function () {
@@ -354,9 +399,9 @@
         my.finish();
         return;
       }
-      var prep = planLoads(plan, id);
+      var prep = planLoads(plan);
       boundedWait(prep.loads, CLIP_GRACE_MS).then(function () {
-        runClipPlan(my, plan, prep.needed, id, token, onstart);
+        runClipPlan(my, plan, prep.needed, token, onstart);
       });
     }
     /* The chant for one encounter target, on the right channel
@@ -386,9 +431,33 @@
         visualChant(onend, onstart);
         return;
       }
-      startClipChant(token, id, clipPlan(entry, pos), onend, onstart);
+      startClipChant(token, clipPlan(entry, pos, id), onend, onstart);
     }
-    return { speakChantFor: speakChantFor, warm: warm, stop: stop };
+    /* The rival tap's answer: the gated praise phrase, then
+     * the rival word's own chant in the encounter pattern —
+     * whole / segmented (anchored on the rival sound, pos 0)
+     * / whole — with the voices alternating across the WHOLE
+     * response, praise included. A rival word with no vouched
+     * entry earns silence, never a device voice; a praise the
+     * gate has not vouched for drops out of the plan and the
+     * chant still sounds. */
+    function speakRivalResponse(token, rivalId, onend, onstart) {
+      var reg = registry();
+      if (!rivalEntry(reg, rivalId) && !hasPraise(reg)) {
+        visualChant(onend, onstart);
+        return;
+      }
+      if (typeof fetch !== 'function' ||
+          !(window.AudioContext || window.webkitAudioContext)) {
+        visualChant(onend, onstart);
+        return;
+      }
+      var plan = rivalPlan(reg, rivalId, leadGirl);
+      leadGirl = !leadGirl;
+      startClipChant(token, plan, onend, onstart);
+    }
+    return { speakChantFor: speakChantFor,
+      speakRivalResponse: speakRivalResponse, warm: warm, stop: stop };
   }
 
   window.ReadingVoices = { create: create };
