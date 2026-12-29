@@ -158,8 +158,12 @@
       var parts = bond.dataset.pair.split(',');
       var x = Number(parts[0]), y = Number(parts[1]);
       bond.style.left = ((x + 0.5) * m.cellW) + 'px';
-      bond.style.top = (y * m.pairH + 2 + m.objH) + 'px';
-      bond.style.height = m.bond + 'px';
+      /* Bond runs through the pair: centre-to-centre plus 6px
+       * overshoot each end, behind the cross, symmetric about the
+       * pair centre (Matt, 2026-12-29; the gap-only line was
+       * swallowed by the cross once the corridor shrank). */
+      bond.style.top = (y * m.pairH + 2 + m.objH / 2 - 6) + 'px';
+      bond.style.height = (m.objH + m.bond + 12) + 'px';
     });
     Array.from(host.querySelectorAll('.pair-cross')).forEach(function (cross) {
       var parts = cross.dataset.pair.split(',');

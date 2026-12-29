@@ -527,8 +527,11 @@ CPres.run = async (opts) => {
       /\.corridor-pairs \.obj \{[^}]*margin: 0;/,
       'corridor objs carry no margin (caption .cancelled leak guard)');
     assert.match(css,
-      /\.pair-bond\.cancelled \{ opacity: 1; width: 4px; margin-left: -2px; background: #526473; \}/,
-      'a cancelled pair bond reads at full strength in the cross colour');
+      /\.pair-bond\.cancelled \{ opacity: 1; width: 3px; margin-left: -1.5px; background: #526473; \}/,
+      'a cancelled pair bond reads at full strength in the cross colour, finer than the #256 bar');
+    assert.match(css,
+      /\.pair-bond \{[^}]*margin-top: 0;/,
+      'the bond carries no top margin (caption .cancelled leak guard, same as the objs)');
     assert.match(css,
       /\.corridor-pairs \.obj\.cancelled \{[^}]*box-shadow: 0 0 0 2px rgba\(82, 100, 115, \.9\);/,
       'cancelled pair objs wear the shared slate halo');
