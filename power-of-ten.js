@@ -2228,6 +2228,65 @@
     function settlePatternVisit() {
       patternVisitKey = null;
     }
+
+    /* A counted win from a host page outside the arithmetic
+     * journey (Word Solve hosts this same session): the win
+     * records in the shared victory ledger exactly once
+     * through progression.recordSharedWin (a direct
+     * collection — no cadence, obligation or journey state
+     * is touched), and the standing pattern stash lands on
+     * it through the same landing the arithmetic win
+     * presentation runs: PP.landStash under the same gate,
+     * the completion assessed on the as-landed sequence, and
+     * the pattern bonus committed at the landing when the
+     * landing completes the pattern. The shelf and counter
+     * re-render to the settled truth immediately. Returns
+     * the settled ledger total and the pattern completion
+     * the landing produced, if any, so the host page's own
+     * celebration can present it through the shared
+     * celebration exactly as a Solve win does. */
+    function settleSharedWin(stamp) {
+      var rec = progression ? progression.recordSharedWin(stamp) : null;
+      var completion = null;
+      if (rec) {
+        updateSession();
+        if (patternPlayEnabled()) {
+          var landedPlay = null;
+          patternPlayMutate(function (play) {
+            landedPlay = PP.landStash(play, Math.random);
+            return landedPlay;
+          });
+          if (landedPlay && landedPlay.completion) {
+            completion = {
+              core: landedPlay.completion.core.slice(),
+              reps: landedPlay.completion.reps,
+              path: landedPlay.completion.path,
+            };
+            progression.awardPatternBonus();
+            updateSession();
+          }
+          /* The pattern step follows the win (presentWin's
+           * rule, same exclusions): plan the post-win visit
+           * unless the shared journey's next slot is already
+           * the interior of a committed pair — a reservation,
+           * an inverse's mirror half, or a non-Power
+           * obligation. A word win always counts and is never
+           * a repair, so those two presentWin conditions hold
+           * by construction. */
+          var follows = !gentle &&
+            (!session.journey.obligation ||
+              session.journey.obligation.kind === 'power') &&
+            !session.journey.reservation &&
+            !(session.journey.active &&
+              session.journey.active.inverse === 2);
+          planPatternVisit({ id: rec.eventId }, follows);
+        }
+      }
+      renderShelf(null);
+      var totals = PV ? PV.totals(session.pattern) : null;
+      return { total: totals ? totals.total : (rec ? rec.after.total : 0),
+        completion: completion };
+    }
     function renderActiveArea(presentation) {
       if (patternPlayEnabled() && renderPatternPlayArea(presentation)) return;
       if (gentle || !PV) return;
@@ -5912,6 +5971,15 @@
           : null;
       },
       settlePatternVisit: settlePatternVisit,
+      /* Host pages outside the arithmetic journey (Word
+       * Solve): settleSharedWin counts a win in the shared
+       * session and lands the standing stash on it;
+       * patternVisitDue reports whether that settle planned
+       * the pattern step to follow it. */
+      settleSharedWin: settleSharedWin,
+      patternVisitDue: function () {
+        return patternPlayEnabled() && !!patternVisitKey;
+      },
       refreshPatternSurface: function () { renderPatternSurface(); },
       startChoice: startChoice,
       startChoiceForButton: startChoiceForButton,

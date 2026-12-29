@@ -21,6 +21,11 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'reading-word-clips.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
+  'quest-range.js', 'addition-engine.js',
+  'cancellation-engine.js', 'pattern-victories.js', 'pattern-units.js',
+  'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
+  'power-of-ten.js', 'quest-pattern-entry.js',
+  'word-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
@@ -337,6 +342,10 @@ function bootWithSettings(url, record) {
   [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'free keys: the word completes');
+  doc.getElementById('new-mystery').click();
+  // Pattern in the mix: the pattern step follows the counted
+  // win, so the first Next presents it and the second leaves
+  // it — the next encounter starts after the interlude.
   doc.getElementById('new-mystery').click();
   eq(doc.getElementById('shift-btn').disabled, false, 'free keys: the next encounter keeps Shift enabled');
   dom.window.close();

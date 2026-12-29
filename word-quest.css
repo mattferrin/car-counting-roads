@@ -216,6 +216,48 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 /* A wrong chip is never locked or dimmed: the tap is simply
  * not accepted (the Power of Ten rule) and the choice stays
  * live — see onDecodePick in reading-decode.js. */
+/* The CORRECT chip, the moment it is tapped (Matt,
+ * 2026-12-29): the selection must be unmistakable in the
+ * tap's own frame, not only when the party arrives seconds
+ * later. The chosen picture takes the app's correct
+ * language — Pattern's green ring, the same outline values
+ * power-of-ten.css rings a right pick with (#1c7a38, the
+ * feedback green: correct/go only, red for nothing) — and
+ * lifts up and grows toward its reward presentation above,
+ * holding that hero place while the praise and the sequence
+ * play. The pictures not chosen recede — dimmer, a touch
+ * smaller: the choice is made. No face is repainted (the
+ * ring is an outline; the lift and the recede are transform
+ * and opacity), so the chips keep their registered Button
+ * Whites faces. In the word, the lit letter pops at the tap
+ * (the won state) and again at every repeat of its sound in
+ * the sequence (the pulse class, restarted per step by
+ * reading-decode.js from the sequence's own step events). */
+.wq-chip { transition: transform .35s ease, opacity .35s ease; }
+.wq-chip.wq-chip-correct { outline: 3px solid #1c7a38; outline-offset: 2px; }
+.wq-chip.wq-chip-hero { transform: translateY(-6px) scale(1.1); }
+.wq-chip.wq-chip-recede { opacity: .45; transform: scale(.95); }
+.equation.wq-eq-won .wq-lit { animation: wq-lit-pop .45s ease; }
+/* The pulse carries its OWN keyframes name, deliberately:
+ * if it shared the won pop's name, adding the class would
+ * only retime a finished animation — a CSS animation
+ * restarts when its NAME changes, not when its duration
+ * does. With a distinct name, each step's remove/re-add
+ * creates a fresh animation, and the selector needs no
+ * wq-lit, so a stage-4 anchor (blended, unlit by then)
+ * pulses too. (Both traps are browser-verified: the class
+ * alone, over a shared name, visibly did nothing.) */
+.equation.wq-eq-won .wq-lit-pulse { animation: wq-lit-pulse-pop .38s ease; }
+@keyframes wq-lit-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.4); }
+  100% { transform: scale(1); }
+}
+@keyframes wq-lit-pulse-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.4); }
+  100% { transform: scale(1); }
+}
 
 /* ---- the big word buttons ---- */
 .wq-big-btn {
@@ -250,4 +292,7 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   .wq-scaffold { animation: none; }
   .wq-alpha { animation: none; }
   .wq-mod-icon { transition: none; }
+  .wq-chip { transition: none; }
+  .equation.wq-eq-won .wq-lit,
+  .equation.wq-eq-won .wq-lit-pulse { animation: none; }
 }

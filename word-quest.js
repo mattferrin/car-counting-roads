@@ -106,8 +106,11 @@
     soundOn: soundOn, stopSpeech: stopSpeech
   });
   var party = solveParty.party;
+  var reducedMotion = solveParty.reducedMotion;
   function hideCelebration() { solveParty.hideCelebration(); }
-  function presentCelebration() { party.present(); }
+  function presentCelebration(patternCompletion) {
+    party.present(patternCompletion);
+  }
 
   /* ---------- placement view (its own scenario, no game) ---------- */
   if (spec.scenario === 'placement') {
@@ -143,6 +146,19 @@
     mode: function () { return MODE; }
   }) : null;
   var rotation = session.rotation;
+  /* ---------- the shared Solve session: Pattern in the mix ----------
+   * The page's binding to the shared session's Pattern
+   * strand lives in word-quest-pattern.js (the host over
+   * the shared session, the win settlement, the pattern
+   * entry): word completions settle there at the party,
+   * and the pattern step that follows a counted win is
+   * presented and left through it from the Next handler
+   * below. Absent the binding, the page plays as before. */
+  var patternHost = window.WordQuestPattern ? window.WordQuestPattern.create({
+    eqbar: document.querySelector('.eqbar'), $: $, doc: document,
+    soundOn: function () { return soundOn; },
+    reducedMotion: reducedMotion
+  }) : null;
   /* Warm the active words' canonical chant clips ahead of
    * play (the math sprites' pattern): only the rotation's
    * three active words, never the whole bank. */
@@ -293,9 +309,9 @@
    * greater praise, then the word's own sequence) — clips,
    * or a visual-only settle when the module is absent or
    * the word has no verified clips. */
-  function correctWith(token, word, pos, done, begin) {
+  function correctWith(token, word, pos, done, begin, onstep) {
     if (voices && voices.speakCorrectResponse) {
-      voices.speakCorrectResponse(token, word, pos, done, begin);
+      voices.speakCorrectResponse(token, word, pos, done, begin, onstep);
     } else { begin(); done(); }
   }
   /* The rival tap's answer, both operations: the voices module's
@@ -425,9 +441,9 @@
       syncKeyboardState: function () { kb.syncState(); },
       playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
-      playCorrectFor: function (word, pos, done) {
+      playCorrectFor: function (word, pos, done, onstep) {
         correctWith(++chantToken, word, pos, done,
-          function () { party.fadeOpening(); });
+          function () { party.fadeOpening(); }, onstep);
       },
       displayCase: function (g) { return kb.displayCase(g); },
       showParty: showParty,
@@ -460,6 +476,16 @@
   function showParty(word, firstTap, events, nakedRead) {
     $('cheer').textContent = '';
     $('cheer').hidden = true;
+    /* Pattern in the mix: this completion is a counted win in
+     * the SHARED Solve session, settled here at the one choke
+     * point every completion — either operation, the naked
+     * capstone — already funnels through (the binding in
+     * word-quest-pattern.js does the settling: the shared
+     * ledger records it, the standing stash lands on it, a
+     * completing landing makes this party the pattern
+     * celebration). The pattern step that follows the win is
+     * owed to the Next handler. */
+    var patternCompletion = patternHost ? patternHost.settle() : null;
     if (nakedRead) {
       $('said-btn').disabled = true; $('notyet-btn').disabled = true;
       $('mic-btn').disabled = true;
@@ -473,11 +499,33 @@
       kb.syncState();
     }
     party.fadeOpening();
-    presentCelebration();
+    presentCelebration(patternCompletion);
   }
 
   $('new-mystery').addEventListener('click', function () {
+    if (patternHost && patternHost.inVisit()) {
+      /* Leaving the pattern screen settles the visit through
+       * the shared door the Solve pages leave it by; the word
+       * rotation then resumes exactly where it left off — the
+       * interlude never touches it. */
+      patternHost.leaveVisit();
+      hideCelebration();
+      nextTurn();
+      return;
+    }
     hideCelebration();
+    /* The pattern step follows every counted win — its
+     * cadence in Solve, unchanged: when the last completion
+     * planned a visit, Next presents it (the shared pattern
+     * entry over the same shared session) instead of the
+     * next word, and the encounter sections step aside. */
+    if (patternHost && patternHost.presentVisit()) {
+      $('encounter').hidden = true;
+      $('naked').hidden = true;
+      $('chant-replay').hidden = true;
+      return;
+    }
+    if (patternHost) patternHost.clearDue();
     nextTurn();
   });
 

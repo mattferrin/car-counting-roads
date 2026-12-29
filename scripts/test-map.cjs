@@ -105,7 +105,7 @@ const AREAS = {
       // subject variant of the shared Solve machinery, at the root
       // beside the twin quests it shares it with.
       'word-quest.html', 'word-quest.css', 'word-quest.js',
-      'word-quest-celebration.js', 'reading-words.js',
+      'word-quest-celebration.js', 'word-quest-pattern.js', 'reading-words.js',
       'reading-rotation.js', 'reading-session.js',
       'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
       'reading-keyboard.js',
@@ -171,7 +171,7 @@ const AREAS = {
       'storage-registry.test.cjs', 'environment.test.cjs',
       'word-quest.test.cjs', 'word-quest-page.test.cjs',
       'word-quest-chant.test.cjs',
-      'word-quest-keyboard.test.cjs',
+      'word-quest-keyboard.test.cjs', 'word-quest-pattern.test.cjs',
       'reading-bank.test.cjs',
       'reading-decode.test.cjs', 'reading-trace.test.cjs',
       'count-quest.test.cjs', 'counting-bank.test.cjs',
@@ -503,6 +503,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'word-quest.css', reason: 'quest silo subject at the root: the Word Solve page sheet, loaded by word-quest.html at the slice root path, beside every other quest sheet' },
   { file: 'word-quest.js', reason: 'quest silo subject at the root: the Word Solve page controller, loaded by word-quest.html at the slice root path, beside every other quest module' },
   { file: 'word-quest-celebration.js', reason: 'quest silo subject at the root: the Word Solve page\u2019s binding to the shared QuestCelebration system, loaded by word-quest.html at the slice root path' },
+  { file: 'word-quest-pattern.js', reason: 'quest silo subject at the root: the Word Solve page\u2019s binding to the shared Solve session\u2019s Pattern strand (the PowerTen host, the win settlement, the pattern entry), loaded by word-quest.html at the slice root path' },
   { file: 'reading-words.js', reason: 'quest silo subject at the root: the Word Solve word bank and keyboard data, loaded by word-quest.html at the slice root path' },
   { file: 'reading-rotation.js', reason: 'quest silo subject at the root: the Word Solve rotation engine, loaded by word-quest.html at the slice root path' },
   { file: 'reading-session.js', reason: 'quest silo subject at the root: the Word Solve session setup and state-link parser, loaded by word-quest.html at the slice root path' },
@@ -517,6 +518,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'word-quest-page.test.cjs', reason: 'quest silo suite (the Word Solve page itself: arrival and state-link semantics, settings-shaped sessions, free case keys, the Back anchor, the state-link catalog — split from word-quest.test.cjs at the size cap): root with every other quest suite, co-located with its subject' },
   { file: 'word-quest-chant.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve chant, its voices and its alpha line)' },
   { file: 'word-quest-keyboard.test.cjs', reason: 'quest silo suite (the Word Solve keyboard state: Hear again state fidelity, the completion board treatment and the Shift/Caps case machine — split from word-quest.test.cjs at the size cap): root with every other quest suite, co-located with its subject' },
+  { file: 'word-quest-pattern.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Pattern woven into Word Solve sessions: the shared strand, counter and celebration)' },
   { file: 'reading-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve bank)' },
   { file: 'reading-decode.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Word Solve decoding)' },
   { file: 'reading-trace.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding arrow trace)' },
@@ -659,7 +661,7 @@ const PAGE_LOADS = {
   'word-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-decode.js', 'reading-keyboard.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'solve-party.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
+loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-decode.js', 'reading-keyboard.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'solve-party.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-pattern.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
   },
   'count-quest.html': {
     bootArea: 'quest',

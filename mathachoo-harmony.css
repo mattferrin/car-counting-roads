@@ -335,12 +335,13 @@ body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-my
 body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token,
 body:has(> .page .stacked-garages) #operation-switch,
 body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button),
-body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic),
+body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pattern-eraser),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery,
 body:has(> .page .wq-board) #chant-replay,
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery,
-body:has(> .page .cq-board) #chant-replay {
+body:has(> .page .cq-board) #chant-replay,
+body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token {
   --tap-edge: 0 5px 0 var(--pc-ledge);
   --tap-lift: 0 7px 10px rgba(35,63,84,.12);
   --tap-shadow: var(--pc-raised);
@@ -484,6 +485,8 @@ body:has(> .page .stacked-garages) .power-ten-title button {color:var(--mh-power
 body:has(> .page .stacked-garages) .power-ten-choices button {color:var(--power-accent);border:3px solid var(--power-accent);}
 body:has(> .page .stacked-garages) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
 body:has(> .page .stacked-garages) .pattern-token:not(.erasable) {box-shadow:none;}
+body:has(> .page .wq-board) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
+body:has(> .page .wq-board) .pattern-token:not(.erasable) {box-shadow:none;}
 body:has(> .page .stacked-garages) .qc-down-cue {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
 /* Install is an adult utility; brand teal lives in text/border on the
  * same white face as every other pressable (Button Whites A). */
@@ -497,7 +500,7 @@ body:has(> main:not(.page)) .privacy-return {border:2px solid var(--pc-rim);bord
 #gate .parent-choice:has(input:disabled),
 body:has(> .page .stacked-garages) :is(.choice-btn,.keypad-key,.keypad-close,.i-know,.super-peek-btn,.pattern-eraser,.power-ten-title button,.power-ten-choices button,.qc-down-cue,.pill.sound):disabled,
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):disabled,
-body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound):disabled,
+body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound,.pattern-eraser):disabled,
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled,
 body:has(> .page .cq-board) :is(.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool,.pill.sound):disabled,
 body:has(> .page .cq-board) #celebrate-banner .new-mystery:disabled {box-shadow:none!important;}
@@ -511,7 +514,7 @@ body:has(> .page .cq-board) #celebrate-banner .new-mystery:disabled {box-shadow:
 body:has(> main:not(.page)) .privacy-return:active,
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.keypad-peek,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled),
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):active:not(:disabled),
-body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic):active:not(:disabled),
+body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pattern-eraser):active:not(:disabled),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:active:not(:disabled),
 body:has(> .page .wq-board) #chant-replay:active:not(:disabled),
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool):active:not(:disabled),
@@ -546,6 +549,9 @@ body:has(> .page .stacked-garages) .choice-btn.need-choice:disabled {box-shadow:
 /* Fusion ring is a regrouping cue on a reward token, not a control:
  * keep the ring; an erasable (actionable) token keeps ring + ledge. */
 body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token.fusion-next {
+  box-shadow:var(--pc-raised),0 2.5px 0 4px rgba(123,47,190,.45);
+}
+body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token.fusion-next {
   box-shadow:var(--pc-raised),0 2.5px 0 4px rgba(123,47,190,.45);
 }
 /* Review Next is the ordinary continuation, not a pattern peer: it
@@ -596,6 +602,7 @@ body:has(> .page .stacked-garages) .qc-down-cue,
 body:has(> main:not(.page)) .privacy-return,
 body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.review-next,
 body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic),
+body:has(> .page .wq-board) .pattern-eraser:not(.armed),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery,
 body:has(> .page .wq-board) #chant-replay,
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool),

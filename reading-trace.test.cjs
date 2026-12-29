@@ -7,10 +7,14 @@
  * pins what only a measured layout can show: the semi-transparent
  * SVG path hopping between the word's real glyphs in spelling
  * order — anchored at the glyphs' EDGES, never over their ink —
- * the choices waiting for the trace, a keyboard tap finishing
- * the drawing early, the drawing dot coming off when the draw
- * finishes (the arrowhead left fully visible), and the arrows
- * then STAYING up — through the answer and the completion.
+ * ONE PATH PER HOP, each hop wearing its OWN arrowhead once its
+ * draw completes (Matt, 2026-12-29), the hops drawing with
+ * STAGGERED starts (the second hop has not begun while the
+ * first is under way), the choices waiting for the trace, a
+ * keyboard tap finishing the drawing early, the drawing dot
+ * coming off when the draw finishes (every hop's arrowhead
+ * left fully visible), and the arrows then STAYING up —
+ * through the answer and the completion.
  * Run: NODE_PATH=<jsdom> node reading-trace.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -107,21 +111,34 @@ function clearsInk(p, m) {
 
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = dom.window.document;
-  await sleep(120); // rAF + first frames: the draw is under way
-  const svg = doc.getElementById('trace-svg');
+  // Poll for the mid-draw moment itself — hop 1 measurably
+  // under way (its dash offset has left the full length)
+  // while hop 2 has not begun. A fixed sleep cannot land
+  // inside the 210ms stagger window reliably (script eval
+  // alone can take longer), so sample until the state
+  // appears, bounded; the assertions below then judge it.
+  let svg = null, hopEls = [];
+  for (let tries = 0; tries < 160; tries++) {
+    await sleep(25);
+    svg = doc.getElementById('trace-svg');
+    if (svg) hopEls = [...svg.querySelectorAll('.wq-trace-path')];
+    if (hopEls.length === 2 &&
+      +hopEls[0].style.strokeDashoffset < +hopEls[0].style.strokeDasharray) break;
+  }
   ok(svg, 'trace: the SVG overlay is drawn over the keyboard');
-  const pathEl = svg && svg.querySelector('.wq-trace-path');
-  ok(pathEl, 'trace: a path is drawn');
-  const d = pathEl.getAttribute('d');
+  eq(hopEls.length, 2, 'trace: one path per hop — two hops for cat');
   // Glyph centres are c (124,106), a (34,62), t (160,18); the
-  // path must NOT pass through them. It starts just off c's
-  // edge, hops to just off a's near edge, lifts across a's ink
-  // (the second M), and lands just off t's edge, where the
-  // arrowhead sits — fully visible, short of the glyph.
-  const anchors = anchorsOf(d);
-  eq(anchors.length, 4, 'trace: four anchors — off c, into a, out of a, into t — ' + d);
-  eq((d.match(/M/g) || []).length, 2,
-    'trace: the pen lifts across the middle letter (two subpaths)');
+  // hops must NOT pass through them. The first starts just
+  // off c's edge and hops to just off a's near edge; the pen
+  // lifts across a's ink; the second hop starts just off
+  // a's far edge and lands just off t's edge. Each hop ends
+  // where its own arrowhead will sit — fully visible, short
+  // of the glyph it points to.
+  const anchors = [];
+  hopEls.forEach((p) => anchors.push(...anchorsOf(p.getAttribute('d'))));
+  eq(anchors.length, 4, 'trace: four anchors — off c, into a, out of a, into t');
+  hopEls.forEach((p, i) => eq((p.getAttribute('d').match(/M/g) || []).length, 1,
+    `trace: hop ${i + 1} is a single subpath — the pen lift lives between the hop paths`));
   near(anchors[0].x, 110.6, 'trace: the path starts off the c glyph, at its edge');
   near(anchors[0].y, 99.5, 'trace: the path starts off the c glyph, at its edge');
   near(anchors[1].x, 47.4, 'trace: the first hop ends at the a glyph\'s near edge');
@@ -131,8 +148,19 @@ function clearsInk(p, m) {
   near(anchors[3].x, 146.3, 'trace: the path lands at the t glyph\'s edge');
   near(anchors[3].y, 22.8, 'trace: the path lands at the t glyph\'s edge');
   anchors.forEach((p) => clearsInk(p, 'trace: no anchor covers a letter'));
-  eq(pathEl.getAttribute('marker-end'), 'url(#wq-arrowhead)',
-    'trace: the path ends in the hand-drawn-style arrowhead');
+  // The stagger, pinned mid-draw: hop 1 is under way (its
+  // dash offset has left the full length), hop 2 has NOT
+  // begun — its offset still hides the whole hop — and
+  // neither hop wears an arrowhead yet: a head lands only
+  // when its own hop finishes drawing.
+  ok(+hopEls[0].style.strokeDashoffset < +hopEls[0].style.strokeDasharray,
+    'trace: the first hop is drawing');
+  eq(hopEls[1].style.strokeDashoffset, hopEls[1].style.strokeDasharray,
+    'trace: the second hop has not begun — the starts are staggered');
+  eq(hopEls[0].getAttribute('marker-end'), null,
+    'trace: no arrowhead while the first hop still draws');
+  eq(hopEls[1].getAttribute('marker-end'), null,
+    'trace: no arrowhead on a hop that has not begun');
   const dot = svg.querySelector('.wq-trace-dot');
   ok(dot, 'trace: the glowing dot rides the path while it draws');
   ok(Math.hypot(+dot.getAttribute('cx') - 124, +dot.getAttribute('cy') - 106) > 10,
@@ -146,10 +174,14 @@ function clearsInk(p, m) {
     new dom.window.Event('pointerdown', { bubbles: true }));
   ok(doc.getElementById('trace-svg'),
     'trace: a keyboard tap finishes the draw, and the arrows stay');
-  eq(pathEl.style.strokeDashoffset, '0',
-    'trace: the tap snaps the path to its finished state');
+  hopEls.forEach((p, i) => {
+    eq(p.style.strokeDashoffset, '0',
+      `trace: the tap snaps hop ${i + 1} to its finished state`);
+    eq(p.getAttribute('marker-end'), 'url(#wq-arrowhead)',
+      `trace: the finished hop ${i + 1} wears its own arrowhead`);
+  });
   eq(svg.querySelector('.wq-trace-dot'), null,
-    'trace: the finished trace has no dot — the arrowhead is unobscured');
+    'trace: the finished trace has no dot — the arrowheads are unobscured');
   eq(doc.getElementById('decode-zone').hidden, false,
     'trace: a keyboard tap reveals the choices at once');
   dom.window.close();
@@ -160,11 +192,15 @@ function clearsInk(p, m) {
   const doc2 = dom2.window.document;
   await sleep(120);
   ok(doc2.getElementById('trace-svg'), 'trace (untouched): drawn');
-  await sleep(1100); // draw (840ms) + the finish beat
+  await sleep(1100); // the staggered draw (420 + 210ms) + the finish beat
   eq(doc2.getElementById('decode-zone').hidden, false,
     'trace (untouched): the choices appear when the draw completes');
   eq(doc2.querySelector('.wq-trace-dot'), null,
     'trace (untouched): the dot comes off when the draw finishes');
+  const hopEls2 = [...doc2.querySelectorAll('.wq-trace-path')];
+  eq(hopEls2.length, 2, 'trace (untouched): one path per hop');
+  hopEls2.forEach((p, i) => eq(p.getAttribute('marker-end'), 'url(#wq-arrowhead)',
+    `trace (untouched): the finished trace keeps hop ${i + 1}'s own arrowhead`));
   await sleep(1900); // long past where the trace once faded away
   ok(doc2.getElementById('trace-svg'),
     'trace (untouched): the arrows stay — no fade, no removal');
