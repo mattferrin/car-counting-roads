@@ -205,8 +205,90 @@ function structuralTest() {
     'iv-match no longer paints the fill in its keyframes');
 }
 
+/* The pair cross and its bond (Matt, 2026-12-29): the cross is a
+ * neutral UI mark in the corridor slate family — never red — and
+ * while a pair's cross shows, a solid slate bond runs the path's
+ * span behind it, living exactly as long as the cross does. Read
+ * through the real cascade, like the resting state above: on the
+ * pre-fix CSS the mark computes to rgb(143, 53, 42), the halo to
+ * its red twin, and the path's ::before computes to no content
+ * in every state. */
+const SLATE = 'rgb(82, 100, 115)';
+async function pairBondTest() {
+  const w = setup('/test/cancellation-quest.html?inverse=sub');
+  const doc = w.document;
+  const clock = FakeTimers.withGlobal(w).install({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  const view = w.InverseQuest.mount({a: 13, b: 3, operation: 'cancellation', inverse: 1},
+    {leftSym: 'car-blue', rightSym: 'car-gold'}, () => false,
+    doc.querySelector('#choice-row'), {});
+  const bondOf = p => w.getComputedStyle(p, '::before');
+  const paths = [...doc.querySelectorAll('.iv-path')];
+  assert.equal(paths.length, 3, 'three pair routes on the 13 - 3 board');
+  for (const p of paths) {
+    assert.equal(bondOf(p).content, 'none', 'no bond before any cross shows');
+    assert.equal(w.getComputedStyle(p.querySelector('.iv-mark')).color, SLATE,
+      'the mark (here the × text fallback, coloured by inheritance) is slate, not red');
+    assert.equal(w.getComputedStyle(p.querySelector('.iv-cross')).color, SLATE,
+      'the cross seat is slate, not red');
+  }
+  // The guidance half still paints its segment while no cross
+  // shows on its route: travel/retrace halves are untouched.
+  const nextUpper = doc.querySelector('.iv-upper.iv-next');
+  assert.ok(nextUpper, 'a next route is cued before the first beat');
+  assert.equal(w.getComputedStyle(nextUpper).backgroundColor, 'rgb(50, 95, 118)',
+    'the iv-next guidance segment keeps the path colour at rest');
+  const plan = w.CountingPlan.plan({operation: 'subtraction',
+    left: 13, right: 3, destSide: 'left', amount: 1});
+  view.beat(plan.beats[0]);
+  await flush();
+  const paired = doc.querySelector('.iv-path:has(> .iv-cross.iv-pair)');
+  assert.ok(paired, 'the beaten pair shows its cross');
+  const bond = bondOf(paired);
+  assert.equal(bond.backgroundColor, SLATE, 'the pair bond is solid slate');
+  assert.equal(bond.width, '3px', 'the pair bond is the corridor 3px');
+  const pairedCars = doc.querySelectorAll('.iv-car.iv-paired');
+  assert.equal(pairedCars.length, 2, 'the pair cars wear the pairing halo');
+  assert.ok(w.getComputedStyle(pairedCars[0]).boxShadow
+    .includes('rgba(82, 100, 115, 0.55)'), 'the pairing halo is slate, not red');
+  for (const p of paths) if (p !== paired)
+    assert.equal(bondOf(p).content, 'none', 'unpaired routes carry no bond');
+  view.remove();
+  clock.uninstall();
+  w.close();
+}
+
+/* Stage 2 addition: crosses arrive clipped (iv-half, mark
+ * hidden) — the bond lives there too, for exactly the cross's
+ * lifetime, and the retrace halves keep their declarations. */
+async function clippedBondTest() {
+  const w2 = setup('/test/addition-quest.html?inverse=add');
+  const doc2 = w2.document;
+  const view2 = w2.InverseQuest.mount({a: 10, b: 3, operation: 'addition', inverse: 2},
+    {leftSym: 'car-blue', rightSym: 'car-gold'}, () => false,
+    doc2.querySelector('#choice-row'), {});
+  const halves = [...doc2.querySelectorAll('.iv-path')];
+  assert.ok(halves.length && halves.every(p =>
+    p.querySelector('.iv-cross').classList.contains('iv-half')),
+    'stage 2 addition crosses arrive clipped');
+  for (const p of halves) {
+    assert.equal(w2.getComputedStyle(p, '::before').backgroundColor, SLATE,
+      'the bond shows under a clipped cross');
+    assert.equal(w2.getComputedStyle(p.querySelector('.iv-mark')).display, 'none',
+      'the clipped cross still hides its mark');
+  }
+  assert.ok(css.includes('.iv-old,.iv-next {background:currentColor; opacity:.32}') &&
+    css.includes('.iv-next {opacity:.85}') &&
+    css.includes('.iv-next:after,.iv-old:after'),
+    'the travel halves and their arrowheads keep their declarations');
+  view2.remove();
+  w2.close();
+}
+
 (async () => {
   structuralTest();
   await restingStateTest();
-  console.log('inverse-colour-resting.test.cjs: resting state holds before, during and after a full replay');
+  await pairBondTest();
+  await clippedBondTest();
+  console.log('inverse-colour-resting.test.cjs: resting state holds before, during and after a full replay; pair cross slate with its bond');
 })().catch(error => { console.error(error); process.exit(1); });

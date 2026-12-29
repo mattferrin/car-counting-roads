@@ -92,21 +92,43 @@
   border-right:3px solid; border-bottom:3px solid; transform:rotate(45deg)}
 .iv-up:after {transform:rotate(225deg); top:26%}
 .iv-cross {display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:23px;
-  width:var(--unit); line-height:0; text-align:center; color:#963e37}
+  width:var(--unit); line-height:0; text-align:center; color:#526473}
 .iv-pair,.iv-half {display:block}
 /* Pairing cue (Matt, 2026-12-29): when a pair's cross shows, its
  * travel path reads at full strength and the two paired cars wear
- * a soft halo in the cross's own red, so which car cancels which
- * is obvious before the board condenses. The path widening keeps
- * its centreline (margin-left offsets the added width). */
+ * a soft halo in the cross's own colour, so which car cancels
+ * which is obvious before the board condenses. The path widening
+ * keeps its centreline (margin-left offsets the added width).
+ * The cross is a neutral UI mark, never an operation colour
+ * (Matt, 2026-12-29): cross, mark and halo all take the corridor
+ * pair-cross's slate #526473, the same family as .pair-cross /
+ * .pair-bond.cancelled in counting-presentation.css. */
 .iv-path:has(> .iv-cross.iv-pair) {width:4px; margin-left:-1px}
 .iv-path:has(> .iv-cross.iv-pair) .iv-old {opacity:.55}
-.iv-car.iv-paired {box-shadow:0 0 0 2px rgba(143,53,42,.55)}
+.iv-car.iv-paired {box-shadow:0 0 0 2px rgba(82,100,115,.55)}
+/* Pair bond (Matt, 2026-12-29): the corridor pair-bond's twin.
+ * While a pair's cross shows — iv-pair in full, iv-half clipped —
+ * a solid 3px slate line runs the path's whole centre-to-centre
+ * span, through the cross and peeking past its 23px mark at both
+ * ends, so the pairing reads as one connected device, not a
+ * floating X. The bond is a layer of the path itself, painted
+ * before (behind) the travel halves and the cross, and keyed on
+ * the cross's own classes, so it lives exactly as long as the
+ * cross does. The travelled half's washed segment gives way to
+ * it (the retrace animation paints its own background inline via
+ * WAAPI, unaffected); the iv-next guidance half is untouched. */
+.iv-path:has(> .iv-cross.iv-pair)::before,
+.iv-path:has(> .iv-cross.iv-half)::before {
+  content:''; position:absolute; top:0; bottom:0; left:50%;
+  width:3px; margin-left:-1.5px; background:#526473; border-radius:2px;
+}
+.iv-path:has(> .iv-cross.iv-pair) .iv-old,
+.iv-path:has(> .iv-cross.iv-half) .iv-old {background:transparent}
 .iv-half {clip-path:inset(0 0 50%)}
 .iv-shadow svg {display:block; width:100%; opacity:.65; filter:grayscale(1)}
 .iv-mark {position:absolute; left:50%; top:50%; width:23px; height:23px;
   display:grid; place-items:center; transform:translate(-50%,-50%);
-  color:#8f352a; line-height:1; filter:drop-shadow(0 0 3px white)}
+  color:#526473; line-height:1; filter:drop-shadow(0 0 3px white)}
 .iv-mark .lt-icon.iv-cross-icon {display:block; width:23px; height:23px}
 .iv-half .iv-mark {display:none}
 .iv-return {opacity:.65; outline:2px dashed #bf800f}
