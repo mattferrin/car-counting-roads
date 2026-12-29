@@ -325,36 +325,29 @@
     return [];
   }
 
-  /* The segmented chant part (Matt, 2026-12-28): the word
-   * split around the target unit, the target sound repeated —
-   * LOGGER at G is "log — g — g — ger": the chunk before the
-   * target running into its first letter, the sound twice, then
-   * the chunk from the target's first letter onward. At the
-   * word's edges the outer chunks degenerate: a first-letter
-   * target has no left chunk (CAT at C is "kuh, kuh, at" — the
-   * sound, the sound, and the rest of the word), and a
-   * last-letter target's right chunk is the letter itself and
-   * drops away (CAT at T is "cat, tuh, tuh"). */
-  function segmentedText(wordObj, pos) {
+  /* The chant's middle (Matt's corrected pattern,
+   * 2026-12-28): the target sound ALONE, repeated — never a
+   * word fragment, because the synthesizer is fed only full
+   * words plus the isolated sound (fragments like "at" or
+   * "ger" are not words and get mispronounced). The sound
+   * repeats twice at the word's edges (first or last sound)
+   * and three times in the middle, where it is easier to
+   * lose: CAT at C is "kuh, kuh"; TACO at its middle C is
+   * "kuh, kuh, kuh". */
+  function soundRepeatText(wordObj, pos) {
     var units = wordObj.units;
-    var target = units[pos];
-    var before = units.slice(0, pos).map(function (u) { return u.g; }).join('');
-    var after = units.slice(pos + 1).map(function (u) { return u.g; }).join('');
+    var reps = (pos === 0 || pos === units.length - 1) ? 2 : 3;
     var parts = [];
-    if (before) parts.push(before + target.g.charAt(0));
-    parts.push(target.sound, target.sound);
-    if (pos === 0) { if (after) parts.push(after); }
-    else if (after) parts.push(target.g.charAt(0) + after);
+    for (var i = 0; i < reps; i++) parts.push(units[pos].sound);
     return parts.join(', ');
   }
 
   /* Chant text for the unit at `pos` (Matt, 2026-12-28): the
-   * whole word, the segmented form anchored on the target
-   * sound, the whole word again — one pattern at every
-   * position, replacing the first/last-letter flip. */
+   * whole word, the target sound repeated, the whole word
+   * again — one pattern at every position. */
   function chantParts(wordObj, pos) {
     var w = wordObj.word.toUpperCase();
-    return [w, segmentedText(wordObj, pos), w];
+    return [w, soundRepeatText(wordObj, pos), w];
   }
 
   function chantDisplay(wordObj, pos) {
@@ -448,7 +441,7 @@
     keyCoord: keyCoord, rowNeighbours: rowNeighbours,
     rivalTrio: rivalTrio,
     displayRows: displayRows, chantParts: chantParts,
-    segmentedText: segmentedText,
+    soundRepeatText: soundRepeatText,
     chantDisplay: chantDisplay, chantSpoken: chantSpoken,
     LETTER_SOUNDS: LETTER_SOUNDS, letterSound: letterSound,
     decodeTrio: decodeTrio,

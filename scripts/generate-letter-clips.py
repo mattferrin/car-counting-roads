@@ -276,6 +276,23 @@ def check_name(letter, transcript):
             "transcript %r != name %r" % (transcript, letter))
 
 
+# A documented RETRY family for the four bank-relevant
+# sounds the first rounds left silent (Matt's chant rework,
+# 2026-12-28): the chant's sound-repeat middle made ay, ih,
+# uh and er load-bearing (cake/train/snake anchor on ay,
+# pig/fish/milk on ih, sun/bus/drum on uh, hammer on er),
+# so each gets ONE bounded fresh round — new respelling
+# families, both voices, at most three attempts, the gate
+# itself unchanged and fully applied. A unit whose retry
+# still fails stays silent, honestly.
+SOUND_RETRY = {
+    "ay": [("ey", 100), ("eigh", 100), ("ayy", 95)],
+    "ih": [("ihh", 85), ("ih", 118), ("ihh", 108)],
+    "uh": [("uhh", 118), ("uh", 118), ("uhh", 85)],
+    "er": [("err", 100), ("urr", 100), ("er", 85)],
+}
+
+
 # ---------------- attempts ----------------
 
 def sound_attempts(sound):
@@ -422,6 +439,47 @@ def main():
                 "PASS" if ok else "fail: " + why, transcript), flush=True)
             if ok:
                 break
+
+    # Retry pass (SOUND_RETRY above): one bounded fresh
+    # round for the four silent bank-relevant sounds, on
+    # real takes that failed the gate — new respelling
+    # families, at most three attempts each, the gate fully
+    # applied to every take.
+    for key, tries in sorted(SOUND_RETRY.items()):
+        for voice in VOICES:
+            job = ("sound", key, voice)
+            row = results.get(job)
+            if row and row["pass"]:
+                continue
+            for n, (text, speed) in enumerate(tries, 1):
+                dest = os.path.join(
+                    staging, "%s-sound-%s-x%d-p.mp3" % (voice, key, n))
+                if os.path.exists(dest) and os.path.getsize(dest) > 2000:
+                    dur = duration(dest)
+                else:
+                    name = "%s-sound-%s-x%d.mp3" % (voice, key, n)
+                    rel = os.path.relpath(os.path.join(staging, name), ws)
+                    raw = synthesize(text, VOICES[voice], speed, rel)
+                    if raw is None:
+                        continue
+                    dur = process(raw, dest)
+                transcript = transcribe(dest)
+                ok, why = judge("sound", key, transcript, dur)
+                results[job] = {
+                    "kind": "sound", "key": key, "voice": voice,
+                    "pass": ok, "attempts": 90 + n,
+                    "transcript": transcript, "text": text,
+                    "speed": speed, "duration": round(dur, 2),
+                    "note": "chant-rework retry variant %r: %s"
+                            % (text, why),
+                    "file": dest}
+                save_partial()
+                print("%s sound %s retry%d: %s (%r)" % (
+                    voice, key, n,
+                    "PASS" if ok else "fail: " + why, transcript),
+                    flush=True)
+                if ok:
+                    break
 
     # Install passing clips + write the manifest. A sound or
     # name counts only when BOTH voices passed it, so a lone

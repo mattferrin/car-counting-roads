@@ -1,5 +1,5 @@
 {
- "_comment": "Phase B hygiene ratchet. deadFileAllowlist: files proven live but not name-referenced (entry points, CI-invoked tooling, license/readme class) \u2014 each with its reason. dynamicPatterns: name-constructed assets. duplicationBaseline: every current duplication finding with its reason class. The gate fails on NEW findings and on STALE entries: this file may only shrink.",
+ "_comment": "Phase B hygiene ratchet. deadFileAllowlist: files proven live but not name-referenced (entry points, CI-invoked tooling, license/readme class) — each with its reason. dynamicPatterns: name-constructed assets. duplicationBaseline: every current duplication finding with its reason class. The gate fails on NEW findings and on STALE entries: this file may only shrink.",
  "deadFileAllowlist": [
   {
    "path": "VALIDATION.txt",
@@ -16,8 +16,8 @@
    "reason": "constructed by enteredNumberFrags in quest-dom.js ('hundred-' + n) and fetched by quest-audio loadClip for the keypad speaker 201-999 path"
   },
   {
-   "pattern": "^audio/(boy|girl)/word-[a-z]+(-seg)?\\.mp3$",
-   "reason": "constructed by clipId in reading-voices.js ('audio/' + voice + '/word-' + id + optional '-seg') from the generated reading-word-clips.js manifest; only Whisper-verified clips are installed by scripts/generate-word-clips.py"
+   "pattern": "^audio/(boy|girl)/word-[a-z]+\\.mp3$",
+   "reason": "constructed by clipUrl in reading-voices.js ('audio/' + voice + '/word-' + id) from the generated reading-word-clips.js manifest; only Whisper-verified whole-word clips are installed by scripts/generate-word-clips.py (the segmented fragment clips were retired 2026-12-28 — the chant's middle is the letter channel's clip)"
   },
   {
    "pattern": "^audio/(boy|girl)/letter-(sound|name)-[a-z]+\\.mp3$",
@@ -59,7 +59,7 @@
   },
   {
    "key": "duplicate-block:celebration-fallback.js|quest-celebration.js:20",
-   "reason": "emergency-reserve: the reduced reserve builder in quest-celebration.js (runs only when celebration-fallback.js failed to load; delegates to it otherwise \u2014 Phase B dedupe, PR #126)"
+   "reason": "emergency-reserve: the reduced reserve builder in quest-celebration.js (runs only when celebration-fallback.js failed to load; delegates to it otherwise — Phase B dedupe, PR #126)"
   },
   {
    "key": "duplicate-block:celebration-reliability.test.cjs|look-again.test.cjs:20",

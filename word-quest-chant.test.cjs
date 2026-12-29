@@ -119,10 +119,13 @@ function bootVoices(url, voices, settings) {
 }
 
 /* ---- the canonical clip chant (Matt, 2026-12-28) ----
- * The 3-sound bank's chants speak from the verified canonical
- * clips, never the device voice: whole word / segmented /
- * whole word, the two recorded voices alternating across the
- * parts. Boot with a WebAudio + fetch stub whose clips play
+ * The bank's chants speak from the verified canonical
+ * clips, never the device voice: whole word / the target
+ * sound's letter clip repeated / whole word, the two
+ * recorded voices alternating across the parts. The sound
+ * repeats twice at the word's edges, three times in the
+ * middle; a sound the letter gate left silent omits the
+ * middle. Boot with a WebAudio + fetch stub whose clips play
  * the instant they start, and record what sounded. */
 function bootClips(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
@@ -176,28 +179,34 @@ pending.push((async () => {
   const doc = start(dom);
   const w = dom.window;
   await flush();
-  deep(played, ['audio/girl/word-cat.mp3', 'audio/boy/word-cat-seg.mp3',
-      'audio/girl/word-cat.mp3'],
-    'clips: CAT chants whole (girl) / segmented (boy) / whole (girl) from the canonical clips');
+  deep(played, ['audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-cat.mp3'],
+    'clips: CAT chants whole (girl) / kuh (boy) / kuh (girl) / whole (boy) — the sound repeated, no fragments');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'clips: no device speech sounds for a bank word');
   eq(w.ReadingQuest.chantVoices.mode, 'clips',
     'clips: the chant reports the canonical-clip mode it used');
   eq(doc.getElementById('trio-zone').hidden, false,
     'clips: the clip chant completes and the choices appear');
-  // Warming fetched exactly the active words that HAVE clips
-  // (cat, dog and sun at the 3-to-3 span — sun ships since
-  // the homophone amendment: its boy whole-word take says
-  // the sound and Whisper writes "son", a documented true
-  // homophone), both voices, whole + segmented.
-  eq(fetched.length, 12,
-    'clips: warming fetched the active clip words only (3 words x 2 voices x 2 clips)');
+  // Warming fetched exactly the active words' clips (cat,
+  // dog and sun at the 3-to-3 span — sun ships since the
+  // homophone amendment: its boy whole-word take says the
+  // sound and Whisper writes "son", a documented true
+  // homophone): each word's whole clip in both voices, plus
+  // the letter clips of its units' sounds in both voices
+  // (cat kuh/ah/tuh, dog duh/aw/guh, sun sss/nnn — sun's uh
+  // is a silent sound in the letter manifest, so it is not
+  // fetched: there is no clip to fetch).
+  eq(fetched.length, 22,
+    'clips: warming fetched the active words only (3 whole x 2 voices + 8 vouched sounds x 2 voices)');
   ok(fetched.includes('audio/girl/word-cat.mp3') &&
-     fetched.includes('audio/boy/word-cat-seg.mp3'),
-    'clips: the first word\u2019s clips were warmed');
+     fetched.includes('audio/boy/letter-sound-kuh.mp3'),
+    'clips: the first word\u2019s whole and sound clips were warmed');
   ok(fetched.includes('audio/boy/word-sun.mp3') &&
-     fetched.includes('audio/girl/word-sun-seg.mp3'),
+     fetched.includes('audio/girl/letter-sound-sss.mp3'),
     'clips: sun clips were warmed — it is silent no longer');
+  ok(!fetched.some((u) => /-seg\.mp3/.test(u)),
+    'clips: no segmented fragment clip is ever fetched — the form is retired');
   ok(!fetched.some((u) => /word-(cake|kite|taco)/.test(u)),
     'clips: no bulk download — inactive and out-of-bank words stay unfetched');
   dom.window.close();
@@ -208,11 +217,10 @@ pending.push((async () => {
   // seeds TACO at the 4–4 span with its opening chant
   // skipped (the link lands past it, like every seeded
   // link), so the chant is heard through Hear again — the
-  // same chant path. Per Matt's pivot the same day, the
-  // shipped form for these words is whole / whole / whole:
-  // no fragment clip is wired for them (the letter-sound
-  // rework will supply the sound-repeat middle), and no
-  // device speech sounds for them either.
+  // same chant path. Stage 1 anchors on TACO's first sound
+  // (tuh, an edge sound): whole / tuh / tuh / whole, the
+  // corrected sound-repeat form — no fragment clip exists
+  // for any word, and no device speech sounds either.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds4');
   const doc = start(dom);
@@ -220,9 +228,9 @@ pending.push((async () => {
   await flush();
   doc.getElementById('chant-replay').click();
   await flush();
-  deep(played, ['audio/girl/word-taco.mp3', 'audio/boy/word-taco.mp3',
-      'audio/girl/word-taco.mp3'],
-    'clips: TACO chants whole (girl) / whole (boy) / whole (girl) from the canonical clips — the interim whole-only form');
+  deep(played, ['audio/girl/word-taco.mp3', 'audio/boy/letter-sound-tuh.mp3',
+      'audio/girl/letter-sound-tuh.mp3', 'audio/boy/word-taco.mp3'],
+    'clips: TACO chants whole (girl) / tuh (boy) / tuh (girl) / whole (boy) from the canonical clips');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'clips: no device speech sounds for a 4-sound word');
   eq(w.ReadingQuest.chantVoices.mode, 'clips',
@@ -248,11 +256,45 @@ pending.push((async () => {
   dom.window.close();
 }
 
+pending.push((async () => {
+  // The middle-sound rule and the silent-sound rule, driven
+  // straight at the voices channel (the page scenarios seed
+  // edge anchors): TACO at its middle C repeats kuh THREE
+  // times; SUN at its middle U — uh, a sound the letter
+  // gate left silent even after the rework's bounded retry
+  // round — omits the middle entirely (whole / whole),
+  // never a substitute sound, never device speech.
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
+  const w = dom.window;
+  await flush();
+  const base = played.length;
+  const voices = w.ReadingVoices.create({
+    soundOn: () => true, chantToken: () => 7, report: () => {} });
+  const taco = w.ReadingWords.wordById('taco');
+  voices.speakChantFor(7, taco, 2, null, null);
+  await until(() => played.length >= base + 5, 'the medial chant plays');
+  deep(played.slice(base, base + 5),
+    ['audio/girl/word-taco.mp3', 'audio/boy/letter-sound-kuh.mp3',
+     'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
+     'audio/girl/word-taco.mp3'],
+    'medial: TACO at its middle C chants whole / kuh x3 / whole');
+  const sun = w.ReadingWords.wordById('sun');
+  voices.speakChantFor(7, sun, 1, null, null);
+  await until(() => played.length >= base + 7, 'the silent-anchor chant plays');
+  deep(played.slice(base + 5, base + 7),
+    ['audio/boy/word-sun.mp3', 'audio/girl/word-sun.mp3'],
+    'silent anchor: SUN at its middle U chants whole / whole — the silent sound earns no middle');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'silent anchor: no device speech sounds for a silent sound');
+  dom.window.close();
+})());
+
 /* ---- the rival's moment (Matt, 2026-12-28) ----
  * The completion party NEVER mentions the rival, in either
  * operation: the rival gets its moment AT ITS TAP — the
  * gated praise phrase, then the rival word's own chant
- * (whole / segmented anchored on the rival sound / whole),
+ * (whole / its sound repeated / whole),
  * the voices alternating across the whole response — and a
  * correct tap answers with the TARGET's chant, the party
  * presenting only when the chant ends (the shared success
@@ -270,15 +312,17 @@ pending.push((async () => {
     'rival (decode): the praise phrase is vouched in the manifest');
   ok(clips.rivals.city && clips.rivals.city.whole,
     'rival (decode): CITY — a non-bank rival word — has vouched clips');
-  const kiteMid = clips.clips.kite.seg ? 'audio/girl/word-kite-seg.mp3'
-    : 'audio/girl/word-kite.mp3';
+  ok(Object.values(clips.clips).every((e) => e.whole && !('seg' in e)) &&
+     Object.values(clips.rivals).every((e) => e.whole && !('seg' in e)),
+    'manifest: no segmented entry survives anywhere — fragments are retired');
   const chips = [...doc.querySelectorAll('.wq-chip')];
   eq(chips.length, 3, 'rival (decode): the trio is up');
   chips.find((b) => b.dataset.role === 'rival').click();
-  await until(() => played.length === 4, 'the rival response plays');
+  await until(() => played.length === 5, 'the rival response plays');
   deep(played, ['audio/girl/praise-almost.mp3', 'audio/boy/word-kite.mp3',
-      kiteMid, 'audio/boy/word-kite.mp3'],
-    'rival (decode): praise (girl), then KITE whole (boy) / segmented at K (girl) / whole (boy)');
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/word-kite.mp3'],
+    'rival (decode): praise (girl), then KITE whole (boy) / kuh (girl) / kuh (boy) / whole (girl)');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'rival (decode): the tap does not complete the word');
   ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')),
@@ -288,10 +332,10 @@ pending.push((async () => {
   chips.find((b) => b.dataset.role === 'target').click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'correct (decode): the party waits for the chant — the jingle never jumps it');
-  await until(() => played.length === 7, 'the reward chant plays');
-  deep(played.slice(4), ['audio/boy/word-cat.mp3', 'audio/girl/word-cat-seg.mp3',
-      'audio/boy/word-cat.mp3'],
-    'correct (decode): CAT chants whole / segmented / whole, then the party');
+  await until(() => played.length === 9, 'the reward chant plays');
+  deep(played.slice(5), ['audio/boy/word-cat.mp3', 'audio/girl/letter-sound-kuh.mp3',
+      'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-cat.mp3'],
+    'correct (decode): CAT chants whole / kuh / kuh / whole, then the party');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'correct (decode): the party presents when the chant ends');
   ok(!doc.getElementById('cheer').textContent.includes('Kite'),
@@ -311,18 +355,17 @@ pending.push((async () => {
   key('k').click();
   eq(key('k').disabled, true,
     'rival (encoding): the tap still locks the rival key — its settled behaviour');
-  await until(() => played.length === 4, 'the rival response plays');
-  const kiteMid = dom.window.ReadingWordClips.clips.kite.seg
-    ? 'audio/girl/word-kite-seg.mp3' : 'audio/girl/word-kite.mp3';
+  await until(() => played.length === 5, 'the rival response plays');
   deep(played, ['audio/girl/praise-almost.mp3', 'audio/boy/word-kite.mp3',
-      kiteMid, 'audio/boy/word-kite.mp3'],
-    'rival (encoding): the same canonical answer — praise, then KITE\'s chant');
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/word-kite.mp3'],
+    'rival (encoding): the same canonical answer — praise, then KITE\'s chant in the new form');
   key('c').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'rival (encoding): the correct tap completes');
   ok(!/K says|CAT takes C/.test(doc.getElementById('cheer').textContent),
     'rival (encoding): the party never mentions the rival');
-  eq(played.length, 4, 'rival (encoding): the completion adds no rival audio');
+  eq(played.length, 5, 'rival (encoding): the completion adds no rival audio');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'rival (encoding): no device speech anywhere in the flow');
   dom.window.close();
