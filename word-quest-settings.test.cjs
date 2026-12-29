@@ -1,25 +1,25 @@
 'use strict';
-/* Word Quest in Parental Settings (index.html + product-flags.js +
- * word-quest-settings.js): while the `wordQuest` flag is on, the
- * Operations area ("What they'll practise") groups its
- * operations into two sibling category CARDS of identical
- * grammar — Numbers and Words — each with a glyph-circle
- * header, a master on/off switch (off collapses the card to
- * its header plus "…off — hidden in play. Progress kept."), and
- * operation rows of one format: name, the operation's own
- * switch, its own range slider on the shared DualRange
- * mechanism. Numbers' switches are the existing operation
- * selections re-presented, and its Addition slider is the
- * existing numbers range; Words holds Letters → Sounds
- * (decoding) first — a real settings row whose defaults sit one
- * step ahead of encoding's — then Sounds → Letters (encoding).
- * Each category's two ranges can be locked together with "Use
- * the same range for both". All of it lives in the session
- * settings record (session storage only). Flag off, Parental
- * Settings is exactly the panel as it ships today — pinned
- * here. The /test/ session override (#wordQuest=session) is the
- * flag's initializer and opens the panel; it is ignored on
- * every non-/test/ path.
+/* Word Solve in Parental Settings (index.html +
+ * word-quest-settings.js): the Operations area ("What they'll
+ * practise") groups its operations into two sibling category
+ * CARDS of identical grammar — Numbers and Words — each with a
+ * glyph-circle header, a master on/off switch (off collapses
+ * the card to its header plus "…off — hidden in play. Progress
+ * kept."), and operation rows of one format: name, the
+ * operation's own switch, its own range slider on the shared
+ * DualRange mechanism. Numbers' switches are the existing
+ * operation selections re-presented, and its Addition slider
+ * is the existing numbers range; Words holds Letters → Sounds
+ * (decoding) first — a real settings row whose defaults sit
+ * one step ahead of encoding's — then Sounds → Letters
+ * (encoding). Each category's two ranges can be locked
+ * together with "Use the same range for both". All of it lives
+ * in the parent configuration as its `wordQuest` section —
+ * persisted, exactly like the Numbers settings; the cards are
+ * part of the panel for everyone (there is no flag), Words
+ * defaulting OFF until a parent turns it on. The legacy
+ * #wordQuest=session fragment gates nothing; on /test/ it
+ * still opens the panel a state link lands on.
  * Run: NODE_PATH=<jsdom> node word-quest-settings.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -41,11 +41,11 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
 
 /* ---- the store: validation, defaults, round-trip ---- */
 {
-  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+  const dom = boot('https://mathachoo.com/test/index.html',
     { seedConfig: CONFIG });
   const S = dom.window.WordQuestSettings;
   deep(S.read(), FULL_DEFAULTS,
-    'no record: the clean defaults (encoding 3–3, decoding 3–4)');
+    'no section: the clean defaults (encoding 3–3, decoding 3–4)');
   eq(S.validSettings(null), null, 'validator: non-object rejected');
   eq(S.validSettings({ minSounds: '3', maxSounds: 3 }), null,
     'validator: a non-number bound rejected');
@@ -70,87 +70,118 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     'write: a sound record is stored');
   deep(S.read(), { ...FULL_DEFAULTS, minSounds: 4, maxSounds: 5 },
     'read: the stored record comes back validated');
+  const storedConfig = () => JSON.parse(dom.window.localStorage
+    .getItem('quest-config:/test/:default'));
+  deep(storedConfig().wordQuest,
+    { ...FULL_DEFAULTS, minSounds: 4, maxSounds: 5 },
+    'write: the record persists as the config\u2019s wordQuest section');
+  eq(storedConfig().operations.addition, true,
+    'write: the config\u2019s own fields are untouched by a Words write');
+  eq(dom.window.sessionStorage.getItem('word-quest:settings'), null,
+    'write: nothing is written to session storage — the session ' +
+    'record is gone');
   eq(S.write({ minSounds: 5, maxSounds: 4 }), false,
     'write: an unsound record is refused, nothing stored');
   deep(S.read(), { ...FULL_DEFAULTS, minSounds: 4, maxSounds: 5 },
     'read: the refused write left the record untouched');
-  dom.window.sessionStorage.setItem('word-quest:settings',
-    JSON.stringify({ chant: false, startStage: 3,
-      words: ['cat', 'dog', 'pig'] }));
+  dom.window.localStorage.setItem('quest-config:/test/:default',
+    JSON.stringify({ version: 2, wordQuest: { chant: false,
+      startStage: 3, words: ['cat', 'dog', 'pig'] } }));
   deep(S.read(), FULL_DEFAULTS,
-    'read: a retired-shape record falls back to the defaults');
+    'read: a retired-shape section falls back to the defaults');
+  dom.window.sessionStorage.setItem('word-quest:settings',
+    JSON.stringify(WORDS_ON_RECORD));
+  deep(S.read(), FULL_DEFAULTS,
+    'read: a record under the retired session key is never read — ' +
+    'the config section is the record\u2019s only home');
   dom.window.close();
 }
 
-/* ---- flag OFF: Parental Settings is exactly today's panel ---- */
+/* ---- defaults: the panel before Words is ever touched ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html',
     { seedConfig: CONFIG });
   const doc = dom.window.document;
-  eq(block(doc), null, 'flag off: no Words card is added');
-  eq(doc.querySelectorAll('[data-cat-card]').length, 0,
-    'flag off: no category cards are added');
-  ok(doc.querySelector('.parent-choice-grid'),
-    'flag off: the choice grid stands as today');
-  const choices = doc.querySelectorAll('.parent-operations [data-operation]');
-  eq(choices.length, 2, 'flag off: the two operation choices, as today');
+  eq(doc.querySelectorAll('[data-cat-card]').length, 2,
+    'defaults: the two category cards are part of the panel');
+  const wordsCard = card(doc, 'words');
+  ok(wordsCard, 'defaults: the Words card is there');
+  eq(wordsCard.querySelector('[data-cat-toggle]').checked, false,
+    'defaults: the Words master starts OFF — a parent turns it on');
+  eq(wordsCard.querySelector('[data-cat-state]').textContent, 'Off',
+    'defaults: the Words header state reads Off');
+  eq(wordsCard.querySelector('[data-cat-body]').hidden, true,
+    'defaults: the Words body starts collapsed to its header');
+  eq(wordsCard.querySelector('[data-cat-off]').textContent,
+    'Words off — hidden in play. Progress kept.',
+    'defaults: the off line names the subject and the hiding');
+  eq(wordsCard.querySelector('.wq-exp-tag').textContent, 'Experimental',
+    'defaults: the Words card carries the EXPERIMENTAL label');
+  eq(card(doc, 'numbers').querySelector('[data-cat-toggle]').checked,
+    true, 'defaults: the Numbers master starts on, as today');
   eq(doc.querySelector('.parent-settings').open, false,
-    'flag off: the panel is not opened by this script');
+    'defaults: the panel is not opened by this script');
   eq(dom.window.sessionStorage.getItem('word-quest:settings'), null,
-    'flag off: nothing is written to any storage');
+    'defaults: nothing is written to session storage');
   eq(doc.querySelector('.parent-modes-framing'), null,
-    'flag off: no second Solve description is added to Games that are on');
+    'defaults: no second Solve description is added to Games that are on');
   eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
-    'flag off: the Solve description is the restored pre-Words line ' +
-    '(Numbers is the only subject that exists)');
-  eq(solveDesc(doc).hidden, false, 'flag off: the description shows');
-  eq(doc.querySelectorAll('.wq-badge').length, 0,
-    'flag off: no subject badges are added anywhere');
-  eq(doc.querySelectorAll('[data-wq-examples],[data-dec-examples]').length, 0,
-    'flag off: no Words examples pills are added');
+    'defaults: Words off — the Solve description is the Numbers line');
+  eq(solveDesc(doc).hidden, false, 'defaults: the description shows');
+  const solveBadge = doc.querySelector('.parent-modes [data-mode="guided"]')
+    .closest('label').querySelector('.wq-badge');
+  eq(solveBadge.textContent, '3',
+    'defaults: the Solve badge is the numbers badge while Words is off');
+  ok(wordsCard.querySelector('[data-wq-examples]')
+    && wordsCard.querySelector('[data-dec-examples]'),
+    'defaults: the Words examples pills exist inside the collapsed card');
   dom.window.close();
 }
 
-/* ---- the session override is /test/-only ---- */
+/* ---- the legacy fragment gates nothing, on any path ---- */
 {
   const dom = boot('https://mathachoo.com/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
-  eq(block(dom.window.document), null,
-    'production path: #wordQuest=session is ignored');
+  const doc = dom.window.document;
+  ok(block(doc),
+    'production path: the cards render — the fragment is a no-op, ' +
+    'not a gate, and the panel needs no fragment anywhere');
+  eq(doc.querySelector('.parent-settings').open, false,
+    'production path: the fragment does not open the panel off /test/');
   dom.window.close();
 }
 
-/* ---- session override on /test/: the two cards in place ---- */
+/* ---- the two cards in place (a state-link arrival) ---- */
 {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const fieldset = doc.querySelector('.parent-operations');
   const cards = [...fieldset.querySelectorAll('[data-cat-card]')];
-  eq(cards.length, 2, 'session on: exactly two category cards');
+  eq(cards.length, 2, 'state link: exactly two category cards');
   deep(cards.map((c) => c.dataset.catCard), ['numbers', 'words'],
-    'session on: Numbers first, then Words, under the one heading');
+    'state link: Numbers first, then Words, under the one heading');
   eq(fieldset.querySelector('.parent-choice-grid'), null,
-    'session on: the flat choice grid is replaced by the cards');
+    'state link: the flat choice grid is replaced by the cards');
   eq(doc.querySelector('.parent-modes-framing'), null,
-    'session on: no second Solve description is added — the modes ' +
+    'state link: no second Solve description is added — the modes ' +
     'fieldset\u2019s Solve line is the one canonical text');
   eq(solveDesc(doc).textContent, SOLVE_MIXED,
-    'session on: both subjects on — the description is the mixed line');
-  eq(solveDesc(doc).hidden, false, 'session on: the description shows');
+    'state link: both subjects on — the description is the mixed line');
+  eq(solveDesc(doc).hidden, false, 'state link: the description shows');
   for (const [cat, glyphs, name] of
       [['numbers', '2 3', 'Numbers'], ['words', 'a c', 'Words']]) {
     const c = card(doc, cat);
     eq(c.querySelector('.parent-cat-medallion').textContent, glyphs,
-      `session on: the ${name} header carries its glyph circle`);
+      `state link: the ${name} header carries its glyph circle`);
     eq(c.querySelector('.parent-cat-name').textContent, name,
-      `session on: the ${name} header label`);
+      `state link: the ${name} header label`);
     eq(c.querySelector('[data-cat-state]').textContent, 'On',
-      `session on: the ${name} state reads On`);
+      `state link: the ${name} state reads On`);
     eq(c.querySelector('[data-cat-toggle]').checked, true,
-      `session on: the ${name} master switch starts on`);
+      `state link: the ${name} master switch starts on`);
     ok(c.querySelector(`[data-sync-for="${cat}"]`),
-      `session on: ${name} (two operations) shows the sync toggle`);
+      `state link: ${name} (two operations) shows the sync toggle`);
   }
   /* Subject badges: a header badge leads its name; a row badge trails. */
   const headBadge = (cat) =>
@@ -203,21 +234,21 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   for (const cat of ['numbers', 'words']) {
     ok(card(doc, cat).querySelector(`[data-sync-for="${cat}"]`)
       .classList.contains('parent-switch-sm'),
-      `session on: the ${cat} sync switch carries the small size class`);
+      `state link: the ${cat} sync switch carries the small size class`);
     eq(card(doc, cat).querySelectorAll('.parent-op-section').length, 2,
-      `session on: ${cat} holds two boxed operation sections`);
+      `state link: ${cat} holds two boxed operation sections`);
     eq(card(doc, cat).querySelectorAll('[data-sync-for]').length, 1,
-      `session on: the ${cat} sync control exists exactly once`);
+      `state link: the ${cat} sync control exists exactly once`);
     eq(card(doc, cat).querySelector('.parent-sync-row'), null,
-      `session on: the ${cat} sync footer row is gone`);
+      `state link: the ${cat} sync footer row is gone`);
     const bridge = card(doc, cat).querySelector('.parent-sync-bridge');
     ok(bridge && bridge.querySelector('svg'),
-      `session on: the ${cat} sync bridge is a pill with the link icon`);
+      `state link: the ${cat} sync bridge is a pill with the link icon`);
     const kids = [...card(doc, cat).querySelector('[data-cat-body]').children];
     const secs = card(doc, cat).querySelectorAll('.parent-op-section');
     ok(kids.indexOf(secs[0]) < kids.indexOf(bridge)
       && kids.indexOf(bridge) < kids.indexOf(secs[1]),
-      `session on: the ${cat} sync bridge sits between the two sections`);
+      `state link: the ${cat} sync bridge sits between the two sections`);
   }
   ok(numbers.querySelector('.parent-op-section [data-range-line]'),
     'numbers: the Addition section frames its row and its slider');
@@ -235,7 +266,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   deep([...words.querySelectorAll('[data-wq-handle]')].length, 2,
     'words: the encoding range is a two-ended slider (two thumbs)');
   eq(doc.querySelector('.parent-settings').open, true,
-    'session on: the state link opens the panel it shows');
+    'state link: the state link opens the panel it shows');
   dom.window.close();
 }
 
@@ -245,8 +276,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
   const blk = block(doc);
-  const stored = () => JSON.parse(
-    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const stored = () => JSON.parse(dom.window.localStorage
+    .getItem('quest-config:/test/:default')).wordQuest;
   const lower = blk.querySelector('[data-wq-handle="lower"]');
   const upper = blk.querySelector('[data-wq-handle="upper"]');
   const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
@@ -288,8 +319,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
-  const stored = () => JSON.parse(
-    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const stored = () => JSON.parse(dom.window.localStorage
+    .getItem('quest-config:/test/:default')).wordQuest;
   const words = card(doc, 'words');
   const upper = words.querySelector('[data-wq-handle="upper"]');
   upper.dispatchEvent(new dom.window.KeyboardEvent('keydown',
@@ -336,8 +367,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
-  const stored = () => JSON.parse(
-    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const stored = () => JSON.parse(dom.window.localStorage
+    .getItem('quest-config:/test/:default')).wordQuest;
   const words = card(doc, 'words');
   const decEx = words.querySelector('[data-dec-examples]');
   const encEx = words.querySelector('[data-wq-examples]');
@@ -392,8 +423,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
-  const stored = () => JSON.parse(
-    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const stored = () => JSON.parse(dom.window.localStorage
+    .getItem('quest-config:/test/:default')).wordQuest;
   const config = () => JSON.parse(dom.window.localStorage
     .getItem('quest-config:/test/:default'));
   const numbers = card(doc, 'numbers');
@@ -486,8 +517,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
-  const stored = () => JSON.parse(
-    dom.window.sessionStorage.getItem('word-quest:settings'));
+  const stored = () => JSON.parse(dom.window.localStorage
+    .getItem('quest-config:/test/:default')).wordQuest;
   const config = () => JSON.parse(dom.window.localStorage
     .getItem('quest-config:/test/:default'));
   const numbers = card(doc, 'numbers');
@@ -520,14 +551,16 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     'numbers sync on: a Subtraction move drives Addition too');
   dom.window.close();
 
-  /* ---- the product flag itself turns the cards on ---- */
+  /* ---- the cards are simply part of the panel, everywhere ---- */
   {
     const dom2 = boot('https://mathachoo.com/index.html',
-      { seedConfig: CONFIG, flagOn: true });
+      { seedConfig: CONFIG });
     const doc2 = dom2.window.document;
-    ok(block(doc2), 'flag on: the cards render on the production path too');
+    ok(block(doc2), 'integrated: the cards render on the production ' +
+      'path too — no flag, no fragment, nothing to switch them on');
     eq(doc2.querySelector('.parent-settings').open, false,
-      'flag on: the panel is not force-opened — only the link opens it');
+      'integrated: the panel is not force-opened — only a state ' +
+      'link opens it');
     dom2.window.close();
   }
 

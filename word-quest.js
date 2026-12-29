@@ -5,9 +5,11 @@
  * shared equation bar (renderEquation below) and celebrates
  * through the shared QuestCelebration system in the shared
  * banner. What is new stays here and in the reading engine
- * (reading-words/-rotation/-session/-decode.js). The flag
- * model is at the gate below: /test/ paths + a state link,
- * session only, never stored. The chant speaks from canonical
+ * (reading-words/-rotation/-session/-decode.js). The page is
+ * part of the app — no flag, no gate: a /test/ state link
+ * seeds the session it names (a test affordance), and every
+ * other arrival plays the ordinary session. The chant speaks
+ * from canonical
  * recordings for the whole bank (reading-voices.js: verified
  * clips, canonical-or-silent — the chant has no device-voice
  * channel); it is spoken only, never displayed; the shared
@@ -32,18 +34,6 @@
   window.ReadingQuest = { parseScenario: parseScenario,
     SCENARIOS: window.ReadingSession.SCENARIOS };
 
-  /* ---------- feature flag: `wordQuest` (default OFF) ----------
-   * The product-wide flag lives in the shared product-flags.js —
-   * the single source of truth, consulted by page and picker alike. */
-  var WORD_QUEST_FLAG = 'wordQuest';
-  var productFlags = (window.ProductFlags &&
-    typeof window.ProductFlags.wordQuest === 'boolean')
-    ? window.ProductFlags : { wordQuest: false };
-  function flagOnForSession(spec) {
-    // In the product this reads the flag; here the link overrides.
-    return productFlags[WORD_QUEST_FLAG] || !!spec;
-  }
-
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -52,22 +42,18 @@
     return n;
   }
 
-  var isTest = /^\/test\//.test(window.location.pathname || '');
-  var spec = isTest
-    ? parseScenario(window.location.hash || '', window.location.pathname)
-    : null;
-  if (!isTest || !flagOnForSession(spec)) {
-    // Not playable here: the notice stands, the gate releases (the
-    // page loaded fine — not this environment's game); nothing runs.
-    document.querySelector('.page').hidden = true;
-    $('test-only').hidden = false;
-    if (window.__mathachooStartup) window.__mathachooStartup.ready();
-    return;
-  }
+  /* The state link, if any: the parser (reading-session.js)
+   * answers only on /test/ paths and only for a well-formed
+   * link; anything else — the picker, a bookmark, a malformed
+   * fragment, any other path — is an ordinary arrival and
+   * plays the ordinary session, the bank as the persisted
+   * parent settings shape it, from the top. */
+  var spec = parseScenario(window.location.hash || '',
+    window.location.pathname) || { scenario: 'fresh' };
 
   /* Back is a plain JS-free anchor (exit inventory E4): its href
-   * carries the session override fragment, so the picker keeps
-   * the Word Solve card for this session. No script rewrites it. */
+   * carries the state-link fragment, so the picker arrival is
+   * recorded as direct entry. No script rewrites it. */
 
   /* ---------- sound ----------
    * The toggle follows the app's sound-button contract

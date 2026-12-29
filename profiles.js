@@ -13,6 +13,17 @@
  *     range: { lower: 0, upper: 20 }
  *   }
  *
+ * The record may also carry a `wordQuest` section: the Word
+ * Solve settings record, whose shape and validation belong to
+ * word-quest-settings.js (its store, WordQuestSettings, is the
+ * section's only writer). Normalization preserves the section
+ * untouched when present and never invents one — an absent
+ * section means the Words defaults, which the store supplies
+ * on read. A writer holding a whole-config draft of this
+ * record (parent-settings.js) takes the section from storage
+ * at save time, never from the draft, so the record's two
+ * writers cannot clobber each other's fields.
+ *
  * "Guided" is Quest; "free" is Free Play. The same operations apply
  * in both enabled modes. Quest ordinary problems are drawn from
  * the single legal set in quest-range.js: both operands in the
@@ -75,6 +86,7 @@
  * @property {unknown} [soundAllowed]
  * @property {unknown} [theme]
  * @property {unknown} [range]
+ * @property {unknown} [wordQuest]
  * @property {unknown} [needsResolution]
  * @property {unknown} [quest]
  * @property {unknown} [play]
@@ -86,6 +98,9 @@
  * @property {boolean} soundAllowed
  * @property {ThemeName} theme
  * @property {RangeBounds} range
+ * @property {Object} [wordQuest] the Word Solve settings record,
+ *   carried through untouched when present (word-quest-settings.js
+ *   owns its shape and validates it on every read)
  * @property {NeedsResolution} [needsResolution]
  * @typedef {Object} QuestProfile
  * @property {boolean} mentalAnswer
@@ -304,6 +319,16 @@
     return a.addition === b.addition && a.cancellation === b.cancellation;
   }
 
+  /* The Word Solve settings section rides the record untouched:
+   * word-quest-settings.js owns its shape and validates on every
+   * read, so normalization only preserves it. An absent section
+   * stays absent — the store reads absence as the Words
+   * defaults. */
+  /** @param {NormalizedConfig} out @param {*} parsed */
+  function carryWordQuestSection(out, parsed) {
+    if (isObject(parsed.wordQuest)) out.wordQuest = clone(parsed.wordQuest);
+  }
+
   /* Normalize v2, migrate the legacy shape, or return the profile
    * default. legacy may be { level: 'easy'|'medium'|'big' } — the
    * stored level for this environment, read by loadConfig(). */
@@ -339,6 +364,7 @@
         range: normalizeRange(parsed.range, defaults.range, modes.guided)
       };
       out.range = rangeWithFeasibilityFloor(out.range, out.operations, modes.guided);
+      carryWordQuestSection(out, parsed);
       if (isObject(parsed.needsResolution) &&
           isObject(parsed.needsResolution.quest) &&
           isObject(parsed.needsResolution.play)) {

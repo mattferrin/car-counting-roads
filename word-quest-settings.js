@@ -1,28 +1,32 @@
-/* Word Solve session settings + its Parental Settings categories.
+/* Word Solve settings + its Parental Settings categories.
  * The store (window.WordQuestSettings): the Words ranges — SOUNDS
  * (phonemes) per word, encoding and decoding alike — plus the category
- * state (masters, switches, sync) and the Numbers per-operation ranges.
- * Every range runs on the shared slider (dual-range.js); defaults carry
- * the lag (decoding 3–4, encoding 3–3) and Words OFF (a parent turns it
- * on). The record lives in session storage under the registered
- * `word-quest:settings` key — session only, never persisted.
- * The categories (gate only): with the `wordQuest` flag on, Operations
- * groups into two sibling CARDS — Numbers and Words — each crowned by a
- * header band (medallion, badge, master switch; off collapses it to its
- * header plus one line), one boxed section per operation, and a sync
- * bridge on the seam. Words holds decoding first, then encoding (both
- * live on word-quest.html); this script also owns the one canonical
- * Solve description and its state-aware badge. Flag off, it changes
- * nothing; on /test/, #wordQuest=session opens the panel. */
+ * state (masters, switches, sync) and the Numbers per-operation
+ * ranges, all on the shared slider (dual-range.js). Defaults carry the
+ * lag (decoding 3–4, encoding 3–3) and Words OFF (a parent turns it
+ * on). The record lives in the parent configuration (profiles.js) as
+ * its `wordQuest` section — persisted; an absent section reads as the
+ * defaults. Every read is a fresh config load and every write a
+ * load → set section → save, so this store and parent-settings.js,
+ * the config's other writer, cannot clobber each other's fields
+ * (parent-settings takes the section from storage at save time).
+ * The categories (gate only): Operations groups into two sibling
+ * CARDS — Numbers and Words — each crowned by a header band (master
+ * switch; off collapses it to its header plus one line), one boxed
+ * section per operation, and a sync bridge on the seam. Words holds
+ * decoding first, then encoding (both live on word-quest.html); this
+ * script also owns the one canonical Solve description and its
+ * state-aware badge. There is no flag: the cards are part of Parental
+ * Settings for everyone; on /test/, a state link carrying the legacy
+ * #wordQuest=session fragment — a harmless no-op now — still opens
+ * the panel it lands on. */
 (function (root) {
   'use strict';
-  /* ---------- the session settings store ---------- */
+  /* ---------- the settings store ---------- */
   var SOUND_MIN = 3; // the span's floor: the starter words' sound count
   var SOUND_MAX = 5; // the span's ceiling
   var ENCODING_DEFAULTS = { minSounds: 3, maxSounds: 3 };
   var DECODING_DEFAULTS = { minSounds: 3, maxSounds: 4 };
-
-  function settingsKey() { return 'word-quest:settings'; }
 
   function validSpan(value) {
     if (!value || typeof value !== 'object') return null;
@@ -67,11 +71,9 @@
     out.decoding = spanOr(value.decoding, DECODING_DEFAULTS);
     if (!out.decoding) return null;
     out.categories = flagsOr(value.categories, { numbers: true, words: false });
-    if (!out.categories) return null;
     out.operations = flagsOr(value.operations, { decoding: true, encoding: true });
-    if (!out.operations) return null;
     out.sync = flagsOr(value.sync, { numbers: false, words: false });
-    if (!out.sync) return null;
+    if (!out.categories || !out.operations || !out.sync) return null;
     out.numbersRanges = null;
     if (value.numbersRanges != null) {
       var add = validNumberRange(value.numbersRanges.addition);
@@ -91,9 +93,8 @@
 
   function read() {
     try {
-      var raw = root.sessionStorage.getItem(settingsKey());
-      if (!raw) return defaults();
-      var parsed = JSON.parse(raw);
+      var QP = root.QuestProfiles;
+      var parsed = QP && QP.loadConfig ? QP.loadConfig(root.location.pathname).config.wordQuest : null;
       return validSettings(parsed) || defaults();
     } catch (e) { return defaults(); }
   }
@@ -102,13 +103,16 @@
     var valid = validSettings(next);
     if (!valid) return false;
     try {
-      root.sessionStorage.setItem(settingsKey(), JSON.stringify(valid));
+      var QP = root.QuestProfiles;
+      if (!QP || !QP.loadConfig || !QP.saveConfig) return false;
+      var loaded = QP.loadConfig(root.location.pathname);
+      loaded.config.wordQuest = valid;
+      QP.saveConfig(root.location.pathname, loaded.profileName, loaded.config);
       return true;
     } catch (e) { return false; }
   }
 
-  root.WordQuestSettings = { read: read, write: write, validSettings: validSettings,
-    SOUND_MIN: SOUND_MIN, SOUND_MAX: SOUND_MAX };
+  root.WordQuestSettings = { read: read, write: write, validSettings: validSettings, SOUND_MIN: SOUND_MIN, SOUND_MAX: SOUND_MAX };
 
   /* ---------- the Parental Settings categories (gate only) ---------- */
   var doc = root.document;
@@ -117,17 +121,13 @@
   var fieldset = panel && panel.querySelector('.parent-operations');
   if (!fieldset) return; // not the gate: the store alone is the export
 
-  function sessionOverride() {
+  var viaOverride = (function () {
     if (!/^\/test\//.test(root.location.pathname || '')) return false;
     var hash = root.location.hash || '';
     if (hash.charAt(0) !== '#') return false;
     try { return new URLSearchParams(hash.slice(1)).get('wordQuest') === 'session'; }
     catch (e) { return false; }
-  }
-
-  var viaOverride = sessionOverride();
-  var flags = root.ProductFlags;
-  if (!viaOverride && !(flags && flags.wordQuest)) return;
+  })();
 
   function el(tag, cls, text) {
     var n = doc.createElement(tag);

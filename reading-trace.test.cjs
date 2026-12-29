@@ -25,7 +25,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
-const scripts = ['product-flags.js', 'word-quest-settings.js',
+const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
