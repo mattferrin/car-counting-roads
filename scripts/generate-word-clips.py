@@ -52,6 +52,9 @@ the RIVAL word's own chant. KITE and CAT are bank words;
 CITY is not, so it is generated as an extra (EXTRA_WORDS,
 manifest `rivals`), and the praise line as a phrase
 (PHRASES, manifest `phrases`) — all through the same gate.
+The correct answer's greater praise — "Great job. You're
+right." (Matt, 2026-12-29) — is a second phrase through the
+same gate, the rung above the rival's.
 The rival chant's middle is the rival sound's letter clip,
 like every chant's.
 
@@ -124,9 +127,13 @@ EXTRA_WORDS = [
 # Spoken phrases, generated and gated like the word clips:
 # id (also the clip's file stem) and the exact words the
 # transcript must be. The praise is the rival tap's first
-# beat, in each canonical voice.
+# beat, in each canonical voice; the greater praise is the
+# correct answer's (Matt, 2026-12-29: the right answer earns
+# the MORE praising equivalent). The tokenizer splits
+# apostrophes, so "you're" is expected as you + re.
 PHRASES = [
     ("praise-almost", ["good", "job", "almost"]),
+    ("praise-great", ["great", "job", "you", "re", "right"]),
 ]
 
 
@@ -273,6 +280,10 @@ def phrase_attempts(pid):
         return [("Good job — almost!", 100),
                 ("Good job, almost!", 100),
                 ("Good job! Almost!", 108)]
+    if pid == "praise-great":
+        return [("Great job. You're right.", 100),
+                ("Great job! You're right!", 100),
+                ("Great job. You're right.", 108)]
     return []
 
 

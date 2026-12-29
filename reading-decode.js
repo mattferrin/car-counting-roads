@@ -467,29 +467,29 @@ function onDecodePick(btn, item) {
    * the choice stays live and she chooses again. */
 }
 
-/* The reward, in place: the picture and the chant arrive —
- * the two things the encounter withheld — and the shared
- * party celebrates on this same screen. The order is the
- * settled one: the target word's chant first (whole /
- * the sound repeated / whole, from its verified clips),
- * and only
- * when the chant ends does the party present, so the
- * success jingle — the shared celebration song, the same
- * one mathematics sings — follows the chant, never under
- * it, through the same celebration path. */
+/* The reward, in place: the picture and the correct
+ * answer's response arrive — the things the encounter
+ * withheld — and the shared party celebrates on this same
+ * screen. The order (Matt, 2026-12-29): the greater praise
+ * ("Great job. You're right."), then the target word's
+ * sequence (whole / the sound repeated / whole, from its
+ * verified clips), and only when the sequence ends does
+ * the party present, so the success jingle — the shared
+ * celebration song, the same one mathematics sings —
+ * follows the sequence, never under it. */
 function finishDecode() {
   if (S.cur().done) return;
   S.cur().done = true;
   finishTraceNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
-  // The reward chant is recorded as data and spoken by
-  // playChantFor, never displayed (no text surface).
+  // The reward sequence is recorded as data and spoken by
+  // playCorrectFor, never displayed (no text surface).
   S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
   var firstTap = S.cur().clean;
   var events = S.rotation.record(S.cur().id, { firstTap: firstTap, naked: false });
   S.stats.encounters++;
   if (firstTap) S.stats.firstTaps++;
-  S.playChantFor(S.cur().word, S.cur().pos, function () {
+  S.playCorrectFor(S.cur().word, S.cur().pos, function () {
     S.showParty(S.cur().word, firstTap, events, false);
   });
 }

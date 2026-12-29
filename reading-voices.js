@@ -20,43 +20,37 @@
  * alternating across the parts and flipping the lead voice
  * from encounter to encounter, the way Solve alternates its
  * recorded voices. Every clip passed the Whisper
- * verification gate (scripts/generate-word-clips.py for the
- * words, scripts/generate-letter-clips.py for the sounds);
+ * verification gate (the two generate-*-clips.py scripts);
  * reading-word-clips.js is the manifest of what passed. The
  * policy is the app's own canonical-or-silent: a chant whose
- * clips are not decoded and the context not running inside the
- * bounded acquire grace is VISUAL-ONLY for that encounter —
- * device speech is never substituted for a missing recording,
- * and a bank word the gate flagged (manifest `silent`) never
- * device-speaks at all. Playback follows the counting-voice.js
- * standalone-transport pattern (the word page lives outside
- * the two Solve controllers and their QuestAudio factory):
- * fetch + decode into buffers, warm the rotation's three
- * active words ahead of play, one bounded grace, per-clip
- * watchdogs, stop() cuts every source.
+ * clips are not decoded and the context not running inside
+ * the bounded acquire grace is VISUAL-ONLY for that
+ * encounter, and a gate-flagged word (manifest `silent`)
+ * never sounds at all. Playback follows the counting-
+ * voice.js standalone-transport pattern: fetch + decode into
+ * buffers, warm the rotation's three active words ahead of
+ * play, one bounded grace, per-clip watchdogs, stop() cuts
+ * every source.
  *
  * THE RIVAL RESPONSE (Matt, 2026-12-28) runs on this channel
  * too: a rival tap (the rival picture in decoding, the rival
  * key in encoding) is answered with the gated praise phrase
  * ("Good job — almost!") and then the RIVAL word's own chant
  * — same pattern, anchored on the rival sound, voices
- * alternating across the whole response. Clips or silence,
- * never a device voice: the rival's clips are vouched in the
- * manifest's clips/rivals sections like any bank word's.
+ * alternating across the whole response; the correct
+ * answer's response is the rung above it (correctPlan,
+ * below). Clips or silence, never a device voice.
  *
  * LETTER CLIPS (the per-key speech — decoding's free key
  * taps speak letter SOUNDS, encoding's minor-key taps and
  * wrong-pick feedback speak letter NAMES): those taps run on
  * this channel too, as one-clip plans through the same plan
- * machinery (kind 'phrase': audio/<voice>/letter-<kind>-
- * <key>.mp3), generated and gated by
+ * machinery (kind 'phrase'), generated and gated by
  * scripts/generate-letter-clips.py and vouched by
  * reading-letter-clips.js. A sound or name the gate did not
- * vouch for is SILENT — the taps never fall back to device
- * speech. The stage-4 blend is clip speech as well: the
- * word's units' sound clips in turn, then the whole-word
- * clip. Voices alternate across taps the way the chant
- * alternates across its parts.
+ * vouch for is SILENT. The stage-4 blend is clip speech as
+ * well: the word's units' sound clips in turn, then the
+ * whole-word clip. Voices alternate across taps.
  *
  * THERE IS NO DEVICE CHANNEL (retired 2026-12-28, when the
  * second clip increment covered the whole bank): Matt judged
@@ -95,6 +89,9 @@
   }
   function hasPraise(reg) {
     return !!(reg && reg.phrases && reg.phrases['praise-almost']);
+  }
+  function hasGreatPraise(reg) {
+    return !!(reg && reg.phrases && reg.phrases['praise-great']);
   }
   /* The letter channel's authority: a sound counts only
    * when the letter manifest vouches for its clip. A sound
@@ -158,15 +155,34 @@
     }
     return plan;
   }
+  /* The correct answer's plan (Matt, 2026-12-29): the
+   * greater praise ("Great job. You're right."), then the
+   * word's own chant — whole / the anchor sound repeated /
+   * whole, anchored on the position just answered — the
+   * rival plan's exact shape, one rung up. */
+  function correctPlan(reg, wordObj, pos, girlLeads) {
+    var lead = girlLeads ? 'girl' : 'boy';
+    var other = lead === 'girl' ? 'boy' : 'girl';
+    var plan = [];
+    function push(id, kind) {
+      plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
+    }
+    if (hasGreatPraise(reg)) push('praise-great', 'phrase');
+    push(wordObj.id, 'whole');
+    var units = wordObj.units || [];
+    var anchor = units[pos];
+    if (anchor) {
+      pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
+    }
+    push(wordObj.id, 'whole');
+    return plan;
+  }
   /* The warming half of the clip channel, as its own
-   * factory over the channel's loader (kept out of the
-   * channel body, like the letter channel below): fetch +
-   * decode the rotation's active words' clips ahead of
-   * play — never the whole bank: each word's whole-word
-   * clip, plus the letter clips of its units' sounds (the
-   * chant's repeated middle), in both voices. Sounds the
-   * letter gate left silent are not fetched — there is no
-   * clip to fetch. */
+   * factory over the channel's loader: fetch + decode the
+   * rotation's active words' clips ahead of play — never
+   * the whole bank: each word's whole-word clip, plus the
+   * letter clips of its units' sounds (the chant's repeated
+   * middle), in both voices. Silent sounds are not fetched. */
   function createWarm(loadClip, registry) {
     return function warm(ids) {
       var reg = registry();
@@ -257,8 +273,7 @@
       return p;
     }
     /* Warming is its own factory over this channel's loader
-     * (createWarm, above): the active words' clips, fetched
-     * ahead of play. */
+     * (createWarm, above): clips fetched ahead of play. */
     var warm = createWarm(loadClip, registry);
     function stop() {
       liveSources.forEach(function (s) {
@@ -356,9 +371,8 @@
     /* The parts for one encounter: the whole word, the
      * target sound's letter clip repeated (twice at the
      * word's edges, three times in the middle; omitted when
-     * the letter gate left that sound silent), the whole
-     * word again — the voices alternating across the parts,
-     * the lead flipping per chant. */
+     * that sound is silent), the whole word again — voices
+     * alternating, the lead flipping per chant. */
     function clipPlan(wordObj, pos) {
       var lead = leadGirl ? 'girl' : 'boy';
       leadGirl = !leadGirl;
@@ -418,20 +432,24 @@
         runClipPlan(my, plan, prep.needed, token, onstart);
       });
     }
-    /* The chant calls (the encounter chant and the rival
-     * response) are their own factory over this channel's
-     * plan machinery, below — the letter channel's shape.
-     * The plan builders stay here, where the lead voice
-     * flips; the calls themselves live in createChantCalls. */
+    /* The chant calls are their own factory over this
+     * channel's plan machinery, below (createChantCalls);
+     * the plan builders stay here, where the lead flips. */
     function chantPlanFor(wordObj, pos) { return clipPlan(wordObj, pos); }
     function rivalPlanFor(rivalId) {
       var plan = rivalPlan(registry(), rivalId, leadGirl);
       leadGirl = !leadGirl;
       return plan;
     }
+    function correctPlanFor(wordObj, pos) {
+      var plan = correctPlan(registry(), wordObj, pos, leadGirl);
+      leadGirl = !leadGirl;
+      return plan;
+    }
     var chants = createChantCalls({
       startClipChant: startClipChant, visualChant: visualChant,
-      registry: registry, chantPlan: chantPlanFor, rivalPlan: rivalPlanFor });
+      registry: registry, chantPlan: chantPlanFor, rivalPlan: rivalPlanFor,
+      correctPlan: correctPlanFor });
     /* The letter clips (the per-key speech) are their own
      * factory over this channel's plan machinery, below. */
     var letters = createLetterChannel({
@@ -439,12 +457,13 @@
       registry: registry });
     return { speakChantFor: chants.speakChantFor,
       speakRivalResponse: chants.speakRivalResponse,
+      speakCorrectResponse: chants.speakCorrectResponse,
       speakLetter: letters.speakLetter, speakBlend: letters.speakBlend,
       warm: warm, stop: stop };
   }
 
   /* ================= chant calls =================
-   * The two chant entry points, as a factory over the clip
+   * The three chant entry points, as a factory over the clip
    * channel's plan machinery (the letter channel's shape):
    * each decides canonical-or-silent from the manifests and
    * hands its plan to the channel. No WebAudio or no fetch
@@ -489,16 +508,34 @@
       shared.startClipChant(token, shared.rivalPlan(rivalId),
         onend, onstart);
     }
+    /* The correct answer's response (both operations): the
+     * greater praise, then the target word's own chant —
+     * and only when the plan ends does the caller present
+     * the party, so the shared success jingle follows the
+     * sequence, never under it. A word with no vouched
+     * entry earns the visual settle, never a device voice;
+     * a praise the gate has not vouched for drops out of
+     * the plan and the chant still sounds. */
+    function speakCorrectResponse(token, wordObj, pos, onend, onstart) {
+      var reg = shared.registry();
+      var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
+      if (!entry || !canPlay()) {
+        shared.visualChant(onend, onstart);
+        return;
+      }
+      shared.startClipChant(token, shared.correctPlan(wordObj, pos),
+        onend, onstart);
+    }
     return { speakChantFor: speakChantFor,
-      speakRivalResponse: speakRivalResponse };
+      speakRivalResponse: speakRivalResponse,
+      speakCorrectResponse: speakCorrectResponse };
   }
 
   /* ================= letter clips =================
    * The per-key speech, on the clip channel's plan machinery:
    * a letter SOUND (decoding's key taps) or a letter NAME
    * (encoding's minor-key taps and wrong-pick feedback) is a
-   * one-clip plan whose id the phrase URL shape serves
-   * (audio/<voice>/letter-<kind>-<key>.mp3). The letter
+   * one-clip plan the phrase URL shape serves. The letter
    * manifest (reading-letter-clips.js) is the only authority:
    * a key it does not vouch for is silent, and device speech
    * is never substituted. Voices alternate across taps unless
@@ -529,11 +566,9 @@
         [[v, 'letter-' + kind + '-' + key, 'phrase']], onend, onstart);
     }
     /* The stage-4 blend, as clips: each unit's sound clip in
-     * turn (a unit whose sound the gate did not vouch for is
-     * skipped in silence), then the whole word — the closing
-     * whole is the step's own payoff and sounds in the
-     * opposite voice from the lead. A word with no whole clip
-     * in the word manifest is silent here too. */
+     * turn (an unvouched sound is skipped in silence), then
+     * the whole word in the opposite voice from the lead. A
+     * word with no whole clip is silent here too. */
     function speakBlend(token, wordObj, onend, onstart) {
       var reg = shared.registry();
       var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
