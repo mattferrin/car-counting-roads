@@ -431,9 +431,10 @@
   function syncMods() {
     $('shift-btn').setAttribute('aria-pressed', String(shiftArmed));
     $('caps-btn').setAttribute('aria-pressed', String(capsOn));
-    // Like iOS, EVERY letter label flips case with the armed state.
+    // Like iOS, EVERY letter label flips case (into its glyph span if any).
     $('keyboard').querySelectorAll('[data-letter]').forEach(function (b) {
-      b.textContent = displayCase(b.dataset.letter);
+      (b.querySelector('.wq-key-glyph') || b).textContent =
+        displayCase(b.dataset.letter);
     });
   }
 
@@ -521,18 +522,18 @@
   }
 
   /* ---------- the party (full, every time, IN CONTEXT) ----------
-   * Completion never leaves the screen she is on. The banner's cheer
-   * carries the party's own line only (the rival's story, a parked
-   * word's farewell): no chant text — the chant is spoken only — and
-   * no placeholder, the celebration singing the closing jingle
-   * through the binding's celebrationSong hook instead. */
+   * Completion never leaves the screen she is on. No visible
+   * celebratory words at all — the cheer stays empty and hidden,
+   * exactly as on the Solve pages: the party's lines are spoken
+   * only, and the closing jingle sings via celebrationSong. */
   function showParty(word, firstTap, events, nakedRead) {
     var bits = [];
     if (cur && cur.decoding) {
       if (word.decodeRival) bits.push(word.decodeRival.line);
     } else if (word.rival) bits.push(word.rival.text);
     if (events.indexOf('parked') >= 0) bits.push(word.word.toUpperCase() + ' will rest and come back another day.');
-    $('cheer').textContent = bits.join(' ');
+    $('cheer').textContent = '';
+    $('cheer').hidden = true;
     if (nakedRead) {
       $('said-btn').disabled = true; $('notyet-btn').disabled = true;
       $('mic-btn').disabled = true;

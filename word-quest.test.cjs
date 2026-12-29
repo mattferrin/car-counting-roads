@@ -325,9 +325,9 @@ function start(dom) {
   eq(doc.getElementById('celebrate-banner').hidden, false, 'the celebration banner shows in context');
   ok(doc.getElementById('celebrate-banner').classList.contains('show'),
     'the banner presents through the shared celebration mechanics (.show)');
-  ok(doc.getElementById('cheer').textContent.includes('CAT takes C'),
-    'the party carries the rival\'s own line — no chant text, no placeholder');
-  eq(doc.getElementById('cheer').hidden, false, 'the cheer shows with the party line');
+  eq(doc.getElementById('cheer').textContent, '',
+    'no visible celebratory words — the party line is spoken only, no placeholder');
+  eq(doc.getElementById('cheer').hidden, true, 'the cheer stays empty and hidden, as on the Solve pages');
   ok(!doc.body.textContent.includes('This would be a jingle'), 'no jingle-placeholder text anywhere on the page');
   dom.window.close();
 }
