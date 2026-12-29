@@ -321,9 +321,9 @@
    * greater praise, then the word's own sequence) — clips,
    * or a visual-only settle when the module is absent or
    * the word has no verified clips. */
-  function correctWith(token, word, pos, done, begin) {
+  function correctWith(token, word, pos, done, begin, onstep) {
     if (voices && voices.speakCorrectResponse) {
-      voices.speakCorrectResponse(token, word, pos, done, begin);
+      voices.speakCorrectResponse(token, word, pos, done, begin, onstep);
     } else { begin(); done(); }
   }
   /* The rival tap's answer, both operations: the voices module's
@@ -453,9 +453,9 @@
       syncKeyboardState: function () { kb.syncState(); },
       playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
-      playCorrectFor: function (word, pos, done) {
+      playCorrectFor: function (word, pos, done, onstep) {
         correctWith(++chantToken, word, pos, done,
-          function () { party.fadeOpening(); });
+          function () { party.fadeOpening(); }, onstep);
       },
       displayCase: function (g) { return kb.displayCase(g); },
       showParty: showParty,

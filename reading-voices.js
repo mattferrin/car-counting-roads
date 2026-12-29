@@ -318,6 +318,7 @@
           src.onended = function () { finish(false); };
           src.start();
           if (my.onClipStart) my.onClipStart();
+          if (my.stepStart) my.stepStart();
         } catch (e) { finish(true); }
       });
     }
@@ -327,9 +328,8 @@
         new Promise(function (res) { setTimeout(res, ms); })
       ]);
     }
-    /* The clip chant's second half: with the acquire settled,
-     * play the plan in order — or settle visual-only if the
-     * clips are not all in hand or the chant was stopped. */
+    /* The clip chant's second half: play the plan in order —
+     * or settle visual-only if the clips are not all in hand. */
     function runClipPlan(my, plan, needed, token, onstart) {
       if (my.done) return;
       var ready = !!(audioCtx && audioCtx.state === 'running' &&
@@ -356,13 +356,15 @@
           my.finish();
           return;
         }
+        /* The step observer hears each part as it STARTS, so
+         * a visual layer bound to it cannot drift from the audio. */
+        my.stepStart = function () { if (my.onStep) my.onStep(plan[i], i); };
         playClip(plan[i][0], plan[i][1], plan[i][2], my)
           .then(function () { step(i + 1); });
       })(0);
     }
-    /* A chant that shows but does not sound: the word was
-     * flagged by the gate, or this browser cannot play clips.
-     * Reported as clips-silent; completes in the caller's tick. */
+    /* A chant that shows but does not sound (gate-flagged word,
+     * or a browser that cannot play clips): clips-silent. */
     function visualChant(onend, onstart) {
       deps.report({ mode: 'clips-silent', girl: null, guy: null });
       if (onstart) onstart();
@@ -410,9 +412,10 @@
     }
     /* The clip chant's first half: own the chain, then hand
      * the settled acquire to runClipPlan within the grace. */
-    function startClipChant(token, plan, onend, onstart) {
+    function startClipChant(token, plan, onend, onstart, onstep) {
       if (chain && !chain.done) chain.finish();
-      var my = { done: false, cancelClip: null, onClipStart: null };
+      var my = { done: false, cancelClip: null, onClipStart: null,
+        onStep: onstep || null };
       my.finish = function () {
         if (my.done) return;
         my.done = true;
@@ -467,9 +470,7 @@
    * channel's plan machinery (the letter channel's shape):
    * each decides canonical-or-silent from the manifests and
    * hands its plan to the channel. No WebAudio or no fetch
-   * at all (a headless boot, a genuinely incapable browser)
-   * settles visual-only at once — the channel cannot ever
-   * play, so there is nothing to wait for. */
+   * at all settles visual-only at once — nothing to wait for. */
   function createChantCalls(shared) {
     function canPlay() {
       return typeof fetch === 'function' &&
@@ -510,13 +511,11 @@
     }
     /* The correct answer's response (both operations): the
      * greater praise, then the target word's own chant —
-     * and only when the plan ends does the caller present
-     * the party, so the shared success jingle follows the
-     * sequence, never under it. A word with no vouched
-     * entry earns the visual settle, never a device voice;
-     * a praise the gate has not vouched for drops out of
-     * the plan and the chant still sounds. */
-    function speakCorrectResponse(token, wordObj, pos, onend, onstart) {
+     * the caller presents the party only when the plan ends,
+     * so the success jingle follows the sequence, never
+     * under it. An unvouched word earns the visual settle;
+     * an unvouched praise drops out and the chant sounds. */
+    function speakCorrectResponse(token, wordObj, pos, onend, onstart, onstep) {
       var reg = shared.registry();
       var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
       if (!entry || !canPlay()) {
@@ -524,7 +523,7 @@
         return;
       }
       shared.startClipChant(token, shared.correctPlan(wordObj, pos),
-        onend, onstart);
+        onend, onstart, onstep);
     }
     return { speakChantFor: speakChantFor,
       speakRivalResponse: speakRivalResponse,

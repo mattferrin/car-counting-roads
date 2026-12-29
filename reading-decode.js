@@ -58,6 +58,8 @@ function startDecodeEncounter(entry) {
   S.$('chant-replay').hidden = true; // no chant exists to replay yet
   S.hideCelebration();
   S.$('pic-zone').hidden = true;   // the picture is the reward
+  S.$('pic-zone').classList.remove('wq-scaffold');
+  S.$('word-equation').classList.remove('wq-eq-won');
   S.noteChant(''); // no chant exists before the answer
   S.$('pic-use').setAttribute('href', '#' + word.pic);
   S.$('captions').textContent = '';
@@ -477,11 +479,54 @@ function onDecodePick(btn, item) {
  * the party present, so the success jingle — the shared
  * celebration song, the same one mathematics sings —
  * follows the sequence, never under it. */
+/* The correct pick, made obvious in the very frame it lands
+ * (Matt, 2026-12-29): before this, the tap changed nothing
+ * she could see — the reward picture appeared silently at
+ * the top while the praise and the sequence played over a
+ * static screen for seconds, which reads as "nothing
+ * happened" to a four-year-old. Now the tap itself speaks:
+ * the chosen picture takes the app's correct language (the
+ * green ring Pattern rings a right pick with) and lifts
+ * into its hero place, the pictures she did not choose
+ * recede — the choice is made — the reward picture fades in
+ * above, and the word pops at its lit letter. All of it is
+ * state on the elements, set synchronously in the tap. */
+function markCorrectPick() {
+  S.$('pic-zone').classList.add('wq-scaffold');
+  S.$('word-equation').classList.add('wq-eq-won');
+  S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
+    if (chip.dataset.role === 'target') {
+      chip.classList.add('wq-chip-correct', 'wq-chip-hero');
+    } else {
+      chip.classList.add('wq-chip-recede');
+    }
+  });
+}
+
+/* Sight bound to sound: each time the correct sequence
+ * repeats the anchor sound, the anchor letter in the word
+ * pops in sync. The pulses are driven by the sequence's own
+ * step events — the voices module reports every clip as it
+ * starts — never by a timer of this module's, so the sight
+ * cannot drift from the sound. Only the sound-repeat steps
+ * pulse; the praise and the whole-word steps are the word's
+ * own moments (the tap already popped the letter for them). */
+function pulseAnchorOnStep(part) {
+  if (!part || part[2] !== 'phrase' ||
+      String(part[1]).indexOf('letter-sound-') !== 0) return;
+  var span = S.$('word-equation').children[S.cur().pos];
+  if (!span) return;
+  span.classList.remove('wq-lit-pulse');
+  void span.offsetWidth; // restart the pop on every repeat
+  span.classList.add('wq-lit-pulse');
+}
+
 function finishDecode() {
   if (S.cur().done) return;
   S.cur().done = true;
   finishTraceNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
+  markCorrectPick(); // the tap is obvious in its own frame
   // The reward sequence is recorded as data and spoken by
   // playCorrectFor, never displayed (no text surface).
   S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
@@ -491,7 +536,7 @@ function finishDecode() {
   if (firstTap) S.stats.firstTaps++;
   S.playCorrectFor(S.cur().word, S.cur().pos, function () {
     S.showParty(S.cur().word, firstTap, events, false);
-  });
+  }, pulseAnchorOnStep);
 }
 
   window.ReadingDecode = { start: start, drawTrace: drawTrace,

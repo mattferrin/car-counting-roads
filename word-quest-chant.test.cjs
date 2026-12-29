@@ -293,14 +293,10 @@ pending.push((async () => {
 /* ---- the rival's moment (Matt, 2026-12-28) ----
  * The completion party NEVER mentions the rival, in either
  * operation: the rival gets its moment AT ITS TAP — the
- * gated praise phrase, then the rival word's own chant
- * (whole / its sound repeated / whole),
- * the voices alternating across the whole response — and a
- * correct tap answers one rung up (Matt, 2026-12-29): the
- * GREATER praise ("Great job. You're right."), then the
- * TARGET's sequence, the party presenting only when the
- * sequence ends (the shared success jingle follows it,
- * never under it). */
+ * gated praise phrase, then the rival word's own chant —
+ * and a correct tap answers one rung up (Matt, 2026-12-29):
+ * the GREATER praise, then the TARGET's sequence, the party
+ * presenting only when the sequence ends. */
 pending.push((async () => {
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
@@ -333,7 +329,13 @@ pending.push((async () => {
     'rival (decode): every choice stays live — no lock, no grey');
   ok(w.ReadingQuest.statText().includes('Encounters completed: 0'),
     'rival (decode): the encounter state is untouched');
-  chips.find((b) => b.dataset.role === 'target').click();
+  const targetChip = chips.find((b) => b.dataset.role === 'target');
+  targetChip.click();
+  ok(targetChip.classList.contains('wq-chip-correct') &&
+     targetChip.classList.contains('wq-chip-hero'),
+    'correct (decode): the chosen picture takes the green ring and the hero lift in the tap\u2019s own frame');
+  ok(chips.every((b) => b === targetChip || b.classList.contains('wq-chip-recede')),
+    'correct (decode): the pictures not chosen recede in the same frame — the choice reads as made');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'correct (decode): the party waits for the praise and the sequence — the jingle never jumps them');
   await until(() => played.length === 10, 'the correct response plays');
@@ -341,6 +343,8 @@ pending.push((async () => {
       'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3',
       'audio/boy/word-cat.mp3'],
     'correct (decode): the greater praise (boy), then CAT whole / kuh / kuh / whole, then the party');
+  ok(doc.querySelectorAll('#word-equation > span')[0].classList.contains('wq-lit-pulse'),
+    'correct (decode): the anchor letter pulsed with the sequence\u2019s sound repeats — sight bound to sound');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'correct (decode): the party presents when the sequence ends');
   ok(!doc.getElementById('cheer').textContent.includes('Kite'),
