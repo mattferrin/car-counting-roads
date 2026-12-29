@@ -62,6 +62,36 @@
       out.firstPick = { id: 'fish', via: 'forced' };
       out.skipChant = true;
     },
+    /* The edge-case experiment's wins (2026-12-29), one seed
+     * per newly-won sound so the upgraded chant is one tap
+     * away: CAKE at stage 3 (its ay middle now repeats),
+     * SUN at stage 3 (its uh middle), HAMMER at stage 2
+     * (its er final). The chant is NOT skipped — hearing it
+     * is the point of the link. */
+    'cake-middle': function (rotation, out) {
+      rotation.restore({
+        active: [entryState('cake', 3, 2, 6, 4), entryState('cat', 1, 0, 0, 0),
+          entryState('dog', 1, 0, 0, 0)],
+        counters: { cake: 0, cat: 2, dog: 1 }, retired: [], parked: [],
+        lastPlayed: 'dog', debutId: null, log: ['seed cake-middle scenario'] });
+      out.firstPick = { id: 'cake', via: 'forced' };
+    },
+    'sun-middle': function (rotation, out) {
+      rotation.restore({
+        active: [entryState('sun', 3, 2, 6, 4), entryState('cat', 1, 0, 0, 0),
+          entryState('dog', 1, 0, 0, 0)],
+        counters: { sun: 0, cat: 2, dog: 1 }, retired: [], parked: [],
+        lastPlayed: 'dog', debutId: null, log: ['seed sun-middle scenario'] });
+      out.firstPick = { id: 'sun', via: 'forced' };
+    },
+    'hammer-final': function (rotation, out) {
+      rotation.restore({
+        active: [entryState('hammer', 2, 1, 3, 2), entryState('cat', 1, 0, 0, 0),
+          entryState('dog', 1, 0, 0, 0)],
+        counters: { hammer: 0, cat: 2, dog: 1 }, retired: [], parked: [],
+        lastPlayed: 'dog', debutId: null, log: ['seed hammer-final scenario'] });
+      out.firstPick = { id: 'hammer', via: 'forced' };
+    },
     'rotation': function (rotation, out) {
       rotation.restore({
         active: [entryState('cat', 2, 1, 4, 2), entryState('dog', 1, 0, 3, 1),
@@ -103,7 +133,8 @@
     var wqSettings = (window.WordQuestSettings && window.WordQuestSettings.read)
       ? window.WordQuestSettings.read() : null;
     var pinnedScenario = ['stage4', 'naked', 'rotation', 'digraph',
-      'sounds4', 'sounds5', 'decode-stage4', 'decode-naked']
+      'sounds4', 'sounds5', 'decode-stage4', 'decode-naked',
+      'cake-middle', 'sun-middle', 'hammer-final']
       .indexOf(spec.scenario) >= 0;
     var bank = IDS;
     if (!pinnedScenario && wqSettings) {
@@ -137,6 +168,7 @@
  * ordinary (unplayable, flag-off) one. */
 var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
   'rival', 'placement', 'sounds4', 'sounds5', 'digraph',
+  'cake-middle', 'sun-middle', 'hammer-final',
   'decode', 'decode-rival', 'decode-stage4', 'decode-naked', 'alpha'];
 
 function validPair(key, value) {
