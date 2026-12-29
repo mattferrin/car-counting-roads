@@ -45,6 +45,19 @@
   85% { translate: 0 0 -5px; scale: .97; rotate: 0 1 0.45 -7deg; }
   100% { translate: 0 0 0; scale: 1; rotate: 0 1 0.45 0deg; }
 }
+/* The same arc, a little less extreme (Matt's settle,
+ * 2026-12-28): the Power lesson's declared variant —
+ * identical keyframe shape and timing, amplitudes trimmed
+ * roughly a third toward neutral. The shared depth-weave
+ * above is untouched; every other surface keeps it. */
+@keyframes depth-weave-soft {
+  0% { translate: 0 0 -15px; scale: .90; rotate: 0 1 0.45 -18deg; }
+  22% { translate: 0 0 12px; scale: 1.09; rotate: 0 1 0.45 15deg; }
+  45% { translate: 0 0 -9px; scale: .95; rotate: 0 1 0.45 -12deg; }
+  68% { translate: 0 0 7px; scale: 1.05; rotate: 0 1 0.45 9deg; }
+  85% { translate: 0 0 -3px; scale: .98; rotate: 0 1 0.45 -5deg; }
+  100% { translate: 0 0 0; scale: 1; rotate: 0 1 0.45 0deg; }
+}
 @keyframes depth-sway-loop {
   0%, 100% { translate: 0 0 -10px; scale: .94; rotate: 0 1 0.35 -14deg; }
   50% { translate: 0 0 9px; scale: 1.07; rotate: 0 1 0.35 12deg; }

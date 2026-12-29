@@ -235,13 +235,13 @@ function wiring() {
   const power = read('power-of-ten.css');
   ok(!power.includes('rotateY'),
     'Power of Ten bakes no depth of its own — its dances reference the shared arc');
-  ok(power.includes('power-ten-dip .46s ease-in-out, depth-weave .46s ease-in-out') &&
-     power.includes('power-ten-rise .46s ease-in-out, depth-weave .46s ease-in-out') &&
-     power.includes('power-ten-result-bounce .8s cubic-bezier(.3,.7,.3,1), depth-weave .8s ease-in-out') &&
-     power.includes('animation-name: power-ten-dip-in-card, depth-weave;') &&
-     power.includes('animation-name: power-ten-rise-in-card, depth-weave;') &&
-     power.includes('animation-name: power-ten-result-bounce-strong-in-card, depth-weave;'),
-    'the Power dip/rise pair and result bounces ride the shared arc in every context, in-card name overrides carrying both names');
+  ok(power.includes('power-ten-dip .46s ease-in-out, depth-weave-soft .46s ease-in-out') &&
+     power.includes('power-ten-rise .46s ease-in-out, depth-weave-soft .46s ease-in-out') &&
+     power.includes('power-ten-result-bounce .8s cubic-bezier(.3,.7,.3,1), depth-weave-soft .8s ease-in-out') &&
+     power.includes('animation-name: power-ten-dip-in-card, depth-weave-soft;') &&
+     power.includes('animation-name: power-ten-rise-in-card, depth-weave-soft;') &&
+     power.includes('animation-name: power-ten-result-bounce-strong-in-card, depth-weave-soft;'),
+    'the Power dip/rise pair and result bounces ride the lesson\'s soft variant of the shared arc in every context (Matt\'s settle trim, 2026-12-28), in-card name overrides carrying both names');
   const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
   ok(!!patternBeatRule,
     'one CSS rule gives the pattern units the same 1170ms beat cycle with the stagger delays overridden — unison flips on the beat');
