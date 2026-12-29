@@ -117,7 +117,8 @@
           }
     },
     phrases: {
-          "praise-almost": true
+          "praise-almost": true,
+          "praise-great": true
     },
     silent: [] };
 })(typeof self !== 'undefined' ? self : this);

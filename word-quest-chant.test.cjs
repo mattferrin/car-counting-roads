@@ -296,9 +296,11 @@ pending.push((async () => {
  * gated praise phrase, then the rival word's own chant
  * (whole / its sound repeated / whole),
  * the voices alternating across the whole response — and a
- * correct tap answers with the TARGET's chant, the party
- * presenting only when the chant ends (the shared success
- * jingle follows the chant, never under it). */
+ * correct tap answers one rung up (Matt, 2026-12-29): the
+ * GREATER praise ("Great job. You're right."), then the
+ * TARGET's sequence, the party presenting only when the
+ * sequence ends (the shared success jingle follows it,
+ * never under it). */
 pending.push((async () => {
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
@@ -310,6 +312,8 @@ pending.push((async () => {
   const clips = w.ReadingWordClips;
   eq(clips.phrases['praise-almost'], true,
     'rival (decode): the praise phrase is vouched in the manifest');
+  eq(clips.phrases['praise-great'], true,
+    'correct (decode): the greater praise is vouched in the manifest');
   ok(clips.rivals.city && clips.rivals.city.whole,
     'rival (decode): CITY — a non-bank rival word — has vouched clips');
   ok(Object.values(clips.clips).every((e) => e.whole && !('seg' in e)) &&
@@ -331,13 +335,14 @@ pending.push((async () => {
     'rival (decode): the encounter state is untouched');
   chips.find((b) => b.dataset.role === 'target').click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'correct (decode): the party waits for the chant — the jingle never jumps it');
-  await until(() => played.length === 9, 'the reward chant plays');
-  deep(played.slice(5), ['audio/boy/word-cat.mp3', 'audio/girl/letter-sound-kuh.mp3',
-      'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-cat.mp3'],
-    'correct (decode): CAT chants whole / kuh / kuh / whole, then the party');
+    'correct (decode): the party waits for the praise and the sequence — the jingle never jumps them');
+  await until(() => played.length === 10, 'the correct response plays');
+  deep(played.slice(5), ['audio/boy/praise-great.mp3', 'audio/girl/word-cat.mp3',
+      'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3',
+      'audio/boy/word-cat.mp3'],
+    'correct (decode): the greater praise (boy), then CAT whole / kuh / kuh / whole, then the party');
   eq(doc.getElementById('celebrate-banner').hidden, false,
-    'correct (decode): the party presents when the chant ends');
+    'correct (decode): the party presents when the sequence ends');
   ok(!doc.getElementById('cheer').textContent.includes('Kite'),
     'correct (decode): the party says nothing about the rival');
   ok(!played.some((p) => p.indexOf('device:') === 0),
@@ -360,12 +365,23 @@ pending.push((async () => {
       'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
       'audio/girl/word-kite.mp3'],
     'rival (encoding): the same canonical answer — praise, then KITE\'s chant in the new form');
-  key('c').click();
+  const cKey = key('c');
+  cKey.click();
+  eq(cKey.disabled, true,
+    'correct (encoding): the finished board is inert under its spoken sequence');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'correct (encoding): the party waits for the praise and the sequence');
+  await until(() => played.length === 10, 'the correct response plays');
+  deep(played.slice(5), ['audio/boy/praise-great.mp3', 'audio/girl/word-cat.mp3',
+      'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3',
+      'audio/boy/word-cat.mp3'],
+    'correct (encoding): the greater praise (boy), then CAT whole / kuh / kuh / whole, then the party');
   eq(doc.getElementById('celebrate-banner').hidden, false,
-    'rival (encoding): the correct tap completes');
+    'correct (encoding): the party presents when the sequence ends');
   ok(!/K says|CAT takes C/.test(doc.getElementById('cheer').textContent),
     'rival (encoding): the party never mentions the rival');
-  eq(played.length, 5, 'rival (encoding): the completion adds no rival audio');
+  ok(!played.slice(5).some((p) => p.includes('kite')),
+    'correct (encoding): the completion sequence is the target\'s, never the rival\'s');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'rival (encoding): no device speech anywhere in the flow');
   dom.window.close();

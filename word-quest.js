@@ -330,6 +330,16 @@
       voices.speakChantFor(token, word, pos, done, begin);
     } else { begin(); done(); }
   }
+  /* The correct answer's dispatch, the chant dispatch's
+   * sibling: the voices module's correct response (the
+   * greater praise, then the word's own sequence) — clips,
+   * or a visual-only settle when the module is absent or
+   * the word has no verified clips. */
+  function correctWith(token, word, pos, done, begin) {
+    if (voices && voices.speakCorrectResponse) {
+      voices.speakCorrectResponse(token, word, pos, done, begin);
+    } else { begin(); done(); }
+  }
   /* The rival tap's answer, both operations: the voices module's
    * canonical rival response (praise, then the rival word's own
    * chant) — clips or silence, never the retired rival line. */
@@ -422,11 +432,29 @@
   }
 
   function completeEncounter(nakedConverted) {
+    if (cur.complete) return; // one completion per encounter
     var firstTap = cur.clean;
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
     stats.encounters++;
     if (firstTap) stats.firstTaps++;
-    showParty(cur.word, firstTap, events, nakedConverted);
+    /* The board settles NOW, not when the party presents:
+     * the praise and the sequence take seconds, and the
+     * finished board is inert under them (cur.complete is
+     * encounter state; the keyboard module derives the
+     * muted, disabled look from it) — no pick can land
+     * twice, or at all, while the word is being celebrated. */
+    cur.complete = true;
+    kb.syncState();
+    /* The correct answer's spoken moment (Matt, 2026-12-29):
+     * the greater praise, then the word's own sequence, and
+     * only when it ends does the party present — the
+     * celebration follows the sequence, never under it.
+     * (Encoding's chant sounds before the answer, so this
+     * completion sequence is new here: the symmetric half
+     * of decoding's reward, one shape for both operations.) */
+    correctWith(++chantToken, cur.word, cur.pos, function () {
+      showParty(cur.word, firstTap, events, nakedConverted);
+    }, function () { party.fadeOpening(); });
   }
 
   /* The decoding module's window into this controller: the
@@ -439,8 +467,8 @@
       syncKeyboardState: function () { kb.syncState(); },
       playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
-      playChantFor: function (word, pos, done) {
-        chantWith(++chantToken, word, pos, done,
+      playCorrectFor: function (word, pos, done) {
+        correctWith(++chantToken, word, pos, done,
           function () { party.fadeOpening(); });
       },
       displayCase: function (g) { return kb.displayCase(g); },
