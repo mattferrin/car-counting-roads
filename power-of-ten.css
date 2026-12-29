@@ -529,7 +529,11 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 }
 .power-ten-groupbox.dashed { border-style: dashed; opacity: .75; }
 .power-ten-tenbox { box-shadow: 0 0 0 3px #d9ffe0, 0 0 18px #37ad7280; }
-.power-ten-finalbox { box-shadow: 0 0 0 4px #d9ffe0, 0 0 26px #37ad72aa; }
+/* The settled final box rings the ANSWER, not a ten — its
+ * glow is the base blue, never the ten's green (Matt,
+ * 2026-12-28: green is left for the actual 10, so the
+ * answer never reads as one). */
+.power-ten-finalbox { box-shadow: 0 0 0 4px #dceaff, 0 0 26px #1668d6aa; }
 .power-ten-flight-num {
   position: absolute;
   z-index: 95;
@@ -1799,6 +1803,15 @@ body[data-theme="mermaids"] .operation-cue-dot {
  * quest-audio.js (POWER_CUES); power-of-ten.js applies and
  * removes this class. */
 .song-cue-dance { animation: depth-weave .9s ease-in-out; }
+/* The story layer: split/fuse classes pair the shared weave
+ * with the story motions from depth.css (superposition —
+ * the weave's independent properties and the story swing's
+ * transform compose on the same element). */
+.song-cue-split-a { animation: depth-weave .9s ease-in-out, story-split-a 1.15s ease-in-out; }
+.song-cue-split-b { animation: depth-weave .9s ease-in-out, story-split-b 1.15s ease-in-out; }
+.song-cue-fuse-a { animation: depth-weave .9s ease-in-out, story-fuse-a 1.05s ease-in-out; }
+.song-cue-fuse-b { animation: depth-weave .9s ease-in-out, story-fuse-b 1.05s ease-in-out; }
 @media (prefers-reduced-motion: reduce) {
-  .song-cue-dance { animation: none; }
+  .song-cue-dance, .song-cue-split-a, .song-cue-split-b,
+  .song-cue-fuse-a, .song-cue-fuse-b { animation: none; }
 }

@@ -49,3 +49,51 @@
   0%, 100% { translate: 0 0 -10px; scale: .94; rotate: 0 1 0.35 -14deg; }
   50% { translate: 0 0 9px; scale: 1.07; rotate: 0 1 0.35 12deg; }
 }
+/* Story motions (Matt, 2026-12-28): the semantic layer of
+ * the movement vocabulary — a SPLIT reads as a split and a
+ * FUSION reads as a fusion. Split: the pair swings apart
+ * with vertical opposition (a rises, b sinks) and horizontal
+ * separation, a little jiggle as they part, then settles.
+ * Fuse: the same motion in reverse — the pair swings
+ * together, overshoots slightly, settles. They animate the
+ * `transform` property so they compose ON TOP of the depth
+ * weave's independent properties (superposition: the shared
+ * weave stays the base, the story layer enhances it).
+ * Declared here so every board speaks the same motion
+ * language; surfaces pair them with depth-weave in one
+ * animation list. The swings overshoot the presented
+ * position and return to it — the surface's own layout
+ * owns where things finally rest. */
+/* Amplitudes tuned DOWN on Matt's device verdict (2026-12-28):
+ * the first pass overshot in places — the story must be
+ * obvious, not overwhelming. */
+@keyframes story-split-a {
+  0% { transform: translate(0, 0); }
+  30% { transform: translate(-6px, -7px); }
+  45% { transform: translate(-4px, -5px); }
+  60% { transform: translate(-7px, -8px); }
+  78% { transform: translate(-6px, -7px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes story-split-b {
+  0% { transform: translate(0, 0); }
+  30% { transform: translate(6px, 6px); }
+  45% { transform: translate(4px, 4px); }
+  60% { transform: translate(7px, 7px); }
+  78% { transform: translate(6px, 6px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes story-fuse-a {
+  0% { transform: translate(0, 0); }
+  34% { transform: translate(-7px, -2px); }
+  52% { transform: translate(-5px, -1px); }
+  70% { transform: translate(-8px, -2px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes story-fuse-b {
+  0% { transform: translate(0, 0); }
+  34% { transform: translate(7px, 2px); }
+  52% { transform: translate(5px, 1px); }
+  70% { transform: translate(8px, 2px); }
+  100% { transform: translate(0, 0); }
+}
