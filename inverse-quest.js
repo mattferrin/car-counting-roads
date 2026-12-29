@@ -5,7 +5,27 @@
   'use strict';
   const op = location.pathname.match(/^\/test\/(addition|cancellation)-quest(?:\.html)?$/);
   const key = op && new URLSearchParams(location.search).get('inverse');
-  const first = !!op && key === (op[1] === 'addition' ? 'add' : 'sub');
+  const firstKey = op && (op[1] === 'addition' ? 'add' : 'sub');
+  /* State-link arrival (kind=inverse, 2026-12-29): the query
+   * form's gate exemption asks allowed() of the device's saved
+   * config, so a cold ?inverse= arrival bounces whenever that
+   * config fails a clause. The fragment form is the VCR link:
+   * quest-preview-early.js — loaded ahead of this module on
+   * both Solve pages — has already validated the fragment, and
+   * quest-preview.js seeds its isolated overlay with a config
+   * that always satisfies allowed(), so a validated inverse
+   * spec naming this page's operation IS a first-stage arrival,
+   * indistinguishable from here on from the query arrival it
+   * replaces: same scope, same direct mount, and the exported
+   * query below names the first key so syncUrl converges the
+   * URL to the query form. Production never carries the early
+   * module (and this module's own path gate is /test/-only),
+   * so no spec can exist there. */
+  const linkSpec = op && typeof window !== 'undefined' &&
+    window.QuestPreviewEarly ? window.QuestPreviewEarly.spec : null;
+  const fromLink = !!linkSpec && linkSpec.kind === 'inverse' &&
+    linkSpec.operation === (op[1] === 'addition' ? 'addition' : 'cancellation');
+  const first = !!op && (key === firstKey || fromLink);
   const preview = first || (key === 'continue' && hasContinuation());
   function hasContinuation() {
     try {
@@ -1656,7 +1676,7 @@
     };
   }
   window.InverseQuest = {mount, solve, badge, first, preview, inRange, pool, choosePair,
-    query: preview ? '&inverse=' + key : '',
+    query: preview ? '&inverse=' + (fromLink ? firstKey : key) : '',
     allowed: config => !!config && !config.needsResolution && config.modes.guided &&
       QuestProfiles.enabledOperations(config).length === 2 && inRange(config.range)};
 })();

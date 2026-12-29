@@ -47,7 +47,7 @@
   var PARAM_HANDLERS = {
     v: function (spec, value) { return value === String(VERSION); },
     kind: function (spec, value) {
-      if (['power', 'reset', 'solve', 'super', 'landing'].indexOf(value) < 0) return false;
+      if (['power', 'reset', 'solve', 'super', 'landing', 'inverse'].indexOf(value) < 0) return false;
       spec.kind = value; return true;
     },
     stage: function (spec, value) {
