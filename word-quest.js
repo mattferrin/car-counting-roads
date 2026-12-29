@@ -195,8 +195,17 @@
 
   /* ---------- encounter state ---------- */
   var cur = null; // {id, stage, word, pos, letterIdx, clean, wrong:Set, nakedStage}
-  var shiftArmed = false;
-  var capsOn = false;
+  /* The keyboard surface and its case machine live in
+   * reading-keyboard.js: the board's rendered state is a pure
+   * reflection of the encounter state above, re-derived there
+   * after every change and every rebuild. */
+  var kb = window.ReadingKeyboard.create({
+    $: $, el: el, W: W,
+    cur: function () { return cur; },
+    currentTarget: function () { return currentTarget(); },
+    onPick: function (btn, g) { onPick(btn, g); },
+    speakName: speakName
+  });
 
   function targetPos(entry) {
     var len = W.wordById(entry.id).units.length;
@@ -281,7 +290,8 @@
     var word = W.wordById(id);
     cur = { id: id, stage: entry.stage, word: word,
       pos: entry.stage === 4 ? 0 : targetPos(entry), letterIdx: 0,
-      clean: true, wrong: {} };
+      clean: true, wrong: {}, locked: {}, complete: false,
+      choicesShown: false, liveFor: null, liveSet: null };
     show('encounter');
     hideCelebration();
     $('decode-zone').hidden = true;
@@ -301,7 +311,7 @@
     $('trio-zone').hidden = true;
     if (session.skipChant) {
       session.skipChant = false;
-      revealChoices();
+      kb.reveal();
       return;
     }
     runChant(++chantToken, true);
@@ -328,13 +338,16 @@
       voices.speakRivalResponse(chantToken, rivalId, null, null);
     }
   }
-  function runChant(token, armWatchdog) {
+  function runChant(token, armWatchdog, keepBoard) {
     var started = false, done = false;
     var finish = function () {
       done = true;
       if (token !== chantToken) return;
       pendingChant = null;
-      revealChoices();
+      // A replay's finish leaves the board exactly as it
+      // stands; only a chant whose choices never appeared
+      // reveals them.
+      if (!keepBoard || !cur.choicesShown) kb.reveal();
     };
     var begin = function () {
       started = true;
@@ -362,103 +375,29 @@
    * button skips, and Next belongs to the completed word; the
    * sound toggle covers the rest. The watchdog and first-tap
    * replay above are rescues, not controls, and stay. */
-  $('chant-replay').addEventListener('click', function () { if (cur) playChant(); });
-
-  function displayCase(letter) {
-    return (capsOn || shiftArmed) ? letter.toUpperCase() : letter;
-  }
-
-  /* The keyboard IS the buttons: the full QWERTY surface in its true
-   * layout; the three live choices blow up in place, every other letter
-   * stays small (exploration only — it says its name, never a pick).
-   * The choice set is a consecutive window, or — at a position with a
-   * true rival — target + rival + one neighbour. */
-  function revealChoices() {
-    var letter = currentTarget();
-    var rt = cur.letterIdx ? null : W.rivalTrio(cur.word, cur.pos, Math.random);
-    var live;
-    if (rt) {
-      cur.rival = rt;
-      live = rt.items.map(function (it) { return it.g; });
-    } else {
-      cur.rival = null;
-      var win = W.pickWindow(letter, Math.random);
-      cur.win = win;
-      live = win.letters;
-    }
-    buildKeyboard(live);
-    syncMods();
-    $('trio-zone').hidden = false;
-  }
-
-  function buildKeyboard(live) {
-    var kb = $('keyboard');
-    // Rescue the two modifier keys before clearing the rows — a finished
-    // board disabled them under its celebration; fresh boards revive them.
-    kb.appendChild($('caps-btn'));
-    kb.appendChild($('shift-btn'));
-    $('caps-btn').disabled = false;
-    $('shift-btn').disabled = false;
-    kb.querySelectorAll('.wq-krow').forEach(function (r) { r.remove(); });
-    W.ROWS.forEach(function (rowStr, r) {
-      var rowEl = el('div', 'wq-krow');
-      rowEl.dataset.row = rowStr;
-      if (r === 1) rowEl.appendChild($('caps-btn'));
-      if (r === 2) rowEl.appendChild($('shift-btn'));
-      rowStr.split('').forEach(function (g, col) {
-        var isLive = live.indexOf(g) >= 0;
-        var b = el('button', isLive ? 'wq-key-live' : 'wq-key-small',
-          displayCase(g));
-        b.type = 'button';
-        b.dataset.letter = g;
-        b.dataset.row = rowStr;
-        b.dataset.col = String(col);
-        if (isLive) {
-          b.addEventListener('click', function () { onPick(b, g); });
-        } else {
-          // Exploration only: say its name; never a pick or a lock.
-          b.addEventListener('click', function () { speakName(g); });
-        }
-        rowEl.appendChild(b);
-      });
-      kb.appendChild(rowEl);
-    });
-  }
-
-  function syncMods() {
-    $('shift-btn').setAttribute('aria-pressed', String(shiftArmed));
-    $('caps-btn').setAttribute('aria-pressed', String(capsOn));
-    // Like iOS, EVERY letter label flips case (into its glyph span if any).
-    $('keyboard').querySelectorAll('[data-letter]').forEach(function (b) {
-      (b.querySelector('.wq-key-glyph') || b).textContent =
-        displayCase(b.dataset.letter);
-    });
-  }
-
-  /* Case keys are free (Matt, 2026-12-28, reversing the
-   * prototype's press budget): case play is exploration, never
-   * rationed, never affects correctness; if mashing ever
-   * becomes a real problem, the fix is a parent off-switch. */
-  $('shift-btn').addEventListener('click', function () {
-    shiftArmed = !shiftArmed;
-    syncMods();
-  });
-  $('caps-btn').addEventListener('click', function () {
-    capsOn = !capsOn;
-    syncMods();
+  /* Hear again is AUDIO ONLY (Matt, 2026-12-29): it replays
+   * the chant and touches nothing else — no re-render, no
+   * re-roll, no state change beyond the chant token that
+   * supersedes the old audio. The keyboard's state is the
+   * encounter's, and listening again cannot lose it. (The
+   * replay's finish still reveals the choices when they
+   * never appeared — a chant first tapped mid-play.) */
+  $('chant-replay').addEventListener('click', function () {
+    if (!cur || MODE !== 'encoding') return;
+    lastChant = W.chantDisplay(cur.word, cur.pos);
+    runChant(++chantToken, true, true);
   });
 
   function onPick(btn, letter) {
     if (btn.disabled) return;
-    var wasShift = shiftArmed;
-    if (shiftArmed) shiftArmed = false; // shift is consumed by the pick
+    var wasUpper = kb.takeUpper(); // a pick consumes the one-shot, never Caps
     if (letter === currentTarget()) {
       cur['filled' + cur.pos] = (cur['filled' + cur.pos] || '') +
-        (wasShift || capsOn ? letter.toUpperCase() : letter);
+        (wasUpper ? letter.toUpperCase() : letter);
       if (cur['filled' + cur.pos].length < cur.word.units[cur.pos].g.length) {
         cur.letterIdx++;
         renderEquation(false);
-        revealChoices();
+        kb.reveal();
       } else if (cur.stage === 4 && cur.pos < cur.word.units.length - 1) {
         cur.pos++; cur.letterIdx = 0;
         renderEquation(false);
@@ -469,8 +408,7 @@
       }
     } else {
       cur.clean = false;
-      btn.disabled = true;
-      btn.classList.add('locked');
+      cur.locked[letter] = true; // state: any re-render keeps this key locked
       if (cur.rival && letter === cur.rival.rivalLetter) {
         // A wrong pick that still teaches a true fact: the
         // rival's moment is this tap (praise + its own chant).
@@ -479,7 +417,8 @@
         speakName(letter); // minimal feedback: the letter's name, softly
       }
     }
-    syncMods();
+    kb.syncMods();
+    kb.syncState();
   }
 
   function completeEncounter(nakedConverted) {
@@ -496,13 +435,16 @@
   function decodeShared() {
     return { W: W, $: $, el: el, mode: MODE, targetPos: targetPos,
       speakSound: speakSound, speakBlend: speakBlend, show: show,
-      syncMods: syncMods, playRivalResponse: playRivalResponse,
+      syncMods: function () { kb.syncMods(); },
+      syncKeyboardState: function () { kb.syncState(); },
+      playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
       playChantFor: function (word, pos, done) {
         chantWith(++chantToken, word, pos, done,
           function () { party.fadeOpening(); });
       },
-      displayCase: displayCase, showParty: showParty,
+      displayCase: function (g) { return kb.displayCase(g); },
+      showParty: showParty,
       hideCelebration: hideCelebration,
       rotation: rotation, stats: stats,
       cur: function () { return cur; },
@@ -536,13 +478,13 @@
       $('said-btn').disabled = true; $('notyet-btn').disabled = true;
       $('mic-btn').disabled = true;
     } else {
-      // The finished board goes inert under its celebration.
-      $('keyboard').querySelectorAll('button').forEach(function (b) {
-        b.disabled = true;
-      });
-      $('decode-choices').querySelectorAll('button').forEach(function (b) {
-        b.disabled = true;
-      });
+      // The finished board goes inert under its celebration —
+      // as encounter STATE (cur.complete), so the board's
+      // disabled, muted look is re-derived by the keyboard
+      // module on every later render, Hear again included,
+      // and Next is the one live thing on the board.
+      if (cur) cur.complete = true;
+      kb.syncState();
     }
     party.fadeOpening();
     presentCelebration();
@@ -588,8 +530,7 @@
   if (alpha) window.addEventListener('resize', alpha.renderLine);
   updateSoundToggle();
   party.warmJingles();
-  if (session.startShift) shiftArmed = true;
-  if (session.startCaps) capsOn = true;
+  kb.seed(session.startShift, session.startCaps);
   nextTurn();
   releaseGate();
 })();
