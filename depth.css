@@ -58,6 +58,22 @@
   85% { translate: 0 0 -3px; scale: .98; rotate: 0 1 0.45 -5deg; }
   100% { translate: 0 0 0; scale: 1; rotate: 0 1 0.45 0deg; }
 }
+/* The same arc, a little more present (Matt, 2026-12-29):
+ * the celebration song phase's declared variant — identical
+ * keyframe shape, timing and tilted axis, depth amplitudes
+ * scaled up roughly 40% (farther back, nearer forward,
+ * wider turn). The song phase is the one place the weave
+ * loops under music for several seconds, and at the shared
+ * amplitude it read subtler than he wanted; every other
+ * surface keeps the shared depth-weave above. */
+@keyframes depth-weave-song {
+  0% { translate: 0 0 -30px; scale: .81; rotate: 0 1 0.45 -35deg; }
+  22% { translate: 0 0 25px; scale: 1.20; rotate: 0 1 0.45 30deg; }
+  45% { translate: 0 0 -19px; scale: .89; rotate: 0 1 0.45 -24deg; }
+  68% { translate: 0 0 14px; scale: 1.11; rotate: 0 1 0.45 18deg; }
+  85% { translate: 0 0 -7px; scale: .96; rotate: 0 1 0.45 -9deg; }
+  100% { translate: 0 0 0; scale: 1; rotate: 0 1 0.45 0deg; }
+}
 @keyframes depth-sway-loop {
   0%, 100% { translate: 0 0 -10px; scale: .94; rotate: 0 1 0.35 -14deg; }
   50% { translate: 0 0 9px; scale: 1.07; rotate: 0 1 0.35 12deg; }

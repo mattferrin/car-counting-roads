@@ -173,7 +173,7 @@ function wiring() {
     'no amplified actor variant of the sway: one beat for everyone — the song-phase depth comes from composing the weave under it, not from a second sway');
   ok(css.includes('.qc-stage.qc-look-again { perspective: 520px; }') &&
      css.includes('.qc-stage.qc-look-again .qc-actor,') &&
-     css.includes('animation: depth-weave 2340ms ease-in-out infinite;'),
+     css.includes('animation: depth-weave-song 2340ms ease-in-out infinite;'),
     'the song phase composes the shared depth arc under the beat (Matt, 2026-12-29): wrappers ride depth-weave at one cycle per two beats for the length of the song, under the stage perspective — the two-motion composition that reads as depth after the song, now inside it');
   ok(css.includes('@keyframes qc-beat-sway'), 'beat sway keyframes exist');
   const sway = css.slice(css.indexOf('@keyframes qc-beat-sway {'), css.indexOf('@keyframes qc-beat-sway {') + 560);
@@ -219,6 +219,10 @@ function wiring() {
     'the shared arc dances: a decaying sway in and out — pushed back/smaller/turned away, nearer/larger/angled toward the viewer, back and forth smaller each swing, settling true; the rotation is about a tilted axis (mostly Y, part Z) so flat artwork visibly tilts as it turns instead of only foreshortening');
   ok(!css.includes('@keyframes qc-depth-weave') && !css.includes('qc-depth-weave'),
     'the celebration sheet defines no depth keyframes of its own — depth.css is the single source');
+  ok(depth.includes('@keyframes depth-weave-song') &&
+     depth.includes('translate: 0 0 -30px') && depth.includes('scale: 1.20') &&
+     depth.includes('rotate: 0 1 0.45 -35deg'),
+    'the song phase rides depth.css declared song variant — the shared arc at roughly 40% more depth amplitude (Matt, 2026-12-29: a little less subtle), the shared weave itself untouched for every other surface');
   ok(css.includes('.qc-stage.qc-playing:not(.qc-look-again) .qc-actor,') &&
      css.includes('animation: depth-weave var(--qc-dur, 1600ms) ease-in-out 1 both;'),
     'every one-shot celebration dance rides the shared depth arc on its wrapper for the performance duration');
@@ -251,10 +255,10 @@ function wiring() {
      power.includes('animation-name: power-ten-rise-in-card, depth-weave-soft;') &&
      power.includes('animation-name: power-ten-result-bounce-strong-in-card, depth-weave-soft;'),
     'the Power dip/rise pair and result bounces ride the lesson\'s soft variant of the shared arc in every context (Matt\'s settle trim, 2026-12-28), in-card name overrides carrying both names');
-  const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite,\s*depth-weave 2340ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
+  const patternBeatRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-unit\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite,\s*depth-weave-song 2340ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
   ok(!!patternBeatRule,
     'one CSS rule gives the pattern units the same 1170ms beat cycle with the weave composed under it and the stagger delays overridden — unison flips on the beat');
-  const patternTokenRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-token:not\(\.qc-pattern-rosette\)\s*\{\s*animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite,\s*depth-weave 2340ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
+  const patternTokenRule = css.match(/\.qc-stage\.qc-pattern-stage\.qc-look-again \.qc-pattern-token:not\(\.qc-pattern-rosette\)\s*\{\s*animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite,\s*depth-weave-song 2340ms ease-in-out infinite;\s*animation-delay: 0s !important;/);
   ok(!!patternTokenRule,
     'the pattern tokens pulse on the same 1170ms beat cycle with the weave composed under it, no delay (the rosette keeps its own pop)');
   ok(css.includes('@keyframes qc-pattern-beat-pulse'),
