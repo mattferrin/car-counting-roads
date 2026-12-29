@@ -19,7 +19,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['product-flags.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-word-clips.js', 'reading-voices.js',
+  'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voices.js',
   'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'word-quest.js']
@@ -391,6 +391,144 @@ function pickLive(doc, letter) {
     'alpha: the next question opens without the line');
   dom.window.close();
 }
+
+/* ---- the letter clips (Matt, 2026-12-28) ----
+ * No device voice speaks for a KEY: decoding's free key taps
+ * play the letter's SOUND clip, encoding's minor-key taps
+ * and wrong-pick feedback play the letter's NAME clip — the
+ * canonical letter clips (reading-letter-clips.js), voices
+ * alternating across taps; a letter the gate did not vouch
+ * for would be silent. The clips sound through the same
+ * harness as the chant above. */
+pending.push((async () => {
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
+  const doc = start(dom);
+  await until(() => !doc.getElementById('decode-zone').hidden,
+    'the decode choices appear');
+  const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
+  const base = played.length;
+  key('c').click();
+  await until(() => played.length > base, 'the c key sounds');
+  eq(played[base], 'audio/girl/letter-sound-kuh.mp3',
+    'letter clips: a decode key tap plays the letter\'s SOUND clip (the girl leads)');
+  key('a').click();
+  await until(() => played.length > base + 1, 'the a key sounds');
+  eq(played[base + 1], 'audio/boy/letter-sound-ah.mp3',
+    'letter clips: the next tap alternates to the boy');
+  key('t').click();
+  await until(() => played.length > base + 2, 'the t key sounds');
+  eq(played[base + 2], 'audio/girl/letter-sound-tuh.mp3',
+    'letter clips: the taps keep alternating across the word');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'letter clips: no device speech sounds for a key tap');
+  dom.window.close();
+})());
+pending.push((async () => {
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
+  const doc = start(dom);
+  await flush();
+  eq(doc.getElementById('trio-zone').hidden, false,
+    'letter clips: the chant completes and the keys are up');
+  const base = played.length;
+  doc.querySelector('.wq-key-small[data-letter="w"]').click();
+  await until(() => played.length > base, 'the minor key sounds its name');
+  eq(played[base], 'audio/girl/letter-name-w.mp3',
+    'letter clips: a minor-key tap plays the letter\'s NAME clip');
+  const wrong = [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => !['c', 'k'].includes(b.dataset.letter));
+  wrong.click();
+  await until(() => played.length > base + 1, 'the wrong pick sounds its name');
+  eq(played[base + 1],
+    'audio/boy/letter-name-' + wrong.dataset.letter + '.mp3',
+    'letter clips: a wrong pick answers with its NAME clip, the other voice');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'letter clips: no device speech sounds for a name tap');
+  dom.window.close();
+})());
+pending.push((async () => {
+  // The tap-to-end fade, page level: a button tap while the
+  // opening song is attempted fires the binding's fade
+  // listener (its shape is pinned statically in
+  // word-quest.test.cjs; the fade itself is the shared
+  // transport's own, pinned on the math pages by
+  // song-window and opening-song-first-tap) — and the tap's
+  // own business is untouched: speech is not music, so the
+  // letter clip still sounds and the encounter stays live.
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
+  const doc = start(dom);
+  await until(() => !doc.getElementById('decode-zone').hidden,
+    'the decode choices appear');
+  const base = played.length;
+  doc.querySelector('[data-letter="c"]').click();
+  await until(() => played.slice(base)
+      .includes('audio/girl/letter-sound-kuh.mp3'),
+    'the key tap still sounds');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'click-fade: speech (the letter clips) is not music — a tap never fades it');
+  eq(doc.getElementById('decode-zone').hidden, false,
+    'click-fade: the encounter stays live after the tap');
+  dom.window.close();
+})());
+
+/* ---- No device voice anywhere on the page (Matt, 2026-12-28) ----
+ * The controller and the voices module carry no device-speech
+ * machinery at all; the decode operation reaches speech only
+ * through the two clip doors; the completion party's old
+ * device-spoken farewell is gone. Encoding's key taps play
+ * letter-name clips, and on a page whose synthesiser WOULD
+ * answer, a minor-key tap and a wrong live pick record no
+ * utterance at all. */
+{
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const controller = read('word-quest.js');
+  const voicesSrc = read('reading-voices.js');
+  const decodeSrc = read('reading-decode.js');
+  const binding = read('word-quest-celebration.js');
+  const testMapSrc = read('scripts/test-map.cjs');
+  ok(!/speechSynthesis|SpeechSynthesisUtterance/.test(controller) &&
+     !/\.speak\(/.test(controller),
+    'no-device: the controller carries no device-speech machinery');
+  ok(!/SpeechSynthesisUtterance|getVoices/.test(voicesSrc),
+    'no-device: the voices module has no device channel');
+  ok(!/speechSynthesis|\.speak\(/.test(decodeSrc) &&
+     decodeSrc.includes('S.speakSound') &&
+     decodeSrc.includes('S.speakBlend'),
+    'no-device: decode speaks only through the clip doors');
+  ok(!controller.includes('Have a great rest of your day'),
+    'no-device: the party farewell line is retired');
+  ok(voicesSrc.includes('speakLetter') &&
+     voicesSrc.includes('letterRegistry'),
+    'letter-clips: the letter channel rides the clip machinery');
+  ok(html.includes('reading-letter-clips.js') &&
+     html.indexOf('reading-letter-clips.js') <
+       html.indexOf('reading-voices.js'),
+    'letter-clips: the page loads the letter manifest first');
+  ok(testMapSrc.includes("'reading-letter-clips.js',") &&
+     testMapSrc.includes("file: 'reading-letter-clips.js'"),
+    'letter-clips: the manifest is mapped and top-level-allowed');
+  ok(binding.includes("addEventListener('click'") &&
+     binding.includes('fadeFindOutWhy()') &&
+     binding.includes('findOutWhySounding'),
+    'tap-to-end: the binding fades via the shared transport surface');
+}
+pending.push((async () => {
+  const { dom, heard } = bootVoices(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
+  const doc = start(dom);
+  await until(() => !!doc.querySelector('.wq-key-live'),
+    'heard: encoding keys appear');
+  doc.querySelector('.wq-key-small[data-letter="w"]').click();
+  const wrong = [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => !['c', 'k'].includes(b.dataset.letter));
+  wrong.click();
+  eq(heard.length, 0,
+    'no-device: minor-key tap and wrong pick record no utterance');
+  dom.window.close();
+})());
 
 Promise.all(pending).then(() => {
   console.log(`word-quest-chant: ${checks} checks passed`);

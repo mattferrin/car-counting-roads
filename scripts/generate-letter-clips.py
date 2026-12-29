@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""Generate Word Solve LETTER clips — the letter SOUNDS the
+decoding keyboard speaks on a key tap, and the letter NAMES
+the encoding keyboard speaks on a minor-key tap and as the
+wrong-pick's minimal feedback — in the approved Q1 voices,
+and VERIFY every clip with Whisper before it may ship.
+
+Why: those taps were the word page's last device-speech
+paths (Matt, 2026-12-28: the machine text-to-speech voice
+is not good enough anywhere in Word Solve). The fix is the
+app's own rule — canonical-or-silent: pre-generated clips in
+the two canonical voices (boy avocado_v2:qvd_02430 / girl
+avocado_v2:qvd_01406, the pair approved 2026-12-17 for
+counting), processed exactly like the counting and word
+clips (silence-trim, loudnorm I=-18 TP=-3, 24 kHz mono),
+never a device substitute. A sound or name whose clips fail
+the gate in either voice is left out of the manifest and
+its tap is SILENT in the game.
+
+The sound set is every sound string the page can speak:
+the 26 letters' default sounds (reading-words.js
+LETTER_SOUNDS) plus every unit sound in the word bank
+(a word's own letters speak the sound they make IN that
+word — sh in FISH, oo in MOON...). The name set is the 26
+letters.
+
+VERIFICATION GATE (the point of this script, the word
+script's gate carried over): every processed clip is
+transcribed with the local faster-whisper small.en and must
+pass:
+  * sound: every transcript token is an accepted rendering
+    of that sound (the tables below — Whisper writes a pure
+    /k/ as "cuh", "kah" or just "K."), at least one token is
+    present, and no token is a different real word (the
+    "cuckoo" failure). A bare letter symbol is Whisper's
+    rendering of the fully clipped stop — the same basis on
+    which "k" was accepted for "kuh" in the word clips.
+  * name: the whole transcript, lowercased and punctuation-
+    stripped, IS one of the letter name's accepted
+    renderings ("bee", "B", "be" for B) — the whole-word
+    rule, with the name's own spellings documented per
+    letter.
+A failed clip is regenerated with the next variant
+(respelling / speed) up to 3 attempts, plus a rescue pass
+for strings the TTS language detector refuses outright
+(no audio ever existed to verify, so the attempts were
+never really spent — the word script's rescue rule). A
+sound or name that still fails is FLAGGED in the report
+and left out of the manifest rather than shipped as a bad
+take.
+
+The run is RESUMABLE: transcripts are checkpointed to
+<work>/transcripts.jsonl and judgments to
+<work>/verification-partial.json as they land, and attempt
+files already in <work>/staging are reused.
+
+Run with the Whisper venv python (faster-whisper lives
+there):
+  ~/.venvs/nw/bin/python scripts/generate-letter-clips.py [--work DIR]
+Requires /opt/hatch/bin/tts and ffmpeg/ffprobe on PATH.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VOICES = {
+    "boy": "avocado_v2:qvd_02430",   # Amiable Oak, gentle deep masculine
+    "girl": "avocado_v2:qvd_01406",  # Nurturing Meadow, gentle feminine
+}
+
+# Every sound string the word page can speak (see the
+# header): the respelling is the synthesis text, and the
+# set is how Whisper may render that sound — a token
+# outside the set fails the clip, which is what keeps a
+# different real word out. Repeated letters are squeezed
+# to at most two before comparison, so "ssss" and "sss"
+# are the same rendering.
+SOUND_TOKENS = {
+    "ah":  {"ah", "aah", "a"},
+    "aw":  {"aw", "aww"},
+    "ay":  {"ay", "a", "ey"},
+    "bbb": {"bbb", "bb", "buh", "ba", "bah", "bu", "b"},
+    "buh": {"buh", "ba", "bah", "bu", "b"},
+    "duh": {"duh", "da", "dah", "du", "d"},
+    "eh":  {"eh", "ehh", "e"},
+    "er":  {"er", "err", "ur"},
+    "eye": {"eye", "i"},
+    "fff": {"fff", "ff", "f"},
+    "guh": {"guh", "ga", "gah", "gu", "g"},
+    "huh": {"huh", "ha", "hah", "hu"},
+    "ih":  {"ih", "i"},
+    "juh": {"juh", "ja", "jah", "ju", "j"},
+    "kuh": {"kuh", "cuh", "ku", "ka", "kah", "cah", "keh", "k"},
+    "kwuh": {"kwuh", "kwa", "kwah", "kwu"},
+    "ks":  {"ks", "kss", "x"},
+    "lll": {"lll", "ll", "l", "el", "ell"},
+    "mmm": {"mmm", "mm", "m", "hmm", "um"},
+    "ng":  {"ng", "nng", "ing"},
+    "nnn": {"nnn", "nn", "n", "en"},
+    "oh":  {"oh", "o", "owe"},
+    "ooo": {"ooo", "oo", "ooh", "u"},
+    "puh": {"puh", "pa", "pah", "pu", "p"},
+    "rrr": {"rrr", "rr", "r"},
+    "shh": {"shh", "sh"},
+    "sss": {"sss", "ss", "s", "hiss"},
+    "tuh": {"tuh", "ta", "tah", "tu", "t"},
+    "uh":  {"uh", "uhh", "a"},
+    "vvv": {"vvv", "vv", "v"},
+    "wuh": {"wuh", "wa", "wah", "wu", "w"},
+    "yuh": {"yuh", "ya", "yah", "yu", "y"},
+    "zzz": {"zzz", "zz", "z"},
+}
+# Attempt-3 synthesis variants for the sounds whose plain
+# respelling is the likeliest to be refused or misread.
+SOUND_VARIANTS = {
+    "ks": ("kss", 100), "ng": ("nnng", 100), "ooo": ("ooh", 100),
+    "er": ("errr", 100), "shh": ("shhh", 100), "ay": ("ay", 90),
+    "eye": ("eye", 90), "uh": ("uh", 90), "ah": ("ah", 90),
+}
+
+# The 26 letter names: the synthesis spelling (attempt 2 —
+# attempt 1 is the letter character itself, attempt 3 the
+# character slower) and the accepted whole transcripts.
+NAME_SPELLING = {
+    "a": "ay", "b": "bee", "c": "cee", "d": "dee", "e": "ee",
+    "f": "eff", "g": "jee", "h": "aitch", "i": "eye", "j": "jay",
+    "k": "kay", "l": "el", "m": "em", "n": "en", "o": "oh",
+    "p": "pee", "q": "cue", "r": "ar", "s": "ess", "t": "tee",
+    "u": "you", "v": "vee", "w": "double you", "x": "ex",
+    "y": "why", "z": "zee",
+}
+NAME_TOKENS = {
+    "a": {"a", "ay"}, "b": {"b", "bee", "be"},
+    "c": {"c", "see", "sea"}, "d": {"d", "dee"},
+    "e": {"e", "ee"}, "f": {"f", "ef", "eff"},
+    "g": {"g", "gee", "jee"}, "h": {"h", "aitch", "haitch"},
+    "i": {"i", "eye"}, "j": {"j", "jay"}, "k": {"k", "kay"},
+    "l": {"l", "el", "ell", "elle"}, "m": {"m", "em"},
+    "n": {"n", "en"}, "o": {"o", "oh", "owe"},
+    "p": {"p", "pee", "pea"}, "q": {"q", "cue", "queue", "cu"},
+    "r": {"r", "ar", "are"}, "s": {"s", "ess", "es"},
+    "t": {"t", "tee", "tea"}, "u": {"u", "you", "yu"},
+    "v": {"v", "vee"}, "w": {"w", "double u", "double you"},
+    "x": {"x", "ex", "eks"}, "y": {"y", "why"},
+    "z": {"z", "zee", "zed"},
+}
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, check=True, capture_output=True, **kw)
+
+
+def duration(path):
+    out = run(["ffprobe", "-v", "error", "-show_entries",
+               "format=duration", "-of", "csv=p=0", path]).stdout
+    return float(out)
+
+
+def synthesize(text, voice_id, speed, rel_out):
+    """One TTS call; rel_out resolves under ~/workspace."""
+    for _ in range(3):
+        subprocess.run(
+            ["/opt/hatch/bin/tts", "speak", "--voice", voice_id,
+             "--speed", str(speed), "--output", rel_out, "--text-stdin"],
+            input=text.encode(), capture_output=True, timeout=180)
+        path = os.path.expanduser(os.path.join("~/workspace", rel_out))
+        # A very short raw take can be a few hundred bytes;
+        # the floor only screens out empty refusals.
+        if os.path.exists(path) and os.path.getsize(path) > 600:
+            return path
+    return None
+
+
+def process(src, dest):
+    """Silence-trim (20 ms of air kept) + loudnorm, 24 kHz mono
+    mp3 — the counting clips' exact processing."""
+    det = subprocess.run(
+        ["ffmpeg", "-i", src, "-af", "silencedetect=noise=-35dB:d=0.05",
+         "-f", "null", "-"], capture_output=True, text=True).stderr
+    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", det)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", det)]
+    total = duration(src)
+    begin = ends[0] if ends and starts and starts[0] == 0 else 0.0
+    finish = starts[-1] if starts and starts[-1] > begin else total
+    begin = max(0.0, begin - 0.02)
+    finish = min(total, finish + 0.02)
+    run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af",
+         f"atrim=start={begin:.3f}:end={finish:.3f},asetpts=PTS-STARTPTS,"
+         "loudnorm=I=-18:TP=-3,afade=t=in:d=0.005",
+         "-ar", "24000", "-ac", "1", "-codec:a", "libmp3lame",
+         "-b:a", "48k", dest])
+    return duration(dest)
+
+
+# ---------------- Whisper verification ----------------
+
+_model = None
+_transcript_cache = {}
+_transcript_log = None
+
+
+def _load_transcript_cache(work):
+    global _transcript_log
+    path = os.path.join(work, "transcripts.jsonl")
+    if os.path.exists(path):
+        with open(path) as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                    _transcript_cache[row["file"]] = row["transcript"]
+                except Exception:
+                    pass
+    _transcript_log = open(path, "a")
+
+
+def transcribe(path):
+    key = os.path.basename(path)
+    if key in _transcript_cache:
+        return _transcript_cache[key]
+    global _model
+    if _model is None:
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
+        from faster_whisper import WhisperModel
+        _model = WhisperModel("small.en", device="cpu",
+                              compute_type="int8")
+    import numpy as np
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", path, "-f", "f32le",
+         "-ac", "1", "-ar", "16000", "-"],
+        check=True, capture_output=True).stdout
+    audio = np.frombuffer(raw, dtype=np.float32)
+    segs, _info = _model.transcribe(
+        audio, language="en", beam_size=1, vad_filter=False,
+        condition_on_previous_text=False, without_timestamps=True)
+    text = " ".join(s.text.strip() for s in segs).strip()
+    _transcript_cache[key] = text
+    if _transcript_log:
+        _transcript_log.write(json.dumps(
+            {"file": key, "transcript": text}) + "\n")
+        _transcript_log.flush()
+        os.fsync(_transcript_log.fileno())
+    return text
+
+
+def norm_tokens(text):
+    text = text.lower().replace("-", " ")
+    text = re.sub(r"[^a-z ]", " ", text)
+    return [t for t in text.split() if t]
+
+
+def squeeze(tok):
+    return re.sub(r"(.)\1{2,}", r"\1\1", tok)
+
+
+def check_sound(sound, transcript):
+    toks = [squeeze(t) for t in norm_tokens(transcript)]
+    if not toks:
+        return False, "empty transcript"
+    allowed = SOUND_TOKENS[sound]
+    foreign = [t for t in toks if t not in allowed]
+    if foreign:
+        return False, "foreign token(s) %s in %r" % (foreign, transcript)
+    return True, "ok"
+
+
+def check_name(letter, transcript):
+    heard = " ".join(norm_tokens(transcript))
+    if heard in NAME_TOKENS[letter]:
+        return True, "transcript %r is the name" % (transcript,)
+    return (False,
+            "transcript %r != name %r" % (transcript, letter))
+
+
+# ---------------- attempts ----------------
+
+def sound_attempts(sound):
+    variant = SOUND_VARIANTS.get(sound, (sound, 90))
+    return [(sound, 100), (sound, 118), variant]
+
+
+def name_attempts(letter):
+    return [(letter.upper(), 100), (NAME_SPELLING[letter], 100),
+            (letter.upper(), 95)]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--work", default=os.path.expanduser(
+        "~/workspace/letter-clips-work"))
+    args = ap.parse_args()
+    staging = os.path.join(args.work, "staging")
+    os.makedirs(staging, exist_ok=True)
+    ws = os.path.expanduser("~/workspace")
+    _load_transcript_cache(args.work)
+
+    partial_path = os.path.join(args.work, "verification-partial.json")
+    results = {}
+    if os.path.exists(partial_path):
+        with open(partial_path) as f:
+            for row in json.load(f):
+                results[(row["kind"], row["key"], row["voice"])] = row
+
+    def save_partial():
+        with open(partial_path, "w") as f:
+            json.dump([results[k] for k in sorted(results)], f, indent=1)
+
+    jobs = []  # (kind, key, voice) — kind: sound | name
+    for sound in SOUND_TOKENS:
+        for voice in VOICES:
+            jobs.append(("sound", sound, voice))
+    for letter in NAME_SPELLING:
+        for voice in VOICES:
+            jobs.append(("name", letter, voice))
+
+    def judge(kind, key, transcript, dur):
+        if kind == "sound":
+            ok, why = check_sound(key, transcript)
+            lo, hi = 0.08, 3.0
+        else:
+            ok, why = check_name(key, transcript)
+            lo, hi = 0.15, 2.5
+        if not (lo <= dur <= hi):
+            ok, why = False, "implausible duration %.2fs" % dur
+        return ok, why
+
+    def attempts_for(kind, key):
+        return (sound_attempts(key) if kind == "sound"
+                else name_attempts(key))
+
+    for attempt in (1, 2, 3):
+        pending = []
+        for job in jobs:
+            row = results.get(job)
+            if row and (row["pass"] or row["attempts"] >= attempt):
+                continue
+            pending.append(job)
+        if not pending:
+            continue
+
+        def synth(job):
+            kind, key, voice = job
+            text, speed = attempts_for(kind, key)[attempt - 1]
+            dest = os.path.join(
+                staging, "%s-%s-%s-a%d-p.mp3" % (voice, kind, key, attempt))
+            if os.path.exists(dest) and os.path.getsize(dest) > 2000:
+                return job, text, speed, dest, duration(dest)
+            name = "%s-%s-%s-a%d.mp3" % (voice, kind, key, attempt)
+            rel = os.path.relpath(os.path.join(staging, name), ws)
+            raw = synthesize(text, VOICES[voice], speed, rel)
+            if raw is None:
+                return job, text, speed, None, 0
+            return job, text, speed, dest, process(raw, dest)
+        made = []
+        with ThreadPoolExecutor(6) as ex:
+            for job, text, speed, dest, dur in ex.map(synth, pending):
+                if dest is None:
+                    results[job] = {
+                        "kind": job[0], "key": job[1], "voice": job[2],
+                        "pass": False, "attempts": attempt,
+                        "transcript": "", "note": "synthesis failed"}
+                    save_partial()
+                    continue
+                made.append((job, text, speed, dest, dur))
+        for job, text, speed, dest, dur in made:
+            kind, key, voice = job
+            transcript = transcribe(dest)
+            ok, why = judge(kind, key, transcript, dur)
+            results[job] = {
+                "kind": kind, "key": key, "voice": voice,
+                "pass": ok, "attempts": attempt,
+                "transcript": transcript, "text": text,
+                "speed": speed, "duration": round(dur, 2),
+                "note": why, "file": dest}
+            save_partial()
+            print("%s %s %s a%d: %s (%r)" % (
+                voice, kind, key, attempt,
+                "PASS" if ok else "fail: " + why, transcript), flush=True)
+
+    # Rescue pass for jobs whose synthesis was REFUSED (the
+    # TTS language detector rejects some respelling strings
+    # outright — no audio ever existed to verify, so the 3
+    # attempts were never really spent). Rescue variants keep
+    # the same sound or name with spellings the detector
+    # accepts; the gate itself is unchanged and fully applied.
+    for job in jobs:
+        kind, key, voice = job
+        row = results.get(job)
+        if not row or row["pass"] or row["note"] != "synthesis failed":
+            continue
+        base = key if kind == "sound" else NAME_SPELLING[key]
+        tries = [(base + ".", 100), (base.capitalize(), 100),
+                 (base, 95)]
+        for n, (text, speed) in enumerate(tries, 1):
+            dest = os.path.join(
+                staging, "%s-%s-%s-r%d-p.mp3" % (voice, kind, key, n))
+            if os.path.exists(dest) and os.path.getsize(dest) > 2000:
+                dur = duration(dest)
+            else:
+                name = "%s-%s-%s-r%d.mp3" % (voice, kind, key, n)
+                rel = os.path.relpath(os.path.join(staging, name), ws)
+                raw = synthesize(text, VOICES[voice], speed, rel)
+                if raw is None:
+                    continue
+                dur = process(raw, dest)
+            transcript = transcribe(dest)
+            ok, why = judge(kind, key, transcript, dur)
+            results[job] = {
+                "kind": kind, "key": key, "voice": voice,
+                "pass": ok, "attempts": 3 + n,
+                "transcript": transcript, "text": text,
+                "speed": speed, "duration": round(dur, 2),
+                "note": "synthesis-rescue variant %r: %s" % (text, why),
+                "file": dest}
+            save_partial()
+            print("%s %s %s rescue%d: %s (%r)" % (
+                voice, kind, key, n,
+                "PASS" if ok else "fail: " + why, transcript), flush=True)
+            if ok:
+                break
+
+    # Install passing clips + write the manifest. A sound or
+    # name counts only when BOTH voices passed it, so a lone
+    # passing take never ships (the word manifest's rule).
+    import glob
+    for stale in glob.glob(os.path.join(
+            REPO, "audio", "*", "letter-*.mp3")):
+        os.remove(stale)
+    manifest = {"sounds": {}, "names": {}}
+    flagged = {"sounds": [], "names": []}
+    for kind, table, keys in (
+            ("sound", "sounds", sorted(SOUND_TOKENS)),
+            ("name", "names", sorted(NAME_SPELLING))):
+        for key in keys:
+            passed = [v for v in VOICES
+                      if results.get((kind, key, v))
+                      and results[(kind, key, v)]["pass"]]
+            if set(passed) == set(VOICES):
+                manifest[table][key] = True
+                for voice in passed:
+                    row = results[(kind, key, voice)]
+                    dest = os.path.join(
+                        REPO, "audio", voice,
+                        "letter-%s-%s.mp3" % (kind, key))
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    with open(row["file"], "rb") as f, \
+                            open(dest, "wb") as g:
+                        g.write(f.read())
+            else:
+                flagged[table].append(key)
+    lines = [
+        "/* Word Solve letter clips: which letter SOUNDS (the",
+        " * decoding keyboard's key taps) and letter NAMES (the",
+        " * encoding keyboard's minor-key taps and wrong-pick",
+        " * feedback) exist as canonical clips and passed the",
+        " * Whisper verification gate",
+        " * (scripts/generate-letter-clips.py). A sound or name",
+        " * listed true plays from audio/<voice>/letter-<kind>-",
+        " * <key>.mp3 in the two canonical voices; one listed in",
+        " * silentSounds / silentNames failed the gate and its",
+        " * tap is SILENT — device speech is never substituted.",
+        " * Generated file; do not hand-edit. */",
+        "(function (root) {",
+        "  'use strict';",
+        "  root.ReadingLetterClips = {",
+        "    sounds: " + json.dumps(manifest["sounds"], indent=6,
+                                 sort_keys=True).replace("\n", "\n    ")
+        + ",",
+        "    names: " + json.dumps(manifest["names"], indent=6,
+                                sort_keys=True).replace("\n", "\n    ")
+        + ",",
+        "    silentSounds: " + json.dumps(flagged["sounds"]) + ",",
+        "    silentNames: " + json.dumps(flagged["names"]) + " };",
+        "})(typeof self !== 'undefined' ? self : this);",
+        "",
+    ]
+    with open(os.path.join(REPO, "reading-letter-clips.js"), "w") as f:
+        f.write("\n".join(lines))
+    report = {"results": [results[k] for k in sorted(results)],
+              "flagged": flagged}
+    with open(os.path.join(args.work, "verification.json"), "w") as f:
+        json.dump(report, f, indent=1)
+    print("manifest sounds:", sorted(manifest["sounds"]))
+    print("manifest names:", sorted(manifest["names"]))
+    print("flagged:", flagged)
+
+
+if __name__ == "__main__":
+    main()

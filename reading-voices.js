@@ -39,6 +39,20 @@
  * never a device voice: the rival's clips are vouched in the
  * manifest's clips/rivals sections like any bank word's.
  *
+ * LETTER CLIPS (the per-key speech — decoding's free key
+ * taps speak letter SOUNDS, encoding's minor-key taps and
+ * wrong-pick feedback speak letter NAMES): those taps run on
+ * this channel too, as one-clip plans through the same plan
+ * machinery (kind 'phrase': audio/<voice>/letter-<kind>-
+ * <key>.mp3), generated and gated by
+ * scripts/generate-letter-clips.py and vouched by
+ * reading-letter-clips.js. A sound or name the gate did not
+ * vouch for is SILENT — the taps never fall back to device
+ * speech. The stage-4 blend is clip speech as well: the
+ * word's units' sound clips in turn, then the whole-word
+ * clip. Voices alternate across taps the way the chant
+ * alternates across its parts.
+ *
  * THERE IS NO DEVICE CHANNEL (retired 2026-12-28, when the
  * second clip increment covered the whole bank): Matt judged
  * the device voices on his phone and rejected them, so a word
@@ -112,8 +126,7 @@
         (kind === 'seg' ? '-seg' : '') + '.mp3';
     }
     /* (Re)create the context when missing or closed; resume
-     * whenever it is not running. Decoding needs no gesture and
-     * no running context; only playback does. */
+     * whenever it is not running. Only playback needs it. */
     function ensureCtx() {
       try {
         var Ctor = window.AudioContext || window.webkitAudioContext;
@@ -166,9 +179,7 @@
       return p;
     }
     /* Fetch + decode the given words' clips ahead of play —
-     * the rotation's active words only, never the whole bank:
-     * no bulk download, and by the time a word is encountered
-     * its chant is already in hand. */
+     * the rotation's active words only, never the whole bank. */
     function warm(ids) {
       var reg = registry();
       if (!reg || !reg.clips) return;
@@ -189,9 +200,8 @@
       if (chain && !chain.done) chain.finish();
     }
     /* One clip, in its voice. The buffer must already be in
-     * hand — the preflight in speakChantFor is what decides
-     * canonical-or-silent, so a clip here never waits on a
-     * download and never substitutes another voice. */
+     * hand — the preflight in speakChantFor decides
+     * canonical-or-silent, so a clip never waits or substitutes. */
     function playClip(voice, id, kind, my) {
       var buffer = clipBuffers[clipKey(voice, id, kind)];
       if (!audioCtx || !buffer) return Promise.resolve(false);
@@ -236,8 +246,7 @@
     }
     /* The clip chant's second half: with the acquire settled,
      * play the plan in order — or settle visual-only if the
-     * clips are not all in hand, the context is not running,
-     * or the chant was stopped while it acquired. */
+     * clips are not all in hand or the chant was stopped. */
     function runClipPlan(my, plan, needed, token, onstart) {
       if (my.done) return;
       var ready = !!(audioCtx && audioCtx.state === 'running' &&
@@ -269,18 +278,16 @@
       })(0);
     }
     /* A chant that shows but does not sound: the word was
-     * flagged by the verification gate, or this browser cannot
-     * play clips at all. Reported as clips-silent and completed
-     * in the caller's own tick. */
+     * flagged by the gate, or this browser cannot play clips.
+     * Reported as clips-silent; completes in the caller's tick. */
     function visualChant(onend, onstart) {
       deps.report({ mode: 'clips-silent', girl: null, guy: null });
       if (onstart) onstart();
       if (onend) onend();
     }
     /* The three parts for one encounter: the lead voice
-     * alternates per chant; the middle part is the segmented
-     * clip when the gate verified one for this word's stage-1
-     * target (pos 0), else the other voice's whole word. */
+     * alternates per chant; the middle is the segmented clip
+     * when the gate verified one, else the other whole word. */
     function clipPlan(entry, pos, id) {
       var lead = leadGirl ? 'girl' : 'boy';
       leadGirl = !leadGirl;
@@ -378,8 +385,82 @@
       leadGirl = !leadGirl;
       startClipChant(token, plan, onend, onstart);
     }
+    /* The letter clips (the per-key speech) are their own
+     * factory over this channel's plan machinery, below. */
+    var letters = createLetterChannel({
+      startClipChant: startClipChant, visualChant: visualChant,
+      registry: registry });
     return { speakChantFor: speakChantFor,
-      speakRivalResponse: speakRivalResponse, warm: warm, stop: stop };
+      speakRivalResponse: speakRivalResponse,
+      speakLetter: letters.speakLetter, speakBlend: letters.speakBlend,
+      warm: warm, stop: stop };
+  }
+
+  /* ================= letter clips =================
+   * The per-key speech, on the clip channel's plan machinery:
+   * a letter SOUND (decoding's key taps) or a letter NAME
+   * (encoding's minor-key taps and wrong-pick feedback) is a
+   * one-clip plan whose id the phrase URL shape serves
+   * (audio/<voice>/letter-<kind>-<key>.mp3). The letter
+   * manifest (reading-letter-clips.js) is the only authority:
+   * a key it does not vouch for is silent, and device speech
+   * is never substituted. Voices alternate across taps unless
+   * the caller pins one. */
+  function createLetterChannel(shared) {
+    function letterRegistry() {
+      return window.ReadingLetterClips || null;
+    }
+    var letterLeadGirl = true;
+    function speakLetter(token, kind, key, voice, onend, onstart) {
+      var reg = letterRegistry();
+      var table = reg && (kind === 'sound' ? reg.sounds : reg.names);
+      if (!table || !table[key]) {
+        shared.visualChant(onend, onstart); // unvouched: silent
+        return;
+      }
+      if (typeof fetch !== 'function' ||
+          !(window.AudioContext || window.webkitAudioContext)) {
+        shared.visualChant(onend, onstart);
+        return;
+      }
+      var v = voice;
+      if (!v) {
+        v = letterLeadGirl ? 'girl' : 'boy';
+        letterLeadGirl = !letterLeadGirl;
+      }
+      shared.startClipChant(token,
+        [[v, 'letter-' + kind + '-' + key, 'phrase']], onend, onstart);
+    }
+    /* The stage-4 blend, as clips: each unit's sound clip in
+     * turn (a unit whose sound the gate did not vouch for is
+     * skipped in silence), then the whole word — the closing
+     * whole is the step's own payoff and sounds in the
+     * opposite voice from the lead. A word with no whole clip
+     * in the word manifest is silent here too. */
+    function speakBlend(token, wordObj, onend, onstart) {
+      var reg = shared.registry();
+      var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
+      if (!entry) { shared.visualChant(onend, onstart); return; }
+      if (typeof fetch !== 'function' ||
+          !(window.AudioContext || window.webkitAudioContext)) {
+        shared.visualChant(onend, onstart);
+        return;
+      }
+      var lreg = letterRegistry();
+      var lead = letterLeadGirl ? 'girl' : 'boy';
+      letterLeadGirl = !letterLeadGirl;
+      var other = lead === 'girl' ? 'boy' : 'girl';
+      var plan = [];
+      (wordObj.units || []).forEach(function (u, i) {
+        if (lreg && lreg.sounds && lreg.sounds[u.sound]) {
+          plan.push([i % 2 === 0 ? lead : other,
+            'letter-sound-' + u.sound, 'phrase']);
+        }
+      });
+      plan.push([other, wordObj.id, 'whole']);
+      shared.startClipChant(token, plan, onend, onstart);
+    }
+    return { speakLetter: speakLetter, speakBlend: speakBlend };
   }
 
   window.ReadingVoices = { create: create };

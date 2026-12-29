@@ -12,7 +12,14 @@
  * clips, canonical-or-silent — the chant has no device-voice
  * channel); it is spoken only, never displayed; the shared
  * jingles play through the shared QuestAudio transport
- * (word-quest-celebration.js). */
+ * (word-quest-celebration.js).
+ *
+ * No device voice speaks for a KEY either: the key taps
+ * (decoding's letter sounds, encoding's letter names) and
+ * the stage-4 blend run on the canonical letter clips
+ * (reading-voices.js; reading-letter-clips.js vouches) — an
+ * unvouched letter is silent, the party speaks nothing, and
+ * this controller initiates no device speech of any kind. */
 (function () {
   'use strict';
 
@@ -67,7 +74,6 @@
    * (aria-pressed, the lt sound icons); the state is this
    * session's only — nothing is stored. */
   var soundOn = true;
-  var synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
   function updateSoundToggle() {
     var btn = $('sound-toggle');
     if (!btn) return;
@@ -80,7 +86,6 @@
   $('sound-toggle').addEventListener('click', function () {
     soundOn = !soundOn;
     if (!soundOn) {
-      if (synth) synth.cancel();
       if (voices && voices.stop) voices.stop();
       party.cancelAudio(); // the jingles stop with everything else
     }
@@ -91,27 +96,25 @@
   /* The last chant's string, kept as DATA only (spoken, never
    * shown — Matt, 2026-12-28): how the suites observe it. */
   var lastChant = '';
-  function speak(text, onend, onstart) {
-    if (!synth || !soundOn) {
-      if (onstart) onstart();
-      if (onend) onend();
-      return;
+  /* The per-key speech doors: letter NAMES (encoding's
+   * minor-key taps and wrong-pick feedback), letter SOUNDS
+   * (decoding's key taps) and the stage-4 blend — canonical
+   * letter clips through the voices module, or silence. */
+  function speakLetter(kind, key) {
+    if (voices && voices.speakLetter) {
+      voices.speakLetter(chantToken, kind, key, null, null, null);
     }
-    var u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.95;
-    if (onstart) u.onstart = onstart;
-    if (onend) {
-      var done = false;
-      u.onend = function () { if (!done) { done = true; onend(); } };
-      u.onerror = function () { if (!done) { done = true; onend(); } };
+  }
+  function speakName(letter) { speakLetter('name', letter); }
+  function speakSound(sound) { speakLetter('sound', sound); }
+  function speakBlend(wordObj) {
+    if (voices && voices.speakBlend) {
+      voices.speakBlend(chantToken, wordObj, null, null);
     }
-    synth.speak(u);
   }
   function stopSpeech() {
-    // The page's one speech stopper: the token invalidates pending
-    // chant callbacks; sounding speech and chant clips cancel.
+    // The page's one speech stopper: token++ and clips stop.
     chantToken++;
-    if (synth) synth.cancel();
     if (voices && voices.stop) voices.stop();
   }
 
@@ -304,11 +307,9 @@
     runChant(++chantToken, true);
   }
 
-  /* The chant, spoken. Mobile browsers hold speechSynthesis until
-   * a user gesture; there is no start gate to provide one, so if this
-   * attempt never starts, the chant stays pending and the FIRST TAP
-   * ANYWHERE plays it (the pointerdown listener below) — no "tap to
-   * start" element, ever. Choices stay hidden until the chant plays. */
+  /* The chant, spoken. No start gate: an attempt that never
+   * begins stays pending, and the FIRST TAP ANYWHERE plays
+   * it (below) — no "tap to start" element, ever. */
   var pendingChant = null;
   /* The one chant dispatch: the voices module's clip chant —
    * canonical clips, or a visual-only settle when the module
@@ -342,11 +343,10 @@
       party.fadeOpening();
     };
     chantWith(token, cur.word, cur.pos, finish, begin);
-    if (!armWatchdog || !synth) return;
+    if (!armWatchdog) return;
     setTimeout(function () {
       if (started || done || token !== chantToken) return;
-      // Held by the browser: cancel and wait for the first tap.
-      synth.cancel();
+      // Never began: wait for the first tap to play it.
       pendingChant = { token: token };
     }, 1200);
   }
@@ -417,7 +417,7 @@
           b.addEventListener('click', function () { onPick(b, g); });
         } else {
           // Exploration only: say its name; never a pick or a lock.
-          b.addEventListener('click', function () { speak(g, null); });
+          b.addEventListener('click', function () { speakName(g); });
         }
         rowEl.appendChild(b);
       });
@@ -476,7 +476,7 @@
         // rival's moment is this tap (praise + its own chant).
         playRivalResponse(cur.rival.rivalId);
       } else {
-        speak(letter, null); // minimal feedback: the letter's name, softly
+        speakName(letter); // minimal feedback: the letter's name, softly
       }
     }
     syncMods();
@@ -494,8 +494,9 @@
    * shared machinery both operations run on (one source),
    * handed over at the start of every decode encounter. */
   function decodeShared() {
-    return { W: W, $: $, el: el, speak: speak, mode: MODE, targetPos: targetPos,
-      show: show, syncMods: syncMods, playRivalResponse: playRivalResponse,
+    return { W: W, $: $, el: el, mode: MODE, targetPos: targetPos,
+      speakSound: speakSound, speakBlend: speakBlend, show: show,
+      syncMods: syncMods, playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
       playChantFor: function (word, pos, done) {
         chantWith(++chantToken, word, pos, done,
@@ -526,11 +527,9 @@
    * mentions the rival (Matt, 2026-12-28): the rival's moment
    * is its tap, in both operations. No visible celebratory
    * words at all — the cheer stays empty and hidden, as on the
-   * Solve pages: the party's one line (a parked word's
-   * farewell) is spoken only; the jingle sings via the hook. */
+   * Solve pages — and no spoken line either: the party's
+   * sound is the shared celebration song, via the hook. */
   function showParty(word, firstTap, events, nakedRead) {
-    var bits = [];
-    if (events.indexOf('parked') >= 0) bits.push(word.word.toUpperCase() + ' will rest and come back another day.');
     $('cheer').textContent = '';
     $('cheer').hidden = true;
     if (nakedRead) {
@@ -547,7 +546,6 @@
     }
     party.fadeOpening();
     presentCelebration();
-    if (bits.length) speak(bits.join(' '), null);
   }
 
   $('new-mystery').addEventListener('click', function () {
