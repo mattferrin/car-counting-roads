@@ -1,18 +1,23 @@
 /* Word Solve — page controller.
  *
- * A first-class Solve page: words as the subject, so the page
- * wears the app's own chrome, presents its question in the
- * shared equation bar (renderEquation below) and celebrates
- * through the shared QuestCelebration system in the shared
- * banner. What is new stays here and in the reading engine
- * (reading-words/-rotation/-session/-decode.js). The flag
- * model is at the gate below: /test/ paths + a state link,
- * session only, never stored. The chant speaks from canonical
- * recordings for the 3-sound bank (reading-voices.js: verified
- * clips, canonical-or-silent), device speechSynthesis outside
- * it until their increment lands; it is spoken only, never
- * displayed; the shared jingles play through the shared
- * QuestAudio transport (word-quest-celebration.js). */
+ * A first-class Solve page: Word Solve is Solve with words as the
+ * subject, so this page wears the app's own chrome (top navigation,
+ * startup guard, brand footer), presents its question in the shared
+ * equation bar (renderEquation below), and celebrates through the
+ * shared QuestCelebration system in the shared banner. What is new
+ * stays here and in the reading engine (reading-words/-rotation/
+ * -session/-decode.js): the keyboard, the chant, the rotation.
+ *
+ * Flag model: the game runs only on /test/ paths while the
+ * `wordQuest` product flag is off; a state link turns the flag on
+ * for this page's isolated, in-memory session only — never stored,
+ * dies with the page, a reload starts over. The chant speaks from
+ * canonical recordings for the whole bank (reading-voices.js:
+ * verified clips, canonical-or-silent) — the chant has no
+ * device-voice channel at all.
+ * The chant is spoken only, never displayed; the app's shared
+ * opening/closing jingles play through the shared QuestAudio
+ * transport (word-quest-celebration.js). */
 (function () {
   'use strict';
 
@@ -59,13 +64,14 @@
   }
 
   /* Back is a plain JS-free anchor (exit inventory E4): its href
-   * carries the session override fragment, so the picker keeps
-   * the Word Solve card for this session. No script rewrites it. */
+   * carries the session override fragment, so the picker keeps the
+   * Word Solve card for this session; the fragment is inert wherever
+   * the flag itself shows the card. No script ever rewrites it. */
 
   /* ---------- sound ----------
-   * The toggle follows the app's sound-button contract
-   * (aria-pressed, the lt sound icons); the state is this
-   * session's only — nothing is stored. */
+   * The page's voice is speech; the toggle follows the app's
+   * sound-button contract (aria-pressed, the lt sound icons).
+   * The state is this session's only — nothing is stored. */
   var soundOn = true;
   var synth = ('speechSynthesis' in window) ? window.speechSynthesis : null;
   function updateSoundToggle() {
@@ -88,8 +94,9 @@
   });
 
   var chantToken = 0;
-  /* The last chant's string, kept as DATA only (spoken, never
-   * shown — Matt, 2026-12-28): how the suites observe it. */
+  /* The last chant's string, kept as DATA only (spoken, never shown
+   * — Matt, 2026-12-28): how the suites observe it; decoding records
+   * through the same noteChant slot. */
   var lastChant = '';
   function speak(text, onend, onstart) {
     if (!synth || !soundOn) {
@@ -116,11 +123,11 @@
   }
 
   /* ---------- exit stop-duties: the Solve choke point ----------
-   * One pagehide handler performs every stop duty, in the twin
-   * Solve controllers' shape (token++, stopSpeech, celebration
-   * cancelAudio); hiding the page stops audio the same way. The
-   * page has no programmatic exits — its destinations are the
-   * exit inventory's plain anchors (Back, startup recovery). */
+   * One pagehide handler performs every stop duty, in the twin Solve
+   * controllers' shape (token++, stopSpeech, celebration cancelAudio);
+   * hiding the page stops speech and celebration audio the same way.
+   * The page has no programmatic exits — its destinations are the exit
+   * inventory's plain anchors (Back, startup recovery), JS-free. */
   window.addEventListener('pagehide', function () {
     stopSpeech();
     party.cancelAudio();
@@ -131,8 +138,9 @@
 
   /* ---------- the shared celebration ----------
    * Completion presents through QuestCelebration, the app's one
-   * celebration system, in the shared banner above the equation;
-   * the binding is word-quest-celebration.js. */
+   * celebration system, in the shared banner above the equation —
+   * the binding (controller creation, this page's WebAudio context,
+   * the illustrated-fallback reserve) is word-quest-celebration.js. */
   var party = window.WordQuestCelebration.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
     soundOn: function () { return soundOn; },
@@ -158,17 +166,20 @@
   }
 
   /* ---------- the operation this session plays ----------
-   * A decode* state link opens a DECODING session (Letters →
-   * Sounds, encoding's exact inverse); every other link opens
-   * encoding. The mode is fixed for the session. */
+   * A decode* state link opens a DECODING session (Letters → Sounds,
+   * the exact inverse of encoding); every other link opens encoding.
+   * The mode is fixed for the session: the two operations share this
+   * controller, the keyboard, the rotation and the streak engines. */
   var MODE = spec.scenario.indexOf('decode') === 0 ? 'decoding' : 'encoding';
 
   /* ---------- rotation + scenario seeding ---------- */
   var session = window.ReadingSession.create(spec, MODE);
-  /* The chant's alternating voices (reading-voices.js) are part
-   * of the game itself: every session's chants run through them. */
+  /* The chant's alternating voices (reading-voices.js) are
+   * part of the game itself, not an experiment: every
+   * session's chants run through them. The module pattern is
+   * reading-decode.js / reading-naked.js's — the controller
+   * creates each module once and hands it live state. */
   var voices = window.ReadingVoices ? window.ReadingVoices.create({
-    synth: function () { return synth; },
     soundOn: function () { return soundOn; },
     chantToken: function () { return chantToken; },
     report: function (info) { window.ReadingQuest.chantVoices = info; }
@@ -211,8 +222,9 @@
   }
 
   /* ---------- session state, as data ----------
-   * The grown-up corner is GONE from the page (Matt, 2026-12-28):
-   * these builders format live state as text for the suites. */
+   * The grown-up corner is GONE from the page (Matt,
+   * 2026-12-28): these builders format the live state as
+   * plain text for the suites. Nothing here touches the DOM. */
   function statText() {
     return 'Mode: ' + MODE +
       ' · Scenario: ' + spec.scenario +
@@ -238,12 +250,13 @@
   window.ReadingQuest.logText = logText;
 
   /* ---------- the question, as an equation ----------
-   * One renderer for every encounter kind, painting into the
-   * shared .equation element: known letters stand as plain spans,
-   * the asked-for unit is the equation's own dashed ? box (.q),
-   * later units in a whole-word encounter wait as ? boxes, and a
-   * completed word reveals its answer in the box (.q.revealed).
-   * Decoding paints its own spans into the same element. */
+   * One renderer for every encounter kind, painting into the shared
+   * .equation element: known letters stand as plain spans, the unit
+   * being asked for is the equation's own dashed ? box (.q — filled
+   * letters so far, then ?s), later units in a whole-word encounter
+   * wait as ? boxes, and a completed word reveals its answer in the
+   * box (.q.revealed, the answer-pop). Decoding paints its own spans
+   * into the same element (reading-decode.js). */
   function renderEquation(revealed) {
     var host = $('word-equation');
     host.textContent = '';
@@ -311,24 +324,6 @@
    * ANYWHERE plays it (the pointerdown listener below) — no "tap to
    * start" element, ever. Choices stay hidden until the chant plays. */
   var pendingChant = null;
-  /* The one chant dispatch: canonical clips for a bank word,
-   * the alternating device chant outside the bank, plain
-   * speech with no voices module. */
-  function chantWith(token, word, pos, done, begin) {
-    if (voices && voices.speakChantFor) {
-      voices.speakChantFor(token, word, pos, done, begin);
-    } else if (voices) {
-      voices.speakChant(token, W.chantParts(word, pos), done, begin);
-    } else speak(W.chantSpoken(word, pos), done, begin);
-  }
-  /* The rival tap's answer, both operations: the voices module's
-   * canonical rival response (praise, then the rival word's own
-   * chant) — clips or silence, never the retired rival line. */
-  function playRivalResponse(rivalId) {
-    if (voices && voices.speakRivalResponse) {
-      voices.speakRivalResponse(chantToken, rivalId, null, null);
-    }
-  }
   function runChant(token, armWatchdog) {
     var started = false, done = false;
     var finish = function () {
@@ -343,7 +338,9 @@
       // the opening song yields the moment the chant starts.
       party.fadeOpening();
     };
-    chantWith(token, cur.word, cur.pos, finish, begin);
+    if (voices && voices.speakChantFor) {
+      voices.speakChantFor(token, cur.word, cur.pos, finish, begin);
+    } else { begin(); finish(); } // no voices module: the chant is visual-only
     if (!armWatchdog || !synth) return;
     setTimeout(function () {
       if (started || done || token !== chantToken) return;
@@ -360,10 +357,11 @@
     runChant(token, false);
   });
 
-  /* There is no chant skip (Matt, 2026-12-28): only the Next
-   * button skips, and Next belongs to the completed word; the
-   * sound toggle covers the rest. The watchdog and first-tap
-   * replay above are rescues, not controls, and stay. */
+  /* There is no chant skip (Matt, 2026-12-28): nothing in the app
+   * skips a chant except the Next button, and Next belongs to the
+   * completed word — while the chant plays there is no way to cut it
+   * short, and the sound toggle covers the rest. The watchdog above
+   * and the first-tap replay are rescues, not controls, and stay. */
   $('chant-replay').addEventListener('click', function () { if (cur) playChant(); });
 
   function displayCase(letter) {
@@ -430,17 +428,17 @@
   function syncMods() {
     $('shift-btn').setAttribute('aria-pressed', String(shiftArmed));
     $('caps-btn').setAttribute('aria-pressed', String(capsOn));
-    // Like iOS, EVERY letter label flips case (into its glyph span if any).
+    // Like iOS, EVERY letter label flips case with the armed state.
     $('keyboard').querySelectorAll('[data-letter]').forEach(function (b) {
-      (b.querySelector('.wq-key-glyph') || b).textContent =
-        displayCase(b.dataset.letter);
+      b.textContent = displayCase(b.dataset.letter);
     });
   }
 
   /* Case keys are free (Matt, 2026-12-28, reversing the
-   * prototype's press budget): case play is exploration, never
-   * rationed, never affects correctness; if mashing ever
-   * becomes a real problem, the fix is a parent off-switch. */
+   * prototype's press budget): playing with case is
+   * exploration, never rationed, and case never affects
+   * correctness. If mashing ever becomes a real problem in
+   * observed play, the fix is a parent off-switch. */
   $('shift-btn').addEventListener('click', function () {
     shiftArmed = !shiftArmed;
     syncMods();
@@ -474,9 +472,8 @@
       btn.disabled = true;
       btn.classList.add('locked');
       if (cur.rival && letter === cur.rival.rivalLetter) {
-        // A wrong pick that still teaches a true fact: the
-        // rival's moment is this tap (praise + its own chant).
-        playRivalResponse(cur.rival.rivalId);
+        // The rival is a wrong pick here, but its line is true.
+        speak(cur.rival.line, null);
       } else {
         speak(letter, null); // minimal feedback: the letter's name, softly
       }
@@ -493,16 +490,13 @@
   }
 
   /* The decoding module's window into this controller: the
-   * shared machinery both operations run on (one source),
+   * shared machinery both operations run on (one source — the
+   * keyboard's case handling, the celebration, the rotation),
    * handed over at the start of every decode encounter. */
   function decodeShared() {
     return { W: W, $: $, el: el, speak: speak, mode: MODE, targetPos: targetPos,
-      show: show, syncMods: syncMods, playRivalResponse: playRivalResponse,
+      show: show, syncMods: syncMods,
       noteChant: function (text) { lastChant = text; },
-      playChantFor: function (word, pos, done) {
-        chantWith(++chantToken, word, pos, done,
-          function () { party.fadeOpening(); });
-      },
       displayCase: displayCase, showParty: showParty,
       hideCelebration: hideCelebration,
       rotation: rotation, stats: stats,
@@ -524,17 +518,18 @@
   }
 
   /* ---------- the party (full, every time, IN CONTEXT) ----------
-   * Completion never leaves the screen she is on, and it never
-   * mentions the rival (Matt, 2026-12-28): the rival's moment
-   * is its tap, in both operations. No visible celebratory
-   * words at all — the cheer stays empty and hidden, as on the
-   * Solve pages: the party's one line (a parked word's
-   * farewell) is spoken only; the jingle sings via the hook. */
+   * Completion never leaves the screen she is on. The banner's cheer
+   * carries the party's own line only (the rival's story, a parked
+   * word's farewell): no chant text — the chant is spoken only — and
+   * no placeholder, the celebration singing the closing jingle
+   * through the binding's celebrationSong hook instead. */
   function showParty(word, firstTap, events, nakedRead) {
     var bits = [];
+    if (cur && cur.decoding) {
+      if (word.decodeRival) bits.push(word.decodeRival.line);
+    } else if (word.rival) bits.push(word.rival.text);
     if (events.indexOf('parked') >= 0) bits.push(word.word.toUpperCase() + ' will rest and come back another day.');
-    $('cheer').textContent = '';
-    $('cheer').hidden = true;
+    $('cheer').textContent = bits.join(' ');
     if (nakedRead) {
       $('said-btn').disabled = true; $('notyet-btn').disabled = true;
       $('mic-btn').disabled = true;
@@ -557,10 +552,11 @@
     nextTurn();
   });
 
-  /* Every encounter opens with the app's opening song, attempted
-   * through the shared transport the way Solve's startExerciseSong
-   * attempts it: scoped to this turn's exercise id, so the song
-   * sounds once per encounter and the chant fades it. */
+  /* Every encounter opens with the app's opening song,
+   * attempted through the shared transport the way Solve's
+   * startExerciseSong attempts it: scoped to this turn's
+   * exercise id, so the song can sound once per encounter and
+   * the chant's first sound fades it (runChant's begin). */
   var turnSeq = 0;
   function nextTurn() {
     var pick = session.firstPick || rotation.next();

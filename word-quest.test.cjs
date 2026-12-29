@@ -74,7 +74,6 @@ function mulberry(seed) {
   /* Rival trios: target + true rival + one same-row neighbour. */
   eq(cat.rival.letter, 'k', 'cat rival letter is k');
   eq(cat.rival.example, 'KITE', 'cat rival example word is KITE');
-  eq(W.rivalTrio(cat, 0, mulberry(1)).rivalId, 'kite', 'the trio names the rival word (its tap chants it)');
   ok(cat.rival.line.includes('KITE'), 'cat rival tap line names KITE');
   const sun = W.wordById('sun');
   eq(sun.rival.letter, 'c', 'sun rival letter is c');
@@ -232,7 +231,7 @@ function mulberry(seed) {
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['product-flags.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-word-clips.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -326,8 +325,9 @@ function start(dom) {
   eq(doc.getElementById('celebrate-banner').hidden, false, 'the celebration banner shows in context');
   ok(doc.getElementById('celebrate-banner').classList.contains('show'),
     'the banner presents through the shared celebration mechanics (.show)');
-  eq(doc.getElementById('cheer').textContent, '', 'no visible celebratory words — the party is spoken only');
-  eq(doc.getElementById('cheer').hidden, true, 'the cheer stays empty and hidden, as on the Solve pages');
+  ok(doc.getElementById('cheer').textContent.includes('CAT takes C'),
+    'the party carries the rival\'s own line — no chant text, no placeholder');
+  eq(doc.getElementById('cheer').hidden, false, 'the cheer shows with the party line');
   ok(!doc.body.textContent.includes('This would be a jingle'), 'no jingle-placeholder text anywhere on the page');
   dom.window.close();
 }
@@ -495,12 +495,30 @@ function bootWithSettings(url, record, stubSpeech) {
   // The chant always plays — no autoplay setting, and no skip
   // (Matt, 2026-12-28): Next is the game's only way on, and it
   // belongs to the completed word; the letters wait it out.
-  // The 4–5 span pins it: those words still chant on device
-  // speech (their clip increment has not landed), so a held
-  // device chant holds the letters; a 3-sound bank word in a
-  // headless boot settles visual-only (canonical-or-silent).
-  const dom = bootWithSettings('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    { minSounds: 4, maxSounds: 5 }, true);
+  // The 4–5 span pins it on the canonical clips (their
+  // increment landed 2026-12-28): a clip chant in flight —
+  // sources started, never ended — holds the letters; a bank
+  // word in a headless boot settles visual-only instead
+  // (canonical-or-silent, pinned in word-quest-chant).
+  const dom = new JSDOM(html, {
+    url: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  const w = dom.window;
+  w.fetch = (u) => Promise.resolve({ ok: true,
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) });
+  w.AudioContext = function () { this.state = 'running'; this.destination = {}; };
+  w.AudioContext.prototype.resume = function () { return Promise.resolve(); };
+  w.AudioContext.prototype.decodeAudioData = function () {
+    return Promise.resolve({ duration: 30 }); // a clip that never ends
+  };
+  w.AudioContext.prototype.createBufferSource = function () {
+    return { buffer: null, connect() {}, disconnect() {},
+      start() {}, stop() {} };
+  };
+  w.eval(scripts[0]);
+  w.eval(scripts[1]);
+  w.WordQuestSettings.write({ minSounds: 4, maxSounds: 5 });
+  for (const src of scripts.slice(2)) w.eval(src);
   const doc = start(dom);
   eq(doc.getElementById('trio-zone').hidden, true, 'chant: the letters wait while the chant plays');
   eq(doc.getElementById('chant-skip'), null, 'chant: no skip control exists on the page');

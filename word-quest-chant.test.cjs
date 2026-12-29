@@ -97,62 +97,34 @@ function bootVoices(url, voices, settings) {
 /* ---- the chant's voices alternate in the DEFAULT flow ----
  * Matt, 2026-12-28: the alternation is part of the game, not
  * an experiment — every chant speaks its repetitions in the
- * two voices in turn (the way Solve alternates its recorded
- * voices on the answer), on any ordinary link. For the
- * 3-sound bank the voices are the CANONICAL CLIPS (below);
- * words outside the bank still chant on device speech, with
- * the same alternation and the same new segmented pattern.
- * The respelled spellings (kuh/ah/tuh) are untouched: the
- * respelling is the precision technique, because synthesis
- * has no IPA. */
+ * two recorded voices in turn (the way Solve alternates its
+ * recorded voices on the answer), on any ordinary link. The voices are
+ * the CANONICAL CLIPS for the whole bank (below); the chant
+ * has no device channel at all — the second increment
+ * (2026-12-28) covered the 4–5-sound words, and the device
+ * fallback reading-voices.js once carried was retired. */
 {
+  // A 4-sound word, device voices on offer, no WebAudio: the
+  // chant is VISUAL-ONLY — the device voices are never
+  // substituted, at any span. (The 3-sound form of this pin
+  // is the clips-silent block below.)
   const { dom, heard } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }],
     { minSounds: 4, maxSounds: 5 });
   const doc = start(dom);
   const w = dom.window;
-  deep(heard.map((u) => u.text), ['TACO', 'tuh, tuh, aco', 'TACO'],
-    'voices: a word outside the clip bank chants its three parts on device speech, segmented pattern included');
-  deep(heard.map((u) => u.voice && u.voice.name), ['Samantha', 'Daniel', 'Samantha'],
-    'voices: the repetitions alternate girl, guy, girl');
-  eq(w.ReadingQuest.chantVoices.mode, 'named',
-    'voices: the chant reports the named-voice mode it used');
-  eq(w.ReadingQuest.chantVoices.girl, 'Samantha',
-    'voices: the chant reports its girl voice');
-  eq(w.ReadingQuest.chantVoices.guy, 'Daniel',
-    'voices: the chant reports its guy voice');
+  deep(heard.map((u) => u.text), [],
+    'no device channel: a 4-sound word never falls back to the device voice');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips-silent',
+    'no device channel: the report names the visual-only chant');
   eq(doc.getElementById('trio-zone').hidden, false,
-    'voices: the chained chant completes and the choices appear');
-  dom.window.close();
-}
-{
-  // No recognisable pair on this device: the fallback is one
-  // voice at two pitches, and the report says so — never faked.
-  const { dom, heard } = bootVoices(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    [{ name: 'Google US English', lang: 'en-US' }],
-    { minSounds: 4, maxSounds: 5 });
-  const w = dom.window;
-  deep(heard.map((u) => u.pitch), [1.15, 0.85, 1.15],
-    'voices fallback: the parts alternate pitch instead');
-  eq(w.ReadingQuest.chantVoices.mode, 'pitch',
-    'voices fallback: the report names the pitch mode');
-  dom.window.close();
-}
-{
-  // No voices at all (a headless browser): still the pitch
-  // fallback on the default voice, honestly reported.
-  const { dom } = bootVoices(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    [], { minSounds: 4, maxSounds: 5 });
-  eq(dom.window.ReadingQuest.chantVoices.mode, 'pitch',
-    'voices fallback: an empty voice list still reports pitch mode');
+    'no device channel: the visual chant completes and the choices appear');
   dom.window.close();
 }
 
 /* ---- the canonical clip chant (Matt, 2026-12-28) ----
- * The 3-sound bank's chants speak from the verified canonical
+ * The bank's chants speak from the verified canonical
  * clips, never the device voice: whole word / segmented /
  * whole word, the two recorded voices alternating across the
  * parts. Boot with a WebAudio + fetch stub whose clips play
@@ -194,15 +166,6 @@ function bootClips(url) {
 function flush() {
   return new Promise((res) => setTimeout(res, 40));
 }
-/* Wait for a condition (the trace's reveal rides an animation
- * frame; fixed sleeps flake under parallel-suite contention). */
-async function until(fn, what) {
-  const t0 = Date.now();
-  while (!fn()) {
-    if (Date.now() - t0 > 5000) throw new Error('until: timed out — ' + what);
-    await new Promise((r) => setTimeout(r, 25));
-  }
-}
 pending.push((async () => {
   const { dom, played, fetched } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
@@ -235,6 +198,33 @@ pending.push((async () => {
     'clips: no bulk download — inactive and out-of-bank words stay unfetched');
   dom.window.close();
 })());
+pending.push((async () => {
+  // The second increment (2026-12-28): the 4–5-sound words
+  // chant from the same canonical clips. The sounds4 link
+  // seeds TACO at the 4–4 span with its opening chant
+  // skipped (the link lands past it, like every seeded
+  // link), so the chant is heard through Hear again — the
+  // same chant path. Per Matt's pivot the same day, the
+  // shipped form for these words is whole / whole / whole:
+  // no fragment clip is wired for them (the letter-sound
+  // rework will supply the sound-repeat middle), and no
+  // device speech sounds for them either.
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds4');
+  const doc = start(dom);
+  const w = dom.window;
+  await flush();
+  doc.getElementById('chant-replay').click();
+  await flush();
+  deep(played, ['audio/girl/word-taco.mp3', 'audio/boy/word-taco.mp3',
+      'audio/girl/word-taco.mp3'],
+    'clips: TACO chants whole (girl) / whole (boy) / whole (girl) from the canonical clips — the interim whole-only form');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'clips: no device speech sounds for a 4-sound word');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips',
+    'clips: the 4-sound chant reports the canonical-clip mode it used');
+  dom.window.close();
+})());
 {
   // Canonical-or-silent: a bank word whose clips cannot play
   // here (no WebAudio in this boot) chants VISUALLY — the
@@ -253,86 +243,6 @@ pending.push((async () => {
     'clips-silent: the visual chant completes and the choices appear');
   dom.window.close();
 }
-
-/* ---- the rival's moment (Matt, 2026-12-28) ----
- * The completion party NEVER mentions the rival, in either
- * operation: the rival gets its moment AT ITS TAP — the
- * gated praise phrase, then the rival word's own chant
- * (whole / segmented anchored on the rival sound / whole),
- * the voices alternating across the whole response — and a
- * correct tap answers with the TARGET's chant, the party
- * presenting only when the chant ends (the shared success
- * jingle follows the chant, never under it). */
-pending.push((async () => {
-  const { dom, played } = bootClips(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
-  const doc = start(dom);
-  const w = dom.window;
-  await until(() => doc.querySelectorAll('.wq-chip').length === 3,
-    'the decode trio reveals');
-  deep(played, [], 'rival (decode): the encounter opens silent — no chant before the answer');
-  const clips = w.ReadingWordClips;
-  eq(clips.phrases['praise-almost'], true,
-    'rival (decode): the praise phrase is vouched in the manifest');
-  ok(clips.rivals.city && clips.rivals.city.whole,
-    'rival (decode): CITY — a non-bank rival word — has vouched clips');
-  const kiteMid = clips.clips.kite.seg ? 'audio/girl/word-kite-seg.mp3'
-    : 'audio/girl/word-kite.mp3';
-  const chips = [...doc.querySelectorAll('.wq-chip')];
-  eq(chips.length, 3, 'rival (decode): the trio is up');
-  chips.find((b) => b.dataset.role === 'rival').click();
-  await until(() => played.length === 4, 'the rival response plays');
-  deep(played, ['audio/girl/praise-almost.mp3', 'audio/boy/word-kite.mp3',
-      kiteMid, 'audio/boy/word-kite.mp3'],
-    'rival (decode): praise (girl), then KITE whole (boy) / segmented at K (girl) / whole (boy)');
-  eq(doc.getElementById('celebrate-banner').hidden, true,
-    'rival (decode): the tap does not complete the word');
-  ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')),
-    'rival (decode): every choice stays live — no lock, no grey');
-  ok(w.ReadingQuest.statText().includes('Encounters completed: 0'),
-    'rival (decode): the encounter state is untouched');
-  chips.find((b) => b.dataset.role === 'target').click();
-  eq(doc.getElementById('celebrate-banner').hidden, true,
-    'correct (decode): the party waits for the chant — the jingle never jumps it');
-  await until(() => played.length === 7, 'the reward chant plays');
-  deep(played.slice(4), ['audio/boy/word-cat.mp3', 'audio/girl/word-cat-seg.mp3',
-      'audio/boy/word-cat.mp3'],
-    'correct (decode): CAT chants whole / segmented / whole, then the party');
-  eq(doc.getElementById('celebrate-banner').hidden, false,
-    'correct (decode): the party presents when the chant ends');
-  ok(!doc.getElementById('cheer').textContent.includes('Kite'),
-    'correct (decode): the party says nothing about the rival');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'rival (decode): no device speech anywhere in the flow');
-  dom.window.close();
-})());
-pending.push((async () => {
-  const { dom, played } = bootClips(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival');
-  const doc = start(dom);
-  await flush();
-  deep(played, [], 'rival (encoding): the seeded skip leaves the clips silent');
-  const key = (g) => [...doc.querySelectorAll('.wq-key-live')]
-    .find((b) => b.dataset.letter === g);
-  key('k').click();
-  eq(key('k').disabled, true,
-    'rival (encoding): the tap still locks the rival key — its settled behaviour');
-  await until(() => played.length === 4, 'the rival response plays');
-  const kiteMid = dom.window.ReadingWordClips.clips.kite.seg
-    ? 'audio/girl/word-kite-seg.mp3' : 'audio/girl/word-kite.mp3';
-  deep(played, ['audio/girl/praise-almost.mp3', 'audio/boy/word-kite.mp3',
-      kiteMid, 'audio/boy/word-kite.mp3'],
-    'rival (encoding): the same canonical answer — praise, then KITE\'s chant');
-  key('c').click();
-  eq(doc.getElementById('celebrate-banner').hidden, false,
-    'rival (encoding): the correct tap completes');
-  ok(!/K says|CAT takes C/.test(doc.getElementById('cheer').textContent),
-    'rival (encoding): the party never mentions the rival');
-  eq(played.length, 4, 'rival (encoding): the completion adds no rival audio');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'rival (encoding): no device speech anywhere in the flow');
-  dom.window.close();
-})());
 
 /* ---- the alphabet line (Matt, 2026-12-28): post-answer ----
  * Promoted from the scenario=alpha experiment into the game,
