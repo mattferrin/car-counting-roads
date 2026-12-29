@@ -273,12 +273,12 @@
  * rippling off it. The rosette keeps its own one-shot pop. */
 .qc-stage.qc-pattern-stage.qc-look-again .qc-pattern-unit {
   animation: qc-beat-sway 1170ms ease-in-out infinite,
-    depth-weave 2340ms ease-in-out infinite;
+    depth-weave-song 2340ms ease-in-out infinite;
   animation-delay: 0s !important;
 }
 .qc-stage.qc-pattern-stage.qc-look-again .qc-pattern-token:not(.qc-pattern-rosette) {
   animation: qc-pattern-beat-pulse 1170ms ease-in-out infinite,
-    depth-weave 2340ms ease-in-out infinite;
+    depth-weave-song 2340ms ease-in-out infinite;
   animation-delay: 0s !important;
 }
 @keyframes qc-pattern-beat-pulse {
@@ -336,7 +336,7 @@
 .qc-stage.qc-look-again { perspective: 520px; }
 .qc-stage.qc-look-again .qc-actor,
 .qc-stage.qc-look-again .qc-prop {
-  animation: depth-weave 2340ms ease-in-out infinite;
+  animation: depth-weave-song 2340ms ease-in-out infinite;
 }
 
 /* ---- prop behaviour by role ---- */
