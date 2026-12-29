@@ -15,15 +15,18 @@
     sounds: {
           "ah": true,
           "aw": true,
+          "ay": true,
           "bbb": true,
           "buh": true,
           "duh": true,
           "eh": true,
+          "er": true,
           "eye": true,
           "fff": true,
           "guh": true,
           "huh": true,
           "juh": true,
+          "ks": true,
           "kuh": true,
           "lll": true,
           "mmm": true,
@@ -36,9 +39,11 @@
           "shh": true,
           "sss": true,
           "tuh": true,
+          "uh": true,
           "vvv": true,
           "wuh": true,
-          "yuh": true
+          "yuh": true,
+          "zzz": true
     },
     names: {
           "a": true,
@@ -68,6 +73,6 @@
           "y": true,
           "z": true
     },
-    silentSounds: ["ay", "er", "ih", "ks", "kwuh", "uh", "zzz"],
+    silentSounds: ["ih", "kwuh"],
     silentNames: [] };
 })(typeof self !== 'undefined' ? self : this);
