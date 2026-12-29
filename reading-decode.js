@@ -53,7 +53,7 @@ function startDecodeEncounter(entry) {
   var word = S.W.wordById(entry.id);
   S.setCur({ id: entry.id, stage: entry.stage, word: word,
     pos: entry.stage === 4 ? 0 : S.targetPos(entry),
-    seq: 0, clean: true, wrong: {}, decoding: true });
+    seq: 0, clean: true, wrong: {}, decoding: true, complete: false });
   S.show('encounter');
   S.$('chant-replay').hidden = true; // no chant exists to replay yet
   S.hideCelebration();
@@ -133,6 +133,11 @@ function buildDecodeKeyboard() {
     });
     kb.appendChild(rowEl);
   });
+  // The board's rendered state is the encounter's (the
+  // controller's keyboard module derives it): a rebuild can
+  // neither resurrect a settled board nor strand the
+  // modifier keys in the completion's disabled state.
+  S.syncKeyboardState();
 }
 
 /* A key tap in decoding: hear the letter's sound — the sound

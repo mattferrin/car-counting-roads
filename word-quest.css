@@ -131,6 +131,17 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   font-size: 54px; font-weight: 800; padding: 0;
 }
 .wq-key-live.locked { opacity: .35; cursor: default; }
+/* The completed board (Matt, 2026-12-29): when the encounter
+ * is complete and Next is the action, every key reads as
+ * obviously off — muted, with the ledge already gone via the
+ * shared :disabled rule in the harmony sheet. The state
+ * lives on the board element (the controller's keyboard
+ * module toggles wq-board-done from the encounter's
+ * completion state), the same kind of state rule as .locked
+ * above; non-completion states are untouched. */
+.wq-keyboard.wq-board-done .wq-key-live,
+.wq-keyboard.wq-board-done .wq-key-small,
+.wq-keyboard.wq-board-done .wq-mod { opacity: .45; cursor: default; }
 
 .wq-key-small {
   font: inherit; cursor: pointer; flex: 1 1 0; min-width: 0; height: 28px;
