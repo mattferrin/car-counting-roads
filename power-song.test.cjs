@@ -160,10 +160,27 @@ function wiringHooks() {
       file + ': the lesson hook fades the full song for a restart');
     ok(src.includes('sounding: function () { return questAudio.powerSounding ? questAudio.powerSounding() : false; }'),
       file + ': the lesson hook reports the song dominant (the tone gate\'s read)');
+    ok(src.includes("cues: function (kind) { return questAudio.powerCues ? questAudio.powerCues(kind, '" + op + "') : null; }"),
+      file + ': the lesson hook reads the declared choreography cues for this quest');
   }
   const pot = read('power-of-ten.js');
   ok(pot.includes("hooks.song.playCue(stage === 0 ? 'question1' : 'question2')"),
     'the answered question picks its piece in advance()');
+  /* Song cue dance (Matt, 2026-12-28): declared cue data in
+   * the transport, resolved by the lesson to its live
+   * elements; the Speak replay re-performs the same dances. */
+  const qaSrc = read('quest-audio.js');
+  ok(qaSrc.includes('var POWER_CUES = {') && qaSrc.includes('function powerCues(kind, operation)') &&
+     qaSrc.includes('powerCues:powerCues'),
+    'the choreography cues are declared data in the transport, beside the slices, and exported once');
+  ok(pot.includes('function startSongDance(kind)') && pot.includes('function stopSongDance()') &&
+     pot.includes("startSongDance(stage === 0 ? 'question1' : 'question2');") &&
+     pot.includes("startSongDance('song');") &&
+     pot.includes('function parkSpeak() {\n      stopSongDance();'),
+    'the lesson dances the answered piece and re-performs on Speak; parking the button stops the dance');
+  const potCss = read('power-of-ten.css');
+  ok(potCss.includes('.song-cue-dance { animation: depth-weave .9s ease-in-out; }'),
+    'the cue dance rides the shared depth arc from depth.css — no private keyframes');
   ok((pot.match(/\.playCue\(/g) || []).length === 1,
     'advance() is the lesson\'s only playCue call site — no other tap can sing a piece');
   ok(pot.includes('QC.buildSpeak(doc,'),
@@ -302,6 +319,31 @@ async function transportSlices() {
   } finally { s.close(); }
 }
 
+function cueData() {
+  const s = freshAudio();
+  try {
+    const q1 = s.audio.powerCues('question1', 'addition');
+    const q2 = s.audio.powerCues('question2', 'cancellation');
+    ok(Array.isArray(q1) && q1.length === 4 && Array.isArray(q2) && q2.length === 4,
+      'each piece declares four choreography cues');
+    ok(q1.every((c, i) => c[0] >= 0 && c[0] < 4.82 && (i === 0 || c[0] > q1[i - 1][0])),
+      'question1 cues ascend inside the piece\'s slice');
+    ok(q1.map((c) => c[1]).join(',') === 'ten,split,part,ten' &&
+       q2.map((c) => c[1]).join(',') === 'rest,done,done,ten',
+      'the cue moves follow the lyric: ten, split, part, ten — rest, done, done, ten');
+    const song = s.audio.powerCues('song', 'addition');
+    ok(song.length === 8 && Math.abs(song[0][0] - (0.44 + q1[0][0])) < 1e-9 &&
+       Math.abs(song[4][0] - (5.26 + q2[0][0])) < 1e-9,
+      'the full song\'s cues are the pieces\' cues at their slice offsets — derived, never restated');
+    const songSub = s.audio.powerCues('song', 'cancellation');
+    ok(Math.abs(songSub[0][0] - (10.52 + q1[0][0])) < 1e-9 &&
+       Math.abs(songSub[4][0] - (15.78 + q2[0][0])) < 1e-9,
+      'the subtraction song\'s cues derive from its own slices');
+    ok(s.audio.powerCues('bogus', 'addition') === null,
+      'an unknown cue kind resolves to no dance');
+  } finally { s.close(); }
+}
+
 async function transportCues() {
   const s = freshAudio();
   try {
@@ -394,6 +436,7 @@ async function driveLesson(page, op, problem) {
 (async () => {
   wiring();
   await transportSlices();
+  cueData();
   await transportCues();
   await transportPreempt();
   await driveLesson('addition-quest.html', 'addition',

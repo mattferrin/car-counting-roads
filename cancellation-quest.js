@@ -3534,6 +3534,7 @@
          * the transport's surfaces are all the lesson needs. */
         song: {
           playCue: function (kind) { return questAudio.playPowerCue ? questAudio.playPowerCue(kind, 'cancellation') : null; },
+          cues: function (kind) { return questAudio.powerCues ? questAudio.powerCues(kind, 'cancellation') : null; },
           warm: function () { if (questAudio.warmPowerCue) questAudio.warmPowerCue('question1', 'cancellation'); },
           playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong() : null; },
           playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying() : false; },
