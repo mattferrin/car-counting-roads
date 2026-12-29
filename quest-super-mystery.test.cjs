@@ -24,7 +24,7 @@
  * tapping go opens the keypad, whose Super variant has no Back
  * at all: the locked chest sits in the card, looking is the
  * Peek button in Back's seat at the top of the card (eyes +
- * "Peek." only — Matt's 2026-12-28 revision), and the confirm
+ * "Peek" only — Matt's 2026-12-28 revision, label without the period 2026-12-29), and the confirm
  * key promises the chest. The flow never leaks the answer; a locked treasure chest
  * waits in the peek banner while the child thinks; a correct guess
  * without peeking opens the big chest on screen — lid swings, gold
@@ -298,7 +298,7 @@ async function startSuper(t, game) {
       'Peek is its own button in the Super dialog');
     assert.equal(d.querySelector('#keypad-peek').getAttribute('aria-label'), 'Peek at the cars',
       'the dialog Peek names the cars');
-    assert(d.querySelector('#keypad-peek').textContent.includes('Peek.'), 'the dialog Peek says Peek.');
+    assert(d.querySelector('#keypad-peek').textContent.includes('Peek'), 'the dialog Peek says Peek');
     /* Seat + content (Matt, 2026-12-28 revision): Peek sits in
      * Back's seat — the card-top control right after the hidden
      * Back, before the equation — and carries JUST the peeking
@@ -313,11 +313,11 @@ async function startSuper(t, game) {
       d.querySelectorAll('#keypad-peek').length === 1,
       'exactly one Peek control in the Super dialog');
     assert(peekEl.querySelector('.keypad-peek-icon, .lt-icon'), 'Peek carries the peeking-eyes icon');
-    assert.equal(peekEl.querySelector('.keypad-back-label').textContent, 'Peek.',
-      'Peek\u2019s word wears Back\u2019s label span and reads Peek.');
+    assert.equal(peekEl.querySelector('.keypad-back-label').textContent, 'Peek',
+      'Peek\u2019s word wears Back\u2019s label span and reads Peek (no period, like Back)');
     assert(!peekEl.querySelector('.keypad-peek-chest-faded, .keypad-peek-art, .keypad-return-art, svg use[href="#car-gold"], svg use[href="#mermaid-teal"]'),
       'no faded chest and no world art on the Peek button');
-    assert.equal(peekEl.textContent.trim(), 'Peek.', 'Peek carries no text beyond its word');
+    assert.equal(peekEl.textContent.trim(), 'Peek', 'Peek carries no text beyond its word');
     assert.equal(d.querySelector('#keypad-super-chest').hidden, false,
       'the locked chest sits at the top of the Super dialog card');
     assert(d.querySelector('#keypad-super-chest svg'), 'the dialog chest is painted');
@@ -329,7 +329,7 @@ async function startSuper(t, game) {
       'Guess this answer to open the treasure chest', 'confirm aria-label promises the chest');
     assert.equal(d.querySelector('#super-peek').hidden, false, 'peek banner shows');
     assert(!d.querySelector('#super-peek-line') && !d.querySelector('#super-peek-sub'), 'no hiding/treasure explanatory lines');
-    assert.equal(d.querySelector('#super-peek-btn').textContent.trim(), 'Peek.', 'visible peek label is one word');
+    assert.equal(d.querySelector('#super-peek-btn').textContent.trim(), 'Peek', 'visible peek label is one word');
     assert.equal(d.querySelector('#super-peek-btn').getAttribute('aria-label'), 'Peek at the cars', 'peek aria-label stays descriptive');
     // The locked chest is the promise while the child thinks.
     assert(d.querySelector('#super-chest-mini svg'), 'a locked chest waits in the peek banner');
@@ -921,7 +921,7 @@ async function startSuper(t, game) {
     assert(html.includes('id="keypad-peek"'), game + ': dialog Peek button exists');
     assert(html.includes('id="keypad-super-chest"'), game + ': dialog chest exists');
     assert(html.includes('id="super-chest-mini"'), game + ': mini chest exists');
-    assert(!html.includes('open the treasure') && html.includes('>Peek.</button>'), game + ': peek banner is chest + Peek. only');
+    assert(!html.includes('open the treasure') && html.includes('>Peek</button>'), game + ': peek banner is chest + Peek only');
     // First paint: static gate, no picker, inline profile/theme script.
     assert(!html.includes('mode-picker') && !html.includes('How do you want to play'),
       game + ': no mode picker in static HTML');

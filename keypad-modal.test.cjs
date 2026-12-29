@@ -178,17 +178,35 @@ const superScript = read('quest-super.js');
 ok(superScript.includes('keypad-back-label') && superScript.includes('>Back</span>'),
    'shared keypad Back fill includes the visible word "Back"');
 /* Super Peek fill (Matt, 2026-12-28 revision): just the peeking
- * eyes and the word "Peek." in Back's label span — no faded
+ * eyes and the word "Peek" in Back's label span — no faded
  * chest, no world return art on the button any more. */
 ok(superScript.includes("iconHtml('controls/eyes', 'keypad-peek-icon')") &&
-   superScript.includes('>Peek.</span>'),
-   'shared Super Peek fill is eyes + the visible word "Peek." only');
+   superScript.includes('>Peek</span>'),
+   'shared Super Peek fill is eyes + the visible word "Peek" only');
 ok(!superScript.includes('keypad-peek-art') && !superScript.includes('keypad-peek-chest-faded') &&
    !modalCss.includes('.keypad-peek-art') && !modalCss.includes('.keypad-peek-chest-faded'),
    'the retired under-keys Peek pill art (faded chest, world art) is gone from paint and sheet');
-ok(/\.keypad-peek-icon \{[^}]*width: 26px/.test(modalCss) &&
+ok(/\.lt-icon\.keypad-peek-icon \{[^}]*width: 36px/.test(modalCss) &&
    /\.keypad-back-arrow \{[^}]*width: 26px/.test(modalCss),
-   'Peek eyes wear the back arrow\u2019s 26px size in the shared seat');
+   'Peek eyes wear 36px against the back arrow\u2019s 26px in the shared seat (perceived size, Matt 2026-12-29)');
+ok(/\.keypad-peek\.attempt-back-emphasis \.keypad-peek-icon \{[^}]*width: 44px/.test(modalCss) &&
+   /\.keypad-close\.attempt-back-emphasis \.keypad-back-arrow \{[^}]*width: 32px/.test(modalCss),
+   'exhausted Peek emphasis grows the eyes to 44px from the 36px base (Back emphasis: 32px from 26px)');
+ok(modalCss.includes('.lt-icon.keypad-peek-icon { width: 32px; height: 32px; }') &&
+   modalCss.includes('.lt-icon.keypad-peek-icon { width: 28px; height: 28px; }') &&
+   modalCss.includes('.keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 40px; height: 40px; }') &&
+   modalCss.includes('.keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 34px; height: 34px; }'),
+   'compact tiers step the Peek eyes down with the seat (32px / 28px; emphasis 40px / 34px)');
+/* Cascade pin (2026-12-29): the eyes' svg carries BOTH classes
+ * (lt-icon + keypad-peek-icon) and little-treasures.css is
+ * linked after keypad-modal.css on both quest pages, so a
+ * single-class .keypad-peek-icon rule ties .lt-icon and loses —
+ * the eyes rendered ~15px whatever this sheet declared. The
+ * size rules must stay compound (.lt-icon.keypad-peek-icon). */
+const ltCss = read('little-treasures.css');
+ok(/\.lt-icon \{[^}]*width: 1\.15em/.test(ltCss) &&
+   !/^\.keypad-peek-icon \{/m.test(modalCss),
+   'Peek eyes size rules are compound (.lt-icon.keypad-peek-icon), outranking the later-linked .lt-icon rule');
 ok(!/\.keypad-close\.attempt-back-emphasis \{[^}]*margin-top/.test(modalCss) &&
    /\.keypad-close\.attempt-back-emphasis \{[^}]*margin-bottom: 14px;/.test(modalCss),
    'exhausted-attempts Back emphasis grows downward from the top, not with a top margin');
