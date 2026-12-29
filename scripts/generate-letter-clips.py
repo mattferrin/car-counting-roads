@@ -304,9 +304,12 @@ def check_name(letter, transcript):
 # so each gets ONE bounded fresh round — new respelling
 # families, both voices, at most three attempts, the gate
 # itself unchanged and fully applied. A unit whose retry
-# still fails stays silent, honestly.
+# still fails stays silent, honestly. ay's entry was
+# RETIRED 2026-12-29: its winning rung ("ey", 100) passed
+# this gate but failed Matt's ear (see SOUND_EDGE below),
+# so the family no longer runs — ay is silent by design
+# unless a long-A recipe passes AND his ear accepts it.
 SOUND_RETRY = {
-    "ay": [("ey", 100), ("eigh", 100), ("ayy", 95)],
     "ih": [("ihh", 85), ("ih", 118), ("ihh", 108)],
     "uh": [("uhh", 118), ("uh", 118), ("uhh", 85)],
     "er": [("err", 100), ("urr", 100), ("er", 85)],
@@ -319,12 +322,32 @@ SOUND_RETRY = {
 # "a" for the schwa, and the sss brevity lever for zzz —
 # at most six attempts per sound x voice, every attempt
 # logged, the gate unchanged. The ladders below are that
-# experiment's, verbatim, for the five sounds it moved at
-# all; the winning takes it found are staged under the
+# experiment's, verbatim, for the four sounds it moved and
+# kept; the winning takes it found are staged under the
 # pass's own e-file names, so a re-run reuses the exact
 # verified bytes (fresh takes at earlier rungs are gated
 # the same way if a staged file is ever lost):
-#   ay  — BOTH voices on ("ey", 100): boy "A", girl "EY".
+#   ay  — WON then REVOKED (Matt's ear, 2026-12-29): both
+#         voices passed on ("ey", 100) (boy "A", girl "EY")
+#         and the win shipped, but in CAKE's chant the take
+#         articulates the letter NAMES — "E Y. A. E Y" —
+#         not the long-A vowel the word makes. The ear
+#         overrules the gate, the win was reverted, and the
+#         one bounded retry the revocation allowed — the
+#         long-A families the ladders had never covered
+#         ("ai" in neither voice; "eigh" only once, boy,
+#         at speed 100) — failed on the merits in both
+#         voices: "ai" renders the wrong vowel outright
+#         ("AI", /aɪ/) at speeds 100 and 118, "eigh"
+#         renders "EHH." (boy) / "E A H." (girl). With
+#         "ay" itself rendering "I" and "ayy" rendering
+#         "Aiiii", every spelling family for a bare long-A
+#         is now on record as tried. ay carries NO ladder
+#         here and stands avoided-by-design with ih/kwuh
+#         below: whole / whole middles on cake / train /
+#         snake / plane / crayon, silent key taps. (Retry
+#         log: ~/workspace/letter-clips-work/
+#         ay-retry-results.json.)
 #   uh  — boy ("uhh", 100); girl on the article ("a", 100)
 #         -> "A": the article IS the schwa, the clever
 #         route around her open "Ahhh" rendering. (The
@@ -349,10 +372,10 @@ SOUND_RETRY = {
 # as "Qua" / "Cool" and its k-spellings are refused. The
 # experiment log (~/workspace/letter-clips-experiment) is
 # their record; the design avoidance stands — whole /
-# whole chants on ih anchors, silent key taps.
+# whole chants on ih anchors, silent key taps. ay (see
+# its bullet above) stands with them: whole / whole
+# chants on ay anchors, silent key taps.
 SOUND_EDGE = {
-    "ay": [("ey", 100), ("ey", 85), ("ay", 118),
-           ("ey", 118), ("Ay", 100), ("ay.", 100)],
     "uh": [("uhh", 100), ("uh", 118), ("a", 100),
            ("a", 85), ("uh", 85), ("Uh", 100)],
     "er": [("err", 118), ("ur", 118), ("err", 85),

@@ -15,7 +15,6 @@
     sounds: {
           "ah": true,
           "aw": true,
-          "ay": true,
           "bbb": true,
           "buh": true,
           "duh": true,
@@ -73,6 +72,6 @@
           "y": true,
           "z": true
     },
-    silentSounds: ["ih", "kwuh"],
+    silentSounds: ["ay", "ih", "kwuh"],
     silentNames: [] };
 })(typeof self !== 'undefined' ? self : this);
