@@ -375,8 +375,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
         'super-' + opKey + '-dialog: Peek is shown in the Super dialog');
       eq(d.querySelector('#keypad-peek').previousElementSibling.id, 'keypad-close',
         'super-' + opKey + '-dialog: Peek sits in Back\u2019s seat at the card top');
-      eq(d.querySelector('#keypad-peek').textContent.trim(), 'Peek.',
-        'super-' + opKey + '-dialog: Peek is just eyes + "Peek."');
+      eq(d.querySelector('#keypad-peek').textContent.trim(), 'Peek',
+        'super-' + opKey + '-dialog: Peek is just eyes + "Peek"');
       eq(d.querySelector('#keypad-super-chest').hidden, false,
         'super-' + opKey + '-dialog: the card chest is shown');
       ok(d.querySelector('#keypad-ok').classList.contains('super-confirm'),

@@ -179,19 +179,33 @@
 /* Peek (Super dialog only, 2026-12-28; seat revised the same
  * day): the seat, geometry and face are Back's own — the shared
  * .keypad-close, .keypad-peek rule above — and its content is
- * just the peeking eyes at the back arrow's size and the word
- * Peek in the back label's span. On exhausted attempts it
- * takes the same gold emphasis Back gets (same growth: wider,
- * taller, icon and label enlarged), so the way on is
- * unmissable in the Super dialog too. */
-.keypad-peek-icon { width: 26px; height: 26px; vertical-align: middle; }
+ * just the peeking eyes and the word Peek in the back label's
+ * span. The eyes wear a larger box than the back arrow (36px
+ * against its 26px, Matt 2026-12-29: at the arrow's nominal
+ * size the two eyes, with their internal whitespace, read far
+ * smaller than the solid arrow — perceived size is the target,
+ * not box size). The compact tiers step the eyes down with the
+ * seat (32px / 28px against its 48px / 44px), exactly filling
+ * the seat's content box at every tier. On exhausted attempts
+ * it takes the same gold emphasis Back gets (same growth:
+ * wider, taller, icon and label enlarged — the eyes grow by
+ * the same proportion as before, 44px from the 36px base), so
+ * the way on is unmissable in the Super dialog too. The
+ * selector is the compound .lt-icon.keypad-peek-icon on
+ * purpose: the plain .keypad-peek-icon rule tied .lt-icon
+ * (little-treasures.css, linked after this sheet) on
+ * specificity and lost on sheet order, so the eyes actually
+ * rendered at 1.15em of the button's inherited font size
+ * (~15px) whatever this sheet declared — found by measuring
+ * the rendered box in a real browser, 2026-12-29. */
+.lt-icon.keypad-peek-icon { width: 36px; height: 36px; vertical-align: middle; }
 .keypad-peek.attempt-back-emphasis {
   min-width: 188px; min-height: 64px; margin-bottom: 14px;
   border-color: #d99a16; background: #ffedb3;
   box-shadow: var(--tap-shadow), 0 2.5px 0 4px rgba(227, 179, 65, .45);
   animation: attempt-back-pulse .9s ease-in-out 3;
 }
-.keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 32px; height: 32px; }
+.keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 44px; height: 44px; }
 .keypad-peek.attempt-back-emphasis .keypad-back-label { font-size: 24px; }
 /* The same harmony-cascade beater as Back's emphasis (see the
  * .keypad-card note there): the gold ring must win over the
@@ -227,11 +241,13 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphas
   .keypad-grid { gap: 6px; }
   .keypad-key { min-height: 48px; font-size: 24px; }
   .keypad-close, .keypad-peek { margin-bottom: 10px; min-height: 48px; }
+  .lt-icon.keypad-peek-icon { width: 32px; height: 32px; }
 }
 @media (max-height: 430px) {
   .keypad-equation { font-size: 34px; }
   .keypad-key { min-height: 44px; }
   .keypad-close, .keypad-peek { min-height: 44px; }
+  .lt-icon.keypad-peek-icon { width: 28px; height: 28px; }
 }
 
 /* Independent-answer attempt treasures: three identical treasures
@@ -310,10 +326,12 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-close.attempt-back-empha
   .attempt-treasure, .attempt-treasure .lt-icon.attempt-treasure-icon { width: 36px; height: 36px; }
   .keypad-feedback { font-size: 18px; min-height: 26px; margin-bottom: 6px; }
   .keypad-close.attempt-back-emphasis, .keypad-peek.attempt-back-emphasis { min-height: 56px; }
+  .keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 40px; height: 40px; }
 }
 @media (max-height: 430px) {
   .attempt-treasures { min-height: 30px; }
   .attempt-treasure, .attempt-treasure .lt-icon.attempt-treasure-icon { width: 30px; height: 30px; }
   .keypad-feedback { font-size: 16px; min-height: 22px; margin-bottom: 4px; }
   .keypad-close.attempt-back-emphasis, .keypad-peek.attempt-back-emphasis { min-height: 50px; }
+  .keypad-peek.attempt-back-emphasis .keypad-peek-icon { width: 34px; height: 34px; }
 }

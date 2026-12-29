@@ -111,7 +111,7 @@
       var superPeekBtn = deps.getSuperPeekBtn();
       if (superPeekBtn) {
         superPeekBtn.innerHTML =
-          deps.iconHtml('controls/eyes', 'lt-inline') + 'Peek.';
+          deps.iconHtml('controls/eyes', 'lt-inline') + 'Peek';
         superPeekBtn.setAttribute('aria-label', 'Peek at the ' + T.things);
       }
       var keypadCloseBtn = deps.getKeypadCloseBtn();
@@ -137,7 +137,7 @@
     /* The Super dialog variant (2026-12-28; full rationale in
      * the file header): card chest on top, Back gone, Peek in
      * Back's seat at the top of the card wearing Back's own
-     * geometry (eyes + "Peek." only), confirm = check → chest.
+     * geometry (eyes + "Peek" only), confirm = check → chest.
      * Outside Super every trace is removed again. */
     function paintSuperDialog(superHidden, T) {
       var dialogChest = document.getElementById('keypad-super-chest');
@@ -155,13 +155,13 @@
         peekBtn.hidden = !superHidden;
         if (superHidden) {
           /* Just the eyes and the word — the Back label's own
-           * span and conventions, with Peek's established
-           * child text ("Peek."). No faded chest (the card's
-           * big locked chest above already carries the prize)
-           * and no world return art. */
+           * span and conventions, with Peek's child text
+           * ("Peek" — no period, like "Back"; Matt, 2026-12-29).
+           * No faded chest (the card's big locked chest above
+           * already carries the prize) and no world return art. */
           peekBtn.innerHTML =
             deps.iconHtml('controls/eyes', 'keypad-peek-icon') +
-            '<span class="keypad-back-label">Peek.</span>';
+            '<span class="keypad-back-label">Peek</span>';
           peekBtn.setAttribute('aria-label', 'Peek at the ' + T.things);
         }
       }
