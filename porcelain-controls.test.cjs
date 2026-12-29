@@ -94,6 +94,8 @@ ok(porcelain.includes('.choice-btn.need-choice') && porcelain.includes('border-s
    'need-choice dashed gold teaching cue survives porcelain');
 ok(porcelain.includes('.route-step .i-know {border:2px solid var(--mh-action);color:var(--mh-action);}'), 'I know! is white porcelain');
 ok(porcelain.includes('.super-peek-btn {border:2px solid var(--mh-power-edge);color:var(--mh-power-ink);}'), 'Peek loses its gradient');
+ok(porcelain.includes('.super-peek-btn,.super-promise-go,.pattern-eraser'),
+   'the Super promise go button is enrolled in the shared Porcelain ownership list');
 ok(porcelain.includes('#celebrate-banner .super-mystery {border:2px solid var(--mh-power-ink);color:var(--mh-power-ink);}'),
    'Super Mystery loses its purple/gold gradient');
 ok(porcelain.includes('.keypad-key.confirm {border-color:#17643F;color:#17643F;'),
