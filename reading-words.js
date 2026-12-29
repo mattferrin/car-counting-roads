@@ -393,7 +393,15 @@
       items.push({ id: rival.id, word: rival.word, pic: rival.pic,
         role: 'rival' });
     }
-    var others = WORDS.filter(function (w) { return w.id !== wordObj.id; });
+    /* The others pool excludes the rival too: a rival left in
+     * it could be drawn again as a plain "other", putting the
+     * same picture on the board twice with two roles (found
+     * 2026-12-29 — a ~1-in-29 shuffle flake in the suite, and
+     * on a child's screen a duplicated rival that answers
+     * differently per copy). */
+    var others = WORDS.filter(function (w) {
+      return w.id !== wordObj.id && (!rival || w.id !== rival.id);
+    });
     for (var i = others.length - 1; i > 0; i--) {
       var j = Math.floor(rand() * (i + 1));
       var t = others[i]; others[i] = others[j]; others[j] = t;

@@ -55,6 +55,16 @@ function mulberry(seed) {
   ok(dtDog.items.some((i) => i.id === 'dog'), 'dog decoding trio carries dog');
   eq(W.decodeTrio(sun, 0, mulberry(4)).items.find((i) => i.role === 'rival').id,
     'city', 'sun decoding rival is CITY (c says sss too)');
+  /* No trio ever carries the same word twice: the rival was
+   * once left in the others pool and could be drawn again as
+   * a plain "other" — two copies of one picture, two roles. */
+  for (let seed = 1; seed <= 40; seed++) {
+    for (const w of [cat, sun]) {
+      const t = W.decodeTrio(w, 0, mulberry(seed));
+      eq(new Set(t.items.map((i) => i.id)).size, t.items.length,
+        'decode trio (seed ' + seed + ', ' + w.id + '): every picture appears once, with one role');
+    }
+  }
   eq(W.blendText(cat), 'kuh-ah-tuh… cat!', 'the blend joins the sounds, then the word');
   eq(W.letterSound('k'), 'kuh', 'letter sound map: k');
   eq(W.letterSound('s'), 'sss', 'letter sound map: s');
@@ -76,6 +86,26 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
     'decode keys: no filled lit-key style remains anywhere');
   ok(wqCss.includes('.equation.wq-eq-centred { justify-content: center; }'),
     'decode: the whole word is centred in the question bar');
+  /* The correct pick's marks (Matt, 2026-12-29): the ring is
+   * Pattern's green ring — the same outline values
+   * power-of-ten.css rings a right pick with — and the hero
+   * and recede move by transform/opacity only, so no chip
+   * face is ever repainted. */
+  ok(wqCss.includes('.wq-chip.wq-chip-correct { outline: 3px solid #1c7a38; outline-offset: 2px; }'),
+    'decode: the correct chip wears Pattern\u2019s green ring, same values');
+  const heroRule = /\.wq-chip\.wq-chip-hero \{([^}]*)\}/.exec(wqCss);
+  ok(heroRule && heroRule[1].includes('transform:') &&
+     !heroRule[1].includes('background') && !heroRule[1].includes('box-shadow'),
+    'decode: the hero lift is transform only — the chip\u2019s face is untouched');
+  const recedeRule = /\.wq-chip\.wq-chip-recede \{([^}]*)\}/.exec(wqCss);
+  ok(recedeRule && recedeRule[1].includes('opacity:') &&
+     !recedeRule[1].includes('background') && !recedeRule[1].includes('box-shadow'),
+    'decode: the recede is opacity/transform only — no face is repainted');
+  ok(wqCss.includes('.equation.wq-eq-won .wq-lit-pulse { animation: wq-lit-pulse-pop'),
+    'decode: the anchor letter\u2019s pulse is a named animation the step events restart');
+  ok(wqCss.includes('@keyframes wq-lit-pulse-pop') &&
+     !/\.wq-lit-pulse \{[^}]*wq-lit-pop[^-]/.test(wqCss),
+    'decode: the pulse keyframes are its OWN — a shared name would only retime the finished won pop, never restart it');
 }
 
 /* ---- the page and its state links ---- */
@@ -196,6 +226,90 @@ function start(dom) {
   dom.window.close();
 }
 {
+  /* The correct pick is obvious in the very frame it lands
+   * (Matt, 2026-12-29): before this, the tap changed nothing
+   * she could see — the praise and the sequence played over
+   * a static screen. These assertions run synchronously in
+   * the click's own frame (this harness settles the sequence
+   * at once, so anything visible here was set by the tap
+   * itself, not by the party that follows). Wrong and rival
+   * taps mark nothing. */
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
+  const doc = start(dom);
+  const chips = [...doc.querySelectorAll('.wq-chip')];
+  chips.find((b) => b.dataset.role === 'other').click();
+  chips.find((b) => b.dataset.role === 'rival').click();
+  ok(chips.every((b) => !b.classList.contains('wq-chip-correct') &&
+      !b.classList.contains('wq-chip-hero') && !b.classList.contains('wq-chip-recede')),
+    'decode: wrong and rival taps mark nothing — the marks belong to the correct pick alone');
+  ok(!doc.getElementById('word-equation').classList.contains('wq-eq-won'),
+    'decode: the word wears no won state before the correct tap');
+  const target = chips.find((b) => b.dataset.role === 'target');
+  target.click();
+  ok(target.classList.contains('wq-chip-correct'),
+    'decode: the chosen picture wears the green ring in the tap\u2019s own frame');
+  ok(target.classList.contains('wq-chip-hero'),
+    'decode: the chosen picture lifts into its hero place in the same frame');
+  ok(chips.every((b) => b === target || b.classList.contains('wq-chip-recede')),
+    'decode: the pictures not chosen recede in the same frame — the choice reads as made');
+  ok(doc.getElementById('word-equation').classList.contains('wq-eq-won'),
+    'decode: the word reacts in the tap\u2019s own frame (its won state)');
+  ok(doc.getElementById('pic-zone').classList.contains('wq-scaffold'),
+    'decode: the reward picture fades in (the scaffold fade), not a silent pop');
+  dom.window.close();
+}
+/* Async blocks (the voices step-event block below settles
+ * in promise time) collect here; the pass line waits. */
+const pending = [];
+{
+  /* The pulses ride the sequence's own step events: a
+   * voices channel created directly (its own deps, the
+   * clip stubs of the chant suite's shape) reports every
+   * part of the correct response AS IT STARTS, so the
+   * visual layer bound to those events — the anchor
+   * letter's pops — is driven by the audio itself and
+   * cannot drift from it. The letter-sound parts are
+   * exactly the repeats the letter pulses answer. */
+  const w = new JSDOM('', { url: 'https://mathachoo.com/test/word-quest.html',
+    runScripts: 'dangerously' }).window;
+  const playedSrc = [];
+  w.fetch = (u) => Promise.resolve({ ok: true,
+    arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) });
+  w.AudioContext = function () { this.state = 'running'; this.destination = {}; };
+  w.AudioContext.prototype.resume = function () { return Promise.resolve(); };
+  w.AudioContext.prototype.decodeAudioData = function () {
+    return Promise.resolve({ duration: 0.4 });
+  };
+  w.AudioContext.prototype.createBufferSource = function () {
+    return { buffer: { duration: 0.4 }, connect() {}, disconnect() {},
+      start() { playedSrc.push(1); if (this.onended) this.onended(); },
+      stop() {} };
+  };
+  for (const f of ['reading-word-clips.js', 'reading-letter-clips.js',
+      'reading-voices.js']) {
+    w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+  }
+  const steps = [];
+  const cat = { id: 'cat', units: [
+    { g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }] };
+  const doneP = new Promise((resolve) => {
+    const voices = w.ReadingVoices.create({
+      chantToken: () => 3, soundOn: () => true, report: () => {} });
+    voices.speakCorrectResponse(3, cat, 0,
+      function () { resolve(); }, null,
+      function (part, i) { steps.push([i, part[1], part[2]]); });
+  });
+  pending.push(doneP.then(() => {
+    deep(steps, [[0, 'praise-great', 'phrase'], [1, 'cat', 'whole'],
+        [2, 'letter-sound-kuh', 'phrase'], [3, 'letter-sound-kuh', 'phrase'],
+        [4, 'cat', 'whole']],
+      'decode: the step events are the sequence itself — praise, whole, the sound repeated, whole');
+    eq(steps.filter((s) => s[1].indexOf('letter-sound-') === 0).length, 2,
+      'decode: exactly the two sound repeats would pulse the anchor letter (edge sound, twice)');
+    eq(playedSrc.length, 5, 'decode: every reported step actually sounded');
+  }));
+}
+{
   // The same wrong taps, heard: with a recording synthesiser,
   // a wrong picture produces NO device speech at all — the
   // rival's answer is the canonical clip response (praise +
@@ -309,4 +423,6 @@ function start(dom) {
     'decode stage 4 (heard): the blend is never device-spoken');
   dom.window.close();
 }
-console.log(`reading-decode: ${checks} checks passed`);
+Promise.all(pending).then(() => {
+  console.log(`reading-decode: ${checks} checks passed`);
+}, (err) => { console.error(err); process.exit(1); });
