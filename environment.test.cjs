@@ -382,7 +382,8 @@ function mermaidRefs(d) {
       const w = dom.window;
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
       for (const f of ['profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js',
-        'subject-badges.js', 'reading-words.js', 'solve-session.js', 'parent-games.js',
+        'subject-badges.js', 'reading-words.js', 'counting-bank.js',
+        'settings-ui-kit.js', 'counting-settings-ui.js', 'solve-session.js', 'parent-games.js',
         'word-quest-settings.js']) {
         w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
       }
