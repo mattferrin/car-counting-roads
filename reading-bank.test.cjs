@@ -178,7 +178,7 @@ function activeIds(doc) {
   const doc = dom.window.document;
   eq(doc.getElementById('pic-use').getAttribute('href'), '#pic-fish',
     'digraph: the encounter is FISH');
-  ok(doc.getElementById('chant-line').textContent.includes('shh shh'),
+  ok(doc.getElementById('chant-line').textContent.includes('shh, shh'),
     'digraph: the chant names the sh sound');
   const slots = () => [...doc.querySelectorAll('#word-equation > span')];
   eq(slots()[2].textContent, '??', 'digraph: the sh slot starts as two blanks');
