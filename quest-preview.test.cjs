@@ -322,7 +322,7 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
    * or straight in its dialog ----
    * The Super Mystery state links: each commits the solve
    * kinds' fixed problem with mode 'super'. The promise-stage
-   * link lands on the wordless promise screen with the keypad
+   * link lands on the promise screen with the keypad
    * still closed; the dialog-stage link skips the promise and
    * lands in the Super keypad dialog itself (Back gone, Peek
    * and the card chest shown, the confirm key promising the

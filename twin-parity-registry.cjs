@@ -1344,8 +1344,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-super.js",
-  "sharedHash": "f66fc8d5c4d8de83",
-  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: shows the wordless promise a Super exercise opens on — the big locked chest, the no-looking sign already in the static markup, and the go button painted with chest + arrow — wiring the go click once to dismissSuperPromise and latching the factory's promisePending state, which the controllers' onClipsReady consults so a Super never auto-opens past its promise. Falls back to opening the keypad directly on a page without the overlay. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "bc0390a408b9137b",
+  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: shows the promise a Super exercise opens on — the big locked chest, the hide-eyes badge and its speech bubble already in the static markup, and the go button painted here — wiring the go click once to dismissSuperPromise and latching the factory's promisePending state, which the controllers' onClipsReady consults so a Super never auto-opens past its promise. Falls back to opening the keypad directly on a page without the overlay. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-29 (promise words revision, Matt's device verdict): the go button is painted with its words ('Win a prize!') + the shared arrow instead of chest + arrow; the bubble's words are static markup, unchanged here."
  },
  {
   "name": "sleep",
