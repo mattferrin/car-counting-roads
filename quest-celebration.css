@@ -254,9 +254,28 @@
  * varies inside every beat while the beat itself — the
  * extremes, hit on the beat, in unison — is exactly the
  * approved one. */
-.qc-stage.qc-look-again .qc-actor-inner,
 .qc-stage.qc-look-again .qc-prop-inner {
   animation: qc-beat-sway 1170ms ease-in-out infinite;
+}
+/* The hero actor rides the same beat at stage scale
+ * (Matt, 2026-12-29): the shared sway's travel is sized
+ * for the small props — on the 68px actor the kids are
+ * actually watching, the same pixels read as a gentle
+ * rock while the drops bounce. The actor's variant keeps
+ * the beat exactly (same 1170ms cycle, same stop times,
+ * so every direction switch still lands on the beat in
+ * unison with the props) and amplifies the travel: wider
+ * swings, a real lift on the way out, a deeper dip on
+ * the way home, more turn and more in/out scale. */
+.qc-stage.qc-look-again .qc-actor-inner {
+  animation: qc-beat-sway-actor 1170ms ease-in-out infinite;
+}
+@keyframes qc-beat-sway-actor {
+  0% { transform: perspective(520px) translate(-14px, 2px) rotateY(-25deg) rotate(-5deg) scale(.90); }
+  25% { transform: perspective(520px) translate(-2px, -14px) rotateY(-7deg) rotate(-1deg) scale(1.06); }
+  50% { transform: perspective(520px) translate(14px, -4px) rotateY(23deg) rotate(5deg) scale(1.12); }
+  75% { transform: perspective(520px) translate(2px, 8px) rotateY(8deg) rotate(1deg) scale(.94); }
+  100% { transform: perspective(520px) translate(-14px, 2px) rotateY(-25deg) rotate(-5deg) scale(.90); }
 }
 @keyframes qc-beat-sway {
   0% { transform: perspective(460px) translate(-10px, 1px) rotateY(-21deg) rotate(-4deg) scale(.93); }
