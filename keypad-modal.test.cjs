@@ -237,8 +237,10 @@ ok(modalCss.includes('.lt-icon.keypad-peek-icon { width: 32px; height: 32px; }')
  * size rules must stay compound (.lt-icon.keypad-peek-icon). */
 const ltCss = read('little-treasures.css');
 ok(/\.lt-icon \{[^}]*width: 1\.15em/.test(ltCss) &&
-   !/^\.keypad-peek-icon \{/m.test(modalCss),
-   'Peek eyes size rules are compound (.lt-icon.keypad-peek-icon), outranking the later-linked .lt-icon rule');
+   !/^\.keypad-peek-icon \{/m.test(modalCss) &&
+   /^\.lt-icon\.keypad-back-arrow \{ width: 26px; height: 26px;/m.test(modalCss) &&
+   !/^\.keypad-back-arrow \{/m.test(modalCss),
+   'Peek eyes and Back arrow size rules are compound (.lt-icon.*), outranking the later-linked .lt-icon rule');
 ok(!/\.keypad-close\.attempt-back-emphasis \{[^}]*margin-top/.test(modalCss) &&
    /\.keypad-close\.attempt-back-emphasis \{[^}]*margin-bottom: 14px;/.test(modalCss),
    'exhausted-attempts Back emphasis grows downward from the top, not with a top margin');
