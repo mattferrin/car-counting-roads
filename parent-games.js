@@ -110,6 +110,12 @@
       chip.appendChild(el('span', 'parent-chip-name', meta.title));
       var chipState = el('span', 'parent-chip-state', 'Off');
       chipState.setAttribute('data-chip-state', meta.id); chip.appendChild(chipState);
+      /* The last-subject refusal lands at the toggle itself:
+       * a note inside the chip, shown only when a turn-off is
+       * refused (word-quest-settings.js owns the showing). */
+      var chipNote = el('span', 'parent-chip-note', 'One subject stays on.');
+      chipNote.setAttribute('data-chip-note', meta.id);
+      chipNote.hidden = true; chip.appendChild(chipNote);
       chip.addEventListener('click', function () { onToggle(meta.id); });
       chipsRowEl.appendChild(chip);
     });

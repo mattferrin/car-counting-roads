@@ -79,6 +79,19 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     ['solve'], 'registry: a Shapes-only derivation shows Solve by declaration alone');
   deep(st({ numbers: true, words: false, shapes: false }, withShapes)[0].missing,
     ['Words', 'Shapes'], 'status: missing names the new subject generically');
+  /* The last-subject rule, counted over the declared subjects
+   * however many there are: a subject is last only when it is
+   * on and every other declared subject is off. */
+  eq(SS.isLastEnabled({ numbers: true, words: false }, 'numbers'), true,
+    'last: the only enabled subject is last');
+  eq(SS.isLastEnabled({ numbers: true, words: true }, 'numbers'), false,
+    'last: two on — neither is last');
+  eq(SS.isLastEnabled({ numbers: true, words: false }, 'words'), false,
+    'last: an off subject is never last');
+  eq(SS.isLastEnabled({ numbers: false, words: false, shapes: true }, 'shapes'),
+    true, 'last: the rule counts a later-declared subject the same way');
+  eq(SS.isLastEnabled({ numbers: false, words: false }, 'numbers'), false,
+    'last: nothing on — nothing is last');
 }
 
 /* ---- the plan dealing, in a live window ---- */
@@ -263,6 +276,22 @@ const visibleCards = (doc) =>
   const doc = dom.window.document;
   deep(visibleCards(doc), ['solve', 'free-play'],
     'stale modes mirror: the picker still derives from the subjects');
+  dom.window.close();
+}
+
+/* The reported defect, pinned end to end at the picker: a
+ * both-off record whose modes still claim both games on (a
+ * save from before the derivation existed) shows NEITHER card.
+ * The modes are never a visibility input, in either
+ * direction. */
+{
+  const dom = boot({ cats: { numbers: false, words: false },
+    storedConfig: { version: 2,
+      operations: { addition: true, cancellation: true },
+      modes: { guided: true, free: true } } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), [],
+    'both off with stale on-modes: neither card shows');
   dom.window.close();
 }
 

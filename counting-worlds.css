@@ -194,6 +194,9 @@ body[data-theme="mermaids"] .parent-subject-chip[aria-pressed="true"]{background
 .parent-subject-chip .parent-chip-medallion{font-size:11px;letter-spacing:1px;white-space:nowrap;background:#fff;color:var(--mh-op-ink)}
 .parent-chip-name{font-size:15px;font-weight:800;color:var(--mh-ink)}
 .parent-chip-state{font-size:12.5px;font-weight:700;color:var(--mh-muted)}
+.parent-chip-note{display:block;font-size:11.5px;font-weight:700;color:var(--mh-reward-ink);margin-top:2px}
+.parent-chip-note[hidden]{display:none}
+.parent-cat-note{margin:8px 2px 0;font-size:13px;font-weight:700;color:var(--mh-reward-ink)}
 .parent-game-state{margin-left:auto;font-size:13px;font-weight:700;color:var(--mh-muted);white-space:nowrap}
 .parent-game-off{opacity:.55}
 .parent-cat-body{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}

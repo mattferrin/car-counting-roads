@@ -347,7 +347,24 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   numbers.querySelector('[data-cat-toggle]').click();
   eq(solveDesc(doc).textContent, SOLVE_WORDS,
     'description: Numbers off — the line reads as Words alone, live');
+  /* Words is now the last subject on: its master refuses, so
+   * both-off is unreachable from the toggles. */
   words.querySelector('[data-cat-toggle]').click();
+  eq(solveDesc(doc).textContent, SOLVE_WORDS,
+    'description: the last subject refuses — Words alone stands');
+  eq(doc.querySelector('[data-cat-both-off]').hidden, true,
+    'both off: unreachable from the toggles, the line stays hidden');
+  dom.window.close();
+}
+
+/* An arrived both-off record: the description hides and the
+ * derived summary line covers the state. */
+{
+  const bothOffRecord = JSON.parse(JSON.stringify(FULL_DEFAULTS));
+  bothOffRecord.categories = { numbers: false, words: false, shapes: false };
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG, seedSettings: bothOffRecord });
+  const doc = dom.window.document;
   eq(solveDesc(doc).hidden, true,
     'description: both off — the line hides (Solve is not offered; ' +
     'the both-off line below covers the state)');
@@ -505,7 +522,22 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   eq(badge().textContent, 'a',
     'badges: Numbers off — the Solve badge is the letter alone');
   words.querySelector('[data-cat-toggle]').click();
-  eq(badge().hidden, true,
+  eq(badge().textContent, 'a',
+    'badges: the last subject refuses — the letter alone stands');
+  eq(badge().hidden, false, 'badges: the badge stays with Solve on');
+  dom.window.close();
+}
+
+/* An arrived both-off record hides the Solve badge with the
+ * description. */
+{
+  const bothOffRecord = JSON.parse(JSON.stringify(FULL_DEFAULTS));
+  bothOffRecord.categories = { numbers: false, words: false, shapes: false };
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG, seedSettings: bothOffRecord });
+  const doc = dom.window.document;
+  const badge = doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
+  eq(badge.hidden, true,
     'badges: both off — the Solve badge hides with the description');
   dom.window.close();
 }
@@ -606,19 +638,91 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
       'words only: the modes mirror follows the subjects');
     eq(doc.querySelector('[data-cat-toggle="numbers"]').checked, false,
       'words only: the card master mirrors the chip');
-    /* Both off: Solve names both missing subjects, the
-     * independent-answers block hides with Solve, and the
-     * modes mirror turns fully off. */
+    /* The last subject cannot be turned off: with Words the
+     * only subject on, its chip refuses and says so at the
+     * chip itself; the record never changes. */
     chip('words').click();
+    eq(gameState('solve'), 'On', 'last subject: the refusal changes nothing');
+    eq(chip('words').getAttribute('aria-pressed'), 'true',
+      'last subject: the chip stays on');
+    eq(doc.querySelector('[data-chip-note="words"]').hidden, false,
+      'last subject: the reason shows at the chip');
+    eq(doc.querySelector('[data-chip-note="words"]').textContent,
+      'One subject stays on.', 'last subject: the note copy');
+    dom.window.close();
+  }
+
+  /* An ARRIVED both-off record (an older save, a state link)
+   * still derives honestly in settings — the guard governs
+   * toggling, not what a stored record may say. */
+  {
+    const bothOff = JSON.parse(JSON.stringify(CONFIG));
+    bothOff.wordQuest = JSON.parse(JSON.stringify(FULL_DEFAULTS));
+    bothOff.wordQuest.categories =
+      { numbers: false, words: false, shapes: false };
+    const dom = boot('https://mathachoo.com/test/index.html',
+      { seedConfig: bothOff });
+    const doc = dom.window.document;
+    const storedModes = () => JSON.parse(dom.window.localStorage
+      .getItem('quest-config:/test/:default')).modes;
+    const gameState = (id) =>
+      doc.querySelector(`[data-game-row="${id}"] [data-game-state]`).textContent;
     eq(gameState('solve'), 'Needs Numbers or Words',
       'both off: Solve names every missing subject');
     eq(doc.querySelector('.parent-independent').hidden, true,
       'both off: independent answers hide with Solve');
     deep(storedModes(), { guided: false, free: false },
       'both off: the modes mirror is fully derived off');
-    chip('numbers').click();
+    doc.querySelector('[data-subject-chip="numbers"]').click();
     eq(doc.querySelector('.parent-independent').hidden, false,
       'numbers back on: independent answers return with Solve');
+    dom.window.close();
+  }
+
+  /* ---- the last-subject guard, at both toggle surfaces ---- */
+  {
+    const dom = boot('https://mathachoo.com/test/index.html',
+      { seedConfig: CONFIG });
+    const doc = dom.window.document;
+    const S = dom.window.WordQuestSettings;
+    const chip = (id) => doc.querySelector(`[data-subject-chip="${id}"]`);
+    /* Numbers is the only subject on: its chip refuses. */
+    chip('numbers').click();
+    eq(S.read().categories.numbers, true,
+      'guard: the last subject stays on (chip)');
+    eq(doc.querySelector('[data-chip-note="numbers"]').hidden, false,
+      'guard: the chip note shows at the chip');
+    /* Its card master refuses the same way, at the card. */
+    const master = doc.querySelector('[data-cat-toggle="numbers"]');
+    master.click();
+    eq(master.checked, true, 'guard: the card master stays checked');
+    eq(S.read().categories.numbers, true,
+      'guard: the last subject stays on (card master)');
+    eq(doc.querySelector('[data-cat-note="numbers"]').hidden, false,
+      'guard: the card note shows at the card');
+    /* With a second subject on, turning one off works and the
+     * refusal note clears. */
+    chip('words').click();
+    chip('numbers').click();
+    eq(S.read().categories.numbers, false,
+      'guard: two on — one turns off normally');
+    eq(doc.querySelector('[data-chip-note="numbers"]').hidden, true,
+      'guard: a successful change clears the note');
+    /* Shapes counts as a subject like any other: it toggles
+     * freely, holds the floor for Numbers, and is itself
+     * refused as the last subject on. */
+    chip('numbers').click();
+    chip('words').click();
+    chip('shapes').click();
+    eq(S.read().categories.shapes, true, 'guard: Shapes turns on');
+    chip('numbers').click();
+    eq(S.read().categories.numbers, false,
+      'guard: with Shapes on, Numbers turns off normally');
+    chip('shapes').click();
+    eq(S.read().categories.shapes, true,
+      'guard: Shapes as the last subject is refused too');
+    eq(doc.querySelector('[data-chip-note="shapes"]').hidden, false,
+      'guard: the refusal shows at the Shapes chip');
     dom.window.close();
   }
 

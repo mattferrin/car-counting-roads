@@ -492,9 +492,36 @@
    * category its card master does. */
   var subjectMetas = root.SolveSession && root.SolveSession.subjectMeta
     ? root.SolveSession.subjectMeta() : [];
+  /* At least one subject stays on (Matt, 2026-12-29): turning
+   * off the last enabled subject is refused at the toggle that
+   * was touched — the note sits in the chip / under the card
+   * header — and the record never changes. The rule itself is
+   * the registry's (SolveSession.isLastEnabled), counting the
+   * declared subjects, however many there are. */
+  function refuseAt(note) {
+    if (!note) return;
+    note.hidden = false;
+    if (note._refuseTimer) clearTimeout(note._refuseTimer);
+    note._refuseTimer = setTimeout(function () { note.hidden = true; }, 5000);
+  }
+  function hideRefusals() {
+    Array.prototype.slice.call(fieldset.querySelectorAll(
+      '[data-chip-note], [data-cat-note]')).forEach(function (n) {
+        n.hidden = true;
+      });
+  }
+  function lastOn(id, cats) {
+    return !!(root.SolveSession && root.SolveSession.isLastEnabled &&
+      root.SolveSession.isLastEnabled(cats, id));
+  }
+
   var chipsRow = root.ParentGames ? root.ParentGames.buildChips(subjectMetas,
     function (id) {
       var r = read();
+      if (r.categories[id] && lastOn(id, r.categories)) {
+        refuseAt(fieldset.querySelector('[data-chip-note="' + id + '"]'));
+        return;
+      }
       r.categories[id] = !r.categories[id];
       write(r); applyCategories();
     }) : null;
@@ -513,6 +540,7 @@
 
   function applyCategories() {
     var r = read();
+    hideRefusals();
     ['numbers', 'words'].forEach(function (cat) {
       var on = r.categories[cat];
       var body = fieldset.querySelector('[data-cat-body="' + cat + '"]');
@@ -541,8 +569,14 @@
     });
   }
   bindAll('[data-cat-toggle]', function (input) {
+    var cat = input.dataset.catToggle;
     var r = read();
-    r.categories[input.dataset.catToggle] = input.checked;
+    if (!input.checked && lastOn(cat, r.categories)) {
+      input.checked = true;
+      refuseAt(fieldset.querySelector('[data-cat-note="' + cat + '"]'));
+      return;
+    }
+    r.categories[cat] = input.checked;
     write(r); applyCategories();
   });
   bindAll('[data-op-toggle]', function (input) {

@@ -90,6 +90,18 @@
     });
   }
 
+  /* At least one subject stays on (Matt, 2026-12-29): the
+   * settings guard's rule, stated once here with the registry
+   * it counts — a subject is "last" when it is enabled and no
+   * OTHER declared subject is. Generic over however many
+   * subjects the registry declares. */
+  function isLastEnabled(enabled, id) {
+    if (!enabled || !enabled[id]) return false;
+    return !SUBJECT_META.some(function (m) {
+      return m.id !== id && !!enabled[m.id];
+    });
+  }
+
   /* The settings summary line, computed from the same
    * derivation (never hand-written per case): what will show
    * in play for a given set of enabled subjects. */
@@ -234,6 +246,7 @@
     subjectTitle: subjectTitle,
     visibleGames: visibleGames,
     gameStatus: gameStatus,
+    isLastEnabled: isLastEnabled,
     pickerSummary: pickerSummary,
     begin: begin,
     read: read,

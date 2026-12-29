@@ -128,19 +128,44 @@ function examplesInRange(d, lower, upper) {
     assert.equal(cfg.independentAnswers, false, 'turning independent answers off auto-saves');
     assert.equal(d.querySelector('[data-mode="free"]'), null,
       'no per-game toggles remain — the games list is derived from the subjects');
+    d.querySelector('[data-cat-toggle="words"]').click();
     d.querySelector('[data-cat-toggle="numbers"]').click();
     cfg = stored(w, 'quest-config:/test/:default');
-    assert.deepEqual(cfg.modes, { guided: false, free: false },
-      'modes derive from the subjects (Numbers off, Words off by default)');
-    assert.equal(d.querySelector('.parent-independent').hidden, true,
-      'independent answers hidden when Solve is off');
-    assert.equal(cfg.independentAnswers, false, 'dormant independent value retained');
+    assert.deepEqual(cfg.modes, { guided: true, free: false },
+      'modes derive from the subjects (Words only)');
+    assert.equal(d.querySelector('.parent-independent').hidden, false,
+      'independent answers stay with Solve (Words keeps Solve on)');
     d.querySelector('[data-cat-toggle="numbers"]').click();
-    assert.equal(d.querySelector('.parent-independent').hidden, false);
-    assert.equal(indBox(d).checked, false, 'independent value restored with Solve');
     cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.modes, { guided: true, free: true },
       'the derived modes return with the subject');
+    t.close(); checks++;
+  }
+  // An arrived both-off record: Solve is off, so independent
+  // answers hide and the dormant value is retained; turning a
+  // subject back on restores both.
+  {
+    const t = boot('/test', '', (w) => {
+      w.localStorage.setItem('quest-config:/test/:default', JSON.stringify({
+        version: 2, operations: { addition: true, cancellation: true },
+        modes: { guided: false, free: false }, independentAnswers: false,
+        range: { lower: 0, upper: 20 }, theme: 'cars',
+        wordQuest: { minSounds: 3, maxSounds: 3,
+          decoding: { minSounds: 3, maxSounds: 4 },
+          categories: { numbers: false, words: false },
+          operations: { decoding: true, encoding: true },
+          sync: { numbers: false, words: false }, numbersRanges: null }
+      }));
+    });
+    const { d, w } = t;
+    assert.equal(d.querySelector('.parent-independent').hidden, true,
+      'independent answers hidden when Solve is off');
+    assert.equal(stored(w, 'quest-config:/test/:default').independentAnswers, false,
+      'dormant independent value retained');
+    d.querySelector('[data-subject-chip="numbers"]').click();
+    assert.equal(d.querySelector('.parent-independent').hidden, false,
+      'independent answers return with Solve');
+    assert.equal(indBox(d).checked, false, 'independent value restored with Solve');
     t.close(); checks++;
   }
   // Range keyboard: steps, pages, Home/End, crossing, and the
@@ -181,12 +206,31 @@ function examplesInRange(d, lower, upper) {
     assert.equal(handle(d, 'upper').getAttribute('aria-valuemin'), '1');
     let cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.range, { lower: 0, upper: 2 }, 'range auto-saved');
-    d.querySelector('[data-cat-toggle="numbers"]').click();
+    t.close(); checks++;
+  }
+  // The range floor follows the derived modes: an arrived
+  // both-off record (Solve off) lets the range sit at 0-0, and
+  // turning a subject back on raises the floor again through
+  // the same save that derives the modes.
+  {
+    const t = boot('/test', '', (w) => {
+      w.localStorage.setItem('quest-config:/test/:default', JSON.stringify({
+        version: 2, operations: { addition: true, cancellation: true },
+        modes: { guided: false, free: false }, independentAnswers: true,
+        range: { lower: 0, upper: 0 }, theme: 'cars',
+        wordQuest: { minSounds: 3, maxSounds: 3,
+          decoding: { minSounds: 3, maxSounds: 4 },
+          categories: { numbers: false, words: false },
+          operations: { decoding: true, encoding: true },
+          sync: { numbers: false, words: false }, numbersRanges: null }
+      }));
+    });
+    const { d, w } = t;
     key(w, handle(d, 'upper'), 'Home');
     assert.equal(output(d, 'upper'), '0', 'Solve off: the range may be 0-0');
-    d.querySelector('[data-cat-toggle="numbers"]').click();
+    d.querySelector('[data-subject-chip="words"]').click();
     assert.equal(output(d, 'upper'), '2', 'Solve back on raises upper to the floor');
-    cfg = stored(w, 'quest-config:/test/:default');
+    const cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.range, { lower: 0, upper: 2 });
     t.close(); checks++;
   }

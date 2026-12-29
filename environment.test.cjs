@@ -442,7 +442,14 @@ function mermaidRefs(d) {
         'gate: revert explains itself in the aria-live note');
       d.querySelector('[data-cat-toggle="numbers"]').click();
       assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
-        { guided: false, free: false },
+        { guided: true, free: true },
+        'gate: the last subject refuses to turn off — modes unchanged');
+      assert.equal(d.querySelector('[data-cat-note="numbers"]').hidden, false,
+        'gate: the refusal shows at the Numbers toggle');
+      d.querySelector('[data-cat-toggle="words"]').click();
+      d.querySelector('[data-cat-toggle="numbers"]').click();
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
+        { guided: true, free: false },
         'gate: modes are derived from the subjects and written to the shared config');
       assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent,
         'Needs Numbers', 'gate: Explore names its missing subject in settings');

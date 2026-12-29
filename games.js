@@ -9,10 +9,11 @@
  * registry — Solve: Numbers + Words; Explore: Numbers only —
  * and a card shows iff its declared subjects intersect the
  * subjects enabled in Parental Settings. There is no per-card
- * show/hide logic here or anywhere else: the two mode switches
- * (guided challenges / free exploration) still gate the games
- * that belong to them, as before, but WHICH games exist for a
- * set of enabled subjects comes only from the registry.
+ * show/hide logic here or anywhere else, and no other input:
+ * the stored modes in particular play no part (they are a
+ * derived mirror the settings page keeps for the quest pages,
+ * never a visibility input — a record whose modes say "on"
+ * while its subjects are off shows nothing).
  *
  * Solve is ONE game: one card, one Play, whatever subjects are
  * enabled. Play writes the unified session plan
@@ -61,13 +62,9 @@
    * Parental Settings category masters (Numbers / Words),
    * narrowed by what each subject actually has switched on —
    * Numbers needs an operation, Words an operation of its own.
-   * Subjects are mode-agnostic here on purpose: the registry
-   * derivation answers "which games exist for these subjects",
-   * and the mode gates below answer "is that game's mode on"
-   * (Solve is a guided game; Explore is a free game) — the two
-   * questions the picker has always kept separate.
-   * Defaults (no Words section ever written): Numbers on,
-   * Words off. */
+   * Nothing else feeds visibility: not the modes, not any
+   * per-card condition. Defaults (no Words section ever
+   * written): Numbers on, Words off. */
   var store = root.WordQuestSettings;
   var wq = (store && store.read) ? store.read() : null;
   var cats = wq ? wq.categories : { numbers: true, words: false };

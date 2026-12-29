@@ -64,6 +64,12 @@
       var toggle = switchInput('data-cat-toggle', cat, read().categories[cat]);
       toggle.setAttribute('aria-label', name + ' on or off'); head.appendChild(toggle);
       card.appendChild(head);
+      /* The last-subject refusal lands at this card's toggle:
+       * a note under the header, shown only on a refusal
+       * (word-quest-settings.js owns the showing). */
+      var lastNote = el('p', 'parent-cat-note', 'One subject stays on.');
+      lastNote.setAttribute('data-cat-note', cat); lastNote.hidden = true;
+      card.appendChild(lastNote);
       var off = el('p', 'parent-cat-off', name + ' off — hidden in play. Progress kept.');
       off.setAttribute('data-cat-off', cat); off.hidden = true; card.appendChild(off);
       var body = el('div', 'parent-cat-body');
