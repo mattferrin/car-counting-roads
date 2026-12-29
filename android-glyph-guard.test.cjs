@@ -15,8 +15,9 @@
  * scripts excluded (their artwork comes from art/little-treasures/).
  *
  * Declared exemptions: prose typography where an arrow is sentence
- * punctuation rather than an icon, plus two Power of Ten pattern
- * surfaces outside the settled icon set. Each exemption names its
+ * punctuation rather than an icon, plus the Power of Ten fusion
+ * equation's text fallback for when its custom arrow artwork is
+ * unavailable. Each exemption names its
  * file, its codepoint and a marker that must appear on the hit line
  * or just above it; an exemption whose marker matches nothing fails
  * here, so the list cannot silently outlive its reason. */
@@ -42,12 +43,9 @@ const EXEMPTIONS = [
   { file: 'install.js', hex: '2192', markers: ['Add to Dock', 'Add page to'],
     reason: 'menu-path separator in adult prose instructions ' +
       '(File → Add to Dock), typography rather than an icon' },
-  { file: 'power-of-ten.js', hex: '2192', markers: ['pattern-arrow'],
-    reason: 'pattern-bonus continuation arrow: a Power of Ten pattern ' +
-      'surface outside the settled Android icon set (follow-up)' },
   { file: 'power-of-ten.js', hex: '2192', markers: ['equationText'],
-    reason: 'incomplete-equation suffix in the fusion equation string: ' +
-      'equation typography, not an icon' },
+    reason: 'incomplete-equation text fallback in the fusion equation: ' +
+      'used only when the controls/arrow-right artwork is unavailable' },
   { file: 'word-quest-settings.js', hex: '2192', markers: ['Sounds →'],
     reason: 'adult settings heading typography: the approved ' +
       'Sounds → Letters (encoding) label — the arrow is the label\u2019s ' +

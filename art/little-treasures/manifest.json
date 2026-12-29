@@ -1,5 +1,5 @@
 {
-  "asset_count": 90,
+  "asset_count": 92,
   "assets": [
     {
       "path": "assets/celebrations/burst.svg",
@@ -46,6 +46,10 @@
       "sha256": "f5d7189615d10d9cf333b5cbc89cd635888965a6ec1aa04a634bbcc06578c048"
     },
     {
+      "path": "assets/controls/arrow-right.svg",
+      "sha256": "7a8dfcac2402225b3a24ad923096fe964230fac0f662db11c93bb8efad5294f1"
+    },
+    {
       "path": "assets/controls/arrow-up.svg",
       "sha256": "1341a041321ae91ca54162cc054c856565d59faacf64abbff8dd8bc42079bb49"
     },
@@ -58,8 +62,12 @@
       "sha256": "5e96c57a791d7741bca9cdf9bd0031f5e8b86f08dbc2e67bee2d1a2e68efacc6"
     },
     {
+      "path": "assets/controls/cross.svg",
+      "sha256": "fc278cce6686cba768afcd3dd173cd8396d60b88ba6e6b43021cfd7ba09115ea"
+    },
+    {
       "path": "assets/controls/delete.svg",
-      "sha256": "aa44a3cbd3061b263bc931f27e5d7f77d168c88e40b5fa1edd2a3771142008f0"
+      "sha256": "d13d1a700468f826122501870b4cdb95903a47a17e4bff2716778db4e08dff2d"
     },
     {
       "path": "assets/controls/direction-down.svg",

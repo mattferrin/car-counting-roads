@@ -96,7 +96,10 @@
 .iv-pair,.iv-half {display:block}
 .iv-half {clip-path:inset(0 0 50%)}
 .iv-shadow svg {display:block; width:100%; opacity:.65; filter:grayscale(1)}
-.iv-mark {position:absolute; inset:50% 0 auto; color:#8f352a; text-shadow:0 0 3px white}
+.iv-mark {position:absolute; left:50%; top:50%; width:23px; height:23px;
+  display:grid; place-items:center; transform:translate(-50%,-50%);
+  color:#8f352a; line-height:1; filter:drop-shadow(0 0 3px white)}
+.iv-mark .lt-icon.iv-cross-icon {display:block; width:23px; height:23px}
 .iv-half .iv-mark {display:none}
 .iv-return {opacity:.65; outline:2px dashed #bf800f}
 .iv-compare .iv-fixed {background:#EFD9E8}

@@ -174,6 +174,23 @@ for (const op of ['addition', 'cancellation']) {
   assert(js.includes('sessionStorage'), 'session-based state');
   assert(js.includes('transferProblem(problem.operation, spec, currentRange()'), 'range-aware same-need transfer planner');
   assert(js.includes('powerPair(op, previous, currentRange()'), 'range-aware lesson pair planner');
+  const bonus = js.slice(js.indexOf('function bonusWrapEl()'),
+    js.indexOf('function unitRowEl('));
+  assert(bonus.includes("iconHtml('controls/arrow-right'"),
+    'pattern bonus arrow renders the custom arrow-right artwork');
+  assert(!bonus.includes('textContent'),
+    'pattern bonus arrow has no OS-font text form');
+  assert.equal((js.match(/\\u2192/g) || []).length, 1,
+    'the only Power arrow escape is the fusion fallback');
+  const fusionPaint = js.slice(js.indexOf('function paintFusionEquation('),
+    js.indexOf('function fusionGroup('));
+  assert(fusionPaint.includes("iconHtml('controls/arrow-right'"),
+    'fusion equation renders the custom arrow-right artwork');
+  assert(fusionPaint.includes("equationText(false) + ' \\u2192'"),
+    'fusion equation keeps its text fallback beside equationText');
+  assert(css.includes('.pattern-arrow .lt-icon') &&
+    css.includes('width: 18px; height: 18px'),
+    'pattern arrow artwork is sized at 18px');
   for (const quest of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = fs.readFileSync(quest, 'utf8');
     assert(fs.readFileSync('quest-super.js', 'utf8').includes('powerPending()'), quest + ' starts Power in-flow');

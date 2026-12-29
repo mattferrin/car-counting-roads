@@ -1504,7 +1504,8 @@
       wrap.className = 'pattern-bonus-wrap';
       var arrow = doc.createElement('span');
       arrow.className = 'pattern-arrow';
-      arrow.textContent = '\u2192';
+      arrow.innerHTML = iconHtml('controls/arrow-right',
+        'pattern-arrow-icon');
       arrow.setAttribute('aria-hidden', 'true');
       wrap.appendChild(arrow);
       wrap.appendChild(bonusTargetEl());
@@ -2727,7 +2728,24 @@
         }
         function equationText(complete) {
           return wave.constituents.join(' + ') +
-            (complete ? ' = ' + wave.size : ' \u2192');
+            (complete ? ' = ' + wave.size : '');
+        }
+        function paintFusionEquation(equation, complete) {
+          if (complete) {
+            equation.textContent = equationText(true);
+            return;
+          }
+          var arrowHtml = iconHtml('controls/arrow-right',
+            'fusion-equation-arrow');
+          if (!arrowHtml) {
+            equation.textContent = equationText(false) + ' \u2192';
+            return;
+          }
+          equation.textContent = equationText(false) + ' ';
+          var arrow = doc.createElement('span');
+          arrow.className = 'fusion-equation-arrow-wrap';
+          arrow.innerHTML = arrowHtml;
+          equation.appendChild(arrow);
         }
         function fusionGroup(groupIndex) {
           var group = doc.createElement('span');
@@ -2776,7 +2794,7 @@
           var equation = doc.createElement('span');
           equation.className = 'fusion-equation' +
             (phase === 'recognize' ? ' complete' : '');
-          equation.textContent = equationText(phase === 'recognize');
+          paintFusionEquation(equation, phase === 'recognize');
           equation.setAttribute('aria-hidden', 'true');
           group.appendChild(equation);
           return group;

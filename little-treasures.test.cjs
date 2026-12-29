@@ -14,7 +14,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 /* 1. Exact bytes: every manifest hash matches the copied asset. */
 const manifest = JSON.parse(read('art/little-treasures/manifest.json'));
-assert.equal(manifest.assets.length, 90, '90 assets in the package');
+assert.equal(manifest.assets.length, 92, '92 assets in the package');
 for (const asset of manifest.assets) {
   const rel = asset.path.replace(/^assets\//, '');
   const bytes = fs.readFileSync(
@@ -89,8 +89,8 @@ function assertSpriteFidelity(file, parsed) {
   }
 }
 const legacy = parseSprite('little-treasures.js');
-assert.equal(legacy.names.length, 90,
-  'legacy standalone sprite carries all 90 assets');
+assert.equal(legacy.names.length, 92,
+  'legacy standalone sprite carries all 92 assets');
 assertSpriteFidelity('little-treasures.js', legacy);
 const subsets = {
   'holiday-christmas': parseSprite('little-treasures-holiday-christmas.js'),
@@ -122,6 +122,36 @@ assert(subsets.controls.names.includes('controls/speak'),
   'controls subset carries the new speak icon');
 assert(subsets.controls.sprite.includes('<symbol id="lt-controls-speak"'),
   'controls sprite has a resolvable #lt-controls-speak symbol');
+for (const name of ['arrow-right', 'cross']) {
+  assert(subsets.controls.names.includes('controls/' + name),
+    'controls subset carries the ' + name + ' icon');
+  assert(subsets.controls.sprite.includes(
+    '<symbol id="lt-controls-' + name + '"'),
+    'controls sprite has a resolvable #lt-controls-' + name + ' symbol');
+}
+{
+  const del = read('art/little-treasures/controls/delete.svg');
+  for (const slate of ['#7d8ea1', '#4c5f73', '#2F3E50', '#1E2A38']) {
+    assert(del.includes(slate),
+      'keypad delete uses the neutral slate palette: ' + slate);
+  }
+  for (const teal of ['#c6fff0', '#57d2c1', '#258f9a', '#206875']) {
+    assert(!del.includes(teal),
+      'keypad delete no longer uses the teal palette: ' + teal);
+  }
+  assert(del.includes('#fff9e1'),
+    'keypad delete keeps its cream inner highlight');
+  const check = read('art/little-treasures/controls/check.svg');
+  assert(check.includes('#57d2c1') && check.includes('#206875'),
+    'keypad check keeps the teal go palette');
+  const arrowRight = read('art/little-treasures/controls/arrow-right.svg');
+  assert(arrowRight.includes('#7b2fbe') &&
+    arrowRight.includes('rotate(90 32 32)'),
+    'pattern arrow-right is the purple right-pointing artwork');
+  const cross = read('art/little-treasures/controls/cross.svg');
+  assert(cross.includes('stroke="currentColor"'),
+    'cancellation cross keeps each site colour through currentColor');
+}
 /* The Android icon set (owner-approved finals, 2026-12-27): the six
  * OS-font glyphs that broke on Android are now control artwork. */
 for (const name of ['delete', 'back', 'direction-up', 'direction-down',
@@ -136,8 +166,8 @@ assert(subsets.quest.names.every(n =>
   !n.startsWith('holidays/') && !n.startsWith('controls/')),
   'quest subset contains neither holiday nor control artwork');
 const partitioned = Object.values(subsets).flatMap(x => x.names);
-assert.equal(partitioned.length, 90, 'subsets cover all assets');
-assert.equal(new Set(partitioned).size, 90, 'subsets are disjoint');
+assert.equal(partitioned.length, 92, 'subsets cover all assets');
+assert.equal(new Set(partitioned).size, 92, 'subsets are disjoint');
 assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
   'subsets and legacy sprite name the same canonical assets');
 
@@ -274,7 +304,7 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
     page + ': quest sprite injected');
   assert.equal(d.querySelectorAll('[id^="lt-sprite-"]').length, 2,
     page + ': exactly one holder per loaded subset');
-  assert.equal(w.LittleTreasures.names.length, 57,
+  assert.equal(w.LittleTreasures.names.length, 59,
     page + ': only core subsets registered');
   const sound = d.querySelector('#sound-toggle');
   assert(sound.querySelector('use[href^="#lt-controls-"]'),
@@ -288,6 +318,13 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
     page + ': keypad confirm uses check asset');
   assert.equal(ok.getAttribute('aria-label'), 'Guess this answer',
     page + ': keypad confirm keeps its accessible name');
+  const del = d.querySelector('[data-digit="back"]');
+  assert(del.querySelector('use[href="#lt-controls-delete"]'),
+    page + ': keypad delete uses the delete asset');
+  const deleteSymbol = d.querySelector('#lt-controls-delete');
+  assert(deleteSymbol.innerHTML.includes('#7d8ea1') &&
+    !deleteSymbol.innerHTML.includes('#57d2c1'),
+    page + ': rendered keypad delete symbol is slate, not teal');
   w.close();
 }
 

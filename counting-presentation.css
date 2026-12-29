@@ -240,6 +240,9 @@ body[data-theme="mermaids"] .cancel-corridor {
   color: #526473; font-weight: 800; pointer-events: none;
   transition: top .45s ease, height .45s ease;
 }
+.pair-cross .lt-icon.pair-cross-icon {
+  display: block; width: 1em; height: 1em;
+}
 .corridor-preserved-group {
   position: absolute; z-index: 0; border: 1.5px solid rgba(82, 106, 123, .5);
   border-radius: 9px; pointer-events: none;

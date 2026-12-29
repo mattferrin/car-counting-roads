@@ -888,7 +888,17 @@ body.fusion-focus .burst {
   background: rgba(255, 255, 255, .35);
 }
 .pattern-bonus-wrap { display: inline-flex; align-items: center; gap: 5px; }
-.pattern-arrow { font: 900 15px system-ui, sans-serif; color: #7b2fbe; }
+.pattern-arrow {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; flex: 0 0 18px;
+}
+.pattern-arrow .lt-icon {
+  display: block; width: 18px; height: 18px; vertical-align: middle;
+}
+.fusion-equation-arrow-wrap { display: inline-block; }
+.fusion-equation .lt-icon.fusion-equation-arrow {
+  width: 15px; height: 15px; vertical-align: -3px;
+}
 .pattern-bonus-target {
   opacity: .55; border-style: dashed; box-shadow: none;
   width: 26px; height: 26px; flex: 0 0 26px;

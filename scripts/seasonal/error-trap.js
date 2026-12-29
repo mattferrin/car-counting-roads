@@ -95,10 +95,20 @@
     } catch (_) {}
   }
 
+  var WARNING_ICON = '<svg width="14" height="13" viewBox="0 0 24 22" ' +
+    'aria-hidden="true" focusable="false" style="display:inline-block;' +
+    'vertical-align:-2px;margin-right:5px">' +
+    '<path d="M12 2L23 21H1Z" fill="#f9ab00" stroke="#b3261e" ' +
+    'stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M12 8v5" stroke="#7a1f1a" stroke-width="2.4" ' +
+    'stroke-linecap="round"/>' +
+    '<circle cx="12" cy="17" r="1.4" fill="#7a1f1a"/></svg>';
+
   function render() {
     try {
       if (!badge) return;
-      badge.textContent = '⚠ ' + entries.length + (entries.length === 1 ? ' error' : ' errors');
+      badge.innerHTML = WARNING_ICON + '<span>' + entries.length +
+        (entries.length === 1 ? ' error' : ' errors') + '</span>';
       if (panel) {
         var latest = entries[entries.length - 1];
         panel.textContent = latest
