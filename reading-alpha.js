@@ -1,34 +1,37 @@
-/* Word Solve — the ALPHA EXPERIMENT (scenario=alpha only).
+/* Word Solve — the ALPHABET LINE (reading-alpha.js).
  *
- * One experiment rides the alpha state link: the alphabet
- * line. The controller (word-quest.js) creates this module
- * only for an alpha session; every other session never sees
- * it. Nothing here is stored, and there are no settings: the
- * experiment lives or dies by Matt's verdict on the link.
- * (Its original companion experiment, the alternating chant
- * voices, was promoted into the game itself on 2026-12-28 and
- * lives in reading-voices.js.)
+ * Part of the game (promoted from the scenario=alpha
+ * experiment on 2026-12-28): when a word is completed, the
+ * completed word stays in place in the equation bar and a
+ * faint a–z line fades in across it — diagonally, lower-left
+ * to upper-right — crossing exactly at the letter that was
+ * just answered, so she can see that letter inside the
+ * alphabet, with its two neighbours beside it. The answered
+ * letter stands at full strength, the neighbours a step
+ * behind, the rest faint; the word remains the main thing.
  *
- * THE ALPHABET LINE: a faint a–z line runs diagonally through
- * the equation — lower-left to upper-right — crossing exactly
- * at the letter being asked for, so she can see that letter
- * inside the alphabet, with its two neighbours beside it. The
- * target letter stands at full strength, the neighbours a
- * step behind, the rest faint; the word remains the main
- * thing. Geometry is measured from the real target box, like
- * the decoding trace (reading-decode.js).
+ * The line belongs to the completion moment ONLY: it is
+ * never present while the question is open. The controller
+ * (word-quest.js) re-renders the equation at every state
+ * change and calls renderLine() after each render; the line
+ * paints only when the equation shows the completed word
+ * (a .q.revealed box), and any other render clears it.
+ * Geometry is measured from the real revealed box, like the
+ * decoding trace (reading-decode.js).
  *
  * Loaded before the controller, like reading-decode.js and
- * reading-naked.js; the controller hands its context (deps) to
- * create() once, at session setup. */
+ * reading-naked.js; the controller hands its context (deps)
+ * to create() once, at session setup. */
 (function () {
   'use strict';
 
   function create(deps) {
 
-    /* (Re)paint the alphabet line over the equation, crossing
-     * at the current target letter. Called by the controller
-     * after every equation render, and on resize. */
+    /* (Re)paint the alphabet line over the completed word,
+     * crossing at the just-answered letter; clear it whenever
+     * the equation is not showing a completed word. Called by
+     * the controller after every equation render, and on
+     * resize. */
     var ALPHA_CELL = 16, ALPHA_TILT = -14;
     function renderLine() {
       var host = deps.$('word-equation');
@@ -36,9 +39,11 @@
       if (old) old.remove();
       var cur = deps.cur();
       if (!cur || deps.mode() !== 'encoding' || cur.stage === 5) return;
-      var targetSpan = host.querySelector('.q');
-      if (!targetSpan) return;
-      var idx = deps.currentTarget().charCodeAt(0) - 97;
+      var targetSpan = host.querySelector('.q.revealed');
+      if (!targetSpan) return; // the question is still open
+      var unit = cur.word.units[cur.pos];
+      if (!unit) return;
+      var idx = unit.g.charCodeAt(0) - 97;
       if (idx < 0 || idx > 25) return;
       var wrap = deps.el('div', 'wq-alpha');
       wrap.setAttribute('aria-hidden', 'true');

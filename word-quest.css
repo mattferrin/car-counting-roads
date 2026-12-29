@@ -25,9 +25,6 @@
 @keyframes wq-fade { from { opacity: 0; } to { opacity: 1; } }
 #pic-zone[hidden] { display: none; }
 
-#chant-skip { display: block; margin: 10px auto 0; }
-#chant-skip[hidden] { display: none; }
-
 /* Hear again: the shared speaker artwork (the Little Treasures
  * controls/speak symbol, the same one source the keypad speaker
  * and the celebration's Speak button use) beside two early-reader
@@ -51,17 +48,19 @@
  * word alone, nothing missing, nothing helping. */
 body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3px; }
 
-/* ---- alpha experiment: the alphabet crosses the word ----
- * EXPERIMENT (scenario=alpha only; the controller builds this
- * only there): a faint a–z line runs diagonally through the
- * equation, crossing at the letter being asked for. The word
+/* ---- the alphabet line: the alphabet crosses the word ----
+ * Part of the game (promoted from the scenario=alpha
+ * experiment, 2026-12-28): the line belongs to the completion
+ * moment only — when the word is completed and stays in
+ * place, a faint a–z line fades in diagonally through the
+ * equation, crossing at the letter just answered. The word
  * stays the main thing — the line is small and faint, its
  * target letter stands at full strength, its two alphabet
  * neighbours a step behind the rest. The strip's transform
- * (measured from the real target box) is set by word-quest.js;
- * only the look lives here. */
+ * (measured from the real revealed box) is set by
+ * reading-alpha.js; only the look lives here. */
 .equation { position: relative; }
-.wq-alpha { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+.wq-alpha { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; animation: wq-fade 700ms ease both; }
 .wq-alpha-strip { position: absolute; left: 0; top: 0; display: flex; align-items: center; }
 .wq-alpha-strip span {
   width: 16px; flex: none; text-align: center;
@@ -162,7 +161,7 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * and registered as a variant; only the dimming lives here. */
 .wq-chip.rival-party { opacity: .75; }
 
-/* ---- the big and small word buttons ---- */
+/* ---- the big word buttons ---- */
 .wq-big-btn {
   font: inherit; font-size: 20px; font-weight: 800; cursor: pointer;
   color: var(--mh-action);
@@ -170,12 +169,6 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   padding: 14px 30px;
 }
 .wq-big-btn.wq-secondary { color: var(--mh-ink); }
-.wq-small {
-  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
-  color: var(--mh-muted);
-  border: 2px solid var(--pc-rim); border-radius: 999px;
-  padding: 6px 12px;
-}
 
 /* ---- the naked word ---- */
 .wq-naked-line { text-align: center; font-size: 18px; color: var(--mh-muted); margin: 14px 0; }
@@ -206,4 +199,5 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 
 @media (prefers-reduced-motion: reduce) {
   .wq-scaffold { animation: none; }
+  .wq-alpha { animation: none; }
 }

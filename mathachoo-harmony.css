@@ -335,7 +335,7 @@ body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-my
 body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token,
 body:has(> .page .stacked-garages) #operation-switch,
 body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button),
-body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small),
+body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery {
   --tap-edge: 0 5px 0 var(--pc-ledge);
   --tap-lift: 0 7px 10px rgba(35,63,84,.12);
@@ -485,7 +485,7 @@ body:has(> main:not(.page)) .privacy-return {border:2px solid var(--pc-rim);bord
 #gate .parent-choice:has(input:disabled),
 body:has(> .page .stacked-garages) :is(.choice-btn,.keypad-key,.keypad-close,.i-know,.super-peek-btn,.pattern-eraser,.power-ten-title button,.power-ten-choices button,.qc-down-cue,.pill.sound):disabled,
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):disabled,
-body:has(> .page .wq-board) :is(.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small,.pill.sound):disabled,
+body:has(> .page .wq-board) :is(.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound):disabled,
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled {box-shadow:none!important;}
 /* Install busy is flat too: install.css's own :disabled rule
  * loses to the #install ownership rule above on specificity
@@ -497,7 +497,7 @@ body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled {box-shadow:
 body:has(> main:not(.page)) .privacy-return:active,
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled),
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):active:not(:disabled),
-body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small):active:not(:disabled),
+body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic):active:not(:disabled),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:active:not(:disabled),
 body:has(> .page .stacked-garages) .play-road button:active:not(:disabled),
 body:has(> .page .stacked-garages) #operation-switch:active,
@@ -576,7 +576,7 @@ body:has(> .page .stacked-garages) .qc-down-cue,
 #install .install-play,
 body:has(> main:not(.page)) .privacy-return,
 body:has(> .page .stacked-garages) #celebrate-banner .new-mystery.review-next,
-body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small),
+body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery {background:#fff;}
 /* Word Solve's two BACKGROUND-changing states live AFTER the
  * whites list on purpose: at equal specificity the later rule
