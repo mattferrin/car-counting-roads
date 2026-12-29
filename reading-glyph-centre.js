@@ -1,35 +1,46 @@
 /* Word Solve — GLYPH CENTRING (reading-glyph-centre.js).
  *
- * The word's boxed letters must sit centred on their INK, not
- * on their text box (Matt, 2026-12-29: the C in the asking
- * highlight and in the revealed box did not look centred in
- * either). The layout box centres the font's ascent/descent
- * line box plus the trailing letter-spacing, so the visible
- * ink rides low and slightly left — by an amount that differs
- * per glyph (an x-height letter, an ascender and a descender
- * letter have genuinely different ink boxes in any font) and
- * per platform font. No fixed padding or per-letter table in
- * CSS can centre them all; the correction is therefore
- * MEASURED, in the page's own rendered font, on the device
- * that is playing:
+ * Two treatments live behind this one door, because the page
+ * has two genuinely different situations and they must not be
+ * confused (Matt, 2026-12-29, both halves):
  *
- * Each boxed span carries its text in an inner .wq-glyph
- * span. centre() rasterises the text once on a canvas in the
- * span's computed font, pixel-scans the ink box (the same
- * ink-centring standard the game-list card's letters already
- * use — word-quest-card.js), locates that ink inside the
- * outer box from the text's Range rect and the font's
- * baseline metrics, and translates the inner span by the
- * exact delta. The outer box — its size, border, background
- * and layout place — never moves; only the ink moves inside
- * it. Measurements are cached per font+text (a word's letters
- * re-render constantly).
+ * A letter ALONE in a box — encoding's .q boxes (asking and
+ * .q.revealed) — is centred on its INK, not on its text box:
+ * the layout box centres the font's ascent/descent line box
+ * plus the trailing letter-spacing, so the visible ink rides
+ * low and slightly left, by an amount that differs per glyph
+ * (an x-height letter, an ascender and a descender letter
+ * have genuinely different ink boxes in any font) and per
+ * platform font. No fixed padding or per-letter table in CSS
+ * can centre them all; the correction is MEASURED, in the
+ * page's own rendered font, on the device that is playing:
+ * centreBox() rasterises the text once on a canvas, pixel-
+ * scans the ink box (the same ink-centring standard the
+ * game-list card's letters already use — word-quest-card.js),
+ * locates that ink inside the outer box from the text's Range
+ * rect and the font's baseline metrics, and translates the
+ * inner .wq-glyph span by the exact delta. The outer box —
+ * its size, border, background and layout place — never
+ * moves; only the ink moves inside it.
  *
- * One treatment for both box styles on this page: encoding's
- * .q boxes (asking and .q.revealed) and decoding's .wq-lit
- * highlight. Where measurement is impossible (no canvas 2d,
- * no layout — the jsdom suites) centre() is a no-op and the
- * glyph stands exactly where layout put it.
+ * A letter IN A WORD — decoding's .wq-lit highlight in the
+ * word banner — is NOT ink-centred vertically. A multi-letter
+ * word sits on ONE shared baseline: the unlit letters stand
+ * on the line's baseline, so centring the lit letter's ink
+ * inside its highlight pill lifts it off that baseline (an
+ * x-height letter by ~1.3px, a descender like g or p by
+ * ~4.5px in the banner font — the S of SUN sat visibly higher
+ * than its u and n). centreOnBaseline() therefore centres
+ * the lit ink only HORIZONTALLY inside its pill and pins its
+ * baseline to the word's shared baseline, which centreAll()
+ * measures from the word's own letter spans in the same pass.
+ * The lit treatment never lifts or drops its letter off the
+ * line the rest of the word stands on.
+ *
+ * Measurements are cached per font+text (a word's letters
+ * re-render constantly). Where measurement is impossible (no
+ * canvas 2d, no layout — the jsdom suites) every treatment is
+ * a no-op and the glyph stands exactly where layout put it.
  *
  * Loaded before reading-decode.js and the controller, like
  * the other reading modules. */
@@ -110,65 +121,160 @@
     return out;
   }
 
-  /* Centre the ink of outer's .wq-glyph child inside outer's
-   * border box. Safe to call repeatedly: any earlier
-   * correction is lifted before measuring.
-   *
-   * A running animation on the box (the revealed box's
-   * answer-pop) makes every rect transient — the range rect
-   * and the border rect scale about the box's origin while
-   * the canvas ink does not, so a measurement taken mid-pop
-   * mixes two scales and lands wrong. While the box is
-   * animating, centring waits for the animation to finish
-   * and measures the resting geometry; the glyph rides the
-   * pop as layout painted it and settles centred. */
-  function centre(outer) {
-    if (!outer) return;
-    var inner = outer.querySelector('.wq-glyph');
-    if (!inner || !inner.textContent) return;
-    if (outer.getAnimations) {
-      var running = outer.getAnimations().filter(function (a) {
-        return a.playState === 'running' || a.playState === 'pending';
-      });
-      if (running.length) {
-        Promise.all(running.map(function (a) { return a.finished; }))
-          .then(function () { centre(outer); }, function () {});
-        return;
-      }
-    }
-    inner.style.transform = '';
-    var cs = window.getComputedStyle(inner);
+  /* Measure a text-carrying element (a .wq-glyph inner span,
+   * or a plain letter span): its ink metrics, the Range rect
+   * of its text, and where its alphabetic baseline sits in
+   * page coordinates — the baseline inside the text's line
+   * box is half the leading above the font's ascent. The
+   * caller lifts any earlier transform before measuring.
+   * Null when nothing can be measured. */
+  function measure(el) {
+    if (!el || !el.textContent) return null;
+    var cs = window.getComputedStyle(el);
     var font = cs.fontStyle + ' ' + cs.fontWeight + ' ' +
       cs.fontSize + ' ' + cs.fontFamily;
-    var met = inkBox(font, inner.textContent);
-    if (!met) return;
+    var met = inkBox(font, el.textContent);
+    if (!met) return null;
     var range = document.createRange();
-    range.selectNodeContents(inner);
+    range.selectNodeContents(el);
     var rects = range.getClientRects();
-    if (!rects.length) return;
+    if (!rects.length || !rects[0].width) return null;
     var rr = rects[0];
-    var rect = outer.getBoundingClientRect();
-    if (!rr.width || !rect.width || !rect.height) return;
-    /* The baseline inside the text's line box: half the
-     * leading above the font's ascent. */
-    var baselineY = rr.top +
-      (rr.height - (met.fontAscent + met.fontDescent)) / 2 +
-      met.fontAscent;
-    var inkCx = rr.left + (met.left + met.right) / 2;
-    var inkCy = baselineY + (met.top + met.bottom) / 2;
-    var dx = rect.left + rect.width / 2 - inkCx;
-    var dy = rect.top + rect.height / 2 - inkCy;
+    return { met: met, rr: rr,
+      baselineY: rr.top +
+        (rr.height - (met.fontAscent + met.fontDescent)) / 2 +
+        met.fontAscent,
+      inkCx: rr.left + (met.left + met.right) / 2 };
+  }
+
+  /* A running animation on the box (the revealed box's
+   * answer-pop, the lit letter's won-pop) makes every rect
+   * transient — the range rect and the border rect scale
+   * about the box's origin while the canvas ink does not, so
+   * a measurement taken mid-pop mixes two scales and lands
+   * wrong. While the box is animating, the correction waits
+   * for the animation to finish and measures the resting
+   * geometry; the glyph rides the pop as layout painted it
+   * and settles corrected. Returns true when deferred. */
+  function deferIfAnimating(outer, again) {
+    if (!outer.getAnimations) return false;
+    var running = outer.getAnimations().filter(function (a) {
+      return a.playState === 'running' || a.playState === 'pending';
+    });
+    if (!running.length) return false;
+    Promise.all(running.map(function (a) { return a.finished; }))
+      .then(function () { again(); }, function () {});
+    return true;
+  }
+
+  function applyShift(inner, dx, dy) {
     if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
     inner.style.transform =
       'translate(' + dx.toFixed(2) + 'px, ' + dy.toFixed(2) + 'px)';
   }
 
-  /* Centre every boxed glyph under root: encoding's .q boxes
-   * and decoding's .wq-lit highlight share this one door. */
+  /* The BOX treatment (a letter alone in its box): centre the
+   * ink of outer's .wq-glyph child inside outer's border box,
+   * both axes. Safe to call repeatedly: any earlier
+   * correction is lifted before measuring. */
+  function centreBox(outer) {
+    if (!outer) return;
+    var inner = outer.querySelector('.wq-glyph');
+    if (!inner || !inner.textContent) return;
+    if (deferIfAnimating(outer, function () { centreBox(outer); })) return;
+    inner.style.transform = '';
+    var m = measure(inner);
+    if (!m) return;
+    var rect = outer.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var inkCy = m.baselineY + (m.met.top + m.met.bottom) / 2;
+    applyShift(inner,
+      rect.left + rect.width / 2 - m.inkCx,
+      rect.top + rect.height / 2 - inkCy);
+  }
+
+  /* The WORD treatment (a letter inside a multi-letter word —
+   * the .wq-lit highlight): centre the ink horizontally
+   * inside the highlight, and pin the glyph's baseline to the
+   * word's shared baseline (measured by centreAll from the
+   * word's own letters; when no shared value is supplied the
+   * glyph keeps its own laid-out baseline, which is the same
+   * line in practice). The letter is never lifted or dropped
+   * off the line its word stands on. */
+  function centreOnBaseline(outer, sharedBaselineY) {
+    if (!outer) return;
+    var inner = outer.querySelector('.wq-glyph');
+    if (!inner || !inner.textContent) return;
+    if (deferIfAnimating(outer, function () {
+      centreOnBaseline(outer, sharedBaselineY);
+    })) return;
+    inner.style.transform = '';
+    var m = measure(inner);
+    if (!m) return;
+    var rect = outer.getBoundingClientRect();
+    if (!rect.width) return;
+    var target = (typeof sharedBaselineY === 'number')
+      ? sharedBaselineY : m.baselineY;
+    applyShift(inner,
+      rect.left + rect.width / 2 - m.inkCx,
+      target - m.baselineY);
+  }
+
+  /* The word's shared baseline: the median baseline of the
+   * host's own letter spans (a span's .wq-glyph where it
+   * carries one, the span itself otherwise). Flex baseline
+   * alignment puts them on one line already; the median is
+   * the line, robust to any one span measuring oddly. Null
+   * when nothing under root can be measured. */
+  function sharedBaseline(root) {
+    var ys = [];
+    var spans = root.querySelectorAll(':scope > span');
+    for (var i = 0; i < spans.length; i++) {
+      var carrier = spans[i].querySelector('.wq-glyph') || spans[i];
+      var m = measure(carrier);
+      if (m) ys.push(m.baselineY);
+    }
+    if (!ys.length) return null;
+    ys.sort(function (a, b) { return a - b; });
+    var mid = Math.floor(ys.length / 2);
+    return ys.length % 2 ? ys[mid] : (ys[mid - 1] + ys[mid]) / 2;
+  }
+
+  /* Centre one boxed span: the treatment follows the span's
+   * situation — a letter in a word (.wq-lit) is pinned to the
+   * baseline; a letter alone in a box is ink-centred. */
+  function centre(outer) {
+    if (!outer) return;
+    if (outer.classList && outer.classList.contains('wq-lit')) {
+      centreOnBaseline(outer, null);
+    } else {
+      centreBox(outer);
+    }
+  }
+
+  /* Centre every treated span under root: encoding's .q boxes
+   * and decoding's .wq-lit highlight share this one door. A
+   * word's lit letter is measured against the word's own
+   * shared baseline, computed in this same pass (any earlier
+   * corrections are lifted first, so the line is measured as
+   * layout laid it). */
   function centreAll(root) {
     if (!root) return;
     var boxes = root.querySelectorAll('.q, .wq-lit');
-    for (var i = 0; i < boxes.length; i++) centre(boxes[i]);
+    var hasLit = root.querySelector('.wq-lit') !== null;
+    var shared = null;
+    if (hasLit) {
+      var glyphs = root.querySelectorAll('.wq-glyph');
+      for (var i = 0; i < glyphs.length; i++) glyphs[i].style.transform = '';
+      shared = sharedBaseline(root);
+    }
+    for (var j = 0; j < boxes.length; j++) {
+      if (boxes[j].classList.contains('wq-lit')) {
+        centreOnBaseline(boxes[j], shared);
+      } else {
+        centreBox(boxes[j]);
+      }
+    }
   }
 
   /* Build a boxed span (the .q boxes): the outer span with

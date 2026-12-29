@@ -159,9 +159,13 @@ function start(dom) {
   ok(slots[0].classList.contains('wq-lit'), 'decode stage 1: the first letter is lit');
   const litGlyph = slots[0].querySelector('.wq-glyph');
   ok(litGlyph && litGlyph.textContent === 'c',
-    'decode stage 1: the lit letter rides in the centring span (.wq-glyph) — the highlight centres its ink, not its text box');
+    'decode stage 1: the lit letter rides in the glyph span (.wq-glyph) — the module pins it to the word\'s shared baseline');
   ok(!slots[1].querySelector('.wq-glyph'),
-    'decode stage 1: unlit letters carry no centring span — the treatment belongs to the box only');
+    'decode stage 1: unlit letters carry no glyph span — the treatment belongs to the lit letter only');
+  const gcSrc = fs.readFileSync(path.join(__dirname, 'reading-glyph-centre.js'), 'utf8');
+  ok(gcSrc.includes('centreOnBaseline') && gcSrc.includes('centreBox') &&
+    gcSrc.includes("classList.contains('wq-lit')"),
+    'glyph centring: the module keeps its two treatments distinct — a letter alone in a box is ink-centred (centreBox), a letter in a word is pinned to the shared baseline (centreOnBaseline), routed by the .wq-lit class');
   eq(doc.getElementById('pic-zone').hidden, true,
     'decode: NO picture before the answer — it is the reward');
   eq(dom.window.ReadingQuest.chantText(), '',

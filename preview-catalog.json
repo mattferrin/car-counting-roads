@@ -250,6 +250,11 @@
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-naked"
     },
     {
+      "id": "reading-decode-sun",
+      "label": "Word Solve — decoding (Letters → Sounds), fresh SUN stage 1, the word on one baseline · EXPERIMENTAL",
+      "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-sun"
+    },
+    {
       "id": "reading-alpha",
       "label": "Word Solve — alpha experiment: alphabet line crossing CAT at C · EXPERIMENTAL",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha"
