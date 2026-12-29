@@ -80,19 +80,16 @@
   padding: 6px 14px; min-height: 44px;
 }
 
-/* ---- Celebration banner: right under the equation bar ----
- * Big cheer plus a big pulsing New Mystery button, full-width on
- * mobile. Shown only when the problem is solved; exactly one New
- * Mystery button on the page (the old small bottom one is gone).
- * Slimmed in the layout round (Defect 2): the banner is the biggest
- * single push of the solved caption below the fold, so its padding,
- * cheer and button are all tightened — still big, just not 150px+. */
-.celebrate-banner {
-  display: none; margin-top: 8px; text-align: center;
-  background: linear-gradient(135deg, #fff7d6, #ffe9a8);
-  border: 3px solid #ffbf47; border-radius: 22px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
-  padding: 6px 14px 8px;
-}
+/* ---- Celebration banner ----
+ * The banner's card is NOT declared here: it is single-source in
+ * quest-celebration.css, owned by the shared celebration
+ * component (2026-12-29) — this sheet used to carry a hand-kept
+ * copy of it, and the Word Solve page, which never had a copy,
+ * presented its celebration with no card at all. Do not
+ * re-declare the container here; celebration-container.test.cjs
+ * fails if a page sheet grows one. (This page's one sanctioned
+ * banner remainder — its left-aligned content — is declared at
+ * the sheet-final sweep below.) */
 
 /* ---- Parents (unobtrusive config) ---- */
 .parents {
@@ -115,7 +112,17 @@
 }
 .moved { text-align: center; font-size: 14px; font-weight: 700; color: var(--soft-ink); margin: 2px 0 0; }
 main { text-align: center; }
-.quantities, .choice-row, .caption-bar, .parents, .celebrate-banner { text-align: left; }
+.quantities, .choice-row, .caption-bar, .parents { text-align: left; }
+/* Addition's banner content has always aligned left — this
+ * sweep used to carry .celebrate-banner in its list, against
+ * the card's centre. With the card single-source in
+ * quest-celebration.css (2026-12-29), the alignment is declared
+ * on its own at page specificity so the shared card's centre
+ * cannot take it: the one sanctioned per-page banner remainder
+ * (a text alignment, never the container surface — that stays
+ * the shared component's alone). Registered addition-only in
+ * stylesheet-parity-registry.cjs. */
+.page .celebrate-banner { text-align: left; }
 /* The objects themselves are no longer a tap target (round 3): the
  * choice buttons carry the only move invite, with their nudge. There is no
  * .movable class anywhere now — and no transform animation may ever

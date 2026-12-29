@@ -3,6 +3,28 @@
  * motif and the movement share --qc-dur so they land together.
  * Animations stay paused until the lifecycle adds .qc-playing. */
 
+/* ---- The celebration container — the ONE card every Solve
+ * celebration is presented in, owned here by the shared
+ * celebration component (Matt, 2026-12-29). The banner's card
+ * surface — gold gradient, border, radius, shadow, padding —
+ * is declared in this one rule and nowhere else. Until today
+ * the identical rule lived as hand-kept copies in
+ * addition-quest.css and cancellation-quest.css, and the Word
+ * Solve page, which never had a copy, presented its celebration
+ * bare on the page background — no card at all. A page that
+ * hosts the banner links this sheet and writes the shared
+ * banner-home markup; it must not grow its own celebration
+ * container (celebration-container.test.cjs pins this). The
+ * theme layer (mathachoo-harmony.css) may re-skin this card's
+ * paper and edge, as it does the rest of the reward hierarchy;
+ * the geometry stays here. ---- */
+.celebrate-banner {
+  display: none; margin-top: 8px; text-align: center;
+  background: linear-gradient(135deg, #fff7d6, #ffe9a8);
+  border: 3px solid #ffbf47; border-radius: 22px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
+  padding: 6px 14px 8px;
+}
+
 .qc-stage {
   position: relative;
   height: 86px;
