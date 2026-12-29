@@ -943,8 +943,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-super.js",
-  "sharedHash": "7d0ff92505a29f1c",
-  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: paints the Super dialog variant from updateSuperUI — the locked chest at the top of the keypad card, the ordinary Back button hidden (gone, not disabled) while the objects hide, the Peek button under the keys (peeking eyes, the word Peek, a faded chest, the world return art), and the confirm key's chest promise (check + arrow + chest, super-confirm class, chest aria-label) — and restores the plain dialog outside Super. The dialog elements are read by id from the hosting page, whose markup is byte-identical on both quests. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "81c7553cbfd24d60",
+  "reason": "Single-source in quest-super.js since the 2026-12-28 Super promise screen: paints the Super dialog variant from updateSuperUI — the locked chest at the top of the keypad card, the ordinary Back button hidden (gone, not disabled) while the objects hide, the Peek button in Back's seat at the top of the card (peeking eyes and the word Peek only — Matt's 2026-12-28 revision, replacing the under-the-keys pill that also carried a faded chest and the world return art), and the confirm key's chest promise (check + arrow + chest, super-confirm class, chest aria-label) — and restores the plain dialog outside Super. The dialog elements are read by id from the hosting page, whose markup is byte-identical on both quests. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "parentConfig",

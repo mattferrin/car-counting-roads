@@ -199,8 +199,8 @@ body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button,#operation-
  * semantic green and all geometry/press states remain production-owned. */
 body:has(> .page .stacked-garages) .keypad-card {background:var(--mh-paper);border:1px solid #FFF;}
 body:has(> .page .stacked-garages) .keypad-key:not(.confirm) {background:linear-gradient(180deg,#FFF,var(--mh-tint));border-color:var(--mh-line);color:var(--mh-ink);}
-body:has(> .page .stacked-garages) .keypad-close {background:var(--mh-tint);border-color:var(--mh-control-line);color:var(--mh-control-ink);}
-body:has(> .page .stacked-garages) :is(.keypad-key,.keypad-close):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
+body:has(> .page .stacked-garages) .keypad-close, body:has(> .page .stacked-garages) .keypad-peek {background:var(--mh-tint);border-color:var(--mh-control-line);color:var(--mh-control-ink);}
+body:has(> .page .stacked-garages) :is(.keypad-key,.keypad-close,.keypad-peek):focus-visible {outline:3px solid var(--mh-focus);outline-offset:2px;}
 
 /* Reward hierarchy. All geometry and interaction states remain owned by production CSS/JS. */
 body:has(> .page .stacked-garages) {
@@ -330,7 +330,7 @@ body:has(> main:not(.page)) .privacy-return:hover {text-decoration:underline;}
 #games .choose-world,
 #install :is(.install-primary,.install-play),
 body:has(> main:not(.page)) .privacy-return,
-body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button),
+body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.keypad-peek,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button),
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery),
 body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token,
 body:has(> .page .stacked-garages) #operation-switch,
@@ -430,7 +430,7 @@ body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.co
 body:has(> .page .wq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) #chant-replay {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .stacked-garages) .top-home-badge {box-shadow:none;}
-body:has(> .page .stacked-garages) .keypad-close {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
+body:has(> .page .stacked-garages) .keypad-close, body:has(> .page .stacked-garages) .keypad-peek {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
 body:has(> .page .stacked-garages) .keypad-key.confirm {border-color:#17643F;color:#17643F;}
 body:has(> .page .stacked-garages) .choice-btn {border:3px solid #f2b705;}
 body:has(> .page .stacked-garages) .route-step .i-know {border:2px solid var(--mh-action);color:var(--mh-action);}
@@ -497,7 +497,7 @@ body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled {box-shadow:
 #gate :is(.gate-start,.world-toggle,.parent-choice,.range-handle,.parent-resolution-confirm,.level-card):active,
 #games .choose-world:active,#install :is(.install-primary,.install-play):active,
 body:has(> main:not(.page)) .privacy-return:active,
-body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled),
+body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.keypad-peek,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled),
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):active:not(:disabled),
 body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic):active:not(:disabled),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:active:not(:disabled),
@@ -561,6 +561,7 @@ body:has(> .page .stacked-garages) .play-road button:not(:disabled),
 body:has(> .page .stacked-garages) .play-road button.is-executing:disabled,
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm)),
 body:has(> .page .stacked-garages) .keypad-close,
+body:has(> .page .stacked-garages) .keypad-peek,
 body:has(> .page .stacked-garages) .keypad-key.confirm,
 body:has(> .page .stacked-garages) .choice-btn,
 body:has(> .page .stacked-garages) .route-step .i-know,

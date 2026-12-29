@@ -606,9 +606,9 @@ const ENTRIES = [
       '.top-home', '.top-home:active', 'body[data-theme="mermaids"] .top-home',
       'body:has(> .page .stacked-garages) .top-home',
       'body:has(> .page .stacked-garages) .top-home:active',
-      'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button)',
+      'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.keypad-peek,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button)',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm))',
-      'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled)',
+      'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.keypad-peek,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic):active:not(:disabled)',
@@ -676,10 +676,16 @@ const ENTRIES = [
     id: 'keypad-peek', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', id: 'keypad-peek', classes: ['keypad-peek'] },
     ancestors: [],
-    exception: 'tap-grammar-ledge — the Super dialog\u2019s Peek button ships in keypad-modal.css with the root tap grammar ledge (var(--tap-shadow)) rather than the Porcelain token, exactly like its sibling Back (keypad-close) base rule in the same sheet; white face and rim hold, and it is never disabled (outside Super it is hidden, not disabled)',
+    /* No exception (2026-12-28 revision): Peek sits in Back's
+     * seat at the top of the Super dialog card and wears Back's
+     * exact face — the shared .keypad-close, .keypad-peek seat
+     * rule in keypad-modal.css and Back's own harmony entries —
+     * so it resolves identically to keypad-close. It is never
+     * disabled (outside Super it is hidden, not disabled). */
+    exception: null,
     expect: {
-      rest: { background: '#ffffff', color: 'var(--ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: '#d7e3ef', shadow: 'var(--tap-shadow)' },
-      active: { shadow: 'var(--tap-edge-pressed)' },
+      rest: { background: '#ffffff', color: 'var(--mh-control-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--mh-control-line)', shadow: RAISED },
+      active: { shadow: PRESSED },
     },
     variants: [
       { name: 'attempt-back-emphasis', addClasses: ['attempt-back-emphasis'],
@@ -689,6 +695,7 @@ const ENTRIES = [
     ],
     claims: [
       '.keypad-peek', '.keypad-peek:active', '.keypad-peek.attempt-back-emphasis',
+      'body:has(> .page .stacked-garages) .keypad-peek',
       'body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphasis',
       'body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphasis:active',
     ],

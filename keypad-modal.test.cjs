@@ -62,6 +62,15 @@ for (const { html, css, js } of pages) {
      page.indexOf('id="keypad-close"') < page.indexOf('id="keypad-equation"') &&
      page.split('id="keypad-close"').length === 2,
      `${html}: Back is the keypad card's first control, above the equation`);
+  /* Super Peek seat (Matt, 2026-12-28 revision): exactly one
+   * Peek control in the dialog, seated with Back at the top of
+   * the card — after Back, before the equation — and NOT under
+   * the keys any more (its old seat after the keypad grid). */
+  ok(page.split('id="keypad-peek"').length === 2 &&
+     page.indexOf('id="keypad-peek"') > page.indexOf('id="keypad-close"') &&
+     page.indexOf('id="keypad-peek"') < page.indexOf('id="keypad-equation"') &&
+     page.indexOf('id="keypad-peek"') < page.indexOf('id="keypad-grid"'),
+     `${html}: Peek is a single control in Back's seat at the card top, not under the keys`);
   ok(page.includes('id="keypad-equation"') && page.includes('id="keypad-feedback"'),
      `${html}: equation clone and feedback line present`);
   ok(page.includes('id="attempt-treasures"') &&
@@ -148,17 +157,17 @@ ok(modalCss.includes('overscroll-behavior: contain'),
    'internal scroll does not chain to the page behind');
 ok(/\.keypad-key \{[^}]*min-height: 56px/.test(modalCss),
    'digit keys keep 56px touch targets');
-ok(/\.keypad-close \{[^}]*min-height: 52px/.test(modalCss),
-   'return control keeps 52px touch target');
+ok(/\.keypad-close, \.keypad-peek \{[^}]*min-height: 52px/.test(modalCss),
+   'return control keeps 52px touch target (the shared seat rule Peek wears too)');
 /* Back pattern (Matt, 2026-12-25): top-left, not centred below
  * the keys, and it carries the visible word "Back" (filled in by
  * the shared updateSuperUI, in the other modals' order: arrow,
  * word, themed artwork) instead of artwork alone. The equation
  * is the most prominent thing in the dialog, so it gets clear
  * air on both sides: 18px below Back and 18px below itself. */
-ok(/\.keypad-close \{[^}]*margin: 0 0 18px;/.test(modalCss) &&
-   /\.keypad-close \{[^}]*width: fit-content;/.test(modalCss),
-   'Back sits at the card top-left with an 18px gap below it');
+ok(/\.keypad-close, \.keypad-peek \{[^}]*margin: 0 0 18px;/.test(modalCss) &&
+   /\.keypad-close, \.keypad-peek \{[^}]*width: fit-content;/.test(modalCss),
+   'Back sits at the card top-left with an 18px gap below it — and Peek shares that exact seat rule');
 ok(/\.keypad-equation \{[^}]*margin: 2px 0 18px;/.test(modalCss),
    'equation keeps 18px of air below it, before the treasures');
 ok(!modalCss.includes('margin: 18px auto 0'),
@@ -168,6 +177,18 @@ ok(/\.keypad-back-label \{[^}]*font-weight: 800/.test(modalCss),
 const superScript = read('quest-super.js');
 ok(superScript.includes('keypad-back-label') && superScript.includes('>Back</span>'),
    'shared keypad Back fill includes the visible word "Back"');
+/* Super Peek fill (Matt, 2026-12-28 revision): just the peeking
+ * eyes and the word "Peek." in Back's label span — no faded
+ * chest, no world return art on the button any more. */
+ok(superScript.includes("iconHtml('controls/eyes', 'keypad-peek-icon')") &&
+   superScript.includes('>Peek.</span>'),
+   'shared Super Peek fill is eyes + the visible word "Peek." only');
+ok(!superScript.includes('keypad-peek-art') && !superScript.includes('keypad-peek-chest-faded') &&
+   !modalCss.includes('.keypad-peek-art') && !modalCss.includes('.keypad-peek-chest-faded'),
+   'the retired under-keys Peek pill art (faded chest, world art) is gone from paint and sheet');
+ok(/\.keypad-peek-icon \{[^}]*width: 26px/.test(modalCss) &&
+   /\.keypad-back-arrow \{[^}]*width: 26px/.test(modalCss),
+   'Peek eyes wear the back arrow\u2019s 26px size in the shared seat');
 ok(!/\.keypad-close\.attempt-back-emphasis \{[^}]*margin-top/.test(modalCss) &&
    /\.keypad-close\.attempt-back-emphasis \{[^}]*margin-bottom: 14px;/.test(modalCss),
    'exhausted-attempts Back emphasis grows downward from the top, not with a top margin');
