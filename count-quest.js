@@ -324,7 +324,7 @@
   }
   function runChant(token) {
     chantWith(token, cur.value, function () {}, function () {
-      party.fadeOpening();
+      party.fadeMusic();
     });
   }
 
@@ -446,7 +446,7 @@
     if (firstTap) stats.firstTaps++;
     correctWith(++chantToken, cur.value, function () {
       showParty(firstTap, events);
-    }, function () { party.fadeOpening(); });
+    }, function () { party.fadeMusic(); });
   }
 
   /* ---------- the decoding module's window into this
@@ -469,7 +469,7 @@
       playRivalResponse: playRivalResponse,
       playCorrectFor: function (value, done) {
         correctWith(++chantToken, value, done,
-          function () { party.fadeOpening(); });
+          function () { party.fadeMusic(); });
       },
       showParty: showParty,
       rotation: rotation, stats: stats,
@@ -499,7 +499,7 @@
        * presents over is the new cycle's. */
       renderPattern();
     }
-    party.fadeOpening();
+    party.fadeMusic();
     party.present();
   }
 
