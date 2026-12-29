@@ -46,8 +46,10 @@
  * go button (chest + arrow) — no Back, no other button, no
  * words, no sound; tapping go dismisses it into the keypad,
  * and there is nothing behind it to hit by habit. In the
- * dialog the promise persists: the locked chest sits at the
- * top of the card, the ordinary Back button is GONE (a Back
+ * dialog the promise persists: the locked chest sits
+ * centred in the card below the Peek row (Peek above the
+ * chest, in the corner — Matt, 2026-12-29), the ordinary
+ * Back button is GONE (a Back
  * that peeked was the flaw Matt reported 2026-12-28: Ayan
  * hit it by ordinary-dialog habit and forfeited the chest),
  * and looking is the button in Back's own seat at the top
@@ -135,9 +137,11 @@
     }
 
     /* The Super dialog variant (2026-12-28; full rationale in
-     * the file header): card chest on top, Back gone, Peek in
-     * Back's seat at the top of the card wearing Back's own
-     * geometry (eyes + "Peek" only), confirm = check → chest.
+     * the file header): Back gone, Peek in Back's seat at the
+     * top of the card wearing Back's own geometry (eyes +
+     * "Peek" only), card chest centred below Peek (seat
+     * corrected 2026-12-29: Peek above the chest, in the
+     * corner), confirm = check → chest.
      * Outside Super every trace is removed again. */
     function paintSuperDialog(superHidden, T) {
       var dialogChest = document.getElementById('keypad-super-chest');
@@ -157,7 +161,7 @@
           /* Just the eyes and the word — the Back label's own
            * span and conventions, with Peek's child text
            * ("Peek" — no period, like "Back"; Matt, 2026-12-29).
-           * No faded chest (the card's big locked chest above
+           * No faded chest (the card's big locked chest below
            * already carries the prize) and no world return art. */
           peekBtn.innerHTML =
             deps.iconHtml('controls/eyes', 'keypad-peek-icon') +

@@ -319,7 +319,14 @@ async function startSuper(t, game) {
       'no faded chest and no world art on the Peek button');
     assert.equal(peekEl.textContent.trim(), 'Peek', 'Peek carries no text beyond its word');
     assert.equal(d.querySelector('#keypad-super-chest').hidden, false,
-      'the locked chest sits at the top of the Super dialog card');
+      'the locked chest sits in the Super dialog card, below the Peek row');
+    /* Placement correction (Matt, 2026-12-29): Peek is ABOVE
+     * the chest, in the corner — the chest follows Peek (and
+     * the hidden Back) and still precedes the equation. */
+    assert.equal(d.querySelector('#keypad-super-chest').previousElementSibling.id, 'keypad-peek',
+      'the dialog chest sits below Peek, not above it');
+    assert.equal(d.querySelector('#keypad-super-chest').nextElementSibling.id, 'keypad-equation',
+      'the dialog chest sits directly above the equation');
     assert(d.querySelector('#keypad-super-chest svg'), 'the dialog chest is painted');
     assert(d.querySelector('#keypad-ok').classList.contains('super-confirm'),
       'the confirm key promises the chest in Super');

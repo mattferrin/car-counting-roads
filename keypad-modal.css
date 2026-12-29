@@ -149,7 +149,12 @@
  * (Matt, 2026-12-25): this button's 18px bottom margin
  * above it and the equation's own 18px margin below it,
  * before the treasures. The compact tiers below shrink
- * both gaps together on short viewports. */
+ * both gaps together on short viewports. In the Super
+ * variant the chest sits between Peek and the equation
+ * instead (see below): Peek's gap to the chest shrinks to
+ * the chest's old 6px gap and the chest carries this 18px
+ * gap on to the equation, so the equation's air is the
+ * same and nothing below it moves. */
 .keypad-close, .keypad-peek {
   margin: 0 0 18px; background: #f2f7fc; border: 2px solid #d7e3ef; cursor: pointer;
   border-radius: 999px; box-shadow: var(--tap-shadow);
@@ -168,11 +173,23 @@
  * defeat the [hidden] attribute on either button. */
 .keypad-close[hidden], .keypad-peek[hidden] { display: none; }
 
-/* The Super dialog variant's card chest (2026-12-28): the
- * locked chest at the top of the card while the objects hide —
- * the promise, inside the dialog — painted by quest-super.js
- * and hidden again outside Super. */
-.keypad-super-chest { text-align: center; margin: 0 0 6px; }
+/* The Super dialog variant's card chest (2026-12-28; seat
+ * corrected 2026-12-29, Matt: Peek belongs ABOVE the chest, in
+ * the corner): the Close/Peek row is the card's first row —
+ * Peek (Super) and Back (ordinary) both occupy the true top
+ * corner — and the locked chest sits centred BELOW that row,
+ * above the equation, while the objects hide — the promise,
+ * inside the dialog — painted by quest-super.js and hidden
+ * again outside Super. Its 18px bottom margin is the gap
+ * Peek/Back otherwise gives the equation, and Peek's own
+ * bottom margin shrinks to this chest's old 6px gap in Super
+ * (the :has rule below; the exhausted-emphasis margin is
+ * Peek's own and is left alone), so the card's total rhythm
+ * — and the equation's position — is unchanged. In the
+ * ordinary dialog the chest is display:none, so this order
+ * changes nothing there. */
+.keypad-super-chest { text-align: center; margin: 0 0 18px; }
+.keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 6px; }
 .keypad-super-chest[hidden] { display: none; }
 .keypad-super-chest .lt-icon.keypad-super-chest-icon { width: 76px; height: 76px; }
 
@@ -241,6 +258,7 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphas
   .keypad-grid { gap: 6px; }
   .keypad-key { min-height: 48px; font-size: 24px; }
   .keypad-close, .keypad-peek { margin-bottom: 10px; min-height: 48px; }
+  .keypad-super-chest { margin-bottom: 10px; }
   .lt-icon.keypad-peek-icon { width: 32px; height: 32px; }
 }
 @media (max-height: 430px) {
