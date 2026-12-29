@@ -92,6 +92,17 @@
         lastPlayed: 'dog', debutId: null, log: ['seed hammer-final scenario'] });
       out.firstPick = { id: 'hammer', via: 'forced' };
     },
+    /* SUN decoding at stage 1 — the word banner's lit first
+     * letter (Matt's 2026-12-29 baseline report was this exact
+     * screen). One tap away for the eye. */
+    'decode-sun': function (rotation, out) {
+      rotation.restore({
+        active: [entryState('sun', 1, 0, 0, 0), entryState('cat', 1, 0, 0, 0),
+          entryState('dog', 1, 0, 0, 0)],
+        counters: { sun: 0, cat: 2, dog: 1 }, retired: [], parked: [],
+        lastPlayed: 'dog', debutId: null, log: ['seed decode-sun scenario'] });
+      out.firstPick = { id: 'sun', via: 'forced' };
+    },
     'rotation': function (rotation, out) {
       rotation.restore({
         active: [entryState('cat', 2, 1, 4, 2), entryState('dog', 1, 0, 3, 1),
@@ -133,7 +144,7 @@
     var wqSettings = (window.WordQuestSettings && window.WordQuestSettings.read)
       ? window.WordQuestSettings.read() : null;
     var pinnedScenario = ['stage4', 'naked', 'rotation', 'digraph',
-      'sounds4', 'sounds5', 'decode-stage4', 'decode-naked',
+      'sounds4', 'sounds5', 'decode-stage4', 'decode-naked', 'decode-sun',
       'cake-middle', 'sun-middle', 'hammer-final']
       .indexOf(spec.scenario) >= 0;
     var bank = IDS;
@@ -169,7 +180,8 @@
 var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
   'rival', 'placement', 'sounds4', 'sounds5', 'digraph',
   'cake-middle', 'sun-middle', 'hammer-final',
-  'decode', 'decode-rival', 'decode-stage4', 'decode-naked', 'alpha'];
+  'decode', 'decode-rival', 'decode-stage4', 'decode-naked', 'alpha',
+  'decode-sun'];
 
 function validPair(key, value) {
   if (key === 'v') return value === '1';
