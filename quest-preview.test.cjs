@@ -379,6 +379,10 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
         'super-' + opKey + '-dialog: Peek is just eyes + "Peek"');
       eq(d.querySelector('#keypad-super-chest').hidden, false,
         'super-' + opKey + '-dialog: the card chest is shown');
+      eq(d.querySelector('#keypad-super-chest').previousElementSibling.id, 'keypad-peek',
+        'super-' + opKey + '-dialog: the card chest sits below Peek, which is in the corner above it (Matt, 2026-12-29)');
+      eq(d.querySelector('#keypad-super-chest').nextElementSibling.id, 'keypad-equation',
+        'super-' + opKey + '-dialog: the card chest sits directly above the equation');
       ok(d.querySelector('#keypad-ok').classList.contains('super-confirm'),
         'super-' + opKey + '-dialog: the confirm key promises the chest');
       eq(dialogLoad.capture, null,

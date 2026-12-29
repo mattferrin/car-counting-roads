@@ -71,6 +71,16 @@ for (const { html, css, js } of pages) {
      page.indexOf('id="keypad-peek"') < page.indexOf('id="keypad-equation"') &&
      page.indexOf('id="keypad-peek"') < page.indexOf('id="keypad-grid"'),
      `${html}: Peek is a single control in Back's seat at the card top, not under the keys`);
+  /* Placement correction (Matt, 2026-12-29): Peek sits ABOVE
+   * the treasure chest, in the corner — the Close/Peek row is
+   * the card's first row and the Super chest follows it, still
+   * before the equation. Before this, the chest was the card's
+   * first child and pushed Peek to the second row in Super. */
+  ok(page.split('id="keypad-super-chest"').length === 2 &&
+     page.indexOf('id="keypad-close"') < page.indexOf('id="keypad-peek"') &&
+     page.indexOf('id="keypad-peek"') < page.indexOf('id="keypad-super-chest"') &&
+     page.indexOf('id="keypad-super-chest"') < page.indexOf('id="keypad-equation"'),
+     `${html}: Close/Peek row first, Super chest below it and above the equation`);
   ok(page.includes('id="keypad-equation"') && page.includes('id="keypad-feedback"'),
      `${html}: equation clone and feedback line present`);
   ok(page.includes('id="attempt-treasures"') &&
@@ -170,6 +180,17 @@ ok(/\.keypad-close, \.keypad-peek \{[^}]*margin: 0 0 18px;/.test(modalCss) &&
    'Back sits at the card top-left with an 18px gap below it — and Peek shares that exact seat rule');
 ok(/\.keypad-equation \{[^}]*margin: 2px 0 18px;/.test(modalCss),
    'equation keeps 18px of air below it, before the treasures');
+/* Placement correction spacing (Matt, 2026-12-29): in Super the
+ * chest carries the seat's 18px gap on to the equation and
+ * Peek's gap to the chest is the chest's old 6px, so the
+ * equation's position and the card's total rhythm are
+ * unchanged; the compact tier shrinks the chest's gap with
+ * the seat's, and the exhausted Peek emphasis margin is not
+ * overridden. */
+ok(modalCss.includes('.keypad-super-chest { text-align: center; margin: 0 0 18px; }') &&
+   modalCss.includes('.keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 6px; }') &&
+   modalCss.includes('.keypad-super-chest { margin-bottom: 10px; }'),
+   'Super chest below Peek carries the 18px equation gap (10px compact); Peek-to-chest is 6px, emphasis margin untouched');
 ok(!modalCss.includes('margin: 18px auto 0'),
    'old centred below-the-keys Back placement retired');
 ok(/\.keypad-back-label \{[^}]*font-weight: 800/.test(modalCss),
