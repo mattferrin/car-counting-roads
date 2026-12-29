@@ -85,6 +85,38 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
   eq(QP.buildFragment({ kind: 'landing', operation: 'cancellation',
       range: { lower: 0, upper: 50 } }, Profiles),
     '#v=1&kind=landing&op=sub&range=0-50', 'landing-sub canonical link');
+  deep(QP.parseFragment('#v=1&kind=inverse&op=add'),
+    { kind: 'inverse', operation: 'addition', range: null, seed: 1, theme: null },
+    'parse inverse-add');
+  deep(QP.parseFragment('#v=1&kind=inverse&op=sub'),
+    { kind: 'inverse', operation: 'cancellation', range: null, seed: 1, theme: null },
+    'parse inverse-sub');
+  eq(QP.parseFragment('#v=1&kind=inverse'), null, 'inverse without op rejected');
+  eq(QP.parseFragment('#v=1&kind=inverse&op=add&stage=dialog'), null,
+    'stage on the inverse kind rejected');
+  eq(QP.buildFragment({ kind: 'inverse', operation: 'addition' }, Profiles),
+    '#v=1&kind=inverse&op=add', 'inverse-add canonical link');
+  eq(QP.buildFragment({ kind: 'inverse', operation: 'cancellation' }, Profiles),
+    '#v=1&kind=inverse&op=sub', 'inverse-sub canonical link');
+  /* The inverse overlay config always satisfies
+   * InverseQuest.allowed(): guided on, both operations on,
+   * and — with QuestRange at hand, as the browser entry has
+   * it — a range the inverse pool can form in, even when the
+   * link names an infeasible one. */
+  {
+    const inv = QP.configFor(QP.parseFragment('#v=1&kind=inverse&op=sub'), Profiles);
+    eq(inv.modes.guided, true, 'inverse config: guided on');
+    deep(inv.operations, { addition: true, cancellation: true },
+      'inverse config: both operations on');
+    global.QuestRange = require('./quest-range.js');
+    deep(QP.configFor(QP.parseFragment('#v=1&kind=inverse&op=sub&range=0-10'),
+      Profiles).range, { lower: 0, upper: 20 },
+      'inverse config: an infeasible named range falls back to the default');
+    deep(QP.configFor(QP.parseFragment('#v=1&kind=inverse&op=sub&range=0-50'),
+      Profiles).range, { lower: 0, upper: 50 },
+      'inverse config: a feasible named range is honoured');
+    delete global.QuestRange;
+  }
   eq(QP.parseFragment('#v=1&kind=power&op=add&op=sub'), null, 'duplicate key rejected');
   eq(QP.parseFragment('#v=1&kind=power&op=add&bogus=1'), null, 'unknown key rejected');
   deep(QP.parseFragment('#v=1&kind=reset&range=0-5'),
@@ -129,6 +161,21 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'landing session: the fixed landing problem');
     deep(active.range, range, 'landing session: the range the link names');
     eq(built.pair, null, 'landing session: no Power pair');
+  }
+}
+
+/* ---- pure session: kind=inverse commits nothing ---- */
+{
+  const deps = {
+    freshSession: require('./quest-progression.js').freshSession,
+    createPatternState: require('./pattern-victories.js').createState,
+    powerPair: () => null, rand: () => 0.5 };
+  for (const fragment of ['#v=1&kind=inverse&op=add', '#v=1&kind=inverse&op=sub']) {
+    const built = QP.sessionFor(QP.parseFragment(fragment), deps);
+    eq(built.session.journey, undefined,
+      'inverse session: no committed journey — the controllers seed ' +
+      'the inverse scope from the overlay config themselves');
+    eq(built.pair, null, 'inverse session: no Power pair');
   }
 }
 
@@ -459,8 +506,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     eq(block[1], drive.renderLinksHtml(catalog),
       'dev-config.html list equals the catalog rendering (no drift)');
     deep(catalog.preexisting.map((p) => p.link), [
-      'https://mathachoo.com/test/addition-quest.html?inverse=add',
-      'https://mathachoo.com/test/cancellation-quest.html?inverse=sub',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=inverse&op=add',
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=inverse&op=sub',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=naked',
@@ -496,6 +543,50 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens',
       'https://mathachoo.com/test/index.html#countQuest=session'],
       'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links)');
+  }
+
+  /* ---- kind=inverse: the inverse-quest bridge ----
+   * inverse-quest.js reads the validated spec from
+   * quest-preview-early.js (loaded ahead of it on the pages);
+   * stand the spec in before the module runs, exactly where
+   * the real script order puts it. (These pins live here, not
+   * in inverse-quest.test.cjs: that file sits one line under
+   * its size cap, with no room for a new block.) */
+  {
+    const { JSDOM } = require('jsdom');
+    const readSrc = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+    const inverseSource = readSrc('inverse-quest.js');
+    const celebrationSource = readSrc('quest-celebration.js');
+    const bridge = (page, urlPath, spec) => {
+      const dom = new JSDOM(readSrc(page),
+        { url: 'https://mathachoo.com' + urlPath, runScripts: 'outside-only' });
+      const w = dom.window;
+      w.QuestGeometry = require('./quest-geometry.js');
+      w.QuestRange = require('./quest-range.js');
+      w.CountingPlan = require('./counting-plan.js');
+      w.CountingPresentation = require('./counting-presentation.js');
+      w.QuestProfiles = Profiles;
+      if (spec) w.QuestPreviewEarly = { spec };
+      w.eval(celebrationSource); w.eval(inverseSource);
+      return w;
+    };
+    const S = (kind, operation) => ({ kind, operation, range: null, seed: 1, theme: null });
+    const cases = [
+      ['cancellation-quest.html', S('inverse', 'cancellation'), true, '&inverse=sub'],
+      ['addition-quest.html', S('inverse', 'addition'), true, '&inverse=add'],
+      ['cancellation-quest.html', S('inverse', 'addition'), false, ''],
+      ['cancellation-quest.html', S('solve', 'cancellation'), false, '']];
+    for (const [page, spec, want, query] of cases) {
+      const w = bridge(page, '/test/' + page, spec);
+      eq(w.InverseQuest.preview, want, `bridge ${spec.kind}/${spec.operation} on ${page}: preview`);
+      eq(w.InverseQuest.first, want, `bridge ${spec.kind}/${spec.operation} on ${page}: first`);
+      if (want) eq(w.InverseQuest.query, query, 'bridge: the query converges to the first key');
+      w.close();
+    }
+    const prod = bridge('cancellation-quest.html', '/cancellation-quest.html',
+      S('inverse', 'cancellation'));
+    eq(prod.InverseQuest.preview, false, 'bridge: a production pathname ignores a spec');
+    prod.close();
   }
 
   console.log(`quest-preview: ${checks} checks passed`);

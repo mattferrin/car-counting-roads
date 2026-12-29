@@ -62,6 +62,27 @@
  * gets today — no move jingle at all — can be dropped into
  * and triggered by hand, for both operations. Entry-only
  * like solve.
+ *
+ * Added 2026-12-29 (the inverse pair as a state link): kind
+ * `inverse` — the guided inverse-pair lesson itself. The
+ * query form (?inverse=add|sub) is NOT a state link: its gate
+ * exemption asks InverseQuest.allowed() of the DEVICE's saved
+ * config, so a cold arrival bounces to the landing gate
+ * whenever that config turns guided challenges off, enables
+ * only one operation, carries an unresolved legacy row, or
+ * names a range the inverse pool cannot form in (a maximum
+ * of 10 empties it) — exactly the profiles a parent testing
+ * on their own phone is likely to have. The fragment form
+ * seeds this module's overlay instead: configFor's forced
+ * guided + both-operations config always satisfies allowed(),
+ * inverse-quest.js reads the validated spec from
+ * quest-preview-early.js (loaded ahead of it) and treats the
+ * arrival as the lesson's first stage, and the controllers
+ * direct-mount the pair from that overlay config, exactly as
+ * a query arrival does from an allowed saved config. No
+ * session record is seeded: the lesson's journey lives in
+ * the overlay at the inverse scope the controllers already
+ * use. Entry-only like solve: capture never names it.
  */
 (function (root) {
   'use strict';
@@ -114,7 +135,7 @@
    * fragment — capturing an untouched reset state yields no
    * fragment at all. */
   /* Kinds whose link names an operation. */
-  var OP_KINDS = { power: true, solve: true, super: true, landing: true };
+  var OP_KINDS = { power: true, solve: true, super: true, landing: true, inverse: true };
 
   /* The trailing optional keys, in canonical order: range,
    * seed, theme — each present only when it differs from the
@@ -150,6 +171,26 @@
           modes: { guided: true, free: true }, independentAnswers: true,
           soundAllowed: true, theme: 'cars', range: { lower: 0, upper: 20 } };
     if (spec.range) config.range = { lower: spec.range.lower, upper: spec.range.upper };
+    if (spec.kind === 'inverse' && spec.range) {
+      /* The inverse pair is fixed and its pool is narrow
+       * (quest-range.js inversePool): a named range the pool
+       * cannot form in leaves InverseQuest.allowed() false, so
+       * the link would land on ordinary play instead of the
+       * board it names. The link's promise is the board, so an
+       * infeasible named range falls back to the default range
+       * the config already carries; a feasible one is honoured.
+       * The check rides QuestRange where it is at hand (the
+       * browser entry, which loads after quest-range.js); the
+       * pure Node path keeps the named range untouched. */
+      var Range = root.QuestRange ||
+        (typeof globalThis !== 'undefined' ? globalThis.QuestRange : null);
+      if (Range && Range.inversePool &&
+          !Range.inversePool(config.range).length) {
+        var seeded = Profiles && Profiles.defaultConfig
+          ? Profiles.defaultConfig().range : { lower: 0, upper: 20 };
+        config.range = { lower: seeded.lower, upper: seeded.upper };
+      }
+    }
     if (spec.theme) config.theme = spec.theme;
     config.operations = { addition: true, cancellation: true };
     config.modes = { guided: true, free: true };
