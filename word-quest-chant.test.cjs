@@ -194,6 +194,15 @@ function bootClips(url) {
 function flush() {
   return new Promise((res) => setTimeout(res, 40));
 }
+/* Wait for a condition (the trace's reveal rides an animation
+ * frame; fixed sleeps flake under parallel-suite contention). */
+async function until(fn, what) {
+  const t0 = Date.now();
+  while (!fn()) {
+    if (Date.now() - t0 > 5000) throw new Error('until: timed out — ' + what);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
 pending.push((async () => {
   const { dom, played, fetched } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
@@ -244,6 +253,86 @@ pending.push((async () => {
     'clips-silent: the visual chant completes and the choices appear');
   dom.window.close();
 }
+
+/* ---- the rival's moment (Matt, 2026-12-28) ----
+ * The completion party NEVER mentions the rival, in either
+ * operation: the rival gets its moment AT ITS TAP — the
+ * gated praise phrase, then the rival word's own chant
+ * (whole / segmented anchored on the rival sound / whole),
+ * the voices alternating across the whole response — and a
+ * correct tap answers with the TARGET's chant, the party
+ * presenting only when the chant ends (the shared success
+ * jingle follows the chant, never under it). */
+pending.push((async () => {
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
+  const doc = start(dom);
+  const w = dom.window;
+  await until(() => doc.querySelectorAll('.wq-chip').length === 3,
+    'the decode trio reveals');
+  deep(played, [], 'rival (decode): the encounter opens silent — no chant before the answer');
+  const clips = w.ReadingWordClips;
+  eq(clips.phrases['praise-almost'], true,
+    'rival (decode): the praise phrase is vouched in the manifest');
+  ok(clips.rivals.city && clips.rivals.city.whole,
+    'rival (decode): CITY — a non-bank rival word — has vouched clips');
+  const kiteMid = clips.clips.kite.seg ? 'audio/girl/word-kite-seg.mp3'
+    : 'audio/girl/word-kite.mp3';
+  const chips = [...doc.querySelectorAll('.wq-chip')];
+  eq(chips.length, 3, 'rival (decode): the trio is up');
+  chips.find((b) => b.dataset.role === 'rival').click();
+  await until(() => played.length === 4, 'the rival response plays');
+  deep(played, ['audio/girl/praise-almost.mp3', 'audio/boy/word-kite.mp3',
+      kiteMid, 'audio/boy/word-kite.mp3'],
+    'rival (decode): praise (girl), then KITE whole (boy) / segmented at K (girl) / whole (boy)');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'rival (decode): the tap does not complete the word');
+  ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')),
+    'rival (decode): every choice stays live — no lock, no grey');
+  ok(w.ReadingQuest.statText().includes('Encounters completed: 0'),
+    'rival (decode): the encounter state is untouched');
+  chips.find((b) => b.dataset.role === 'target').click();
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'correct (decode): the party waits for the chant — the jingle never jumps it');
+  await until(() => played.length === 7, 'the reward chant plays');
+  deep(played.slice(4), ['audio/boy/word-cat.mp3', 'audio/girl/word-cat-seg.mp3',
+      'audio/boy/word-cat.mp3'],
+    'correct (decode): CAT chants whole / segmented / whole, then the party');
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    'correct (decode): the party presents when the chant ends');
+  ok(!doc.getElementById('cheer').textContent.includes('Kite'),
+    'correct (decode): the party says nothing about the rival');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'rival (decode): no device speech anywhere in the flow');
+  dom.window.close();
+})());
+pending.push((async () => {
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival');
+  const doc = start(dom);
+  await flush();
+  deep(played, [], 'rival (encoding): the seeded skip leaves the clips silent');
+  const key = (g) => [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => b.dataset.letter === g);
+  key('k').click();
+  eq(key('k').disabled, true,
+    'rival (encoding): the tap still locks the rival key — its settled behaviour');
+  await until(() => played.length === 4, 'the rival response plays');
+  const kiteMid = dom.window.ReadingWordClips.clips.kite.seg
+    ? 'audio/girl/word-kite-seg.mp3' : 'audio/girl/word-kite.mp3';
+  deep(played, ['audio/girl/praise-almost.mp3', 'audio/boy/word-kite.mp3',
+      kiteMid, 'audio/boy/word-kite.mp3'],
+    'rival (encoding): the same canonical answer — praise, then KITE\'s chant');
+  key('c').click();
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    'rival (encoding): the correct tap completes');
+  ok(!/K says|CAT takes C/.test(doc.getElementById('cheer').textContent),
+    'rival (encoding): the party never mentions the rival');
+  eq(played.length, 4, 'rival (encoding): the completion adds no rival audio');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'rival (encoding): no device speech anywhere in the flow');
+  dom.window.close();
+})());
 
 /* ---- the alphabet line (Matt, 2026-12-28): post-answer ----
  * Promoted from the scenario=alpha experiment into the game,

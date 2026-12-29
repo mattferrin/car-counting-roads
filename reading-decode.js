@@ -437,32 +437,49 @@ function revealDecodeChoices() {
 }
 
 function onDecodePick(btn, item) {
-  if (btn.disabled) return;
+  if (btn.disabled || S.cur().done) return;
   if (item.role === 'target') { finishDecode(); return; }
-  /* A wrong picture — the rival included — is simply NOT
-   * ACCEPTED, the Power of Ten rule: nothing is said, nothing
-   * is shown, nothing greys or locks, and the encounter state
-   * is untouched; the choice stays live and she chooses
-   * again. The rival's line survives only where it was never
-   * a wrong-tap response: the completion party carries it
-   * (showParty), because there it is the word's own story,
-   * not feedback on a tap. */
+  if (item.role === 'rival') {
+    /* The rival's moment is the tap itself (Matt, 2026-12-28):
+     * praise — "Good job — almost!" — then the rival word's
+     * own chant, affirming the true fact she just used (K
+     * does say kuh, in KITE). Otherwise the tap is exactly a
+     * wrong tap: no completion, no lock, no grey, no state
+     * change; the choice stays live. And the completion party
+     * never mentions the rival again — its moment was here. */
+    S.playRivalResponse(item.id);
+    return;
+  }
+  /* A plain-wrong picture is simply NOT ACCEPTED, the Power
+   * of Ten rule: nothing is said, nothing is shown, nothing
+   * greys or locks, and the encounter state is untouched;
+   * the choice stays live and she chooses again. */
 }
 
 /* The reward, in place: the picture and the chant arrive —
  * the two things the encounter withheld — and the shared
- * party celebrates on this same screen. */
+ * party celebrates on this same screen. The order is the
+ * settled one: the target word's chant first (whole /
+ * segmented / whole, from its verified clips), and only
+ * when the chant ends does the party present, so the
+ * success jingle — the shared celebration song, the same
+ * one mathematics sings — follows the chant, never under
+ * it, through the same celebration path. */
 function finishDecode() {
+  if (S.cur().done) return;
+  S.cur().done = true;
   finishTraceNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
-  // The reward chant is recorded as data; it is spoken by the
-  // party, never displayed (the chant has no text surface).
+  // The reward chant is recorded as data and spoken by
+  // playChantFor, never displayed (no text surface).
   S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
   var firstTap = S.cur().clean;
   var events = S.rotation.record(S.cur().id, { firstTap: firstTap, naked: false });
   S.stats.encounters++;
   if (firstTap) S.stats.firstTaps++;
-  S.showParty(S.cur().word, firstTap, events, false);
+  S.playChantFor(S.cur().word, S.cur().pos, function () {
+    S.showParty(S.cur().word, firstTap, events, false);
+  });
 }
 
   window.ReadingDecode = { start: start, drawTrace: drawTrace,

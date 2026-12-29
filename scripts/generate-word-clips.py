@@ -48,6 +48,14 @@ whose clip still fails is FLAGGED in the report and left out
 of the manifest (its chant stays visual-only in the game)
 rather than shipped as a bad take.
 
+The rival's moment (Matt, 2026-12-28) needs clips beyond the
+bank: tapping a rival picture (decoding) or the rival key
+(encoding) answers with praise — "Good job — almost!" — then
+the RIVAL word's own chant. KITE and CAT are bank words;
+CITY is not, so it is generated as an extra (EXTRA_WORDS,
+manifest `rivals`), and the praise line as a phrase
+(PHRASES, manifest `phrases`) — all through the same gate.
+
 The run is RESUMABLE: transcripts are checkpointed to
 <work>/transcripts.jsonl and judgments to
 <work>/verification-partial.json as they land, and attempt
@@ -92,6 +100,22 @@ WORDS = [
     ("kite", "kite", "kuh", "ite"),
 ]
 
+# Non-bank words whose clips ship for the rival response:
+# id, word, the stage-1 target's respelled sound and the
+# remainder chunk, exactly as in WORDS. CITY is SUN's
+# decoding rival (and SNAKE's encoding example word).
+EXTRA_WORDS = [
+    ("city", "city", "sss", "ity"),
+]
+
+# Spoken phrases, generated and gated like the word clips:
+# id (also the clip's file stem) and the exact words the
+# transcript must be. The praise is the rival tap's first
+# beat, in each canonical voice.
+PHRASES = [
+    ("praise-almost", ["good", "job", "almost"]),
+]
+
 # How Whisper may render each respelled sound. A token outside
 # the set for the clip's sound (and outside its remainder set)
 # fails the clip — this is what keeps "cuckoo" out. Repeated
@@ -121,7 +145,7 @@ REMAINDER_TOKENS = {
     "ig": {"ig"}, "us": {"us"}, "en": {"en"}, "up": {"up"},
     "ed": {"ed"}, "ish": {"ish", "esh"}, "uck": {"uck", "uk"},
     "oon": {"oon", "un"}, "ake": {"ake", "ache"},
-    "ite": {"ite", "ight", "it"},
+    "ite": {"ite", "ight", "it"}, "ity": {"ity", "itty"},
 }
 
 
@@ -253,6 +277,14 @@ def check_whole(word, transcript):
             "transcript %r != word %r" % (transcript, word))
 
 
+def check_phrase(words, transcript):
+    toks = norm_tokens(transcript)
+    if toks == words:
+        return True, "transcript %r is the phrase" % (transcript,)
+    return (False, "transcript %r != phrase %r"
+            % (transcript, " ".join(words)))
+
+
 def check_seg(sound, remainder, transcript):
     toks = [squeeze(t) for t in norm_tokens(transcript)]
     sounds = SOUND_TOKENS[sound]
@@ -272,6 +304,14 @@ def check_seg(sound, remainder, transcript):
 
 def whole_attempts(word):
     return [(word, 100), (word, 95), (word, 108)]
+
+
+def phrase_attempts(pid):
+    if pid == "praise-almost":
+        return [("Good job — almost!", 100),
+                ("Good job, almost!", 100),
+                ("Good job! Almost!", 108)]
+    return []
 
 
 def seg_attempts(wid, sound, remainder):
@@ -313,7 +353,7 @@ def main():
             json.dump([results[k] for k in sorted(results)], f, indent=1)
 
     jobs = []  # (wid, word, kind, voice, sound, remainder)
-    for wid, word, sound, remainder in WORDS:
+    for wid, word, sound, remainder in WORDS + EXTRA_WORDS:
         for voice in VOICES:
             jobs.append((wid, word, "whole", voice, sound, remainder))
             jobs.append((wid, word, "seg", voice, sound, remainder))
@@ -388,10 +428,11 @@ def main():
     # never really spent). Rescue variants keep the same sounds
     # with spellings the detector accepts; the verification gate
     # itself is unchanged and fully applied to every rescue take.
+    LOOKUP = {w[0]: w for w in WORDS + EXTRA_WORDS}
     for (wid, kind, voice), row in list(results.items()):
-        if not row.get("transcript"):
+        if not row.get("transcript") or kind == "phrase":
             continue
-        wobj = {w[0]: w for w in WORDS}[wid]
+        wobj = LOOKUP[wid]
         if kind == "whole":
             ok, why = check_whole(wobj[1], row["transcript"])
             lo, hi = 0.15, 2.0
@@ -408,6 +449,7 @@ def main():
         ("bus", "seg"): "buh, buh, uss",
         ("pig", "seg"): "puh, puh, ihg",
         ("sun", "seg"): "sss, sss, unn",
+        ("city", "seg"): "sss, sss, itty",
     }
     for job in jobs:
         wid, word, kind, voice, sound, remainder = job
@@ -454,12 +496,113 @@ def main():
             if ok:
                 break
 
+    # 2.7) a documented RETRY family for a clip that failed
+    #    its three attempts on real takes (not a synthesis
+    #    refusal): KITE's segmented part — the girl passed,
+    #    the boy's takes spelled the chunks out as letters
+    #    ("K-K-I-T"). KITE is CAT's rival, and the rival tap
+    #    chants the rival word anchored on the rival sound,
+    #    so this take is the one the rival response needs.
+    #    The variants lean on the fuller syllable renderings
+    #    the gate already accepts ("kah" for the sound);
+    #    the gate itself is unchanged and fully applied.
+    #    At most three, then the word honestly stays
+    #    whole-only and the rival chant falls back to
+    #    whole / whole / whole.
+    RETRY_TEXTS = {
+        ("kite", "seg"): [("kah, kah, ite", 118),
+                          ("kuh, kuh, ite", 108),
+                          ("kah, kah, ight", 100)],
+    }
+    for (wid, kind), tries in sorted(RETRY_TEXTS.items()):
+        wobj = LOOKUP[wid]
+        word, sound, remainder = wobj[1], wobj[2], wobj[3]
+        for voice in VOICES:
+            row = results.get((wid, kind, voice))
+            if not row or row["pass"] or \
+                    row["note"] == "synthesis failed":
+                continue
+            for n, (text, speed) in enumerate(tries, 1):
+                dest = os.path.join(
+                    staging, "%s-%s-%s-r%d-p.mp3" % (voice, wid, kind, n))
+                if os.path.exists(dest) and os.path.getsize(dest) > 2000:
+                    dur = duration(dest)
+                else:
+                    name = "%s-%s-%s-r%d.mp3" % (voice, wid, kind, n)
+                    rel = os.path.relpath(os.path.join(staging, name), ws)
+                    raw = synthesize(text, VOICES[voice], speed, rel)
+                    if raw is None:
+                        continue
+                    dur = process(raw, dest)
+                transcript = transcribe(dest)
+                if kind == "whole":
+                    ok, why = check_whole(word, transcript)
+                    lo, hi = 0.15, 2.0
+                else:
+                    ok, why = check_seg(sound, remainder, transcript)
+                    lo, hi = 0.3, 6.0
+                if not (lo <= dur <= hi):
+                    ok, why = False, "implausible duration %.2fs" % dur
+                results[(wid, kind, voice)] = {
+                    "word": wid, "kind": kind, "voice": voice,
+                    "pass": ok, "attempts": 3 + n,
+                    "transcript": transcript, "text": text,
+                    "speed": speed, "duration": round(dur, 2),
+                    "note": "documented retry variant %r: %s" % (text, why),
+                    "file": dest}
+                save_partial()
+                print("%s %s %s retry%d: %s (%r)" % (
+                    voice, wid, kind, n,
+                    "PASS" if ok else "fail: " + why, transcript), flush=True)
+                if ok:
+                    break
+
+    # 2.8) phrases: the rival tap's praise line, one clip per
+    #    voice — synthesized, processed and gated exactly like
+    #    a word clip (the gate is exact: the transcript IS the
+    #    phrase's words, nothing more, nothing else).
+    for pid, words in PHRASES:
+        for voice in VOICES:
+            row = results.get((pid, "phrase", voice))
+            if row and row["pass"]:
+                continue
+            for n, (text, speed) in enumerate(phrase_attempts(pid), 1):
+                dest = os.path.join(
+                    staging, "%s-%s-phrase-a%d-p.mp3" % (voice, pid, n))
+                if os.path.exists(dest) and os.path.getsize(dest) > 2000:
+                    dur = duration(dest)
+                else:
+                    name = "%s-%s-phrase-a%d.mp3" % (voice, pid, n)
+                    rel = os.path.relpath(os.path.join(staging, name), ws)
+                    raw = synthesize(text, VOICES[voice], speed, rel)
+                    if raw is None:
+                        continue
+                    dur = process(raw, dest)
+                transcript = transcribe(dest)
+                ok, why = check_phrase(words, transcript)
+                if not (0.4 <= dur <= 3.0):
+                    ok, why = False, "implausible duration %.2fs" % dur
+                results[(pid, "phrase", voice)] = {
+                    "word": pid, "kind": "phrase", "voice": voice,
+                    "pass": ok, "attempts": n,
+                    "transcript": transcript, "text": text,
+                    "speed": speed, "duration": round(dur, 2),
+                    "note": why, "file": dest}
+                save_partial()
+                print("%s %s phrase a%d: %s (%r)" % (
+                    voice, pid, n,
+                    "PASS" if ok else "fail: " + why, transcript), flush=True)
+                if ok:
+                    break
+
     # 3) install passing clips + write the manifest. Only
     # clips the manifest vouches for are installed — a kind
     # counts only when BOTH voices passed it, so a lone passing
     # take (whose pair failed the gate) never ships.
     import glob
     for stale in glob.glob(os.path.join(REPO, "audio", "*", "word-*.mp3")):
+        os.remove(stale)
+    for stale in glob.glob(os.path.join(REPO, "audio", "*", "praise-*.mp3")):
         os.remove(stale)
     manifest = {}
     flagged = []
@@ -490,21 +633,66 @@ def main():
             manifest[wid] = {"whole": True, "seg": seg_ok}
         if not (whole_ok and seg_ok):
             flagged.append(wid)
+    # The rival extras and the phrases install under their
+    # own manifest sections, on the same both-voices rule.
+    rivals = {}
+    for wid, word, sound, remainder in EXTRA_WORDS:
+        whole_ok = all(results.get((wid, "whole", v)) and
+                       results[(wid, "whole", v)]["pass"] for v in VOICES)
+        if not whole_ok:
+            continue
+        seg_ok = all(results.get((wid, "seg", v)) and
+                     results[(wid, "seg", v)]["pass"] for v in VOICES)
+        for kind, okk in (("whole", True), ("seg", seg_ok)):
+            if not okk:
+                continue
+            for voice in VOICES:
+                row = results[(wid, kind, voice)]
+                dest = os.path.join(
+                    REPO, "audio", voice,
+                    "word-%s%s.mp3" % (wid,
+                                       "-seg" if kind == "seg" else ""))
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with open(row["file"], "rb") as f, \
+                        open(dest, "wb") as g:
+                    g.write(f.read())
+        rivals[wid] = {"whole": True, "seg": seg_ok}
+    phrases = {}
+    for pid, words in PHRASES:
+        if not all(results.get((pid, "phrase", v)) and
+                   results[(pid, "phrase", v)]["pass"] for v in VOICES):
+            continue
+        for voice in VOICES:
+            row = results[(pid, "phrase", voice)]
+            dest = os.path.join(REPO, "audio", voice, pid + ".mp3")
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(row["file"], "rb") as f, open(dest, "wb") as g:
+                g.write(f.read())
+        phrases[pid] = True
     lines = [
-        "/* Word Solve chant clips: which of the 3-sound bank's",
-        " * clips exist and passed the Whisper verification gate",
-        " * (scripts/generate-word-clips.py). A word with whole:true",
-        " * chants from the canonical clips (audio/<voice>/word-<id>",
-        " * [-seg].mp3); seg:true adds the stage-1 segmented part.",
-        " * A 3-sound word ABSENT here failed the gate and is listed",
-        " * in `silent`: its chant is visual-only, never a device",
+        "/* Word Solve chant clips: which clips exist and passed",
+        " * the Whisper verification gate",
+        " * (scripts/generate-word-clips.py). `clips` is the",
+        " * 3-sound bank: a word with whole:true chants from the",
+        " * canonical clips (audio/<voice>/word-<id>[-seg].mp3);",
+        " * seg:true adds the stage-1 segmented part. A 3-sound",
+        " * word ABSENT there failed the gate and is listed in",
+        " * `silent`: its chant is visual-only, never a device",
         " * voice. Words outside the 3-sound bank are absent from",
-        " * both — their chant still uses device speech until their",
-        " * increment lands. Generated file; do not hand-edit. */",
+        " * both — their chant still uses device speech until",
+        " * their increment lands. `rivals` holds the non-bank",
+        " * rival words' clips (the rival tap's chant) and",
+        " * `phrases` the gated spoken phrases (the rival tap's",
+        " * praise), under the same both-voices rule.",
+        " * Generated file; do not hand-edit. */",
         "(function (root) {",
         "  'use strict';",
         "  root.ReadingWordClips = {",
         "    clips: " + json.dumps(manifest, indent=6, sort_keys=True)
+        .replace("\n", "\n    ") + ",",
+        "    rivals: " + json.dumps(rivals, indent=6, sort_keys=True)
+        .replace("\n", "\n    ") + ",",
+        "    phrases: " + json.dumps(phrases, indent=6, sort_keys=True)
         .replace("\n", "\n    ") + ",",
         "    silent: " + json.dumps(sorted(set(flagged) - set(manifest)))
         + " };",
@@ -514,11 +702,14 @@ def main():
     with open(os.path.join(REPO, "reading-word-clips.js"), "w") as f:
         f.write("\n".join(lines))
     report = {"results": [results[k] for k in sorted(results)],
-              "flagged": sorted(set(flagged))}
+              "flagged": sorted(set(flagged)),
+              "rivals": rivals, "phrases": phrases}
     with open(os.path.join(args.work, "verification.json"), "w") as f:
         json.dump(report, f, indent=1)
     print("manifest words:", sorted(manifest))
     print("flagged:", report["flagged"])
+    print("rivals:", rivals)
+    print("phrases:", phrases)
 
 
 if __name__ == "__main__":
