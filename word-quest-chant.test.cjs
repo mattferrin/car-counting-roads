@@ -94,17 +94,14 @@ function bootVoices(url, voices, settings) {
   dom.window.close();
 }
 
-/* ---- the chant's voices alternate in the DEFAULT flow ----
- * Matt, 2026-12-28: the alternation is part of the game, not
- * an experiment — every chant speaks its repetitions in the
- * two voices in turn (the way Solve alternates its recorded
- * voices on the answer), on any ordinary link. For the
- * 3-sound bank the voices are the CANONICAL CLIPS (below);
- * words outside the bank still chant on device speech, with
- * the same alternation and the same new segmented pattern.
- * The respelled spellings (kuh/ah/tuh) are untouched: the
- * respelling is the precision technique, because synthesis
- * has no IPA. */
+/* ---- the chant has no device channel (retired 2026-12-28) ----
+ * The second clip increment covered the whole bank, and Matt
+ * rejected the device voices: a chant with no verified clips
+ * is VISUAL-ONLY — the device speech on offer is never used,
+ * for any word, at any span. Pinned here on TACO at the 4–5
+ * span in a boot with device voices but no WebAudio (the
+ * clip chant's TACO performance is pinned in the second
+ * bootClips block below). */
 {
   const { dom, heard } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
@@ -112,42 +109,12 @@ function bootVoices(url, voices, settings) {
     { minSounds: 4, maxSounds: 5 });
   const doc = start(dom);
   const w = dom.window;
-  deep(heard.map((u) => u.text), ['TACO', 'tuh, tuh, aco', 'TACO'],
-    'voices: a word outside the clip bank chants its three parts on device speech, segmented pattern included');
-  deep(heard.map((u) => u.voice && u.voice.name), ['Samantha', 'Daniel', 'Samantha'],
-    'voices: the repetitions alternate girl, guy, girl');
-  eq(w.ReadingQuest.chantVoices.mode, 'named',
-    'voices: the chant reports the named-voice mode it used');
-  eq(w.ReadingQuest.chantVoices.girl, 'Samantha',
-    'voices: the chant reports its girl voice');
-  eq(w.ReadingQuest.chantVoices.guy, 'Daniel',
-    'voices: the chant reports its guy voice');
+  deep(heard.map((u) => u.text), [],
+    'no device channel: TACO never falls back to device speech');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips-silent',
+    'no device channel: the report names the visual-only chant');
   eq(doc.getElementById('trio-zone').hidden, false,
-    'voices: the chained chant completes and the choices appear');
-  dom.window.close();
-}
-{
-  // No recognisable pair on this device: the fallback is one
-  // voice at two pitches, and the report says so — never faked.
-  const { dom, heard } = bootVoices(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    [{ name: 'Google US English', lang: 'en-US' }],
-    { minSounds: 4, maxSounds: 5 });
-  const w = dom.window;
-  deep(heard.map((u) => u.pitch), [1.15, 0.85, 1.15],
-    'voices fallback: the parts alternate pitch instead');
-  eq(w.ReadingQuest.chantVoices.mode, 'pitch',
-    'voices fallback: the report names the pitch mode');
-  dom.window.close();
-}
-{
-  // No voices at all (a headless browser): still the pitch
-  // fallback on the default voice, honestly reported.
-  const { dom } = bootVoices(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    [], { minSounds: 4, maxSounds: 5 });
-  eq(dom.window.ReadingQuest.chantVoices.mode, 'pitch',
-    'voices fallback: an empty voice list still reports pitch mode');
+    'no device channel: the visual chant completes and the choices appear');
   dom.window.close();
 }
 
@@ -233,6 +200,33 @@ pending.push((async () => {
     'clips: sun clips were warmed — it is silent no longer');
   ok(!fetched.some((u) => /word-(cake|kite|taco)/.test(u)),
     'clips: no bulk download — inactive and out-of-bank words stay unfetched');
+  dom.window.close();
+})());
+pending.push((async () => {
+  // The second increment (2026-12-28): the 4–5-sound words
+  // chant from the same canonical clips. The sounds4 link
+  // seeds TACO at the 4–4 span with its opening chant
+  // skipped (the link lands past it, like every seeded
+  // link), so the chant is heard through Hear again — the
+  // same chant path. Per Matt's pivot the same day, the
+  // shipped form for these words is whole / whole / whole:
+  // no fragment clip is wired for them (the letter-sound
+  // rework will supply the sound-repeat middle), and no
+  // device speech sounds for them either.
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds4');
+  const doc = start(dom);
+  const w = dom.window;
+  await flush();
+  doc.getElementById('chant-replay').click();
+  await flush();
+  deep(played, ['audio/girl/word-taco.mp3', 'audio/boy/word-taco.mp3',
+      'audio/girl/word-taco.mp3'],
+    'clips: TACO chants whole (girl) / whole (boy) / whole (girl) from the canonical clips — the interim whole-only form');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'clips: no device speech sounds for a 4-sound word');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips',
+    'clips: TACO reports the canonical-clip mode');
   dom.window.close();
 })());
 {
