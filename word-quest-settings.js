@@ -504,7 +504,12 @@
     'Words with this many sounds take turns. The game counts the sounds.'));
   cards.appendChild(words.card);
 
-  var bothOff = el('p', 'parent-cat-both-off', 'Only Explore will show.');
+  /* What-will-show summary: computed from the picker capability
+   * registry (solve-session.js) ∩ the category switches — the
+   * same derivation that drives the picker itself, never a
+   * hand-written line. With both categories off the registry
+   * yields no games, and the line says so. */
+  var bothOff = el('p', 'parent-cat-both-off', '');
   bothOff.setAttribute('data-cat-both-off', ''); bothOff.hidden = true;
   fieldset.appendChild(cards);
   fieldset.appendChild(bothOff);
@@ -526,6 +531,9 @@
       if (state) state.textContent = on ? 'On' : 'Off';
     });
     bothOff.hidden = r.categories.numbers || r.categories.words;
+    if (!bothOff.hidden && root.SolveSession) {
+      bothOff.textContent = root.SolveSession.pickerSummary(r.categories);
+    }
     renderSolveDescription();
   }
 

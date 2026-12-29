@@ -17,7 +17,7 @@ const FILES = ['theme-switch.js', 'profiles.js',
   'quest-range.js', 'dual-range.js', 'parent-settings.js',
   'subject-badges.js', 'reading-words.js', 'counting-bank.js',
   'settings-ui-kit.js', 'counting-settings-ui.js',
-  'word-quest-settings.js'];
+  'solve-session.js', 'parent-games.js', 'word-quest-settings.js'];
 
 function boot(url, opts) {
   opts = opts || {};

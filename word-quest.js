@@ -141,11 +141,23 @@
   /* ---------- the operation this session plays ----------
    * A decode* state link opens a DECODING session (Letters →
    * Sounds, encoding's exact inverse); every other link opens
-   * encoding. The mode is fixed for the session. */
-  var MODE = spec.scenario.indexOf('decode') === 0 ? 'decoding' : 'encoding';
+   * encoding. The mode is fixed for the session. A plan-driven
+   * arrival (the unified Solve session, solve-session.js) names
+   * its own mode instead: the picker entered here directly, or
+   * a math page handed its turn over. */
+  var planArrival = (spec.scenario === 'fresh' || spec.scenario === 'decode') &&
+    window.SolveSession ? window.SolveSession.wordArrival() : null;
+  var MODE = planArrival ? planArrival.mode
+    : spec.scenario.indexOf('decode') === 0 ? 'decoding' : 'encoding';
 
   /* ---------- rotation + scenario seeding ---------- */
   var session = window.ReadingSession.create(spec, MODE);
+  /* A returning word turn resumes the rotation it left with —
+   * the plan carried its snapshot across the math visit, so
+   * stages, streaks and counters continue mid-rotation. */
+  if (planArrival && planArrival.snapshot) {
+    session.rotation.restore(planArrival.snapshot);
+  }
   /* The chant's alternating voices (reading-voices.js) are part
    * of the game itself: every session's chants run through them. */
   var voices = window.ReadingVoices ? window.ReadingVoices.create({
@@ -449,14 +461,40 @@
     presentCelebration(patternCompletion);
   }
 
+  /* The word operation the NEXT word turn plays: with both
+   * word operations on, word turns alternate operations across
+   * a mixed session; with one on, it is always that one. */
+  function nextWordMode() {
+    var ops = (window.WordQuestSettings && window.WordQuestSettings.read)
+      ? window.WordQuestSettings.read().operations : null;
+    if (ops && ops.decoding && ops.encoding) {
+      return MODE === 'encoding' ? 'decoding' : 'encoding';
+    }
+    return MODE;
+  }
+
+  /* The unified handoff, one door for both Next paths below:
+   * the shared plan (solve-session.js) may hand the session to
+   * a math turn, carrying the rotation snapshot with it. */
+  function trySolveHandoff() {
+    return !!(window.SolveSession && SolveSession.advanceFrom('words', {
+      snapshot: rotation.snapshot(),
+      theme: currentTheme(),
+      nextWordMode: nextWordMode()
+    }));
+  }
+
   $('new-mystery').addEventListener('click', function () {
     if (patternHost && patternHost.inVisit()) {
       /* Leaving the pattern screen settles the visit through
        * the shared door the Solve pages leave it by; the word
        * rotation then resumes exactly where it left off — the
-       * interlude never touches it. */
+       * interlude never touches it. The visit was this turn's
+       * pattern step, so the turn is complete: the unified
+       * handoff gets its chance before the next word. */
       patternHost.leaveVisit();
       stopForAdvance();
+      if (trySolveHandoff()) return;
       nextTurn();
       return;
     }
@@ -473,6 +511,9 @@
       return;
     }
     if (patternHost) patternHost.clearDue();
+    /* The same handoff at the plain boundary, when no pattern
+     * visit intervened. Every other case plays on here. */
+    if (trySolveHandoff()) return;
     nextTurn();
   });
 

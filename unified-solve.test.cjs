@@ -1,0 +1,267 @@
+'use strict';
+/* Unified Solve (games.html + games.js + solve-session.js):
+ * ONE Solve card on the Pick-a-game list, its visibility and
+ * Explore's derived from the one capability registry
+ * (solve-session.js) ∩ the subjects enabled in Parental
+ * Settings, and ONE session plan behind its Play that mixes
+ * the enabled subjects. Pins:
+ *  - the registry truth table (N+W → Solve+Explore; N → Solve+
+ *    Explore; W → Solve only; neither → neither) and the
+ *    future-proofing: changing only Explore's declaration
+ *    flips the Words-only case;
+ *  - the settings summary line is the same derivation;
+ *  - the picker in all four configurations: exactly one Solve
+ *    card, art following the enabled subjects, no EXPERIMENTAL
+ *    anywhere on the picker, Play writing the plan;
+ *  - the plan dealing: strict alternation, the word arrival
+ *    consumed once, the rotation snapshot carried across.
+ * Run: NODE_PATH=<jsdom> node unified-solve.test.cjs */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+let checks = 0;
+const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const deep = (a, b, m) => {
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), b, m); checks++;
+};
+const ok = (v, m) => { assert.ok(v, m); checks++; };
+
+const SS = require('./solve-session.js');
+const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+
+/* ---- the registry: the truth table, from the derivation ---- */
+{
+  const ids = (enabled, games) =>
+    SS.visibleGames(enabled, games).map((g) => g.id);
+  deep(ids({ numbers: true, words: true }), ['solve', 'explore'],
+    'registry: Numbers+Words → Solve and Explore');
+  deep(ids({ numbers: true, words: false }), ['solve', 'explore'],
+    'registry: Numbers only → Solve and Explore');
+  deep(ids({ numbers: false, words: true }), ['solve'],
+    'registry: Words only → Solve only (Explore serves Numbers only)');
+  deep(ids({ numbers: false, words: false }), [],
+    'registry: neither → neither game');
+  /* Future-proofing: Explore gains Words by declaration alone. */
+  const future = [
+    { id: 'solve', title: 'Solve', subjects: ['numbers', 'words'] },
+    { id: 'explore', title: 'Explore', subjects: ['numbers', 'words'] }
+  ];
+  deep(ids({ numbers: false, words: true }, future), ['solve', 'explore'],
+    'registry: a declaration-only change flips Words-only to show Explore');
+  eq(SS.pickerSummary({ numbers: false, words: false }),
+    'Nothing will show in play.',
+    'summary: both off derives to nothing showing');
+  eq(SS.pickerSummary({ numbers: false, words: true }),
+    'Only Solve will show.', 'summary: Words only derives from the registry');
+  eq(SS.pickerSummary({ numbers: true, words: false }),
+    'Solve and Explore will show.', 'summary: Numbers only derives likewise');
+}
+
+/* ---- the plan dealing, in a live window ---- */
+{
+  const dom = new JSDOM('', { url: 'https://mathachoo.com/test/games.html',
+    runScripts: 'dangerously' });
+  const w = dom.window;
+  w.eval(read('solve-session.js'));
+  const S = w.SolveSession;
+  const plan = () => S.read();
+  S.begin({ subjects: { numbers: true, words: true },
+    mathPage: 'addition-quest.html', theme: 'cars', wordMode: 'encoding' });
+  deep(plan().subjects, ['numbers', 'words'],
+    'plan: both subjects, registry order');
+  eq(S.subjectForTurn(plan(), 0), 'numbers', 'plan: turn 0 is Numbers');
+  eq(S.subjectForTurn(plan(), 1), 'words', 'plan: turn 1 is Words');
+  eq(S.subjectForTurn(plan(), 2), 'numbers', 'plan: turn 2 is Numbers again');
+  eq(plan().pendingWord, false, 'plan: Numbers first — no pending word turn');
+  eq(S.advanceFrom('words', {}), false,
+    'plan: the word page cannot hand off on Numbers\u2019 turn');
+  eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
+    true, 'plan: the math Next boundary hands off to a word turn');
+  eq(w.__solveForward, 'word-quest.html',
+    'plan: the handoff forwards to the word page');
+  eq(plan().turn, 1, 'plan: the turn advanced');
+  const arrival = S.wordArrival();
+  eq(arrival.mode, 'encoding', 'plan: the word arrival carries the mode');
+  eq(arrival.snapshot, null, 'plan: the first word turn has no snapshot yet');
+  eq(S.wordArrival(), null, 'plan: the arrival is consumed exactly once');
+  const snap = { active: [{ id: 'cat', stage: 2 }], counters: { cat: 1 } };
+  eq(S.advanceFrom('words', { snapshot: snap, theme: 'mermaids',
+    nextWordMode: 'decoding' }), true,
+    'plan: the word Next boundary hands back to math');
+  eq(w.__solveForward, 'addition-quest.html?theme=mermaids',
+    'plan: the return goes to the math page that was left, themed');
+  eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
+    true, 'plan: and the next math boundary hands off again');
+  const arrival2 = S.wordArrival();
+  eq(arrival2.mode, 'decoding',
+    'plan: the next word turn alternates the word operation');
+  deep(arrival2.snapshot, snap,
+    'plan: the rotation snapshot crossed the math visit intact');
+  /* A single-subject plan never hands off. */
+  S.begin({ subjects: { numbers: false, words: true }, wordMode: 'decoding' });
+  eq(plan().pendingWord, true, 'plan: Words-only Play starts on a word turn');
+  eq(S.advanceFrom('words', { snapshot: snap }), false,
+    'plan: a Words-only session never hands off');
+  dom.window.close();
+}
+
+/* ---- the picker, booted whole ---- */
+const html = read('games.html');
+const scripts = ['profiles.js', 'word-quest-settings.js',
+  'solve-session.js', 'games.js'].map(read);
+const RECORD = (cats) => ({
+  minSounds: 3, maxSounds: 3,
+  decoding: { minSounds: 3, maxSounds: 4 },
+  categories: cats,
+  operations: { decoding: true, encoding: true },
+  sync: { numbers: false, words: false },
+  numbersRanges: null
+});
+function boot(opts) {
+  opts = opts || {};
+  const dom = new JSDOM(html,
+    { url: opts.url || 'https://mathachoo.com/test/games.html',
+      runScripts: 'dangerously' });
+  const w = dom.window;
+  let stored = opts.storedConfig
+    ? JSON.parse(JSON.stringify(opts.storedConfig)) : null;
+  if (opts.cats) {
+    if (!stored) stored = { version: 2 };
+    stored.wordQuest = RECORD(opts.cats);
+  }
+  if (stored) {
+    w.localStorage.setItem('quest-config:/test/:default',
+      JSON.stringify(stored));
+  }
+  for (const src of scripts) w.eval(src);
+  return dom;
+}
+const cards = (doc) => [...doc.querySelectorAll('article.choose-game')]
+  .map((c) => c.dataset.card);
+const glyphs = (doc) =>
+  [...doc.querySelectorAll('.card-art-glyph')].map((t) => t.textContent);
+const visibleCards = (doc) =>
+  [...doc.querySelectorAll('article.choose-game')]
+    .filter((c) => !c.hidden).map((c) => c.dataset.card);
+
+/* The source carries one Solve card and no second system. */
+{
+  eq((html.match(/data-card="solve"/g) || []).length, 1,
+    'source: exactly one Solve card in games.html');
+  ok(!html.includes('data-card="word-quest"'),
+    'source: no separate word card');
+  ok(!html.includes('data-card="addition-quest"') &&
+     !html.includes('data-card="cancellation-quest"'),
+    'source: the two operation cards are gone — one Solve only');
+  ok(!html.includes('Listen to the chant'),
+    'source: no subject copy on the picker card');
+  ok(!html.includes('wq-exp-tag') && !read('games.js').includes('wq-exp-tag'),
+    'source: no EXPERIMENTAL tag on the picker');
+  eq(fs.existsSync(path.join(__dirname, 'word-quest-card.js')), false,
+    'source: the retired per-card script is deleted, not bypassed');
+}
+
+/* Defaults (Numbers on, Words off): Solve + Explore, digits. */
+{
+  const dom = boot();
+  const doc = dom.window.document;
+  deep(cards(doc), ['solve', 'free-play'], 'defaults: the card set');
+  deep(visibleCards(doc), ['solve', 'free-play'],
+    'defaults: Solve and Explore show');
+  deep(glyphs(doc), ['2', '3'], 'defaults: the art is numbers');
+  const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
+  eq(link.getAttribute('href'), 'addition-quest.html?theme=cars',
+    'defaults: Play enters the math page');
+  eq(doc.querySelectorAll('.wq-exp-tag').length, 0,
+    'defaults: no EXPERIMENTAL on the picker');
+  dom.window.close();
+}
+
+/* Both on: one card, mixed art, Play writes the mixing plan. */
+{
+  const dom = boot({ cats: { numbers: true, words: true } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), ['solve', 'free-play'],
+    'both on: Solve and Explore show — one Solve card, not two');
+  eq(doc.querySelectorAll('article.choose-game:not([hidden]) h2').length, 2,
+    'both on: exactly two visible cards total');
+  deep(glyphs(doc), ['2', 'c'],
+    'both on: the art mixes a digit and a letter');
+  const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
+  link.click();
+  const plan = JSON.parse(dom.window.sessionStorage
+    .getItem('solve-session:/test/'));
+  deep(plan.subjects, ['numbers', 'words'],
+    'both on: Play writes a plan for both subjects');
+  eq(plan.turn, 0, 'both on: the plan starts at turn 0');
+  dom.window.close();
+}
+
+/* Words only: Solve only — no Explore — letters, word entry. */
+{
+  const dom = boot({ cats: { numbers: false, words: true } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), ['solve'],
+    'words only: Solve shows and Explore does not (registry truth table)');
+  deep(glyphs(doc), ['a', 'c'], 'words only: the art is letters');
+  const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
+  ok(link.getAttribute('href').startsWith('word-quest.html'),
+    'words only: Play enters the word page');
+  link.click();
+  const plan = JSON.parse(dom.window.sessionStorage
+    .getItem('solve-session:/test/'));
+  deep(plan.subjects, ['words'], 'words only: the plan is words alone');
+  eq(plan.pendingWord, true, 'words only: the first turn is the word turn');
+  dom.window.close();
+}
+
+/* Both off: an empty, intact picker. */
+{
+  const dom = boot({ cats: { numbers: false, words: false } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), [], 'both off: neither card shows');
+  ok(doc.querySelector('#games .home-welcome h1'),
+    'both off: the picker page itself still renders');
+  dom.window.close();
+}
+
+/* Guided off: no Solve (either subject), Explore unaffected. */
+{
+  const dom = boot({ cats: { numbers: true, words: true },
+    storedConfig: { version: 2,
+      operations: { addition: true, cancellation: true },
+      modes: { guided: false, free: true } } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), ['free-play'],
+    'guided off: Solve hides with its mode; Explore remains');
+  dom.window.close();
+}
+
+/* Cancellation only: Play enters the cancellation page. */
+{
+  const dom = boot({ cats: { numbers: true, words: false },
+    storedConfig: { version: 2,
+      operations: { addition: false, cancellation: true },
+      modes: { guided: true, free: true } } });
+  const doc = dom.window.document;
+  const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
+  eq(link.getAttribute('href'), 'cancellation-quest.html?theme=cars',
+    'cancellation only: Play enters the enabled operation\u2019s page');
+  dom.window.close();
+}
+
+/* The state-link fragment records direct entry, and only that. */
+{
+  const dom = boot({ url: 'https://mathachoo.com/test/games.html#wordQuest=session' });
+  eq(dom.window.sessionStorage.getItem('mathachoo:entered:/test/'), '1',
+    'fragment: the arrival is recorded as direct entry');
+  dom.window.close();
+  const plain = boot();
+  eq(plain.window.sessionStorage.getItem('mathachoo:entered:/test/'), null,
+    'no fragment: no entry marker is written');
+  plain.window.close();
+}
+
+console.log(`unified-solve: ${checks} checks passed`);

@@ -356,11 +356,14 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   words.querySelector('[data-cat-toggle]').click();
   eq(solveDesc(doc).hidden, true,
     'description: both off — the line hides (Solve is not offered; ' +
-    'Only Explore will show covers the state)');
+    'the both-off line below covers the state)');
   eq(doc.querySelector('[data-cat-both-off]').hidden, false,
     'both off: the settings line shows');
   eq(doc.querySelector('[data-cat-both-off]').textContent,
-    'Only Explore will show.', 'both off: the line is exact');
+    'Nothing will show in play.',
+    'both off: the line is the registry-derived summary — no game ' +
+    'serves a disabled subject, so nothing shows (the retired ' +
+    '"Only Explore will show" was wrong: Explore serves Numbers only)');
   dom.window.close();
 }
 

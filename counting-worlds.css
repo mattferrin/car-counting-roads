@@ -224,9 +224,6 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
  * so the shared row grammar above is all they carry. */
 .parent-op-row:has(input:focus-visible){outline:3px solid var(--mh-focus);outline-offset:2px}
 .parent-operations.wq-on .parent-range{border:none;padding:0;margin:0;min-width:0}
-/* Game list reflection of a Numbers-off category (flag-on
- * sessions only; the class is added by word-quest-card.js). */
-.choose-games.wq-numbers-off [data-card="addition-quest"],.choose-games.wq-numbers-off [data-card="cancellation-quest"]{display:none}
 .parent-choice-medallion{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:800;line-height:1}
 .parent-choice-addition .parent-choice-medallion{background:var(--mh-op-tint);color:var(--mh-op-ink)}
 .parent-choice-subtraction .parent-choice-medallion{background:var(--mh-op-tint);color:var(--mh-op-ink)}

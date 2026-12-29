@@ -222,23 +222,25 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  // The game-selection page: four game cards in markup (hidden
-  // until games.js applies the parent configuration), theme-only
-  // links, no picker, no switcher, no link back to the gate.
+  // The game-selection page: two game cards in markup (hidden
+  // until games.js applies the parent configuration) — ONE
+  // unified Solve (Matt, 2026-12-29: never two Solve cards)
+  // and Explore — theme-only links, no picker, no switcher,
+  // no link back to the gate.
   {
     const dom = boot('games.html', '');
     const d = dom.window.document;
     const cards = [...d.querySelectorAll('article.choose-game')];
     assert.deepEqual(cards.map((c) => c.querySelector('h2').textContent),
-      ['Solve', 'Solve', 'Explore'],
-      'games: the three game cards in order');
+      ['Solve', 'Explore'],
+      'games: the two game cards in order — one Solve, one Explore');
     assert.equal(d.querySelector('#level-picker'), null, 'games: no level picker element');
     assert.equal(d.querySelector('#profile-picker'), null, 'games: no profile picker element');
     assert.equal(d.querySelector('#gate-splash'), null, 'games: no splash element');
     assert.equal(d.querySelectorAll('a[href*="index.html"]').length, 0, 'games: no link to index.html');
     assert(cards.every((c) => c.hidden),
       'games: cards hidden at first paint until games.js applies the parent configuration');
-    const playCard = cards[2];
+    const playCard = cards[1];
     const links = [...playCard.querySelectorAll('.choose-world')].map((a) => a.getAttribute('href'));
     assert.deepEqual(links, ['free-play.html', 'free-play.html'],
       'games: Explore links enter the unified free-play page');
@@ -372,7 +374,7 @@ function mermaidRefs(d) {
       'games: no config checkboxes');
     assert(gamesHtml.indexOf('src="profiles.js') < gamesHtml.indexOf('src="games.js'),
       'games: profiles.js loads before games.js');
-    for (const card of ['addition-quest', 'free-play', 'cancellation-quest']) {
+    for (const card of ['solve', 'free-play']) {
       assert(gamesHtml.includes(`data-card="${card}"`), `games: card tagged ${card}`);
     }
     const loadGate = (envPath, seed) => {
@@ -388,7 +390,8 @@ function mermaidRefs(d) {
       const dom = boot('games.html', envPath, '', undefined, undefined, seed);
       const w = dom.window;
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-      for (const f of ['profiles.js', 'games.js']) {
+      for (const f of ['profiles.js', 'word-quest-settings.js',
+        'solve-session.js', 'games.js']) {
         w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
       }
       return dom;
@@ -447,9 +450,9 @@ function mermaidRefs(d) {
       assert.equal(d.querySelector('.parent-settings'), null,
         'games: no Parental settings element on the game list');
       assert.deepEqual(visibleCards(d),
-        [['addition-quest', 'Solve'], ['free-play', 'Explore']],
-        'games: defaults show one mixed Quest card and the Explore card');
-      const questCard = d.querySelector('[data-card="addition-quest"]');
+        [['solve', 'Solve'], ['free-play', 'Explore']],
+        'games: defaults show the one unified Solve card and the Explore card');
+      const questCard = d.querySelector('[data-card="solve"]');
       assert.equal(questCard.querySelector('p'), null,
         'games: the Solve card carries its name only — the one description lives in Parental Settings');
       assert([...questCard.querySelectorAll('.choose-world')]
@@ -470,7 +473,7 @@ function mermaidRefs(d) {
             range: { lower: 0, upper: 20 } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['addition-quest', 'Solve']],
+        [['solve', 'Solve']],
         'games: guided-only single operation shows only its Quest');
       assert.equal(dom.window.sessionStorage.getItem('victory-session-sentinel'),
         'untouched', 'games: reading config never touches sessionStorage');
@@ -541,9 +544,9 @@ function mermaidRefs(d) {
             range: { lower: 10, upper: 50 } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['cancellation-quest', 'Solve'], ['free-play', 'Explore']],
+        [['solve', 'Solve'], ['free-play', 'Explore']],
         'games /: stored subtraction-only config shows its Solve and Explore');
-      assert.equal(dom.window.document.querySelector('[data-card="cancellation-quest"] p'), null,
+      assert.equal(dom.window.document.querySelector('[data-card="solve"] p'), null,
         'games /: the Solve card carries its name only — no description on the picker');
       dom.window.close();
     }
@@ -553,8 +556,8 @@ function mermaidRefs(d) {
         w.localStorage.setItem('quest-config:/:default', '{corrupt');
       });
       assert.deepEqual(visibleCards(dom.window.document),
-        [['addition-quest', 'Solve'], ['free-play', 'Explore']],
-        'games /: corrupt config heals to mixed Quest');
+        [['solve', 'Solve'], ['free-play', 'Explore']],
+        'games /: corrupt config heals to the unified Solve');
       dom.window.close();
     }
     checks++;

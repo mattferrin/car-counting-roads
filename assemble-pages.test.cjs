@@ -721,7 +721,7 @@ function assembleTwo(srcDir, outDir, shas) {
       const testGames = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'games.html'), 'utf8'),
         { url: 'https://example.test/test/games.html', runScripts: 'dangerously' });
       const td = testGames.window.document;
-      assert.equal(td.querySelectorAll('article.choose-game').length, 3, 'assembled test games: three game cards in markup');
+      assert.equal(td.querySelectorAll('article.choose-game').length, 2, 'assembled test games: two game cards in markup — the one unified Solve and Explore');
       assert([...td.querySelectorAll('article.choose-game')].every((c) => c.hidden),
         'assembled test games: cards hidden until games.js applies the parent configuration');
       assert.equal(td.querySelectorAll('a[href*="index.html"]').length, 0, 'assembled test games: no link to index.html');
