@@ -592,7 +592,7 @@ async function dancePatternPrecedenceTest(hook) {
   // Cross centring + pairing cue (2026-12-29): see pins below.
   assert.ok(css.includes('.iv-cross {display:none; position:absolute; left:50%; top:50%;') &&
     css.includes('.iv-path:has(> .iv-cross.iv-pair) {width:4px; margin-left:-1px}') &&
-    css.includes('.iv-car.iv-paired {box-shadow:0 0 0 2px rgba(143,53,42,.55)}') &&
+    css.includes('.iv-car.iv-paired {box-shadow:0 0 0 2px rgba(82,100,115,.55)}') &&
     source.includes('function pairRing(route, on)') && (source.match(/pairRing\(/g) || []).length >= 6,
     'centred cross, strengthened path, pairRing at every show/hide site');
   console.log('Inverse Solve passed all order, stage, move-partition and drawn ones-part cases.');
