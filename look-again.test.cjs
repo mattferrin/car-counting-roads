@@ -167,10 +167,18 @@ function wiring() {
     'controller exposes playCelebrationSong');
 
   const css = read('quest-celebration.css');
-  const beatRule = css.match(/\.qc-stage\.qc-look-again \.qc-actor-inner,\s*\.qc-stage\.qc-look-again \.qc-prop-inner\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;/);
-  ok(!!beatRule, 'one CSS rule gives actor and prop the same 1170ms beat cycle, no delay — unison flips');
+  const beatRule = css.match(/\.qc-stage\.qc-look-again \.qc-prop-inner\s*\{\s*animation: qc-beat-sway 1170ms ease-in-out infinite;/);
+  ok(!!beatRule, 'props ride the shared 1170ms beat cycle, no delay — unison flips');
+  const actorRule = css.match(/\.qc-stage\.qc-look-again \.qc-actor-inner\s*\{\s*animation: qc-beat-sway-actor 1170ms ease-in-out infinite;/);
+  ok(!!actorRule, 'the hero actor rides the same 1170ms beat on its stage-scale variant, no delay — its flips land on the same beats as the props');
+  const actorSway = css.slice(css.indexOf('@keyframes qc-beat-sway-actor'),
+    css.indexOf('@keyframes qc-beat-sway-actor') + 560);
+  ok(actorSway.includes('25%') && actorSway.includes('75%') &&
+     actorSway.includes('translate(-2px, -14px)') && actorSway.includes('translate(2px, 8px)') &&
+     actorSway.includes('scale(.90)') && actorSway.includes('scale(1.12)'),
+    'actor variant (Matt, 2026-12-29): amplified travel on the same stop times — a real lift out, a deeper dip home, wider in/out scale — so the one they watch dances as big as the drops read');
   ok(css.includes('@keyframes qc-beat-sway'), 'beat sway keyframes exist');
-  const sway = css.slice(css.indexOf('@keyframes qc-beat-sway'), css.indexOf('@keyframes qc-beat-sway') + 560);
+  const sway = css.slice(css.indexOf('@keyframes qc-beat-sway {'), css.indexOf('@keyframes qc-beat-sway {') + 560);
   ok(sway.includes('50%'), 'the sway reverses at the cycle midpoint — a direction switch every 585ms beat');
   ok(sway.includes('25%') && sway.includes('75%') &&
      sway.includes('translate(-1px, -7px)') && sway.includes('translate(1px, 5px)'),
