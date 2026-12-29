@@ -596,4 +596,80 @@ function bootWithSettings(url, record) {
   }
 }
 
+{
+  // No device voice speaks on this page at all (Matt,
+  // 2026-12-28): the chant's device channel retired with the
+  // second clip increment, and the per-key speech — decoding's
+  // letter sounds, encoding's letter names, the stage-4
+  // blend — runs on the canonical letter clips. The static
+  // shape: neither the controller nor the voices module nor
+  // the decoding module can initiate device speech.
+  const voicesSrc = fs.readFileSync(path.join(__dirname, 'reading-voices.js'), 'utf8');
+  const decodeSrc = fs.readFileSync(path.join(__dirname, 'reading-decode.js'), 'utf8');
+  const bindingSrc = fs.readFileSync(path.join(__dirname, 'word-quest-celebration.js'), 'utf8');
+  const testMap = fs.readFileSync(path.join(__dirname, 'scripts', 'test-map.cjs'), 'utf8');
+  ok(!controllerSrc.includes('speechSynthesis') &&
+     !controllerSrc.includes('SpeechSynthesisUtterance') &&
+     !/\.speak\(/.test(controllerSrc),
+    'device voice: the controller initiates no device speech — its device-speak helper is deleted');
+  ok(!voicesSrc.includes('SpeechSynthesisUtterance') &&
+     !voicesSrc.includes('getVoices'),
+    'device voice: the voices module has no device channel');
+  ok(decodeSrc.includes('S.speakSound(') && decodeSrc.includes('S.speakBlend(') &&
+     !decodeSrc.includes('S.speak('),
+    'letter clips: decoding sounds its keys and its blend through the clip doors only');
+  ok(!controllerSrc.includes('will rest and come back another day'),
+    'device voice: the parked farewell is retired — the party speaks nothing');
+  ok(voicesSrc.includes('ReadingLetterClips') &&
+     voicesSrc.includes("'letter-' + kind + '-' + key") &&
+     voicesSrc.includes('letter-sound-'),
+    'letter clips: the voices module carries the letter channel on the letter manifest');
+  ok(html.indexOf('reading-letter-clips.js') >= 0 &&
+     html.indexOf('reading-letter-clips.js') < html.indexOf('reading-voices.js'),
+    'letter clips: the page loads the letter manifest ahead of the voices module');
+  ok(/'reading-letter-clips\.js'/.test(testMap) &&
+     /'reading-word-clips\.js'/.test(testMap),
+    'letter clips: the page-loads registry carries both clip manifests');
+  // The tap-to-end fade (Matt, 2026-12-28): the binding
+  // carries the math controllers' listener — capture-phase
+  // click, any button, the transport's fadeFindOutWhy, the
+  // sound toggle exempt only while the song is not sounding.
+  ok(bindingSrc.includes("addEventListener('click'") &&
+     bindingSrc.includes('fadeFindOutWhy()') &&
+     bindingSrc.includes('findOutWhySounding'),
+    'click-fade: the binding fades the opening song on a button tap, the shared way');
+  ok(!bindingSrc.includes('beginMove'),
+    'click-fade: the word binding never runs the move sweep — the fade is the song\'s own');
+}
+{
+  // Heard, on a recording synthesiser whose utterances end
+  // at once: a minor-key tap and a wrong live pick speak
+  // NOTHING — there is no device speech on the page to hear;
+  // the letter names are clips, silent in this harness.
+  const spoken = [];
+  const dom = new JSDOM(html, { url: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  dom.window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  dom.window.speechSynthesis = {
+    speak: function (u) {
+      spoken.push(u.text);
+      if (u.onstart) u.onstart();
+      if (u.onend) u.onend();
+    },
+    cancel: function () {},
+    getVoices: function () { return []; },
+    addEventListener: function () {},
+  };
+  for (const src of scripts) dom.window.eval(src);
+  const doc = dom.window.document;
+  eq(doc.getElementById('trio-zone').hidden, false,
+    'heard: the chant completes and the choices appear');
+  doc.querySelector('.wq-key-small[data-letter="q"]').click();
+  const wrong = [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => !['c', 'k'].includes(b.dataset.letter));
+  wrong.click();
+  deep(spoken, [],
+    'heard: no device speech at all for a minor key or a wrong pick');
+  dom.window.close();
+}
 console.log(`word-quest: ${checks} checks passed`);

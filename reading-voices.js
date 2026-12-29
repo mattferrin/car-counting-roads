@@ -39,6 +39,20 @@
  * never a device voice: the rival's clips are vouched in the
  * manifest's clips/rivals sections like any bank word's.
  *
+ * LETTER CLIPS (the per-key speech — decoding's free key
+ * taps speak letter SOUNDS, encoding's minor-key taps and
+ * wrong-pick feedback speak letter NAMES): those taps run on
+ * this channel too, as one-clip plans through the same plan
+ * machinery (kind 'phrase': audio/<voice>/letter-<kind>-
+ * <key>.mp3), generated and gated by
+ * scripts/generate-letter-clips.py and vouched by
+ * reading-letter-clips.js. A sound or name the gate did not
+ * vouch for is SILENT — the taps never fall back to device
+ * speech. The stage-4 blend is clip speech as well: the
+ * word's units' sound clips in turn, then the whole-word
+ * clip. Voices alternate across taps the way the chant
+ * alternates across its parts.
+ *
  * THERE IS NO DEVICE CHANNEL (retired 2026-12-28, when the
  * second clip increment covered the whole bank): Matt judged
  * the device voices on his phone and rejected them, so a word
@@ -378,8 +392,73 @@
       leadGirl = !leadGirl;
       startClipChant(token, plan, onend, onstart);
     }
+    /* ================= letter clips =================
+     * The per-key speech, on the same plan machinery: a
+     * letter SOUND (decoding's key taps) or a letter NAME
+     * (encoding's minor-key taps and wrong-pick feedback) is
+     * a one-clip plan whose id the phrase URL shape serves
+     * (audio/<voice>/letter-<kind>-<key>.mp3). The letter
+     * manifest (reading-letter-clips.js) is the only
+     * authority: a key it does not vouch for is silent, and
+     * device speech is never substituted. Voices alternate
+     * across taps unless the caller pins one. */
+    function letterRegistry() {
+      return window.ReadingLetterClips || null;
+    }
+    var letterLeadGirl = true;
+    function speakLetter(token, kind, key, voice, onend, onstart) {
+      var reg = letterRegistry();
+      var table = reg && (kind === 'sound' ? reg.sounds : reg.names);
+      if (!table || !table[key]) {
+        visualChant(onend, onstart); // unvouched: silent, no substitute
+        return;
+      }
+      if (typeof fetch !== 'function' ||
+          !(window.AudioContext || window.webkitAudioContext)) {
+        visualChant(onend, onstart);
+        return;
+      }
+      var v = voice;
+      if (!v) {
+        v = letterLeadGirl ? 'girl' : 'boy';
+        letterLeadGirl = !letterLeadGirl;
+      }
+      startClipChant(token,
+        [[v, 'letter-' + kind + '-' + key, 'phrase']], onend, onstart);
+    }
+    /* The stage-4 blend, as clips: each unit's sound clip in
+     * turn (a unit whose sound the gate did not vouch for is
+     * skipped in silence), then the whole word — the closing
+     * whole is the step's own payoff and sounds in the
+     * opposite voice from the lead. A word with no whole clip
+     * in the word manifest is silent here too. */
+    function speakBlend(token, wordObj, onend, onstart) {
+      var reg = registry();
+      var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
+      if (!entry) { visualChant(onend, onstart); return; }
+      if (typeof fetch !== 'function' ||
+          !(window.AudioContext || window.webkitAudioContext)) {
+        visualChant(onend, onstart);
+        return;
+      }
+      var lreg = letterRegistry();
+      var lead = letterLeadGirl ? 'girl' : 'boy';
+      letterLeadGirl = !letterLeadGirl;
+      var other = lead === 'girl' ? 'boy' : 'girl';
+      var plan = [];
+      (wordObj.units || []).forEach(function (u, i) {
+        if (lreg && lreg.sounds && lreg.sounds[u.sound]) {
+          plan.push([i % 2 === 0 ? lead : other,
+            'letter-sound-' + u.sound, 'phrase']);
+        }
+      });
+      plan.push([other, wordObj.id, 'whole']);
+      startClipChant(token, plan, onend, onstart);
+    }
     return { speakChantFor: speakChantFor,
-      speakRivalResponse: speakRivalResponse, warm: warm, stop: stop };
+      speakRivalResponse: speakRivalResponse,
+      speakLetter: speakLetter, speakBlend: speakBlend,
+      warm: warm, stop: stop };
   }
 
   window.ReadingVoices = { create: create };

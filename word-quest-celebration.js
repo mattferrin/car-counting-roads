@@ -71,6 +71,28 @@
       return audioCtx;
     }
     document.addEventListener('pointerdown', function () { ensureAudioCtx(); });
+    /* A tap on any button fades the opening song — the math
+     * controllers' tap-to-end listener, ported as-is: capture
+     * phase (so it runs before the button's own handler and
+     * can only ever fade the CURRENT encounter's song, never
+     * the next one's), any button, the transport's own
+     * fadeFindOutWhy; the sound toggle is exempt only while
+     * the song is not sounding, exactly as in Solve (its own
+     * handler decides the sound preference, and a genuine
+     * mute ends all audio through the controller anyway).
+     * Speech — the chant, the letter clips — is not music
+     * and is untouched; a tap while nothing sounds is a
+     * no-op in the transport. */
+    document.addEventListener('click', function (e) {
+      if (!transport) return;
+      var t = e && e.target;
+      if (t && t.closest && t.closest('button')) {
+        if (t.closest('#sound-toggle') &&
+            !(transport.findOutWhySounding &&
+              transport.findOutWhySounding())) return;
+        transport.fadeFindOutWhy();
+      }
+    }, true);
 
     var celebration = null;
     if (window.QuestCelebration) {

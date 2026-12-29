@@ -279,4 +279,34 @@ function start(dom) {
   eq(doc.getElementById('pic-zone').hidden, false, 'encoding: the picture is still the prompt');
   dom.window.close();
 }
+{
+  // Key taps, heard: the letter SOUNDS a tap speaks are the
+  // canonical letter clips now — with no clip harness in this
+  // boot they settle in silence, and the device voice is
+  // NEVER the substitute: a recording synthesiser hears
+  // nothing at all from the keys, in or out of the word.
+  const spoken = [];
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode', undefined, spoken);
+  const doc = start(dom);
+  const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
+  key('c').click(); key('a').click(); key('t').click();
+  key('z').click(); // not in the word: its default sound — still no device voice
+  deep(spoken, [], 'decode (heard): key taps speak NO device speech — letter clips or silence');
+  dom.window.close();
+}
+{
+  // The stage-4 blend, heard: the written blend still lands
+  // in the captions, but the spoken blend is the letter
+  // clips joined, never the device voice reading the line.
+  const spoken = [];
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4', undefined, spoken);
+  const doc = start(dom);
+  const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
+  key('c').click(); key('a').click(); key('t').click();
+  eq(doc.getElementById('captions').textContent, 'kuh-ah-tuh… cat!',
+    'decode stage 4 (heard): the written blend still shows for a sound-off room');
+  ok(!spoken.some((t) => t.includes('kuh-ah-tuh')),
+    'decode stage 4 (heard): the blend is never device-spoken');
+  dom.window.close();
+}
 console.log(`reading-decode: ${checks} checks passed`);

@@ -145,7 +145,10 @@ function buildDecodeKeyboard() {
 function onDecodeKey(letter) {
   var unit = null;
   S.cur().word.units.forEach(function (u) { if (u.g === letter && !unit) unit = u; });
-  S.speak(unit ? unit.sound : S.W.letterSound(letter), null);
+  /* The key's sound, from the canonical letter clips — or
+   * silence when the gate did not vouch for that sound.
+   * Never the device voice. */
+  S.speakSound(unit ? unit.sound : S.W.letterSound(letter));
   if (S.cur().stage !== 4 || S.cur().seq >= S.cur().word.units.length) return;
   if (letter === S.cur().word.units[S.cur().seq].g) {
     S.cur().seq++;
@@ -153,8 +156,11 @@ function onDecodeKey(letter) {
     buildDecodeKeyboard();
     S.syncMods();
     if (S.cur().seq >= S.cur().word.units.length) {
-      // The blend: her taps, joined — then the whole word.
-      S.speak(S.W.blendSpoken(S.cur().word), null);
+      // The blend: her taps, joined — then the whole word,
+      // sounded from the letter clips (each unit's sound clip
+      // in turn, then the whole-word clip); the caption below
+      // still carries the written blend for a sound-off room.
+      S.speakBlend(S.cur().word);
       S.$('captions').textContent = S.W.blendText(S.cur().word);
       finishDecode();
     }
