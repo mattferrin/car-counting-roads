@@ -50,7 +50,7 @@ const WORD_FILES = ['profiles.js', 'word-quest-settings.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'reading-word-clips.js', 'reading-voices.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js', 'word-quest-celebration.js', 'word-quest.js'];
+  'quest-celebration.js', 'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js'];
 const CONFIG_KEY = 'quest-config:/test/:default';
 const SESSION_KEY = 'word-quest:settings';
 

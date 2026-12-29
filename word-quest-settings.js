@@ -19,7 +19,18 @@
  * state-aware badge. There is no flag: the cards are part of Parental
  * Settings for everyone; on /test/, a state link carrying the legacy
  * #wordQuest=session fragment — a harmless no-op now — still opens
- * the panel it lands on. */
+ * the panel it lands on.
+ *
+ * Count Solve's pair lives in this same record: its two spans
+ * (numbers per encounter, 0–10 by default) and its operation
+ * switches, under `counting` / `countOperations` — one record,
+ * one store, the counting sections inside the Numbers card (Cars
+ * → Number, then Number → Cars, with their sync bridge). The
+ * counting operations default OFF: a parent turns them on
+ * deliberately; the EXPERIMENTAL tag rides the pair's state
+ * links and its picker card (the settings panel's one tag
+ * stays the Words header's, per the harmony rule). The legacy
+ * #countQuest=session fragment opens the panel the same way. */
 (function (root) {
   'use strict';
   /* ---------- the settings store ---------- */
@@ -63,6 +74,17 @@
     return { lower: lo, upper: hi };
   }
 
+  /* Count Solve's spans (the counting pair inside Numbers):
+   * a number range like the operations' own, defaulting to
+   * the four-year-old's 0–10. A record from before counting
+   * existed carries no counting fields at all — absence is
+   * the default, never an invalid record. */
+  var COUNT_SPAN_DEFAULT = { lower: 0, upper: 10 };
+  function rangeOr(value, fallback) {
+    if (value == null) return { lower: fallback.lower, upper: fallback.upper };
+    return validNumberRange(value);
+  }
+
   function validSettings(value) {
     if (!value || typeof value !== 'object') return null;
     var enc = validSpan(value);
@@ -72,7 +94,7 @@
     if (!out.decoding) return null;
     out.categories = flagsOr(value.categories, { numbers: true, words: false });
     out.operations = flagsOr(value.operations, { decoding: true, encoding: true });
-    out.sync = flagsOr(value.sync, { numbers: false, words: false });
+    out.sync = flagsOr(value.sync, { numbers: false, words: false, counting: false });
     if (!out.categories || !out.operations || !out.sync) return null;
     out.numbersRanges = null;
     if (value.numbersRanges != null) {
@@ -81,6 +103,12 @@
       if (!add || !sub) return null;
       out.numbersRanges = { addition: add, subtraction: sub };
     }
+    out.counting = {
+      encoding: rangeOr(value.counting && value.counting.encoding, COUNT_SPAN_DEFAULT),
+      decoding: rangeOr(value.counting && value.counting.decoding, COUNT_SPAN_DEFAULT) };
+    if (!out.counting.encoding || !out.counting.decoding) return null;
+    out.countOperations = flagsOr(value.countOperations, { encoding: false, decoding: false });
+    if (!out.countOperations) return null;
     return out;
   }
 
@@ -88,7 +116,9 @@
     return { minSounds: ENCODING_DEFAULTS.minSounds, maxSounds: ENCODING_DEFAULTS.maxSounds,
       decoding: { minSounds: DECODING_DEFAULTS.minSounds, maxSounds: DECODING_DEFAULTS.maxSounds },
       categories: { numbers: true, words: false }, operations: { decoding: true, encoding: true },
-      sync: { numbers: false, words: false }, numbersRanges: null };
+      sync: { numbers: false, words: false, counting: false }, numbersRanges: null,
+      counting: { encoding: { lower: 0, upper: 10 }, decoding: { lower: 0, upper: 10 } },
+      countOperations: { encoding: false, decoding: false } };
   }
 
   function read() {
@@ -126,6 +156,16 @@
     var hash = root.location.hash || '';
     if (hash.charAt(0) !== '#') return false;
     try { return new URLSearchParams(hash.slice(1)).get('wordQuest') === 'session'; }
+    catch (e) { return false; }
+  })();
+
+  /* Count Solve's placement link carries its own fragment;
+   * it opens the panel exactly as the Words one does. */
+  var countOverride = (function () {
+    if (!/^\/test\//.test(root.location.pathname || '')) return false;
+    var hash = root.location.hash || '';
+    if (hash.charAt(0) !== '#') return false;
+    try { return new URLSearchParams(hash.slice(1)).get('countQuest') === 'session'; }
     catch (e) { return false; }
   })();
 
@@ -477,6 +517,87 @@
     return row;
   }
 
+  /* ----- Counting: the pair inside Numbers -----
+   * Cars → Number (encoding) and Number → Cars (decoding),
+   * each with the Numbers range grammar (the Addition
+   * fieldset cloned and re-keyed, exactly like Subtraction's)
+   * and a sync bridge between them, the category's own
+   * conventions carried to the pair. Defaults 0–10 live in
+   * the store; the game counts the numbers in the span. */
+
+  function buildCountRange(prefix) {
+    if (!rangeFieldset) return el('div');
+    var clone = rangeFieldset.cloneNode(true);
+    clone.removeAttribute('data-range-fieldset');
+    var line = clone.querySelector('[data-range-line]');
+    line.setAttribute('data-' + prefix + '-range-line', '');
+    line.removeAttribute('data-range-line');
+    Array.prototype.slice.call(clone.querySelectorAll('[data-range-handle]'))
+      .forEach(function (h) { h.setAttribute('data-' + prefix + '-handle', h.dataset.rangeHandle);
+        h.removeAttribute('data-range-handle'); });
+    Array.prototype.slice.call(clone.querySelectorAll('[data-range-output]'))
+      .forEach(function (o) { o.setAttribute('data-' + prefix + '-output', o.dataset.rangeOutput);
+        o.removeAttribute('data-range-output'); });
+    var examples = clone.querySelector('.parent-range-examples');
+    if (examples) examples.setAttribute('data-' + prefix + '-examples', '');
+    return clone;
+  }
+
+  var countRanges = {};
+  var countExamples = {};
+  function renderCountExamples() {
+    var CB = root.CountingBank;
+    if (!CB || !CB.examplesLine) return;
+    var r = read();
+    ['encoding', 'decoding'].forEach(function (op) {
+      var node = countExamples[op];
+      if (node) node.textContent = CB.examplesLine(r.counting[op]);
+    });
+  }
+
+  function wireCountRange(prefix, clone, op) {
+    if (!root.DualRange) return;
+    var handles = {}, outputs = {};
+    Array.prototype.slice.call(clone.querySelectorAll('[data-' + prefix + '-handle]'))
+      .forEach(function (h) { handles[h.dataset[prefix + 'Handle']] = h; });
+    Array.prototype.slice.call(clone.querySelectorAll('[data-' + prefix + '-output]'))
+      .forEach(function (o) { outputs[o.dataset[prefix + 'Output']] = o; });
+    countExamples[op] = clone.querySelector('[data-' + prefix + '-examples]');
+    var range = root.DualRange.create({
+      line: clone.querySelector('[data-' + prefix + '-range-line]'),
+      fill: clone.querySelector('.range-fill'),
+      handles: handles, outputs: outputs
+    }, {
+      min: 0, max: 100, pageStep: 10,
+      upperFloor: function () { return 0; },
+      get: function () { return read().counting[op]; },
+      onChange: function (which, value) {
+        var r = read();
+        r.counting[op][which] = value;
+        write(r);
+        if (countRanges[op]) countRanges[op].sync(r.counting[op]);
+        if (read().sync.counting) {
+          var other = op === 'encoding' ? 'decoding' : 'encoding';
+          var r2 = read();
+          r2.counting[other] = { lower: r.counting[op].lower, upper: r.counting[op].upper };
+          write(r2);
+          if (countRanges[other]) countRanges[other].sync(r2.counting[other]);
+        }
+        renderCountExamples();
+      }
+    });
+    if (range) range.sync(read().counting[op]);
+    countRanges[op] = range;
+  }
+
+  function countOpRow(name, sub, op) {
+    var row = opRow(name, sub);
+    var input = switchInput('data-count-op-toggle', op, read().countOperations[op]);
+    input.setAttribute('aria-label', name + ' on or off');
+    row.appendChild(input);
+    return row;
+  }
+
   /* ----- assembly ----- */
 
   /* The one canonical Solve description, read live from the category
@@ -519,6 +640,16 @@
   numbers.body.appendChild(opSection(numbersOpRow('addition'), rangeFieldset));
   numbers.body.appendChild(syncBridge('numbers'));
   numbers.body.appendChild(opSection(numbersOpRow('cancellation'), subClone));
+  numbers.body.appendChild(el('p', 'parent-wq-label', 'Counting'));
+  var countEncClone = buildCountRange('countenc');
+  var countDecClone = buildCountRange('countdec');
+  numbers.body.appendChild(opSection(
+    countOpRow('Cars → Number', '(encoding)', 'encoding'), countEncClone));
+  numbers.body.appendChild(syncBridge('counting'));
+  numbers.body.appendChild(opSection(
+    countOpRow('Number → Cars', '(decoding)', 'decoding'), countDecClone));
+  numbers.body.appendChild(el('p', 'parent-wq-note',
+    'Numbers in this range take turns. The game counts the cars.'));
   cards.appendChild(numbers.card);
 
   var words = categoryCard('words', 'a c', 'Words');
@@ -541,6 +672,8 @@
   if (grid) grid.remove();
 
   wireSubtraction(subClone); wireWords(encEl, decEl);
+  wireCountRange('countenc', countEncClone, 'encoding');
+  wireCountRange('countdec', countDecClone, 'decoding');
   watchAddition();
 
   /* ----- category and operation state ----- */
@@ -574,6 +707,11 @@
     r.operations[input.dataset.opToggle] = input.checked;
     write(r);
   });
+  bindAll('[data-count-op-toggle]', function (input) {
+    var r = read();
+    r.countOperations[input.dataset.countOpToggle] = input.checked;
+    write(r);
+  });
   bindAll('[data-sync-for]', function (input) {
     var cat = input.dataset.syncFor;
     var r = read();
@@ -590,10 +728,18 @@
       write(enc);
       renderWordExamples();
     }
+    if (input.checked && cat === 'counting') {
+      var cr = read();
+      cr.counting.decoding = { lower: cr.counting.encoding.lower,
+        upper: cr.counting.encoding.upper };
+      write(cr);
+      if (countRanges.decoding) countRanges.decoding.sync(cr.counting.decoding);
+      renderCountExamples();
+    }
   });
   applyCategories();
-  renderExamples(); renderWordExamples();
+  renderExamples(); renderWordExamples(); renderCountExamples();
 
   /* The state link drops straight into the state it shows. */
-  if (viaOverride) panel.open = true;
+  if (viaOverride || countOverride) panel.open = true;
 })(typeof window === 'undefined' ? globalThis : window);

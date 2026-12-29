@@ -235,10 +235,12 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     ok(card(doc, cat).querySelector(`[data-sync-for="${cat}"]`)
       .classList.contains('parent-switch-sm'),
       `state link: the ${cat} sync switch carries the small size class`);
-    eq(card(doc, cat).querySelectorAll('.parent-op-section').length, 2,
-      `state link: ${cat} holds two boxed operation sections`);
-    eq(card(doc, cat).querySelectorAll('[data-sync-for]').length, 1,
-      `state link: the ${cat} sync control exists exactly once`);
+    eq(card(doc, cat).querySelectorAll('.parent-op-section').length,
+      cat === 'numbers' ? 4 : 2,
+      `state link: ${cat} holds its boxed operation sections`);
+    eq(card(doc, cat).querySelectorAll('[data-sync-for]').length,
+      cat === 'numbers' ? 2 : 1,
+      `state link: the ${cat} sync control count (Numbers also bridges the counting pair)`);
     eq(card(doc, cat).querySelector('.parent-sync-row'), null,
       `state link: the ${cat} sync footer row is gone`);
     const bridge = card(doc, cat).querySelector('.parent-sync-bridge');

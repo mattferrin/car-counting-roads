@@ -279,7 +279,7 @@ module.exports = [
     boundary: {
       mirror: 'None — and deliberately not needed: entry after an iOS discard is re-derived from a surviving journey (live or mirrored), never from this marker alone.',
       gate: 'The gate\u2019s wholesale session clear removes any previous marker on arrival; the gate\u2019s own Play forward() then re-sets it on the way out. The marker never locks the gate itself.',
-      restore: 'Absence on a fresh navigation to a post-Play page bounces to the gate; reload, history and BFCache never bounce; storage failure fails open. One declared direct-entry writer besides Play: word-quest-card.js, for an arrival carrying the state-link fragment #wordQuest=session (the Word Solve page\u2019s Back chip target and the placement state link) — state links are direct entry, so such an arrival records the marker for its session exactly as Play does; ordinary arrivals never write it.',
+      restore: 'Absence on a fresh navigation to a post-Play page bounces to the gate; reload, history and BFCache never bounce; storage failure fails open. Two declared direct-entry writers besides Play: word-quest-card.js, for an arrival carrying the state-link fragment #wordQuest=session (the Word Solve page\u2019s Back chip target and the placement state link), and count-quest-card.js, for an arrival carrying its own #countQuest=session (the Count Solve placement state link) — state links are direct entry, so such an arrival records the marker for its session exactly as Play does; ordinary arrivals never write it.',
       claim: 'n/a',
     },
   },
@@ -349,7 +349,7 @@ module.exports = [
     boundary: {
       mirror: 'n/a — localStorage is the primary store.',
       gate: 'Kept, always: parent configuration is a setting, not gameplay. The gate\u2019s removal loop only targets \u2018mathachoo:durable:\u2019/\u2018power-ten:\u2019 keys, and the gate reads config (theme, resolution-pending) after the clear; Parental settings writes it.',
-      restore: 'Read at every entry point through profiles.loadConfig, the one read path; normalized against the default profile on load. The record also carries the Word Solve settings as its `wordQuest` section (the section rides this key — there is no separate Words key): word-quest-settings.js\u2019s store is the section\u2019s only writer, validating it with its validSettings on every read and falling back to the Words defaults on any defect or absence; profiles.normalizeConfig preserves the section untouched, and parent-settings.js takes it from storage at save time so the two writers cannot clobber each other.',
+      restore: 'Read at every entry point through profiles.loadConfig, the one read path; normalized against the default profile on load. The record also carries the Word Solve settings as its `wordQuest` section (the section rides this key — there is no separate Words key), and Count Solve\u2019s spans and operation switches ride that same section as its `counting` / `countOperations` fields: word-quest-settings.js\u2019s store is the section\u2019s only writer, validating it with its validSettings on every read and falling back to the Words defaults on any defect or absence; profiles.normalizeConfig preserves the section untouched, and parent-settings.js takes it from storage at save time so the two writers cannot clobber each other.',
       claim: 'n/a',
     },
   },

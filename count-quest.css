@@ -1,0 +1,157 @@
+/* Count Solve — the counting game's own surfaces, and
+ * nothing else.
+ *
+ * Everything this page shares with the app lives in the shared
+ * sheets: the page shell, equation bar and pills
+ * (counting-base.css), the quest chrome and captions
+ * (quest-shared.css), the celebration banner and stage
+ * (quest-celebration.css), the action line (solve-clarity.css),
+ * the adult navigation (adult-nav.css), the brand footer
+ * (brand-footer.css) and the Button Whites faces + raised
+ * ledges (mathachoo-harmony.css, Porcelain — this page's
+ * pressables are registered in pressable-registry.cjs and
+ * their faces resolve there, never as one-off rules here).
+ *
+ * What remains here is genuinely counting's own: the cars and
+ * their counting order, the digit pad, the decoding car
+ * groups, the pattern strip and palette, and the exercise
+ * counter. Colours are the harmony tokens (--mh-*), admitted
+ * to this page by the token scope in mathachoo-harmony.css. */
+
+#test-only { max-width: 430px; margin: 10vh auto; padding: 1rem; text-align: center; }
+
+/* ---- the exercise counter: top-right, the session's count
+ * of completed exercises. A pattern pick rides its exercise
+ * and counts only when the exercise completes, so this is
+ * the exercise count the picks count toward. ---- */
+.cq-count {
+  flex: none; min-width: 34px; height: 34px; padding: 0 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--mh-tint);
+  color: var(--mh-ink); font-size: 17px; font-weight: 800;
+}
+
+/* Hear again: the shared speaker artwork beside two
+ * early-reader words, sized the way the nav's sound pill
+ * sizes its own lt icon (the word page's rule, shared). */
+#chant-replay { display: inline-flex; align-items: center; gap: 6px; }
+#chant-replay[hidden] { display: none; }
+#chant-replay .lt-icon { width: 22px; height: 22px; }
+.eqbar .toggles { margin-bottom: 8px; position: relative; z-index: 2; }
+
+/* ---- the equation's number states ---- */
+.equation { position: relative; justify-content: center; }
+.eqbar { overflow: hidden; }
+.equation .q.revealed { font-size: 1.8em; }
+.equation > span { position: relative; z-index: 1; }
+/* Decoding's numeral is one group: it sits centred in the
+ * bar, asking and answered alike. */
+.equation.cq-eq-centred { justify-content: center; }
+
+/* ---- the cars ----
+ * A quantity stands as individual cars, never a badge: a
+ * group of ten is ten separate cars in their frame. Tens are
+ * gold, ones are blue — hue is place value, the app's colour
+ * rule. A counted car lights as the chant reaches it. */
+.cq-quantity { text-align: center; padding-top: 10px; }
+.cq-quantity[hidden] { display: none; }
+.cq-cars { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-start; }
+.cq-tenframe {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
+  padding: 6px; border: 2px solid var(--mh-line); border-radius: 12px;
+  background: rgba(255, 255, 255, .45);
+}
+.cq-onesrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cq-car { display: inline-flex; opacity: .92; transition: transform 160ms ease, opacity 160ms ease; }
+.cq-car-svg { width: 52px; height: 31px; display: block; }
+.cq-car-lit { opacity: 1; transform: scale(1.14); }
+.cq-zero { font-size: 40px; font-weight: 800; color: var(--mh-muted); }
+.cq-cars-mini .cq-car-svg { width: 25px; height: 15px; }
+.cq-cars-mini { gap: 4px; }
+.cq-cars-mini .cq-tenframe { padding: 3px; gap: 1px; border-width: 1px; border-radius: 7px; }
+.cq-cars-mini .cq-car-lit { transform: none; }
+
+/* ---- the digit pad ----
+ * Two true rows, 1–5 over 6–0. The live choices blow up in
+ * place to full size; every other digit stays small and
+ * tappable for exploration only. EVERY key's face is the
+ * app's standard button — Button Whites with the raised
+ * ledge, via the harmony sheet: live and small alike speak
+ * the one button language. */
+.cq-board { margin-top: 12px; }
+.cq-digit-pad { display: flex; flex-direction: column; gap: 6px; }
+.cq-drow { display: flex; gap: 4px; align-items: center; justify-content: center; }
+.cq-key-live {
+  font: inherit; cursor: pointer; flex: none; width: 86px; height: 96px;
+  color: var(--mh-ink);
+  border: 3px solid var(--mh-ink); border-radius: 18px;
+  font-size: 54px; font-weight: 800; padding: 0;
+}
+.cq-key-live.locked { opacity: .35; cursor: default; }
+.cq-key-small {
+  font: inherit; cursor: pointer; flex: 1 1 0; min-width: 0; height: 40px;
+  max-width: 64px;
+  color: var(--mh-muted);
+  border: 2px solid transparent; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px; font-weight: 600; padding: 0;
+}
+/* The completed board: when the encounter is complete and
+ * Next is the action, every key reads as obviously off —
+ * muted, with the ledge already gone via the shared
+ * :disabled rule in the harmony sheet. The state lives on
+ * the pad element, derived from the encounter's completion
+ * state on every render. */
+.cq-digit-pad.cq-board-done .cq-key-live,
+.cq-digit-pad.cq-board-done .cq-key-small { opacity: .45; cursor: default; }
+
+/* ---- decoding choices: three quantities carried by cars ---- */
+.cq-decode-zone { margin-top: 14px; }
+.cq-decode-zone[hidden] { display: none; }
+.cq-chips { display: flex; gap: 10px; justify-content: center; align-items: stretch; }
+.cq-chip {
+  font: inherit; cursor: pointer; flex: 1 1 0; max-width: 150px;
+  padding: 10px 6px 8px;
+  color: var(--mh-ink);
+  border: 2px solid var(--pc-rim); border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+}
+/* A wrong chip is never locked or dimmed: the tap is simply
+ * not accepted (the Power of Ten rule) and the choice stays
+ * live — see onDecodePick in counting-decode.js. */
+
+/* ---- the pattern strip and the pattern step ---- */
+.cq-pattern-stripbar { padding: 8px 10px 2px; }
+.cq-pattern-strip {
+  display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+  min-height: 40px; padding: 6px 8px;
+  border: 2px dashed var(--mh-line); border-radius: 14px;
+  background: rgba(255, 255, 255, .35);
+}
+.cq-pattern-icon { display: inline-flex; }
+.cq-pattern-svg { width: 30px; height: 30px; display: block; }
+.cq-pattern-ghost { opacity: .38; }
+.cq-pattern-ghost .cq-pattern-svg { filter: grayscale(.4); }
+.cq-pattern-stash { opacity: .65; }
+.cq-pattern-palette {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+  padding: 12px 8px 4px;
+}
+.cq-pattern-pick {
+  font: inherit; cursor: pointer; flex: none; width: 56px; height: 56px;
+  border: 2px solid var(--pc-rim); border-radius: 14px;
+  display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.cq-pattern-pick .cq-pattern-svg { width: 38px; height: 38px; }
+.cq-pattern-tools { display: flex; gap: 10px; justify-content: center; padding-top: 10px; }
+.cq-pattern-tool {
+  font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  color: var(--mh-ink); font-weight: 700; font-size: 15px;
+  border: 2px solid var(--pc-rim); border-radius: 999px; padding: 8px 16px;
+}
+.cq-pattern-tool .lt-icon { width: 20px; height: 20px; }
+.cq-pattern-tool:disabled { opacity: .4; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cq-car { transition: none; }
+}

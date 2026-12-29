@@ -111,6 +111,18 @@ const AREAS = {
       'reading-keyboard.js',
       'reading-voices.js', 'reading-word-clips.js',
       'reading-letter-clips.js',
+      // Count Solve (2026-12-29): the fourth Solve page — the
+      // counting subject variant of the same shared machinery,
+      // at the root beside the pages it shares it with. (Its
+      // counting-* modules also match the legacy counting area's
+      // prefix; they are filed here, with their subject.)
+      'count-quest.html', 'count-quest.css', 'count-quest.js',
+      'counting-bank.js', 'counting-session.js',
+      'counting-decode.js', 'counting-voices.js',
+      // The Solve subject pages' shared sound toggle and
+      // celebration/exit-duties module (Word Solve + Count
+      // Solve controllers both create them).
+      'solve-sound.js', 'solve-party.js',
     ],
     suites: [
       'quest-geometry.test.cjs', 'quest-grouping.test.cjs',
@@ -162,6 +174,7 @@ const AREAS = {
       'word-quest-keyboard.test.cjs',
       'reading-bank.test.cjs',
       'reading-decode.test.cjs', 'reading-trace.test.cjs',
+      'count-quest.test.cjs', 'counting-bank.test.cjs',
     ],
     // integration suites (boot one or both quest pages): quest-prediction,
     // quest-completion, quest-super-mystery, unified-quest, solve-clarity,
@@ -227,7 +240,7 @@ const AREAS = {
     prefixes: [],
     files: [
       'index.html', 'games.html', 'games.js', 'profiles.js',
-      'word-quest-card.js', 'word-quest-settings.js',
+      'word-quest-card.js', 'count-quest-card.js', 'word-quest-settings.js',
       'subject-badges.js',
       'parent-settings.js', 'dual-range.js', 'adult-nav.css', 'adult-nav.js',
       'brand-footer.css', 'brand-footer.js', 'install.css',
@@ -261,7 +274,7 @@ const AREAS = {
       'durable-restore.test.cjs', 'stuck-next-recovery.test.cjs',
       'little-treasures.test.cjs', 'word-quest-card.test.cjs',
       'word-quest-settings.test.cjs', 'word-quest-settings-harmony.test.cjs',
-      'word-quest-integration.test.cjs',
+      'word-quest-integration.test.cjs', 'counting-settings.test.cjs',
       'dual-range.test.cjs',
     ],
     gates: ['telemetry'],
@@ -508,6 +521,19 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'reading-trace.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding arrow trace)' },
   { file: 'word-quest-card.js', reason: 'site silo subject (the game list\u2019s Word Solve card, added when Words is on in Parental Settings, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
   { file: 'word-quest-card.test.cjs', reason: 'site silo suite (the Word Solve card on the game list, reflecting the persisted category switches): root until the dedicated site silo move, with every other site suite' },
+  { file: 'count-quest.html', reason: 'pin-blocked: page URL — the Count Solve page, reached on the test slice by its state links; the pinned assembler enumerates root pages and requires it at the slice root' },
+  { file: 'count-quest.css', reason: 'quest silo subject at the root: the Count Solve page sheet, loaded by count-quest.html at the slice root path, beside every other quest sheet' },
+  { file: 'count-quest.js', reason: 'quest silo subject at the root: the Count Solve page controller, loaded by count-quest.html at the slice root path, beside every other quest module' },
+  { file: 'counting-bank.js', reason: 'quest silo subject at the root: the Count Solve number bank (names, the counted sequence, the chant as data, rivals), loaded by count-quest.html and by the gate (for the settings examples) at the slice root path' },
+  { file: 'counting-session.js', reason: 'quest silo subject at the root: the Count Solve session setup and state-link parser, loaded by count-quest.html at the slice root path' },
+  { file: 'counting-decode.js', reason: 'quest silo subject at the root: the Count Solve decoding encounters, loaded by count-quest.html at the slice root path' },
+  { file: 'counting-voices.js', reason: 'quest silo subject at the root: the Count Solve chant voices (the Quests\u2019 canonical number sprites, alternating boy/girl), loaded by count-quest.html at the slice root path' },
+  { file: 'solve-sound.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared sound toggle (the app\u2019s sound-button contract + the mute duties), loaded by word-quest.html and count-quest.html at the slice root path' },
+  { file: 'solve-party.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared celebration binding + exit stop-duties (pagehide/visibilitychange), loaded by word-quest.html and count-quest.html at the slice root path' },
+  { file: 'count-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve page and its game-list card)' },
+  { file: 'counting-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve bank)' },
+  { file: 'count-quest-card.js', reason: 'site silo subject (the game list\u2019s Count Solve card, added when a counting operation is on in Parental Settings, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
+  { file: 'counting-settings.test.cjs', reason: 'site silo suite (the counting pair inside the Parental Settings Numbers category + its persisted spans and switches): root until the dedicated site silo move, with every other site suite' },
   { file: 'word-quest-settings.js', reason: 'site silo subject (the Word Solve settings store — the parent config\u2019s wordQuest section — + its Parental Settings Words block, loaded by the gate, the game list and the Word Solve page at the slice root): root until the dedicated site silo move' },
   { file: 'subject-badges.js', reason: 'site silo subject (the Parental Settings subject badges — pure SVG glyph-circle builders consumed only by word-quest-settings.js, loaded by the gate at the slice root beside it): root until the dedicated site silo move' },
   { file: 'word-quest-settings.test.cjs', reason: 'site silo suite (the Words category in Parental Settings + the persisted settings store): root until the dedicated site silo move, with every other site suite' },
@@ -629,7 +655,12 @@ const PAGE_LOADS = {
   'word-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-decode.js', 'reading-keyboard.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
+    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-decode.js', 'reading-keyboard.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'solve-party.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
+  },
+  'count-quest.html': {
+    bootArea: 'quest',
+    bootSuites: [],
+    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-base.css', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-party.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
   },
 };
 
