@@ -51,7 +51,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js',
   'word-quest-pattern.js',
-  'word-quest-celebration.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url) {

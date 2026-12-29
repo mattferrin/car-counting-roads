@@ -27,7 +27,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js',
   'word-quest-pattern.js',
-  'word-quest-celebration.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 
@@ -60,8 +60,8 @@ function start(dom) {
     'no case-key budget survives: the case keys are free');
   ok(!controllerSrc.includes('top-home'),
     'the controller never touches the Back chip: it stays a plain JS-free anchor (E4)');
-  ok(controllerSrc.includes('pagehide') && controllerSrc.includes('cancelAudio'),
-    'exit stop-duties sit at the one pagehide choke point, celebration audio included');
+  ok(scripts.join('\n').includes('pagehide') && scripts.join('\n').includes('cancelAudio'),
+    'exit stop-duties sit at the one pagehide choke point, celebration audio included (the shared solve-party.js)');
 }
 {
   // Production path: the game starts — it is part of the app, and

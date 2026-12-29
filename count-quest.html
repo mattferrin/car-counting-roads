@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Count Solve — Mathachoo!</title>
+<link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="./site.webmanifest?v=2">
+<meta name="apple-mobile-web-app-title" content="Mathachoo!">
+<meta name="description" content="A counting game for kids: count the cars, then find the number — or read the number and find the cars.">
+<!-- Asset cache-busting: the assembler (scripts/assemble-pages.cjs)
+     rewrites every local CSS/JS URL below to ?h=<hash of that file's
+     bytes> at deploy time. Audio files are intentionally
+     unversioned. -->
+<!-- Startup resilience: this inline guard and its inline styles load
+     before every stylesheet and gameplay script, so a missing,
+     stalled or throwing gameplay script can never strand a player
+     on a blank page. The guard only watches: a controller that
+     finishes initializing calls ready() in the same task that
+     reveals gameplay; a controller whose initialization throws
+     calls fail(); a script that fails to load or throws before
+     ready() is treated as a suspected failure and confirmed only
+     after a grace period (a ready() inside the grace always wins,
+     so optional audio, artwork, seasonal and telemetry failures
+     are never fatal); and a long silence is prolonged loading,
+     never declared a failure. The guard never reloads on its own
+     and never reads or writes storage, settings or progress:
+     Retry is a player tap, Back is a plain link. -->
+<style>
+#startup-recovery{margin:24px auto;padding:0 16px;max-width:460px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#startup-recovery[hidden]{display:none!important}
+.startup-recovery-actions [hidden]{display:none!important}
+.startup-recovery-card{background:#fffdf5;border:1px solid rgba(35,63,84,.28);border-radius:20px;padding:24px 22px;text-align:center;color:#23405c}
+.startup-recovery-title{font-size:22px;font-weight:800;margin:0 0 8px}
+.startup-recovery-text{font-size:16px;line-height:1.45;margin:0 0 18px}
+.startup-recovery-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.startup-recovery-actions button,.startup-recovery-actions a{background:#ffffff;border:2px solid #315f88;border-radius:999px;color:#23405c;font:inherit;font-weight:800;padding:10px 22px;min-height:48px;min-width:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(35,63,84,.35)}
+body.startup-blocked .page{visibility:hidden}
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__mathachooStartup) return;
+  var SLOW_MS = 5000, FAIL_GRACE_MS = 2000;
+  var state = 'loading', slowTimer = null, failTimer = null;
+  function byId(id) { return document.getElementById(id); }
+  function clearSlow() { if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; } }
+  function clearFail() { if (failTimer) { clearTimeout(failTimer); failTimer = null; } }
+  function armSlow() {
+    clearSlow();
+    slowTimer = setTimeout(function () { slowTimer = null; show('slow'); }, SLOW_MS);
+  }
+  function hide() {
+    var el = byId('startup-recovery');
+    if (el) el.hidden = true;
+    if (document.body) document.body.classList.remove('startup-blocked');
+    var page = document.querySelector('.page');
+    if (page && page.getAttribute('data-startup-inert') === '1') {
+      page.removeAttribute('inert');
+      page.removeAttribute('data-startup-inert');
+    }
+  }
+  function show(mode) {
+    if (state === 'ready') return;
+    if (window.__questForward || window.__gateForward) return;
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', function () { show(mode); });
+      return;
+    }
+    var el = byId('startup-recovery');
+    if (!el) return;
+    if (document.body.hidden) {
+      document.body.hidden = false;
+      document.body.classList.add('startup-blocked');
+      var page = document.querySelector('.page');
+      if (page && !page.hasAttribute('inert')) {
+        page.setAttribute('inert', '');
+        page.setAttribute('data-startup-inert', '1');
+      }
+    }
+    var failed = mode === 'failed';
+    byId('startup-recovery-title').textContent =
+      failed ? "This game couldn't start." : 'Still loading…';
+    byId('startup-recovery-text').textContent = failed
+      ? "Something the game needs didn't load. Try again, or go back and choose another game."
+      : 'This game is taking longer than usual to start. You can keep waiting, or go back and choose another game.';
+    byId('startup-retry').hidden = !failed;
+    byId('startup-wait').hidden = failed;
+    el.hidden = false;
+  }
+  function ready() {
+    if (state === 'ready') return;
+    state = 'ready';
+    clearSlow(); clearFail();
+    hide();
+  }
+  function fail() {
+    if (state === 'ready' || state === 'failed') return;
+    state = 'failed';
+    clearSlow(); clearFail();
+    show('failed');
+  }
+  function suspect() {
+    if (state !== 'loading' || failTimer) return;
+    failTimer = setTimeout(function () { failTimer = null; fail(); }, FAIL_GRACE_MS);
+  }
+  window.addEventListener('error', function (event) {
+    if (state !== 'loading') return;
+    var target = event && event.target;
+    if (target && target.tagName === 'SCRIPT') { suspect(); return; }
+    if (target && target !== window) return;
+    if (event && event.message) suspect();
+  }, true);
+  window.addEventListener('pagehide', function () { clearSlow(); clearFail(); });
+  function wire() {
+    var retry = byId('startup-retry'), wait = byId('startup-wait');
+    if (retry) retry.addEventListener('click', function () { window.location.reload(); });
+    if (wait) wait.addEventListener('click', function () { hide(); armSlow(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+  window.__mathachooStartup = {
+    ready: ready,
+    fail: fail,
+    state: function () { return state; }
+  };
+  armSlow();
+})();
+</script>
+<link rel="stylesheet" href="counting-base.css">
+  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="count-quest.css"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="brand-footer.css">
+<link rel="stylesheet" href="quest-celebration.css">
+<!--seasonal-assets-->
+<link rel="stylesheet" href="solve-clarity.css">
+<link rel="stylesheet" href="mathachoo-harmony.css"><link rel="stylesheet" href="adult-nav.css">
+</head>
+<body data-theme="cars" class="quest-initializing">
+<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html#countQuest=session" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><span class="cq-count" id="exercise-count" role="status" aria-label="Exercises finished">0</span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
+<!-- Startup recovery surface: static markup, outside the gameplay
+     region, shown only by the head's startup guard when startup is
+     confirmed failed or unusually slow. -->
+<div id="startup-recovery" hidden role="alertdialog" aria-labelledby="startup-recovery-title" aria-describedby="startup-recovery-text">
+  <div class="startup-recovery-card">
+    <p class="startup-recovery-title" id="startup-recovery-title">Still loading…</p>
+    <p class="startup-recovery-text" id="startup-recovery-text">This game is taking longer than usual to start.</p>
+    <div class="startup-recovery-actions">
+      <button type="button" id="startup-retry" hidden>Retry</button>
+      <button type="button" id="startup-wait" hidden>Keep waiting</button>
+      <a href="games.html" id="startup-back">Back</a>
+    </div>
+  </div>
+</div>
+
+<!-- Inline SVG symbols: every car is one car, every mermaid is one mermaid. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="car-blue" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#2f7fe0"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#cfeaff"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#65b8ff"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#1556a0" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
+    <symbol id="car-gold" viewBox="0 0 44 26"><path d="M3 10Q3 6 8 6H32L38 11Q41 12 41 15V19H3Z" fill="#f2b705"/><path d="M7 9H18V13H7Z M21 9H29V13H21Z M32 10H35L37 13H32Z" fill="#fff3c4"/><rect x="10" y="14" width="23" height="2" rx="0.5" fill="#ffdb50"/><path d="M8 5V2H33V5" fill="none" stroke="#354957" stroke-width="1.5"/><rect x="18" y="2" width="7" height="1.5" rx="0.3" fill="#e6a756"/><path d="M4 17H40" stroke="#c28200" stroke-width=".65" opacity=".6"/><circle cx="12" cy="20" r="3.8" fill="#22303c"/><circle cx="12" cy="20" r="1.55" fill="#d7e3ef"/><circle cx="33" cy="20" r="3.8" fill="#22303c"/><circle cx="33" cy="20" r="1.55" fill="#d7e3ef"/><rect x="39" y="15" width="2" height="2.2" rx=".7" fill="#fff4c1"/></symbol>
+    <symbol id="mermaid-teal" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
+    <symbol id="mermaid-pink" viewBox="0 0 460 266"><image href="art/classic-e-mermaid.png?v=1" width="460" height="266"/></symbol>
+  </defs>
+</svg>
+
+  <!-- First-paint profile/theme/environment, plus state-link
+       entry: the tiny inline script (no dependencies) the quest
+       pages carry, resolving theme before the initial gate can
+       release. A validated /test/ state link is direct entry —
+       the picker is a post-Play page — so a state-link arrival
+       records entry for this session exactly as the gate's Play
+       forward does (the registered mathachoo:entered:<env>
+       marker, session storage only). The controller re-validates
+       the fragment in full; a fragment that fails there simply
+       plays the ordinary session, marker or not. -->
+  <script>
+  try {
+    var _p = 'default';
+    window.__questProfile = _p;
+    var _t = new URLSearchParams(location.search).get('theme');
+    if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('aq-theme'); } catch (e) { _t = null; } }
+    if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
+    document.body.dataset.theme = _t;
+    if (/^\/test\//.test(location.pathname || '') &&
+        /#v=1&kind=counting&scenario=/.test(location.hash || '')) {
+      try {
+        sessionStorage.setItem('mathachoo:entered:' + environment(), '1');
+      } catch (e) {}
+    }
+    function environment() {
+      var p = location.pathname;
+      if (p.indexOf('/test/') !== -1) return '/test/';
+      return '/';
+    }
+  } catch (e) {}
+  </script>
+
+<div class="page" inert>
+  <div class="journey-region">
+    <div data-quest-banner-home>
+      <!-- The celebration banner: the shared stage + big Next
+           button, in the upper journey region. The cheer element
+           stays empty and hidden for every completion, exactly
+           as on the Solve pages. -->
+      <div class="celebrate-banner" id="celebrate-banner" hidden>
+        <p class="cheer" id="cheer" hidden></p>
+        <button type="button" class="new-mystery" id="new-mystery" hidden disabled>Next</button>
+      </div>
+    </div>
+  </div>
+  <header class="eqbar">
+    <!-- The question, presented the way Solve presents an
+         equation: the numeral being built stands as digits and
+         the missing digit is the equation's own dashed ? box;
+         decoding's numeral stands alone, centred. -->
+    <div class="equation" id="count-equation" role="heading" aria-label="Number problem"></div>
+    <div class="toggles">
+      <button type="button" id="chant-replay" class="pill" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+    </div>
+  </header>
+  <!-- The chant is SPOKEN ONLY: its text is never displayed
+       anywhere on this page. -->
+
+  <main>
+    <!-- The pattern strip: the session's continuity, visible
+         through the pattern step and the exercise alike, the
+         way the Quests keep theirs in view. Placed icons stand
+         solid, the proposal ghosts ahead dashed, and the
+         pick stashed for the running exercise rides dashed
+         at the end until it lands. -->
+    <div class="cq-pattern-stripbar">
+      <div class="cq-pattern-strip" id="pattern-strip" aria-label="Your pattern"></div>
+    </div>
+
+    <!-- The pattern step: one pick per exercise, made before
+         the exercise it belongs to. The pick is stashed —
+         pending, not counted — and lands when the exercise
+         completes. Undo and Redo edit the pattern only. -->
+    <section id="pattern-step" hidden>
+      <div class="cq-pattern-palette" id="pattern-palette"></div>
+      <div class="cq-pattern-tools">
+        <button type="button" id="pattern-undo" class="cq-pattern-tool"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-back"></use></svg><span>Undo</span></button>
+        <button type="button" id="pattern-redo" class="cq-pattern-tool"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-retry"></use></svg><span>Redo</span></button>
+      </div>
+    </section>
+
+    <!-- No start gate: after the pattern pick the page lands
+         directly on the exercise. -->
+    <section id="encounter" hidden>
+      <!-- Encoding's given: the quantity itself. Hidden in
+           decoding, where the quantity is the answer. -->
+      <div class="cq-quantity" id="quantity-zone"></div>
+      <!-- The board: the answer surface of the encounter. In
+           encoding it is the digit pad; in decoding the
+           numeral is the prompt and the car groups below it
+           are the answer. Its class is also the page's
+           harmony feature marker (the Porcelain ownership
+           scope keys on it, the way Word Solve keys on
+           .wq-board). -->
+      <div class="cq-board" id="board">
+        <div class="cq-digit-zone" id="digit-zone">
+          <div class="cq-digit-pad" id="digit-pad"></div>
+        </div>
+        <!-- Decoding choices (Number → Cars encounters only):
+             three quantities carried by car groups. The
+             numeral above is the prompt in decoding, never
+             the choices; this zone is where a decoding
+             answer is tapped. Hidden in encoding. -->
+        <div class="cq-decode-zone" id="decode-zone" hidden>
+          <div class="cq-chips" id="decode-choices"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Captions are visible by design (sound-off carries the
+         words): spoken feedback lands here as text. -->
+    <div class="caption-bar" id="captions" aria-live="polite"></div>
+
+  </main>
+</div>
+
+<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="counting-numbers.js" defer></script><script src="counting-bank.js" defer></script><script src="reading-rotation.js" defer></script><script src="counting-session.js" defer></script><script src="counting-decode.js" defer></script><script src="counting-voices.js" defer></script><script src="pattern-units.js" defer></script><script src="pattern-state.js" defer></script><script src="pattern-play.js" defer></script>
+<script src="little-treasures-registry.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
+<script src="quest-songs.js" defer></script>
+<script src="quest-audio.js" defer></script>
+<script src="celebration-fallback.js" defer></script>
+<script src="quest-celebration.js" defer></script>
+<script src="word-quest-celebration.js" defer></script>
+<script src="solve-sound.js" defer></script>
+<script src="solve-party.js" defer></script>
+<script src="counting-cars.js" defer></script><script src="count-quest.js" defer></script>
+</body>
+</html>

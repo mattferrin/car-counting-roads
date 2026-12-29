@@ -108,9 +108,10 @@ const PAGES = [
   { id: 'cancellation-quest', html: 'cancellation-quest.html', features: ['.page .stacked-garages'] },
   { id: 'explore', html: 'free-play.html', features: ['.page .stacked-garages', '.page #operation-switch'] },
   { id: 'word-quest', html: 'word-quest.html', features: ['.page .wq-board'] },
+  { id: 'count-quest', html: 'count-quest.html', features: ['.page .cq-board'] },
 ];
 const QUESTS = ['addition-quest', 'cancellation-quest'];
-const NAV_PAGES = ['gate', 'games', 'addition-quest', 'cancellation-quest', 'explore', 'word-quest'];
+const NAV_PAGES = ['gate', 'games', 'addition-quest', 'cancellation-quest', 'explore', 'word-quest', 'count-quest'];
 
 const ENTRIES = [
   /* ---------------- the gate (index.html) ---------------- */
@@ -572,7 +573,7 @@ const ENTRIES = [
     anchors: ['choice-btn'],
   },
   {
-    id: 'sound-pill', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
+    id: 'sound-pill', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest', 'count-quest'],
     element: { tag: 'button', id: 'sound-toggle', classes: ['pill', 'sound', 'sound-nav'] },
     ancestors: [],
     exception: null,
@@ -590,7 +591,7 @@ const ENTRIES = [
     anchors: ['id="sound-toggle"'],
   },
   {
-    id: 'top-home', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
+    id: 'top-home', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest', 'count-quest'],
     element: { tag: 'a', classes: ['top-home'] },
     ancestors: [],
     themes: true,
@@ -613,6 +614,9 @@ const ENTRIES = [
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pattern-eraser):active:not(:disabled)',
+      'body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool)',
+      'body:has(> .page .cq-board) :is(.top-home,.pill.sound)',
+      'body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool):active:not(:disabled)',
     ],
     anchors: ['class="top-home"'],
   },
@@ -942,7 +946,7 @@ const ENTRIES = [
 
   /* ---------------- startup recovery (inline <style>) ---------------- */
   {
-    id: 'startup-retry', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
+    id: 'startup-retry', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest', 'count-quest'],
     element: { tag: 'button', id: 'startup-retry', classes: [] },
     ancestors: [{ classes: ['startup-recovery-actions'] }],
     exception: 'recovery-card — the startup guard\u2019s own documented face (PR #49): white face, cars-blue border, its own 3px ledge, inside the recovery card',
@@ -955,7 +959,7 @@ const ENTRIES = [
     anchors: ['id="startup-retry"'],
   },
   {
-    id: 'startup-wait', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
+    id: 'startup-wait', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest', 'count-quest'],
     element: { tag: 'button', id: 'startup-wait', classes: [] },
     ancestors: [{ classes: ['startup-recovery-actions'] }],
     exception: 'recovery-card — same declared face as startup-retry',
@@ -966,7 +970,7 @@ const ENTRIES = [
     anchors: ['id="startup-wait"'],
   },
   {
-    id: 'startup-back', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest'],
+    id: 'startup-back', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest', 'count-quest'],
     element: { tag: 'a', id: 'startup-back', classes: [] },
     ancestors: [{ classes: ['startup-recovery-actions'] }],
     exception: 'recovery-card — same declared face as startup-retry',
@@ -977,7 +981,7 @@ const ENTRIES = [
     anchors: ['id="startup-back"'],
   },
   {
-    id: 'startup-recovery-card', kind: 'surface', pages: [...QUESTS, 'explore', 'word-quest'],
+    id: 'startup-recovery-card', kind: 'surface', pages: [...QUESTS, 'explore', 'word-quest', 'count-quest'],
     element: { tag: 'div', classes: ['startup-recovery-card'] },
     ancestors: [],
     exception: 'recovery surface — warm paper with the universal 1px ring colour as its border, no shadow',
@@ -1145,6 +1149,114 @@ const ENTRIES = [
       'body:has(> .page .wq-board) .wq-mic.listening',
     ],
     anchors: ['id="mic-btn"'],
+  },
+
+  /* ---------------- Count Solve (count-quest.html) ----------------
+   * The counting page wears the same chrome and the same faces
+   * as Word Solve, scoped by its own board marker (.cq-board):
+   * the harmony rules are the wq rules' twins, and these entries
+   * are the wq entries' twins. */
+  {
+    id: 'cq-banner-next', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', id: 'new-mystery', classes: ['new-mystery'] },
+    ancestors: [{ id: 'celebrate-banner' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-action)', borderWidth: '3px', borderStyle: 'solid', borderColor: 'var(--mh-action)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: [
+      'body:has(> .page .cq-board) #celebrate-banner .new-mystery',
+      'body:has(> .page .cq-board) #celebrate-banner .new-mystery:disabled',
+      'body:has(> .page .cq-board) #celebrate-banner .new-mystery:active:not(:disabled)',
+    ],
+    anchors: ['id="new-mystery"'],
+  },
+  {
+    id: 'cq-chant-replay', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', id: 'chant-replay', classes: ['pill'] },
+    ancestors: [{ classes: ['toggles'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      active: { shadow: PRESSED },
+    },
+    claims: [
+      'body:has(> .page .cq-board) #chant-replay',
+      'body:has(> .page .cq-board) #chant-replay:active:not(:disabled)',
+    ],
+    anchors: ['id="chant-replay"'],
+  },
+  {
+    id: 'cq-key-live', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', classes: ['cq-key-live'] },
+    ancestors: [{ id: 'digit-pad' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '3px', borderStyle: 'solid', borderColor: 'var(--mh-ink)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    // Claims include the shared Count Solve disabled-flat list,
+    // claimed once, here.
+    claims: [
+      '.cq-key-live',
+      'body:has(> .page .cq-board) :is(.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool,.pill.sound):disabled',
+    ],
+    anchors: ['cq-key-live'],
+  },
+  {
+    id: 'cq-key-small', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', classes: ['cq-key-small'] },
+    ancestors: [{ id: 'digit-pad' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'transparent', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: ['.cq-key-small'],
+    anchors: ['cq-key-small'],
+  },
+  {
+    id: 'cq-chip', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', classes: ['cq-chip'] },
+    ancestors: [{ id: 'decode-choices' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: ['.cq-chip'],
+    anchors: ['cq-chip'],
+  },
+  {
+    id: 'cq-pattern-pick', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', classes: ['cq-pattern-pick'] },
+    ancestors: [{ id: 'pattern-palette' }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: ['.cq-pattern-pick'],
+    anchors: ['cq-pattern-pick'],
+  },
+  {
+    id: 'cq-pattern-tool', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', classes: ['cq-pattern-tool'] },
+    ancestors: [{ classes: ['cq-pattern-tools'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: ['.cq-pattern-tool'],
+    anchors: ['cq-pattern-tool'],
   },
 
   /* ---------------- Explore (free-play.html) ---------------- */

@@ -56,27 +56,15 @@
    * recorded as direct entry. No script rewrites it. */
 
   /* ---------- sound ----------
-   * The toggle follows the app's sound-button contract
-   * (aria-pressed, the lt sound icons); the state is this
-   * session's only — nothing is stored. */
-  var soundOn = true;
-  function updateSoundToggle() {
-    var btn = $('sound-toggle');
-    if (!btn) return;
-    btn.setAttribute('aria-pressed', String(soundOn));
-    btn.setAttribute('aria-label', soundOn ? 'Sound on' : 'Sound off');
-    var use = btn.querySelector('use');
-    if (use) use.setAttribute('href',
-      soundOn ? '#lt-controls-sound-on' : '#lt-controls-sound-off');
-  }
-  $('sound-toggle').addEventListener('click', function () {
-    soundOn = !soundOn;
-    if (!soundOn) {
-      if (voices && voices.stop) voices.stop();
-      party.cancelAudio(); // the jingles stop with everything else
-    }
-    updateSoundToggle();
+   * The shared Solve toggle (solve-sound.js): the app's
+   * sound-button contract; the state is this session's
+   * only — nothing is stored. */
+  var soundToggle = window.SolveSound.create({
+    button: function () { return $('sound-toggle'); },
+    voices: function () { return voices; },
+    party: function () { return party; }
   });
+  function soundOn() { return soundToggle.on(); }
 
   var chantToken = 0;
   /* The last chant's string, kept as DATA only (spoken, never
@@ -104,37 +92,22 @@
     if (voices && voices.stop) voices.stop();
   }
 
-  /* ---------- exit stop-duties: the Solve choke point ----------
-   * One pagehide handler performs every stop duty, in the twin
-   * Solve controllers' shape (token++, stopSpeech, celebration
-   * cancelAudio); hiding the page stops audio the same way. The
-   * page has no programmatic exits — its destinations are the
-   * exit inventory's plain anchors (Back, startup recovery). */
-  window.addEventListener('pagehide', function () {
-    stopSpeech();
-    party.cancelAudio();
-  });
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { stopSpeech(); party.cancelAudio(); }
-  });
-
-  /* ---------- the shared celebration ----------
+  /* ---------- the shared celebration + exit duties ----------
    * Completion presents through QuestCelebration, the app's one
    * celebration system, in the shared banner above the equation;
-   * the binding is word-quest-celebration.js. */
-  var party = window.WordQuestCelebration.create({
+   * the binding is word-quest-celebration.js, created by the
+   * shared Solve party module (solve-party.js), which also
+   * performs the exit stop-duties at the pagehide /
+   * visibilitychange choke point. The page has no programmatic
+   * exits — its destinations are the exit inventory's plain
+   * anchors (Back, startup recovery). */
+  var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: function () { return soundOn; },
-    theme: currentTheme, reducedMotion: reducedMotion
+    soundOn: soundOn, stopSpeech: stopSpeech
   });
-  function currentTheme() {
-    return document.body.dataset.theme === 'mermaids' ? 'mermaids' : 'cars';
-  }
-  function reducedMotion() {
-    return !!(window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  }
-  function hideCelebration() { party.cancel(); }
+  var party = solveParty.party;
+  var reducedMotion = solveParty.reducedMotion;
+  function hideCelebration() { solveParty.hideCelebration(); }
   function presentCelebration(patternCompletion) {
     party.present(patternCompletion);
   }
@@ -159,7 +132,7 @@
   /* The chant's alternating voices (reading-voices.js) are part
    * of the game itself: every session's chants run through them. */
   var voices = window.ReadingVoices ? window.ReadingVoices.create({
-    soundOn: function () { return soundOn; },
+    soundOn: soundOn,
     chantToken: function () { return chantToken; },
     report: function (info) { window.ReadingQuest.chantVoices = info; }
   }) : null;
@@ -591,7 +564,7 @@
    * exercise; the scenario's seeded case state applies as it
    * opens. */
   if (alpha) window.addEventListener('resize', alpha.renderLine);
-  updateSoundToggle();
+  soundToggle.update();
   party.warmJingles();
   kb.seed(session.startShift, session.startCaps);
   nextTurn();

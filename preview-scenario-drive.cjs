@@ -111,6 +111,16 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=landing&op=add&range=0-40' },
   { id: 'landing-sub', label: 'Landing on a ten — subtraction, 44 − 26: tap Cancel 4, the top lands on 40, no ten splits, no jingle',
     link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50' },
+  { id: 'counting-encode', label: 'Count Solve — encoding (Cars → Number), fresh start, pattern step first · EXPERIMENTAL',
+    link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh' },
+  { id: 'counting-decode', label: 'Count Solve — decoding (Number → Cars), fresh start, pattern step first · EXPERIMENTAL',
+    link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode' },
+  { id: 'counting-tens', label: 'Count Solve — encoding by tens, 34 counted by tens then ones (the link sets the range 11–40) · EXPERIMENTAL',
+    link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=tens' },
+  { id: 'counting-decode-tens', label: 'Count Solve — decoding by tens, find 34 cars (the link sets the range 11–40) · EXPERIMENTAL',
+    link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens' },
+  { id: 'counting-settings', label: 'Count Solve — Parental Settings, Numbers: Cars → Number (encoding) and Number → Cars (decoding) · EXPERIMENTAL',
+    link: 'https://mathachoo.com/test/index.html#countQuest=session' },
 ];
 
 function bootWindow(page, url) {
@@ -303,11 +313,14 @@ function renderLinksHtml(catalog) {
     lines.push(`  <li data-scenario="${s.id}"><a href="${href}">${s.id}</a> — ${href}</li>`);
   }
   for (const p of catalog.preexisting) {
-    /* Word Solve is experimental (Matt, 2026-12-28): its test
-     * links carry the tag in their labels, like the picker card
-     * and the settings header carry the component. */
+    /* Word Solve and Count Solve are experimental (Matt,
+     * 2026-12-28): their test links carry the tag in their
+     * labels, like the picker card and the settings header
+     * carry the component. */
     const exp = (p.link.includes('word-quest.html')
-      || p.link.includes('#wordQuest=session')) ? ' · EXPERIMENTAL' : '';
+      || p.link.includes('#wordQuest=session')
+      || p.link.includes('count-quest.html')
+      || p.link.includes('#countQuest=session')) ? ' · EXPERIMENTAL' : '';
     lines.push(`  <li data-scenario="${p.id}"><a href="${p.link}">${p.id}</a> — ${p.link}${exp} (pre-existing preview entry)</li>`);
   }
   lines.push('</ul>');

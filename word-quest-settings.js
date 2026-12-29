@@ -19,7 +19,18 @@
  * state-aware badge. There is no flag: the cards are part of Parental
  * Settings for everyone; on /test/, a state link carrying the legacy
  * #wordQuest=session fragment — a harmless no-op now — still opens
- * the panel it lands on. */
+ * the panel it lands on.
+ *
+ * Count Solve's pair lives in this same record: its two spans
+ * (numbers per encounter, 0–10 by default) and its operation
+ * switches, under `counting` / `countOperations` — one record,
+ * one store, the counting sections inside the Numbers card (Cars
+ * → Number, then Number → Cars, with their sync bridge). The
+ * counting operations default OFF: a parent turns them on
+ * deliberately; the EXPERIMENTAL tag rides the pair's state
+ * links and its picker card (the settings panel's one tag
+ * stays the Words header's, per the harmony rule). The legacy
+ * #countQuest=session fragment opens the panel the same way. */
 (function (root) {
   'use strict';
   /* ---------- the settings store ---------- */
@@ -63,6 +74,24 @@
     return { lower: lo, upper: hi };
   }
 
+  /* Count Solve's spans (the counting pair inside Numbers):
+   * a number range like the operations' own, defaulting to
+   * the four-year-old's 0–10. A record from before counting
+   * existed carries no counting fields at all — absence is
+   * the default, never an invalid record. */
+  var COUNT_SPAN_DEFAULT = { lower: 0, upper: 10 };
+  function rangeOr(value, fallback) {
+    if (value == null) return { lower: fallback.lower, upper: fallback.upper };
+    return validNumberRange(value);
+  }
+
+  function foldCounting(value) {
+    var enc = rangeOr(value && value.encoding, COUNT_SPAN_DEFAULT);
+    var dec = rangeOr(value && value.decoding, COUNT_SPAN_DEFAULT);
+    if (!enc || !dec) return null;
+    return { encoding: enc, decoding: dec };
+  }
+
   function validSettings(value) {
     if (!value || typeof value !== 'object') return null;
     var enc = validSpan(value);
@@ -72,7 +101,7 @@
     if (!out.decoding) return null;
     out.categories = flagsOr(value.categories, { numbers: true, words: false });
     out.operations = flagsOr(value.operations, { decoding: true, encoding: true });
-    out.sync = flagsOr(value.sync, { numbers: false, words: false });
+    out.sync = flagsOr(value.sync, { numbers: false, words: false, counting: false });
     if (!out.categories || !out.operations || !out.sync) return null;
     out.numbersRanges = null;
     if (value.numbersRanges != null) {
@@ -81,6 +110,10 @@
       if (!add || !sub) return null;
       out.numbersRanges = { addition: add, subtraction: sub };
     }
+    out.counting = foldCounting(value.counting);
+    if (!out.counting) return null;
+    out.countOperations = flagsOr(value.countOperations, { encoding: false, decoding: false });
+    if (!out.countOperations) return null;
     return out;
   }
 
@@ -88,7 +121,9 @@
     return { minSounds: ENCODING_DEFAULTS.minSounds, maxSounds: ENCODING_DEFAULTS.maxSounds,
       decoding: { minSounds: DECODING_DEFAULTS.minSounds, maxSounds: DECODING_DEFAULTS.maxSounds },
       categories: { numbers: true, words: false }, operations: { decoding: true, encoding: true },
-      sync: { numbers: false, words: false }, numbersRanges: null };
+      sync: { numbers: false, words: false, counting: false }, numbersRanges: null,
+      counting: { encoding: { lower: 0, upper: 10 }, decoding: { lower: 0, upper: 10 } },
+      countOperations: { encoding: false, decoding: false } };
   }
 
   function read() {
@@ -129,11 +164,17 @@
     catch (e) { return false; }
   })();
 
-  function el(tag, cls, text) {
-    var n = doc.createElement(tag);
-    if (cls) n.className = cls; if (text != null) n.textContent = text;
-    return n;
-  }
+  /* The panel's shared pieces live in the UI kit
+   * (settings-ui-kit.js): one switch, one slider grammar,
+   * one card grammar for every category. */
+  var uiKit = window.SettingsUIKit.create({ document: doc, read: read });
+  var el = uiKit.el;
+  var switchInput = uiKit.switchInput;
+  var badgeEl = uiKit.badgeEl;
+  var categoryCard = uiKit.categoryCard;
+  var opRow = uiKit.opRow;
+  var opSection = uiKit.opSection;
+  var syncBridge = uiKit.syncBridge;
 
   function liveConfigRange() {
     try {
@@ -143,24 +184,6 @@
   }
 
   /* ----- shared pieces: one switch, one slider grammar ----- */
-
-  /* Every switch is one control (.parent-switch-input) at three sizes: master enlarged, sync .parent-switch-sm, operations base. */
-  function switchInput(attr, name, checked) {
-    var input = el('input', 'parent-switch-input');
-    input.type = 'checkbox';
-    input.setAttribute(attr, name);
-    input.checked = checked;
-    input.setAttribute('aria-label', name);
-    return input;
-  }
-
-  /* A subject badge (subject-badges.js) as a quiet inline cue. */
-  function badgeEl(kind, onBand) {
-    var s = el('span', 'wq-badge');
-    s.setAttribute('aria-hidden', 'true');
-    if (root.SubjectBadges) s.innerHTML = root.SubjectBadges.svg(kind, onBand);
-    return s;
-  }
 
   /* A sounds range in the numbers range's own grammar. */
   function buildSoundsRange(prefix, span) {
@@ -227,64 +250,6 @@
   }
 
   /* ----- the category cards ----- */
-
-  function categoryCard(cat, glyphs, name) {
-    var card = el('section', 'parent-cat-card');
-    card.setAttribute('data-cat-card', cat);
-    var head = el('div', 'parent-cat-head');
-    var medallion = el('span', 'parent-choice-medallion parent-cat-medallion', glyphs);
-    medallion.setAttribute('aria-hidden', 'true');
-    head.appendChild(medallion);
-    head.appendChild(badgeEl(cat === 'numbers' ? 'numbers' : 'letters', true));
-    if (cat === 'words') {
-      /* The tag rides under the name: the header row is at capacity. */
-      var nameWrap = el('span', 'parent-cat-name-wrap');
-      nameWrap.appendChild(el('span', 'parent-cat-name', name));
-      var expTag = el('span', 'wq-exp-tag', 'Experimental');
-      expTag.setAttribute('data-exp-tag', 'words');
-      nameWrap.appendChild(expTag);
-      head.appendChild(nameWrap);
-    } else {
-      head.appendChild(el('span', 'parent-cat-name', name));
-    }
-    var state = el('span', 'parent-cat-state', 'On');
-    state.setAttribute('data-cat-state', cat); head.appendChild(state);
-    var toggle = switchInput('data-cat-toggle', cat, read().categories[cat]);
-    toggle.setAttribute('aria-label', name + ' on or off'); head.appendChild(toggle);
-    card.appendChild(head);
-    var off = el('p', 'parent-cat-off', name + ' off — hidden in play. Progress kept.');
-    off.setAttribute('data-cat-off', cat); off.hidden = true; card.appendChild(off);
-    var body = el('div', 'parent-cat-body');
-    body.setAttribute('data-cat-body', cat); card.appendChild(body);
-    return { card: card, body: body };
-  }
-
-  function opRow(name, sub) {
-    var row = el('div', 'parent-op-row');
-    var label = el('span', 'parent-op-name', name + ' ');
-    if (sub) label.appendChild(el('span', 'parent-wq-sub', sub));
-    row.appendChild(label); return row;
-  }
-
-  function opSection(row, rangeEl) {
-    var s = el('section', 'parent-op-section');
-    s.appendChild(row); if (rangeEl) s.appendChild(rangeEl);
-    return s;
-  }
-
-  /* The sync bridge: a centred pill on the seam — switch, icon, label. */
-  var LINK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
-  function syncBridge(cat) {
-    var row = el('label', 'parent-sync-bridge');
-    var input = switchInput('data-sync-for', cat, read().sync[cat]);
-    input.classList.add('parent-switch-sm');
-    input.setAttribute('aria-label', 'Use the same range for both');
-    row.appendChild(input);
-    var icon = el('span', 'parent-sync-icon'); icon.innerHTML = LINK_SVG;
-    row.appendChild(icon);
-    row.appendChild(el('span', 'parent-sync-label', 'Use the same range for both'));
-    return row;
-  }
 
   /* ----- Numbers: the existing choices, re-presented ----- */
 
@@ -519,6 +484,11 @@
   numbers.body.appendChild(opSection(numbersOpRow('addition'), rangeFieldset));
   numbers.body.appendChild(syncBridge('numbers'));
   numbers.body.appendChild(opSection(numbersOpRow('cancellation'), subClone));
+  var countUI = window.CountingSettingsUI.create({
+    el: el, opRow: opRow, opSection: opSection,
+    switchInput: switchInput, syncBridge: syncBridge,
+    rangeFieldset: rangeFieldset, read: read, write: write });
+  countUI.nodes.forEach(function (n) { numbers.body.appendChild(n); });
   cards.appendChild(numbers.card);
 
   var words = categoryCard('words', 'a c', 'Words');
@@ -590,10 +560,11 @@
       write(enc);
       renderWordExamples();
     }
+    if (input.checked && cat === 'counting') countUI.syncNow();
   });
   applyCategories();
-  renderExamples(); renderWordExamples();
+  renderExamples(); renderWordExamples(); countUI.renderExamples();
 
   /* The state link drops straight into the state it shows. */
-  if (viaOverride) panel.open = true;
+  if (viaOverride || countUI.sessionOverride) panel.open = true;
 })(typeof window === 'undefined' ? globalThis : window);

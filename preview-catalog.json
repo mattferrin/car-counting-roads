@@ -298,6 +298,31 @@
       "id": "landing-sub",
       "label": "Landing on a ten — subtraction, 44 − 26: tap Cancel 4, the top lands on 40, no ten splits, no jingle",
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50"
+    },
+    {
+      "id": "counting-encode",
+      "label": "Count Solve — encoding (Cars → Number), fresh start, pattern step first · EXPERIMENTAL",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh"
+    },
+    {
+      "id": "counting-decode",
+      "label": "Count Solve — decoding (Number → Cars), fresh start, pattern step first · EXPERIMENTAL",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode"
+    },
+    {
+      "id": "counting-tens",
+      "label": "Count Solve — encoding by tens, 34 counted by tens then ones (the link sets the range 11–40) · EXPERIMENTAL",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=tens"
+    },
+    {
+      "id": "counting-decode-tens",
+      "label": "Count Solve — decoding by tens, find 34 cars (the link sets the range 11–40) · EXPERIMENTAL",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens"
+    },
+    {
+      "id": "counting-settings",
+      "label": "Count Solve — Parental Settings, Numbers: Cars → Number (encoding) and Number → Cars (decoding) · EXPERIMENTAL",
+      "link": "https://mathachoo.com/test/index.html#countQuest=session"
     }
   ]
 }

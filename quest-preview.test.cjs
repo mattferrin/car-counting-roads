@@ -488,8 +488,13 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog',
       'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog',
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=landing&op=add&range=0-40',
-      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50'],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links)');
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50',
+      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
+      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode',
+      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=tens',
+      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens',
+      'https://mathachoo.com/test/index.html#countQuest=session'],
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links)');
   }
 
   console.log(`quest-preview: ${checks} checks passed`);

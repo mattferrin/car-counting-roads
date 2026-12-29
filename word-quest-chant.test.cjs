@@ -23,7 +23,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-keyboard.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voices.js',
   'celebration-fallback.js',
   'quest-celebration.js',
-  'word-quest-celebration.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 /* Async blocks (the canonical clip chant settles in promise

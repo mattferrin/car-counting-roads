@@ -15,7 +15,8 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const indexHtml = read('index.html');
 const FILES = ['theme-switch.js', 'profiles.js',
   'quest-range.js', 'dual-range.js', 'parent-settings.js',
-  'subject-badges.js', 'reading-words.js',
+  'subject-badges.js', 'reading-words.js', 'counting-bank.js',
+  'settings-ui-kit.js', 'counting-settings-ui.js',
   'word-quest-settings.js'];
 
 function boot(url, opts) {
@@ -51,8 +52,11 @@ const FULL_DEFAULTS = {
   decoding: { minSounds: 3, maxSounds: 4 },
   categories: { numbers: true, words: false },
   operations: { decoding: true, encoding: true },
-  sync: { numbers: false, words: false },
-  numbersRanges: null
+  sync: { numbers: false, words: false, counting: false },
+  numbersRanges: null,
+  counting: { encoding: { lower: 0, upper: 10 },
+    decoding: { lower: 0, upper: 10 } },
+  countOperations: { encoding: false, decoding: false }
 };
 /* A complete valid record with Words deliberately ON — the
  * parent's state the panel blocks exercise (Words defaults OFF
