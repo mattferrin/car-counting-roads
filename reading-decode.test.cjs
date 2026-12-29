@@ -202,7 +202,13 @@ function start(dom) {
   // the rival word's chant), which this harness cannot play,
   // so it settles in silence; device speech is never the
   // substitute. The encounter completes as if the taps never
-  // happened, and its speech is the TARGET's chant alone.
+  // happened. Its completion chant is the TARGET's alone —
+  // the canonical clips in the real flow (the chant suite
+  // pins them sounding); this harness loads no clip
+  // manifest, so here it settles in silence too: since the
+  // device channel retired (2026-12-28), NOTHING in the
+  // encounter speaks on the device voice, completion
+  // included.
   const spoken = [];
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode', undefined, spoken);
   const doc = start(dom);
@@ -225,8 +231,8 @@ function start(dom) {
     'decode (heard): the completion carries no prose at all');
   ok(dom.window.ReadingQuest.statText().includes('First-tap completions: 1'),
     'decode (heard): the completion counts as first-tap — the state was untouched');
-  deep(spoken, ['CAT', 'kuh, kuh, at', 'CAT'],
-    'decode (heard): the completion speaks the TARGET\'s chant alone — the rival is never mentioned');
+  deep(spoken, [],
+    'decode (heard): the completion speaks nothing on the device voice — its chant is the target\'s canonical clips or silence, and the rival is never mentioned');
   dom.window.close();
 }
 {

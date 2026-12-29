@@ -8,11 +8,11 @@
  * (reading-words/-rotation/-session/-decode.js). The flag
  * model is at the gate below: /test/ paths + a state link,
  * session only, never stored. The chant speaks from canonical
- * recordings for the 3-sound bank (reading-voices.js: verified
- * clips, canonical-or-silent), device speechSynthesis outside
- * it until their increment lands; it is spoken only, never
- * displayed; the shared jingles play through the shared
- * QuestAudio transport (word-quest-celebration.js). */
+ * recordings for the whole bank (reading-voices.js: verified
+ * clips, canonical-or-silent — the chant has no device-voice
+ * channel); it is spoken only, never displayed; the shared
+ * jingles play through the shared QuestAudio transport
+ * (word-quest-celebration.js). */
 (function () {
   'use strict';
 
@@ -168,7 +168,6 @@
   /* The chant's alternating voices (reading-voices.js) are part
    * of the game itself: every session's chants run through them. */
   var voices = window.ReadingVoices ? window.ReadingVoices.create({
-    synth: function () { return synth; },
     soundOn: function () { return soundOn; },
     chantToken: function () { return chantToken; },
     report: function (info) { window.ReadingQuest.chantVoices = info; }
@@ -311,15 +310,14 @@
    * ANYWHERE plays it (the pointerdown listener below) — no "tap to
    * start" element, ever. Choices stay hidden until the chant plays. */
   var pendingChant = null;
-  /* The one chant dispatch: canonical clips for a bank word,
-   * the alternating device chant outside the bank, plain
-   * speech with no voices module. */
+  /* The one chant dispatch: the voices module's clip chant —
+   * canonical clips, or a visual-only settle when the module
+   * is absent or the word has no verified clips. The chant
+   * has no device-speech path (retired 2026-12-28). */
   function chantWith(token, word, pos, done, begin) {
     if (voices && voices.speakChantFor) {
       voices.speakChantFor(token, word, pos, done, begin);
-    } else if (voices) {
-      voices.speakChant(token, W.chantParts(word, pos), done, begin);
-    } else speak(W.chantSpoken(word, pos), done, begin);
+    } else { begin(); done(); }
   }
   /* The rival tap's answer, both operations: the voices module's
    * canonical rival response (praise, then the rival word's own

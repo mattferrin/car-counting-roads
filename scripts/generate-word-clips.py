@@ -98,7 +98,40 @@ WORDS = [
     ("moon", "moon", "mmm", "oon"),
     ("cake", "cake", "kuh", "ake"),
     ("kite", "kite", "kuh", "ite"),
+    # The second increment (2026-12-28): the 4- and 5-sound
+    # bank. Per Matt's pivot the same day, the synthesizer is
+    # fed FULL WORDS plus the isolated sound only - never word
+    # fragments - so these words ship WHOLE-ONLY (the chant's
+    # interim whole / whole / whole form) until the
+    # letter-sound rework supplies the sound-repeat middle.
+    # Their sound/remainder pairs are recorded for the
+    # re-judge tables; no segmented job is built for them
+    # (SEG_WORDS below).
+    ("taco",   "taco",   "tuh", "aco"),
+    ("hammer", "hammer", "huh", "ammer"),
+    ("train",  "train",  "tuh", "rain"),
+    ("frog",   "frog",   "fff", "rog"),
+    ("crab",   "crab",   "kuh", "rab"),
+    ("drum",   "drum",   "duh", "rum"),
+    ("milk",   "milk",   "mmm", "ilk"),
+    ("nest",   "nest",   "nnn", "est"),
+    ("snake",  "snake",  "sss", "nake"),
+    ("plane",  "plane",  "puh", "lane"),
+    ("melon",  "melon",  "mmm", "elon"),
+    ("lemon",  "lemon",  "lll", "emon"),
+    ("robot",  "robot",  "rrr", "obot"),
+    ("mango",  "mango",  "mmm", "ango"),
+    ("rabbit", "rabbit", "rrr", "abbit"),
+    ("plant",  "plant",  "puh", "lant"),
+    ("crayon", "crayon", "kuh", "rayon"),
 ]
+
+# Words whose segmented clip ships: the first increment's
+# verified set (plus KITE, whose segmented take the rival
+# response needs - see RETRY_TEXTS). Segmented jobs are built
+# only for these; every other bank word ships whole-only.
+SEG_WORDS = {"cat", "dog", "sun", "cup", "bed", "fish",
+             "duck", "moon", "cake", "kite"}
 
 # Non-bank words whose clips ship for the rival response:
 # id, word, the stage-1 target's respelled sound and the
@@ -135,6 +168,10 @@ SOUND_TOKENS = {
     "huh": {"huh", "ha", "hah", "hu"},
     "fff": {"fff", "ff", "f"},
     "mmm": {"mmm", "mm", "m", "hmm", "um"},
+    "tuh": {"tuh", "ta", "tah", "tu", "t"},
+    "nnn": {"nnn", "nn", "n"},
+    "lll": {"lll", "ll", "l"},
+    "rrr": {"rrr", "rr", "r", "ruh"},
 }
 # How Whisper may render each remainder chunk, pronounced as
 # the chunk it is in its word ("ake" in CAKE is said /eɪk/,
@@ -142,10 +179,21 @@ SOUND_TOKENS = {
 # here as an accepted rendering, not a different word).
 REMAINDER_TOKENS = {
     "at": {"at"}, "og": {"og", "awg", "ogg"}, "un": {"un", "uhn"},
-    "ig": {"ig"}, "us": {"us"}, "en": {"en"}, "up": {"up"},
+    "ig": {"ig", "igg"}, "us": {"us", "uhs"}, "en": {"en", "ehn", "enn"}, "up": {"up"},
     "ed": {"ed"}, "ish": {"ish", "esh"}, "uck": {"uck", "uk"},
     "oon": {"oon", "un"}, "ake": {"ake", "ache"},
     "ite": {"ite", "ight", "it"}, "ity": {"ity", "itty"},
+    "aco": {"aco", "ako", "ahco", "ahko"},
+    "ammer": {"ammer", "amer", "amur", "ammur", "amor", "amher", "amr"},
+    "rain": {"rain", "rane", "rein"}, "rog": {"rog", "rogg", "rawg"},
+    "rab": {"rab", "rabb", "rob"}, "rum": {"rum"}, "ilk": {"ilk"},
+    "est": {"est"}, "nake": {"nake", "nayk"},
+    "lane": {"lane", "layn", "lain"},
+    "elon": {"elon", "elan", "ellon", "ellen"},
+    "emon": {"emon", "eman", "emmon"}, "obot": {"obot", "ohbot"},
+    "ango": {"ango", "anggo"},
+    "abbit": {"abbit", "abit", "abitt", "abbot", "abbott"},
+    "lant": {"lant", "lent", "lahnt"}, "rayon": {"rayon"},
 }
 
 
@@ -262,6 +310,7 @@ def squeeze(tok):
 # transcribing as a different real word still fails below.
 HOMOPHONES = {
     "sun": {"son"},
+    "plane": {"plain"},
 }
 
 
@@ -356,7 +405,8 @@ def main():
     for wid, word, sound, remainder in WORDS + EXTRA_WORDS:
         for voice in VOICES:
             jobs.append((wid, word, "whole", voice, sound, remainder))
-            jobs.append((wid, word, "seg", voice, sound, remainder))
+            if wid in SEG_WORDS or (wid, word, sound, remainder) in EXTRA_WORDS:
+                jobs.append((wid, word, "seg", voice, sound, remainder))
 
     for attempt in (1, 2, 3):
         pending = []
@@ -615,7 +665,7 @@ def main():
             if set(passed) == set(VOICES):
                 entry[kind] = passed
         whole_ok = "whole" in entry
-        seg_ok = whole_ok and "seg" in entry
+        seg_ok = whole_ok and "seg" in entry and wid in SEG_WORDS
         for kind, voices in entry.items():
             if kind == "seg" and not seg_ok:
                 continue
@@ -673,14 +723,16 @@ def main():
         "/* Word Solve chant clips: which clips exist and passed",
         " * the Whisper verification gate",
         " * (scripts/generate-word-clips.py). `clips` is the",
-        " * 3-sound bank: a word with whole:true chants from the",
-        " * canonical clips (audio/<voice>/word-<id>[-seg].mp3);",
-        " * seg:true adds the stage-1 segmented part. A 3-sound",
+        " * whole word bank: a word with whole:true chants from",
+        " * the canonical clips (audio/<voice>/word-<id>[-seg].mp3);",
+        " * seg:true adds the stage-1 segmented part. A bank",
         " * word ABSENT there failed the gate and is listed in",
         " * `silent`: its chant is visual-only, never a device",
-        " * voice. Words outside the 3-sound bank are absent from",
-        " * both — their chant still uses device speech until",
-        " * their increment lands. `rivals` holds the non-bank",
+        " * voice. The 4-5-sound words ship whole-only for now",
+        " * (Matt's pivot, 2026-12-28: the synthesizer is fed",
+        " * full words plus the isolated sound, never word",
+        " * fragments); the letter-sound rework adds their",
+        " * sound-repeat middles. `rivals` holds the non-bank",
         " * rival words' clips (the rival tap's chant) and",
         " * `phrases` the gated spoken phrases (the rival tap's",
         " * praise), under the same both-voices rule.",

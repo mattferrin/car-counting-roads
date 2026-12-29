@@ -232,7 +232,7 @@ function mulberry(seed) {
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['product-flags.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-word-clips.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -436,17 +436,10 @@ function start(dom) {
 }
 
 /* ---- Parental Settings' Words block applies to the session ---- */
-function bootWithSettings(url, record, stubSpeech) {
+function bootWithSettings(url, record) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });
   const w = dom.window;
-  if (stubSpeech) {
-    // A speech backend whose chant never ends on its own, so the
-    // choices never appear: there is no skip. (The held chant's
-    // first-tap replay is browser-verified, not here.)
-    w.speechSynthesis = { speak() {}, cancel() {} };
-    w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  }
   w.eval(scripts[0]);
   w.eval(scripts[1]);
   if (record) w.WordQuestSettings.write(record);
@@ -495,12 +488,19 @@ function bootWithSettings(url, record, stubSpeech) {
   // The chant always plays — no autoplay setting, and no skip
   // (Matt, 2026-12-28): Next is the game's only way on, and it
   // belongs to the completed word; the letters wait it out.
-  // The 4–5 span pins it: those words still chant on device
-  // speech (their clip increment has not landed), so a held
-  // device chant holds the letters; a 3-sound bank word in a
-  // headless boot settles visual-only (canonical-or-silent).
-  const dom = bootWithSettings('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    { minSounds: 4, maxSounds: 5 }, true);
+  // The 4–5 span pins it on the canonical clips: a clip chant
+  // in flight (sources started, never ended) holds the letters.
+  const dom = new JSDOM(html, { url: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  const w = dom.window;
+  w.fetch = () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) });
+  w.AudioContext = function () { this.state = 'running'; this.destination = {}; };
+  w.AudioContext.prototype.resume = () => Promise.resolve();
+  w.AudioContext.prototype.decodeAudioData = () => Promise.resolve({ duration: 30 });
+  w.AudioContext.prototype.createBufferSource = () => ({ buffer: null, connect() {}, disconnect() {}, start() {}, stop() {} });
+  w.eval(scripts[0]); w.eval(scripts[1]);
+  w.WordQuestSettings.write({ minSounds: 4, maxSounds: 5 });
+  for (const src of scripts.slice(2)) w.eval(src);
   const doc = start(dom);
   eq(doc.getElementById('trio-zone').hidden, true, 'chant: the letters wait while the chant plays');
   eq(doc.getElementById('chant-skip'), null, 'chant: no skip control exists on the page');

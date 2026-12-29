@@ -2,15 +2,15 @@
  *
  * The chant runs on TWO channels, chosen per word:
  *
- * CANONICAL CLIPS (the 3-sound bank): the chant is three parts
- * — the whole word, the segmented form anchored on the target
- * sound ("kuh, kuh, at" for CAT at C), the whole word again —
- * spoken from pre-generated clips in the app's two canonical
- * voices (girl qvd_01406 / boy qvd_02430, the pair Solve's
- * counting speaks), alternating across the parts and flipping
- * its lead voice from encounter to encounter, the way Solve
- * alternates its recorded voices. Every clip passed the
- * Whisper verification gate in scripts/generate-word-clips.py;
+ * CANONICAL CLIPS (the whole word bank): the chant is three
+ * parts — the whole word, the segmented form anchored on the
+ * target sound ("kuh, kuh, at" for CAT at C), the whole word
+ * again — spoken from pre-generated clips in the app's two
+ * canonical voices (girl qvd_01406 / boy qvd_02430, the pair
+ * Solve's counting speaks), alternating across the parts and
+ * flipping its lead voice from encounter to encounter, the
+ * way Solve alternates its recorded voices. Every clip passed
+ * the Whisper verification gate in scripts/generate-word-clips.py;
  * reading-word-clips.js is the manifest of what passed. The
  * policy is the app's own canonical-or-silent: a chant whose
  * clips are not decoded and the context not running inside the
@@ -24,6 +24,12 @@
  * active words ahead of play, one bounded grace, per-clip
  * watchdogs, stop() cuts every source.
  *
+ * The 4–5-sound words ship whole-only for now (whole / whole
+ * / whole): per Matt's pivot (2026-12-28) the synthesizer is
+ * fed full words plus the isolated sound, never word
+ * fragments, so no fragment clip is wired for them; the
+ * letter-sound rework will supply the sound-repeat middle.
+ *
  * THE RIVAL RESPONSE (Matt, 2026-12-28) runs on this channel
  * too: a rival tap (the rival picture in decoding, the rival
  * key in encoding) is answered with the gated praise phrase
@@ -33,29 +39,20 @@
  * never a device voice: the rival's clips are vouched in the
  * manifest's clips/rivals sections like any bank word's.
  *
- * DEVICE SPEECH (words outside the clip bank — the 4–5-sound
- * words until their increment lands): the repetitions
- * alternate voices — girl, guy, girl — from
- * speechSynthesis.getVoices() by name where the device offers
- * a recognisable pair, else the one voice at two pitches.
+ * THERE IS NO DEVICE CHANNEL (retired 2026-12-28, when the
+ * second clip increment covered the whole bank): Matt judged
+ * the device voices on his phone and rejected them, so a word
+ * with no verified clips chants VISUALLY — canonical-or-
+ * silent, with no speechSynthesis path in this module at all.
  * Which mode a chant actually used is reported through
  * deps.report (window.ReadingQuest.chantVoices), so a hearing
- * test never has to guess — the fallback is named, never
- * faked silently. Modes: 'clips', 'clips-silent', 'named',
- * 'pitch', 'none'.
- *
- * The respelled sound spellings (kuh / ah / tuh) are NOT
- * touched: the respelling is the precision technique, because
- * browser synthesis has no IPA support.
+ * test never has to guess. Modes: 'clips', 'clips-silent'.
  *
  * Loaded before the controller, like reading-decode.js and
  * reading-naked.js; the controller hands its live state to
  * create() once, at session setup. */
 (function () {
   'use strict';
-
-  var FEMALE_VOICE = /female|samantha|zira|aria|jenny|joanna|salli|kimberly|kendra|ivy|allison|ava|susan|serena|fiona|moira|tessa|veena|lekha|karen|catherine/i;
-  var MALE_VOICE = /\bmale\b|david|daniel|alex|fred|tom|mark|guy|christopher|eric|brian|arthur|albert|bruce|james/i;
 
   /* Just under the controller's 1200 ms held-chant watchdog, so
    * a clip chant still acquiring when the watchdog looks has
@@ -64,79 +61,8 @@
   var WATCHDOG_MARGIN_MS = 750;
 
   function create(deps) {
-
-    /* ================= device channel ================= */
-
-    function chantVoices() {
-      var synth = deps.synth();
-      var pick = { mode: 'pitch', girl: null, guy: null };
-      if (!synth) { pick.mode = 'none'; return pick; }
-      if (typeof synth.getVoices !== 'function') return pick; // pitch slots
-      var voices = synth.getVoices() || [];
-      var en = voices.filter(function (v) { return /^en([-_]|$)/i.test(v.lang || ''); });
-      var pool = en.length ? en : voices;
-      pool.forEach(function (v) {
-        var name = v.name || '';
-        if (!pick.girl && FEMALE_VOICE.test(name) && !MALE_VOICE.test(name)) pick.girl = v;
-        else if (!pick.guy && MALE_VOICE.test(name) && !/female/i.test(name)) pick.guy = v;
-      });
-      if (pick.girl && pick.guy) pick.mode = 'named';
-      return pick;
-    }
-
-    /* Speak the chant's parts one after another, alternating
-     * the two voice slots; onend fires once, after the last
-     * part. The chain honours the page's one speech stopper the
-     * same way the plain chant does: a stale token stays silent. */
-    function speakChant(token, parts, onend, onstart) {
-      var synth = deps.synth();
-      var pick = chantVoices();
-      deps.report({ mode: pick.mode,
-        girl: pick.girl ? pick.girl.name : null,
-        guy: pick.guy ? pick.guy.name : null });
-      if (!synth || !deps.soundOn() || pick.mode === 'none') {
-        if (onstart) onstart();
-        if (onend) onend();
-        return;
-      }
-      var i = 0, begun = false;
-      function next() {
-        if (token !== deps.chantToken()) return; // stopped: stay silent
-        if (i >= parts.length) { if (onend) onend(); return; }
-        var partIndex = i;
-        i++;
-        var slot = partIndex % 2; // girl, guy, girl
-        var u = new SpeechSynthesisUtterance(parts[partIndex]);
-        u.rate = 0.95;
-        if (pick.mode === 'named') u.voice = slot ? pick.guy : pick.girl;
-        else u.pitch = slot ? 0.85 : 1.15;
-        u.onstart = function () {
-          if (!begun) { begun = true; if (onstart) onstart(); }
-        };
-        var advanced = false;
-        function advance() {
-          if (advanced) return;
-          advanced = true;
-          /* The first part ending before it ever started is the
-           * browser's hold being cancelled by the watchdog: the
-           * chain dies here and the pending-chant path owns the
-           * replay, exactly as in the plain flow. */
-          if (!begun && partIndex === 0) return;
-          next();
-        }
-        u.onend = advance;
-        u.onerror = advance;
-        synth.speak(u);
-      }
-      next();
-    }    var clips = createClipChannel(deps, speakChant);
-    return { speakChant: speakChant, speakChantFor: clips.speakChantFor,
-      speakRivalResponse: clips.speakRivalResponse,
-      warm: clips.warm, stop: clips.stop };
+    return createClipChannel(deps);
   }
-
-  /* The canonical clip channel, as its own factory: create()
-   * stays the small composition of the two chant channels. */
   /* The rival word's clip entry: a bank word's own entry,
    * or the manifest's rivals section for a non-bank rival. */
   function rivalEntry(reg, rivalId) {
@@ -171,7 +97,7 @@
     }
     return plan;
   }
-  function createClipChannel(deps, deviceChant) {
+  function createClipChannel(deps) {
     var audioCtx = null;
     var clipBuffers = {};  // "girl:cat:whole" -> AudioBuffer (or false)
     var clipPromises = {}; // key -> Promise<AudioBuffer|null>
@@ -404,22 +330,18 @@
         runClipPlan(my, plan, prep.needed, token, onstart);
       });
     }
-    /* The chant for one encounter target, on the right channel
-     * for the word: canonical clips for a bank word the gate
-     * verified, visual-only for a bank word it flagged, device
-     * speech for a word outside the bank. */
+    /* The chant for one encounter target: canonical clips for
+     * a bank word the gate verified, visual-only for any word
+     * without a verified entry — flagged by the gate or simply
+     * unlisted. There is no device substitute (the device
+     * channel was retired when the second increment covered
+     * the whole bank, 2026-12-28). */
     function speakChantFor(token, wordObj, pos, onend, onstart) {
       var reg = registry();
       var id = wordObj.id;
       var entry = reg && reg.clips ? reg.clips[id] : null;
-      if (!entry && reg && reg.silent &&
-          reg.silent.indexOf(id) >= 0) {
-        visualChant(onend, onstart); // flagged: no device substitute
-        return;
-      }
       if (!entry) {
-        deviceChant(token, window.ReadingWords.chantParts(wordObj, pos),
-          onend, onstart);
+        visualChant(onend, onstart);
         return;
       }
       /* No WebAudio or no fetch at all (a headless boot, a
