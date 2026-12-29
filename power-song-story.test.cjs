@@ -44,6 +44,11 @@ function wiringStepBack() {
   const splitBlock = pot.slice(pot.indexOf("if (move === 'split')"), pot.indexOf("} else if (move === 'part')"));
   ok(splitBlock.includes('push(snap.selected);') && !splitBlock.includes('snap.remainder'),
     'at the split only the separating part dances — the remainder group (the six, from the card past the five boundary) stays still');
+  ok(depthCss.includes('@keyframes depth-weave-soft') &&
+     depthCss.includes('0% { translate: 0 0 -15px; scale: .90; rotate: 0 1 0.45 -18deg; }') &&
+     depthCss.includes('0% { translate: 0 0 -22px; scale: .86; rotate: 0 1 0.45 -26deg; }') &&
+     !/depth-weave(?!-soft)/.test(potCss),
+    'the settle trim: the lesson rides the soft variant (same arc, amplitudes trimmed about a third) while the shared weave itself is byte-untouched for every other surface');
   ok(pot.includes('boxAround(A.finalCars, COLORS.base, false);') &&
      potCss.includes('.power-ten-finalbox { box-shadow: 0 0 0 4px #dceaff'),
     'green is left for the actual 10: the answer boxes and the settled final glow are the base blue, never the ten green');

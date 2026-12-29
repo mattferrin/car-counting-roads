@@ -179,8 +179,8 @@ function wiringHooks() {
      pot.includes('function parkSpeak() {\n      stopSongDance();'),
     'the lesson dances the answered piece and re-performs on Speak; parking the button stops the dance');
   const potCss = read('power-of-ten.css');
-  ok(potCss.includes('.song-cue-dance { animation: depth-weave .9s ease-in-out; }'),
-    'the cue dance rides the shared depth arc from depth.css — no private keyframes');
+  ok(potCss.includes('.song-cue-dance { animation: depth-weave-soft .9s ease-in-out; }'),
+    'the cue dance rides the lesson\'s declared soft variant of the shared depth arc (Matt\'s settle, 2026-12-28: same movements, a little less extreme) — no private keyframes');
   ok((pot.match(/\.playCue\(/g) || []).length === 1,
     'advance() is the lesson\'s only playCue call site — no other tap can sing a piece');
   ok(pot.includes('QC.buildSpeak(doc,'),

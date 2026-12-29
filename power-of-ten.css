@@ -153,7 +153,7 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   color: #fff;
   box-shadow: inset 0 0 0 2px #e6d4ff;
 }
-.victory-ten-bar.just-bundled { animation: victory-bundle-pop .7s ease, depth-weave .7s ease-in-out; }
+.victory-ten-bar.just-bundled { animation: victory-bundle-pop .7s ease, depth-weave-soft .7s ease-in-out; }
 @keyframes victory-bundle-pop {
   0% { transform: scale(.6); }
   55% { transform: scale(1.18); }
@@ -243,7 +243,7 @@ body.power-identity-transfer.power-echo-faded .quantities::before { opacity: 0; 
   opacity: 1;
   filter: none;
 }
-.power-ten-marker.pop { animation: power-ten-micro-pop 1.4s ease, depth-weave 1.4s ease-in-out; }
+.power-ten-marker.pop { animation: power-ten-micro-pop 1.4s ease, depth-weave-soft 1.4s ease-in-out; }
 @keyframes power-ten-micro-pop {
   0% { transform: scale(.4) rotate(-14deg); }
   30% { transform: scale(1.5) rotate(6deg); }
@@ -557,8 +557,8 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 .power-ten-base, .power-ten-anchor, .power-ten-anchor-2, .power-ten-result { display: inline-block; }
 .power-ten-anchor { display: block; }
 @media (prefers-reduced-motion: no-preference) {
-  .power-ten-dip { animation: power-ten-dip .46s ease-in-out, depth-weave .46s ease-in-out; }
-  .power-ten-rise { animation: power-ten-rise .46s ease-in-out, depth-weave .46s ease-in-out; }
+  .power-ten-dip { animation: power-ten-dip .46s ease-in-out, depth-weave-soft .46s ease-in-out; }
+  .power-ten-rise { animation: power-ten-rise .46s ease-in-out, depth-weave-soft .46s ease-in-out; }
   @keyframes power-ten-dip {
     0%, 100% { transform: translateY(0) rotate(0deg); }
     45% { transform: translateY(9px) translateX(-3px) rotate(-4deg) scale(1.08); }
@@ -567,8 +567,8 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
     0%, 100% { transform: translateY(0) rotate(0deg); }
     45% { transform: translateY(-11px) translateX(3px) rotate(4deg) scale(1.12); }
   }
-  .power-ten-result-bounce { animation: power-ten-result-bounce .8s cubic-bezier(.3,.7,.3,1), depth-weave .8s ease-in-out; }
-  .power-ten-result-bounce-strong { animation: power-ten-result-bounce-strong .95s cubic-bezier(.3,.7,.3,1), depth-weave .95s ease-in-out; }
+  .power-ten-result-bounce { animation: power-ten-result-bounce .8s cubic-bezier(.3,.7,.3,1), depth-weave-soft .8s ease-in-out; }
+  .power-ten-result-bounce-strong { animation: power-ten-result-bounce-strong .95s cubic-bezier(.3,.7,.3,1), depth-weave-soft .95s ease-in-out; }
   @keyframes power-ten-result-bounce {
     0%, 100% { transform: scale(1); }
     35% { transform: scale(1.38) translateY(-6px); }
@@ -670,8 +670,8 @@ body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { vi
   padding: 10px 6px 12px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card, depth-weave; }
-  .power-ten-remainder .power-ten-rise { animation-name: power-ten-rise-in-card, depth-weave; }
+  .power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card, depth-weave-soft; }
+  .power-ten-remainder .power-ten-rise { animation-name: power-ten-rise-in-card, depth-weave-soft; }
   @keyframes power-ten-dip-in-card {
     0%, 100% { transform: translateY(0) rotate(0deg); }
     45% { transform: translateY(6px) translateX(-2px) rotate(-3deg) scale(1.07); }
@@ -681,7 +681,7 @@ body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { vi
     45% { transform: translateY(-7px) translateX(2px) rotate(3deg) scale(1.09); }
   }
   .power-ten-remainder .power-ten-result-bounce-strong {
-    animation-name: power-ten-result-bounce-strong-in-card, depth-weave;
+    animation-name: power-ten-result-bounce-strong-in-card, depth-weave-soft;
   }
   @keyframes power-ten-result-bounce-strong-in-card {
     0%, 100% { transform: scale(1); }
@@ -795,7 +795,7 @@ body.power-ten-playing:has(.power-ten[data-beat="question2"]) .side .bignum { vi
 }
 .fusion-constituent { position: relative; z-index: 1; }
 .fusion-result {
-  animation: fusion-result-pop .45s cubic-bezier(.3,1.4,.4,1), depth-weave .45s ease-in-out;
+  animation: fusion-result-pop .45s cubic-bezier(.3,1.4,.4,1), depth-weave-soft .45s ease-in-out;
   box-shadow: 0 0 0 3px rgba(255, 217, 77, .85),
     0 3px 9px rgba(146, 80, 6, .4);
   position: relative; z-index: 1;
@@ -902,7 +902,7 @@ body.fusion-focus .burst {
 .pattern-plus-wrap.revealed { opacity: 1; transform: scale(1); }
 .pattern-plus { font: 900 17px system-ui, sans-serif; color: #7b2fbe; }
 .pattern-plus-wrap.revealed .pattern-bonus-token {
-  animation: pattern-bonus-pop .7s ease, depth-weave .7s ease-in-out;
+  animation: pattern-bonus-pop .7s ease, depth-weave-soft .7s ease-in-out;
 }
 @keyframes pattern-bonus-pop {
   0% { transform: scale(.4) rotate(-24deg); }
@@ -1726,7 +1726,7 @@ body[data-theme="mermaids"] .operation-cue-dot {
   outline: 2px solid rgba(185, 126, 6, .85); outline-offset: 1px;
   box-shadow: 0 0 0 3px rgba(255, 217, 77, .75),
     0 2px 6px rgba(146, 80, 6, .4);
-  animation: reward-arrived-pop .55s cubic-bezier(.3,1.4,.4,1), depth-weave .55s ease-in-out;
+  animation: reward-arrived-pop .55s cubic-bezier(.3,1.4,.4,1), depth-weave-soft .55s ease-in-out;
 }
 @keyframes reward-arrived-pop {
   0% { transform: scale(.55); }
@@ -1734,7 +1734,7 @@ body[data-theme="mermaids"] .operation-cue-dot {
   100% { transform: scale(1.12); }
 }
 .reward-row .victory-chip.reward-count-pop {
-  animation: reward-count-pop .55s cubic-bezier(.3,1.4,.4,1), depth-weave .55s ease-in-out;
+  animation: reward-count-pop .55s cubic-bezier(.3,1.4,.4,1), depth-weave-soft .55s ease-in-out;
 }
 @keyframes reward-count-pop {
   0% { transform: scale(1); }
@@ -1802,7 +1802,7 @@ body[data-theme="mermaids"] .operation-cue-dot {
  * depth arc (depth.css). Cue times are declared data in
  * quest-audio.js (POWER_CUES); power-of-ten.js applies and
  * removes this class. */
-.song-cue-dance { animation: depth-weave .9s ease-in-out; }
+.song-cue-dance { animation: depth-weave-soft .9s ease-in-out; }
 @media (prefers-reduced-motion: reduce) {
   .song-cue-dance { animation: none; }
 }

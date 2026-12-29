@@ -816,7 +816,7 @@ function assertHorizontalGrammar(stage) {
       assert(panel.querySelector('.power-ten-result').classList.contains('power-ten-result-bounce-strong'),
         'final result celebrates stronger after operand dance');
       const powerCss = fs.readFileSync("power-of-ten.css", "utf8");
-      assert(powerCss.includes('.power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card, depth-weave; }') &&
+      assert(powerCss.includes('.power-ten-remainder .power-ten-dip { animation-name: power-ten-dip-in-card, depth-weave-soft; }') &&
         powerCss.includes('@keyframes power-ten-rise-in-card') &&
         powerCss.includes('translateY(-7px)') &&
         powerCss.includes('padding: 10px 6px 12px'),
