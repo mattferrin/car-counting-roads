@@ -181,16 +181,27 @@ ok(/\.keypad-close, \.keypad-peek \{[^}]*margin: 0 0 18px;/.test(modalCss) &&
 ok(/\.keypad-equation \{[^}]*margin: 2px 0 18px;/.test(modalCss),
    'equation keeps 18px of air below it, before the treasures');
 /* Placement correction spacing (Matt, 2026-12-29): in Super the
- * chest carries the seat's 18px gap on to the equation and
- * Peek's gap to the chest is the chest's old 6px, so the
- * equation's position and the card's total rhythm are
- * unchanged; the compact tier shrinks the chest's gap with
- * the seat's, and the exhausted Peek emphasis margin is not
- * overridden. */
+ * chest carries the seat's 18px gap on to the equation. Peek's
+ * gap to the chest was the chest's old 6px until Matt's
+ * spacing tweak the same day ("a little more space between
+ * the button and the treasure chest so they look separated"):
+ * it is now 14px at full size, scaling to 10px / 8px in the
+ * compact tiers alongside the chest's own gap, the card grows
+ * by exactly that difference (reclaimed nowhere), and the
+ * exhausted Peek emphasis margin stays 8px above the normal
+ * gap at every tier (22px / 18px / 16px) so the emphasis
+ * state never sits closer to the chest than the normal
+ * state. Back's own emphasis margin (ordinary dialog, no
+ * chest) stays 14px. */
 ok(modalCss.includes('.keypad-super-chest { text-align: center; margin: 0 0 18px; }') &&
-   modalCss.includes('.keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 6px; }') &&
-   modalCss.includes('.keypad-super-chest { margin-bottom: 10px; }'),
-   'Super chest below Peek carries the 18px equation gap (10px compact); Peek-to-chest is 6px, emphasis margin untouched');
+   modalCss.includes('.keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 14px; }') &&
+   modalCss.includes('.keypad-super-chest { margin-bottom: 10px; }') &&
+   modalCss.includes('.keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 10px; }') &&
+   modalCss.includes('.keypad-card:has(> .keypad-super-chest:not([hidden])) > .keypad-peek:not(.attempt-back-emphasis) { margin-bottom: 8px; }') &&
+   /\.keypad-peek\.attempt-back-emphasis \{[^}]*margin-bottom: 22px;/.test(modalCss) &&
+   modalCss.includes('.keypad-peek.attempt-back-emphasis { margin-bottom: 18px; }') &&
+   modalCss.includes('.keypad-peek.attempt-back-emphasis { margin-bottom: 16px; }'),
+   'Super chest below Peek carries the 18px equation gap (10px compact); Peek-to-chest is 14px (10px / 8px compact), emphasis 8px above it at every tier (22px / 18px / 16px)');
 ok(!modalCss.includes('margin: 18px auto 0'),
    'old centred below-the-keys Back placement retired');
 ok(/\.keypad-back-label \{[^}]*font-weight: 800/.test(modalCss),
