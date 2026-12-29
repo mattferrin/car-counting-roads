@@ -52,9 +52,9 @@ const SCENARIOS = [
 
 const PREEXISTING = [
   { id: 'inverse-add', label: 'Inverse pair — addition first',
-    link: 'https://mathachoo.com/test/addition-quest.html?inverse=add' },
+    link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=inverse&op=add' },
   { id: 'inverse-sub', label: 'Inverse pair — subtraction first',
-    link: 'https://mathachoo.com/test/cancellation-quest.html?inverse=sub' },
+    link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=inverse&op=sub' },
   { id: 'reading-fresh', label: 'Word Solve — fresh start, CAT stage 1 · EXPERIMENTAL',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh' },
   { id: 'reading-stage4', label: 'Word Solve — PIG stage 4, whole word · EXPERIMENTAL',
