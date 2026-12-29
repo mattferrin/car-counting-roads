@@ -72,6 +72,19 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     '#v=1&kind=super&op=add', 'an explicit promise stage is still the canonical short link');
   eq(QP.buildFragment({ kind: 'super', operation: 'cancellation', stage: 'dialog' }, Profiles),
     '#v=1&kind=super&op=sub&stage=dialog', 'super-sub dialog canonical link');
+  deep(QP.parseFragment('#v=1&kind=landing&op=add&range=0-40'),
+    { kind: 'landing', operation: 'addition', range: { lower: 0, upper: 40 }, seed: 1, theme: null },
+    'parse landing-add with its range');
+  deep(QP.parseFragment('#v=1&kind=landing&op=sub&range=0-50'),
+    { kind: 'landing', operation: 'cancellation', range: { lower: 0, upper: 50 }, seed: 1, theme: null },
+    'parse landing-sub with its range');
+  eq(QP.parseFragment('#v=1&kind=landing'), null, 'landing without op rejected');
+  eq(QP.buildFragment({ kind: 'landing', operation: 'addition',
+      range: { lower: 0, upper: 40 } }, Profiles),
+    '#v=1&kind=landing&op=add&range=0-40', 'landing-add canonical link');
+  eq(QP.buildFragment({ kind: 'landing', operation: 'cancellation',
+      range: { lower: 0, upper: 50 } }, Profiles),
+    '#v=1&kind=landing&op=sub&range=0-50', 'landing-sub canonical link');
   eq(QP.parseFragment('#v=1&kind=power&op=add&op=sub'), null, 'duplicate key rejected');
   eq(QP.parseFragment('#v=1&kind=power&op=add&bogus=1'), null, 'unknown key rejected');
   deep(QP.parseFragment('#v=1&kind=reset&range=0-5'),
@@ -96,6 +109,27 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     'super session: the fixed solve problem, made super');
   deep(active.range, { lower: 0, upper: 20 }, 'super session: default range');
   eq(built.pair, null, 'super session: no Power pair');
+}
+
+/* ---- pure session: kind=landing commits the landing problem ---- */
+{
+  const deps = {
+    freshSession: require('./quest-progression.js').freshSession,
+    createPatternState: require('./pattern-victories.js').createState,
+    powerPair: () => null, rand: () => 0.5 };
+  for (const [fragment, operation, range] of [
+    ['#v=1&kind=landing&op=add&range=0-40', 'addition', { lower: 0, upper: 40 }],
+    ['#v=1&kind=landing&op=sub&range=0-50', 'cancellation', { lower: 0, upper: 50 }]]) {
+    const built = QP.sessionFor(QP.parseFragment(fragment), deps);
+    const active = built.session.journey.active;
+    eq(active.kind, 'ordinary', 'landing session: an ordinary-kind exercise');
+    eq(active.mode, 'normal', 'landing session: committed in normal mode');
+    eq(active.operation, operation, 'landing session: operation');
+    deep({ a: active.a, b: active.b }, QP.LANDING_PROBLEMS[operation],
+      'landing session: the fixed landing problem');
+    deep(active.range, range, 'landing session: the range the link names');
+    eq(built.pair, null, 'landing session: no Power pair');
+  }
 }
 
 /* ---- pure capture ---- */
@@ -241,6 +275,46 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
         'solve-' + opKey + ': real session record untouched');
       eq(loaded.sentinels.config, 'REAL-CONFIG-SENTINEL',
         'solve-' + opKey + ': real parent config untouched');
+    } finally { loaded.game.close(); }
+  }
+
+  /* ---- kind=landing: an ordinary exercise whose first
+   * offered move lands a number exactly on a ten, silently ----
+   * Each link commits its fixed landing problem in normal mode
+   * with the range it names, so the page boots straight into
+   * that operation's Solve view one click away from the
+   * landing. (The click itself — offered move, resulting
+   * numbers, and no jingle claim in storage — is driven in a
+   * real browser by scripts/preview-playtest.cjs, scenarios
+   * landing-add / landing-sub.) Entry-only: capture names no
+   * landing state. */
+  for (const [page, opKey, operation, range] of [
+    ['addition-quest.html', 'add', 'addition', { lower: 0, upper: 40 }],
+    ['cancellation-quest.html', 'sub', 'cancellation', { lower: 0, upper: 50 }]]) {
+    const fragment = '#v=1&kind=landing&op=' + opKey +
+      '&range=' + range.lower + '-' + range.upper;
+    const loaded = await drive.loadGolden({ id: 'landing-' + opKey, page, kind: 'landing' },
+      fragment);
+    try {
+      eq(loaded.previewActive, true, 'landing-' + opKey + ': preview active');
+      const journey = loaded.records.session.journey;
+      eq(journey.active.kind, 'ordinary', 'landing-' + opKey + ': ordinary exercise committed');
+      eq(journey.active.mode, 'normal', 'landing-' + opKey + ': normal mode');
+      eq(journey.active.operation, operation, 'landing-' + opKey + ': operation');
+      deep({ a: journey.active.a, b: journey.active.b },
+        QP.LANDING_PROBLEMS[operation],
+        'landing-' + opKey + ': the fixed landing problem');
+      deep(journey.active.range, range, 'landing-' + opKey + ': the named range');
+      deep(loaded.records.config.range, range,
+        'landing-' + opKey + ': parent config carries the named range');
+      eq(loaded.game.d.body.classList.contains('pattern-entry'), false,
+        'landing-' + opKey + ': not the pattern invitation');
+      eq(loaded.capture, null,
+        'landing-' + opKey + ': capture names no landing state (entry-only)');
+      eq(loaded.sentinels.session, 'REAL-SESSION-SENTINEL',
+        'landing-' + opKey + ': real session record untouched');
+      eq(loaded.sentinels.config, 'REAL-CONFIG-SENTINEL',
+        'landing-' + opKey + ': real parent config untouched');
     } finally { loaded.game.close(); }
   }
 
@@ -401,8 +475,10 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add',
       'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub',
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog',
-      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog'],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links)');
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=landing&op=add&range=0-40',
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50'],
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links)');
   }
 
   console.log(`quest-preview: ${checks} checks passed`);
