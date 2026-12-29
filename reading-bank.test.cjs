@@ -90,7 +90,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['product-flags.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-voices.js', 'celebration-fallback.js',
+  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -115,7 +115,7 @@ function bootWithSettings(url, record, rngValue) {
   return dom;
 }
 function activeIds(doc) {
-  return doc.getElementById('rotation-state').textContent
+  return doc.defaultView.ReadingQuest.rotationText()
     .split('\n').slice(0, 3).map((l) => l.split(' ')[0]);
 }
 
@@ -178,7 +178,7 @@ function activeIds(doc) {
   const doc = dom.window.document;
   eq(doc.getElementById('pic-use').getAttribute('href'), '#pic-fish',
     'digraph: the encounter is FISH');
-  ok(doc.getElementById('chant-line').textContent.includes('shh, shh'),
+  ok(dom.window.ReadingQuest.chantText().includes('shh, shh'),
     'digraph: the chant names the sh sound');
   const slots = () => [...doc.querySelectorAll('#word-equation > span')];
   eq(slots()[2].textContent, '??', 'digraph: the sh slot starts as two blanks');
@@ -255,12 +255,15 @@ function activeIds(doc) {
   dom.window.close();
 }
 {
-  // The grown-up corner lists the bank.
+  // The bank list is the bank module's own text (the page no
+  // longer renders it anywhere — the grown-up corner is gone).
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
-  const list = dom.window.document.getElementById('bank-list').textContent;
+  eq(dom.window.document.getElementById('bank-list'), null,
+    'the page renders no bank list — there is no grown-up corner');
+  const list = dom.window.ReadingWords.bankListText();
   ok(list.includes('3 sounds') && list.includes('5 sounds'),
-    'grown-up corner: the bank list is grouped by sound count');
-  ok(list.includes('crayon'), 'grown-up corner: the whole bank is listed');
+    'bank list: grouped by sound count');
+  ok(list.includes('crayon'), 'bank list: the whole bank is listed');
   dom.window.close();
 }
 

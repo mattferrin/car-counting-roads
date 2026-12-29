@@ -595,9 +595,9 @@ const ENTRIES = [
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button)',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm))',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled)',
-      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound)',
-      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic):active:not(:disabled)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic):active:not(:disabled)',
     ],
     anchors: ['class="top-home"'],
   },
@@ -965,13 +965,20 @@ const ENTRIES = [
     id: 'chant-replay', kind: 'pressable', pages: ['word-quest'],
     element: { tag: 'button', id: 'chant-replay', classes: ['pill'] },
     ancestors: [{ classes: ['toggles'] }],
-    exception: 'chant-replay-pill — the bare .pill face from counting-base.css (pale blue-grey), NOT Button Whites: it is a quiet replay utility in the equation bar, and the shared .pill rules are claimed by sound-pill',
+    // Standardized (Matt, 2026-12-28): Hear again is a standard
+    // app button — Button Whites face, raised ledge, the shared
+    // 2px rim — like every other pressable; the bare .pill face
+    // it used to wear was the last one-off on the page. It is
+    // never disabled, so no disabled face is declared.
+    exception: null,
     expect: {
-      rest: { background: '#f2f7fc', color: 'var(--ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: '#d7e3ef', shadow: 'var(--tap-shadow)' },
-      disabled: { shadow: 'var(--tap-edge-pressed)' },
-      active: { shadow: 'var(--tap-edge-pressed)' },
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      active: { shadow: PRESSED },
     },
-    claims: [],
+    claims: [
+      'body:has(> .page .wq-board) #chant-replay',
+      'body:has(> .page .wq-board) #chant-replay:active:not(:disabled)',
+    ],
     anchors: ['id="chant-replay"'],
   },
   {
@@ -988,7 +995,7 @@ const ENTRIES = [
     // claimed once, here.
     claims: [
       '.wq-key-live',
-      'body:has(> .page .wq-board) :is(.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound):disabled',
+      'body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound):disabled',
     ],
     anchors: ['wq-key-live'],
   },
@@ -996,12 +1003,25 @@ const ENTRIES = [
     id: 'wq-key-small', kind: 'pressable', pages: ['word-quest'],
     element: { tag: 'button', classes: ['wq-key-small'] },
     ancestors: [{ id: 'keyboard' }],
-    exception: 'quiet-exploration — the minor keyboard keys are exploration, never a pick: a deliberately quiet track face so the three live keys carry the question; in decoding the same keys are the prompt, and the word\'s keys are enlarged in place at live-key size by a geometry-only rule (wq-key-word in word-quest.css declares no face at all — this same minor face at a bigger size), so the prompt never wears the answer\'s button language',
+    // Standardized (Matt, 2026-12-28): every keyboard key is a
+    // standard app button — Button Whites with the raised
+    // ledge; the small keys stay small and muted-inked. In
+    // decoding the same keys are the prompt: the word's keys
+    // are enlarged in place (geometry in word-quest.css) and
+    // repainted to the minor face by the declared variant
+    // below, so the prompt never wears the answer's language.
+    exception: null,
     expect: {
-      rest: { background: 'var(--mh-track)', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'transparent', shadow: 'none' },
+      rest: { background: '#ffffff', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'transparent', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
     },
-    variants: [],
-    claims: ['.wq-key-small'],
+    variants: [
+      { name: 'word', addClasses: ['wq-key-word'],
+        expect: { rest: { background: 'var(--mh-track)', color: 'var(--mh-muted)', borderColor: 'transparent', shadow: 'none' } } },
+    ],
+    claims: ['.wq-key-small',
+      'body:has(> .page .wq-board) .wq-key-small.wq-key-word'],
     anchors: ['wq-key-small'],
   },
   {

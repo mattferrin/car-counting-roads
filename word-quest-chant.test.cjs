@@ -19,7 +19,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['product-flags.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-word-clips.js', 'reading-voices.js',
+  'reading-word-clips.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js',
   'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'word-quest.js']
@@ -200,9 +200,10 @@ pending.push((async () => {
   const doc = start(dom);
   const w = dom.window;
   await flush();
-  deep(played, ['audio/girl/word-cat.mp3', 'audio/boy/word-cat-seg.mp3',
+  deep(played, ['audio/lets-find-out-why-a-major.mp3',
+      'audio/girl/word-cat.mp3', 'audio/boy/word-cat-seg.mp3',
       'audio/girl/word-cat.mp3'],
-    'clips: CAT chants whole (girl) / segmented (boy) / whole (girl) from the canonical clips');
+    'clips: the opening jingle sounds first, then CAT chants whole (girl) / segmented (boy) / whole (girl) from the canonical clips');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'clips: no device speech sounds for a bank word');
   eq(w.ReadingQuest.chantVoices.mode, 'clips',
@@ -213,8 +214,8 @@ pending.push((async () => {
   // (cat and dog at the 3-to-3 span; sun is in the rotation
   // too but failed the gate — it is silent, so nothing is
   // fetched for it), both voices, whole + segmented.
-  eq(fetched.length, 8,
-    'clips: warming fetched the active clip words only (2 words x 2 voices x 2 clips)');
+  eq(fetched.length, 10,
+    'clips: warming fetched the active clip words only (2 words x 2 voices x 2 clips) plus the two jingles');
   ok(fetched.includes('audio/girl/word-cat.mp3') &&
      fetched.includes('audio/boy/word-cat-seg.mp3'),
     'clips: the first word\u2019s clips were warmed');
@@ -303,6 +304,42 @@ function pickLive(doc, letter) {
   eq(doc.querySelector('.wq-alpha'), null,
     'alpha: the next question opens without the line');
   dom.window.close();
+}
+
+/* ---- the screen-fix round (Matt, 2026-12-28): the page's
+ * look, pinned at the source where jsdom has no layout ---- */
+{
+  const css = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
+  const controller = fs.readFileSync(path.join(__dirname, 'word-quest.js'), 'utf8');
+  const binding = fs.readFileSync(path.join(__dirname, 'word-quest-celebration.js'), 'utf8');
+  ok(css.includes('.equation { position: relative; justify-content: center; }'),
+    'centred: the word group is centred in its card in both states');
+  ok(css.includes('.equation .q.revealed { font-size: 1.8em; }'),
+    'alpha: the answered letter is much larger in its yellow box');
+  ok(css.includes('.wq-alpha { position: absolute; left: 0; top: 0; z-index: 0;'),
+    'alpha: the line runs at the equation floor — behind the letters');
+  ok(css.includes('.equation > span { position: relative; z-index: 1; }'),
+    'alpha: the word letters paint above the line');
+  ok(css.includes('.eqbar { overflow: hidden; }'),
+    'alpha: the card clips the line — it cannot reach the picture or keyboard');
+  ok(css.includes('#caps-btn[aria-pressed="true"] .wq-mod-icon { transform: scale(1.3); }'),
+    'case keys: the armed key icon grows in place');
+  ok(css.includes('#shift-btn[aria-pressed="true"] .wq-mod-icon'),
+    'case keys: Shift arms the same way as Caps');
+  ok(!css.includes('.wq-grownup'), 'grown-up corner: its styles are gone with the block');
+  ok(!controller.includes('This would be a jingle'),
+    'jingles: no placeholder text remains in the controller');
+  ok(!controller.includes('jinglePlaceholder'),
+    'jingles: the placeholder builder is deleted');
+  ok(html.includes('<script src="quest-songs.js" defer></script>') &&
+     html.includes('<script src="quest-audio.js" defer></script>'),
+    'jingles: the page loads the shared song table and transport');
+  ok(binding.includes('celebrationSong') && binding.includes('playLookAgain'),
+    'jingles: the closing song reaches the celebration through the shared hook');
+  ok(binding.includes('playFindOutWhy') && binding.includes('setJingleExercise'),
+    'jingles: the opening song is attempted per encounter through the transport');
+  ok(binding.includes('cheer.hidden = false'),
+    'banner: the binding presents the cheer — the party\'s own line, never the chant or a placeholder');
 }
 
 Promise.all(pending).then(() => {

@@ -620,7 +620,7 @@ const PAGE_LOADS = {
   'word-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'product-flags.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'reading-alpha.js', 'reading-decode.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
+    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'product-flags.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-decode.js', 'reading-naked.js', 'reading-rotation.js', 'reading-session.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
   },
 };
 

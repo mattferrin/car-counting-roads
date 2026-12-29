@@ -479,12 +479,11 @@ body.startup-blocked .page{visibility:hidden}
       <button type="button" id="chant-replay" class="pill" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
     </div>
   </header>
-  <!-- Solve clarity: one action line directly above the answer
-       surface: the chant, displayed as it is spoken (sound-off
-       carries the words). No "I know!" route exists in Word
-       Solve — there is no answer to enter early; every tap on
-       the keyboard is the route. -->
-  <div class="route-step" id="route-step" hidden><span class="route-text" id="chant-line" hidden></span></div>
+  <!-- The chant is SPOKEN ONLY (Matt, 2026-12-28): its text is
+       never displayed anywhere on this page — there is no chant
+       line above the board or anywhere else. No "I know!" route
+       exists in Word Solve — there is no answer to enter early;
+       every tap on the keyboard is the route. -->
 
   <main>
     <!-- No start gate: the page boots straight into the first
@@ -564,14 +563,6 @@ body.startup-blocked .page{visibility:hidden}
       <iframe id="placement-frame" class="wq-place-frame" title="Pick a game — Word Solve inside Solve"></iframe>
     </section>
 
-    <details class="wq-grownup" id="grownup">
-      <summary>Grown-up corner — session stats</summary>
-      <p id="stat-line"></p>
-      <p>The word bank — grouped by sound count, in the order a child grows through it:</p>
-      <pre id="bank-list"></pre>
-      <pre id="rotation-state"></pre>
-      <pre id="event-log"></pre>
-    </details>
   </main>
 </div>
 
@@ -582,6 +573,8 @@ body.startup-blocked .page{visibility:hidden}
 
 <footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1" defer></script><script src="product-flags.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="reading-words.js" defer></script><script src="reading-rotation.js" defer></script><script src="reading-session.js" defer></script><script src="reading-decode.js" defer></script>
 <script src="reading-naked.js" defer></script><script src="reading-alpha.js" defer></script><script src="reading-word-clips.js" defer></script><script src="reading-voices.js" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
+<script src="quest-songs.js" defer></script>
+<script src="quest-audio.js" defer></script>
 <script src="celebration-fallback.js" defer></script>
 <script src="quest-celebration.js" defer></script>
 <script src="word-quest-celebration.js" defer></script>

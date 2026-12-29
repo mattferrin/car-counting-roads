@@ -82,7 +82,7 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['product-flags.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-voices.js', 'celebration-fallback.js',
+  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -113,7 +113,7 @@ function start(dom) {
 {
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = start(dom);
-  ok(doc.getElementById('stat-line').textContent.includes('Mode: decoding'),
+  ok(dom.window.ReadingQuest.statText().includes('Mode: decoding'),
     'decode: the session is a decoding session');
   eq(doc.getElementById('encounter').hidden, false, 'decode: the encounter is up');
   const slots = [...doc.querySelectorAll('#word-equation > span')];
@@ -122,8 +122,10 @@ function start(dom) {
   ok(slots[0].classList.contains('wq-lit'), 'decode stage 1: the first letter is lit');
   eq(doc.getElementById('pic-zone').hidden, true,
     'decode: NO picture before the answer — it is the reward');
-  eq(doc.getElementById('chant-line').textContent, '',
+  eq(dom.window.ReadingQuest.chantText(), '',
     'decode: NO chant before the answer');
+  eq(doc.getElementById('chant-line'), null,
+    'decode: the chant has no text element at all — it is spoken only');
   // The keyboard is the prompt: all 26 keys, the word's keys
   // enlarged in place in the minor skin, none of them a live
   // button, none wearing a filled "current" treatment.
@@ -173,11 +175,11 @@ function start(dom) {
   eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: wrong taps do not complete the word');
   chips.find((b) => b.dataset.word === 'cat').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target picture completes, in place');
-  ok(doc.getElementById('stat-line').textContent.includes('First-tap completions: 1'),
+  ok(dom.window.ReadingQuest.statText().includes('First-tap completions: 1'),
     'decode: the wrong taps left the encounter untouched — the completion counts as first-tap');
   eq(doc.getElementById('pic-zone').hidden, false,
     'decode: the picture ARRIVES as the reward');
-  ok(doc.getElementById('chant-line').textContent.includes('CAT'),
+  ok(dom.window.ReadingQuest.chantText().includes('CAT'),
     'decode: the chant arrives as the reward too');
   ok(doc.getElementById('cheer').textContent.includes('Kite takes K'),
     'decode: the rival line lives in the completion party, where it belongs');
@@ -203,7 +205,7 @@ function start(dom) {
   chips.find((b) => b.dataset.role === 'target').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'decode (heard): the target still completes after wrong taps');
-  ok(doc.getElementById('stat-line').textContent.includes('First-tap completions: 1'),
+  ok(dom.window.ReadingQuest.statText().includes('First-tap completions: 1'),
     'decode (heard): the completion counts as first-tap — the state was untouched');
   dom.window.close();
 }
@@ -245,7 +247,7 @@ function start(dom) {
   // link still opens on the chant, the blank and the blown-up keys.
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
   const doc = start(dom);
-  ok(doc.getElementById('stat-line').textContent.includes('Mode: encoding'),
+  ok(dom.window.ReadingQuest.statText().includes('Mode: encoding'),
     'encoding: the fresh link is still an encoding session');
   eq(doc.getElementById('decode-zone').hidden, true, 'encoding: no picture choices');
   eq(doc.getElementById('pic-zone').hidden, false, 'encoding: the picture is still the prompt');
