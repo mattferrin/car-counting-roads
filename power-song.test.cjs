@@ -329,7 +329,7 @@ function cueData() {
     ok(q1.every((c, i) => c[0] >= 0 && c[0] < 4.82 && (i === 0 || c[0] > q1[i - 1][0])),
       'question1 cues ascend inside the piece\'s slice');
     ok(q1.map((c) => c[1]).join(',') === 'ten,split,part,ten' &&
-       q2.map((c) => c[1]).join(',') === 'rest,done,done,ten',
+       q2.map((c) => c[1]).join(',') === 'rest,done,compose,ten',
       'the cue moves follow the lyric: ten, split, part, ten — rest, done, done, ten');
     const song = s.audio.powerCues('song', 'addition');
     ok(song.length === 8 && Math.abs(song[0][0] - (0.44 + q1[0][0])) < 1e-9 &&

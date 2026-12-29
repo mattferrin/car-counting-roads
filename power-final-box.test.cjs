@@ -21,8 +21,10 @@ assert.equal(count(/showFinalBox\(\);/g), 2,
 assert.equal(count(/boxAround\([^)]*power-ten-finalbox/g), 0,
   'no snapshot boxAround creates the final box');
 // Transient choreography boxes are untouched.
-assert(count(/boxAround\(A\.finalCars, COLORS\.green, false, 'power-ten-tenbox'\)/g) >= 1,
-  'transient result box before the final beat stays a snapshot');
+assert(count(/boxAround\(A\.finalCars, COLORS\.base, false\)/g) >= 1,
+  'transient result box before the final beat stays a snapshot — in the base blue, not the ten green (Matt, 2026-12-28: green is left for the actual 10, so the answer group never reads as a ten)');
+assert(count(/finalBox\.style\.borderColor = COLORS\.base/g) === 1,
+  'the settled final box border is the base blue for the same reason');
 
 // The live box re-resolves the result through anchors() on every
 // sync instead of trusting captured element references, so board

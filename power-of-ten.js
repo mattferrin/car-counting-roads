@@ -1039,69 +1039,159 @@
      * The Speak replay runs the same runner with the derived
      * full-song cue list — a re-performance, not audio alone.
      * Presentation only: every failure here is silent. */
+    var SONG_CUE_CLASSES = ['song-cue-dance', 'song-cue-split-a', 'song-cue-split-b',
+      'song-cue-fuse-a', 'song-cue-fuse-b'];
     var songDanceTimers = [];
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
       songDanceTimers = [];
-      doc.querySelectorAll('.song-cue-dance').forEach(function (n) {
-        n.classList.remove('song-cue-dance');
+      songDanceCars = null;
+      doc.querySelectorAll('.' + SONG_CUE_CLASSES.join(', .')).forEach(function (n) {
+        n.classList.remove.apply(n.classList, SONG_CUE_CLASSES);
       });
     }
+    /* The car groups are snapshotted ONCE when a piece (or
+     * the full song) starts — never re-resolved at cue time.
+     * anchors() reads the CURRENT board, and once the move
+     * begins the groups' membership changes: re-resolving
+     * "the selected cars" mid-piece caught a remainder car
+     * that was never part of the lyric's moment (Matt's
+     * stray dancer, 2026-12-28). Only the units the moment
+     * involves may move. Each group's circled side number —
+     * the .bignum seated with its objects — is snapshotted
+     * with the group and shares its motion: car and the
+     * number that represents it move in unison (Matt). The
+     * numerals that fly across the screen
+     * (.power-ten-flight-num) are a different element and
+     * are never part of this unison. */
+    var songDanceCars = null;
+    function snapshotCars() {
+      var snap = { selected: [], remainder: [], base: [], final: [], need: [], bridge: [],
+        selectedNum: null, remainderNum: null, baseNum: null };
+      try {
+        var A = anchors();
+        snap.selected = (A.selectedCars && challenge)
+          ? (A.selectedCars(challenge.distance, 0) || []) : [];
+        snap.remainder = A.remainderCars || [];
+        snap.base = A.baseCars || [];
+        snap.final = A.finalCars || [];
+        snap.bridge = A.bridgingCars || [];
+        snap.need = A.needEls || [];
+      } catch (e) { /* presentation only */ }
+      function sideNum(list) {
+        for (var i = 0; i < list.length; i++) {
+          var side = list[i] && list[i].closest ? list[i].closest('.side') : null;
+          var n = side ? side.querySelector('.bignum') : null;
+          if (n) return n;
+        }
+        return null;
+      }
+      snap.selectedNum = sideNum(snap.selected);
+      snap.remainderNum = sideNum(snap.remainder);
+      snap.baseNum = sideNum(snap.base);
+      return snap;
+    }
+    /* The story layer, declared (Matt, 2026-12-28): ONE
+     * orchestrated movement per (entity, cue moment), and
+     * every representation of that number-entity subscribes
+     * to the same movement — the boxed car group on the
+     * board, the numeral in the equation, the split-diagram
+     * numbers (every presentation of them), and the attached
+     * circled count number (.bignum) seated with its group.
+     * The direction carries the meaning: a splitting moment
+     * moves the components AWAY from each other, a joining
+     * moment moves them TOWARDS each other. The motions are
+     * the story keyframes in depth.css, composed on top of
+     * the shared depth weave every cue class carries
+     * (superposition). Subtraction reads through the same
+     * language with its own meaning: the part swings to meet
+     * the ones past ten; the rest is taken from the ten.
+     * The flying numerals (.power-ten-flight-num) are a
+     * different element and are never part of this unison. */
+    var SONG_CUE_MOVES = {
+      split: [['operand', 'song-cue-dance'], ['part', 'song-cue-split-a']],
+      part: [['part', 'song-cue-fuse-a'], ['base', 'song-cue-fuse-b'], ['bridge', 'song-cue-fuse-b'], ['ten', 'song-cue-dance']],
+      ten: [['ten', 'song-cue-dance'], ['base', 'song-cue-dance']],
+      rest: [['rest', 'song-cue-fuse-a'], ['ten', 'song-cue-fuse-b'], ['answer', 'song-cue-dance']],
+      done: [['answer', 'song-cue-dance']],
+      compose: [['rest', 'song-cue-fuse-a'], ['ten', 'song-cue-fuse-b'], ['answer', 'song-cue-dance']]
+    };
+    /* Every representation of each number-entity, built per
+     * cue from the panel, the equation and the car snapshot.
+     * Entity memberships are disjoint by construction (the
+     * ten is its anchors; its car body moves as the base /
+     * final group of the same cue), so no element ever holds
+     * two motions at once. The source side's .bignum belongs
+     * to the operand at the split (it still reads the whole)
+     * and to the rest at the joining cues (it reads the rest
+     * by then). */
+    function songAnchorEl(key) {
+      try { return anchors()[key] || null; } catch (e) { return null; }
+    }
+    function songCat() {
+      var out = [];
+      for (var i = 0; i < arguments.length; i++) {
+        var v = arguments[i];
+        if (Array.isArray(v)) out = out.concat(v);
+        else if (v) out.push(v);
+      }
+      return out.filter(function (n, i) { return out.indexOf(n) === i; });
+    }
+    function songEntities(move) {
+      var snap = songDanceCars || { selected: [], remainder: [], base: [], final: [], need: [], bridge: [] };
+      function q(sel) { return panel.querySelector(sel); }
+      function qa(sel) { return Array.from(panel.querySelectorAll(sel)); }
+      var E = {
+        base: songCat(q('.power-ten-base'), songAnchorEl('eqBase'), snap.baseNum, snap.base),
+        operand: songCat(q('.power-ten-operand'), songAnchorEl('eqOperand'), snap.remainderNum),
+        part: songCat(qa('[data-part="0"]'), snap.selected),
+        rest: songCat(qa('[data-part="1"]'), snap.remainder),
+        ten: songCat(q('.power-ten-anchor'), q('.power-ten-anchor-2')),
+        bridge: songCat(snap.bridge),
+        answer: songCat(q('.power-ten-result'), songAnchorEl('eqResult'))
+      };
+      /* The empty destination slots in the receiving garage
+       * are part of the travelling part's representation
+       * before it lands (Matt, 2026-12-28: the empty space
+       * moves too) — they share its swing, so the landing
+       * reads as one continuous motion. */
+      if (move === 'part') E.part = songCat(E.part, snap.need);
+      if (move === 'rest' || move === 'compose') {
+        E.rest = songCat(E.rest, snap.remainderNum);
+        E.ten = songCat(E.ten, snap.final);
+      }
+      if (move === 'done') E.answer = songCat(E.answer, snap.final, snap.remainder);
+      return E;
+    }
     function songCueTargets(move) {
-      var els = [];
-      function add(sel) {
-        var n = panel.querySelector(sel);
-        if (n) els.push(n);
-      }
-      function cars(which) {
-        try {
-          var A = anchors();
-          var list = which === 'selected'
-            ? (A.selectedCars && challenge ? A.selectedCars(challenge.distance, 0) : [])
-            : (A.remainderCars || []);
-          (list || []).forEach(function (n) { if (n) els.push(n); });
-        } catch (e) { /* presentation only */ }
-      }
-      if (move === 'split') {
-        add('.power-ten-operand');
-        panel.querySelectorAll('.power-ten-parts [data-part]').forEach(function (n) { els.push(n); });
-        cars('selected');
-      } else if (move === 'part') {
-        add('.power-ten-bridge .power-ten-base');
-        add('.power-ten-bridge [data-part="0"]');
-        add('.power-ten-anchor');
-        cars('selected');
-      } else if (move === 'ten') {
-        add('.power-ten-anchor');
-        add('.power-ten-anchor-2');
-      } else if (move === 'rest') {
-        add('.power-ten-remainder [data-part="1"]');
-        add('.power-ten-anchor-2');
-        add('.power-ten-result');
-        cars('remainder');
-      } else if (move === 'done') {
-        add('.power-ten-result');
-      }
-      return els;
+      var table = SONG_CUE_MOVES[move];
+      if (!table) return [];
+      var E = songEntities(move);
+      var pairs = [];
+      table.forEach(function (entry) {
+        (E[entry[0]] || []).forEach(function (el) { pairs.push([el, entry[1]]); });
+      });
+      return pairs;
     }
     function startSongDance(kind) {
       stopSongDance();
       if (reduced() || !hooks.song || !hooks.song.cues) return;
       var cues = hooks.song.cues(kind);
       if (!cues || !cues.length) return;
+      songDanceCars = snapshotCars();
       cues.forEach(function (cue) {
         songDanceTimers.push(root.setTimeout(function () {
-          songCueTargets(cue[1]).forEach(function (el) {
-            el.classList.remove('song-cue-dance');
-            void el.offsetWidth;
-            el.classList.add('song-cue-dance');
+          songCueTargets(cue[1]).forEach(function (pair) {
+            pair[0].classList.remove.apply(pair[0].classList, SONG_CUE_CLASSES);
+            void pair[0].offsetWidth;
+            pair[0].classList.add(pair[1]);
           });
         }, Math.round(cue[0] * 1000)));
         songDanceTimers.push(root.setTimeout(function () {
-          songCueTargets(cue[1]).forEach(function (el) {
-            el.classList.remove('song-cue-dance');
+          songCueTargets(cue[1]).forEach(function (pair) {
+            pair[0].classList.remove(pair[1]);
           });
-        }, Math.round(cue[0] * 1000) + 950));
+        }, Math.round(cue[0] * 1000) + 1250));
       });
     }
     /* Park the speak button: any pending restart cancelled,
@@ -3470,14 +3560,21 @@
      * keeps the staged holds and equation, drops the movement. */
     var FUSION_PITCH = { 5: 392, 10: 440, 50: 523, 100: 587 };
     function fusionTiming(waveIndex) {
+      var t;
       if (reduced()) {
         return waveIndex === 0
           ? { establish: 700, converge: 60, recognize: 900 }
           : { establish: 550, converge: 60, recognize: 800 };
       }
-      return waveIndex === 0
+      t = waveIndex === 0
         ? { establish: 900, converge: 700, recognize: 900 }
         : { establish: 600, converge: 650, recognize: 850 };
+      if (!add) {
+        t = { establish: Math.round(t.establish * PACE),
+          converge: Math.round(t.converge * PACE),
+          recognize: Math.round(t.recognize * PACE) };
+      }
+      return t;
     }
     function beatWait(ms) {
       return new Promise(function (resolve) {
@@ -4385,8 +4482,14 @@
      * table did exactly that at anchor 80). */
     function cap(s) { return typeof s === 'string' && s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
     function reduced() { return hooks.reducedMotion && hooks.reducedMotion(); }
+    /* Subtraction pace (Matt, 2026-12-28): the cancellation
+     * lesson reads faster than addition — two sides meeting
+     * in the middle cover their distance sooner — so its
+     * beats and its fusion meeting run proportionally
+     * slower, by this one declared factor. Addition is 1. */
+    var PACE = add ? 1 : 1.25;
     function wait(ms) {
-      var scaled = reduced() ? Math.min(ms, 400) : ms;
+      var scaled = reduced() ? Math.min(ms * PACE, 400) : ms * PACE;
       return new Promise(function (resolve) { root.setTimeout(resolve, scaled); });
     }
     function alive(t) { return t === token && !!challenge; }
@@ -4727,7 +4830,7 @@
       stopFinalBox();
       finalBox = doc.createElement('div');
       finalBox.className = 'power-ten-groupbox power-ten-tenbox power-ten-finalbox';
-      finalBox.style.borderColor = COLORS.green;
+      finalBox.style.borderColor = COLORS.base;
       finalBox.hidden = true;
       // No full-document SVG sizing is needed for an outline alone.
       // The overlay already has overflow: visible.
@@ -5146,8 +5249,8 @@
           await frameFocal([panel, A.finalCars], t);
           if (!alive(t)) return;
           clearArt();
-          boxAround(A.finalCars, COLORS.green, false, 'power-ten-tenbox');
-          drawLines([{ kind: 'group-to-tile', approach: 'bottom', tileText: true, from: A.finalCars, to: result, color: COLORS.green }]);
+          boxAround(A.finalCars, COLORS.base, false);
+          drawLines([{ kind: 'group-to-tile', approach: 'bottom', tileText: true, from: A.finalCars, to: result, color: COLORS.base }]);
           await dance([panel.querySelector('.power-ten-anchor-2'), partEl(1, false)], result, true, t);
           if (!alive(t)) return;
           beat('final', cap(words(challenge.base)) + (add ? ' plus ' : ' take away ') +
