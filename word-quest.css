@@ -51,6 +51,13 @@
   background: var(--mh-tint); border-radius: 8px;
   box-shadow: 0 0 0 3px var(--mh-tint);
 }
+/* The boxed glyph's inner span (reading-glyph-centre.js):
+ * the module measures this span's ink in the rendered font
+ * and translates the span so the ink — not the text box —
+ * sits centred in its box (the .q boxes and the lit
+ * highlight alike). Inline-block so the transform moves the
+ * glyph alone; the outer box's layout never changes. */
+.equation .wq-glyph { display: inline-block; }
 /* Decoding's word is one group, not a left-reading problem:
  * it sits centred in the bar, asking and answered alike. */
 .equation.wq-eq-centred { justify-content: center; }
