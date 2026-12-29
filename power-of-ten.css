@@ -1790,3 +1790,15 @@ body[data-theme="mermaids"] .operation-cue-dot {
   filter: drop-shadow(0 0 6px rgba(255, 190, 40, .95))
     drop-shadow(0 3px 6px rgba(146, 80, 6, .45));
 }
+
+/* Song cue dance (Matt, 2026-12-28): the elements a "Make
+ * a Ten" lyric names — split operand and parts, the part
+ * that crosses, the ten, the remainder, the result, the
+ * board cars — dance at the lyric's moment on the shared
+ * depth arc (depth.css). Cue times are declared data in
+ * quest-audio.js (POWER_CUES); power-of-ten.js applies and
+ * removes this class. */
+.song-cue-dance { animation: depth-weave .9s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .song-cue-dance { animation: none; }
+}

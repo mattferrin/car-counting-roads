@@ -1617,6 +1617,54 @@ function create(options){
     addition: { question1: [0.44, 5.26], question2: [5.26, 10.52] },
     cancellation: { question1: [10.52, 15.78], question2: [15.78, 21.31] }
   };
+  /* The family's choreography cues (Matt, 2026-12-28):
+   * declared song-time -> movement data, the way POWER_SLICES
+   * is declared timing data. Each entry is [seconds into the
+   * piece, move]; a move names what the lyric is reinforcing
+   * at that moment — 'ten' the bridge's ten, 'split' the
+   * operand splitting into its parts, 'part' the part that
+   * crosses to make the ten, 'rest' the remainder, 'done'
+   * the result. power-of-ten.js resolves each move to the
+   * lesson's live elements (panel numbers and board cars)
+   * and dances them on the shared depth arc (depth.css) —
+   * the composition meaning stays in the lesson's own
+   * choreography; the cues only deepen it, on the lyric.
+   * The offsets sit on the chant's even phrasing (two lines
+   * per piece, two phrases per line) inside the ear-verified
+   * slice boundaries above — rhythmic placement, tunable
+   * here alone. The full song's cue list is DERIVED: the two
+   * pieces' cues at their slice offsets, never restated, so
+   * the Speak replay re-performs exactly the pieces' dances. */
+  var POWER_CUES = {
+    question1: [
+      [0.1, 'ten'],   /* "Make/Find a ten" — the goal ten */
+      [1.1, 'split'], /* "split the small one" — operand + parts */
+      [2.4, 'part'],  /* "Add/Take the part" — the part crosses */
+      [3.5, 'ten']    /* "we made/found a ten" — the ten lands */
+    ],
+    question2: [
+      [0.1, 'rest'],  /* "Add/Take the rest" — remainder + cars */
+      [1.6, 'done'],  /* "all done" — the result */
+      [2.7, 'done'],  /* "We did it, hooray" — the result again */
+      [3.9, 'ten']    /* "a ten!" — the ten, celebrated */
+    ]
+  };
+  function powerCues(kind, operation) {
+    if (kind === 'question1' || kind === 'question2') {
+      return POWER_CUES[kind].map(function (cue) { return cue.slice(); });
+    }
+    if (kind === 'song' && POWER_SLICES[operation]) {
+      var out = [];
+      ['question1', 'question2'].forEach(function (k) {
+        var start = POWER_SLICES[operation][k][0];
+        POWER_CUES[k].forEach(function (cue) {
+          out.push([start + cue[0], cue[1]]);
+        });
+      });
+      return out.sort(function (a, b) { return a[0] - b[0]; });
+    }
+    return null;
+  }
   var POWER_SONG_URL = songEntry('make-a-ten').url;
   var POWER_SONG_CLAIM = songEntry('make-a-ten').claim;
   var POWER_SONG_STEM = POWER_SONG_URL.indexOf('audio/') === 0 &&
@@ -2137,7 +2185,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

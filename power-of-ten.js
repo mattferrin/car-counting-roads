@@ -1012,16 +1012,97 @@
           if (hooks.song.fadeSong) hooks.song.fadeSong();
           speakRestartTimer = root.setTimeout(function () {
             speakRestartTimer = null;
-            if (speakBtn.isConnected && !speakBtn.hidden) hooks.song.playSong();
+            if (speakBtn.isConnected && !speakBtn.hidden) { hooks.song.playSong(); startSongDance('song'); }
           }, POWER_SPEAK_RESTART_MS);
           return;
         }
         hooks.song.playSong();
+        startSongDance('song');
       }
     }) : null;
     if (speakBtn) {
       speakBtn.hidden = true;
       panel.querySelector('.power-ten-title').appendChild(speakBtn);
+    }
+    /* Song cue dance (Matt, 2026-12-28): while a "Make a
+     * Ten" piece sings, the lesson's own numbers — and the
+     * board cars — dance the lyric's move at the lyric's
+     * moment, on the shared depth arc (depth.css): the split
+     * operand and its parts on "split the small one", the
+     * part and the bridge on "Add/Take the part", the ten as
+     * it lands on "we made a ten", the remainder and result
+     * on their lines. The cue times are declared data in the
+     * transport (POWER_CUES, beside the slices); this runner
+     * only resolves each move to the elements the lesson is
+     * already presenting, so the composition meaning of the
+     * lesson's own choreography is deepened, never replaced.
+     * The Speak replay runs the same runner with the derived
+     * full-song cue list — a re-performance, not audio alone.
+     * Presentation only: every failure here is silent. */
+    var songDanceTimers = [];
+    function stopSongDance() {
+      songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
+      songDanceTimers = [];
+      doc.querySelectorAll('.song-cue-dance').forEach(function (n) {
+        n.classList.remove('song-cue-dance');
+      });
+    }
+    function songCueTargets(move) {
+      var els = [];
+      function add(sel) {
+        var n = panel.querySelector(sel);
+        if (n) els.push(n);
+      }
+      function cars(which) {
+        try {
+          var A = anchors();
+          var list = which === 'selected'
+            ? (A.selectedCars && challenge ? A.selectedCars(challenge.distance, 0) : [])
+            : (A.remainderCars || []);
+          (list || []).forEach(function (n) { if (n) els.push(n); });
+        } catch (e) { /* presentation only */ }
+      }
+      if (move === 'split') {
+        add('.power-ten-operand');
+        panel.querySelectorAll('.power-ten-parts [data-part]').forEach(function (n) { els.push(n); });
+        cars('selected');
+      } else if (move === 'part') {
+        add('.power-ten-bridge .power-ten-base');
+        add('.power-ten-bridge [data-part="0"]');
+        add('.power-ten-anchor');
+        cars('selected');
+      } else if (move === 'ten') {
+        add('.power-ten-anchor');
+        add('.power-ten-anchor-2');
+      } else if (move === 'rest') {
+        add('.power-ten-remainder [data-part="1"]');
+        add('.power-ten-anchor-2');
+        add('.power-ten-result');
+        cars('remainder');
+      } else if (move === 'done') {
+        add('.power-ten-result');
+      }
+      return els;
+    }
+    function startSongDance(kind) {
+      stopSongDance();
+      if (reduced() || !hooks.song || !hooks.song.cues) return;
+      var cues = hooks.song.cues(kind);
+      if (!cues || !cues.length) return;
+      cues.forEach(function (cue) {
+        songDanceTimers.push(root.setTimeout(function () {
+          songCueTargets(cue[1]).forEach(function (el) {
+            el.classList.remove('song-cue-dance');
+            void el.offsetWidth;
+            el.classList.add('song-cue-dance');
+          });
+        }, Math.round(cue[0] * 1000)));
+        songDanceTimers.push(root.setTimeout(function () {
+          songCueTargets(cue[1]).forEach(function (el) {
+            el.classList.remove('song-cue-dance');
+          });
+        }, Math.round(cue[0] * 1000) + 950));
+      });
     }
     /* Park the speak button: any pending restart cancelled,
      * the button hidden and back in the title row. The banner
@@ -1033,6 +1114,7 @@
      * the review advance that hands the page to the pattern
      * view. */
     function parkSpeak() {
+      stopSongDance();
       if (speakRestartTimer) {
         root.clearTimeout(speakRestartTimer);
         speakRestartTimer = null;
@@ -4932,6 +5014,7 @@
       if (hooks.song && hooks.song.playCue) {
         hooks.song.playCue(stage === 0 ? 'question1' : 'question2');
       }
+      startSongDance(stage === 0 ? 'question1' : 'question2');
       /* Micro-win: each correct Power question fills its marker
        * slot in the title (pop + bright tone) and the marker stays
        * earned for the remainder of the lesson. */
