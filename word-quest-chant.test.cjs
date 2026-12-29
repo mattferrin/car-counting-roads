@@ -20,7 +20,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-keyboard.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-voices.js',
+  'reading-keyboard.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-voices.js',
   'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
@@ -257,10 +257,10 @@ pending.push((async () => {
 
 pending.push((async () => {
   // The middle-sound rule and the silent-sound rule, driven
-  // straight at the voices channel: TACO's middle kuh x3;
-  // SUN's uh middle (won by the edge-case experiment) x3;
-  // CAKE's ay middle (won there, revoked by Matt's ear
-  // 2026-12-29) and PIG's ih middle (never won) omitted.
+  // straight at the voices channel: TACO's middle kuh x3; SUN's
+  // uh middle x3; CAKE's ay middle x3 — ay is vouched BOY-ONLY
+  // (Matt's ear, 2026-12-29), so every repeat is the boy's
+  // clip; PIG's ih middle (never won) omitted.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
   const w = dom.window;
@@ -283,9 +283,9 @@ pending.push((async () => {
     'upgraded anchor: SUN at its middle U chants whole / uh x3 / whole');
   await chant('pig', 1, ['audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
     'silent anchor: PIG at its middle I chants whole / whole — no middle');
-  await chant('cake', 1,
-    ['audio/boy/word-cake.mp3', 'audio/girl/word-cake.mp3'],
-    'silent anchor: CAKE at its middle A chants whole / whole — no middle (ay revoked by ear)');
+  await chant('cake', 1, ['audio/boy/word-cake.mp3', 'audio/boy/letter-sound-ay.mp3',
+     'audio/boy/letter-sound-ay.mp3', 'audio/boy/letter-sound-ay.mp3', 'audio/boy/word-cake.mp3'],
+    'boy-only anchor: CAKE at its middle A chants whole / ay x3 (the boy clip in both slots) / whole');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'silent anchor: no device speech sounds for a silent sound');
   dom.window.close();
@@ -548,7 +548,7 @@ pending.push((async () => {
 {
   const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   const controller = read('word-quest.js');
-  const voicesSrc = read('reading-voices.js');
+  const voicesSrc = read('reading-voices.js'), letterSrc = read('reading-letter-channel.js');
   const decodeSrc = read('reading-decode.js');
   const binding = read('word-quest-celebration.js');
   const testMapSrc = read('scripts/test-map.cjs');
@@ -563,8 +563,8 @@ pending.push((async () => {
     'no-device: decode speaks only through the clip doors');
   ok(!controller.includes('Have a great rest of your day'),
     'no-device: the party farewell line is retired');
-  ok(voicesSrc.includes('speakLetter') &&
-     voicesSrc.includes('letterRegistry'),
+  ok(letterSrc.includes('speakLetter') && letterSrc.includes('letterRegistry') &&
+     voicesSrc.includes('ReadingLetterChannel.create'),
     'letter-clips: the letter channel rides the clip machinery');
   ok(html.includes('reading-letter-clips.js') &&
      html.indexOf('reading-letter-clips.js') <

@@ -12,7 +12,13 @@
  * repeated unit is the letter channel's clip
  * (reading-letter-clips.js) — one sound source for the whole
  * app. A target sound the letter gate left silent omits the
- * middle — whole / whole — never a substitute. The parts are
+ * middle — whole / whole — never a substitute. A sound the
+ * gate vouched for ONE voice only (the manifest names the
+ * voice — ay is the boy's alone, Matt's call, 2026-12-29)
+ * sounds in that voice in both slots: the resolution is one
+ * rewrite at this channel's door (resolvePlanVoices), so
+ * chants, blends and key taps all inherit it and no caller
+ * special-cases it. The parts are
  * pre-generated clips in the app's two canonical voices
  * (girl qvd_01406 / boy qvd_02430, the pair Solve's counting
  * speaks), alternating across the parts, the lead flipping
@@ -96,6 +102,35 @@
   function soundVouched(sound) {
     var reg = window.ReadingLetterClips;
     return !!(reg && reg.sounds && reg.sounds[sound]);
+  }
+  /* A manifest entry that NAMES a voice (a string instead of
+   * true) vouches for that voice alone: the planned voice
+   * resolves to it, whichever slot the alternation dealt.
+   * Both-voice entries (true) resolve to the planned voice,
+   * untouched. */
+  function clipVoice(table, key, planned) {
+    var reg = window.ReadingLetterClips;
+    var t = reg ? reg[table] : null;
+    var v = t ? t[key] : null;
+    return typeof v === 'string' ? v : planned;
+  }
+  function soundClipVoice(sound, planned) {
+    return clipVoice('sounds', sound, planned);
+  }
+  /* Every plan the channel plays passes this one door: a
+   * letter part whose sound (or name) is vouched for a
+   * single voice is rewritten to that voice, so a boy-only
+   * sound sounds in the boy's clip in BOTH alternation
+   * slots — by construction, for chants, blends and key
+   * taps alike, with no per-sound case anywhere else. */
+  function resolvePlanVoices(plan) {
+    return plan.map(function (part) {
+      var m = /^letter-(sound|name)-(.+)$/.exec(part[1]);
+      if (!m) return part;
+      var v = clipVoice(m[1] === 'sound' ? 'sounds' : 'names',
+        m[2], part[0]);
+      return v === part[0] ? part : [v, part[1], part[2]];
+    });
   }
   /* How many times a chant repeats its target sound: twice
    * at the word's edges (first or last sound), three times
@@ -250,7 +285,7 @@
     }
     /* Warming is its own factory over this channel's loader
      * (reading-voice-warm.js): clips fetched ahead of play. */
-    var warm = window.ReadingVoiceWarm.create(loadClip, registry, soundVouched);
+    var warm = window.ReadingVoiceWarm.create(loadClip, registry, soundVouched, soundClipVoice);
     function stop() {
       liveSources.forEach(function (s) {
         try { s.stop(); } catch (e) {}
@@ -413,8 +448,10 @@
       return { needed: needed, loads: loads };
     }
     /* The clip chant's first half: own the chain, then hand
-     * the settled acquire to runClipPlan within the grace. */
+     * the settled acquire to runClipPlan within the grace.
+     * Letter parts are voice-resolved on entry (above). */
     function startClipChant(token, plan, onend, onstart, onstep) {
+      plan = resolvePlanVoices(plan);
       if (chain && !chain.done) {
         /* A held chant re-entered under its own token — the
          * controller's first-tap rescue replaying the pending
@@ -461,9 +498,8 @@
       startClipChant: startClipChant, visualChant: visualChant,
       registry: registry, chantPlan: chantPlanFor, rivalPlan: rivalPlanFor,
       correctPlan: correctPlanFor });
-    /* The letter clips are their own factory over the same
-     * plan machinery, below. */
-    var letters = createLetterChannel({
+    /* The letter clips: their own factory (reading-letter-channel.js). */
+    var letters = window.ReadingLetterChannel.create({
       startClipChant: startClipChant, visualChant: visualChant,
       registry: registry });
     return { speakChantFor: chants.speakChantFor,
@@ -531,66 +567,6 @@
       speakCorrectResponse: speakCorrectResponse };
   }
 
-  /* ================= letter clips =================
-   * The per-key speech, on the clip channel's plan machinery:
-   * a letter SOUND (decoding's key taps) or NAME (encoding's
-   * minor-key taps, wrong-pick feedback) as a one-clip plan.
-   * The letter manifest is the only authority: an unvouched
-   * key is silent, device speech never substituted. Voices
-   * alternate across taps unless the caller pins one. */
-  function createLetterChannel(shared) {
-    function letterRegistry() {
-      return window.ReadingLetterClips || null;
-    }
-    var letterLeadGirl = true;
-    function speakLetter(token, kind, key, voice, onend, onstart) {
-      var reg = letterRegistry();
-      var table = reg && (kind === 'sound' ? reg.sounds : reg.names);
-      if (!table || !table[key]) {
-        shared.visualChant(onend, onstart); // unvouched: silent
-        return;
-      }
-      if (typeof fetch !== 'function' ||
-          !(window.AudioContext || window.webkitAudioContext)) {
-        shared.visualChant(onend, onstart);
-        return;
-      }
-      var v = voice;
-      if (!v) {
-        v = letterLeadGirl ? 'girl' : 'boy';
-        letterLeadGirl = !letterLeadGirl;
-      }
-      shared.startClipChant(token,
-        [[v, 'letter-' + kind + '-' + key, 'phrase']], onend, onstart);
-    }
-    /* The stage-4 blend, as clips: each unit's sound clip in
-     * turn (unvouched sounds skipped in silence), then the
-     * whole word in the opposite voice from the lead. */
-    function speakBlend(token, wordObj, onend, onstart) {
-      var reg = shared.registry();
-      var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
-      if (!entry) { shared.visualChant(onend, onstart); return; }
-      if (typeof fetch !== 'function' ||
-          !(window.AudioContext || window.webkitAudioContext)) {
-        shared.visualChant(onend, onstart);
-        return;
-      }
-      var lreg = letterRegistry();
-      var lead = letterLeadGirl ? 'girl' : 'boy';
-      letterLeadGirl = !letterLeadGirl;
-      var other = lead === 'girl' ? 'boy' : 'girl';
-      var plan = [];
-      (wordObj.units || []).forEach(function (u, i) {
-        if (lreg && lreg.sounds && lreg.sounds[u.sound]) {
-          plan.push([i % 2 === 0 ? lead : other,
-            'letter-sound-' + u.sound, 'phrase']);
-        }
-      });
-      plan.push([other, wordObj.id, 'whole']);
-      shared.startClipChant(token, plan, onend, onstart);
-    }
-    return { speakLetter: speakLetter, speakBlend: speakBlend };
-  }
 
   window.ReadingVoices = { create: create };
 })();
