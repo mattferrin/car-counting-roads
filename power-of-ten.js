@@ -1040,6 +1040,24 @@
      * full-song cue list — a re-performance, not audio alone.
      * Presentation only: every failure here is silent. */
     var SONG_CUE_CLASSES = ['song-cue-dance', 'song-cue-ten-glow'];
+    /* While a dance runs, its boxes re-sync to their cars
+     * every frame (the same syncBoxes the resize redraw
+     * uses): a box placed once and left is stranded by the
+     * board's own reframes — the focal scroll, the banner
+     * arriving — and reads as misaligned (Matt, 2026-12-29).
+     * The loop lives exactly as long as the dance. */
+    var songDanceActive = false;
+    var songBoxFrame = null;
+    function startSongBoxLoop() {
+      if (songBoxFrame !== null) return;
+      var step = function () {
+        songBoxFrame = null;
+        if (!songDanceActive) return;
+        syncBoxes();
+        songBoxFrame = root.requestAnimationFrame(step);
+      };
+      songBoxFrame = root.requestAnimationFrame(step);
+    }
     var songDanceTimers = [];
     var songDanceTenBox = null;
     function clearSongTenBox() {
@@ -1053,6 +1071,9 @@
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
       songDanceTimers = [];
       songDanceCars = null;
+      songActiveSnap = null;
+      songDanceActive = false;
+      if (songBoxFrame !== null) { root.cancelAnimationFrame(songBoxFrame); songBoxFrame = null; }
       releaseTenEmphasis();
       clearSongTenBox();
       doc.querySelectorAll('.' + SONG_CUE_CLASSES.join(', .')).forEach(function (n) {
@@ -1085,6 +1106,15 @@
      * the one question 2's piece snapshotted before its
      * move; those elements are what Speak must re-emphasise. */
     var songFinalSnap = null;
+    /* Question 1's piece snapshot, likewise persisted: the
+     * full song replays BOTH questions, and every cue must
+     * resolve against the snapshot of the question it
+     * belongs to — the stabilised replay (Matt, 2026-12-29)
+     * never re-resolves the completed board, whose groups
+     * have all moved on. songActiveSnap is the snapshot the
+     * cue currently firing resolves against. */
+    var songSnap1 = null;
+    var songActiveSnap = null;
     function snapshotCars() {
       var snap = { selected: [], remainder: [], base: [], final: [], anchor: [],
         selectedNum: null, remainderNum: null, baseNum: null };
@@ -1129,7 +1159,7 @@
      * kept. */
     function songCueTargets(move, finalTen) {
       var els = [];
-      var snap = songDanceCars || { selected: [], remainder: [], base: [], final: [], anchor: [] };
+      var snap = songActiveSnap || songDanceCars || { selected: [], remainder: [], base: [], final: [], anchor: [] };
       function add(sel) {
         var n = panel.querySelector(sel);
         if (n) els.push(n);
@@ -1182,7 +1212,7 @@
           pairs.push([n, 'song-cue-ten-glow']);
           pairs.push([n, 'song-cue-dance']);
         });
-        push(finalTenAnchor(songDanceKind));
+        push(finalTenAnchor(songDanceKind, songActiveSnap));
         els.forEach(function (n) { pairs.push([n, 'song-cue-dance']); });
         return pairs;
       } else if (move === 'ten') {
@@ -1205,7 +1235,8 @@
      * question 2's persisted snapshot (the completed board's
      * own resolution names the answer in subtraction); for a
      * piece, the piece's own snapshot. */
-    function finalTenAnchor(kind) {
+    function finalTenAnchor(kind, cueSnap) {
+      if (cueSnap && cueSnap.anchor.length) return cueSnap.anchor;
       if (kind === 'song' && songFinalSnap && songFinalSnap.anchor.length) {
         return songFinalSnap.anchor;
       }
@@ -1247,7 +1278,8 @@
       });
       tenHoldDimmed = null;
     }
-    function fireSongCue(cue, isFinalTen, kind) {
+    function fireSongCue(cue, isFinalTen, kind, cueSnap) {
+      songActiveSnap = cueSnap || null;
       var byEl = new Map();
       songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
         if (!byEl.has(pair[0])) byEl.set(pair[0], []);
@@ -1258,7 +1290,7 @@
         void el.offsetWidth;
         classes.forEach(function (cl) { el.classList.add(cl); });
       });
-      var anchor = finalTenAnchor(kind);
+      var anchor = finalTenAnchor(kind, cueSnap);
       if (isFinalTen && kind === 'song') holdTenEmphasis();
       if (isFinalTen && anchor.length) {
         clearSongTenBox();
@@ -1268,7 +1300,8 @@
         } catch (e) { /* presentation only */ }
       }
     }
-    function clearSongCue(cue, isFinalTen) {
+    function clearSongCue(cue, isFinalTen, cueSnap) {
+      songActiveSnap = cueSnap || null;
       songCueTargets(cue[1], isFinalTen).forEach(function (pair) {
         pair[0].classList.remove(pair[1]);
       });
@@ -1281,7 +1314,21 @@
       if (!cues || !cues.length) return;
       songDanceKind = kind;
       songDanceCars = snapshotCars();
+      if (kind === 'question1') songSnap1 = songDanceCars;
       if (kind === 'question2') songFinalSnap = songDanceCars;
+      /* The song's cues belong half to question 1, half to
+       * question 2 (the derived list is sorted by slice
+       * time, and the slices do not overlap): each cue
+       * carries its own question's snapshot into the fire
+       * and the cleanup, so the replay resolves exactly as
+       * the pieces did — never against the finished board. */
+      var q1Count = -1;
+      if (kind === 'song') {
+        var q1Cues = hooks.song.cues('question1');
+        if (q1Cues) q1Count = q1Cues.length;
+      }
+      songDanceActive = true;
+      startSongBoxLoop();
       /* The end-line ten (question2's last cue, and the full
        * song's) gets the re-emphasis treatment; question1's
        * tens keep the settled targets. */
@@ -1290,24 +1337,30 @@
         cues.forEach(function (cue, i) { if (cue[1] === 'ten') finalTenIdx = i; });
       }
       cues.forEach(function (cue, idx) {
-        var isFinalTen = idx === finalTenIdx;
-        songDanceTimers.push(root.setTimeout(function () {
-          fireSongCue(cue, isFinalTen, kind);
-        }, Math.round(cue[0] * 1000)));
-        /* The full song's final emphasis PERSISTS (Matt,
-         * 2026-12-29): the lesson is complete and still, so
-         * the glow and the tenbox stay on the ten until the
-         * dance is stopped (dismiss, next lesson, a replay)
-         * — a 1.25s flash can be too quick for a child to
-         * find. The pieces keep their transient beat: their
-         * lesson is still moving. stopSongDance strips the
-         * classes and the box, so nothing outlives the view. */
-        if (!(isFinalTen && kind === 'song')) {
-          songDanceTimers.push(root.setTimeout(function () {
-            clearSongCue(cue, isFinalTen);
-          }, Math.round(cue[0] * 1000) + 1250));
-        }
+        scheduleSongCue(cue, idx, kind, finalTenIdx, q1Count);
       });
+    }
+    function scheduleSongCue(cue, idx, kind, finalTenIdx, q1Count) {
+      var isFinalTen = idx === finalTenIdx;
+      var cueSnap = kind === 'song'
+        ? (q1Count >= 0 && idx < q1Count ? (songSnap1 || songDanceCars) : (songFinalSnap || songDanceCars))
+        : songDanceCars;
+      songDanceTimers.push(root.setTimeout(function () {
+        fireSongCue(cue, isFinalTen, kind, cueSnap);
+      }, Math.round(cue[0] * 1000)));
+      /* The full song's final emphasis PERSISTS (Matt,
+       * 2026-12-29): the lesson is complete and still, so
+       * the glow and the tenbox stay on the ten until the
+       * dance is stopped (dismiss, next lesson, a replay)
+       * — a 1.25s flash can be too quick for a child to
+       * find. The pieces keep their transient beat: their
+       * lesson is still moving. stopSongDance strips the
+       * classes and the box, so nothing outlives the view. */
+      if (!(isFinalTen && kind === 'song')) {
+        songDanceTimers.push(root.setTimeout(function () {
+          clearSongCue(cue, isFinalTen, cueSnap);
+        }, Math.round(cue[0] * 1000) + 1250));
+      }
     }
     /* Park the speak button: any pending restart cancelled,
      * the button hidden and back in the title row. The banner
@@ -5056,6 +5109,19 @@
       doc.querySelectorAll('[data-power-mark]').forEach(function (node) { delete node.dataset.powerMark; });
       doc.querySelectorAll('.power-ten-slot').forEach(function (node) { node.remove(); });
     }
+    /* Reposition every tracked box against its targets'
+     * current geometry — the one box sync, used by the
+     * resize redraw and by the song dance's per-frame loop. */
+    function syncBoxes() {
+      boxSpecs.forEach(function (spec) {
+        var r = rectOf(spec.target);
+        if (!r) return;
+        spec.el.style.left = (r.left - 5) + 'px';
+        spec.el.style.top = (r.top - 5) + 'px';
+        spec.el.style.width = (r.width + 10) + 'px';
+        spec.el.style.height = (r.height + 10) + 'px';
+      });
+    }
     var redrawQueued = false;
     function redraw() {
       if (redrawQueued || !challenge) return;
@@ -5067,14 +5133,7 @@
          * boxes as well as the lines against the new layout.
          * Scrolling needs no redraw — document coordinates move
          * with the page. */
-        boxSpecs.forEach(function (spec) {
-          var r = rectOf(spec.target);
-          if (!r) return;
-          spec.el.style.left = (r.left - 5) + 'px';
-          spec.el.style.top = (r.top - 5) + 'px';
-          spec.el.style.width = (r.width + 10) + 'px';
-          spec.el.style.height = (r.height + 10) + 'px';
-        });
+        syncBoxes();
         if (lineSpecs.length) drawLines(lineSpecs);
         else if (!finalBox) sizeOverlay();
         queueFinalBox();
