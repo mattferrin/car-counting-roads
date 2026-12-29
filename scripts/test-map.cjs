@@ -130,6 +130,7 @@ const AREAS = {
       'durable-restore.test.cjs', 'idle-restore.test.cjs',
       'celebration-next-at-start.test.cjs',
       'celebration-reliability.test.cjs',
+      'celebration-container.test.cjs',
       'keypad-answer-speaker.test.cjs', 'keypad-modal.test.cjs',
       'song-list.test.cjs', 'song-window.test.cjs',
       'sound-spinner.test.cjs', 'opening-song-first-tap.test.cjs',
