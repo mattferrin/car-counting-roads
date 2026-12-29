@@ -2,15 +2,26 @@
  *
  * The chant runs on TWO channels, chosen per word:
  *
- * CANONICAL CLIPS (the whole word bank): the chant is three
- * parts — the whole word, the segmented form anchored on the
- * target sound ("kuh, kuh, at" for CAT at C), the whole word
- * again — spoken from pre-generated clips in the app's two
- * canonical voices (girl qvd_01406 / boy qvd_02430, the pair
- * Solve's counting speaks), alternating across the parts and
- * flipping its lead voice from encounter to encounter, the
- * way Solve alternates its recorded voices. Every clip passed
- * the Whisper verification gate in scripts/generate-word-clips.py;
+ * CANONICAL CLIPS (the whole word bank): the chant is the
+ * whole word, then the target sound's own letter clip
+ * repeated, then the whole word again (Matt's corrected
+ * pattern, 2026-12-28) — "cat … kuh, kuh … cat" for CAT at
+ * C. The sound repeats twice when the target is the word's
+ * first or last sound, three times when it is a middle
+ * sound. The synthesizer is only ever fed full words plus
+ * the isolated sound, never word fragments, so there is no
+ * segmented clip any more: the repeated unit is the letter
+ * channel's clip (reading-letter-clips.js), one sound source
+ * for the whole app. A target sound the letter gate left
+ * silent omits the middle — whole / whole — never a
+ * substitute sound. The parts are spoken from pre-generated
+ * clips in the app's two canonical voices (girl qvd_01406 /
+ * boy qvd_02430, the pair Solve's counting speaks),
+ * alternating across the parts and flipping the lead voice
+ * from encounter to encounter, the way Solve alternates its
+ * recorded voices. Every clip passed the Whisper
+ * verification gate (scripts/generate-word-clips.py for the
+ * words, scripts/generate-letter-clips.py for the sounds);
  * reading-word-clips.js is the manifest of what passed. The
  * policy is the app's own canonical-or-silent: a chant whose
  * clips are not decoded and the context not running inside the
@@ -23,12 +34,6 @@
  * fetch + decode into buffers, warm the rotation's three
  * active words ahead of play, one bounded grace, per-clip
  * watchdogs, stop() cuts every source.
- *
- * The 4–5-sound words ship whole-only for now (whole / whole
- * / whole): per Matt's pivot (2026-12-28) the synthesizer is
- * fed full words plus the isolated sound, never word
- * fragments, so no fragment clip is wired for them; the
- * letter-sound rework will supply the sound-repeat middle.
  *
  * THE RIVAL RESPONSE (Matt, 2026-12-28) runs on this channel
  * too: a rival tap (the rival picture in decoding, the rival
@@ -91,8 +96,49 @@
   function hasPraise(reg) {
     return !!(reg && reg.phrases && reg.phrases['praise-almost']);
   }
+  /* The letter channel's authority: a sound counts only
+   * when the letter manifest vouches for its clip. A sound
+   * it left silent earns NO middle in a chant — never a
+   * substitute sound, never a device voice. */
+  function soundVouched(sound) {
+    var reg = window.ReadingLetterClips;
+    return !!(reg && reg.sounds && reg.sounds[sound]);
+  }
+  /* How many times a chant repeats its target sound: twice
+   * at the word's edges (first or last sound), three times
+   * in the middle, where the sound is easier to lose. */
+  function soundReps(pos, count) {
+    return (pos === 0 || pos === count - 1) ? 2 : 3;
+  }
+  /* Push a chant's middle onto a plan under construction:
+   * the anchor sound's letter clip, repeated per its place
+   * in the word — or nothing, when the gate left that sound
+   * silent (the chant is then whole / whole). */
+  function pushSoundMiddle(push, sound, reps) {
+    if (!sound || !soundVouched(sound)) return;
+    for (var i = 0; i < reps; i++) push('letter-sound-' + sound, 'phrase');
+  }
+  /* The rival word's anchor: the sound its chant repeats.
+   * A rival word earns its place by its FIRST sound (KITE
+   * and CAT are bank words; CITY is carried on the target's
+   * decodeRival data), so the anchor is that first sound,
+   * an edge sound, repeated twice. */
+  function rivalAnchor(rivalId) {
+    var W = window.ReadingWords;
+    if (!W) return null;
+    var w = W.wordById ? W.wordById(rivalId) : null;
+    if (w && w.units && w.units.length) {
+      return { sound: w.units[0].sound, reps: 2 };
+    }
+    var words = W.WORDS || [];
+    for (var i = 0; i < words.length; i++) {
+      var dr = words[i].decodeRival;
+      if (dr && dr.id === rivalId) return { sound: dr.sound, reps: 2 };
+    }
+    return null;
+  }
   /* The response plan: the praise phrase (when vouched),
-   * then the rival's chant — whole / segmented (or whole) /
+   * then the rival's chant — whole / its sound repeated /
    * whole — the voices alternating across the whole
    * response from the lead. */
   function rivalPlan(reg, rivalId, girlLeads) {
@@ -106,7 +152,8 @@
     var entry = rivalEntry(reg, rivalId);
     if (entry) {
       push(rivalId, 'whole');
-      push(rivalId, entry.seg ? 'seg' : 'whole');
+      var anchor = rivalAnchor(rivalId);
+      if (anchor) pushSoundMiddle(push, anchor.sound, anchor.reps);
       push(rivalId, 'whole');
     }
     return plan;
@@ -122,8 +169,7 @@
     function clipKey(voice, id, kind) { return voice + ':' + id + ':' + kind; }
     function clipUrl(voice, id, kind) {
       if (kind === 'phrase') return 'audio/' + voice + '/' + id + '.mp3';
-      return 'audio/' + voice + '/word-' + id +
-        (kind === 'seg' ? '-seg' : '') + '.mp3';
+      return 'audio/' + voice + '/word-' + id + '.mp3';
     }
     /* (Re)create the context when missing or closed; resume
      * whenever it is not running. Only playback needs it. */
@@ -179,16 +225,30 @@
       return p;
     }
     /* Fetch + decode the given words' clips ahead of play —
-     * the rotation's active words only, never the whole bank. */
+     * the rotation's active words only, never the whole bank:
+     * each word's whole-word clip, plus the letter clips of
+     * its units' sounds (the chant's repeated middle), in
+     * both voices. Sounds the letter gate left silent are
+     * not fetched — there is no clip to fetch. */
     function warm(ids) {
       var reg = registry();
       if (!reg || !reg.clips) return;
+      var words = window.ReadingWords;
       (ids || []).forEach(function (id) {
         var entry = reg.clips[id];
         if (!entry) return;
         ['girl', 'boy'].forEach(function (voice) {
           loadClip(voice, id, 'whole');
-          if (entry.seg) loadClip(voice, id, 'seg');
+        });
+        var w = words && words.wordById ? words.wordById(id) : null;
+        if (!w) return;
+        var seen = {};
+        (w.units || []).forEach(function (u) {
+          if (seen[u.sound] || !soundVouched(u.sound)) return;
+          seen[u.sound] = true;
+          ['girl', 'boy'].forEach(function (voice) {
+            loadClip(voice, 'letter-sound-' + u.sound, 'phrase');
+          });
         });
       });
     }
@@ -285,15 +345,28 @@
       if (onstart) onstart();
       if (onend) onend();
     }
-    /* The three parts for one encounter: the lead voice
-     * alternates per chant; the middle is the segmented clip
-     * when the gate verified one, else the other whole word. */
-    function clipPlan(entry, pos, id) {
+    /* The parts for one encounter: the whole word, the
+     * target sound's letter clip repeated (twice at the
+     * word's edges, three times in the middle; omitted when
+     * the letter gate left that sound silent), the whole
+     * word again — the voices alternating across the parts,
+     * the lead flipping per chant. */
+    function clipPlan(wordObj, pos) {
       var lead = leadGirl ? 'girl' : 'boy';
       leadGirl = !leadGirl;
       var other = lead === 'girl' ? 'boy' : 'girl';
-      var mid = (pos === 0 && entry.seg) ? 'seg' : 'whole';
-      return [[lead, id, 'whole'], [other, id, mid], [lead, id, 'whole']];
+      var plan = [];
+      function push(id, kind) {
+        plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
+      }
+      push(wordObj.id, 'whole');
+      var units = wordObj.units || [];
+      var anchor = units[pos];
+      if (anchor) {
+        pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
+      }
+      push(wordObj.id, 'whole');
+      return plan;
     }
     /* Start loading every distinct clip the plan needs (plus a
      * context resume); returns the keys and the promises. */
@@ -360,13 +433,13 @@
         visualChant(onend, onstart);
         return;
       }
-      startClipChant(token, clipPlan(entry, pos, id), onend, onstart);
+      startClipChant(token, clipPlan(wordObj, pos), onend, onstart);
     }
     /* The rival tap's answer: the gated praise phrase, then
      * the rival word's own chant in the encounter pattern —
-     * whole / segmented (anchored on the rival sound, pos 0)
-     * / whole — with the voices alternating across the WHOLE
-     * response, praise included. A rival word with no vouched
+     * whole / its sound repeated (anchored on the rival
+     * sound) / whole — with the voices alternating across
+     * the WHOLE response, praise included. A rival word with no vouched
      * entry earns silence, never a device voice; a praise the
      * gate has not vouched for drops out of the plan and the
      * chant still sounds. */

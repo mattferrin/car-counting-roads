@@ -466,7 +466,8 @@ function onDecodePick(btn, item) {
  * the two things the encounter withheld — and the shared
  * party celebrates on this same screen. The order is the
  * settled one: the target word's chant first (whole /
- * segmented / whole, from its verified clips), and only
+ * the sound repeated / whole, from its verified clips),
+ * and only
  * when the chant ends does the party present, so the
  * success jingle — the shared celebration song, the same
  * one mathematics sings — follows the chant, never under
