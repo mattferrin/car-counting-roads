@@ -65,6 +65,13 @@ function wiringStepBack() {
      potCss.includes('.power-ten-finalbox { box-shadow: 0 0 0 4px #dceaff'),
     'green is left for the actual 10: the answer boxes and the settled final glow are the base blue, never the ten green');
 }
+function wiringTenOnlyHold() {
+  const pot = read('power-of-ten.js');
+  ok(pot.includes('finalBox.hidden = finalBoxHeld') &&
+     pot.includes("if (isFinalTen && kind === 'song') holdTenEmphasis();") &&
+     pot.includes('releaseTenEmphasis();'),
+    'while the song\'s ten emphasis holds it is the ONLY emphasis: the settled answer box is held hidden (the final-box sync honours the flag) and stopSongDance releases the hold');
+}
 function wiringFinalTen() {
   const pot = read('power-of-ten.js');
   const potCss = read('power-of-ten.css');
@@ -78,6 +85,7 @@ function wiringFinalTen() {
      pot.includes('finalTenAnchor(songDanceKind)') &&
      pot.includes("!(isFinalTen && kind === 'song')"),
     'the Speak replay takes the ten from question 2\'s persisted snapshot — not the completed board, whose subtraction anchor is the answer — and its emphasis persists past the transient cleanup');
+
   ok(potCss.includes('.song-cue-ten-glow { color: #17864e;'),
     'the glow wears the sanctioned ten green — a colour reserved for the actual ten, applied only to the two 10 digits');
   const tenBlock = pot.slice(pot.indexOf("} else if (move === 'ten') {"), pot.indexOf("} else if (move === 'rest')"));
@@ -150,6 +158,33 @@ async function driveFinalTen(page, op, problem) {
   } finally { t.close(); }
 }
 
+async function assertSongFinalTen(t, op, tenCars) {
+  const digits = ['.power-ten-anchor', '.power-ten-anchor-2'].map((sel) => t.d.querySelector(sel));
+  ok(digits.every((n) => n && n.classList.contains('song-cue-ten-glow')),
+    op + ': on Speak, at "hooray, a ten!" both 10 digits glow green');
+  const boardDancers = [...t.d.querySelectorAll('.song-cue-dance')]
+    .filter((n) => !n.closest('.power-ten'));
+  ok(boardDancers.length === 10 && boardDancers.every((n) => tenCars.has(n)),
+    op + ': on Speak the dancers are the SAME ten cars the piece emphasised — not the completed board\'s remainder (got ' + boardDancers.length + ')');
+  const danceBox = () => t.d.querySelector('.power-ten-tenbox:not(.power-ten-finalbox)');
+  ok(!!danceBox(), op + ': on Speak the green tenbox is around the ten');
+  /* Persistence: the piece's emphasis lifted at +1.25s;
+   * the song's stays — the lesson is complete and still,
+   * and a flash can be too quick for a child to find. */
+  await tick(t, 2600);
+  ok(!!danceBox() && digits.every((n) => n.classList.contains('song-cue-ten-glow')),
+    op + ': on Speak the emphasis STAYS — box and glow still on the ten well past the line');
+  /* And it is the ONLY emphasis: the settled box around
+   * the answer is held hidden and the panel's result
+   * digit is dimmed for as long as the ten holds. */
+  const finalBoxEl = t.d.querySelector('.power-ten-finalbox');
+  ok(!finalBoxEl || finalBoxEl.hidden,
+    op + ': on Speak the settled answer box is out of the way while the ten holds');
+  const resultEl = panelOf(t).querySelector('.power-ten-result');
+  ok(!!resultEl && resultEl.style.opacity === '0.35',
+    op + ': on Speak the answer digit is dimmed while the ten holds');
+}
+
 async function driveSpeakFinalTen(page, op, problem) {
   const t = bootPowerQuest(page, op, problem);
   t.w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
@@ -190,27 +225,14 @@ async function driveSpeakFinalTen(page, op, problem) {
      * the song's emphasis persists (next assertions), so
      * overshoot cannot miss it. */
     await tick(t, op === 'addition' ? 11000 : 21000);
-    const digits = ['.power-ten-anchor', '.power-ten-anchor-2'].map((sel) => t.d.querySelector(sel));
-    ok(digits.every((n) => n && n.classList.contains('song-cue-ten-glow')),
-      op + ': on Speak, at "hooray, a ten!" both 10 digits glow green');
-    const boardDancers = [...t.d.querySelectorAll('.song-cue-dance')]
-      .filter((n) => !n.closest('.power-ten'));
-    ok(boardDancers.length === 10 && boardDancers.every((n) => tenCars.has(n)),
-      op + ': on Speak the dancers are the SAME ten cars the piece emphasised — not the completed board\'s remainder (got ' + boardDancers.length + ')');
-    const danceBox = () => t.d.querySelector('.power-ten-tenbox:not(.power-ten-finalbox)');
-    ok(!!danceBox(), op + ': on Speak the green tenbox is around the ten');
-    /* Persistence: the piece's emphasis lifted at +1.25s;
-     * the song's stays — the lesson is complete and still,
-     * and a flash can be too quick for a child to find. */
-    await tick(t, 2600);
-    ok(!!danceBox() && digits.every((n) => n.classList.contains('song-cue-ten-glow')),
-      op + ': on Speak the emphasis STAYS — box and glow still on the ten well past the line');
+    await assertSongFinalTen(t, op, tenCars);
   } finally { t.close(); }
 }
 
 (async () => {
   wiringStepBack();
   wiringFinalTen();
+  wiringTenOnlyHold();
   await driveFinalTen('addition-quest.html', 'addition',
     { operation: 'addition', a: 9, b: 7 });
   await driveFinalTen('cancellation-quest.html', 'cancellation',
