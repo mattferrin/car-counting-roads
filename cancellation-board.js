@@ -92,6 +92,14 @@
     };
   }
 
+  function pairCrossHtml(host) {
+    var view = host && host.ownerDocument && host.ownerDocument.defaultView;
+    var LT = view && view.LittleTreasures;
+    if (!LT || !LT.has || !LT.has('controls/cross')) return '';
+    if (LT.available && !LT.available('controls/cross')) return '';
+    return LT.html('controls/cross', 'pair-cross-icon');
+  }
+
   function ensurePairMarks(host, slot) {
     if (!host) return;
     var key = pairKey(slot);
@@ -102,7 +110,9 @@
     var cross = makeDiv(host, 'pair-cross');
     cross.dataset.pair = key;
     cross.setAttribute('aria-hidden', 'true');
-    cross.textContent = '\u00d7';
+    var crossHtml = pairCrossHtml(host);
+    if (crossHtml) cross.innerHTML = crossHtml;
+    else cross.textContent = '\u00d7';
     cross.hidden = true;
     host.appendChild(bond);
     host.appendChild(cross);

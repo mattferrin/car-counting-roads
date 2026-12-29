@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
 const Board = require('./cancellation-board');
 const Engine = require('./cancellation-engine');
 const Layout = require('./cancellation-layout');
@@ -79,4 +81,36 @@ const moreOnes = reserve(2);
 assert.deepEqual(ten.map(slot => slot.x), Array.from({ length: 10 }, (_, i) => i));
 assert(ten.every(slot => slot.y !== firstOnes[0].y && slot.ten));
 assert.deepEqual(moreOnes.map(slot => [slot.x, slot.y]), [[3, firstOnes[0].y], [4, firstOnes[0].y]]);
+function pairCross(withArtwork) {
+  const dom = new JSDOM('<!doctype html><body><div id="host"></div></body>', {
+    url: 'https://example.test/test/cancellation-quest.html',
+    runScripts: 'outside-only', pretendToBeVisual: true
+  });
+  const w = dom.window;
+  if (withArtwork) {
+    w.eval(fs.readFileSync('little-treasures-registry.js', 'utf8'));
+    w.eval(fs.readFileSync('little-treasures-controls.js', 'utf8'));
+  }
+  const host = w.document.querySelector('#host');
+  Board.ensurePairMarks(host, { x: 1, y: 2 });
+  return { w, host, cross: host.querySelector('.pair-cross') };
+}
+{
+  const { w, host, cross } = pairCross(true);
+  assert(cross.querySelector('use[href="#lt-controls-cross"]'),
+    'pair cross renders the custom cross artwork');
+  assert.equal(cross.textContent.trim(), '',
+    'pair cross has no text glyph when artwork is available');
+  Board.markPairCancelled(host, { x: 1, y: 2 });
+  assert.equal(cross.hidden, false, 'cancelled pair cross is revealed');
+  w.close();
+}
+{
+  const { w, cross } = pairCross(false);
+  assert.equal(cross.textContent, '×',
+    'pair cross falls back to the standard cross character');
+  assert(!cross.querySelector('svg'),
+    'pair cross fallback carries no broken artwork reference');
+  w.close();
+}
 console.log('Stacked cancellation board: identity conservation, stable histories, mirrored slots and active/cancelled clearance passed.');

@@ -270,7 +270,13 @@
       const cross = element(path, 'iv-cross');
       paint(element(cross, 'iv-shadow'), 'left');
       paint(element(cross, 'iv-shadow'), 'right');
-      element(cross, 'iv-mark', '×');
+      const mark = element(cross, 'iv-mark');
+      const LT = window.LittleTreasures;
+      if (LT && LT.available && LT.available('controls/cross')) {
+        mark.innerHTML = LT.html('controls/cross', 'iv-cross-icon');
+      } else {
+        mark.textContent = '×';
+      }
       const blue = slots[10 + i], gold = slots[pair.total + i];
       routes.push({path, blue, gold, upper, lower, cross});
       if (add) blue.classList.add('iv-empty');

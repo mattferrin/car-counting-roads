@@ -33,6 +33,11 @@ async function verify(add, second, moves, ones = 3) {
   const view = w.InverseQuest.mount({a, b:ones, operation:op, inverse:second ? 2 : 1},
     {leftSym:'car-blue', rightSym:'car-gold'}, () => true, doc.querySelector('#choice-row'));
   const lane = doc.querySelector(second ? '[data-stage="2"]' : '[data-stage="1"]');
+  assert.equal(doc.querySelectorAll('.iv-mark').length, ones,
+    'one cancellation mark per inverse pair');
+  assert.ok([...doc.querySelectorAll('.iv-mark')].every(mark =>
+    mark.textContent === '×'),
+    'without the sprite, inverse marks fall back to the standard cross character');
   let left = a, right = ones;
   function check() {
     for (const [side, value] of [['left', left], ['right', right]]) {
@@ -573,5 +578,16 @@ async function dancePatternPrecedenceTest(hook) {
     'live wave is the canonical 8px strip sitting inside the pill at its base');
   assert.ok(/\.iv-live \.iv-left,\.iv-live \.iv-right \{padding-bottom:5px\}/.test(css),
     'live pills carry descender room so the wave sits under the glyphs, not over the row below');
+  assert.ok(source.includes("LT.available('controls/cross')") &&
+    source.includes("LT.html('controls/cross', 'iv-cross-icon')"),
+    'inverse mark renders the custom cross artwork when available');
+  assert.ok(source.includes("mark.textContent = '×'"),
+    'inverse mark keeps the standard cross character as fallback');
+  assert.ok(css.includes('.iv-mark .lt-icon.iv-cross-icon') &&
+    css.includes('width:23px; height:23px') &&
+    css.includes('drop-shadow(0 0 3px white)'),
+    'inverse cross artwork keeps the 23px seat and white halo');
+  assert.ok(css.includes('.iv-half .iv-mark {display:none}'),
+    'half inverse marks still hide the cross');
   console.log('Inverse Solve passed all order, stage, move-partition and drawn ones-part cases.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

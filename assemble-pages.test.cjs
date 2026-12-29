@@ -590,6 +590,9 @@ function assembleTwo(srcDir, outDir, shas) {
       }));
       const badge = w.document.querySelector('button');
       assert(badge, 'badge appears after the first error');
+      assert(badge.querySelector('svg'), 'badge draws its warning triangle');
+      assert(!badge.textContent.includes('⚠'),
+        'badge has no OS warning glyph');
       assert.match(badge.textContent, /1 error/, 'badge shows the count');
       const rejection = new w.Event('unhandledrejection');
       rejection.reason = new Error('error-trap deliberate probe');
