@@ -18,9 +18,11 @@
  * one hides every countable thing (objects, panel
  * numbers, tens/ones captions, next-move chip, landmark strips /
  * choice row) while
- * keeping the layout, and lands first on the wordless promise
- * screen (the big locked chest, the no-looking sign, one white
- * go button — no Back, no words) in the SAME configured range;
+ * keeping the layout, and lands first on the promise
+ * screen (the hide-eyes character's speech bubble "Don't look!"
+ * fused in one unit above the big locked chest, one enlarged
+ * white go button "Win a prize!" + arrow — no Back, and exactly
+ * those two lines of text on the whole screen) in the SAME configured range;
  * tapping go opens the keypad, whose Super variant has no Back
  * at all: the locked chest sits in the card, looking is the
  * Peek button in Back's seat at the top of the card (eyes +
@@ -174,16 +176,38 @@ function clearAndType(t, str) {
 function starCount(t) { return t.d.querySelectorAll('.stars span').length; }
 function promiseEl(t) { return t.d.querySelector('#super-promise'); }
 /* A Super now lands on the promise screen first: assert the
- * whole promise state (chest painted, go button carrying the
- * chest, keypad still closed, no Back anywhere on it), then tap
- * go and assert the keypad opens as the promise dismisses. */
+ * whole promise state (chest painted, the hide-eyes badge fused
+ * with its "Don't look!" speech bubble, the go button carrying
+ * "Win a prize!" + arrow and no chest, exactly those two lines
+ * of text on the whole screen, keypad still closed, no Back
+ * anywhere on it), then tap go and assert the keypad opens as
+ * the promise dismisses. */
 async function dismissPromise(t) {
   assert.equal(promiseEl(t).hidden, false, 'the Super lands on the promise screen first');
   assert(t.d.querySelector('#super-promise-chest svg'), 'the locked chest fills the promise screen');
-  assert(t.d.querySelector('#super-promise-go .super-promise-go-icon'),
-    'the go button carries the chest');
+  assert(t.d.querySelector('#super-promise .super-promise-nolook-badge .super-promise-nolook-icon'),
+    'the badge carries the hide-eyes sign');
+  assert(t.d.querySelector('#super-promise .super-promise-nolook .super-promise-bubble'),
+    'the speech bubble is fused in the same unit as the badge');
+  assert.equal(t.d.querySelector('#super-promise .super-promise-bubble').textContent,
+    "Don't look!", 'the bubble says the one rule');
+  assert(t.d.querySelector('#super-promise-go .super-promise-go-label'),
+    'the go button carries its words');
+  assert.equal(t.d.querySelector('#super-promise-go .super-promise-go-label').textContent,
+    'Win a prize!', 'the go button carries the payoff');
+  assert(!t.d.querySelector('#super-promise-go .super-promise-go-icon'),
+    'the go button no longer carries the chest');
   assert(t.d.querySelector('#super-promise-go .super-promise-arrow'),
     'the go button carries the arrow');
+  const strings = [];
+  const walker = t.d.createTreeWalker(promiseEl(t), t.w.NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const s = node.textContent.trim();
+    if (s) strings.push(s);
+  }
+  assert.deepEqual(strings.sort(), ["Don't look!", 'Win a prize!'],
+    'exactly the two approved lines of text on the promise screen');
   assert(!promiseEl(t).querySelector('#keypad-close, .keypad-close'),
     'no Back on the promise screen');
   assert.equal(sheet(t).hidden, true, 'the keypad waits behind the promise');
@@ -925,6 +949,8 @@ async function startSuper(t, game) {
     assert(html.includes('id="super-chest"'), game + ': chest overlay exists');
     assert(html.includes('id="super-promise"'), game + ': promise screen exists');
     assert(html.includes('id="super-promise-go"'), game + ': promise go button exists');
+    assert(html.includes('class="super-promise-bubble">Don\'t look!</span>'),
+      game + ': promise bubble carries the one rule in static markup');
     assert(html.includes('id="keypad-peek"'), game + ': dialog Peek button exists');
     assert(html.includes('id="keypad-super-chest"'), game + ': dialog chest exists');
     assert(html.includes('id="super-chest-mini"'), game + ': mini chest exists');

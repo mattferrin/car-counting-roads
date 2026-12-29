@@ -325,14 +325,18 @@ body.startup-blocked .page{visibility:hidden}
        branding and holiday decorations, which the backdrop
        covers opaquely and makes inert. Layout: keypad-modal.css. -->
   <!-- Super Mystery promise: a Super exercise opens on this
-       wordless full-screen promise — the locked chest and the
-       no-looking sign — before its keypad. One way on: the big
-       white button (chest + arrow, painted by quest-super.js).
-       No Back, no words; dismissing it opens the keypad. -->
+       full-screen promise before its keypad — the hide-eyes
+       character in a badge fused with its speech bubble
+       ("Don't look!") above the locked chest. One way on: the
+       big white button ("Win a prize!" + arrow, painted by
+       quest-super.js). No Back; dismissing it opens the keypad. -->
   <div class="super-promise" id="super-promise" hidden role="dialog" aria-modal="true" aria-label="Treasure chest mystery">
     <div class="super-promise-card">
+      <div class="super-promise-nolook">
+        <span class="super-promise-nolook-badge" aria-hidden="true"><svg class="lt-icon super-promise-nolook-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-hide-eyes"></use></svg></span>
+        <span class="super-promise-bubble">Don't look!</span>
+      </div>
       <div class="super-promise-chest" id="super-promise-chest" aria-hidden="true"></div>
-      <div class="super-promise-nolook" aria-hidden="true"><svg class="lt-icon super-promise-nolook-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-hide-eyes"></use></svg></div>
       <button type="button" class="super-promise-go" id="super-promise-go" aria-label="Start the treasure chest mystery"></button>
     </div>
   </div>

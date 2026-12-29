@@ -51,7 +51,7 @@
  * `super` — the solve kinds' fixed problem committed with
  * mode 'super', so the link drops straight into a Super
  * exercise. Its `stage` key names the surface the link lands
- * on: `promise` (the default; the wordless promise screen) or
+ * on: `promise` (the default; the promise screen) or
  * `dialog` (the keypad dialog itself, promise skipped).
  * Entry-only like solve.
  *

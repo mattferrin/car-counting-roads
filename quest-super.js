@@ -9,7 +9,7 @@
  * including the Super dialog variant painted by
  * paintSuperDialog), the Super Mystery entry
  * (startSuperMystery), turning the current problem super
- * (applySuperToCurrentProblem) and the wordless promise
+ * (applySuperToCurrentProblem) and the promise
  * screen that now opens every Super exercise
  * (showSuperPromise / dismissSuperPromise /
  * hideSuperPromise / superPromisePending). These
@@ -41,11 +41,15 @@
  * Power/transfer obligations still cannot be skipped), and
  * applySuperToCurrentProblem is still idempotent for an
  * exercise whose own authorized mode is 'super'. Before the
- * keypad, the wordless promise screen announces the chest:
- * the big locked chest, the no-looking sign, and one white
- * go button (chest + arrow) — no Back, no other button, no
- * words, no sound; tapping go dismisses it into the keypad,
- * and there is nothing behind it to hit by habit. In the
+ * keypad, the promise screen announces the chest: the big
+ * locked chest, the hide-eyes character's speech bubble
+ * ("Don't look!"), and one white go button ("Win a prize!" +
+ * arrow) — no Back, no other button, no sound; tapping go
+ * dismisses it into the keypad, and there is nothing behind
+ * it to hit by habit. (Shipped wordless 2026-12-28; the words
+ * and the deepened purple behind them are Matt's 2026-12-29
+ * device-verdict revision: the button did not read as raised
+ * and the screen never said the one rule that matters.) In the
  * dialog the promise persists: the locked chest sits
  * centred in the card below the Peek row (Peek above the
  * chest, in the corner — Matt, 2026-12-29), the ordinary
@@ -81,7 +85,7 @@
     /* Promise-screen state is factory instance state (the
      * quest-chest timer precedent): only the promise functions
      * below read or write it. promisePending is true while the
-     * wordless promise covers the screen ahead of the keypad —
+     * promise covers the screen ahead of the keypad —
      * the controllers' onClipsReady consults it so a Super that
      * started before the voices landed still waits on the
      * promise, never auto-opening past it. promiseWired latches
@@ -182,7 +186,10 @@
     }
 
     /* The promise screen (2026-12-28; rationale in the file
-     * header): wordless, one go button, no way past it but go. */
+     * header): one go button, no way past it but go. The
+     * bubble ("Don't look!") is static markup; the go button
+     * is painted here with its words ("Win a prize!") and the
+     * shared arrow (2026-12-29 revision). */
     function showSuperPromise() {
       var promiseEl = document.getElementById('super-promise');
       if (!promiseEl) { deps.openKeypad(true); return; }
@@ -194,7 +201,7 @@
       var goBtn = document.getElementById('super-promise-go');
       if (goBtn) {
         goBtn.innerHTML =
-          deps.iconHtml('celebrations/treasure-chest-closed', 'super-promise-go-icon') +
+          '<span class="super-promise-go-label">Win a prize!</span>' +
           arrowSvg('super-promise-arrow');
         if (!promiseWired) {
           promiseWired = true;
