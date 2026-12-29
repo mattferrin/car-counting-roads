@@ -115,6 +115,26 @@ SOUND_TOKENS = {
     "yuh": {"yuh", "ya", "yah", "yu", "y"},
     "zzz": {"zzz", "zz", "z"},
 }
+# Directed attempt families for sounds whose plain
+# respelling produces the wrong SOUND, not just a wrong
+# take. sss (Matt, 2026-12-29): fed "sss", the TTS sustains
+# the fricative for 2.4 s (boy) / 3.0 s (girl) — a long,
+# intense hiss that lands twice in every S-anchored chant
+# and reads as disconcerting, not as the short, kind
+# phonics s. Fed "ss" it gives the short light s instead
+# (0.89 s boy / 0.50 s girl as shipped — the stop family's
+# neighbourhood is kuh 0.38, tuh 0.34, puh 0.45, and a
+# fricative runs somewhat longer), and Whisper renders it
+# as the bare letter "S", the accepted bare-letter basis.
+# Brevity is part of this sound's
+# correctness, so SOUND_MAX_DUR caps its gate window: a
+# take over a second is the defect returning and fails
+# however clean its transcript is.
+SOUND_ATTEMPTS = {
+    "sss": [("ss", 100), ("ss", 118), ("s", 118)],
+}
+SOUND_MAX_DUR = {"sss": 1.0}
+
 # Attempt-3 synthesis variants for the sounds whose plain
 # respelling is the likeliest to be refused or misread.
 SOUND_VARIANTS = {
@@ -296,6 +316,8 @@ SOUND_RETRY = {
 # ---------------- attempts ----------------
 
 def sound_attempts(sound):
+    if sound in SOUND_ATTEMPTS:
+        return SOUND_ATTEMPTS[sound]
     variant = SOUND_VARIANTS.get(sound, (sound, 90))
     return [(sound, 100), (sound, 118), variant]
 
@@ -338,6 +360,8 @@ def main():
         if kind == "sound":
             ok, why = check_sound(key, transcript)
             lo, hi = 0.08, 3.0
+            if key in SOUND_MAX_DUR:
+                hi = min(hi, SOUND_MAX_DUR[key])
         else:
             ok, why = check_name(key, transcript)
             lo, hi = 0.15, 2.5
