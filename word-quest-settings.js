@@ -39,10 +39,9 @@
   var ENCODING_DEFAULTS = { minSounds: 3, maxSounds: 3 };
   var DECODING_DEFAULTS = { minSounds: 3, maxSounds: 4 };
 
-  /* The category keys are the registry's declared subjects
-   * (solve-session.js subjectMeta): the two founding subjects
-   * keep their defaults, and any subject declared later joins
-   * the record — default off — by its declaration alone. */
+  /* Category keys are the registry's declared subjects
+   * (subjectMeta): founders keep their defaults; a subject
+   * declared later joins the record, default off, alone. */
   function categoryDefaults() {
     var d = { numbers: true, words: false };
     if (root.SolveSession && root.SolveSession.subjectMeta) {
@@ -487,39 +486,16 @@
     'Words with this many sounds take turns. The game counts the sounds.'));
   cards.appendChild(words.card);
 
-  /* The Subjects row (built by parent-games.js from the
-   * registry's declared subjects): each chip writes the same
-   * category its card master does. */
+  /* The Subjects row (parent-games.js, from the registry's
+   * declared subjects): each chip writes its card's category. */
   var subjectMetas = root.SolveSession && root.SolveSession.subjectMeta
     ? root.SolveSession.subjectMeta() : [];
-  /* At least one subject stays on (Matt, 2026-12-29): turning
-   * off the last enabled subject is refused at the toggle that
-   * was touched — the note sits in the chip / under the card
-   * header — and the record never changes. The rule itself is
-   * the registry's (SolveSession.isLastEnabled), counting the
-   * declared subjects, however many there are. */
-  function refuseAt(note) {
-    if (!note) return;
-    note.hidden = false;
-    if (note._refuseTimer) clearTimeout(note._refuseTimer);
-    note._refuseTimer = setTimeout(function () { note.hidden = true; }, 5000);
-  }
-  function hideRefusals() {
-    Array.prototype.slice.call(fieldset.querySelectorAll(
-      '[data-chip-note], [data-cat-note]')).forEach(function (n) {
-        n.hidden = true;
-      });
-  }
-  function lastOn(id, cats) {
-    return !!(root.SolveSession && root.SolveSession.isLastEnabled &&
-      root.SolveSession.isLastEnabled(cats, id));
-  }
-
   var chipsRow = root.ParentGames ? root.ParentGames.buildChips(subjectMetas,
     function (id) {
       var r = read();
-      if (r.categories[id] && lastOn(id, r.categories)) {
-        refuseAt(fieldset.querySelector('[data-chip-note="' + id + '"]'));
+      if (r.categories[id] && root.ParentGames.isLast(r.categories, id)) {
+        root.ParentGames.refuseAt(
+          fieldset.querySelector('[data-chip-note="' + id + '"]'));
         return;
       }
       r.categories[id] = !r.categories[id];
@@ -540,7 +516,7 @@
 
   function applyCategories() {
     var r = read();
-    hideRefusals();
+    if (root.ParentGames) root.ParentGames.hideRefusals(fieldset);
     ['numbers', 'words'].forEach(function (cat) {
       var on = r.categories[cat];
       var body = fieldset.querySelector('[data-cat-body="' + cat + '"]');
@@ -555,9 +531,8 @@
     bothOff.hidden = r.categories.numbers || r.categories.words;
     if (!bothOff.hidden && root.SolveSession) bothOff.textContent = root.SolveSession.pickerSummary(r.categories);
     if (root.ParentGames) root.ParentGames.render(r.categories);
-    /* The parent-settings draft reads the derived modes for its
-     * range floor; refresh it so a subject flip repaints the
-     * range (and its floor) in the same moment. */
+    /* Refresh the parent-settings draft (its range floor reads
+     * the derived modes) so a subject flip repaints it too. */
     if (root.ParentSettings && root.ParentSettings.refresh) {
       root.ParentSettings.refresh();
     }
@@ -571,9 +546,11 @@
   bindAll('[data-cat-toggle]', function (input) {
     var cat = input.dataset.catToggle;
     var r = read();
-    if (!input.checked && lastOn(cat, r.categories)) {
+    if (!input.checked && root.ParentGames &&
+        root.ParentGames.isLast(r.categories, cat)) {
       input.checked = true;
-      refuseAt(fieldset.querySelector('[data-cat-note="' + cat + '"]'));
+      root.ParentGames.refuseAt(
+        fieldset.querySelector('[data-cat-note="' + cat + '"]'));
       return;
     }
     r.categories[cat] = input.checked;

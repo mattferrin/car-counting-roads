@@ -150,5 +150,30 @@
     persistDerivedModes(status);
   }
 
-  root.ParentGames = { render: render, buildChips: buildChips, renderChips: renderChips };
+  /* At least one subject stays on (Matt, 2026-12-29): turning
+   * off the last enabled subject is refused at the toggle that
+   * was touched — the note sits in the chip / under the card
+   * header — and the record never changes. The rule itself is
+   * the registry's (SolveSession.isLastEnabled), counting the
+   * declared subjects, however many there are. */
+  function refuseAt(note) {
+    if (!note) return;
+    note.hidden = false;
+    if (note._refuseTimer) clearTimeout(note._refuseTimer);
+    note._refuseTimer = setTimeout(function () { note.hidden = true; }, 5000);
+  }
+  function hideRefusals(scope) {
+    Array.prototype.slice.call(scope.querySelectorAll(
+      '[data-chip-note], [data-cat-note]')).forEach(function (n) {
+        n.hidden = true;
+      });
+  }
+  function isLast(cats, id) {
+    return !!(root.SolveSession && root.SolveSession.isLastEnabled &&
+      root.SolveSession.isLastEnabled(cats, id));
+  }
+
+  root.ParentGames = { render: render, buildChips: buildChips,
+    renderChips: renderChips, refuseAt: refuseAt,
+    hideRefusals: hideRefusals, isLast: isLast };
 })(typeof window === 'undefined' ? globalThis : window);
