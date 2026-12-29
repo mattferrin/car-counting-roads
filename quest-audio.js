@@ -1645,7 +1645,7 @@ function create(options){
     question2: [
       [0.1, 'rest'],  /* "Add/Take the rest" — remainder + cars */
       [1.6, 'done'],  /* "all done" — the result */
-      [2.7, 'compose'], /* "We did it, hooray" — ten + rest compose the answer */
+      [2.7, 'done'],  /* "We did it, hooray" — the result, again */
       [3.9, 'ten']    /* "a ten!" — the ten, celebrated */
     ]
   };

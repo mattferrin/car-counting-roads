@@ -1039,8 +1039,7 @@
      * The Speak replay runs the same runner with the derived
      * full-song cue list — a re-performance, not audio alone.
      * Presentation only: every failure here is silent. */
-    var SONG_CUE_CLASSES = ['song-cue-dance', 'song-cue-split-a', 'song-cue-split-b',
-      'song-cue-fuse-a', 'song-cue-fuse-b'];
+    var SONG_CUE_CLASSES = ['song-cue-dance'];
     var songDanceTimers = [];
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
@@ -1066,7 +1065,7 @@
      * are never part of this unison. */
     var songDanceCars = null;
     function snapshotCars() {
-      var snap = { selected: [], remainder: [], base: [], final: [], need: [], bridge: [],
+      var snap = { selected: [], remainder: [], base: [], final: [],
         selectedNum: null, remainderNum: null, baseNum: null };
       try {
         var A = anchors();
@@ -1075,8 +1074,6 @@
         snap.remainder = A.remainderCars || [];
         snap.base = A.baseCars || [];
         snap.final = A.finalCars || [];
-        snap.bridge = A.bridgingCars || [];
-        snap.need = A.needEls || [];
       } catch (e) { /* presentation only */ }
       function sideNum(list) {
         for (var i = 0; i < list.length; i++) {
@@ -1091,87 +1088,72 @@
       snap.baseNum = sideNum(snap.base);
       return snap;
     }
-    /* The story layer, declared (Matt, 2026-12-28): ONE
-     * orchestrated movement per (entity, cue moment), and
-     * every representation of that number-entity subscribes
-     * to the same movement — the boxed car group on the
-     * board, the numeral in the equation, the split-diagram
-     * numbers (every presentation of them), and the attached
-     * circled count number (.bignum) seated with its group.
-     * The direction carries the meaning: a splitting moment
-     * moves the components AWAY from each other, a joining
-     * moment moves them TOWARDS each other. The motions are
-     * the story keyframes in depth.css, composed on top of
-     * the shared depth weave every cue class carries
-     * (superposition). Subtraction reads through the same
-     * language with its own meaning: the part swings to meet
-     * the ones past ten; the rest is taken from the ten.
-     * The flying numerals (.power-ten-flight-num) are a
-     * different element and are never part of this unison. */
-    var SONG_CUE_MOVES = {
-      split: [['operand', 'song-cue-dance'], ['part', 'song-cue-split-a']],
-      part: [['part', 'song-cue-fuse-a'], ['base', 'song-cue-fuse-b'], ['bridge', 'song-cue-fuse-b'], ['ten', 'song-cue-dance']],
-      ten: [['ten', 'song-cue-dance'], ['base', 'song-cue-dance']],
-      rest: [['rest', 'song-cue-fuse-a'], ['ten', 'song-cue-fuse-b'], ['answer', 'song-cue-dance']],
-      done: [['answer', 'song-cue-dance']],
-      compose: [['rest', 'song-cue-fuse-a'], ['ten', 'song-cue-fuse-b'], ['answer', 'song-cue-dance']]
-    };
-    /* Every representation of each number-entity, built per
-     * cue from the panel, the equation and the car snapshot.
-     * Entity memberships are disjoint by construction (the
-     * ten is its anchors; its car body moves as the base /
-     * final group of the same cue), so no element ever holds
-     * two motions at once. The source side's .bignum belongs
-     * to the operand at the split (it still reads the whole)
-     * and to the rest at the joining cues (it reads the rest
-     * by then). */
-    function songAnchorEl(key) {
-      try { return anchors()[key] || null; } catch (e) { return null; }
-    }
-    function songCat() {
-      var out = [];
-      for (var i = 0; i < arguments.length; i++) {
-        var v = arguments[i];
-        if (Array.isArray(v)) out = out.concat(v);
-        else if (v) out.push(v);
-      }
-      return out.filter(function (n, i) { return out.indexOf(n) === i; });
-    }
-    function songEntities(move) {
-      var snap = songDanceCars || { selected: [], remainder: [], base: [], final: [], need: [], bridge: [] };
-      function q(sel) { return panel.querySelector(sel); }
-      function qa(sel) { return Array.from(panel.querySelectorAll(sel)); }
-      var E = {
-        base: songCat(q('.power-ten-base'), songAnchorEl('eqBase'), snap.baseNum, snap.base),
-        operand: songCat(q('.power-ten-operand'), songAnchorEl('eqOperand'), snap.remainderNum),
-        part: songCat(qa('[data-part="0"]'), snap.selected),
-        rest: songCat(qa('[data-part="1"]'), snap.remainder),
-        ten: songCat(q('.power-ten-anchor'), q('.power-ten-anchor-2')),
-        bridge: songCat(snap.bridge),
-        answer: songCat(q('.power-ten-result'), songAnchorEl('eqResult'))
-      };
-      /* The empty destination slots in the receiving garage
-       * are part of the travelling part's representation
-       * before it lands (Matt, 2026-12-28: the empty space
-       * moves too) — they share its swing, so the landing
-       * reads as one continuous motion. */
-      if (move === 'part') E.part = songCat(E.part, snap.need);
-      if (move === 'rest' || move === 'compose') {
-        E.rest = songCat(E.rest, snap.remainderNum);
-        E.ten = songCat(E.ten, snap.final);
-      }
-      if (move === 'done') E.answer = songCat(E.answer, snap.final, snap.remainder);
-      return E;
-    }
+    /* Cue targets, resolved from the piece-start snapshot
+     * for the cars and live for the panel/equation (stable
+     * nodes). This is the #220 choreography Matt called
+     * "definitely good" and "100% in line with the music",
+     * with ONE fix (2026-12-28, his biggest thing): the car
+     * groups are frozen when the piece starts — the shipped
+     * #220 code re-resolved them at cue time, when the move
+     * had already changed group membership, and a car from
+     * the remainder group (in 9+7: the sixth card, first
+     * past the boundary of five) got caught in the dance —
+     * and at the split the remainder group does not dance
+     * at all: only the separating part moves. A superimposed
+     * story-motion layer (split/fuse swings per entity) was
+     * tried in #222 and REVERTED the same day on Matt's
+     * verdict that it destabilized the synchronization he
+     * valued; this resolver is the step back, stray fix
+     * kept. */
     function songCueTargets(move) {
-      var table = SONG_CUE_MOVES[move];
-      if (!table) return [];
-      var E = songEntities(move);
-      var pairs = [];
-      table.forEach(function (entry) {
-        (E[entry[0]] || []).forEach(function (el) { pairs.push([el, entry[1]]); });
-      });
-      return pairs;
+      var els = [];
+      var snap = songDanceCars || { selected: [], remainder: [], base: [], final: [] };
+      function add(sel) {
+        var n = panel.querySelector(sel);
+        if (n) els.push(n);
+      }
+      function anchorEl(key) {
+        try { return anchors()[key] || null; } catch (e) { return null; }
+      }
+      function addEq(key) {
+        var n = anchorEl(key);
+        if (n) els.push(n);
+      }
+      function push(list) {
+        (list || []).forEach(function (n) { if (n) els.push(n); });
+      }
+      if (move === 'split') {
+        add('.power-ten-operand');
+        add('.power-ten-parts [data-part="0"]');
+        add('.power-ten-parts [data-part="1"]');
+        addEq('eqOperand');
+        push(snap.selected);
+        /* The remainder (the six in 9+7) stays still: it is
+         * not separating, and its head card read as a stray
+         * dancer beside the detaching part. */
+      } else if (move === 'part') {
+        add('.power-ten-bridge .power-ten-base');
+        add('.power-ten-bridge [data-part="0"]');
+        add('.power-ten-anchor');
+        addEq('eqBase');
+        addEq('eqOperand');
+        push(snap.selected);
+        push(snap.base);
+      } else if (move === 'ten') {
+        add('.power-ten-anchor');
+        add('.power-ten-anchor-2');
+        addEq('eqBase');
+      } else if (move === 'rest') {
+        add('.power-ten-anchor-2');
+        add('.power-ten-remainder [data-part="1"]');
+        add('.power-ten-result');
+        push(snap.remainder);
+        push(snap.base);
+      } else if (move === 'done') {
+        add('.power-ten-result');
+        addEq('eqResult');
+      }
+      return els.map(function (el) { return [el, 'song-cue-dance']; });
     }
     function startSongDance(kind) {
       stopSongDance();
@@ -3560,21 +3542,14 @@
      * keeps the staged holds and equation, drops the movement. */
     var FUSION_PITCH = { 5: 392, 10: 440, 50: 523, 100: 587 };
     function fusionTiming(waveIndex) {
-      var t;
       if (reduced()) {
         return waveIndex === 0
           ? { establish: 700, converge: 60, recognize: 900 }
           : { establish: 550, converge: 60, recognize: 800 };
       }
-      t = waveIndex === 0
+      return waveIndex === 0
         ? { establish: 900, converge: 700, recognize: 900 }
         : { establish: 600, converge: 650, recognize: 850 };
-      if (!add) {
-        t = { establish: Math.round(t.establish * PACE),
-          converge: Math.round(t.converge * PACE),
-          recognize: Math.round(t.recognize * PACE) };
-      }
-      return t;
     }
     function beatWait(ms) {
       return new Promise(function (resolve) {
@@ -4482,14 +4457,8 @@
      * table did exactly that at anchor 80). */
     function cap(s) { return typeof s === 'string' && s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
     function reduced() { return hooks.reducedMotion && hooks.reducedMotion(); }
-    /* Subtraction pace (Matt, 2026-12-28): the cancellation
-     * lesson reads faster than addition — two sides meeting
-     * in the middle cover their distance sooner — so its
-     * beats and its fusion meeting run proportionally
-     * slower, by this one declared factor. Addition is 1. */
-    var PACE = add ? 1 : 1.25;
     function wait(ms) {
-      var scaled = reduced() ? Math.min(ms * PACE, 400) : ms * PACE;
+      var scaled = reduced() ? Math.min(ms, 400) : ms;
       return new Promise(function (resolve) { root.setTimeout(resolve, scaled); });
     }
     function alive(t) { return t === token && !!challenge; }
