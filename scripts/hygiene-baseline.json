@@ -18,6 +18,10 @@
   {
    "pattern": "^audio/(boy|girl)/word-[a-z]+(-seg)?\\.mp3$",
    "reason": "constructed by clipId in reading-voices.js ('audio/' + voice + '/word-' + id + optional '-seg') from the generated reading-word-clips.js manifest; only Whisper-verified clips are installed by scripts/generate-word-clips.py"
+  },
+  {
+   "pattern": "^audio/(boy|girl)/letter-(sound|name)-[a-z]+\\.mp3$",
+   "reason": "constructed by speakLetter/speakBlend in reading-voices.js ('audio/' + voice + '/letter-' + kind + '-' + key) from the generated reading-letter-clips.js manifest; only Whisper-verified clips are installed by scripts/generate-letter-clips.py"
   }
  ],
  "duplicationBaseline": [
