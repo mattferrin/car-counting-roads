@@ -7,7 +7,8 @@
  * pins what only a measured layout can show: the semi-transparent
  * SVG path drawn through the word's real key centres in spelling
  * order, the choices waiting for the trace, a keyboard tap
- * finishing the trace early, and the trace fading away entirely.
+ * finishing the drawing early, and the arrows then STAYING up —
+ * through the answer and the completion moment.
  * Run: NODE_PATH=<jsdom> node reading-trace.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -58,8 +59,8 @@ function boot(url) {
 (async () => {
   ok(css.includes('stroke: var(--mh-op-ink); opacity: .5'),
     'the trace stroke is the harmony ink at half opacity — keys read through it');
-  ok(css.includes('.wq-trace-fade') && css.includes('opacity: 0'),
-    'the trace has a fade-away state');
+  ok(!css.includes('.wq-trace-fade'),
+    'the trace has no fade-away state — once drawn, the arrows stay');
 
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = dom.window.document;
@@ -81,15 +82,20 @@ function boot(url) {
   eq(doc.getElementById('decode-zone').hidden, true,
     'trace: the choices wait while the trace draws');
 
-  // A tap on the keyboard finishes the trace at once.
+  // A tap on the keyboard finishes the drawing at once —
+  // and the arrows stay up.
   doc.getElementById('keyboard').dispatchEvent(
     new dom.window.Event('pointerdown', { bubbles: true }));
-  eq(doc.getElementById('trace-svg'), null, 'trace: a keyboard tap clears the trace');
+  ok(doc.getElementById('trace-svg'),
+    'trace: a keyboard tap finishes the draw, and the arrows stay');
+  eq(pathEl.style.transition, 'none',
+    'trace: the tap snaps the path to its finished state');
   eq(doc.getElementById('decode-zone').hidden, false,
     'trace: a keyboard tap reveals the choices at once');
   dom.window.close();
 
-  // Untouched, the trace reveals the choices and fades entirely.
+  // Untouched, the trace reveals the choices and then stays —
+  // through the answer and the completion moment.
   const dom2 = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc2 = dom2.window.document;
   await sleep(120);
@@ -97,9 +103,16 @@ function boot(url) {
   await sleep(1100); // draw (840ms) + hold begins
   eq(doc2.getElementById('decode-zone').hidden, false,
     'trace (untouched): the choices appear when the draw completes');
-  await sleep(1900); // fade starts at draw+1100ms, removal 700ms after
-  eq(doc2.getElementById('trace-svg'), null,
-    'trace (untouched): after holding, it fades away entirely');
+  await sleep(1900); // long past where the trace once faded away
+  ok(doc2.getElementById('trace-svg'),
+    'trace (untouched): the arrows stay — no fade, no removal');
+  const target2 = [...doc2.querySelectorAll('.wq-chip')]
+    .find((b) => b.dataset.role === 'target');
+  target2.click();
+  eq(doc2.getElementById('celebrate-banner').hidden, false,
+    'trace: the target picture completes the word');
+  ok(doc2.getElementById('trace-svg'),
+    'trace: the arrows remain through the completion moment');
   dom2.window.close();
 
   console.log(`reading-trace: ${checks} checks passed`);
