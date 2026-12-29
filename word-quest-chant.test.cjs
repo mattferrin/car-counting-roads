@@ -3,7 +3,7 @@
  * word-quest.test.cjs at the size cap, 2026-12-28): the
  * chant's alternating voices in the DEFAULT flow (reading-
  * voices.js), its Hear again control, the case keys' SVG
- * icons, and the scenario=alpha alphabet line (reading-
+ * icons, and the post-answer alphabet line (reading-
  * alpha.js). Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -136,11 +136,18 @@ function bootVoices(url, voices) {
   dom.window.close();
 }
 
-/* ---- the alpha experiment (Matt, 2026-12-28): scenario-only ----
- * scenario=alpha adds ONE experiment to an ordinary CAT
- * encounter: a faint alphabet line crossing the word at the
- * target letter. (Its companion experiment, the chant voices,
- * was promoted into the game above; the line stays link-only.) */
+/* ---- the alphabet line (Matt, 2026-12-28): post-answer ----
+ * Promoted from the scenario=alpha experiment into the game,
+ * with a new placement: the line is NEVER there while the
+ * question is open — when the word is completed and stays in
+ * place, the faint alphabet fades in across it, crossing at
+ * the letter just answered. The alpha link remains, seeding
+ * CAT with its chant skipped, so the placement is one tap
+ * from the link. */
+function pickLive(doc, letter) {
+  [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => b.dataset.letter === letter).click();
+}
 {
   const { dom } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha',
@@ -152,24 +159,44 @@ function bootVoices(url, voices) {
     'alpha', 'alpha: the state link parses');
   ok(w.ReadingSession.SCENARIOS.includes('alpha'),
     'alpha: the scenario is registered');
+  eq(doc.getElementById('trio-zone').hidden, false,
+    'alpha: the link lands on the encounter, choices up (chant seeded past)');
+  eq(doc.querySelector('.wq-alpha'), null,
+    'alpha: no line while the question is open');
+  pickLive(doc, 'c');
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    'alpha: the tap completes the word');
   const line = doc.querySelector('.wq-alpha');
-  ok(line, 'alpha: the alphabet line is on the encounter');
+  ok(line, 'alpha: the alphabet line fades in over the completed word');
   const spans = [...line.querySelectorAll('.wq-alpha-strip span')];
   eq(spans.length, 26, 'alpha: the line is the whole alphabet');
   eq(spans.map((s) => s.textContent).join(''), 'abcdefghijklmnopqrstuvwxyz',
     'alpha: a to z, in order');
   eq(spans[2].className, 'wq-alpha-target',
-    'alpha: the target letter (c, for CAT) stands at full strength');
+    'alpha: the answered letter (c, for CAT) stands at full strength');
   eq(spans[1].className, 'wq-alpha-near', 'alpha: b neighbours the crossing');
   eq(spans[3].className, 'wq-alpha-near', 'alpha: d neighbours the crossing');
   eq(spans[0].className, '', 'alpha: the rest of the line stays faint');
   dom.window.close();
 }
 {
-  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
+  // The line is the game's, not the link's: an ordinary
+  // encounter earns it the same way, and Next — the game's
+  // only way on — leaves it behind with the finished word.
+  const { dom } = bootVoices(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
   const doc = start(dom);
   eq(doc.querySelector('.wq-alpha'), null,
-    'alpha: the ordinary flow carries no alphabet line');
+    'alpha: the ordinary question carries no line either');
+  pickLive(doc, 'c');
+  ok(doc.querySelector('.wq-alpha'),
+    'alpha: the ordinary completion earns the line');
+  doc.getElementById('new-mystery').click();
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'alpha: Next moves on from the completed word');
+  eq(doc.querySelector('.wq-alpha'), null,
+    'alpha: the next question opens without the line');
   dom.window.close();
 }
 

@@ -175,10 +175,6 @@
 
   /* ---------- rotation + scenario seeding ---------- */
   var session = window.ReadingSession.create(spec, MODE);
-  /* The alpha experiment (the alphabet line) rides only the
-   * session its state link seeded — every other session runs
-   * the plain flow, untouched. */
-  var ALPHA = !!session.alpha;
   /* The chant's alternating voices (reading-voices.js) are
    * part of the game itself, not an experiment: every
    * session's chants run through them. The module pattern is
@@ -190,13 +186,14 @@
     chantToken: function () { return chantToken; },
     report: function (info) { window.ReadingQuest.chantVoices = info; }
   }) : null;
-  /* The experiment itself lives in reading-alpha.js; the
-   * controller creates it for an alpha session only. */
-  var alpha = (ALPHA && window.ReadingAlpha) ? window.ReadingAlpha.create({
+  /* The alphabet line lives in reading-alpha.js; it belongs
+   * to the completion moment of every encoding encounter, so
+   * the controller creates it for every session. It paints
+   * only over a completed word — never during the question. */
+  var alpha = window.ReadingAlpha ? window.ReadingAlpha.create({
     $: $, el: el,
     cur: function () { return cur; },
-    mode: function () { return MODE; },
-    currentTarget: currentTarget
+    mode: function () { return MODE; }
   }) : null;
   var rotation = session.rotation;
   var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
@@ -309,7 +306,6 @@
       revealChoices();
       return;
     }
-    $('chant-skip').hidden = false;
     runChant(++chantToken, true);
   }
 
@@ -326,7 +322,6 @@
       done = true;
       if (token !== chantToken) return;
       pendingChant = null;
-      $('chant-skip').hidden = true;
       revealChoices();
     };
     var begin = function () { started = true; };
@@ -348,12 +343,12 @@
     runChant(token, false);
   });
 
-  $('chant-skip').addEventListener('click', function () {
-    chantToken++;
-    if (synth) synth.cancel();
-    $('chant-skip').hidden = true;
-    revealChoices();
-  });
+  /* There is no chant skip (Matt, 2026-12-28): nothing in the
+   * app skips a chant except the Next button, and Next belongs
+   * to the completed word — while the chant plays there is no
+   * way to cut it short, and the sound toggle covers the rest.
+   * The watchdog above and the first-tap replay are rescues
+   * for a browser-held chant, not controls, and stay. */
   $('chant-replay').addEventListener('click', function () { if (cur) playChant(); });
 
   function displayCase(letter) {
@@ -539,7 +534,6 @@
       $('decode-choices').querySelectorAll('button').forEach(function (b) {
         b.disabled = true;
       });
-      $('chant-skip').hidden = true;
     }
     presentCelebration();
     speak(bits.join(' '), null);

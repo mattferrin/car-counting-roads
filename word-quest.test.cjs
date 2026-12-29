@@ -440,11 +440,9 @@ function bootWithSettings(url, record, stubSpeech) {
     pretendToBeVisual: true });
   const w = dom.window;
   if (stubSpeech) {
-    // A speech backend whose chant never ends on its own: the
-    // choices then appear only when the chant is skipped (or,
-    // in a real browser, when a held chant is replayed by the
-    // first tap and finishes — that timed path is pinned by the
-    // browser verification, not here).
+    // A speech backend whose chant never ends on its own, so
+    // the choices never appear: there is no skip. (The held
+    // chant's first-tap replay is browser-verified, not here.)
     w.speechSynthesis = { speak() {}, cancel() {} };
     w.SpeechSynthesisUtterance = function (text) { this.text = text; };
   }
@@ -494,16 +492,17 @@ function bootWithSettings(url, record, stubSpeech) {
   dom.window.close();
 }
 {
-  // The chant always plays — there is no autoplay setting. With
-  // a speech backend that never finishes, the letters wait for
-  // the chant, and Skip reveals them.
-  const dom = bootWithSettings(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+  // The chant always plays — no autoplay setting, and no skip
+  // (Matt, 2026-12-28): Next is the game's only way on, and it
+  // belongs to the completed word; the letters wait it out.
+  const dom = bootWithSettings('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     null, true);
   const doc = start(dom);
   eq(doc.getElementById('trio-zone').hidden, true, 'chant: the letters wait while the chant plays');
-  doc.getElementById('chant-skip').click();
-  eq(doc.getElementById('trio-zone').hidden, false, 'chant: Skip reveals the letters');
+  eq(doc.getElementById('chant-skip'), null, 'chant: no skip control exists on the page');
+  ok(![...doc.querySelectorAll('button')].some((b) => /skip/i.test(b.textContent)), 'chant: no button offers to skip anything');
+  eq(doc.getElementById('celebrate-banner').hidden, true, 'chant: Next is not presented before the word is complete');
+  ok(!html.includes('chant-skip') && !controllerSrc.includes('chant-skip'), 'chant: the skip control is gone from page and controller alike');
   dom.window.close();
 }
 

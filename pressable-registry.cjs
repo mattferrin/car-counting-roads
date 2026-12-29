@@ -595,9 +595,9 @@ const ENTRIES = [
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button)',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm))',
       'body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key,.keypad-close,.choice-btn,.i-know,.super-peek-btn,.pattern-eraser,.qc-down-cue,.power-ten-title button,.power-ten-choices button):active:not(:disabled)',
-      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound)',
-      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small):active:not(:disabled)',
+      'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic):active:not(:disabled)',
     ],
     anchors: ['class="top-home"'],
   },
@@ -988,7 +988,7 @@ const ENTRIES = [
     // claimed once, here.
     claims: [
       '.wq-key-live',
-      'body:has(> .page .wq-board) :is(.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.wq-small,.pill.sound):disabled',
+      'body:has(> .page .wq-board) :is(.wq-key-live,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound):disabled',
     ],
     anchors: ['wq-key-live'],
   },
@@ -1085,19 +1085,6 @@ const ENTRIES = [
       'body:has(> .page .wq-board) .wq-mic.listening',
     ],
     anchors: ['id="mic-btn"'],
-  },
-  {
-    id: 'wq-small', kind: 'pressable', pages: ['word-quest'],
-    element: { tag: 'button', id: 'chant-skip', classes: ['wq-small'] },
-    ancestors: [{ id: 'encounter' }],
-    exception: null,
-    expect: {
-      rest: { background: '#ffffff', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
-      disabled: { shadow: 'none' },
-      active: { shadow: PRESSED },
-    },
-    claims: ['.wq-small'],
-    anchors: ['id="chant-skip"'],
   },
 
   /* ---------------- Explore (free-play.html) ---------------- */

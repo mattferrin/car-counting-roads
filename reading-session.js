@@ -81,10 +81,12 @@
     if (spec.scenario === 'rival' || spec.scenario === 'sounds4' ||
       spec.scenario === 'sounds5') { out.skipChant = true; }
     if (spec.scenario === 'decode-rival') { out.skipTrace = true; }
-    /* The alpha experiment (the alphabet line) rides the
-     * ordinary seed — CAT first, chant and all; the flag is
-     * the only difference it makes. */
-    if (spec.scenario === 'alpha') { out.alpha = true; }
+    /* The alphabet line is part of the game now (it fades in
+     * over the completed word); its state link exists so the
+     * placement can be judged, so it seeds like the rival
+     * link — CAT first, chant skipped, the completion one tap
+     * away. */
+    if (spec.scenario === 'alpha') { out.skipChant = true; }
   }
 
   function create(spec, mode) {
@@ -120,8 +122,7 @@
     }
     var rotation = R.create({ wordIds: bank, startStage: 1 });
     var out = { bank: bank, rotation: rotation, firstPick: null,
-      skipChant: false, skipTrace: false, startShift: false, startCaps: false,
-      alpha: false };
+      skipChant: false, skipTrace: false, startShift: false, startCaps: false };
     var seed = SEEDS[spec.scenario];
     if (seed) seed(rotation, out); else seedOrdinary(spec, bank, rotation, out);
     return out;

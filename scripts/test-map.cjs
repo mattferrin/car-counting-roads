@@ -488,7 +488,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'reading-session.js', reason: 'quest silo subject at the root: the Word Solve session setup and state-link parser, loaded by word-quest.html at the slice root path' },
   { file: 'reading-decode.js', reason: 'quest silo subject at the root: the Word Solve decoding encounters, loaded by word-quest.html at the slice root path' },
   { file: 'reading-naked.js', reason: 'quest silo subject at the root: the Word Solve naked-word capstone, loaded by word-quest.html at the slice root path' },
-  { file: 'reading-alpha.js', reason: 'quest silo subject at the root: the Word Solve alpha experiment (scenario=alpha only), loaded by word-quest.html at the slice root path' },
+  { file: 'reading-alpha.js', reason: 'quest silo subject at the root: the Word Solve post-answer alphabet line, loaded by word-quest.html at the slice root path' },
   { file: 'reading-voices.js', reason: 'quest silo subject at the root: the Word Solve chant voices (alternating girl/guy), loaded by word-quest.html at the slice root path' },
   { file: 'word-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve page)' },
   { file: 'word-quest-chant.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve chant, its voices and its alpha line)' },
