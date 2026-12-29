@@ -72,6 +72,13 @@ function wiringTenOnlyHold() {
      pot.includes('releaseTenEmphasis();'),
     'while the song\'s ten emphasis holds it is the ONLY emphasis: the settled answer box is held hidden (the final-box sync honours the flag) and stopSongDance releases the hold');
 }
+function wiringSpeakReplay() {
+  const pot = read('power-of-ten.js');
+  ok(pot.includes('songFinalSnap = songDanceCars') &&
+     pot.includes('finalTenAnchor(songDanceKind, songActiveSnap)') &&
+     pot.includes("!(isFinalTen && kind === 'song')"),
+    'the Speak replay takes the ten from the persisted question-2 snapshot — not the completed board, whose subtraction anchor is the answer — and its emphasis persists past the transient cleanup');
+}
 function wiringFinalTen() {
   const pot = read('power-of-ten.js');
   const potCss = read('power-of-ten.css');
@@ -81,10 +88,11 @@ function wiringFinalTen() {
      pot.includes('songDanceTenBox = boxAround(anchor,') &&
      pot.includes("'power-ten-tenbox'"),
     'the end-line ten re-emphasis is wired: the resolver\'s final-ten branch, the anchor snapshot, the glow class and the green tenbox');
-  ok(pot.includes('songFinalSnap = songDanceCars') &&
-     pot.includes('finalTenAnchor(songDanceKind)') &&
-     pot.includes("!(isFinalTen && kind === 'song')"),
-    'the Speak replay takes the ten from question 2\'s persisted snapshot — not the completed board, whose subtraction anchor is the answer — and its emphasis persists past the transient cleanup');
+  ok(pot.includes('songSnap1 = songDanceCars') &&
+     pot.includes('songActiveSnap = cueSnap || null') &&
+     pot.includes('startSongBoxLoop();') &&
+     pot.includes('syncBoxes();'),
+    'the stabilised replay is wired: both piece snapshots persist, each song cue carries the snapshot of its own question into fire and cleanup, and the dance boxes re-sync every frame through the one shared syncBoxes');
 
   ok(potCss.includes('.song-cue-ten-glow { color: #17864e;'),
     'the glow wears the sanctioned ten green — a colour reserved for the actual ten, applied only to the two 10 digits');
@@ -158,6 +166,14 @@ async function driveFinalTen(page, op, problem) {
   } finally { t.close(); }
 }
 
+function boardDancerSet(t) {
+  return new Set([...t.d.querySelectorAll('.song-cue-dance')]
+    .filter((n) => !n.closest('.power-ten')));
+}
+function sameSet(a, b) {
+  return a.size === b.size && [...a].every((n) => b.has(n));
+}
+
 async function assertSongFinalTen(t, op, tenCars) {
   const digits = ['.power-ten-anchor', '.power-ten-anchor-2'].map((sel) => t.d.querySelector(sel));
   ok(digits.every((n) => n && n.classList.contains('song-cue-ten-glow')),
@@ -185,6 +201,23 @@ async function assertSongFinalTen(t, op, tenCars) {
     op + ': on Speak the answer digit is dimmed while the ten holds');
 }
 
+/* Walk the song cue by cue (absolute slice times):
+ * every board cue must dance the SAME elements its piece
+ * danced — split the part that split, part the part that
+ * moved, rest the remainder side — never a group
+ * re-resolved from the finished board. */
+async function walkSongReplay(t, op, sets) {
+  const walk = op === 'addition'
+    ? [[1800, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [2500, sets.restSet, 'rest']]
+    : [[11900, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [2900, sets.restSet, 'rest']];
+  for (const [ms, set, name] of walk) {
+    await tick(t, ms);
+    ok(sameSet(boardDancerSet(t), set),
+      op + ': on Speak the ' + name + ' cue dances exactly the elements its piece danced');
+  }
+  await tick(t, op === 'addition' ? 5400 : 4900);
+}
+
 async function driveSpeakFinalTen(page, op, problem) {
   const t = bootPowerQuest(page, op, problem);
   t.w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
@@ -197,15 +230,26 @@ async function driveSpeakFinalTen(page, op, problem) {
     const plan = t.w.PowerOfTen.plan(op, a, b);
     await tapAnswer(t, seen, plan.distance,
       { slot: 'question1:' + op, reached: op + ': the first piece starts' });
+    /* Capture what each of question 1's board cues actually
+     * emphasised, live: the song replay must reproduce these
+     * element sets exactly — that is the stabilisation. */
+    await tick(t, 1300);
+    const splitSet = boardDancerSet(t);
+    ok(splitSet.size > 0, op + ': the piece split cue dances its part cars');
+    await tick(t, 1300);
+    const partSet = boardDancerSet(t);
+    ok(partSet.size > splitSet.size, op + ': the piece part cue dances the part and the base');
     await settle(t, seen, () => choicesOf(t).length > 0 &&
         panelOf(t).dataset.stage === '1', op + ': the second question presents');
     await tapAnswer(t, seen, plan.remainder,
       { slot: 'question2:' + op, reached: op + ': the second piece starts' });
-    await tick(t, 4100);
-    const tenCars = new Set([...t.d.querySelectorAll('.song-cue-dance')]
-      .filter((n) => !n.closest('.power-ten')));
+    await tick(t, 300);
+    const restSet = boardDancerSet(t);
+    ok(restSet.size > 0, op + ': the piece rest cue dances the remainder side');
+    await tick(t, 3800);
+    const tenCars = boardDancerSet(t);
     ok(tenCars.size === 10,
-      op + ': the piece\'s final line dances the ten cars (got ' + tenCars.size + ')');
+      op + ': the piece final line dances the ten cars (got ' + tenCars.size + ')');
     /* Finish the lesson and press Speak: the full song
      * replays over the COMPLETED board. In subtraction the
      * taken cars have left the left grid by then, so a fresh
@@ -224,7 +268,7 @@ async function driveSpeakFinalTen(page, op, problem) {
      * cancellation 19.68s in. Sampling late is safe here:
      * the song's emphasis persists (next assertions), so
      * overshoot cannot miss it. */
-    await tick(t, op === 'addition' ? 11000 : 21000);
+    await walkSongReplay(t, op, { splitSet, partSet, restSet });
     await assertSongFinalTen(t, op, tenCars);
   } finally { t.close(); }
 }
@@ -232,6 +276,7 @@ async function driveSpeakFinalTen(page, op, problem) {
 (async () => {
   wiringStepBack();
   wiringFinalTen();
+  wiringSpeakReplay();
   wiringTenOnlyHold();
   await driveFinalTen('addition-quest.html', 'addition',
     { operation: 'addition', a: 9, b: 7 });
