@@ -12,10 +12,13 @@
  * Flag model: the game runs only on /test/ paths while the
  * `wordQuest` product flag is off; a state link turns the flag
  * on for this page's isolated, in-memory session only — never
- * stored, dies with the page, a reload starts over. Speech is
- * device speechSynthesis (the words have no canonical
- * recordings); where the finished game would sing a jingle,
- * the page SPEAKS a placeholder, as the prototype always has. */
+ * stored, dies with the page, a reload starts over. The chant
+ * speaks from canonical recordings for the 3-sound bank
+ * (reading-voices.js: verified clips, canonical-or-silent);
+ * words outside the bank still use device speechSynthesis
+ * until their increment lands. Where the finished game would
+ * sing a jingle, the page SPEAKS a placeholder, as the
+ * prototype always has. */
 (function () {
   'use strict';
 
@@ -86,6 +89,7 @@
   $('sound-toggle').addEventListener('click', function () {
     soundOn = !soundOn;
     if (!soundOn && synth) synth.cancel();
+    if (!soundOn && voices && voices.stop) voices.stop();
     updateSoundToggle();
   });
 
@@ -112,9 +116,11 @@
   }
   function stopSpeech() {
     // The page's one speech stopper: pending chant callbacks
-    // are invalidated by the token, sounding speech cancels.
+    // are invalidated by the token, sounding speech cancels,
+    // and any canonical chant clip sounding is cut with it.
     chantToken++;
     if (synth) synth.cancel();
+    if (voices && voices.stop) voices.stop();
   }
 
   /* ---------- exit stop-duties: the Solve choke point ----------
@@ -196,6 +202,12 @@
     mode: function () { return MODE; }
   }) : null;
   var rotation = session.rotation;
+  /* Warm the active words' canonical chant clips ahead of
+   * play (the math sprites' pattern): only the rotation's
+   * three active words, never the whole bank. */
+  if (voices && voices.warm) {
+    voices.warm(rotation.active.map(function (w) { return w.id; }));
+  }
   var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
 
   /* ---------- encounter state ---------- */
@@ -325,8 +337,11 @@
       revealChoices();
     };
     var begin = function () { started = true; };
-    if (voices) voices.speakChant(token, W.chantParts(cur.word, cur.pos), finish, begin);
-    else speak(W.chantSpoken(cur.word, cur.pos), finish, begin);
+    if (voices && voices.speakChantFor) {
+      voices.speakChantFor(token, cur.word, cur.pos, finish, begin);
+    } else if (voices) {
+      voices.speakChant(token, W.chantParts(cur.word, cur.pos), finish, begin);
+    } else speak(W.chantSpoken(cur.word, cur.pos), finish, begin);
     if (!armWatchdog || !synth) return;
     setTimeout(function () {
       if (started || done || token !== chantToken) return;
@@ -549,6 +564,9 @@
     var pick = session.firstPick || rotation.next();
     session.firstPick = null;
     if (!pick) return;
+    if (voices && voices.warm) {
+      voices.warm(rotation.active.map(function (w) { return w.id; }));
+    }
     if (pick.via === 'forced') rotation.forcePlay(pick.id);
     startEncounter(pick.id);
   }

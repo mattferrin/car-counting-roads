@@ -14,6 +14,10 @@
   {
    "pattern": "^audio/(boy|girl)/hundred-[1-9]\\.mp3$",
    "reason": "constructed by enteredNumberFrags in quest-dom.js ('hundred-' + n) and fetched by quest-audio loadClip for the keypad speaker 201-999 path"
+  },
+  {
+   "pattern": "^audio/(boy|girl)/word-[a-z]+(-seg)?\\.mp3$",
+   "reason": "constructed by clipId in reading-voices.js ('audio/' + voice + '/word-' + id + optional '-seg') from the generated reading-word-clips.js manifest; only Whisper-verified clips are installed by scripts/generate-word-clips.py"
   }
  ],
  "duplicationBaseline": [

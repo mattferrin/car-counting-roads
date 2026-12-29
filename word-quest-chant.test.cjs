@@ -19,10 +19,16 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['product-flags.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-voices.js', 'celebration-fallback.js',
+  'reading-word-clips.js', 'reading-voices.js',
+  'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
+
+/* Async blocks (the canonical clip chant settles in promise
+ * time, not eval time) collect here; the pass line waits for
+ * all of them. */
+const pending = [];
 
 function boot(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
@@ -36,7 +42,7 @@ function start(dom) { return dom.window.document; }
  * they are spoken, and a chosen voice list: the chant chain
  * then runs to completion inside the boot, and every utterance
  * it made is in `heard`, in order. */
-function bootVoices(url, voices) {
+function bootVoices(url, voices, settings) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });
   const w = dom.window;
@@ -47,7 +53,10 @@ function bootVoices(url, voices) {
     cancel() {},
     getVoices() { return voices; }
   };
-  for (const src of scripts) w.eval(src);
+  w.eval(scripts[0]);
+  w.eval(scripts[1]);
+  if (settings) w.WordQuestSettings.write(settings);
+  for (const src of scripts.slice(2)) w.eval(src);
   return { dom, heard };
 }
 
@@ -87,19 +96,24 @@ function bootVoices(url, voices) {
 
 /* ---- the chant's voices alternate in the DEFAULT flow ----
  * Matt, 2026-12-28: the alternation is part of the game, not
- * an experiment — every chant speaks its repetitions girl,
- * guy, girl (the way Solve alternates its recorded voices on
- * the answer), on any ordinary link. The respelled spellings
- * (kuh/ah/tuh) are untouched: the respelling is the precision
- * technique, because synthesis has no IPA. */
+ * an experiment — every chant speaks its repetitions in the
+ * two voices in turn (the way Solve alternates its recorded
+ * voices on the answer), on any ordinary link. For the
+ * 3-sound bank the voices are the CANONICAL CLIPS (below);
+ * words outside the bank still chant on device speech, with
+ * the same alternation and the same new segmented pattern.
+ * The respelled spellings (kuh/ah/tuh) are untouched: the
+ * respelling is the precision technique, because synthesis
+ * has no IPA. */
 {
   const { dom, heard } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
+    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }],
+    { minSounds: 4, maxSounds: 5 });
   const doc = start(dom);
   const w = dom.window;
-  deep(heard.map((u) => u.text), ['CAT', 'kuh kuh CAT', 'CAT'],
-    'voices: the ordinary chant speaks its three parts in turn, spellings as respelled');
+  deep(heard.map((u) => u.text), ['TACO', 'tuh, tuh, aco', 'TACO'],
+    'voices: a word outside the clip bank chants its three parts on device speech, segmented pattern included');
   deep(heard.map((u) => u.voice && u.voice.name), ['Samantha', 'Daniel', 'Samantha'],
     'voices: the repetitions alternate girl, guy, girl');
   eq(w.ReadingQuest.chantVoices.mode, 'named',
@@ -117,7 +131,8 @@ function bootVoices(url, voices) {
   // voice at two pitches, and the report says so — never faked.
   const { dom, heard } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    [{ name: 'Google US English', lang: 'en-US' }]);
+    [{ name: 'Google US English', lang: 'en-US' }],
+    { minSounds: 4, maxSounds: 5 });
   const w = dom.window;
   deep(heard.map((u) => u.pitch), [1.15, 0.85, 1.15],
     'voices fallback: the parts alternate pitch instead');
@@ -130,9 +145,99 @@ function bootVoices(url, voices) {
   // fallback on the default voice, honestly reported.
   const { dom } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    []);
+    [], { minSounds: 4, maxSounds: 5 });
   eq(dom.window.ReadingQuest.chantVoices.mode, 'pitch',
     'voices fallback: an empty voice list still reports pitch mode');
+  dom.window.close();
+}
+
+/* ---- the canonical clip chant (Matt, 2026-12-28) ----
+ * The 3-sound bank's chants speak from the verified canonical
+ * clips, never the device voice: whole word / segmented /
+ * whole word, the two recorded voices alternating across the
+ * parts. Boot with a WebAudio + fetch stub whose clips play
+ * the instant they start, and record what sounded. */
+function bootClips(url) {
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
+    pretendToBeVisual: true });
+  const w = dom.window;
+  const played = [];
+  const fetched = [];
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = {
+    speak(u) { played.push('device:' + u.text); if (u.onend) u.onend(); },
+    cancel() {},
+    getVoices() { return [{ name: 'Samantha', lang: 'en-US' },
+      { name: 'Daniel', lang: 'en-GB' }]; }
+  };
+  w.fetch = (fetchUrl) => {
+    fetched.push(fetchUrl);
+    const ab = new ArrayBuffer(16);
+    ab.__url = fetchUrl;
+    return Promise.resolve({ ok: true,
+      arrayBuffer: () => Promise.resolve(ab) });
+  };
+  w.AudioContext = function () { this.state = 'running'; this.destination = {}; };
+  w.AudioContext.prototype.resume = function () { return Promise.resolve(); };
+  w.AudioContext.prototype.decodeAudioData = function (ab) {
+    return Promise.resolve({ duration: 0.4, __url: ab.__url });
+  };
+  w.AudioContext.prototype.createBufferSource = function () {
+    return { buffer: null,
+      connect() {}, disconnect() {},
+      start() { played.push(this.buffer.__url); if (this.onended) this.onended(); },
+      stop() {} };
+  };
+  for (const src of scripts) w.eval(src);
+  return { dom, played, fetched };
+}
+function flush() {
+  return new Promise((res) => setTimeout(res, 40));
+}
+pending.push((async () => {
+  const { dom, played, fetched } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
+  const doc = start(dom);
+  const w = dom.window;
+  await flush();
+  deep(played, ['audio/girl/word-cat.mp3', 'audio/boy/word-cat-seg.mp3',
+      'audio/girl/word-cat.mp3'],
+    'clips: CAT chants whole (girl) / segmented (boy) / whole (girl) from the canonical clips');
+  ok(!played.some((p) => p.indexOf('device:') === 0),
+    'clips: no device speech sounds for a bank word');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips',
+    'clips: the chant reports the canonical-clip mode it used');
+  eq(doc.getElementById('trio-zone').hidden, false,
+    'clips: the clip chant completes and the choices appear');
+  // Warming fetched exactly the active words that HAVE clips
+  // (cat and dog at the 3-to-3 span; sun is in the rotation
+  // too but failed the gate — it is silent, so nothing is
+  // fetched for it), both voices, whole + segmented.
+  eq(fetched.length, 8,
+    'clips: warming fetched the active clip words only (2 words x 2 voices x 2 clips)');
+  ok(fetched.includes('audio/girl/word-cat.mp3') &&
+     fetched.includes('audio/boy/word-cat-seg.mp3'),
+    'clips: the first word\u2019s clips were warmed');
+  ok(!fetched.some((u) => /word-(cake|kite|taco)/.test(u)),
+    'clips: no bulk download — inactive and out-of-bank words stay unfetched');
+  dom.window.close();
+})());
+{
+  // Canonical-or-silent: a bank word whose clips cannot play
+  // here (no WebAudio in this boot) chants VISUALLY — the
+  // device voices on offer are never substituted, the chant
+  // still completes, and the report names the silent mode.
+  const { dom, heard } = bootVoices(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
+  const doc = start(dom);
+  const w = dom.window;
+  deep(heard.map((u) => u.text), [],
+    'clips-silent: CAT never falls back to the device voice');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips-silent',
+    'clips-silent: the report names the visual-only chant');
+  eq(doc.getElementById('trio-zone').hidden, false,
+    'clips-silent: the visual chant completes and the choices appear');
   dom.window.close();
 }
 
@@ -200,4 +305,6 @@ function pickLive(doc, letter) {
   dom.window.close();
 }
 
-console.log(`word-quest-chant: ${checks} checks passed`);
+Promise.all(pending).then(() => {
+  console.log(`word-quest-chant: ${checks} checks passed`);
+}, (err) => { console.error(err); process.exit(1); });

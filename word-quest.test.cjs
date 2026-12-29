@@ -59,8 +59,8 @@ function mulberry(seed) {
     }
   }
   deep(W.displayRows('c'), ['zxcvbnm', 'asdfghjkl'], 'c shows the Z-row and the A-row');
-  eq(W.chantDisplay(cat, 0), 'CAT — kuh kuh CAT — CAT', 'first-letter chant: word, sound sound word, word');
-  eq(W.chantDisplay(cat, 2), 'CAT — CAT tuh tuh CAT', 'last-letter chant flips: word, word sound sound word');
+  eq(W.chantDisplay(cat, 0), 'CAT — kuh, kuh, at — CAT', 'first-letter chant: word, segmented (sound, sound, rest), word');
+  eq(W.chantDisplay(cat, 2), 'CAT — cat, tuh, tuh — CAT', 'last-letter chant: the same pattern — word, segmented (word chunk, sound, sound), word');
 
   /* Window randomization: every valid window position occurs
    * for a mid-row letter — the target is NOT pinned to one spot. */
@@ -429,7 +429,7 @@ function start(dom) {
 {
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rotation');
   const doc = start(dom);
-  ok(doc.getElementById('chant-line').textContent.includes('tuh tuh'), 'rotation: the rescue word (CAT, stage 2) plays first');
+  ok(doc.getElementById('chant-line').textContent.includes('tuh, tuh'), 'rotation: the rescue word (CAT, stage 2) plays first');
   ok(doc.getElementById('rotation-state').textContent.includes('cat · stage 2'), 'rotation: the grown-up corner shows the mid-rotation state');
   dom.window.close();
 }
@@ -495,8 +495,12 @@ function bootWithSettings(url, record, stubSpeech) {
   // The chant always plays — no autoplay setting, and no skip
   // (Matt, 2026-12-28): Next is the game's only way on, and it
   // belongs to the completed word; the letters wait it out.
+  // The 4–5 span pins it: those words still chant on device
+  // speech (their clip increment has not landed), so a held
+  // device chant holds the letters; a 3-sound bank word in a
+  // headless boot settles visual-only (canonical-or-silent).
   const dom = bootWithSettings('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    null, true);
+    { minSounds: 4, maxSounds: 5 }, true);
   const doc = start(dom);
   eq(doc.getElementById('trio-zone').hidden, true, 'chant: the letters wait while the chant plays');
   eq(doc.getElementById('chant-skip'), null, 'chant: no skip control exists on the page');
