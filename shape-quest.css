@@ -95,6 +95,17 @@
 }
 .sq-chip:disabled { opacity: .55; }
 
+/* A tried item (retired by a wrong ✓ submit, both
+ * directions): Word Solve's tried-key treatment, mirrored —
+ * the controller marks it with the same `locked` class
+ * Word's keyboard sync puts on a tried key, disables it
+ * (the shared :disabled rule in the harmony sheet flattens
+ * its ledge, so it no longer presents as a live button),
+ * and this grey is Word's own: .wq-key-live.locked's
+ * opacity .35 at cursor default. It is a state rule, not a
+ * face repaint — the item keeps its Button Whites face. */
+.sq-choice.locked, .sq-chip.locked { opacity: .35; cursor: default; }
+
 /* The previewed choice (the separate-submit model, shared
  * with Word Solve, 2026-12-30): a dashed outline — Pattern's
  * dashed language for a thing that is present but not yet

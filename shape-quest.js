@@ -45,8 +45,19 @@
  *
  * A wrong SUBMIT follows the shared Count rule (post-#294):
  * the submitted shape's own name speaks once, and nothing
- * else — no "Almost!", no fact, no chant, no lock; the
- * preview is consumed and every input stays live. Praise
+ * else — no "Almost!", no fact, no chant. The preview is
+ * consumed, AND the submitted item is retired for the rest
+ * of the exercise — Word Solve's tried-key treatment
+ * (reading-submit.js's encoding commit + reading-keyboard
+ * .js's state sync, 2026-12-30): it is marked tried
+ * (the `locked` class, greyed), disabled so it no longer
+ * presents as a live button (the shared :disabled rule
+ * flattens its ledge), and it can neither be previewed nor
+ * submitted again by any path. Preview taps BEFORE any
+ * submit stay unlimited and free — only a wrong submit
+ * retires. Every other item, the correct one included,
+ * stays live, and a new exercise starts with nothing
+ * retired. Praise
  * ("Good job! You're right.") belongs to the correct submit
  * alone, and its sequence — praise, then the shape's chant,
  * whole -> counted -> whole while the outline traces one
@@ -123,11 +134,24 @@
     resultLock = false;
     syncResultLock();
   }
-  function syncResultLock() {
+  /* The choices' pressable state as a pure reflection of
+   * the encounter state — Word Solve's keyboard sync
+   * (reading-keyboard.js) applied here: a choice is disabled
+   * exactly when the encounter says so — the result lock, or
+   * this item retired by a wrong submit (cur.tried) — and a
+   * tried item carries the `locked` class (grey in
+   * shape-quest.css). Re-derived after every change, so no
+   * lock release can resurrect a retired item. */
+  function syncChoiceStates() {
     Array.prototype.forEach.call(
       document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
-        b.disabled = !!resultLock;
+        var tried = !!(cur && cur.tried && cur.tried[b.dataset.shapeId]);
+        b.disabled = !!resultLock || tried;
+        b.classList.toggle('locked', tried);
       });
+  }
+  function syncResultLock() {
+    syncChoiceStates();
     var replay = $('chant-replay');
     if (replay) replay.disabled = !!(resultLock || replayLock);
   }
@@ -332,7 +356,7 @@
     if (!shape) { beginTurn(); return; }
     var dir = session.directionFor();
     cur = { id: id, shape: shape, dir: dir, clean: true,
-      complete: false, preview: null, displayEl: null };
+      complete: false, preview: null, tried: {}, displayEl: null };
     $('encounter').hidden = false;
     hideCelebration();
     lastChant = '';
@@ -412,7 +436,11 @@
    * Nothing is recorded, nothing locks, no response fires —
    * the ✓ is the only answer. */
   function onPreviewTap(id, btn) {
-    if (!cur || cur.complete || resultLock) return;
+    /* A retired item neither previews nor sounds — Word's
+     * hear guard, on the button and the state, so no path
+     * can stand it again. */
+    if (btn.disabled || !cur || cur.complete || resultLock ||
+        (cur.tried && cur.tried[id])) return;
     cur.preview = { id: id };
     Array.prototype.forEach.call(
       document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
@@ -443,16 +471,25 @@
    * celebrateCommitted in completeEncounter); anything else
    * is the shared wrong-pick rule — the submitted shape's
    * name spoken once, the encounter's clean first-submit
-   * spent, everything live. This submit is the encounter's
-   * scored signal: rotation.record reads cur.clean at
-   * completion, and only a wrong submit can dirty it. */
+   * spent — AND the submitted item retires (cur.tried, the
+   * tried-key treatment above): it leaves the board as a
+   * button for the rest of the exercise, while every other
+   * item stays live. A preview naming a retired item can
+   * never stand (the hear guard), and the guard below is
+   * the same backstop on the submit path itself. This
+   * submit is the encounter's scored signal:
+   * rotation.record reads cur.clean at completion, and only
+   * a wrong submit can dirty it. */
   function submitAnswer() {
     if (!cur || cur.complete || resultLock || !cur.preview) return;
     var id = cur.preview.id;
     var btn = choiceEl(id);
     clearPreview();
+    if (cur.tried && cur.tried[id]) return;
     if (id === cur.id) { completeEncounter(btn); return; }
     cur.clean = false;
+    cur.tried[id] = true; // tried: the state sync retires it
+    syncChoiceStates();
     speakItemName(id);
   }
 

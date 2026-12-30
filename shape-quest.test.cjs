@@ -13,8 +13,11 @@
  * defeated, and the previous exercise's banner surviving the
  * pattern-visit leave were Matt's 2026-12-30 device verdict
  * ("all messed up"); the pins below are that verdict's.
- * A wrong pick speaks the picked
- * shape's name once and nothing else (the shared Count rule);
+ * A wrong submit speaks the picked
+ * shape's name once and nothing else (the shared Count rule)
+ * and retires that item for the exercise (Word's tried-key
+ * treatment: disabled, locked/greyed, un-previewable); the
+ * ✓ ready face is the shared white face with a green ring;
  * the correct answer takes the praise + chant sequence under
  * the tap-result lock, then the shared party. Pattern is the
  * shared session's strand, hosted as on every Solve page.
@@ -30,6 +33,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'shape-quest.html'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, 'shape-quest.css'), 'utf8');
+const harmony = fs.readFileSync(path.join(__dirname, 'mathachoo-harmony.css'), 'utf8');
 const NAMES = { circle: 'Circle', square: 'Square', triangle: 'Triangle',
   rectangle: 'Rectangle', oval: 'Oval', diamond: 'Diamond', heart: 'Heart',
   star: 'Star', pentagon: 'Pentagon' };
@@ -82,6 +86,48 @@ function noStale(doc, label) {
   eq(doc.getElementById('submit-row').hidden, true, label + ': the ✓ is hidden');
 }
 
+/* The ✓ ready face (Matt, 2026-12-30 09:00): Shapes ADOPTS
+ * Word's white-face treatment from the shared source (#321)
+ * — its ready rule, like Word's, declares no face at all
+ * (the whites list paints it; the green ring is its border
+ * rule; the glow is the shared pulse keyframes), the check
+ * asset is never recoloured, and no filled-green (or
+ * shapes-specific) ready variant survives. Plus the tried
+ * treatment's static half: Word's `locked` class, its exact
+ * grey, and the encounter-state retirement. */
+function submitFaceContracts() {
+  const readyRule = harmony.slice(
+    harmony.indexOf('#sq-submit.wq-submit-ready'),
+    harmony.indexOf('}', harmony.indexOf('#sq-submit.wq-submit-ready')));
+  ok(readyRule.includes('animation:wq-submit-pulse') &&
+      !readyRule.includes('background'),
+    'the shapes ready rule adopts Word\u2019s: glow only, no face repaint');
+  ok(!harmony.includes('background:#17643F'),
+    'no filled-green ready face remains in the harmony sheet');
+  ok(!harmony.includes('brightness(0) invert(1)'),
+    'no rule recolours the prepared check asset');
+  ok(css.includes('.sq-choice.locked') && css.includes('.sq-chip.locked') &&
+      css.includes('opacity: .35'),
+    'a tried item wears Word\u2019s locked grey (.35) in both directions');
+  ok(controllerSrc.includes('cur.tried'),
+    'the controller retires a wrong-submitted item on the encounter state');
+}
+
+/* A retired item's pins, shared by every wrong-submit
+ * drive: it is disabled and marked locked, and clicking it
+ * stands no preview, shows no ✓ and completes nothing. */
+async function retiredCannotReturn(dom, btn, doneN, label) {
+  const doc = dom.window.document;
+  ok(btn.disabled && btn.classList.contains('locked'),
+    label + ': the wrong-submitted item is retired — disabled, marked locked');
+  btn.click();
+  await settle();
+  ok(!doc.querySelector('.sq-preview') &&
+      doc.getElementById('submit-row').hidden,
+    label + ': a retired item cannot be previewed again');
+  eq(done(dom, doneN), true, label + ': a retired item cannot be submitted again');
+}
+
 function contracts() {
   /* ---- static contracts ---- */
   {
@@ -119,6 +165,7 @@ function contracts() {
       'the ✓ button is the shared ReadingSubmit factory, not a page copy');
     ok(css.includes('.sq-preview') && css.includes('dashed'),
       'the preview wears the dashed outline in the page sheet');
+    submitFaceContracts();
   }
 
   /* ---- state-link parsing ---- */
@@ -244,6 +291,10 @@ async function transition(dom) {
     ok(!doc.querySelector('.sq-preview') &&
         doc.getElementById('submit-row').hidden,
       'a wrong submit consumes the preview and hides the ✓');
+    ok(chips(doc).filter((b) => b !== wrongChip)
+          .every((b) => !b.disabled && !b.classList.contains('locked')),
+      'the rest stay live when one chip retires');
+    await retiredCannotReturn(dom, wrongChip, 1, 'transition');
     chips(doc).find((b) => b.dataset.shapeId === shown).click();
     await settle();
     eq(done(dom, 1), true, 'the target chip\u2019s tap alone still completes nothing');
@@ -276,10 +327,18 @@ async function main2() {
     ok(chips(doc).every((b) => !b.querySelector('svg, img') &&
         b.textContent === b.dataset.shapeId),
       'name chips are name text only, and each label agrees with its id');
-    /* A tap only hears + previews: a wrong chip tapped
-     * completes nothing, locks nothing; submitted, it runs
-     * the shared wrong response once, consumes the preview
-     * and spends the clean first submit. */
+    await main2Finish(dom);
+    dom.window.close();
+  }
+}
+
+/* Direction B, the submit half: a wrong chip tapped
+ * completes nothing, locks nothing; submitted, it runs the
+ * shared wrong response once, consumes the preview, spends
+ * the clean first submit AND retires that chip (the tried
+ * treatment); the target's submit then completes. */
+async function main2Finish(dom) {
+    const doc = dom.window.document;
     const other = chips(doc).find((b) => b.dataset.shapeId !== 'pentagon');
     other.click();
     await settle();
@@ -287,6 +346,13 @@ async function main2() {
     eq(done(dom, 0), true, 'a chip tap alone completes nothing — taps never answer');
     ok(chips(doc).every((b) => !b.disabled), 'a chip tap locks nothing');
     eq(doc.getElementById('celebrate-banner').hidden, true, 'a chip tap earns no celebration');
+    /* Preview taps BEFORE any submit are free, however
+     * often repeated: re-tapping the previewed chip retires
+     * nothing. */
+    other.click(); other.click();
+    await settle();
+    ok(chips(doc).every((b) => !b.disabled && !b.classList.contains('locked')),
+      'repeated preview taps retire nothing — only a wrong submit does');
     doc.getElementById('sq-submit').click();
     await settle();
     eq(done(dom, 0), true, 'a wrong submit completes nothing');
@@ -294,7 +360,14 @@ async function main2() {
         doc.getElementById('submit-row').hidden &&
         !doc.getElementById('sq-submit').classList.contains('wq-submit-ready'),
       'a wrong submit consumes the preview, hides the ✓ and drops its ready face');
-    ok(chips(doc).every((b) => !b.disabled), 'a wrong submit locks nothing: the exercise stays live');
+    /* The tried treatment (Word's tried keys, mirrored):
+     * the wrong-submitted chip stops being a button for the
+     * rest of the exercise, while every other chip, the
+     * target included, stays live. */
+    ok(chips(doc).filter((b) => b !== other)
+        .every((b) => !b.disabled && !b.classList.contains('locked')),
+      'the other chips stay live after a wrong submit');
+    await retiredCannotReturn(dom, other, 0, 'find-name');
     /* The target chip tapped is still not an answer; its
      * ✓ submit completes the encounter. */
     const target = chips(doc).find((b) => b.dataset.shapeId === 'pentagon');
@@ -308,8 +381,59 @@ async function main2() {
       'the committed correct name runs the pentagon chant');
     ok(done(dom, 1), 'the find-name completion counts as an exercise');
     ok(stat(dom).includes('First-submit completions: 0'), 'the earlier wrong submit spent the first-submit credit');
-    dom.window.close();
+}
+
+/* ---- Direction A wrong submit: the tried treatment ----
+ * Preview taps are free and unlimited; a wrong ✓ submit
+ * retires exactly that shape card (disabled, locked/greyed,
+ * un-previewable, un-submittable) for the rest of the
+ * exercise; the rest stay live, the correct submit after a
+ * wrong one completes normally with its credit spent, and
+ * the NEXT exercise starts with nothing retired. */
+async function mainWrongA() {
+  const dom = boot('https://mathachoo.com/test/shape-quest.html' +
+    '#v=1&kind=shapes&shape=circle&dir=find-shape');
+  const doc = dom.window.document;
+  await settle();
+  eq(choices(doc).length, 3, 'wrong-A: three shape choices stand');
+  const wrong = choices(doc).find((b) => b.dataset.shapeId !== 'circle');
+  wrong.click(); wrong.click(); wrong.click();
+  await settle();
+  ok(choices(doc).every((b) => !b.disabled && !b.classList.contains('locked')),
+    'wrong-A: repeated preview taps retire nothing');
+  doc.getElementById('sq-submit').click();
+  await settle();
+  eq(done(dom, 0), true, 'wrong-A: a wrong submit completes nothing');
+  ok(choices(doc).filter((b) => b !== wrong)
+      .every((b) => !b.disabled && !b.classList.contains('locked')),
+    'wrong-A: the remaining cards, the target included, stay live');
+  await retiredCannotReturn(dom, wrong, 0, 'wrong-A');
+  const target = choices(doc).find((b) => b.dataset.shapeId === 'circle');
+  target.click();
+  await settle();
+  doc.getElementById('sq-submit').click();
+  await settle(); await settle();
+  ok(done(dom, 1), 'wrong-A: the correct submit after a wrong one completes normally');
+  ok(stat(dom).includes('First-submit completions: 0'),
+    'wrong-A: the wrong submit spent the first-submit credit');
+  /* Reset: advance to the next exercise and find nothing
+   * retired standing there. */
+  await until(() => !doc.getElementById('celebrate-banner').hidden,
+    'wrong-A: the party presents');
+  let fresh = false;
+  for (let i = 0; i < 6 && !fresh; i++) {
+    const next = doc.getElementById('new-mystery');
+    if (!next.hidden) next.click();
+    await settle(); await settle();
+    fresh = !doc.getElementById('encounter').hidden &&
+      doc.getElementById('eq-prompt').textContent === 'Find its name:' &&
+      chips(doc).length === 3;
   }
+  ok(fresh, 'wrong-A: advancing lands in the next exercise');
+  ok(chips(doc).every((b) => !b.disabled && !b.classList.contains('locked')) &&
+      !doc.querySelector('.locked'),
+    'wrong-A: the new exercise resets — nothing stands retired');
+  dom.window.close();
 }
 
 /* ---- production arrival: the fragment seeds nothing ---- */
@@ -369,6 +493,6 @@ async function main3() {
   }
 }
 
-(async () => { await main(); await main2(); await prodArrival(); await main3();
+(async () => { await main(); await main2(); await mainWrongA(); await prodArrival(); await main3();
   console.log(`shape-quest.test.cjs: ${checks} checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });
