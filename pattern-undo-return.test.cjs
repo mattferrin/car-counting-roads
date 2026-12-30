@@ -28,9 +28,17 @@
  * she can MAKE the pick; an accidental Continue costs no
  * more than a made pick costs. One gates function serves
  * both faces, so wherever one is excluded (Power
- * challenge, inverse pair, presentation/review, a piece
- * held) the other is too. These scenarios pin both
- * loops on both twin quests, the held-state exclusions,
+ * challenge, inverse pair, presentation/review, a landed
+ * redo held) the other is too. A CANCELLED stash is not
+ * an exclusion: it is this exercise's own pick set
+ * aside, its slot still unresolved, so the Redo face
+ * stands for it — and every path into that state (pick,
+ * undo, leave empty; Matt's device report, 2026-12-30)
+ * is pinned in the companion suite
+ * pattern-redo-reliability.test.cjs (split at the size
+ * cap), because the cancelled stash once swallowed the
+ * return whole. These scenarios pin both
+ * loops on both twin quests, the landed-redo exclusion,
  * and the gate parity. The buttons' hit-testing and face
  * metrics through the real CSS cascade — the jsdom
  * clicks here bypass pointer-events, which is how the
@@ -424,38 +432,12 @@ function activeOf(game) {
     } finally { game.close(); }
   }
 
-  /* A held piece earns NO strip button of either face:
-   * the slot is not unresolved, it is spoken for — the
-   * put-back waits for the next pattern step, exactly as
-   * it did before the return went symmetric. Two held
-   * shapes: the cancelled stash (she picked at the entry
-   * visit, undid it there, and proceeded) and the landed
-   * redo. Redo showing in either state fails here. */
-  {
-    const game = bootEntry('addition', {});
-    try {
-      await toEntryScreen(game);
-      pickIcon(game, STAR);
-      assert.equal(sessionOf(game).patternPlay.stash, STAR,
-        'the entry pick stands');
-      game.d.querySelector('.pattern-play-undo').click();
-      assert.equal(sessionOf(game).patternPlay.stashHeld, STAR,
-        'the step Undo holds the cancelled stash');
-      clickNext(game);
-      await waitFor(() => !game.d.body.classList.contains('pattern-entry'),
-        'the first exercise stands');
-      await waitFor(() => slotCount(game,
-        '#quest-pattern-strip .pattern-play-sequence') === 1,
-        'the blank circle rides the strip');
-      assert.equal(stripUndo(game), null,
-        'a held stash earns no strip button — neither face');
-      assert.equal(game.d.querySelector(
-        '#quest-pattern-strip .pattern-play-pending'), null,
-        'the held circle stands blank');
-      assert.equal(sessionOf(game).patternPlay.stashHeld, STAR,
-        'the stash stays held for the next pattern step');
-    } finally { game.close(); }
-  }
+  /* A held LANDED redo earns NO strip button of either
+   * face: that exclusion is one of the return's four
+   * declared gates (the undone landed icon waits for the
+   * next pattern step, exactly as it did before the
+   * return went symmetric). Redo showing in this state
+   * fails here. */
   {
     const play = PP.createState();
     play.proposal = { core: [STAR, HEART, 'celebrations/gem'],
@@ -491,8 +473,9 @@ function activeOf(game) {
    * so the guarantee is that there is exactly one place
    * the gates are written and both faces read it — a
    * second, diverging gates copy fails here. The
-   * behaviourally reachable exclusions (a piece held, a
-   * visit already open) are pinned by the blocks above. */
+   * behaviourally reachable exclusions (a landed redo
+   * held, a visit already open) are pinned by the blocks
+   * above. */
   {
     const src = fs.readFileSync(path.join(__dirname, 'power-of-ten.js'),
       'utf8');
@@ -520,10 +503,13 @@ function activeOf(game) {
         .includes('patternReturnGatesOpen()'),
       'the Redo face reads the SAME gates function — parity by construction');
     assert(bodyOf('patternRedoReturnAvailable').includes('!play.stash') &&
-      bodyOf('patternRedoReturnAvailable').includes('!play.stashHeld') &&
-      bodyOf('patternRedoReturnAvailable').includes('!play.redoIcon'),
+      bodyOf('patternRedoReturnAvailable').includes('!play.redoIcon') &&
+      !bodyOf('patternRedoReturnAvailable').includes('stashHeld'),
       'the Redo face requires the slot genuinely unresolved: ' +
-      'no stash, nothing held');
+      'no stash standing, no landed redo held — and a cancelled ' +
+      'stash must NOT swallow it (Matt, 2026-12-30 device report: ' +
+      'reintroducing that condition fails here and in the ' +
+      'behavioural blocks above)');
   }
 
   console.log('pattern-undo-return.test.cjs: all scenarios passed');

@@ -2083,24 +2083,35 @@
         if (patternReturnVisitAvailable()) {
           seq.appendChild(patternStripUndoButton(play));
         }
-      } else if (!visit && (play.stashHeld || play.redoIcon)) {
+      } else if (!visit && play.redoIcon) {
         seq.appendChild(patternPlaySlot());
       } else if (!visit && patternRedoReturnAvailable()) {
         /* The unresolved slot (Matt, 2026-12-30, superseding
-         * the 2026-12-26 no-stash-no-button pin): she
-         * continued past this exercise's pattern visit
-         * without picking, so the circle stands EMPTY on
-         * the strip — and the return is symmetric: the same
-         * seat carries the button's other face, Redo, which
-         * takes her back to that visit to MAKE the pick
-         * (see onPatternStripRedo). An accidental Continue
-         * no longer costs the exercise its pattern slot
-         * while a made pick could be taken back. A held
-         * piece (the branch above) never earns this button:
-         * that state waits for the next pattern step, as it
-         * always has. */
+         * the 2026-12-26 no-stash-no-button pin): the
+         * circle stands EMPTY on the strip — she continued
+         * past this exercise's pattern visit without
+         * picking, or she picked and undid it, leaving a
+         * cancelled stash behind — and the return is
+         * symmetric: the same seat carries the button's
+         * other face, Redo, which takes her back to that
+         * visit to MAKE the pick (see onPatternStripRedo).
+         * An accidental Continue no longer costs the
+         * exercise its pattern slot while a made pick
+         * could be taken back, and neither does an undo
+         * that emptied the slot. A cancelled stash earns
+         * this button too: the visit it opens receives the
+         * held piece on its own put-back, as after a strip
+         * Undo. Only a held LANDED redo (the branch above)
+         * never earns it: that put-back waits for the next
+         * pattern step, as it always has. */
         seq.appendChild(patternPlaySlot());
         seq.appendChild(patternStripRedoButton(play));
+      } else if (!visit && play.stashHeld) {
+        /* A cancelled stash whose gates are closed right
+         * now (a presentation owns the screen, say): the
+         * blank circle still rides the strip, buttonless
+         * until the gates open again. */
+        seq.appendChild(patternPlaySlot());
       }
       /* Controls live ONLY at the pattern step (Matt,
        * 2026-12-25 15:43, device report on c61c064): the
@@ -2407,12 +2418,18 @@
      * exercise), none inside an inverse pair (the visit
      * gate likewise excludes the pair interior), and none
      * while a win presentation or review is pending (the
-     * strip is not the live surface then). Neither face
-     * shows while a piece is held — a landed redo or a
-     * cancelled stash: the shared button builder would
-     * wear its put-back face for that state, and the strip
-     * never offers a put-back — that state waits for the
-     * next pattern step, as it did before this amendment. */
+     * strip is not the live surface then). One more
+     * exclusion, of the same kind: neither face shows
+     * while a LANDED redo is held — its put-back waits
+     * for the next pattern step, as it did before this
+     * amendment. A cancelled stash is NOT an exclusion:
+     * it is this exercise's own pick set aside, its slot
+     * unresolved, and the Redo face stands for it (the
+     * visit it opens carries the held piece on its own
+     * put-back). An earlier draft excluded it too, and
+     * the undo path into an empty slot lost its return —
+     * Matt's device report, 2026-12-30; see
+     * patternRedoReturnAvailable. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
     function patternJourneyReturnable() {
@@ -2446,20 +2463,32 @@
         patternReturnGatesOpen());
     }
     /* The empty slot's return (Matt, 2026-12-30): no stash
-     * stands for this exercise — she continued past its
-     * pattern visit without picking — and nothing is held
-     * either. (A held piece, landed redo or cancelled
-     * stash, is its own excluded state: the shared button
-     * builder would wear its put-back face for it, and the
-     * strip never offers a put-back — that state waits for
-     * the next pattern step, exactly as it did before this
-     * amendment.) The slot is unresolved, so the return
-     * shows: wherever the stash case passes these gates,
-     * this case passes the very same ones. */
+     * stands for this exercise — its slot is unresolved,
+     * however it got that way: she continued past its
+     * pattern visit without picking, OR she picked and
+     * undid it, at the visit or inside a return visit,
+     * leaving a cancelled stash (stashHeld) behind. A
+     * cancelled stash is NOT an exclusion: it is this
+     * exercise's own pick set aside, and the return visit
+     * it opens already knows how to receive it — the
+     * visit's own button wears the put-back for the held
+     * piece on arrival, exactly as after a strip Undo.
+     * (The earlier draft excluded stashHeld alongside the
+     * landed redo, and Matt's device report caught it:
+     * pick, return, pick differently, undo, leave empty —
+     * and the resumed exercise offered no return at all,
+     * because the undo's cancelled stash swallowed it.)
+     * The one held state that stays excluded is the
+     * landed redo (redoIcon): an undone LANDED icon is
+     * one of the return's four declared gates — its
+     * put-back waits for the next pattern step, exactly
+     * as it did before this amendment. Wherever the stash
+     * case passes these gates, the empty case passes the
+     * very same ones. */
     function patternRedoReturnAvailable() {
       var play = patternPlayState();
-      return !!(play && !play.stash && !play.stashHeld &&
-        !play.redoIcon && patternReturnGatesOpen());
+      return !!(play && !play.stash && !play.redoIcon &&
+        patternReturnGatesOpen());
     }
     /* The strip Undo: the pattern step's own button face
      * (patternUndoButton, Undo mode — a standing stash is
@@ -2478,8 +2507,10 @@
     /* The strip Redo: the same button in the same seat —
      * same class, same strip face — wearing the Redo word
      * and the up-arrow of the step's Redo face, but with NO
-     * held icon composited over the arrow: there is no
-     * piece to put back, the arrow alone says "go back".
+     * held icon composited over the arrow: the arrow alone
+     * says "go back". (A cancelled stash may stand behind
+     * it; the strip face stays the plain arrow — the held
+     * piece shows on the VISIT's own put-back, not here.)
      * Its name says plainly what it does: go back and MAKE
      * the pick this exercise's visit left unmade. */
     function patternStripRedoButton(play) {
@@ -2535,11 +2566,14 @@
     }
     function onPatternStripRedo() {
       if (patternVisitActive() || !patternRedoReturnAvailable()) return;
-      /* Nothing to set aside and nothing held to restore:
-       * the visit opens exactly as this exercise's first
-       * visit did — blank circle, whole palette live — and
-       * proceeding resumes the SAME exercise through the
-       * same door the strip Undo's return uses. */
+      /* Nothing to set aside: the visit opens exactly as
+       * this exercise's first visit did — blank circle,
+       * whole palette live — except that a cancelled stash
+       * left behind by an undo rides along untouched, so
+       * the visit's own button wears its put-back on
+       * arrival, as it does after a strip Undo. Proceeding
+       * resumes the SAME exercise through the same door
+       * the strip Undo's return uses. */
       openPatternReturnVisit();
       renderPatternSurface();
     }
