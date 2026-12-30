@@ -195,11 +195,72 @@ async function driveHungDecodeHandoff(t) {
   dom.window.close();
 }
 
+/* ---- Drive M: the cold entry with NO tap at all
+ * (Matt, 2026-12-30 — the arrival defect on build
+ * 3b4662b) --------------------------------------------------
+ * Drive A's entry, but the child never taps: on his
+ * device the word dealt and the keyboard never rendered
+ * until Hear again was tapped. The strand was one layer
+ * below the arrival: the dealt chant HELD on the locked
+ * context with no bound, and the keyboard renders only
+ * from a chant's finish — so no finish, no keyboard, and
+ * the tap that finally unlocked the context was the
+ * ignition (the #279 rule broken in effect). The hold
+ * now settles silent at its bound (the hold bound armed
+ * in reading-voices.js's holdUnlessClosed — the
+ * reacquire-exhausted semantics: no begin claimed), so
+ * the board renders unaided while the
+ * chant stays OWED: nothing has sounded, the settle
+ * reports clips-silent, and the first tap afterwards
+ * still replays the chant whole through the rescue. */
+async function driveNoTapEntry(t) {
+  const { eq, deep, ok, bootFraming, sleep, until, clipsOf,
+    songSrc, CAT_CHANT, SONG_OPEN } = t;
+  const { dom, w, doc, sounded, sources, kit } =
+    bootFraming('https://mathachoo.com/test/word-quest.html', 'suspended');
+  await until(() => doc.getElementById('encounter').hidden === false,
+    'the encounter is dealt when the song attempt dies', 8000);
+  // No tap, ever: past the chant's acquire grace and the
+  // hold bound, the board must stand on its own.
+  await until(() => doc.getElementById('trio-zone').hidden === false,
+    'the choices reveal at the hold bound, with no tap at all', 20000);
+  ok(true, 'no-tap entry: the keyboard renders unaided — no tap is the ignition');
+  deep(sounded, [], 'no-tap entry: nothing has sounded — the chant was not spent');
+  deep(clipsOf(sounded), [],
+    'no-tap entry: no clip of the chant sounded behind the reveal');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips-silent',
+    'no-tap entry: the held chant settled silent at its bound and reported so');
+  eq(doc.getElementById('chant-replay').querySelector('span').textContent,
+    'Hear again', 'no-tap entry: the button is Hear again — Start never returns');
+  // The chant is still owed: the first tap anywhere
+  // replays it whole through the rescue, the song's
+  // re-attempt leading, exactly as in Drive A — with the
+  // settled attempt's lead already drawn, the rescued
+  // chant takes the other voice (Drive L's shape).
+  kit.unlocked = true;
+  doc.body.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+  await until(() => clipsOf(sounded).length >= 4, 'the rescued chant plays');
+  deep(clipsOf(sounded), ['audio/boy/word-cat.mp3',
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/word-cat.mp3'],
+    'no-tap entry: the first tap still replays the owed chant — whole / kuh / kuh / whole');
+  ok(sounded.includes(SONG_OPEN),
+    'no-tap entry: the opening song sounded at the same tap (its re-attempt)');
+  ok(sounded.indexOf(SONG_OPEN) < sounded.indexOf('audio/boy/word-cat.mp3'),
+    'no-tap entry: the song leads, the chant follows');
+  eq(songSrc(sources, SONG_OPEN).stopped, true,
+    'no-tap entry: the chant\u2019s begin faded the song');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips',
+    'no-tap entry: the chant now reports the canonical-clip mode');
+  dom.window.close();
+}
+
 function registerArrivalDrives(pending, t) {
   pending.push(() => driveColdEntry(t));
   pending.push(() => driveLockedEntry(t));
   pending.push(() => driveArrivalHold(t));
   pending.push(() => driveHungDecodeHandoff(t));
+  pending.push(() => driveNoTapEntry(t));
 }
 
 module.exports = { registerArrivalDrives };

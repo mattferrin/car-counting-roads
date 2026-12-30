@@ -198,23 +198,27 @@
  * and its geometry (the area map, the templates, the
  * seats) is single-source in number-pad.css, linked
  * after this sheet, and no format toggle exists. The
- * live choices read by their FACE (the dark rim and
- * ink); every other digit wears the muted small face
- * and stays tappable for exploration only. Every key
- * FILLS its grid cell — the live/small distinction is
- * face and emphasis only, never box or glyph size
- * (the containment rule, number-pad.css). EVERY key's
- * face is the app's standard button —
- * Button Whites with the raised ledge, via the harmony
- * sheet: live and small alike speak the one button
- * language. Only the keys' faces and sizes live here. */
+ * live choices are ENLARGED — they fill their grid
+ * cells, box and glyph, where every other digit sits
+ * inset and smaller in its cell: the enlargement is
+ * how the pad says these are the ones you can submit,
+ * and the small keys stay tappable for exploration
+ * only. The inset lives INSIDE the contained grid
+ * (number-pad.css): the small box is smaller than its
+ * cell in both dimensions and centred in it, so it
+ * can never change the grid's outer rectangle — the
+ * box is the same size on every deal, only the keys
+ * inside it differ. EVERY key's face is the app's
+ * standard button — Button Whites with the raised
+ * ledge, via the harmony sheet: live and small alike
+ * speak the one button language. Only the keys' faces
+ * and the small key's inset live here. */
 .cq-board { margin-top: 12px; }
-/* A key's box is its grid area (number-pad.css): no
- * width or height lives in either key class — the key
- * fills its cell, so a class here is face and glyph
- * only. The live key: the dark rim, the dark ink, the
- * one digit glyph size every digit key on the pad
- * shares. */
+/* The live (choice) key declares no box of its own —
+ * it FILLS its grid area (number-pad.css), so a class
+ * here is face and glyph only. The live key: the dark
+ * rim, the dark ink, the pad's large digit glyph — the
+ * size that marks a submittable choice. */
 .cq-key-live {
   font: inherit; cursor: pointer;
   color: var(--mh-ink);
@@ -222,32 +226,42 @@
   font-size: 54px; font-weight: 800; padding: 0;
 }
 .cq-key-live.locked { opacity: .35; cursor: default; }
-/* The small key: the same box as every key (its grid
- * area, filled) and the same digit glyph — only the
- * FACE speaks smaller: the muted ink, the thinner rim,
- * the lighter weight. (Its box was once its own — a
- * 64×40 cap centred in the cell — which is what left
- * the pad lopsided inside the numpad grid; the
- * containment build retired the cap, not the face.) */
+/* The small (non-choice) key: the pad's inset box —
+ * at most 64px wide, 40px tall, centred in its 86×96
+ * cell — and the small glyph, with the muted face: the
+ * muted ink, the thinner rim, the lighter weight. The
+ * box is the pad's historical non-choice measure,
+ * restored inside the contained grid (the containment
+ * build flattened it to a fill; Matt's correction,
+ * 2026-12-30: colour alone does not say "not a
+ * choice"). Because the inset is smaller than the
+ * cell in both dimensions and centred, it can never
+ * burst the grid or move the box — the failure of the
+ * first numpad build came from a key WIDER than its
+ * track, which this can never be. */
 .cq-key-small {
-  font: inherit; cursor: pointer;
+  font: inherit; cursor: pointer; min-width: 0;
+  width: 100%; max-width: 64px; height: 40px;
+  justify-self: center; align-self: center;
   color: var(--mh-muted);
   border: 2px solid var(--pc-rim); border-radius: 18px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 54px; font-weight: 600; padding: 0;
+  font-size: 17px; font-weight: 600; padding: 0;
 }
 /* The wide zero's proportions (the two-column span of
  * the bottom row's first seat) are the shared keypad
  * language's — number-pad.css, where .cq-key-wide's
  * width: 100% is the seat's own rule. The zero differs
  * from its row ONLY in width (Matt's key-state rule,
- * 2026-12-30): its height is the row's height and its
- * glyph is the pad's one digit glyph, in both its
- * states and the same face — the live zero and the
- * small zero are the same key in two faces, each as
- * wide as its seat and as tall as its row. No uncap
- * rule is needed here any more: neither class declares
- * a width cap for the zero to escape. */
+ * 2026-12-30): within each class it is the same key as
+ * its row — the live zero fills the row's height with
+ * the choice glyph; the small zero takes its class's
+ * inset height and small glyph, and the uncap below
+ * gives it back its seat's full width, so a small zero
+ * is as wide as a live one and differs from it exactly
+ * as every small key differs from a live one: height,
+ * glyph and face. */
+.cq-key-small.cq-key-wide { max-width: none; }
 /* The tapped key (or chip) while its spoken result
  * plays: the exercise's inputs are locked for exactly
  * that long (the controller derives the disabled state),
@@ -267,7 +281,7 @@
  * Next is the action, every key reads as obviously off —
  * muted, with the ledge already gone via the shared
  * :disabled rule in the harmony sheet. The keys keep
- * their faces and their uniform glyphs under the mute —
+ * their faces and their glyph sizes under the mute —
  * never bare text. The state lives on the pad element,
  * derived from the encounter's completion state on every
  * render. */

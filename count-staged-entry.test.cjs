@@ -250,36 +250,55 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     eq(Object.keys(cells).length, 12,
       `parity: ${name} map names twelve seats — nine digits, zero, Delete, Enter`);
   }
-  ok(/\.cq-digit-pad \{[^}]*grid-template-columns: var\(--np-key-w\) var\(--np-key-w\) var\(--np-key-w\) var\(--np-enter-w\)/.test(np),
-    'parity: Count\u2019s pad columns are the shared measures — three digit columns and the Enter column, in the shared sheet');
+  ok(/\.cq-digit-pad \{[^}]*grid-template-columns: var\(--np-key-w\) var\(--np-key-w\) var\(--np-key-w\) var\(--np-key-w\)/.test(np),
+    'parity: Count\u2019s pad columns are the one shared measure four times — three digit columns and an Enter column of exactly the same width, in the shared sheet');
+  ok(!/--np-enter-w\s*:|var\(--np-enter-w\)/.test(np),
+    'parity: no narrower Enter measure is declared or used in the shared sheet — a 58px Enter column cannot come back');
   ok(/\.cq-digit-pad \{[^}]*grid-template-rows: repeat\(4, var\(--np-key-h\)\)/.test(np),
     'parity: Count\u2019s pad rows are the one key height four times — every row the same, so no row can render taller or shorter than another');
   ok(/\.keypad-grid \{[^}]*grid-template-columns: repeat\(4, 1fr\)/.test(np),
     'parity: the keypad grid is four equal fluid columns in the shared sheet');
   ok(!/\.cq-drow|keypad-zero \{[^}]*grid-column|\.keypad-back[^{]*\{[^}]*grid-column/.test(np),
     'parity: the retired row/span geometry is gone from the shared sheet');
-  /* Uniform fill (the containment rule, 2026-12-30):
-   * no key class declares a box of its own — no width,
-   * height, cap or self-placement — so every key fills
-   * its grid area in every state, and the live/small
-   * distinction is face only. The one digit glyph size
-   * is shared: both classes declare the same font-size.
-   * The wide zero still carries no height of its own
-   * in the shared sheet — width is its only difference
-   * (Matt's key-state rule: the zero differs only in
-   * width). */
+  /* Choice enlargement inside the contained grid
+   * (Matt's correction, 2026-12-30, superseding the
+   * containment build's uniform fill): the live key
+   * declares no box of its own — it FILLS its grid
+   * area, at the pad's large glyph. The small key
+   * carries the inset box: a width cap and a height,
+   * both strictly smaller than the cell measures,
+   * centred in the cell — so the enlargement is real
+   * (box AND glyph: it is how the pad says "these are
+   * the ones you can submit"), yet no key size reaches
+   * the tracks, and the grid's outer rectangle is the
+   * same on every deal. A small key swollen to its
+   * cell, or one glyph size shared across the classes,
+   * fails here. The wide zero still carries no height
+   * of its own in the shared sheet — width is its only
+   * difference (Matt's key-state rule). */
+  const npVar = (name) =>
+    Number(new RegExp('--' + name + ': (\\d+)px').exec(np)[1]);
+  const cellW = npVar('np-key-w'), cellH = npVar('np-key-h');
   const liveRule = /\.cq-key-live \{([^}]*)\}/.exec(cq)[1];
   const smallRule = /\.cq-key-small \{([^}]*)\}/.exec(cq)[1];
-  for (const [name, rule] of [['live', liveRule], ['small', smallRule]]) {
-    ok(!/(^|;)\s*(width|height|max-width|min-width|max-height|min-height|justify-self|align-self)\s*:/.test(rule),
-      'key states: the ' + name + ' key declares no box of its own — it fills its grid area');
-  }
-  eq(/font-size: (\d+)px/.exec(smallRule)[1], /font-size: (\d+)px/.exec(liveRule)[1],
-    'key states: one digit glyph size for every digit key — the small key\u2019s glyph is the pad\u2019s');
+  ok(!/(^|;)\s*(width|height|max-width|min-width|max-height|min-height|justify-self|align-self)\s*:/.test(liveRule),
+    'key states: the live key declares no box of its own — it fills its grid area');
+  const smallCap = Number(/max-width: (\d+)px/.exec(smallRule)[1]);
+  const smallH = Number(/height: (\d+)px/.exec(smallRule)[1]);
+  ok(smallCap < cellW,
+    'key states: the small key\u2019s box is narrower than its ' + cellW + 'px cell — the choice keys stand enlarged beside it');
+  ok(smallH < cellH,
+    'key states: the small key\u2019s box is shorter than its ' + cellH + 'px cell');
+  ok(/justify-self: center/.test(smallRule) && /align-self: center/.test(smallRule),
+    'key states: the small key sits centred in its cell — inset on all four sides, never reaching a track');
+  eq(Number(/font-size: (\d+)px/.exec(liveRule)[1]), 54,
+    'key states: the choice glyph is the pad\u2019s large 54px');
+  eq(Number(/font-size: (\d+)px/.exec(smallRule)[1]), 17,
+    'key states: the small glyph is 17px — the enlargement is glyph as well as box');
   ok(!/\.cq-key-wide\s*\{[^}]*height/.test(np),
     'parity: the wide zero carries no height of its own — width is its only difference');
-  ok(!/\.cq-key-small\.cq-key-wide/.test(cq),
-    'key states: the small zero needs no uncap rule — there is no cap left to escape');
+  ok(/\.cq-key-small\.cq-key-wide \{[^}]*max-width: none/.test(cq),
+    'key states: the small zero escapes its class\u2019s width cap — as wide as its seat, at the small height and glyph');
   ok(/\.cq-key-small \{[^}]*border: 2px solid var\(--pc-rim\)/.test(cq),
     'key states: the small key wears its rim border — its Button Whites face has a visible boundary');
   ok(!/\.keypad-key \{[^}]*width:/.test(modal),

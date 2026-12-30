@@ -66,6 +66,16 @@
  *     locked context still holds for the rescue tap. What
  *     changed is only what stands before the deal: nothing
  *     is dealt, and nothing can be spent, behind Start.
+ *  6. THE KEYBOARD THAT WAITED FOR HEAR AGAIN (2026-12-30,
+ *     Drive M). On build 3b4662b the arrival completed and
+ *     the word dealt, but the keyboard rendered only when
+ *     Matt tapped Hear again: the dealt chant held on the
+ *     locked context with no bound, and the board renders
+ *     from a chant's finish — no finish, no keyboard. The
+ *     hold now settles silent at its bound (no begin
+ *     claimed, the rescue still armed): the board renders
+ *     unaided, the chant stays owed, and the first tap
+ *     still replays it whole.
  *
  * The drives below boot the REAL page stack (transport
  * included) on the harness's AudioContext stub, whose resume

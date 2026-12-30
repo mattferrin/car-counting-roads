@@ -183,8 +183,11 @@ function advance(dom) {
    * is the shared numpad's — the --np-* measures (86px
    * units, 96px key height), the wide zero, the tall
    * Enter — and no rule inside the box restyles a key.
-   * The key classes declare no size of their own: a
-   * key's 86×96 is the grid area it fills. */
+   * The choice (live) class declares no size of its own:
+   * a choice key's 86×96 is the grid area it fills. The
+   * non-choice class's inset box (count-staged-entry
+   * pins it smaller than the cell, centred) lives inside
+   * the grid and never reaches this arithmetic. */
   ok(/\.cq-digit-pad \{[^}]*grid-template-columns: var\(--np-key-w\)/.test(np),
     'keys: the pad is one grid — its tracks are the shared measures');
   const live = /\.cq-key-live \{([^}]*)\}/.exec(cq)[1];
@@ -196,14 +199,27 @@ function advance(dom) {
     'keys: the box declares no height of its own — it grows to fit the pad');
 
   /* ---- containment arithmetic (Matt's device verdict,
-   * 2026-12-30): recompute the box from the declared
+   * 2026-12-30; the full-width Enter and the restored
+   * choice enlargement are Matt's corrections of the
+   * same day): recompute the box from the declared
    * measures and check it against the page column
    * across the phone design range. The keyboard is
    * inside the box and the box inside the column BY
-   * CONSTRUCTION: if any measure grows — a wider Enter
-   * column, a bigger gap, a key class regaining a fixed
-   * width — this arithmetic, not a lucky width, is what
-   * fails. ---- */
+   * CONSTRUCTION: the arithmetic reads the grid tracks
+   * alone — never a key's own size — so which keys a
+   * deal makes choices cannot move the box. If any
+   * measure grows — a bigger gap, a wider padding, a
+   * narrower Enter sneaking back — this arithmetic,
+   * not a lucky width, is what fails.
+   *
+   * What gave for the full-width Enter, exactly: the
+   * Enter column widened 58 → 86px; the column gap
+   * narrowed 2 → 1px and the box's horizontal padding
+   * 5 → 1px to pay for it; the digit keys kept their
+   * full 86×96. The range floor moved 360 → 375px:
+   * four full 86px columns are 344px before any gap,
+   * padding or border, and the page column at 360px
+   * is 336px — no gap arithmetic can fit them there. ---- */
   const base = fs.readFileSync(path.join(__dirname, 'counting-base.css'), 'utf8');
   const pageRule = /\.page \{([^}]*)\}/.exec(base)[1];
   const pagePad = Number(/padding: \d+px (\d+)px/.exec(pageRule)[1]);
@@ -212,25 +228,27 @@ function advance(dom) {
   const measure = (name) =>
     Number(new RegExp('--' + name + ': (\\d+)px').exec(boxDecl)[1]);
   const keyW = measure('np-key-w'), keyH = measure('np-key-h');
-  const enterW = measure('np-enter-w'), gapX = measure('np-gap-x');
+  const gapX = measure('np-gap-x');
   const padX = measure('np-pad-x');
   eq(keyW, 86, 'containment: the digit key keeps its full 86px width — containment is not funded by shrinking keys');
   eq(keyH, 96, 'containment: the digit key keeps its full 96px height');
-  ok(enterW < keyW && enterW >= 48,
-    'containment: the Enter column keeps its narrower measure, still wide enough for its glyph');
+  ok(!/--np-enter-w\s*:|var\(--np-enter-w\)/.test(np),
+    'containment: no narrower Enter measure is declared or used in the shared sheet — the Enter column is a digit column, full width like the real numpad\u2019s');
   const borderW = Number(/border: (\d+)px solid/.exec(boxDecl)[1]);
-  const widthCalc = /width: calc\(3 \* var\(--np-key-w\) \+ var\(--np-enter-w\) \+ 3 \* var\(--np-gap-x\) \+ 2 \* var\(--np-pad-x\) \+ (\d+)px\)/
+  const widthCalc = /width: calc\(4 \* var\(--np-key-w\) \+ 3 \* var\(--np-gap-x\) \+ 2 \* var\(--np-pad-x\) \+ (\d+)px\)/
     .exec(boxDecl);
   ok(!!widthCalc, 'containment: the box width is declared as the grid arithmetic itself');
   eq(Number(widthCalc[1]), 2 * borderW,
     'containment: the width arithmetic closes with the box\u2019s own two borders');
   ok(boxDecl.includes('margin: 0 auto'),
     'containment: the box centres itself in the page column — equal left and right margins');
-  ok(padX >= 4,
-    'containment: the box keeps visible padding between the keyboard and its border');
-  const gridW = 3 * keyW + enterW + 3 * gapX;
+  ok(padX >= 1,
+    'containment: the box keeps visible padding between the keyboard and its border — 1px is what the full-width Enter left at the range floor');
+  const gridW = 4 * keyW + 3 * gapX;
   const boxW = gridW + 2 * padX + 2 * borderW;
-  for (const vw of [360, 375, 390, 412, 430]) {
+  eq(gridW, 347, 'containment: the grid is 347px — four full columns and their three gaps');
+  eq(boxW, 351, 'containment: the box is 351px — the grid, its padding and its borders, nothing else');
+  for (const vw of [375, 390, 412, 430]) {
     const column = Math.min(vw, pageMax) - 2 * pagePad;
     ok(boxW <= column,
       'containment: at ' + vw + 'px wide the ' + boxW + 'px box fits the ' +
