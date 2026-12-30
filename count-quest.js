@@ -303,6 +303,20 @@
     var value = Number(id);
     cur = { id: id, value: value, stage: entry.stage,
       digits: Bank.digitsOf(value), pos: 0, filled: '',
+      /* The entry mode is the answer's own shape (Matt,
+       * 2026-12-29): a one-digit answer takes direct
+       * tap-commit, exactly as it always has; a multi-digit
+       * answer takes STAGED entry — the digits compose in
+       * the equation, a backspace edits, a check submits —
+       * because per-digit commit judges each digit the
+       * moment it lands and retires a "wrong" digit for the
+       * whole exercise, so a digit the answer still needs
+       * at a later position (the 0 of 60, after any earlier
+       * tap on 0) was permanently refused and the exercise
+       * could not be completed at all. The mode is declared
+       * by the answer's digit count — never a toggle, never
+       * a setting. */
+      staged: Bank.digitsOf(value).length > 1, entry: '',
       clean: true, locked: {}, complete: false,
       rival: Bank.rivalFor(value, session.span, Math.random),
       carEls: [] };
@@ -355,6 +369,16 @@
     if (!cur) return;
     if (revealed) {
       host.appendChild(el('span', 'q revealed', String(cur.value)));
+    } else if (cur.staged) {
+      /* Staged entry's display: the composed digits stand
+       * where they were typed, the places still to come
+       * stay question marks — the same spans the per-digit
+       * board showed, filled by composition instead. */
+      cur.digits.forEach(function (d, i) {
+        if (i < cur.entry.length) {
+          host.appendChild(el('span', null, cur.entry.charAt(i)));
+        } else host.appendChild(el('span', 'q', '?'));
+      });
     } else {
       cur.digits.forEach(function (d, i) {
         if (i < cur.pos) host.appendChild(el('span', null, d));
@@ -396,27 +420,35 @@
     return rd[cur.pos];
   }
 
+  function digitKey(d, isLive) {
+    var b = el('button', isLive ? 'cq-key-live' : 'cq-key-small');
+    if (d === '0') b.classList.add('cq-key-wide');
+    b.type = 'button';
+    b.dataset.digit = d;
+    b.textContent = d;
+    return b;
+  }
+
   function buildPad() {
     var pad = $('digit-pad');
     pad.textContent = '';
     pad.classList.toggle('cq-board-done', !!cur.complete);
-    var live = liveSet();
     /* One number-entry layout everywhere (Matt, 2026-12-29):
      * standalone digits — no letters beside them — use the
      * numpad grid in calculator order (7-8-9 on top), wide
-     * zero at the bottom, the app's answer-keypad silhouette.
-     * No format toggle exists, on the page or in settings,
-     * and there is no Enter key: a tap commits the digit at
-     * once, exactly as a letter tap commits in Word Solve. */
-    ['789', '456', '123', '0'].forEach(function (rowStr) {
+     * zero at the bottom-left, the app's ONE keypad language
+     * (its geometry is single-source in number-pad.css,
+     * shared with the arithmetic answer keypad). No format
+     * toggle exists, on the page or in settings. What the
+     * answer's shape changes is only the entry MODE: one
+     * digit commits per tap (below); more digits stage
+     * (buildStagedPad). The pad's layout never changes. */
+    if (cur.staged) { buildStagedPad(pad); return; }
+    var live = liveSet();
+    ['789', '456', '123'].forEach(function (rowStr) {
       var rowEl = el('div', 'cq-drow');
       rowStr.split('').forEach(function (d) {
-        var isLive = !!live[d];
-        var b = el('button', isLive ? 'cq-key-live' : 'cq-key-small');
-        if (d === '0') b.classList.add('cq-key-wide');
-        b.type = 'button';
-        b.dataset.digit = d;
-        b.textContent = d;
+        var b = digitKey(d, !!live[d]);
         if (resultLock && resultLock.digit === d) {
           b.classList.add('cq-result');
         }
@@ -429,6 +461,107 @@
       });
       pad.appendChild(rowEl);
     });
+    var bottom = el('div', 'cq-drow cq-drow-bottom');
+    var zero = digitKey('0', !!live['0']);
+    if (resultLock && resultLock.digit === '0') {
+      zero.classList.add('cq-result');
+    }
+    if (cur.locked['0'] || cur.complete || resultLock) {
+      zero.disabled = true;
+      if (cur.locked['0']) zero.classList.add('locked');
+    }
+    zero.addEventListener('click', function () { onDigit(zero, '0'); });
+    bottom.appendChild(zero);
+    pad.appendChild(bottom);
+  }
+
+  /* Staged entry's pad: the same grid, the same zero in
+   * the same corner — every digit a compose key at full
+   * size (any digit may be composed, so the live/small
+   * positional grammar does not apply), and the bottom
+   * row completed by the two action keys in the keypad
+   * language's seats: backspace, then the check. In
+   * direct mode those keys are not rendered at all —
+   * hidden, never disabled (the app's rule for a control
+   * that cannot apply). */
+  function buildStagedPad(pad) {
+    ['789', '456', '123'].forEach(function (rowStr) {
+      var rowEl = el('div', 'cq-drow');
+      rowStr.split('').forEach(function (d) {
+        var b = digitKey(d, true);
+        wireStagedDigit(b, d);
+        rowEl.appendChild(b);
+      });
+      pad.appendChild(rowEl);
+    });
+    var bottom = el('div', 'cq-drow cq-drow-bottom');
+    var zero = digitKey('0', true);
+    wireStagedDigit(zero, '0');
+    bottom.appendChild(zero);
+    bottom.appendChild(actionKey('back', '#lt-controls-delete',
+      'Delete last digit', onStagedBack));
+    bottom.appendChild(actionKey('ok', '#lt-controls-check',
+      'Guess this answer', onStagedOk));
+    pad.appendChild(bottom);
+  }
+  function wireStagedDigit(b, d) {
+    if (cur.complete || resultLock) b.disabled = true;
+    b.addEventListener('click', function () { onStagedDigit(d); });
+  }
+  function actionKey(action, icon, label, handler) {
+    var b = el('button', 'cq-key-live cq-key-act');
+    b.type = 'button';
+    b.dataset.action = action;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = '<svg class="lt-icon" aria-hidden="true" ' +
+      'focusable="false"><use href="' + icon + '"></use></svg>';
+    if (cur.complete || resultLock) b.disabled = true;
+    if (action === 'ok') {
+      /* The check lights only once there is a number to
+       * check — the answer keypad's own rule (its check is
+       * disabled while its entry is empty). */
+      if (!cur.entry) b.disabled = true;
+      if (resultLock && resultLock.ok) b.classList.add('cq-result');
+    }
+    b.addEventListener('click', handler);
+    return b;
+  }
+
+  function onStagedDigit(d) {
+    if (cur.complete || resultLock) return;
+    cutFeedback();
+    /* A full composition ignores further digits, as a
+     * calculator's display does — nothing is judged yet. */
+    if (cur.entry.length >= cur.digits.length) return;
+    /* A leading zero is replaced, not kept — the answer
+     * keypad's rule ("0" then "5" is 5). */
+    cur.entry = cur.entry === '0' ? d : cur.entry + d;
+    renderEquation(false);
+    buildPad();
+  }
+  function onStagedBack() {
+    if (cur.complete || resultLock || !cur.entry) return;
+    cur.entry = cur.entry.slice(0, -1);
+    renderEquation(false);
+    buildPad();
+  }
+  function onStagedOk() {
+    if (cur.complete || resultLock || !cur.entry) return;
+    cutFeedback();
+    if (Number(cur.entry) === cur.value) {
+      renderEquation(true);
+      completeEncounter();
+      return;
+    }
+    /* A wrong staged submission earns exactly what a
+     * wrong tap earns (Matt's near-miss correction,
+     * 2026-12-29): the composed number speaks its own name
+     * once, nothing locks, and the composition STANDS —
+     * the child backspaces, edits or clears and tries
+     * again. Only the first-try credit is spent. */
+    cur.clean = false;
+    speakWrongName(Number(cur.entry));
+    buildPad();
   }
 
   function onDigit(btn, d) {
@@ -468,8 +601,10 @@
     cur.complete = true;
     /* The one result the tap-result lock holds for: the
      * correct answer's sequence — the final digit wears
-     * the emphasis, releasing at the sequence's done. */
-    beginResult({ digit: cur.digits[cur.digits.length - 1] });
+     * the emphasis in direct mode, the check key in staged
+     * mode, releasing at the sequence's done. */
+    beginResult(cur.staged ? { ok: true }
+      : { digit: cur.digits[cur.digits.length - 1] });
     buildPad(); // the finished board goes inert under its party
     var firstTap = cur.clean;
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
@@ -485,7 +620,7 @@
    * controller: the shared machinery both operations run
    * on, handed over at the start of every decode encounter. */
   function decodeShared() {
-    return { Bank: Bank, $: $, el: el, mode: MODE, theme: currentTheme,
+    return { Bank: Bank, $: $, el: el, mode: MODE,
       span: function () { return session.span; },
       carGroup: function (value, arranged, mini) {
         return carGroup(value, arranged, mini === 'mini',

@@ -144,7 +144,7 @@ body.startup-blocked .page{visibility:hidden}
 })();
 </script>
 <link rel="stylesheet" href="counting-base.css">
-  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="addition-quest.css?v=31"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="keypad-modal.css"><link rel="stylesheet" href="little-treasures.css">
+  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="addition-quest.css?v=31"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="number-pad.css"><link rel="stylesheet" href="keypad-modal.css"><link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="brand-footer.css">
 <link rel="stylesheet" href="quantity-annotations.css">
 <link rel="stylesheet" href="counting-presentation.css">
@@ -157,7 +157,7 @@ body.startup-blocked .page{visibility:hidden}
 <link rel="stylesheet" href="mathachoo-harmony.css"><link rel="stylesheet" href="adult-nav.css">
 </head>
 <body data-theme="cars" class="quest-initializing">
-<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span><span class="themed-back-art" aria-hidden="true"><svg class="art-cars" viewBox="0 0 44 26"><use href="#car-gold"/></svg><img class="art-mermaids" src="art/classic-e-mermaid.png" alt=""></span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
+<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
 <!-- Startup recovery surface: static markup, outside the gameplay
      region, shown only by the head's startup guard when startup is
      confirmed failed or unusually slow. Navigation above it is
@@ -253,14 +253,6 @@ body.startup-blocked .page{visibility:hidden}
     window.__questProfile = _p;
     var _t = new URLSearchParams(location.search).get('theme');
     if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('aq-theme'); } catch (e) { _t = null; } }
-    if (_t !== 'cars' && _t !== 'mermaids') {
-      try {
-        var _env = location.pathname.indexOf('/test/') !== -1 ? '/test/' : '/';
-        var _cfg = JSON.parse(localStorage.getItem(
-          'quest-config:' + _env + ':' + _p) || 'null');
-        if (_cfg && (_cfg.theme === 'cars' || _cfg.theme === 'mermaids')) _t = _cfg.theme;
-      } catch (e) {}
-    }
     if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
     document.body.dataset.theme = _t;
 
@@ -320,7 +312,8 @@ body.startup-blocked .page{visibility:hidden}
        outside .page: showModal() puts it in the top layer,
        centred in the safe viewport above navigation,
        branding and holiday decorations, which the backdrop
-       covers opaquely and makes inert. Layout: keypad-modal.css. -->
+       covers opaquely and makes inert. Layout: keypad-modal.css;
+       key geometry: number-pad.css (the one keypad language). -->
   <!-- Super Mystery promise: a Super exercise opens on this
        full-screen promise before its keypad — the hide-eyes
        character in a badge fused with its speech bubble
@@ -346,17 +339,17 @@ body.startup-blocked .page{visibility:hidden}
       <div class="attempt-treasures" id="attempt-treasures" role="img" aria-label="3 tries left"></div>
       <p class="keypad-feedback" id="keypad-feedback" aria-live="polite"></p>
       <div class="keypad-grid" id="keypad-grid">
-        <button type="button" class="keypad-key" data-digit="1">1</button>
-        <button type="button" class="keypad-key" data-digit="2">2</button>
-        <button type="button" class="keypad-key" data-digit="3">3</button>
-        <button type="button" class="keypad-key" data-digit="4">4</button>
-        <button type="button" class="keypad-key" data-digit="5">5</button>
-        <button type="button" class="keypad-key" data-digit="6">6</button>
         <button type="button" class="keypad-key" data-digit="7">7</button>
         <button type="button" class="keypad-key" data-digit="8">8</button>
         <button type="button" class="keypad-key" data-digit="9">9</button>
-        <button type="button" class="keypad-key" data-digit="back" aria-label="Delete last digit"><svg class="lt-icon keypad-delete-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-delete"></use></svg></button>
-        <button type="button" class="keypad-key" data-digit="0">0</button>
+        <button type="button" class="keypad-key" data-digit="4">4</button>
+        <button type="button" class="keypad-key" data-digit="5">5</button>
+        <button type="button" class="keypad-key" data-digit="6">6</button>
+        <button type="button" class="keypad-key" data-digit="1">1</button>
+        <button type="button" class="keypad-key" data-digit="2">2</button>
+        <button type="button" class="keypad-key" data-digit="3">3</button>
+        <button type="button" class="keypad-key keypad-zero" data-digit="0">0</button>
+        <button type="button" class="keypad-key keypad-back" data-digit="back" aria-label="Delete last digit"><svg class="lt-icon keypad-delete-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-delete"></use></svg></button>
         <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer"><svg class="lt-icon keypad-check-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
       </div>
     </div>

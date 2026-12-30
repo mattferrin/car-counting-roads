@@ -1,0 +1,68 @@
+/* Number entry — ONE keypad language, single-source.
+ *
+ * Every standalone number-entry surface in the app — Count
+ * Solve's digit pad and the arithmetic quests' answer
+ * keypad — lays its keys out by the rules in this sheet and
+ * no other: the numpad grid in calculator order (7-8-9 on
+ * top), the zero at 1.5× a key's width in the bottom-left
+ * corner at the standard key height, and the bottom row
+ * completed by backspace and the check in that order.
+ * Phone order is retired (Matt, 2026-12-29: one keypad
+ * language for number entry across counting-encoding and
+ * arithmetic — the earlier split, Count calculator-order
+ * vs arithmetic phone-order, is closed in favour of this
+ * one layout everywhere).
+ *
+ * What this sheet owns is GEOMETRY ONLY: row templates,
+ * key spans, the zero's proportions, the action keys'
+ * seats. What stays in each surface's own sheet is its
+ * face and scale: Count's keys are fixed 86×96 porcelain
+ * keys (count-quest.css), the modal keypad's are fluid
+ * keys in a card (keypad-modal.css) — different surfaces,
+ * different sizes, one layout language. A layout change
+ * is made HERE, once, and both pads move together.
+ *
+ * The proportions are the same fractions on both pads:
+ * a digit key is one unit; the zero is 1.5 units; each
+ * action key is 0.75 units; every row spans exactly
+ * 3 units plus its gaps, so the rows' edges align. */
+
+/* ---- Count Solve's digit pad (rows of fixed keys) ---- */
+.cq-drow {
+  display: grid; grid-template-columns: repeat(3, 86px);
+  justify-content: center; align-items: center; gap: 4px;
+}
+/* The bottom row: zero (1.5 units) in the corner, then —
+ * in staged entry — backspace and the check (0.75 units
+ * each). In direct entry the row holds the zero alone,
+ * in the same first seat at the same width. */
+.cq-drow-bottom {
+  grid-template-columns:
+    calc(86px * 1.5) calc(86px * .75) calc(86px * .75);
+}
+/* The wide zero (Matt, 2026-12-29, final proportions): a
+ * real numpad's zero is wider than a key, but only a
+ * little — 1.5× a single key's width, NOT the full
+ * two-column span an earlier cut shipped — and in every
+ * other way it is a normal key: the standard key height
+ * in both its states and the same face. */
+.cq-key-wide { width: calc(86px * 1.5); height: 96px; }
+/* The staged action keys fill their seats; their glyphs
+ * ride the button font size (the lt-icon is 1.15em). */
+.cq-drow-bottom .cq-key-act { width: 100%; }
+.cq-key-act { font-size: 34px; }
+
+/* ---- the arithmetic answer keypad (one fluid grid) ----
+ * The grid is twelve units wide: a digit key spans 4
+ * (three per row), the zero spans 6 (1.5× a digit key),
+ * backspace and the check span 3 each (0.75×) — the
+ * Count pad's fractions exactly, in the modal's fluid
+ * scale. DOM order is the layout order: 7 8 9 / 4 5 6 /
+ * 1 2 3 / zero, backspace, check. */
+.keypad-grid {
+  display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px;
+}
+.keypad-grid .keypad-key { grid-column: span 4; }
+.keypad-grid .keypad-key.keypad-zero { grid-column: span 6; }
+.keypad-grid .keypad-key.keypad-back,
+.keypad-grid .keypad-key.confirm { grid-column: span 3; }
