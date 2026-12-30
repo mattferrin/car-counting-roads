@@ -84,6 +84,20 @@
         lastPlayed: 'dog', debutId: null, log: ['seed sun-middle scenario'] });
       out.firstPick = { id: 'sun', via: 'forced' };
     },
+    /* The uniform key-tap feedback's silent-sound case
+     * (2026-12-29): PIG at stage 3 — its middle I's sound
+     * (ih) is the letter gate's silent one, so PIG's chant
+     * is whole / whole and the correct tap's spoken NAME is
+     * the only letter speech the encounter makes. The chant
+     * is NOT skipped — the silence is the point of the link. */
+    'pig-middle': function (rotation, out) {
+      rotation.restore({
+        active: [entryState('pig', 3, 2, 6, 4), entryState('cat', 1, 0, 0, 0),
+          entryState('dog', 1, 0, 0, 0)],
+        counters: { pig: 0, cat: 2, dog: 1 }, retired: [], parked: [],
+        lastPlayed: 'dog', debutId: null, log: ['seed pig-middle scenario'] });
+      out.firstPick = { id: 'pig', via: 'forced' };
+    },
     'hammer-final': function (rotation, out) {
       rotation.restore({
         active: [entryState('hammer', 2, 1, 3, 2), entryState('cat', 1, 0, 0, 0),
@@ -145,7 +159,7 @@
       ? window.WordQuestSettings.read() : null;
     var pinnedScenario = ['stage4', 'naked', 'rotation', 'digraph',
       'sounds4', 'sounds5', 'decode-stage4', 'decode-naked', 'decode-sun',
-      'cake-middle', 'sun-middle', 'hammer-final']
+      'cake-middle', 'sun-middle', 'hammer-final', 'pig-middle']
       .indexOf(spec.scenario) >= 0;
     var bank = IDS;
     if (!pinnedScenario && wqSettings) {
@@ -179,7 +193,7 @@
  * ordinary (unplayable, flag-off) one. */
 var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
   'rival', 'placement', 'sounds4', 'sounds5', 'digraph',
-  'cake-middle', 'sun-middle', 'hammer-final',
+  'cake-middle', 'sun-middle', 'hammer-final', 'pig-middle',
   'decode', 'decode-rival', 'decode-stage4', 'decode-naked', 'alpha',
   'decode-sun'];
 
