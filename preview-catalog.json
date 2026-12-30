@@ -301,12 +301,12 @@
     },
     {
       "id": "super-add-dialog",
-      "label": "Super Mystery \u2014 keypad dialog, addition",
+      "label": "Super Mystery \u2014 keypad dialog, addition: the answer keypad in its numpad layout \u2014 the tall \u2713 Enter at the right, the wide 0 along the bottom, Delete under the 3",
       "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog"
     },
     {
       "id": "super-sub-dialog",
-      "label": "Super Mystery \u2014 keypad dialog, subtraction",
+      "label": "Super Mystery \u2014 keypad dialog, subtraction: the answer keypad in its numpad layout \u2014 the tall \u2713 Enter at the right, the wide 0 along the bottom, Delete under the 3",
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog"
     },
     {
@@ -341,7 +341,7 @@
     },
     {
       "id": "counting-encode",
-      "label": "Count Solve \u2014 encoding (Cars \u2192 Number), fresh start, pattern step first",
+      "label": "Count Solve \u2014 encoding (Cars \u2192 Number), fresh start, pattern step first: the pad is a numpad \u2014 the tall \u2713 Enter key stands in its seat at the right, plain until a digit is tapped and previewed (then it rings green); the wide 0 spans the bottom row and Delete sits under the 3",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh"
     },
     {
@@ -406,12 +406,12 @@
     },
     {
       "id": "counting-preview",
-      "label": "Count Solve \u2014 the preview: a digit tapped and standing faint in the answer place, the \u2713 ringed green on the pad \u2014 taps only hear, the \u2713 is the answer",
+      "label": "Count Solve \u2014 the preview: a digit tapped and standing faint in the answer place, the tall \u2713 Enter key ringed green at the pad\u2019s right \u2014 taps only hear, the \u2713 is the answer",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=preview"
     },
     {
       "id": "counting-preview-zero",
-      "label": "Count Solve \u2014 the preview at zero: the empty scene, 0 tapped and standing faint, the \u2713 ringed green on the pad",
+      "label": "Count Solve \u2014 the preview at zero: the empty scene, 0 tapped and standing faint, the tall \u2713 Enter key ringed green at the pad\u2019s right",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=preview-zero"
     },
     {

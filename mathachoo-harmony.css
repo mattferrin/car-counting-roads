@@ -697,9 +697,11 @@ body:has(> .page .wq-board) .wq-key-small.wq-key-word {
  * face (Matt, 2026-12-30, the white-background ruling
  * applied to Count after Word #321 and Shapes #322): the
  * #320 filled-green face (--good fill, white glyph) is
- * deleted. The pad's ✓ key while a preview stands
- * (cq-armed — the key exists only armed, so the armed
- * state is its rest state) keeps the Button Whites face
+ * deleted. The pad's ✓ is its Enter key — always seated
+ * at the right of the bottom two rows (the numpad
+ * layout, number-pad.css), plain-faced while nothing
+ * stands to submit — and while a preview stands it is
+ * ARMED (cq-armed): it keeps the Button Whites face
  * the whites list paints — no rule here repaints it — and
  * reads ready exactly as the submits below do: the
  * confirm-green ring (#17643F; declared here, not in the

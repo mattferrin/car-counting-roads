@@ -108,22 +108,25 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     'solve-pattern-host.js', 'count-quest-pattern.js', 'power-of-ten.css']) {
     ok(html.includes(f), 'host: the page loads ' + f);
   }
-  /* Number entry (Matt, 2026-12-29; unified 2026-12-30):
-   * one layout everywhere — the numpad grid in calculator
-   * order with a wide zero; no format toggle on the page or
-   * in settings. ONE pad serves every encoding exercise:
-   * taps preview (single-digit answers) or compose
-   * (multi-digit), and the pad's check — rendered only
-   * while a preview stands — is the answer at every digit
-   * count (the separate-submit model; count-staged-entry
-   * and count-quest pin the behaviour). */
+  /* Number entry (Matt, 2026-12-29; unified 2026-12-30;
+   * numpad layout 2026-12-30): one layout everywhere — a
+   * real numpad in calculator order with a wide zero and
+   * the check tall as Enter; no format toggle on the page
+   * or in settings. ONE pad serves every encoding
+   * exercise: taps preview (single-digit answers) or
+   * compose (multi-digit), and the pad's Enter check —
+   * always seated, armed only while a preview stands —
+   * is the answer at every digit count (the
+   * separate-submit model; count-staged-entry and
+   * count-quest pin the behaviour). */
   const padSrc = fs.readFileSync(path.join(__dirname, 'count-pad.js'), 'utf8');
-  ok(padSrc.includes("['789', '456', '123']"),
-    'pad: the digit pad is built in calculator order, wide-zero row last');
+  ok(padSrc.includes("'7894561230'") && !padSrc.includes('cq-drow'),
+    'pad: the digit pad is built as one flat grid in calculator order');
   ok(padSrc.includes("actionKey('back'") &&
     padSrc.includes("dataset.action = 'ok'") &&
+    padSrc.includes('pad.appendChild(checkKey());') &&
     controllerSrc.includes('CountPad.create'),
-    'pad: one pad module builds the bottom row (wide zero, backspace, check) for every encoding exercise');
+    'pad: one pad module builds every key (wide zero, backspace, the always-seated Enter check) for every encoding exercise');
   ok(!/(pad|layout|format)-?(toggle|switch|select)/i.test(html + controllerSrc),
     'pad: no number-format toggle exists on the page');
   ok(!!fs.existsSync(path.join(__dirname, 'solve-pattern-host.js')),
@@ -141,8 +144,9 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
 
   eq(chipLabel(dom), '0 victories this session',
     'counter: the shared victory chip renders on this page at zero');
-  /* The pad, as rendered: calculator order rows, the zero
-   * wide on its own bottom row, ten digit keys and no more. */
+  /* The pad, as rendered: one flat grid, calculator order,
+   * the zero wide on the bottom row, and the Enter check
+   * ALWAYS in its seat — twelve keys, no more. */
   const padOrder = [...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join('');
   eq(padOrder, '7894561230',
@@ -150,36 +154,52 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
   const zeroKey = doc.querySelector('#digit-pad [data-digit="0"]');
   ok(zeroKey.classList.contains('cq-key-wide'),
     'pad: the zero is the wide bottom key');
-  eq(doc.querySelectorAll('#digit-pad button').length, 11,
-    'pad: the ten digits plus the backspace — no Enter, no toggle, no extra keys (the check joins only once a preview stands)');
-  /* The wide zero's geometry, pinned on the sheet (jsdom
+  eq(doc.querySelectorAll('#digit-pad button').length, 12,
+    'pad: the ten digits, the backspace and the Enter check — no toggle, no extra keys');
+  eq(doc.querySelectorAll('#digit-pad .cq-drow').length, 0,
+    'pad: one flat grid — the old row wrappers are gone');
+  /* The layout itself, pinned on the shared sheet (jsdom
    * lays nothing out; the real-browser drive measures the
-   * same numbers): bottom-left corner seat, ~1.5× a single
-   * key's width, exactly the standard key height — every
-   * other property a normal key's (Matt, 2026-12-29). */
-  const padCss = fs.readFileSync(path.join(__dirname, 'count-quest.css'), 'utf8');
+   * same seats): the numpad area map — the check standing
+   * tall as Enter in the right column across the bottom
+   * two rows (NEVER a bottom-row seat of its own), the
+   * zero spanning the bottom row's first two columns
+   * (never a single column wide), Delete under the 3,
+   * and the side column starting only at the 1-2-3 row.
+   * The full cell-by-cell parse, and the arithmetic
+   * keypad's identical map, are pinned in
+   * count-staged-entry's parity section. */
   const npCss = fs.readFileSync(path.join(__dirname, 'number-pad.css'), 'utf8');
-  const liveRule = /\.cq-key-live \{([^}]*)\}/.exec(padCss)[1];
+  const padRule = /\.cq-digit-pad \{([^}]*)\}/.exec(npCss)[1];
+  const areas = /grid-template-areas:\s*([^;]*);/.exec(padRule)[1]
+    .replace(/\s+/g, ' ');
+  eq(areas, '"k7 k8 k9 ." "k4 k5 k6 ." "k1 k2 k3 enter" "zero zero del enter"',
+    'pad geometry: the pad grid is the numpad area map — tall Enter, wide zero, Delete under the 3');
+  ok(!npCss.includes('.cq-drow'),
+    'pad geometry: no trace of the retired row geometry remains in the shared sheet');
   const wideRule = /\.cq-key-wide \{([^}]*)\}/.exec(npCss)[1];
-  const keyW = Number(/width: (\d+)px/.exec(liveRule)[1]);
-  const keyH = Number(/height: (\d+)px/.exec(liveRule)[1]);
-  const wideCalc = /width: calc\((\d+)px \* ([\d.]+)\)/.exec(wideRule);
-  ok(!!wideCalc && Number(wideCalc[1]) === keyW && Number(wideCalc[2]) === 1.5,
-    'pad geometry: the zero is 1.5x a single key\u2019s width, no more');
+  ok(wideRule.includes('width: 100%'),
+    'pad geometry: the wide zero fills its two-column seat');
   eq(/height:/.test(wideRule), false,
     'pad geometry: the wide rule declares NO height of its own — the zero stands at its key class\u2019s height in every state (the class heights are pinned in count-staged-entry)');
-  /* The corner seat is the bottom row's first template
-   * column — the same 1.5 units, in the shared sheet. */
-  const bottomRule = /\.cq-drow-bottom \{([^}]*)\}/.exec(npCss)[1];
-  ok(bottomRule.includes('calc(' + keyW + 'px * 1.5)'),
-    'pad geometry: the zero is seated in the bottom-left corner (the bottom row\u2019s first, wide column)');
+  const enterRule = /\.cq-digit-pad \[data-action="ok"\] \{([^}]*)\}/.exec(npCss)[1];
+  ok(enterRule.includes('grid-area: enter') && enterRule.includes('height: auto'),
+    'pad geometry: the Enter seat releases the key height — the key is as tall as its two rows');
   ok(doc.querySelector('#digit-pad [data-action="back"]'),
-    'pad: the backspace rides the bottom row in every encoding exercise');
-  eq(doc.querySelector('#digit-pad [data-action="ok"]'), null,
-    'pad: no check is rendered while nothing is previewed — hidden, never a dead control');
-  const rows = doc.querySelectorAll('#digit-pad .cq-drow');
-  eq(rows[rows.length - 1].firstElementChild, zeroKey,
-    'pad geometry: the zero leads its (bottom) row — the corner seat in the DOM');
+    'pad: the backspace rides the pad in every encoding exercise');
+  /* The Enter check at rest (negative control for the old
+   * come-and-go check): it stands in its seat UNARMED —
+   * present, plain, enabled — and pressing it submits
+   * nothing at all. */
+  const restCheck = doc.querySelector('#digit-pad [data-action="ok"]');
+  ok(!!restCheck, 'pad: the Enter check is seated from the start, preview or none');
+  ok(!restCheck.classList.contains('cq-armed') && !restCheck.disabled,
+    'pad: at rest the Enter check is plain — unarmed, not disabled, not hidden');
+  restCheck.click();
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'pad: pressing the unarmed Enter completes nothing');
+  eq(ledgerTotal(dom), 0,
+    'pad: pressing the unarmed Enter counts nothing — it submits nothing');
   eq(ledgerTotal(dom), 0, 'counter: the shared ledger starts empty');
   ok(!!doc.getElementById('quest-pattern-strip'),
     'the page carries the shared pattern strip element');

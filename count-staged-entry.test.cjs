@@ -27,8 +27,10 @@
  *
  * Keypad parity: Count's pad and the arithmetic answer
  * keypad share one geometry source (number-pad.css) and
- * one set of fractions — digit 1 unit, zero 1.5, backspace
- * and check 0.75 each, calculator order everywhere.
+ * one layout — a real numpad's area map in calculator
+ * order: the check tall as Enter at the right across the
+ * bottom two rows, the zero wide across the bottom row's
+ * first two columns, backspace under the 3.
  * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -129,16 +131,28 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   eq(doc.querySelectorAll('#quantity-zone .cq-tenframe').length, 6,
     '60 stands as six frames of ten');
   /* The pad: the one layout, staged — calculator order,
-   * backspace and check in the bottom row after the zero. */
+   * the Enter check standing in its seat from the start. */
   deep([...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join(''), '7894561230',
     'staged pad: calculator order, zero last of the digits');
   deep([...doc.querySelectorAll('#digit-pad [data-action]')]
-    .map((b) => b.dataset.action), ['back'],
-    'staged pad: the bottom row opens with the backspace alone — the check does not exist yet');
-  eq(act(doc, 'ok'), null,
-    'staged: no check exists while the composition is empty — hidden, never a dead control');
+    .map((b) => b.dataset.action), ['back', 'ok'],
+    'staged pad: backspace and the Enter check, both seated from the start');
+  /* The unarmed Enter (negative control): while the
+   * composition is empty the check stands plain in its
+   * seat — and pressing it submits NOTHING: no judgement,
+   * no completion, no spent credit. */
+  const restOk = act(doc, 'ok');
+  ok(!!restOk && !restOk.classList.contains('cq-armed') && !restOk.disabled,
+    'staged: the check stands in its Enter seat while the composition is empty — plain, unarmed, live');
   const statsBefore = dom.window.CountingQuest.statText();
+  restOk.click();
+  deep(eqSpans(doc), ['?', '?'],
+    'staged: pressing the unarmed Enter composes nothing and judges nothing');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'staged: pressing the unarmed Enter completes nothing');
+  eq(dom.window.CountingQuest.statText(), statsBefore,
+    'staged: pressing the unarmed Enter spends nothing');
   /* The old brick path first: a tap on 0 before anything
    * else. Under per-digit commit this locked 0 for the
    * whole exercise; staged, it merely composes a 0. */
@@ -147,7 +161,7 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   eq(key(doc, '0').disabled, false, 'staged: the zero key is NOT locked');
   deep([...doc.querySelectorAll('#digit-pad [data-action]')]
     .map((b) => b.dataset.action), ['back', 'ok'],
-    'staged pad: backspace then check complete the bottom row once a number stands');
+    'staged pad: the same two action keys — composing changed only the check\u2019s arm');
   ok(act(doc, 'ok').classList.contains('cq-armed'),
     'staged: the check stands armed — green, inviting — while a preview stands');
   key(doc, '6').click();
@@ -192,36 +206,56 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   dom.window.close();
 }
 
-/* ---- keypad parity: one geometry source, one set of fractions ---- */
+/* ---- keypad parity: one geometry source, one numpad map ---- */
 {
   const np = fs.readFileSync(path.join(__dirname, 'number-pad.css'), 'utf8');
   const cq = fs.readFileSync(path.join(__dirname, 'count-quest.css'), 'utf8');
   const modal = fs.readFileSync(path.join(__dirname, 'keypad-modal.css'), 'utf8');
-  /* Count: digit rows of three 86px units; the bottom row
-   * is 1.5 + 0.75 + 0.75 of the same unit. */
-  ok(/\.cq-drow \{[^}]*grid-template-columns: repeat\(3, 86px\)/.test(np),
-    'parity: Count digit rows are three units in the shared sheet');
-  const bottom = /\.cq-drow-bottom \{([^}]*)\}/.exec(np)[1];
-  const cols = [...bottom.matchAll(/calc\(86px \* ([\d.]+)\)/g)]
-    .map((m) => Number(m[1]));
-  deep(cols, [1.5, 0.75, 0.75],
-    'parity: Count bottom row is zero 1.5, backspace 0.75, check 0.75');
-  eq(cols.reduce((a, b) => a + b, 0), 3,
-    'parity: the bottom row spans the same 3 units as a digit row');
-  /* Keypad: a twelve-unit grid — digit 4, zero 6, actions
-   * 3 each — the same fractions (1, 1.5, 0.75). */
-  ok(/\.keypad-grid \{[^}]*grid-template-columns: repeat\(12, 1fr\)/.test(np),
-    'parity: the keypad grid is twelve units in the shared sheet');
-  const spanOf = (sel) => Number(
-    new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
-      ' \\{[^}]*grid-column: span (\\d+)').exec(np)[1]);
-  const digit = spanOf('.keypad-grid .keypad-key');
-  const zero = spanOf('.keypad-grid .keypad-key.keypad-zero');
-  eq(zero / digit, 1.5, 'parity: the keypad zero is 1.5x its digit key');
-  const backRule = /\.keypad-grid \.keypad-key\.keypad-back,\s*\.keypad-grid \.keypad-key\.confirm \{[^}]*grid-column: span (\d+)/.exec(np);
-  ok(!!backRule, 'parity: backspace and check share one seat rule');
-  eq(Number(backRule[1]) / digit, 0.75,
-    'parity: the keypad backspace and check are 0.75x their digit key');
+  /* Both pads declare the SAME area map in the shared
+   * sheet — the numpad layout (Matt, 2026-12-30):
+   * four equal columns; the check tall as Enter in the
+   * right column across the bottom two rows; the zero
+   * wide across the bottom row's first two columns;
+   * Delete under the 3; the side column starting only
+   * at the 1-2-3 row. The parse below is the negative
+   * control set: a check back in a bottom-row seat, a
+   * single-width zero, or a missing Enter cell anywhere
+   * in either map fails here. */
+  const areasOf = (ruleRe) => {
+    const rule = ruleRe.exec(np);
+    ok(!!rule, 'parity: the grid rule is in the shared sheet');
+    const rows = [...rule[1].matchAll(/"([^"]*)"/g)]
+      .map((m) => m[1].split(/\s+/));
+    const cells = {};
+    rows.forEach((row, r) => row.forEach((name, c) => {
+      if (name !== '.') (cells[name] = cells[name] || []).push([r, c]);
+    }));
+    return cells;
+  };
+  const cqCells = areasOf(/\.cq-digit-pad \{([^}]*)\}/);
+  const kpCells = areasOf(/\.keypad-grid \{([^}]*)\}/);
+  deep(kpCells, cqCells,
+    'parity: the keypad\u2019s area map is Count\u2019s, cell for cell');
+  for (const [name, cells] of [['Count', cqCells], ['keypad', kpCells]]) {
+    deep(cells.enter, [[2, 3], [3, 3]],
+      `parity: ${name} check is the tall Enter — right column, rows 3–4, never a bottom-row seat`);
+    deep(cells.zero, [[3, 0], [3, 1]],
+      `parity: ${name} zero is wide — the bottom row\u2019s first two columns, never single width`);
+    deep(cells.del, [[3, 2]],
+      `parity: ${name} Delete sits under the 3 — bottom row, third column`);
+    for (const d of ['7', '8', '9', '4', '5', '6', '1', '2', '3']) {
+      eq(cells['k' + d].length, 1,
+        `parity: ${name} digit ${d} takes exactly one cell`);
+    }
+    eq(Object.keys(cells).length, 12,
+      `parity: ${name} map names twelve seats — nine digits, zero, Delete, Enter`);
+  }
+  ok(/\.cq-digit-pad \{[^}]*grid-template-columns: 86px 86px 86px calc\(86px \* \.75\)/.test(np),
+    'parity: Count\u2019s pad is three 86px digit columns plus the Enter at the action keys\u2019 0.75 measure, in the shared sheet');
+  ok(/\.keypad-grid \{[^}]*grid-template-columns: repeat\(4, 1fr\)/.test(np),
+    'parity: the keypad grid is four equal fluid columns in the shared sheet');
+  ok(!/\.cq-drow|keypad-zero \{[^}]*grid-column|\.keypad-back[^{]*\{[^}]*grid-column/.test(np),
+    'parity: the retired row/span geometry is gone from the shared sheet');
   /* Heights: one key height per class, the zero included —
    * the wide zero declares WIDTH ALONE in the shared sheet,
    * so the live zero stands at the live key's height and

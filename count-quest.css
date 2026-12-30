@@ -163,22 +163,21 @@
 .cq-cars-mini .cq-car-lit { transform: none; }
 
 /* ---- the digit pad ----
- * The numpad grid in calculator order (7-8-9 on top, wide
- * zero at the bottom) — the one layout for standalone
- * number entry everywhere, now literally the arithmetic
- * keypad's layout too; its geometry is single-source in
- * number-pad.css and no format toggle exists. The live
- * choices blow up in place to full size; every other
- * digit stays small and tappable for exploration only.
- * EVERY key's face is the app's standard button — Button
- * Whites with the raised ledge, via the harmony sheet:
- * live and small alike speak the one button language. */
+ * A real numpad in calculator order (7-8-9 on top, the
+ * check standing tall as Enter at the right, the wide
+ * zero spanning the bottom row) — the one layout for
+ * standalone number entry everywhere, literally the
+ * arithmetic keypad's layout too; the pad is ONE grid
+ * and its geometry (the area map, the templates, the
+ * seats) is single-source in number-pad.css, linked
+ * after this sheet, and no format toggle exists. The
+ * live choices blow up in place to full size; every
+ * other digit stays small and tappable for exploration
+ * only. EVERY key's face is the app's standard button —
+ * Button Whites with the raised ledge, via the harmony
+ * sheet: live and small alike speak the one button
+ * language. Only the keys' faces and sizes live here. */
 .cq-board { margin-top: 12px; }
-.cq-digit-pad { display: flex; flex-direction: column; gap: 6px; }
-/* The rows' geometry (templates, the bottom row's seats)
- * is the shared keypad language's — number-pad.css, linked
- * after this sheet. Only the keys' faces and sizes live
- * here. */
 .cq-key-live {
   font: inherit; cursor: pointer; width: 86px; height: 96px;
   color: var(--mh-ink);
@@ -194,8 +193,8 @@
   display: flex; align-items: center; justify-content: center;
   font-size: 17px; font-weight: 600; padding: 0;
 }
-/* The wide zero's proportions (1.5× a key's width, the
- * bottom-left corner seat) are the shared keypad
+/* The wide zero's proportions (the two-column span of
+ * the bottom row's first seat) are the shared keypad
  * language's — number-pad.css. The zero differs from its
  * row ONLY in width (Matt's key-state rule, 2026-12-30):
  * its height is its own class's key height and its glyph
@@ -237,19 +236,19 @@
 .cq-digit-pad.cq-board-done .cq-key-small { opacity: .45; cursor: default; }
 
 /* ---- the ✓ submit (the separate-submit model) ----
- * The check exists only while a preview stands, and
- * while it stands it is ARMED. One treatment for both
- * of Count's checks — the pad's check key (cq-armed,
- * over its cq-key-live face) and decoding's submit
- * button below its choices (cq-submit) — and the same
- * treatment Word's and Shapes' submits wear (Matt,
- * 2026-12-30: the button language requires a white
- * background): the face stays Button Whites, ready
- * reads from the confirm-green ring (#17643F) and the
- * shared glow pulse. The faces, rings and pulse live
- * in mathachoo-harmony.css (registered in
- * pressable-registry.cjs); only geometry lives here,
- * mirroring word-quest.css's .wq-submit. */
+ * One ARMED treatment for both of Count's checks — the
+ * pad's Enter check key (cq-armed, over its cq-key-live
+ * face; the key itself is always seated, plain until a
+ * preview arms it) and decoding's submit button below
+ * its choices (cq-submit, which exists only while a
+ * preview stands) — and the same treatment Word's and
+ * Shapes' submits wear (Matt, 2026-12-30: the button
+ * language requires a white background): the face stays
+ * Button Whites, ready reads from the confirm-green
+ * ring (#17643F) and the shared glow pulse. The faces,
+ * rings and pulse live in mathachoo-harmony.css
+ * (registered in pressable-registry.cjs); only geometry
+ * lives here, mirroring word-quest.css's .wq-submit. */
 .cq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
 .cq-submit-row[hidden] { display: none; }
 .cq-submit {

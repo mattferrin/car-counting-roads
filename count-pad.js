@@ -4,10 +4,11 @@
  * encounter state that deals it stays in the controller).
  *
  * One layout (the shared keypad language, number-pad.css):
- * the numpad grid in calculator order, wide zero at the
- * bottom-left, the bottom row completed by the backspace
- * and the check in that order — the same bottom row in
- * both entry modes.
+ * a real numpad in calculator order — the check standing
+ * tall as the Enter key in the right-hand column across
+ * the bottom two rows, the wide zero spanning the bottom
+ * row's first two columns, the backspace under the 3 —
+ * the same layout in both entry modes.
  *
  * THE MODEL (Matt, 2026-12-30 — Word Solve's separate-
  * submit model, PR #312, adopted for numbers because the
@@ -22,11 +23,14 @@
  *   preview freely, any number of times; nothing is
  *   scored, nothing locks, nothing retires.
  *
- *   the ✓ check IS the answer. It exists only while a
- *   preview stands (hidden, never a disabled dead control),
- *   and while it stands it is armed — the shared submit
- *   face: white, ringed in the confirm green, pulsing
- *   its invitation glow.
+ *   the ✓ check IS the answer. It is the pad's Enter
+ *   key: its seat at the right of the bottom two rows is
+ *   ALWAYS occupied (a keyboard with a hole where Enter
+ *   belongs is broken), so the key stands there from the
+ *   start — plain-faced and inert while nothing stands
+ *   to submit (a tap submits nothing), and armed while a
+ *   preview stands: the shared submit face, white, ringed
+ *   in the confirm green, pulsing its invitation glow.
  *   Only a submit can be right or wrong, and scoring keys
  *   off the FIRST SUBMIT, never a tap.
  *
@@ -111,8 +115,9 @@
     }
 
     /* A preview stands: the composed entry in staged mode,
-     * the tapped digit in direct mode. The check exists
-     * exactly while this is true. */
+     * the tapped digit in direct mode. The Enter check is
+     * ARMED exactly while this is true; unarmed, its tap
+     * submits nothing (submitPreview's own guard). */
     function hasPreview(cur) {
       return cur.staged ? cur.entry.length > 0 : cur.preview != null;
     }
@@ -133,35 +138,24 @@
       pad.textContent = '';
       pad.classList.toggle('cq-board-done', !!cur.complete);
       var live = cur.staged ? null : liveSet();
-      ['789', '456', '123'].forEach(function (rowStr) {
-        var rowEl = el('div', 'cq-drow');
-        rowStr.split('').forEach(function (d) {
-          var b = digitKey(d, cur.staged ? true : !!live[d]);
-          if (resultLock && resultLock.digit === d) {
-            b.classList.add('cq-result');
-          }
-          if (cur.complete || resultLock) b.disabled = true;
-          b.addEventListener('click', function () { onDigit(d); });
-          rowEl.appendChild(b);
-        });
-        pad.appendChild(rowEl);
+      /* One flat grid (number-pad.css seats every key by
+       * its area): the digits in reading order, then the
+       * backspace, then the Enter check — the check ALWAYS
+       * rendered, armed or plain, because its seat is a
+       * key's seat in a keyboard, not a control that comes
+       * and goes. */
+      '7894561230'.split('').forEach(function (d) {
+        var b = digitKey(d, cur.staged ? true : !!live[d]);
+        if (resultLock && resultLock.digit === d) {
+          b.classList.add('cq-result');
+        }
+        if (cur.complete || resultLock) b.disabled = true;
+        b.addEventListener('click', function () { onDigit(d); });
+        pad.appendChild(b);
       });
-      var bottom = el('div', 'cq-drow cq-drow-bottom');
-      var zero = digitKey('0', cur.staged ? true : !!live['0']);
-      if (resultLock && resultLock.digit === '0') {
-        zero.classList.add('cq-result');
-      }
-      if (cur.complete || resultLock) zero.disabled = true;
-      zero.addEventListener('click', function () { onDigit('0'); });
-      bottom.appendChild(zero);
-      bottom.appendChild(actionKey('back', '#lt-controls-delete',
+      pad.appendChild(actionKey('back', '#lt-controls-delete',
         'Delete last digit', onBack));
-      /* The check is rendered only while a preview stands:
-       * with nothing to submit it does not exist — hidden,
-       * never a disabled dead control (Word Solve's submit
-       * rule, and the answer keypad's check before it). */
-      if (hasPreview(cur)) bottom.appendChild(checkKey());
-      pad.appendChild(bottom);
+      pad.appendChild(checkKey());
     }
 
     function actionKey(action, icon, label, handler) {
@@ -178,15 +172,18 @@
       return b;
     }
 
-    /* The check, armed: while a preview stands it wears
+    /* The Enter check. Armed (a preview stands): it wears
      * the shared submit face — white, confirm-green ring,
-     * invitation glow (mathachoo-harmony.css); during the
-     * correct submit's own sequence it wears the result
+     * invitation glow (mathachoo-harmony.css). Unarmed: the
+     * plain key face, and its tap submits nothing —
+     * submitPreview's guard is the whole behaviour. During
+     * the correct submit's own sequence it wears the result
      * emphasis, like every committing control before it. */
     function checkKey() {
       var cur = getCur();
       var resultLock = getResultLock();
-      var b = el('button', 'cq-key-live cq-key-act cq-armed');
+      var b = el('button', 'cq-key-live cq-key-act' +
+        (hasPreview(cur) ? ' cq-armed' : ''));
       b.type = 'button';
       b.dataset.action = 'ok';
       b.setAttribute('aria-label', 'Guess this answer');
