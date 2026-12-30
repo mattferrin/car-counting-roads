@@ -81,15 +81,21 @@
   }
 
   function onDecodePick(btn, item) {
-    if (btn.disabled || S.cur().done) return;
+    if (btn.disabled || S.cur().done || S.resultLocked()) return;
     if (item.role === 'target') { finishDecode(); return; }
     if (item.role === 'rival') {
       /* The rival's moment is the tap itself: praise, then
        * the rival number's own chant, affirming the true
-       * count she just made. No completion, no lock, no
-       * state change beyond the streak's cleanliness. */
+       * count she just made. No completion, no permanent
+       * lock, no state change beyond the streak's
+       * cleanliness — but the choices DO lock for the
+       * response's own lifetime (the controller's tap-result
+       * lock, released by the speech door's done), with this
+       * chip wearing the emphasis, so the response is heard
+       * whole before the next tap can land. */
       S.cur().clean = false;
-      S.playRivalResponse(item.value);
+      S.beginResult({ chipEl: btn });
+      S.playRivalResponse(item.value, S.endResult);
       return;
     }
     /* A plain-wrong group is simply NOT ACCEPTED: nothing is

@@ -227,17 +227,41 @@
     var warm = transport.warm;
     var slice = transport.slice;
     var playBuffer = transport.playBuffer;
-    var loadPhrase = transport.loadPhrase;
     var later = transport.later;
     var chantReady = transport.chantReady;
+
+    /* One utterance at a time — the door's rule. Every
+     * public entry below supersedes whatever is sounding:
+     * it stops the transport's live sources and pacing
+     * timers and retires the previous run's session, so a
+     * superseded chain can never start another buffer
+     * beside the new utterance. (The controller's token
+     * alone could not promise this: a tap result reuses the
+     * chant's token, so a rival response and the chant it
+     * interrupted shared a token and sounded together —
+     * the pile-up of Matt's 2026-12-29 device play.) An
+     * exercise transition's first sound therefore silences
+     * the outgoing exercise at the door, and the stop at
+     * the transition itself (the controller's stopSpeech)
+     * covers a silent incoming exercise. */
+    var session = 0;
+    function beginUtterance() {
+      session++;
+      transport.stop();
+      return session;
+    }
+    function alive(s, token) {
+      return s === session && token === getToken();
+    }
 
     /* Run a chant plan: voiced when the preflight passes,
      * paced in silence at the recordings' own durations when
      * it does not (the count still marches, the cars still
      * light). begin fires as the first part starts; onStep
      * fires per counted step with its value; done at the end.
-     * A stale token ends the run at the next boundary. */
-    function runPlan(token, plan, voiceA, voiceB, cbs) {
+     * A stale token — or a superseding utterance — ends the
+     * run at the next boundary. */
+    function runPlan(s, token, plan, voiceA, voiceB, cbs) {
       cbs = cbs || {};
       transport.notePlan(plan.map(function (i) { return i.value; }));
       var voiced = chantReady(plan, voiceA, voiceB);
@@ -247,7 +271,7 @@
       }
       var i = 0;
       function next() {
-        if (token !== getToken()) { if (cbs.done) cbs.done(); return; }
+        if (!alive(s, token)) { if (cbs.done) cbs.done(); return; }
         if (i >= plan.length) { if (cbs.done) cbs.done(); return; }
         var item = plan[i++];
         var voice = item.part === 'step' ? voiceB : voiceA;
@@ -265,27 +289,61 @@
 
     /* The encounter chant: whole → counted → whole. */
     function speakChantFor(token, n, voiceA, voiceB, cbs) {
+      var s = beginUtterance();
       if (!Bank) { if (cbs && cbs.done) cbs.done(); return; }
       ensureCtx();
       warm();
-      runPlan(token, Bank.chantPlan(n), voiceA, voiceB, cbs);
+      runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB, cbs);
     }
 
     /* One whole number, in one voice (a digit key's name, a
      * decoding stage's spoken prompt). Silent when the sprite
-     * is not in hand — a name is feedback, never a wait. */
+     * is not in hand — a name is feedback, never a wait. The
+     * done fires when the name has sounded — or at once when
+     * it cannot sound, and at once when a newer utterance
+     * cuts it (the transport stop ends its source, which
+     * resolves the play), so a caller holding an input lock
+     * on the name always gets it back. */
     function speakName(token, value, voice, done) {
+      beginUtterance();
       var finish = done || function () {};
       if (!capable() || !transport.spriteReady(voice)) { finish(); return; }
       ensureCtx();
       playBuffer(token, slice(voice, value), null).then(finish);
     }
 
+    var responses = makeResponses({ transport: transport,
+      getToken: getToken, beginUtterance: beginUtterance,
+      alive: alive, runPlan: runPlan });
+
+    return { create: null, capable: capable, warm: warm,
+      speakChantFor: speakChantFor, speakName: speakName,
+      speakCorrectResponse: responses.speakCorrectResponse,
+      speakRivalResponse: responses.speakRivalResponse,
+      stop: transport.stop,
+      spritesReady: transport.spritesReady,
+      info: transport.info };
+  }
+
+  /* The two praise responses, composed over the policy's
+   * session machinery (passed in as env): each begins by
+   * superseding whatever is sounding, then chains its
+   * phrase into the number's own chant plan. */
+  function makeResponses(env) {
+    var transport = env.transport;
+    var loadPhrase = transport.loadPhrase;
+    var playBuffer = transport.playBuffer;
+    var chantReady = transport.chantReady;
+
     /* The praise phrase, when its recording is in hand; the
      * response simply continues without it when it is not —
-     * the phrase is a rung of the ladder, not a gate. */
-    function playPhrase(token, voice, kind) {
+     * the phrase is a rung of the ladder, not a gate. A
+     * superseded session's phrase never starts: the load may
+     * resolve after a newer utterance began, and the phrase
+     * must not sound beside it. */
+    function playPhrase(s, token, voice, kind) {
       return loadPhrase(voice, kind).then(function (buffer) {
+        if (!env.alive(s, token)) return null;
         return playBuffer(token, buffer, null);
       });
     }
@@ -294,32 +352,53 @@
      * the number's own sequence — and only when it ends does
      * the party present (the controller's done). */
     function speakCorrectResponse(token, n, voiceA, voiceB, cbs) {
+      var s = env.beginUtterance();
       cbs = cbs || {};
       if (cbs.begin) cbs.begin();
-      playPhrase(token, voiceA, 'praise-great').then(function () {
-        if (token !== getToken() || !Bank) { if (cbs.done) cbs.done(); return; }
-        runPlan(token, Bank.chantPlan(n), voiceA, voiceB,
+      playPhrase(s, token, voiceA, 'praise-great').then(function () {
+        if (!env.alive(s, token) || !Bank) { if (cbs.done) cbs.done(); return; }
+        env.runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB,
           { onStep: cbs.onStep, done: cbs.done });
       });
     }
 
     /* The rival tap's answer: "Good job — almost!", then the
-     * rival number's own chant, led by the other voice. */
+     * rival number's own chant, led by the other voice. The
+     * caller's done is the lockout's release, so it tracks
+     * the AUDIBLE result: it fires when the voiced response
+     * ends (or is cut — a supersede or a stop ends the chain
+     * and the chain's own done answers), and, when the
+     * response cannot voice at all (sprites not in hand),
+     * as soon as the phrase has had its silent moment — an
+     * inaudible march never holds the caller's input. The
+     * silent march itself still runs for any onStep
+     * consumer, exactly as before. */
     function speakRivalResponse(token, rival, voiceA, voiceB, cbs) {
+      var s = env.beginUtterance();
       cbs = cbs || {};
-      playPhrase(token, voiceB, 'praise-almost').then(function () {
-        if (token !== getToken() || !Bank) return;
-        runPlan(token, Bank.chantPlan(rival), voiceB, voiceA,
-          { onStep: cbs.onStep });
+      var doneFired = false;
+      function fireDone() {
+        if (doneFired) return;
+        doneFired = true;
+        if (cbs.done) cbs.done();
+      }
+      /* No audio capability at all settles at once — the
+       * controller's own module-absent convention for the
+       * chant and the correct response: there is no response
+       * to hear, so nothing may hold the caller's lock. */
+      if (!transport.capable()) { fireDone(); return; }
+      playPhrase(s, token, voiceB, 'praise-almost').then(function () {
+        if (!env.alive(s, token) || !Bank) { fireDone(); return; }
+        var plan = Bank.chantPlan(rival);
+        var voiced = chantReady(plan, voiceB, voiceA);
+        env.runPlan(s, token, plan, voiceB, voiceA,
+          { onStep: cbs.onStep, done: fireDone });
+        if (!voiced) fireDone();
       });
     }
 
-    return { create: null, capable: capable, warm: warm,
-      speakChantFor: speakChantFor, speakName: speakName,
-      speakCorrectResponse: speakCorrectResponse,
-      speakRivalResponse: speakRivalResponse, stop: transport.stop,
-      spritesReady: transport.spritesReady,
-      info: transport.info };
+    return { speakCorrectResponse: speakCorrectResponse,
+      speakRivalResponse: speakRivalResponse };
   }
 
   root.CountingVoices = { create: create };

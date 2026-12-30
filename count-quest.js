@@ -73,7 +73,48 @@
   var lastChant = ''; // the last chant's string, as DATA (spoken, never shown)
   function stopSpeech() {
     chantToken++;
+    endResult(); // a stop ends any tap result: its lock goes with it
     if (voices && voices.stop) voices.stop();
+  }
+
+  /* ---------- the tap-result lock ----------
+   * While a tap's spoken result is playing — a wrong
+   * digit's name, the rival's praise and chant — the
+   * exercise's inputs are disabled and the tapped key or
+   * chip wears the result emphasis, so she hears the whole
+   * result of the last tap before another tap can land
+   * (Matt, 2026-12-29: mashing every button piled all the
+   * sounds on top of each other at once). The lock is the
+   * result's own lifetime, never a fixed delay: it releases
+   * from the speech door's done, which fires when the
+   * result ends or is cut. The pad derives its disabled
+   * state and the emphasis from this one state on every
+   * render, the board-done derivation's own pattern; the
+   * decoding chips, which are built once, are synced in
+   * place. */
+  var resultLock = null; // { digit } on the pad, { chipEl } in decoding
+  function beginResult(mark) {
+    resultLock = mark;
+    syncResultLock();
+  }
+  function endResult() {
+    if (!resultLock) return;
+    resultLock = null;
+    syncResultLock();
+  }
+  function syncResultLock() {
+    if (cur && cur.decoding) {
+      var chips = document.querySelectorAll('.cq-chip');
+      Array.prototype.forEach.call(chips, function (chip) {
+        chip.disabled = !!resultLock;
+        chip.classList.toggle('cq-result',
+          !!(resultLock && resultLock.chipEl === chip));
+      });
+    } else if (cur) {
+      buildPad();
+    }
+    var replay = $('chant-replay');
+    if (replay) replay.disabled = !!resultLock;
   }
 
   /* ---------- the shared celebration + exit duties ---------- */
@@ -197,15 +238,16 @@
       });
     } else { begin(); done(); }
   }
-  function playRivalResponse(rivalValue) {
+  function playRivalResponse(rivalValue, done) {
     if (voices && voices.speakRivalResponse) {
-      voices.speakRivalResponse(chantToken, rivalValue, voiceA(), voiceB(), {});
-    }
+      voices.speakRivalResponse(chantToken, rivalValue, voiceA(), voiceB(),
+        { done: done });
+    } else if (done) done();
   }
-  function speakDigitName(d) {
+  function speakDigitName(d, done) {
     if (voices && voices.speakName) {
-      voices.speakName(chantToken, d, voiceA(), null);
-    }
+      voices.speakName(chantToken, d, voiceA(), done);
+    } else if (done) done();
   }
 
   function lightCars(upto) {
@@ -276,7 +318,7 @@
   /* Hear again is AUDIO ONLY (the word page's rule): it
    * replays the chant and touches nothing else. */
   $('chant-replay').addEventListener('click', function () {
-    if (!cur || MODE !== 'encoding') return;
+    if (!cur || MODE !== 'encoding' || resultLock) return;
     lastChant = Bank.chantText(cur.value);
     unlightCars();
     runChant(++chantToken);
@@ -299,12 +341,12 @@
       (revealed ? '' : ' — find the missing digit'));
   }
 
-  /* The digit pad: two true rows, 1–5 over 6–0. The live
-   * choices blow up in place — the target digit at this
-   * position, the rival's digit there when the rival path is
-   * still open, and one near digit — and every other digit
-   * stays small and tappable for exploration, the keyboard's
-   * own grammar carried to digits. */
+  /* The digit pad: the numpad grid built by buildPad below.
+   * The live choices blow up in place — the target digit at
+   * this position, the rival's digit there when the rival
+   * path is still open, and one near digit — and every other
+   * digit stays small and tappable for exploration, the
+   * keyboard's own grammar carried to digits. */
   function liveSet() {
     if (cur.complete || cur.pos >= cur.digits.length) return {};
     var target = cur.digits[cur.pos];
@@ -351,7 +393,10 @@
         b.type = 'button';
         b.dataset.digit = d;
         b.textContent = d;
-        if (cur.locked[d] || cur.complete) {
+        if (resultLock && resultLock.digit === d) {
+          b.classList.add('cq-result');
+        }
+        if (cur.locked[d] || cur.complete || resultLock) {
           b.disabled = true;
           if (cur.locked[d]) b.classList.add('locked');
         }
@@ -363,7 +408,7 @@
   }
 
   function onDigit(btn, d) {
-    if (btn.disabled || cur.complete) return;
+    if (btn.disabled || cur.complete || resultLock) return;
     if (d === cur.digits[cur.pos]) {
       cur.filled += d;
       cur.pos++;
@@ -376,16 +421,19 @@
       }
     } else if (rivalDigit() === d) {
       /* A wrong pick that still teaches a true fact: the
-       * rival's moment is this tap (praise + its own chant). */
+       * rival's moment is this tap (praise + its own chant).
+       * The pad locks for the whole response — the tap's
+       * result — and this key wears the emphasis until the
+       * door says it has ended. */
       cur.clean = false;
       cur.locked[d] = true;
-      playRivalResponse(cur.rival);
-      buildPad();
+      beginResult({ digit: d });
+      playRivalResponse(cur.rival, endResult);
     } else {
       cur.clean = false;
       cur.locked[d] = true;
-      speakDigitName(Number(d)); // the digit's name, softly
-      buildPad();
+      beginResult({ digit: d });
+      speakDigitName(Number(d), endResult); // the digit's name, softly
     }
   }
 
@@ -420,6 +468,9 @@
         }
       },
       playRivalResponse: playRivalResponse,
+      beginResult: beginResult,
+      endResult: endResult,
+      resultLocked: function () { return !!resultLock; },
       playCorrectFor: function (value, done) {
         correctWith(++chantToken, value, done,
           function () { party.fadeMusic(); });
@@ -484,6 +535,15 @@
    * Every turn opens directly on its exercise; the pattern
    * step belongs to the win before it, never to the turn. */
   function beginTurn() {
+    /* The transition stop: every exercise change funnels
+     * through here, and whatever the outgoing exercise was
+     * still saying ends before the next one is dealt — no
+     * sound crosses the transition (the shared exit duties
+     * in solve-party.js do the same at the page boundary,
+     * and the speech door's supersede covers an incoming
+     * exercise whose first sound would otherwise have had
+     * to wait for the old one to finish). */
+    stopSpeech();
     var pick = session.firstPick || rotation.next();
     session.firstPick = null;
     if (!pick) return;
