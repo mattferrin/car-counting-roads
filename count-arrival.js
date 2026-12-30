@@ -81,16 +81,26 @@
   function create(deps) {
     var gate = window.SolveFraming ? window.SolveFraming.gate() : null;
     var startPressed = false;
+    /* The pattern's seats for this page: the eqbar's button
+     * is the top seat; the lower seat is the operation's own
+     * (the strip's replay, or the decode zone's), with its
+     * sound-off note. Decoding's applies only where the
+     * numeral is spoken at all (the scaffolded stages). */
+    var decoding = deps.mode() === 'decoding';
     var controls = window.SolveFraming ? window.SolveFraming.arrivalControls({
       top: deps.$('chant-replay'),
-      lower: deps.lowerEl || null,
-      note: deps.noteEl || null,
-      muted: deps.muted,
+      lower: deps.$(decoding ? 'decode-replay' : 'entry-replay'),
+      note: deps.$(decoding ? 'decode-muted-note' : 'entry-muted-note'),
+      muted: function () { return deps.soundToggle.effectiveMuted(); },
       locked: deps.locked,
-      applies: deps.lowerApplies,
+      applies: decoding
+        ? function () { var c = deps.cur(); return !!c && c.stage <= 2; }
+        : null,
       questionLive: function () { return deps.hold === 'question'; },
       speakingClass: 'cq-speaking'
     }) : null;
+    /* A mute change re-renders the seats from the phase state. */
+    if (controls && deps.soundToggle) deps.soundToggle.subscribe(render);
 
     function phase() { return controls ? controls.phase() : 'none'; }
     function render() { if (controls) controls.render(); }
@@ -132,7 +142,7 @@
      * the exercise presents at once, without Start. */
     function begin() {
       startPressed = false;
-      if (deps.muted && deps.muted()) {
+      if (deps.soundToggle && deps.soundToggle.effectiveMuted()) {
         if (gate) gate.cancel();
         controls.setPhase('open');
         deps.setInput(true);

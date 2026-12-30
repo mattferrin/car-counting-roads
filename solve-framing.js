@@ -209,6 +209,36 @@
       catch (e) { return false; }
     }
     function hide(btn) { if (btn) btn.hidden = true; }
+    /* The render as a PLAN first — which seat stands, with
+     * which face, live or inert — then one uniform apply.
+     * The plan is a pure function of the phase, the mute
+     * state and the page's declared deps, so the seat
+     * states can be reasoned about (and pinned) as data. */
+    function plan(top, lower, isMuted) {
+      var p = { top: null, lower: null };
+      if (isMuted || suspended) return p;
+      if (phase === 'song') {
+        var start = { face: 'Start', disabled: false };
+        if (top) p.top = start; else p.lower = start;
+      } else if (phase === 'question') {
+        p.lower = { face: 'Hear again',
+          disabled: !(deps.questionLive && deps.questionLive()) };
+      } else { // open | none: the steady post-arrival state
+        var applies = !deps.applies || deps.applies();
+        if (lower && applies) {
+          p.lower = { face: 'Hear again',
+            disabled: deps.locked ? !!deps.locked() : null };
+        }
+      }
+      return p;
+    }
+    function applySeat(btn, seatPlan) {
+      if (!btn) return;
+      if (!seatPlan) { btn.hidden = true; return; }
+      btn.hidden = false;
+      seatFace(btn, seatPlan.face);
+      if (seatPlan.disabled !== null) btn.disabled = seatPlan.disabled;
+    }
     function render() {
       var top = deps.top || null;
       var lower = deps.lower || null;
@@ -219,34 +249,9 @@
         lower.classList.toggle(deps.speakingClass,
           !isMuted && phase === 'question');
       }
-      if (isMuted || suspended) { hide(top); hide(lower); return; }
-      if (phase === 'song') {
-        var startSeat = top || lower;
-        if (startSeat) {
-          startSeat.hidden = false;
-          startSeat.disabled = false;
-          seatFace(startSeat, 'Start');
-        }
-        if (top && lower) hide(lower);
-      } else if (phase === 'question') {
-        hide(top);
-        if (lower) {
-          lower.hidden = false;
-          seatFace(lower, 'Hear again');
-          lower.disabled = !(deps.questionLive && deps.questionLive());
-        }
-      } else { // open | none: the steady post-arrival state
-        hide(top);
-        if (lower) {
-          var applies = !deps.applies || deps.applies();
-          if (!applies) hide(lower);
-          else {
-            lower.hidden = false;
-            seatFace(lower, 'Hear again');
-            if (deps.locked) lower.disabled = !!deps.locked();
-          }
-        }
-      }
+      var p = plan(top, lower, isMuted);
+      applySeat(top, p.top);
+      applySeat(lower, p.lower);
     }
     return {
       render: render,

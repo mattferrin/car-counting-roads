@@ -123,17 +123,8 @@
       buildPad();
     }
     /* The seats' disabled state is the arrival controls'
-     * render (solve-framing.js): one phase state, one lock
-     * derivation (the controls' locked dep below reads this
-     * same pair), never a per-seat write that could drift —
-     * the lockstep is the render, not a coordination hope. */
+     * render (solve-framing.js) — never a per-seat write. */
     if (arrival) arrival.render();
-    else {
-      var replay = $('chant-replay');
-      if (replay) replay.disabled = !!(resultLock || replayLock);
-      var stripReplay = $('entry-replay');
-      if (stripReplay) stripReplay.disabled = !!(resultLock || replayLock);
-    }
   }
 
   /* ---------- wrong-pick feedback ----------
@@ -211,9 +202,8 @@
     },
     onReturnVisit: function () {
       $('encounter').hidden = true;
-      /* The seats step aside with the encounter — through
-       * the arrival controls' suspension, not a direct
-       * write; show('encounter') lifts it on resume. */
+      /* The seats step aside with the encounter, through
+       * the controls' suspension (show() lifts it). */
       if (arrival) arrival.setSuspended(true);
     }
   }) : null;
@@ -223,30 +213,17 @@
    * through the shared framing gate; later turns never see it. */
   var arrivalDone = false;
   var arrival = window.CountArrival ? window.CountArrival.create({
-    $: $, party: party,
+    $: $, party: party, soundToggle: soundToggle,
     hold: spec.scenario === 'arrival' ? 'song'
       : spec.scenario === 'arrival-question' ? 'question' : null,
     mode: function () { return MODE; },
-    /* The shared arrival-controls pattern's seats for this
-     * page: the eqbar's button is the top seat; the lower
-     * seat is the operation's own — the calculator strip's
-     * replay for encoding, the decode zone's replay for
-     * decoding — with its passive sound-off note beside it. */
-    lowerEl: MODE === 'decoding' ? $('decode-replay') : $('entry-replay'),
-    noteEl: MODE === 'decoding' ? $('decode-muted-note') : $('entry-muted-note'),
-    muted: function () { return soundToggle.effectiveMuted(); },
+    cur: function () { return cur; },
     locked: function () { return !!(resultLock || replayLock); },
-    lowerApplies: MODE === 'decoding'
-      ? function () { return !!cur && cur.stage <= 2; }
-      : null,
     openingId: function () { return 'cq-arrival-' + (cur ? cur.id : '0'); },
     runQuestion: function (done) { runArrivalQuestion(done); },
     setInput: function (open) { setArrivalInput(open); },
     stopSpeech: stopSpeech
   }) : null;
-  /* A mute change re-renders the seats from the same phase
-   * state (the muted rendering is the controls' own). */
-  if (arrival) soundToggle.subscribe(function () { arrival.render(); });
   /* The arrival's question: the encounter's own opening
    * utterance (see count-arrival.js for the sequence). */
   function runArrivalQuestion(done) {
@@ -311,16 +288,11 @@
   /* ---------- views ---------- */
   function show(section) {
     $('encounter').hidden = section !== 'encounter';
-    /* The seats render from the arrival controls' one
-     * phase state (solve-framing.js) — show() no longer
-     * writes a seat's visibility itself. Showing the
-     * encounter also ends any pattern-visit suspension of
-     * the seats (the return resume path in count-next.js
-     * comes through here). */
+    /* The seats render from the arrival controls' one phase
+     * state; showing the encounter ends their suspension. */
     if (arrival) {
       if (section === 'encounter') arrival.setSuspended(false);
-      arrival.render();
-    }
+      arrival.render(); }
   }
 
   /* ---------- encounter state ---------- */
@@ -441,13 +413,10 @@
    * (Word Solve's rule, Matt, 2026-12-29): a mash press
    * inside it is ignored whole, and the chain's own done,
    * played out or cut, frees it. */
-  /* One replay handler for the seats that can carry a
-   * press: the top seat's Start (the arrival intercepts
-   * it) and the encoding lower seat's Hear again — the
-   * same press, the same lock, the same chant through the
-   * same door. Decoding's lower seat binds its own press
-   * in counting-decode.js, through the same arrival
-   * interception (decodeShared's arrivalPress). */
+  /* One replay handler for the pressable seats: the top
+   * seat's Start (the arrival intercepts it) and the
+   * encoding lower seat's Hear again. Decoding's lower seat
+   * binds its own press in counting-decode.js. */
   function onReplayPress() {
     if (arrival && arrival.press()) return;
     if (!cur || MODE !== 'encoding' || resultLock || replayLock) return;
@@ -535,7 +504,6 @@
       },
       show: show, hideCelebration: hideCelebration,
       arrivalPress: function () { return arrival ? arrival.press() : false; },
-      renderSeats: function () { if (arrival) arrival.render(); },
       questionDeferred: function () { return deferQuestion; },
       skipPrompt: function () { return !!session.skipChant; },
       noteChant: function (text) { lastChant = text; },

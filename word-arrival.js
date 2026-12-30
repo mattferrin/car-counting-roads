@@ -32,7 +32,7 @@
     var arrival = window.ReadingChant.createArrival({
       button: $('chant-replay'),
       note: $('wq-muted-note'),
-      muted: deps.muted,
+      muted: function () { return deps.soundToggle.effectiveMuted(); },
       seatApplies: deps.seatApplies,
       hold: session.holdStart ? 'song' : null,
       playOpening: function () {
@@ -61,6 +61,11 @@
           deps.completeEncounter(false, seedLetter);
         }
       }
+    }
+    /* A mute change re-renders the seat from the same
+     * phase state (the muted rendering is the controls'). */
+    if (deps.soundToggle) {
+      deps.soundToggle.subscribe(function () { arrival.render(); });
     }
     function start() {
       cover(true);

@@ -131,8 +131,7 @@
   function syncResultLock() {
     syncChoiceStates();
     /* The seat's disabled state is the arrival controls'
-     * render (solve-framing.js): its locked dep reads this
-     * same pair — never a per-seat write that could drift. */
+     * render — never a per-seat write that could drift. */
     if (arrivalControls) arrivalControls.render();
   }
 
@@ -189,18 +188,11 @@
    * Song first, finished, then the question — through the shared
    * framing gate, and the seat through the ONE shared
    * arrival-controls pattern (solve-framing.js), whose single
-   * phase state this block drives: the seat carries Start while
-   * the song plays, Hear again (inert) while the question
-   * sounds, Hear again live after; input is ABSENT until the
-   * question has sounded. This page's seat is the pattern's
-   * single (lower) seat, and it applies only to find-shape —
-   * the name direction has no spoken question to repeat. The
-   * 'Listen' face this page used to render in the question
-   * phase is retired: the pattern has no such face, on any
-   * page. Muted (effectiveMuted), the arrival deals and opens
-   * at once — no song leg, no Start, the seat's sound-off
-   * note standing instead. Later turns attempt no song and
-   * ask at once. */
+   * phase state this block drives. This page's seat is the
+   * pattern's single (lower) seat, applying only to find-shape;
+   * the 'Listen' face it used to render in the question phase
+   * is retired (the pattern has no such face). Muted, the
+   * arrival opens at once. Later turns attempt no song. */
   var arrivalGate = window.SolveFraming ? window.SolveFraming.gate() : null;
   var arrivalControls = window.SolveFraming ? window.SolveFraming.arrivalControls({
     top: null, lower: $('chant-replay'), note: $('sq-muted-note'),
