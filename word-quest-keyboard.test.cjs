@@ -115,6 +115,18 @@ function keyByLetter(doc, letter) {
     'completion is encounter state, set at the party choke point');
   ok(kbSrc.includes('wq-board-done'),
     'the keyboard module derives the completion look from that state');
+  ok(kbSrc.includes("c.preview.letter === b.dataset.letter") &&
+     kbSrc.includes('wq-key-selected'),
+    'selected key: the keyboard module derives the selected look from the preview');
+  ok(submitSrc.includes('deps.syncKeyboardState()'),
+    'selected key: a hear re-derives the board state, so the look follows the tap');
+  ok(wqCss.includes('.wq-key-live.wq-key-selected') &&
+     wqCss.includes('dashed'),
+    'selected key: the dashed outline half lives in the page sheet, beside the chip preview');
+  const harmonySrc = fs.readFileSync(path.join(__dirname, 'mathachoo-harmony.css'), 'utf8');
+  ok(harmonySrc.includes('.wq-key-live.wq-key-selected') &&
+     harmonySrc.includes('box-shadow:var(--pc-pressed)'),
+    'selected key: the held pressed ledge lives in the harmony state rules');
   ok(wqCss.includes('.wq-keyboard.wq-board-done'),
     'the completed board wears its muted treatment in the page sheet');
   /* The uniform submit rule (Matt, 2026-12-29, carried
@@ -188,6 +200,33 @@ function keyByLetter(doc, letter) {
     'Hear again at completion: no key is resurrected');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'Hear again at completion: the party still stands');
+  dom.window.close();
+}
+
+/* ---- the previewed letter's key looks selected (Matt,
+ * 2026-12-30) ----
+ * The preview stands in the blank and arms the ✓; the key
+ * she actually picked must carry the selection too, for
+ * exactly as long as the preview stands: one key at a
+ * time, moving with a swap, never toggling off on a
+ * re-tap (her taps are exploration), clearing with the
+ * preview at the submit. */
+{
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival');
+  const doc = start(dom);
+  const selected = () => [...doc.querySelectorAll('#keyboard .wq-key-selected')]
+    .map((b) => b.dataset.letter).sort().join('');
+  eq(selected(), '', 'selected: no key is selected before any tap');
+  keyByLetter(doc, 'k').click(); // preview k
+  eq(selected(), 'k', 'selected: the previewed key wears the selected look');
+  ok(keyByLetter(doc, 'k').classList.contains('wq-key-live'),
+    'selected: the key keeps its live skin (no size or skin change)');
+  keyByLetter(doc, 'c').click(); // swap the preview to c
+  eq(selected(), 'c', 'selected: a different tap moves the look to that key');
+  keyByLetter(doc, 'c').click(); // re-tap the previewed key: hears again
+  eq(selected(), 'c', 'selected: a re-tap never toggles the look off');
+  doc.getElementById('wq-submit').click(); // the submit consumes the preview
+  eq(selected(), '', 'selected: the submit clears the look with the preview');
   dom.window.close();
 }
 
@@ -267,6 +306,10 @@ function keyByLetter(doc, letter) {
   targetChip.click();
   ok(targetChip.classList.contains('wq-chip-preview'),
     'decode: the tap previews the target picture');
+  eq(doc.querySelectorAll('#keyboard .wq-key-selected').length, 0,
+    'decode: a picture preview selects no letter key');
+  ok([...doc.querySelectorAll('#keyboard .wq-key-word')].length > 0,
+    'decode: the word keys keep their enlarged prompt skin beside the preview');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'decode: a tap alone completes nothing');
   doc.getElementById('wq-submit').click();
