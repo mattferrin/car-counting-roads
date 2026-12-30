@@ -195,13 +195,9 @@
   /* The panel's shared pieces live in the UI kit (settings-ui-kit.js):
    * one switch, one slider grammar, one card grammar. */
   var uiKit = window.SettingsUIKit.create({ document: doc, read: read });
-  var el = uiKit.el;
-  var switchInput = uiKit.switchInput;
-  var badgeEl = uiKit.badgeEl;
-  var categoryCard = uiKit.categoryCard;
-  var opRow = uiKit.opRow;
-  var opSection = uiKit.opSection;
-  var syncBridge = uiKit.syncBridge;
+  var el = uiKit.el, switchInput = uiKit.switchInput, badgeEl = uiKit.badgeEl,
+    categoryCard = uiKit.categoryCard, opRow = uiKit.opRow,
+    opSection = uiKit.opSection, syncBridge = uiKit.syncBridge;
 
   function liveConfigRange() {
     try {
@@ -472,11 +468,8 @@
     rangeFieldset: rangeFieldset, read: read, write: write });
   countUI.nodes.forEach(function (n) { countingCard.body.appendChild(n); });
   cards.appendChild(countingCard.card);
-  /* The counting pair's names follow the world toggle in
-   * the same paint, via the gate's render path. */
-  root.WordQuestSettings.applyWorld = function (theme) {
-    countUI.applyWorld(theme);
-  };
+  /* The counting pair's names follow the world toggle in the same paint. */
+  root.WordQuestSettings.applyWorld = function (theme) { countUI.applyWorld(theme); };
 
   var words = categoryCard('words', 'a c', 'Words');
   words.card.setAttribute('data-word-quest-settings', '');
