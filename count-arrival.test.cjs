@@ -328,10 +328,10 @@ async function oneButtonSession() {
     const value = doc.querySelectorAll('#quantity-zone .cq-car').length;
     const digits = String(value).split('');
     for (const d of digits) { key(d).click(); await flush(); }
-    if (digits.length > 1) {
-      doc.querySelector('#digit-pad [data-action="ok"]').click();
-      await flush();
-    }
+    /* The taps only preview (the separate-submit model):
+     * the pad's check is the answer, at every digit count. */
+    doc.querySelector('#digit-pad [data-action="ok"]').click();
+    await flush();
     await endAllSpeech(from); // the praise chain and the chant
     await until(() => partySong(from).filter((s) => s.live).length === 1,
       'session: exercise ' + n + ' gets its celebration song');

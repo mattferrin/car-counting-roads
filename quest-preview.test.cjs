@@ -541,7 +541,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       ...['fresh', 'decode', 'tens', 'decode-tens', 'arrival', 'arrival-question', 'fresh']
         .map((s) => 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=' + s),
       'https://mathachoo.com/test/index.html#countQuest=session',
-      ...['zero', 'decode-zero', 'ribbon-zero', 'ribbon-47', 'decode-ribbon']
+      ...['zero', 'decode-zero', 'ribbon-zero', 'ribbon-47', 'decode-ribbon',
+        'preview', 'preview-zero', 'decode-preview']
         .map((s) => 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=' + s),
       ...['circle', 'square', 'triangle', 'rectangle', 'oval', 'diamond', 'heart', 'star', 'pentagon']
         .flatMap((s) => ['find-shape', 'find-name'].map((d) => 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=' + s + '&dir=' + d))],

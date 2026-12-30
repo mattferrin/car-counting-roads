@@ -44,9 +44,15 @@
  * real numpad's zero is wider than a key, but only a
  * little — 1.5× a single key's width, NOT the full
  * two-column span an earlier cut shipped — and in every
- * other way it is a normal key: the standard key height
- * in both its states and the same face. */
-.cq-key-wide { width: calc(86px * 1.5); height: 96px; }
+ * other way it is a normal key of ITS OWN class: the
+ * class's standard key height (the live key's 96px, the
+ * small key's 40px — count-quest.css) and the class's
+ * glyph, in both its states and the same face. The zero
+ * differs only in width (Matt's key-state rule,
+ * 2026-12-30): this rule declares the width alone, so
+ * no height can leak from the live class into the
+ * small zero again. */
+.cq-key-wide { width: calc(86px * 1.5); }
 /* The staged action keys fill their seats; their glyphs
  * ride the button font size (the lt-icon is 1.15em). */
 .cq-drow-bottom .cq-key-act { width: 100%; }

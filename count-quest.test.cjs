@@ -50,10 +50,20 @@ function chipLabel(doc) {
   return chip ? chip.getAttribute('aria-label') : null;
 }
 function liveDigits(doc) {
-  return [...doc.querySelectorAll('.cq-key-live')].map((b) => b.dataset.digit);
+  return [...doc.querySelectorAll('.cq-key-live[data-digit]')]
+    .map((b) => b.dataset.digit);
 }
 function key(doc, d) {
   return doc.querySelector(`#digit-pad [data-digit="${d}"]`);
+}
+function actKey(doc, a) {
+  return doc.querySelector(`#digit-pad [data-action="${a}"]`);
+}
+/* The answer, under the separate-submit model: tap the
+ * digits (they only preview), then press the pad's check. */
+function answerEncoding(doc, digits) {
+  for (const d of String(digits)) key(doc, d).click();
+  actKey(doc, 'ok').click();
 }
 
 {
@@ -126,20 +136,35 @@ function key(doc, d) {
     'all ten digits are on the one pad surface');
   eq(doc.querySelectorAll('.cq-key-small').length, 7,
     'the other seven digits stay small');
-  // A small key is exploration only: it locks, never completes.
+  // A small key is exploration: its tap only hears and
+  // previews (the separate-submit model) — it locks nothing
+  // and completes nothing.
   const small = doc.querySelector('.cq-key-small');
   const smallDigit = small.dataset.digit;
   small.click();
-  eq(key(doc, smallDigit).disabled, true, 'a wrong small tap locks that digit');
+  eq(key(doc, smallDigit).disabled, false,
+    'a small tap locks nothing — taps are exploration');
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    [smallDigit], 'the tapped digit stands in the answer place');
+  ok(doc.querySelector('#count-equation > span').classList.contains('cq-preview'),
+    'the tapped digit stands as a preview — faint, not yet the answer');
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'a wrong tap never completes the round');
-  // The rival tap locks like a wrong tap; the round continues.
+    'a tap never completes the round');
+  ok(actKey(doc, 'ok') && actKey(doc, 'ok').classList.contains('cq-armed'),
+    'the check stands on the pad, lit, while a preview stands');
+  // The rival tap swaps the preview; the round continues.
   key(doc, '2').click();
-  eq(key(doc, '2').disabled, true, 'the rival tap locks the rival digit');
+  eq(key(doc, '2').disabled, false, 'the rival tap locks nothing either');
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    ['2'], 'the rival tap swaps the preview');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'the rival tap does not complete the round');
-  // The right tap completes IN PLACE and counts the exercise.
+  // Even the right tap is only a preview: the check is the
+  // answer, and it completes IN PLACE and counts.
   key(doc, '1').click();
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'the right tap alone does not complete — the ✓ is the answer');
+  actKey(doc, 'ok').click();
   eq(doc.getElementById('encounter').hidden, false,
     'completion stays on the encounter screen');
   eq(doc.getElementById('celebrate-banner').hidden, false,
@@ -191,21 +216,44 @@ function key(doc, d) {
   const rival = chips.find((c) => c.dataset.role === 'rival');
   const other = chips.find((c) => c.dataset.role === 'other');
   const target = chips.find((c) => c.dataset.role === 'target');
+  const submitRow = doc.getElementById('decode-submit-row');
+  const submit = doc.getElementById('cq-submit');
+  eq(submitRow.hidden, true,
+    'decode: no ✓ exists while no preview stands');
   rival.click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'decode: the rival tap is answered, never a completion');
+    'decode: the rival tap is a preview, never a completion');
   eq(rival.disabled, false, 'decode: the rival choice stays live');
+  ok(rival.classList.contains('cq-preview'),
+    'decode: the tapped chip stands ringed as the preview');
+  eq(submitRow.hidden, false,
+    'decode: the ✓ stands while a preview stands');
   eq(chipLabel(doc), '0 victories this session',
     'decode: nothing counted yet');
-  other.click();
+  // A wrong SUBMIT: the name sounds, the preview stands,
+  // only the first-try credit is spent.
+  submit.click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'decode: a plain-wrong tap is simply not accepted');
-  eq(other.disabled, false, 'decode: the wrong choice is not locked or dimmed');
+    'decode: a wrong submit does not complete');
+  ok(rival.classList.contains('cq-preview'),
+    'decode: the wrong submit leaves the preview standing');
+  eq(rival.disabled, false, 'decode: a wrong submit locks nothing');
+  other.click();
+  ok(other.classList.contains('cq-preview') &&
+    !rival.classList.contains('cq-preview'),
+    'decode: tapping another chip moves the preview');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'decode: a plain-wrong tap is only a preview too');
   target.click();
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'decode: even the target tap is only a preview');
+  submit.click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
-    'decode: the target group completes the exercise');
+    'decode: the ✓ on the target group completes the exercise');
   eq(chipLabel(doc), '1 victories this session',
     'decode: the exercise counts');
+  ok(dom.window.CountingQuest.statText().includes('First-tap completions: 0'),
+    'decode: the first SUBMIT was wrong, so no first-try credit — taps never score');
   eq(dom.window.CountingQuest.chantText(), 'One — one — one.',
     'decode: the reward is the number\u2019s own chant, in full');
   dom.window.close();
@@ -237,15 +285,14 @@ function key(doc, d) {
   deep([...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join(''), '7894561230',
     'tens: the staged pad is the same calculator-order grid');
-  ok(act('back') && act('ok'),
-    'tens: staged entry carries backspace and the check');
-  eq(act('ok').disabled, true,
-    'tens: the check is disabled while nothing is composed');
+  ok(act('back'), 'tens: staged entry carries the backspace');
+  eq(act('ok'), null,
+    'tens: the check does not exist while nothing is composed — hidden, never a dead control');
   key(doc, '3').click();
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
     ['3', '?'], 'tens: the composed digit fills its place and stays');
-  eq(act('ok').disabled, false,
-    'tens: the check lights once a number stands composed');
+  ok(act('ok') && act('ok').classList.contains('cq-armed'),
+    'tens: the check stands lit once a number stands composed');
   key(doc, '5').click();
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
     ['3', '5'], 'tens: the composition stands whole, unjudged');
@@ -284,6 +331,7 @@ function key(doc, d) {
   eq(target.querySelectorAll('.cq-car').length, 34,
     'decode-tens: the target group carries 34 cars');
   target.click();
+  doc.getElementById('cq-submit').click();
   eq(chipLabel(doc), '1 victories this session',
     'decode-tens: the exercise counts');
   eq(dom.window.CountingQuest.chantText(),
@@ -365,7 +413,7 @@ function key(doc, d) {
     const doc = dom.window.document;
     eq(storedPlan(dom).pendingCount, false,
       'handoff: the arrival consumed the counting turn');
-    key(doc, '1').click();
+    answerEncoding(doc, '1');
     eq(doc.getElementById('celebrate-banner').hidden, false,
       'handoff: the counting exercise completes in place');
     doc.getElementById('new-mystery').click();

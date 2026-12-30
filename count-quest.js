@@ -351,14 +351,20 @@
     cur = { id: id, value: value, stage: entry.stage,
       digits: Bank.digitsOf(value), pos: 0, filled: '',
       /* The entry mode is the answer's own shape (Matt,
-       * 2026-12-29): a one-digit answer takes direct
-       * tap-commit; a multi-digit answer takes STAGED entry
-       * — digits compose, a backspace edits, a check submits
-       * — because per-digit commit would retire a "wrong"
-       * digit the answer still needs later (the 0 of 60).
-       * Declared by the digit count — never a setting. */
+       * 2026-12-29): a one-digit answer's preview is the
+       * single tapped digit (direct); a multi-digit answer
+       * takes STAGED composition — digits compose, a
+       * backspace edits — because per-digit judgement would
+       * retire a "wrong" digit the answer still needs later
+       * (the 0 of 60). Both are previews under the
+       * separate-submit model (2026-12-30): the pad's check
+       * is the only answer, and pos/held here never advance
+       * — pos and filled stay at the first digit's scaffold
+       * for the pad's live set. Declared by the digit
+       * count — never a setting. */
       staged: Bank.digitsOf(value).length > 1, entry: '',
-      clean: true, locked: {}, complete: false,
+      preview: null,
+      clean: true, complete: false,
       rival: Bank.rivalFor(value, session.span, Math.random),
       carEls: [] };
     show('encounter');
@@ -449,9 +455,10 @@
 
   /* ---------- the digit pad (count-pad.js) ----------
    * The pad's construction and tap handling are the
-   * CountPad factory's: both entry modes (direct commit
+   * CountPad factory's: both entry modes (direct preview
    * for one-digit answers, staged composition for
-   * multi-digit ones) over this controller's live state. */
+   * multi-digit ones) and the one check submit over this
+   * controller's live state. */
   var countPad = window.CountPad.create({
     $: $, el: el, Bank: Bank,
     getCur: function () { return cur; },
@@ -468,11 +475,10 @@
     cur.complete = true;
     if (numRibbon) numRibbon.renderLine();
     /* The one result the tap-result lock holds for: the
-     * correct answer's sequence — the final digit wears
-     * the emphasis in direct mode, the check key in staged
-     * mode, releasing at the sequence's done. */
-    beginResult(cur.staged ? { ok: true }
-      : { digit: cur.digits[cur.digits.length - 1] });
+     * correct answer's sequence — the check key wears the
+     * emphasis (it is the committing control in both entry
+     * modes now), releasing at the sequence's done. */
+    beginResult({ ok: true });
     buildPad(); // the finished board goes inert under its party
     var firstTap = cur.clean;
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
@@ -574,6 +580,7 @@
     $: $, session: session, mode: MODE, bank: Bank,
     cur: function () { return cur; },
     renderEquation: renderEquation, completeEncounter: completeEncounter,
+    commitEntry: function () { countPad.submitPreview(); },
     beginTurn: beginTurn,
     noteChant: function (text) { lastChant = text; },
     markArrivalDone: function () { arrivalDone = true; } }) : null;

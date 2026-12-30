@@ -11,8 +11,10 @@
  * was disabled and the exercise could not be completed.
  * Multi-digit answers now STAGE: digits compose in the
  * equation, backspace edits, the check submits, nothing is
- * judged per digit. One-digit answers keep direct
- * tap-commit exactly as before.
+ * judged per digit. One-digit answers preview the tapped
+ * digit and submit by the same check (the separate-submit
+ * model, 2026-12-30 — this suite's completeCurrent drives
+ * both modes through it).
  *
  * Serving legality: the page deals only what the parent's
  * configured span holds — the bank IS the span, the
@@ -132,10 +134,10 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     .map((b) => b.dataset.digit).join(''), '7894561230',
     'staged pad: calculator order, zero last of the digits');
   deep([...doc.querySelectorAll('#digit-pad [data-action]')]
-    .map((b) => b.dataset.action), ['back', 'ok'],
-    'staged pad: backspace then check complete the bottom row');
-  eq(act(doc, 'ok').disabled, true,
-    'staged: the check is disabled while the composition is empty');
+    .map((b) => b.dataset.action), ['back'],
+    'staged pad: the bottom row opens with the backspace alone — the check does not exist yet');
+  eq(act(doc, 'ok'), null,
+    'staged: no check exists while the composition is empty — hidden, never a dead control');
   const statsBefore = dom.window.CountingQuest.statText();
   /* The old brick path first: a tap on 0 before anything
    * else. Under per-digit commit this locked 0 for the
@@ -143,6 +145,11 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   key(doc, '0').click();
   deep(eqSpans(doc), ['0', '?'], 'staged: the leading tap composes, unjudged');
   eq(key(doc, '0').disabled, false, 'staged: the zero key is NOT locked');
+  deep([...doc.querySelectorAll('#digit-pad [data-action]')]
+    .map((b) => b.dataset.action), ['back', 'ok'],
+    'staged pad: backspace then check complete the bottom row once a number stands');
+  ok(act(doc, 'ok').classList.contains('cq-armed'),
+    'staged: the check stands armed — green, inviting — while a preview stands');
   key(doc, '6').click();
   deep(eqSpans(doc), ['6', '?'],
     'staged: a leading zero is replaced, not kept (the keypad rule)');
@@ -181,7 +188,7 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   const firsts = (s) => Number(/First-tap completions: (\d+)/.exec(s)[1]);
   eq(count(statsAfter), count(statsBefore) + 1, 'staged: the exercise counts once');
   eq(firsts(statsAfter), firsts(statsBefore),
-    'staged: the wrong submission spent the first-try credit, as a wrong tap does');
+    'staged: the wrong submission spent the first-try credit — scoring keys off the first submit');
   dom.window.close();
 }
 
@@ -215,12 +222,23 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   ok(!!backRule, 'parity: backspace and check share one seat rule');
   eq(Number(backRule[1]) / digit, 0.75,
     'parity: the keypad backspace and check are 0.75x their digit key');
-  /* Heights: one key height per pad, the zero included —
-   * Count's from its live-key rule, the keypad's from its
-   * single key rule (no per-key height override exists). */
+  /* Heights: one key height per class, the zero included —
+   * the wide zero declares WIDTH ALONE in the shared sheet,
+   * so the live zero stands at the live key's height and
+   * the small zero at the small key's (Matt's key-state
+   * rule, 2026-12-30: the zero differs only in width —
+   * the 96px height and 40px glyph it used to leak into
+   * its small state are gone). */
   const liveH = Number(/\.cq-key-live \{[^}]*height: (\d+)px/.exec(cq)[1]);
-  const wideH = Number(/\.cq-key-wide \{[^}]*height: (\d+)px/.exec(np)[1]);
-  eq(wideH, liveH, 'parity: Count\u2019s zero stands at the standard key height');
+  ok(!/\.cq-key-wide\s*\{[^}]*height/.test(np),
+    'parity: the wide zero carries no height of its own — width is its only difference');
+  const smallH = Number(/\.cq-key-small \{[^}]*height: (\d+)px/.exec(cq)[1]);
+  ok(liveH > 0 && smallH > 0 && liveH !== smallH,
+    'key states: each key class keeps its one height in every state');
+  ok(!/\.cq-key-small\.cq-key-wide\s*\{[^}]*font-size/.test(cq),
+    'key states: the small zero wears the small keys\u2019 glyph size — no oversized glyph');
+  ok(/\.cq-key-small \{[^}]*border: 2px solid var\(--pc-rim\)/.test(cq),
+    'key states: the small key wears its rim border — its Button Whites face has a visible boundary');
   ok(/\.keypad-key \{[^}]*min-height: 56px/.test(modal),
     'parity: the keypad\u2019s one key rule sets every key\u2019s height');
   ok(!/\.keypad-key\.(keypad-zero|keypad-back)[^{]*\{[^}]*height/.test(modal + np),

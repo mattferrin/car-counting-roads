@@ -684,3 +684,18 @@ body:has(> .page .wq-board) .wq-mic.listening {
 body:has(> .page .wq-board) .wq-key-small.wq-key-word {
   background:var(--mh-track);color:var(--mh-muted);border-color:transparent;box-shadow:none;
 }
+/* Count Solve's armed check (the separate-submit model,
+ * 2026-12-30): the pad's ✓ key while a preview stands —
+ * the confirm family's green fill (--good, math's keypad
+ * ✓ face) with a white glyph and the shared raised ledge,
+ * pulsing its invitation (cq-check-pulse, count-quest.css).
+ * A background-changing state, so it lives here after the
+ * whites list like the wq states above; registered as the
+ * cq-key-live 'check-armed' variant. */
+body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed {
+  background:var(--good);border-color:var(--good);color:#fff;
+  animation:cq-check-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed {animation:none;}
+}

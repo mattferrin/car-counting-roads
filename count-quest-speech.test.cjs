@@ -195,18 +195,21 @@ async function encodingSection() {
     eq(dom.window.CountingQuest.arrivalState(), 'open',
       'arrival: the exercise opens when its question ends');
 
-    // A wrong small key: its name sounds, UNLOCKED.
+    // A small key tap: its name sounds, UNLOCKED — and the
+    // key itself stays live (the separate-submit model:
+    // a tap is a preview, and nothing about a preview can
+    // retire a key).
     key(doc, '7').click();
     await until(() => liveSpeech(from).length === 1, 'encoding: the name sounds');
     const name7 = liveSpeech(from)[0];
     eq(key(doc, '8').disabled, false,
-      'unlocked: the pad stays live while a wrong name sounds');
+      'unlocked: the pad stays live while a name sounds');
     eq(key(doc, '1').disabled, false,
       'unlocked: the correct key stays live, above all');
-    eq(key(doc, '7').disabled, true,
-      'unlocked: the wrong key itself retires (the ordinary wrong-tap rule)');
+    eq(key(doc, '7').disabled, false,
+      'unlocked: the tapped key itself stays live — nothing retires');
     eq(doc.querySelectorAll('.cq-result').length, 0,
-      'unlocked: no key wears the result emphasis for a wrong pick');
+      'unlocked: no key wears the result emphasis for a preview');
 
     // A mash tap LANDS now: it cuts the sounding name at
     // the door and speaks its own.
@@ -216,8 +219,8 @@ async function encodingSection() {
       'interrupt: the next tap cuts the sounding name at the door');
     await until(() => liveSpeech(from).length === 1,
       'interrupt: the new name sounds, alone');
-    eq(key(doc, '8').disabled, true,
-      'interrupt: the second wrong key retires too');
+    eq(key(doc, '8').disabled, false,
+      'interrupt: the second tapped key stays live too');
     eq(key(doc, '1').disabled, false,
       'interrupt: the pad is still live');
     liveSpeech(from)[0].finish();
@@ -236,11 +239,13 @@ async function encodingSection() {
 }
 
 /* The rival key: no ceremony at all — its name alone,
- * unlocked, exactly like any wrong key. The correct tap
- * lands DURING the name: it cuts the name at the door,
- * and the lock engages for the correct sequence alone,
- * the tapped key wearing the emphasis until the sequence
- * ends and the party presents. */
+ * unlocked, exactly like any other key's preview. The
+ * correct tap lands DURING the name: it cuts the name at
+ * the door and swaps the preview — and still nothing is
+ * answered. The CHECK press is what engages the lock,
+ * for the correct sequence alone, the check key wearing
+ * the emphasis until the sequence ends and the party
+ * presents. */
 async function encodingRivalSection(doc, from) {
   const before = speechSources(from).length;
   key(doc, '2').click();
@@ -251,18 +256,22 @@ async function encodingRivalSection(doc, from) {
   ok(!started[0].buffer || !started[0].buffer.__file,
     'rival: the one sound is a number name, not a phrase clip');
   eq(key(doc, '1').disabled, false,
-    'rival: the pad stays live — no lock for a wrong pick');
+    'rival: the pad stays live — no lock for a preview');
   eq(doc.querySelectorAll('.cq-result').length, 0,
-    'rival: no emphasis for a wrong pick');
+    'rival: no emphasis for a preview');
   key(doc, '1').click(); // the correct tap, mid-name
   await flush();
   eq(nameSrc.stopped, true,
     'interrupt: the correct tap cuts the rival\u2019s name at once');
+  ok(!allKeysDisabled(doc),
+    'preview: the correct tap alone takes no lock — it is not the answer');
+  doc.querySelector('#digit-pad [data-action="ok"]').click();
   await until(() => liveSpeech(from).length >= 1, 'correct: the ladder sounds');
   ok(allKeysDisabled(doc),
     'correct lock: every pad key is disabled during the correct sequence');
-  ok(key(doc, '1').classList.contains('cq-result'),
-    'correct lock: the correct key wears the emphasis');
+  ok(doc.querySelector('#digit-pad [data-action="ok"]')
+      .classList.contains('cq-result'),
+    'correct lock: the check key wears the emphasis — it made the answer');
   await endAllSpeech(from);
   await flush();
   eq(doc.querySelectorAll('.cq-result').length, 0,
@@ -332,8 +341,8 @@ async function decodingSection() {
 
     // The other wrong quantity behaves identically — and
     // the target tap lands DURING its name, cuts it at the
-    // door, and takes the lock for the correct sequence
-    // alone.
+    // door, and moves the preview. The ✓ press takes the
+    // lock, for the correct sequence alone.
     other.click();
     await until(() => liveSpeech(from).length === 1,
       'decoding: the other name sounds');
@@ -342,6 +351,12 @@ async function decodingSection() {
     await flush();
     eq(otherName.stopped, true,
       'decoding interrupt: the target tap cuts the sounding name');
+    ok(chips.every((c) => !c.disabled),
+      'decoding preview: the target tap alone takes no lock');
+    ok(target.classList.contains('cq-preview'),
+      'decoding preview: the target chip stands ringed as the preview');
+    doc.getElementById('cq-submit').click();
+    await flush();
     ok(chips.every((c) => c.disabled),
       'decoding lock: every choice is disabled during the correct sequence');
     ok(target.classList.contains('cq-result'),

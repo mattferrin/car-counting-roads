@@ -12,14 +12,20 @@
  * of the pad's box — the child types at the pad, so the
  * entry display repeats where she is typing. entrySlots
  * describes what she has entered from the encounter
- * state alone (staged: the composed digits stand where
- * they were typed and the places still to come stay
- * question marks; direct: the positions filled so far
- * stand, the rest stay question marks; revealed: the
- * whole answer), and renderEquation renders that ONE
+ * state alone, and renderEquation renders that ONE
  * description into both hosts in the same pass — one
  * source of truth, two renderings, never a second state
- * that could drift. */
+ * that could drift.
+ *
+ * What she has entered is a PREVIEW (the separate-submit
+ * model, 2026-12-30): not yet the answer, so it stands
+ * in the game's not-yet-real language — faint, in the
+ * dashed question box (the cq-preview slot) — in both
+ * hosts alike. Staged: the composed digits stand where
+ * they were typed and the places still to come stay
+ * question marks. Direct: the tapped digit stands alone
+ * in the one slot, or the slot stays a question mark.
+ * Revealed (a correct submit): the whole answer, solid. */
 (function (root) {
   'use strict';
 
@@ -33,10 +39,15 @@
       if (revealed) return [{ cls: 'q revealed', text: String(cur.value) }];
       var slots = [];
       cur.digits.forEach(function (d, i) {
-        var filled = cur.staged ? i < cur.entry.length : i < cur.pos;
-        slots.push(filled
-          ? { cls: null, text: cur.staged ? cur.entry.charAt(i) : d }
-          : { cls: 'q', text: '?' });
+        if (cur.staged) {
+          slots.push(i < cur.entry.length
+            ? { cls: 'q cq-preview', text: cur.entry.charAt(i) }
+            : { cls: 'q', text: '?' });
+        } else {
+          slots.push(cur.preview != null
+            ? { cls: 'q cq-preview', text: cur.preview }
+            : { cls: 'q', text: '?' });
+        }
       });
       return slots;
     }

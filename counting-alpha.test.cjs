@@ -293,8 +293,11 @@ function stubGeometry(dom, cardW, cardH, box) {
     'zero: the 0 key is a live choice in this exercise');
   eq(doc.querySelector('.cq-num'), null, 'zero: no ribbon while the question is open');
   zeroKey.click();
+  eq(doc.querySelector('#count-equation .q.revealed'), null,
+    'zero: tapping 0 only previews it — the tap is not the answer');
+  doc.querySelector('#digit-pad [data-action="ok"]').click();
   eq(doc.querySelector('#count-equation .q.revealed').textContent, '0',
-    'zero: tapping 0 commits it');
+    'zero: the check commits the previewed 0');
   eq(dom.window.CountingQuest.chantText(), 'Zero — zero.',
     'zero: its chant is the name twice — the canonical zero, spoken whole');
   ok(doc.querySelector('.cq-num'), 'zero: the completion earns the ribbon');
@@ -314,8 +317,11 @@ function stubGeometry(dom, cardW, cardH, box) {
     'decode-zero: the zero chip is an EMPTY chip');
   eq(target.textContent.trim(), '', 'decode-zero: the empty chip carries no glyph');
   target.click();
+  eq(dom.window.CountingQuest.statText().includes('Encounters completed: 1'), false,
+    'decode-zero: tapping the empty chip only previews it');
+  doc.getElementById('cq-submit').click();
   ok(dom.window.CountingQuest.statText().includes('Encounters completed: 1'),
-    'decode-zero: the empty chip completes the exercise');
+    'decode-zero: the ✓ commits the empty chip');
   ok(doc.querySelector('.cq-num'),
     'decode-zero: its completion earns the ribbon, negatives and all');
   dom.window.close();
@@ -327,6 +333,9 @@ function stubGeometry(dom, cardW, cardH, box) {
   const doc = dom.window.document;
   eq(doc.querySelector('.cq-num'), null, 'fresh: no ribbon while the question is open');
   doc.querySelector('#digit-pad [data-digit="1"]').click();
+  eq(doc.querySelector('.cq-num'), null,
+    'fresh: a preview is not a completion — no ribbon yet');
+  doc.querySelector('#digit-pad [data-action="ok"]').click();
   ok(doc.querySelector('.cq-num'), 'fresh: the completion paints the ribbon');
   doc.getElementById('new-mystery').click();
   ok(doc.body.classList.contains('pattern-entry'),

@@ -97,7 +97,8 @@
        * order (which deals zero last). */
       var firstId = deal[0];
       if (spec.scenario === 'zero' || spec.scenario === 'decode-zero' ||
-          spec.scenario === 'ribbon-zero') firstId = '0';
+          spec.scenario === 'ribbon-zero' ||
+          spec.scenario === 'preview-zero') firstId = '0';
       if (spec.scenario === 'decode-ribbon') firstId = '7';
       if (firstId !== deal[0]) {
         deal = [firstId].concat(deal.filter(function (id) {
@@ -111,6 +112,15 @@
     if (spec.scenario === 'ribbon-zero' || pinned47 ||
         spec.scenario === 'decode-ribbon') {
       out.startCompleted = true;
+      out.skipChant = true;
+    }
+    /* The preview links land with a preview standing and
+     * nothing committed (the seed deals it through the tap
+     * door); the question chant does not precede a state
+     * the link exists to show. */
+    if (spec.scenario === 'preview' || spec.scenario === 'preview-zero' ||
+        spec.scenario === 'decode-preview') {
+      out.startPreview = true;
       out.skipChant = true;
     }
   }
@@ -132,10 +142,15 @@
    * operation the name declares. 'ribbon-zero',
    * 'ribbon-47' and 'decode-ribbon' are the number
    * ribbon's links: they land on a completion (see
-   * startCompleted in create above). */
+   * startCompleted in create above). 'preview',
+   * 'preview-zero' and 'decode-preview' are the
+   * separate-submit model's links: they land with a
+   * preview standing and the check lit (see startPreview
+   * in seedPicks above). */
   var SCENARIOS = ['fresh', 'decode', 'tens', 'decode-tens',
     'arrival', 'arrival-question', 'zero', 'decode-zero',
-    'ribbon-zero', 'ribbon-47', 'decode-ribbon'];
+    'ribbon-zero', 'ribbon-47', 'decode-ribbon',
+    'preview', 'preview-zero', 'decode-preview'];
 
   function validPair(key, value) {
     if (key === 'v') return value === '1';

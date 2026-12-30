@@ -1254,10 +1254,21 @@ const ENTRIES = [
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
+    // The pad's check key, armed (the separate-submit
+    // model, 2026-12-30): while a preview stands the check
+    // wears the confirm family's green fill — math's
+    // keypad ✓ face (--good) with a white glyph — declared
+    // as a variant, the wq-key-word pattern. It exists
+    // only while armed, so the variant IS its rest state.
+    variants: [
+      { name: 'check-armed', addClasses: ['cq-key-act', 'cq-armed'],
+        expect: { rest: { background: 'var(--good)', color: '#ffffff', borderColor: 'var(--good)', shadow: RAISED } } },
+    ],
     // Claims include the shared Count Solve disabled-flat list,
     // claimed once, here.
     claims: [
       '.cq-key-live',
+      'body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed',
       'body:has(> .page .cq-board) :is(.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser,.pill.sound):disabled',
     ],
     anchors: ['cq-key-live'],
@@ -1267,8 +1278,14 @@ const ENTRIES = [
     element: { tag: 'button', classes: ['cq-key-small'] },
     ancestors: [{ id: 'digit-pad' }],
     exception: null,
+    // The rim border is the key-state fix (Matt, 2026-12-30):
+    // the small key previously declared a transparent border,
+    // so on the white calculator box its white face had no
+    // visible boundary at all once the disabled rule stripped
+    // its ledge — bare numerals in the done state. It wears
+    // the rim every other Count pressable wears.
     expect: {
-      rest: { background: '#ffffff', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'transparent', shadow: RAISED },
+      rest: { background: '#ffffff', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
@@ -1287,6 +1304,28 @@ const ENTRIES = [
     },
     claims: ['.cq-chip'],
     anchors: ['cq-chip'],
+  },
+  {
+    id: 'cq-submit', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', id: 'cq-submit', classes: ['cq-submit'] },
+    ancestors: [{ id: 'board' }],
+    // The decoding ✓ submit (the separate-submit model,
+    // 2026-12-30): Word Solve's #wq-submit's twin in
+    // behaviour — hidden whenever no preview stands, never
+    // disabled, so no disabled face is declared — wearing
+    // the armed check's face, the confirm family's green
+    // fill (--good, math's keypad ✓), because it only ever
+    // appears armed. Its ledge is the shared raised one;
+    // its pulse animates the shadow around it (the
+    // new-mystery precedent: an animation is not a face
+    // declaration).
+    exception: 'semantic-green-confirm — the decoding check keeps the confirm family\u2019s green fill in every state it can appear in; it is hidden, never disabled, while no preview stands',
+    expect: {
+      rest: { background: 'var(--good)', color: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--good)', shadow: RAISED },
+      active: { shadow: PRESSED },
+    },
+    claims: ['.cq-submit', '.cq-submit:active'],
+    anchors: ['id="cq-submit"'],
   },
 
   /* ---------------- Shape Solve (shape-quest.html) ----------------

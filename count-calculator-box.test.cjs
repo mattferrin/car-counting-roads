@@ -20,10 +20,12 @@
  *  - the box is a FRAME, not a shrink: the keys keep
  *    their kids-game scale (86×96, the zero at 1.5×) and
  *    the box grows to fit them;
- *  - exploratory taps stay free: a wrong digit speaks
- *    its name and nothing more — no penalty, no lock, no
- *    emphasis — exactly the #294 wrong-pick behaviour,
- *    unchanged by the box.
+ *  - exploratory taps stay free: a digit tap speaks its
+ *    name and previews it — no penalty, no lock, no
+ *    emphasis — the #294 wrong-pick behaviour, generalised
+ *    by the separate-submit model (2026-12-30): no tap is
+ *    wrong any more, because no tap is an answer; the
+ *    pad's check is.
  * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -130,7 +132,7 @@ function advance(dom) {
   dom.window.close();
 }
 
-/* ---- direct mode: one slot, exploratory taps stay free ---- */
+/* ---- direct mode: one slot, taps preview, the check answers ---- */
 {
   const dom = bootSpan({ lower: 0, upper: 10 });
   const doc = dom.window.document;
@@ -139,18 +141,25 @@ function advance(dom) {
   deep(stripSlots(doc), [{ text: '?', cls: 'q' }],
     'direct: the strip shows its single slot');
   key(doc, '3').click(); // exploration: not the answer
-  syncEq(doc, 'an exploratory tap changes no slot');
-  eq(key(doc, '3').disabled, true,
-    'direct: the explored key retires itself (the ordinary wrong-tap rule)');
+  syncEq(doc, 'an exploratory tap previews in both hosts at once');
+  deep(stripSlots(doc), [{ text: '3', cls: 'q cq-preview' }],
+    'direct: the explored digit stands faint in the strip — a preview, not an answer');
+  eq(key(doc, '3').disabled, false,
+    'direct: the explored key does NOT retire — taps are exploration, nothing locks');
   eq(key(doc, '1').disabled, false,
     'direct: the pad stays live after exploration — no lock');
   eq(doc.querySelectorAll('#digit-pad .cq-result').length, 0,
     'direct: no emphasis wears on an exploratory tap');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'direct: an exploratory tap completes nothing');
   key(doc, '5').click(); // another exploratory tap, still free
-  eq(key(doc, '1').disabled, false,
-    'direct: a second exploratory tap costs nothing either');
+  deep(stripSlots(doc), [{ text: '5', cls: 'q cq-preview' }],
+    'direct: a second exploratory tap swaps the preview, costing nothing');
   key(doc, '1').click();
-  syncEq(doc, 'the direct answer reveals');
+  deep(stripSlots(doc), [{ text: '1', cls: 'q cq-preview' }],
+    'direct: even the answer digit stands as a preview until the check');
+  act(doc, 'ok').click();
+  syncEq(doc, 'the check reveals the direct answer in both hosts');
   deep(stripSlots(doc), [{ text: '1', cls: 'q revealed' }],
     'direct: the revealed slot stands in the box');
   dom.window.close();
@@ -242,9 +251,11 @@ async function replaySection() {
   eq(stripBtn.disabled, false, 'replay: the strip seat frees with the replay');
   eq(mainBtn.disabled, false, 'replay: the main seat frees with it');
 
-  /* Exploratory taps stay free beside the box: a wrong
-   * digit's name sounds, nothing locks, nothing is
-   * emphasised, and the correct tap lands mid-name. */
+  /* Exploratory taps stay free beside the box: a digit's
+   * name sounds, nothing locks, nothing is emphasised,
+   * and the next tap cuts the name and swaps the preview.
+   * The check — pressed after the exploration — is what
+   * completes the exercise. */
   key(doc, '7').click();
   await until(() => liveSpeech(from).length === 1, 'explore: the name sounds');
   const nameSrc = liveSpeech(from)[0];
@@ -254,11 +265,14 @@ async function replaySection() {
     'explore: no emphasis for an exploratory tap');
   key(doc, '1').click();
   await flush();
-  eq(nameSrc.stopped, true, 'explore: the correct tap cuts the name and lands');
+  eq(nameSrc.stopped, true, 'explore: the next tap cuts the name and lands');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'explore: the correct tap is still only a preview — nothing completes');
+  act(doc, 'ok').click();
   await endAllSpeech(from);
   await flush();
   eq(doc.getElementById('celebrate-banner').hidden, false,
-    'explore: the exercise completes after free exploration');
+    'explore: the check completes the exercise after free exploration');
   dom.window.close();
 }
 
