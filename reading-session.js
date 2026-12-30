@@ -157,10 +157,15 @@
      * the guard is a safety net, not a path play can reach. */
     var wqSettings = (window.WordQuestSettings && window.WordQuestSettings.read)
       ? window.WordQuestSettings.read() : null;
-    var pinnedScenario = ['stage4', 'naked', 'rotation', 'digraph',
-      'sounds4', 'sounds5', 'decode-stage4', 'decode-naked', 'decode-sun',
-      'cake-middle', 'sun-middle', 'hammer-final', 'pig-middle']
-      .indexOf(spec.scenario) >= 0;
+    /* Pinned = seeded (the seed fixes the word, so the span
+     * must not filter the bank first) plus the two span-shaped
+     * links, whose bank IS their range. Derived from SEEDS, so
+     * a new seeded scenario is pinned by construction — this
+     * classification was once restated by hand as a third list
+     * naming the same fact, and a seed added without updating
+     * it would have been silently span-filtered. */
+    var pinnedScenario = Object.keys(SEEDS).indexOf(spec.scenario) >= 0 ||
+      spec.scenario === 'sounds4' || spec.scenario === 'sounds5';
     var bank = IDS;
     if (!pinnedScenario && wqSettings) {
       /* Each operation reads its OWN span from the settings record:
@@ -287,5 +292,6 @@ function stateText(ctx) {
 
   window.ReadingSession = { create: create, parseScenario: parseScenario,
     stateText: stateText, createRecorder: createRecorder,
-    encounterState: encounterState, SCENARIOS: SCENARIOS };
+    encounterState: encounterState, SCENARIOS: SCENARIOS,
+    SEED_KEYS: Object.keys(SEEDS) };
 })();

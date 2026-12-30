@@ -478,4 +478,31 @@ function mulberry(seed) {
   dom.window.close();
 }
 
+/* ---- one scenario classification ----
+ * Which scenarios are "pinned" (their seed fixes the word,
+ * so the settings span must not filter the bank first) is
+ * DERIVED from the seed table — Object.keys(SEEDS), plus the
+ * two span-shaped links. It was once restated by hand inside
+ * create() as a third list naming the same fact as SEEDS and
+ * SCENARIOS; a seed added without updating that list would
+ * have been silently span-filtered. No hand list may return,
+ * and every seeded scenario must be a catalog scenario (a
+ * seed the catalog does not know is a state link that can
+ * never arrive). */
+{
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const sessionSrc = read('reading-session.js');
+  ok(sessionSrc.includes('Object.keys(SEEDS)') &&
+     !/pinnedScenario = \[/.test(sessionSrc),
+    'one classification: pinned is derived from SEEDS, never restated by hand');
+  const dom = new JSDOM('<!DOCTYPE html><body></body>',
+    { runScripts: 'outside-only', url: 'https://example.test/' });
+  dom.window.eval(sessionSrc);
+  const RS = dom.window.ReadingSession;
+  ok(RS.SEED_KEYS.length >= 10 &&
+     RS.SEED_KEYS.every((k) => RS.SCENARIOS.indexOf(k) >= 0),
+    'one classification: every seeded scenario is a catalog scenario');
+  dom.window.close();
+}
+
 console.log(`word-quest: ${checks} checks passed`);
