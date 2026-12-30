@@ -368,6 +368,30 @@
       ? '?theme=' + plan.theme : '');
   }
 
+  /* Each non-math subject's handoff state: where its
+   * rotation snapshot rides in the plan, the pending flag
+   * its arrival consumes, and the page that serves it. One
+   * table — a new subject (Counting next) adds one entry,
+   * not another branch in advanceFrom. */
+  var TURN_HANDOFF = {
+    words: { snapshotKey: 'wordSnapshot', pendingKey: 'pendingWord',
+      pageFor: function (plan) { return wordPageFor(plan); } },
+    shapes: { snapshotKey: 'shapesSnapshot', pendingKey: 'pendingShapes',
+      pageFor: function (plan) { return shapesPageFor(plan); } }
+  };
+
+  /* The next word turn's operation, stored on every handoff:
+   * with both word operations on, word turns alternate; with
+   * one on, it is always that one. Null when the handoff
+   * carries no word-mode information. */
+  function nextWordMode(info) {
+    if (!info.wordOps) return null;
+    if (info.wordMode !== 'decoding' && info.wordMode !== 'encoding') return null;
+    return info.wordOps.decoding && info.wordOps.encoding
+      ? (info.wordMode === 'encoding' ? 'decoding' : 'encoding')
+      : info.wordMode;
+  }
+
   function advanceFrom(subject, info) {
     info = info || {};
     var plan = read();
@@ -380,30 +404,17 @@
     if (info.theme) {
       plan.theme = info.theme === 'mermaids' ? 'mermaids' : 'cars';
     }
-    if (info.snapshot !== undefined) {
-      if (subject === 'words') plan.wordSnapshot = info.snapshot;
-      if (subject === 'shapes') plan.shapesSnapshot = info.snapshot;
+    var fromHand = TURN_HANDOFF[subject];
+    if (info.snapshot !== undefined && fromHand) {
+      plan[fromHand.snapshotKey] = info.snapshot;
     }
-    /* The next word turn's operation, stored on every handoff:
-     * with both word operations on, word turns alternate; with
-     * one on, it is always that one. */
-    if (info.wordOps && (info.wordMode === 'decoding' || info.wordMode === 'encoding')) {
-      plan.wordMode = info.wordOps.decoding && info.wordOps.encoding
-        ? (info.wordMode === 'encoding' ? 'decoding' : 'encoding')
-        : info.wordMode;
-    }
-    if (next === 'words') {
-      plan.pendingWord = true;
-      save(plan);
-      navigate(wordPageFor(plan));
-    } else if (next === 'shapes') {
-      plan.pendingShapes = true;
-      save(plan);
-      navigate(shapesPageFor(plan));
-    } else {
-      save(plan);
-      navigate(plan.mathPage + '?theme=' + plan.theme);
-    }
+    var wm = nextWordMode(info);
+    if (wm) plan.wordMode = wm;
+    var nextHand = TURN_HANDOFF[next];
+    if (nextHand) plan[nextHand.pendingKey] = true;
+    save(plan);
+    navigate(nextHand ? nextHand.pageFor(plan)
+      : plan.mathPage + '?theme=' + plan.theme);
     return true;
   }
 

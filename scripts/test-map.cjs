@@ -273,7 +273,8 @@ const AREAS = {
     files: [
       'index.html', 'games.html', 'games.js', 'profiles.js',
       'count-quest-card.js', 'word-quest-settings.js',
-      'settings-ui-kit.js', 'counting-settings-ui.js',
+      'settings-ui-kit.js', 'counting-settings-ui.js', 'settings-op-sections.js',
+      'shapes-settings-ui.js',
       'solve-session.js', 'parent-games.js',
       'subject-badges.js',
       'parent-settings.js', 'dual-range.js', 'adult-nav.css', 'adult-nav.js',
@@ -574,6 +575,8 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'counting-cars.js', reason: 'quest silo subject at the root: the Count Solve car-group builder (one quantity of cars for the encoding given and decoding choices, hue by place value), loaded by count-quest.html at the slice root path' },
   { file: 'settings-ui-kit.js', reason: 'site silo subject at the root: the Parental Settings panel\u2019s shared UI pieces (element builder, switch, badge, category card, operation row/section, sync bridge) as one factory, loaded by index.html and games.html at the slice root path' },
   { file: 'counting-settings-ui.js', reason: 'site silo subject at the root: Count Solve\u2019s Parental Settings sections (the counting pair inside Numbers) as one factory over the settings UI kit, loaded by index.html and games.html at the slice root path' },
+  { file: 'settings-op-sections.js', reason: 'site silo subject at the root: the Arithmetic and Words operation-section builders for Parental Settings as one factory over the settings UI kit, loaded by index.html at the slice root path' },
+  { file: 'shapes-settings-ui.js', reason: 'site silo subject at the root: Shape Solve\u2019s Parental Settings sections (the Shapes pair: find the shape, find the name) as one factory over the settings UI kit, loaded by index.html at the slice root path' },
   { file: 'theme-vocab.js', reason: 'site silo subject at the root: the themes\u2019 own vocabulary (each world\u2019s countable-object nouns — thing/things/thingsTitle) as one declaration, read by the Parental Settings copy that names the world\u2019s objects, loaded by index.html and games.html at the slice root path' },
   { file: 'solve-party.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared celebration binding + exit stop-duties (pagehide/visibilitychange), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'solve-pattern-host.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared Pattern host binding (the PowerTen host over the shared session + the shared pattern entry), loaded by word-quest.html and count-quest.html at the slice root path' },

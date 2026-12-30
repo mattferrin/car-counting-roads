@@ -50,7 +50,7 @@ function chips(doc) {
   return [...doc.querySelectorAll('.sq-chip')];
 }
 
-async function main() {
+function contracts() {
   /* ---- static contracts ---- */
   {
     ok(!controllerSrc.includes('speechSynthesis') &&
@@ -83,6 +83,10 @@ async function main() {
     dom.window.close();
   }
 
+}
+
+async function main() {
+  contracts();
   /* ---- Direction A, ordinary arrival: Circle first ---- */
   {
     const dom = boot('https://mathachoo.com/test/shape-quest.html');
@@ -120,6 +124,9 @@ async function main() {
     dom.window.close();
   }
 
+}
+
+async function main2() {
   /* ---- Direction B via state link: Pentagon, find-name ---- */
   {
     const dom = boot('https://mathachoo.com/test/shape-quest.html' +
@@ -180,4 +187,4 @@ async function main() {
   console.log(`shape-quest.test.cjs: ${checks} checks passed`);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+(async () => { await main(); await main2(); })().catch((e) => { console.error(e); process.exit(1); });

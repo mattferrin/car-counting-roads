@@ -44,6 +44,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const GATE_FILES = ['theme-switch.js', 'profiles.js', 'quest-range.js',
   'dual-range.js', 'parent-settings.js', 'subject-badges.js',
   'reading-words.js', 'settings-ui-kit.js', 'theme-vocab.js', 'counting-settings-ui.js',
+  'settings-op-sections.js', 'shapes-settings-ui.js',
   'counting-bank.js', 'solve-session.js', 'parent-games.js',
   'word-quest-settings.js'];
 const GAMES_FILES = ['profiles.js', 'word-quest-settings.js',
@@ -54,7 +55,7 @@ const WORD_FILES = ['profiles.js', 'solve-session.js', 'word-quest-settings.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js', 'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js'];
+  'quest-celebration.js', 'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js'];
 const CONFIG_KEY = 'quest-config:/test/:default';
 const SESSION_KEY = 'word-quest:settings';
 

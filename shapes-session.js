@@ -95,15 +95,18 @@
       }
     };
 
+    seedSession(spec, rotation, gate, noteIntroduced, out);
+    return out;
+  }
+
+  /* The session's seeding: a state link seeds AT its shape
+   * (every shape up to and including the target introduced,
+   * the target the first encounter, the spacing gate
+   * recorded as satisfied — the link is a deliberate drop
+   * into that encounter); an ordinary session seeds the
+   * whole bank and starts at the first shape. */
+  function seedSession(spec, rotation, gate, noteIntroduced, out) {
     if (spec && spec.shape) {
-      /* A state link seeds the session AT its shape: every
-       * shape up to and including the target is introduced
-       * (the rotation seeds its first three actives from the
-       * front of that list, the rest enter by the ordinary
-       * refill), and the target is the first encounter. A
-       * state link is a deliberate drop into the shape's
-       * first encounter, so the seeded session records the
-       * spacing gate as satisfied for the shapes it seeds. */
       var order = Bank.ids();
       var upto = order.slice(0, order.indexOf(spec.shape) + 1);
       while (upto.length < 3) upto.push(order[upto.length]);
@@ -117,7 +120,6 @@
       noteIntroduced();
       out.firstPick = { id: 'circle', via: 'forced' };
     }
-    return out;
   }
 
   /* ---------- state-link parsing (fragment, /test/ only) ----------
