@@ -1,0 +1,490 @@
+/* Shape Solve — page controller.
+ *
+ * A first-class Solve page: shapes as the subject, declared
+ * to the shared machinery the way Count Solve declares
+ * numbers. The page wears the app's own chrome, presents its
+ * question in the shared equation bar and celebrates through
+ * the shared QuestCelebration system (word-quest-celebration.js
+ * via solve-party.js) with the app's own opening and closing
+ * songs — nothing here has a song, a celebration or a speech
+ * channel of its own. Speech goes through the one Shapes door
+ * (shapes-voices.js: canonical name clips or silence, the
+ * counted middle on the canonical number sprites, never a
+ * device voice), and the session's first question waits
+ * behind the shared framing gate (solve-framing.js), exactly
+ * as Count Solve's arrival does.
+ *
+ * The two directions:
+ *   find-shape (Direction A) — the shape's name is spoken
+ *     (canonical clip, when it exists) and shown; three shape
+ *     choices appear: the target, its true rival, and one
+ *     other, drawn only from shapes already introduced.
+ *   find-name (Direction B) — the shape is shown with no name
+ *     given; three name chips appear. A tap on a chip SPEAKS
+ *     its name and selects it (an exploration tap, never a
+ *     pick — the Word Solve minor-key rule, so the direction
+ *     tests shape->name knowledge, not reading); a second tap
+ *     on the selected chip commits it as the answer.
+ *
+ * A wrong committed pick follows the shared Count rule
+ * (post-#294): the picked shape's own name speaks once, and
+ * nothing else — no "Almost!", no fact, no chant, no lock;
+ * every input stays live. Praise ("Good job! You're right.")
+ * belongs to the correct answer alone, and its sequence —
+ * praise, then the shape's chant, whole -> counted -> whole
+ * while the outline traces one side per number — is the one
+ * result the tap-result lock holds for.
+ *
+ * The pattern step is the shared session's, hosted exactly
+ * as Count Solve hosts it (shape-quest-pattern.js over
+ * solve-pattern-host.js). The entry model is Count Solve's:
+ * the page boots on any arrival — a well-formed /test/ state
+ * link seeds its session; a Solve plan arrival (the picker's
+ * Play, or another Solve page's handoff) plays its plan
+ * turn; anything else plays the ordinary session the
+ * Parental Settings describe. There is no flag.
+ */
+(function () {
+  'use strict';
+
+  var Bank = window.ShapesBank;
+  var PP = window.PatternPlay;
+
+  var parseScenario = window.ShapesSession.parseScenario;
+  window.ShapeQuest = { parseScenario: parseScenario };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function shuffled(items) {
+    var out = items.slice();
+    for (var i = out.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = out[i]; out[i] = out[j]; out[j] = t;
+    }
+    return out;
+  }
+
+  var spec = parseScenario(window.location.hash || '',
+    window.location.pathname || '');
+  /* A plan-driven arrival is consumed exactly once; it
+   * carries the rotation snapshot across the page change so
+   * shape progress survives the mix, like the word page's. */
+  var planArrival = (!spec && window.SolveSession && window.SolveSession.shapesArrival)
+    ? window.SolveSession.shapesArrival() : null;
+
+  /* ---------- sound (session only, the shared toggle) ---------- */
+  var soundToggle = window.SolveSound.create({
+    button: function () { return $('sound-toggle'); },
+    voices: function () { return voices; },
+    party: function () { return party; }
+  });
+  function soundOn() { return soundToggle.on(); }
+
+  var chantToken = 0;
+  var lastChant = '';
+  function stopSpeech() {
+    chantToken++;
+    endResult();
+    if (voices && voices.stop) voices.stop();
+  }
+
+  /* ---------- the tap-result lock (the correct sequence's
+   * alone, as on the Count page: a wrong pick never takes
+   * it) ---------- */
+  var resultLock = false;
+  var replayLock = false;
+  function beginResult() { resultLock = true; syncResultLock(); }
+  function endResult() {
+    if (!resultLock) return;
+    resultLock = false;
+    syncResultLock();
+  }
+  function syncResultLock() {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
+        b.disabled = !!resultLock;
+      });
+    var replay = $('chant-replay');
+    if (replay) replay.disabled = !!(resultLock || replayLock);
+  }
+
+  /* ---------- the shared celebration + exit duties ---------- */
+  var solveParty = window.SolveParty.create({
+    banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
+    soundOn: soundOn, stopSpeech: stopSpeech
+  });
+  var party = solveParty.party;
+  function hideCelebration() { solveParty.hideCelebration(); }
+
+  /* ---------- session, voices, pattern ---------- */
+  var session = window.ShapesSession.create(spec);
+  var rotation = session.rotation;
+  if (planArrival && planArrival.snapshot) {
+    try { rotation.restore(planArrival.snapshot); } catch (e) {}
+  }
+  var voices = window.ShapesVoices ? window.ShapesVoices.create({
+    soundOn: soundOn,
+    chantToken: function () { return chantToken; },
+    report: function (info) { window.ShapeQuest.nameClips = info; }
+  }) : null;
+  if (voices && voices.warm) voices.warm();
+  var stats = { encounters: 0, firstTaps: 0 };
+  var exercisesDone = 0;
+
+  var patternHost = window.ShapeQuestPattern ? window.ShapeQuestPattern.create({
+    eqbar: document.querySelector('.eqbar'), $: $, doc: document,
+    soundOn: function () { return soundOn; },
+    reducedMotion: solveParty.reducedMotion,
+    returnAvailable: function () { return !!cur && !cur.complete; },
+    onReturnVisit: function () {
+      $('encounter').hidden = true;
+      $('chant-replay').hidden = true;
+    }
+  }) : null;
+
+  /* ---------- session state, as data (for the suites) ---------- */
+  window.ShapeQuest.chantText = function () { return lastChant; };
+  window.ShapeQuest.statText = function () {
+    return 'Encounters completed: ' + stats.encounters +
+      ' · First-tap completions: ' + stats.firstTaps +
+      ' · Exercises done: ' + exercisesDone +
+      ' · Introduced: ' + session.introducedIds().join(', ');
+  };
+  window.ShapeQuest.rotationText = function () {
+    return rotation.active.map(function (w) {
+      return w.id + ' · stage ' + w.stage + ' · streak ' + w.streak +
+        ' · encounters ' + w.encounters + ' · counter ' + rotation.counters[w.id];
+    }).join('\n');
+  };
+  window.ShapeQuest.patternText = function () {
+    var state = patternHost ? patternHost.sessionState() : null;
+    var a = PP.analyze(state && state.patternPlay
+      ? state.patternPlay : PP.createState());
+    return 'icons: ' + (a.icons.join(', ') || '—') +
+      ' · stash: ' + (a.stash || '—') + ' · cycles: ' + a.completedCycles;
+  };
+
+  /* ---------- the arrival (the session's first turn) ----------
+   * Song first, finished, then the question — through the
+   * shared framing gate, the Count arrival's settled model,
+   * in its smallest form: the page's one question button
+   * (chant-replay) carries Start while the song plays, and
+   * the exercise's input is ABSENT until the question has
+   * sounded. Later turns attempt no song and ask at once. */
+  var arrivalPhase = 'none'; // none | song | question | open
+  var arrivalGate = window.SolveFraming ? window.SolveFraming.gate() : null;
+  function arrivalRender() {
+    var btn = $('chant-replay');
+    if (!btn) return;
+    var label = btn.querySelector('span');
+    if (arrivalPhase === 'song') {
+      btn.hidden = false; btn.disabled = false;
+      if (label) label.textContent = 'Start';
+      btn.setAttribute('aria-label', 'Start');
+    } else if (arrivalPhase === 'question') {
+      btn.hidden = false; btn.disabled = true;
+      if (label) label.textContent = 'Listen';
+      btn.setAttribute('aria-label', 'Listen — the question is playing');
+    } else if (arrivalPhase === 'open') {
+      if (label) label.textContent = 'Hear again';
+      btn.setAttribute('aria-label', 'Hear again');
+      btn.disabled = false;
+      btn.hidden = !(cur && cur.dir === 'find-shape');
+    } else {
+      btn.hidden = !(cur && cur.dir === 'find-shape' && !cur.complete);
+    }
+  }
+  function setInput(open) {
+    $('shape-choices').style.visibility = open ? '' : 'hidden';
+    $('name-choices').style.visibility = open ? '' : 'hidden';
+  }
+  function arrivalBegin() {
+    arrivalPhase = 'song';
+    setInput(false);
+    arrivalRender();
+    var opening = party && party.playOpening
+      ? party.playOpening('sq-arrival-' + (cur ? cur.id : '0')) : null;
+    if (arrivalGate) {
+      arrivalGate.arm({ attempt: opening, settle: 'finished',
+        isPlaying: function () {
+          return !!(party && party.openingPlaying && party.openingPlaying());
+        },
+        boundMs: 6000,
+        run: function () {
+          if (arrivalPhase !== 'song') return;
+          arrivalPhase = 'question';
+          arrivalRender();
+          runArrivalQuestion(function () {
+            if (arrivalPhase !== 'question') return;
+            arrivalPhase = 'open';
+            setInput(true);
+            arrivalRender();
+          });
+        } });
+    } else {
+      arrivalPhase = 'open';
+      setInput(true);
+      arrivalRender();
+    }
+  }
+  function runArrivalQuestion(done) {
+    if (!cur) { done(); return; }
+    if (cur.dir === 'find-shape') speakPromptName(done);
+    else done();
+  }
+  $('chant-replay').addEventListener('click', function () {
+    if (arrivalPhase === 'song') {
+      if (party && party.fadeMusic) party.fadeMusic();
+      if (arrivalGate && arrivalGate.isArmed()) arrivalGate.release();
+      return;
+    }
+    if (arrivalPhase !== 'open' && arrivalPhase !== 'none') return;
+    if (!cur || cur.dir !== 'find-shape' || resultLock || replayLock) return;
+    replayLock = true;
+    syncResultLock();
+    speakPromptName(function () {
+      replayLock = false;
+      syncResultLock();
+    });
+  });
+
+  /* ---------- voices dispatch ---------- */
+  var encountersStarted = 0;
+  function voiceA() { return encountersStarted % 2 === 0 ? 'boy' : 'girl'; }
+  function voiceB() { return voiceA() === 'boy' ? 'girl' : 'boy'; }
+  function speakPromptName(done) {
+    if (voices && voices.speakShapeName) {
+      voices.speakShapeName(chantToken, cur.id, voiceA(), done || function () {});
+    } else if (done) done();
+  }
+  function speakWrongName(id) {
+    if (voices && voices.speakShapeName) {
+      voices.speakShapeName(chantToken, id, voiceA(), null);
+    }
+  }
+
+  /* ---------- encounter state ---------- */
+  var cur = null;
+
+  function lightTrace(item) {
+    if (!cur || !cur.displayEl) return;
+    var sel = cur.shape.countKind === 'points'
+      ? '[data-point="' + item.trace + '"]'
+      : '[data-seg="' + item.trace + '"]';
+    var node = cur.displayEl.querySelector(sel);
+    if (node) node.classList.add('lit');
+  }
+  function showDisplay(shape) {
+    var zone = $('display-zone');
+    var art = $('display-art');
+    art.innerHTML = Bank.svgFor(shape);
+    zone.hidden = false;
+    cur.displayEl = art;
+  }
+  function hideDisplay() {
+    $('display-zone').hidden = true;
+    $('display-art').innerHTML = '';
+    if (cur) cur.displayEl = null;
+  }
+
+  function startEncounter(id) {
+    var shape = Bank.shape(id);
+    if (!shape) { beginTurn(); return; }
+    var dir = session.directionFor();
+    cur = { id: id, shape: shape, dir: dir, clean: true,
+      complete: false, selected: null, displayEl: null };
+    $('encounter').hidden = false;
+    hideCelebration();
+    lastChant = '';
+    var trio = Bank.trioFor(id, session.introducedIds(), Math.random);
+    if (dir === 'find-shape') {
+      $('eq-prompt').textContent = 'Find this shape:';
+      $('shape-prompt').textContent = cap(shape.name);
+      $('shape-prompt').setAttribute('aria-label',
+        'Find this shape: ' + shape.name);
+      hideDisplay();
+      buildShapeChoices(trio);
+    } else {
+      $('eq-prompt').textContent = 'Find its name:';
+      $('shape-prompt').textContent = '?';
+      $('shape-prompt').setAttribute('aria-label',
+        'Which shape is this? Find its name.');
+      showDisplay(shape);
+      buildNameChoices(trio);
+    }
+    if (patternHost) patternHost.presentExercise();
+    arrivalRender();
+    if (arrivalPhase !== 'song' && dir === 'find-shape') speakPromptName();
+  }
+
+  function buildShapeChoices(trio) {
+    var zone = $('shape-choices');
+    zone.textContent = '';
+    $('name-choices').hidden = true;
+    zone.hidden = false;
+    shuffled(trio).forEach(function (item) {
+      var s = Bank.shape(item.id);
+      var b = el('button', 'sq-choice');
+      b.type = 'button';
+      b.dataset.shapeId = item.id;
+      b.setAttribute('aria-label', cap(s.name));
+      b.innerHTML = Bank.svgFor(s);
+      b.addEventListener('click', function () { onShapeTap(item.id, b); });
+      zone.appendChild(b);
+    });
+  }
+
+  function buildNameChoices(trio) {
+    var zone = $('name-choices');
+    zone.textContent = '';
+    $('shape-choices').hidden = true;
+    zone.hidden = false;
+    shuffled(trio).forEach(function (item) {
+      var s = Bank.shape(item.id);
+      var b = el('button', 'sq-chip', s.name);
+      b.type = 'button';
+      b.dataset.shapeId = item.id;
+      b.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-label', cap(s.name));
+      b.addEventListener('click', function () { onNameTap(item.id, b); });
+      zone.appendChild(b);
+    });
+  }
+
+  /* Direction A: a tap is a pick. Wrong (rival included):
+   * the picked shape's name, once, unlocked, nothing else. */
+  function onShapeTap(id, btn) {
+    if (!cur || cur.complete || resultLock) return;
+    if (id === cur.id) { completeEncounter(btn); return; }
+    cur.clean = false;
+    speakWrongName(id);
+  }
+
+  /* Direction B: a tap speaks and selects (exploration); a
+   * tap on the selected chip commits it. A wrong commit is
+   * the shared wrong-pick rule — its name has just spoken as
+   * the exploration tap, which IS the once — and the chip
+   * stays live, deselected, for another try. */
+  function onNameTap(id, btn) {
+    if (!cur || cur.complete || resultLock) return;
+    if (cur.selected === id) {
+      if (id === cur.id) { completeEncounter(btn); return; }
+      cur.clean = false;
+      cur.selected = null;
+      btn.setAttribute('aria-pressed', 'false');
+      return;
+    }
+    cur.selected = id;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.sq-chip'), function (chip) {
+        chip.setAttribute('aria-pressed',
+          chip.dataset.shapeId === id ? 'true' : 'false');
+      });
+    speakWrongName(id);
+  }
+
+  function completeEncounter(btn) {
+    if (cur.complete) return;
+    cur.complete = true;
+    beginResult();
+    if (btn) btn.classList.add('sq-result');
+    if (cur.dir === 'find-shape') showDisplay(cur.shape);
+    var firstTap = cur.clean;
+    var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
+    void events;
+    session.noteEncounter();
+    stats.encounters++;
+    if (firstTap) stats.firstTaps++;
+    lastChant = Bank.chantText(cur.shape);
+    /* The committed answer, through the shared commit
+     * contract (solve-party.js): the praise chain first,
+     * the party presentation only at its completion, so
+     * the celebration song can never sound under the
+     * praise or be cut by it. */
+    solveParty.celebrateCommitted({
+      exerciseId: 'sq-' + encountersStarted + '-' + cur.id,
+      praise: function (done) {
+        if (voices && voices.speakCorrectResponse) {
+          voices.speakCorrectResponse(++chantToken, cur.shape, voiceA(), voiceB(), {
+            begin: function () { if (party && party.fadeMusic) party.fadeMusic(); },
+            onStep: lightTrace,
+            done: function () { done(false); }
+          });
+        } else done(false);
+      },
+      present: function () { endResult(); showParty(firstTap); }
+    });
+  }
+
+  /* ---------- the party (full, every time, IN CONTEXT) ---------- */
+  function showParty(firstTap) {
+    void firstTap;
+    $('cheer').textContent = '';
+    $('cheer').hidden = true;
+    var patternCompletion = patternHost ? patternHost.settle() : null;
+    exercisesDone++;
+    if (party && party.fadeMusic) party.fadeMusic();
+    party.present(patternCompletion);
+  }
+
+  $('new-mystery').addEventListener('click', function () {
+    if (patternHost && patternHost.inVisit()) {
+      var wasReturn = patternHost.leaveVisit() === 'return';
+      hideCelebration();
+      if (wasReturn) { $('encounter').hidden = false; return; }
+      beginTurn();
+      return;
+    }
+    hideCelebration();
+    if (patternHost && patternHost.presentVisit()) {
+      $('encounter').hidden = true;
+      $('chant-replay').hidden = true;
+      return;
+    }
+    if (patternHost) patternHost.clearDue();
+    /* The shared Solve session's Next door: another subject's
+     * turn forwards to its page; otherwise play continues
+     * here. */
+    if (window.SolveSession && window.SolveSession.advanceFrom &&
+        window.SolveSession.advanceFrom('shapes', {
+          page: 'shape-quest.html',
+          theme: solveParty.currentTheme(),
+          snapshot: rotation.snapshot()
+        })) return;
+    beginTurn();
+  });
+
+  /* ---------- turns ---------- */
+  function beginTurn() {
+    stopSpeech();
+    var pick = session.firstPick || rotation.next();
+    session.firstPick = null;
+    if (!pick) return;
+    if (pick.via === 'forced') rotation.forcePlay(pick.id);
+    encountersStarted++;
+    var isArrival = arrivalPhase === 'none';
+    if (isArrival) arrivalPhase = 'song';
+    startEncounter(pick.id);
+    if (isArrival) arrivalBegin();
+    else arrivalPhase = 'open';
+  }
+
+  function releaseGate() {
+    document.body.classList.remove('quest-initializing');
+    var page = document.querySelector('.page');
+    if (page) page.removeAttribute('inert');
+    if (window.__mathachooStartup) window.__mathachooStartup.ready();
+  }
+
+  /* ---------- boot: straight into the first exercise ---------- */
+  soundToggle.update();
+  if (party && party.warmJingles) party.warmJingles();
+  beginTurn();
+  releaseGate();
+})();

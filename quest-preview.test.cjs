@@ -550,8 +550,10 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-zero',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=ribbon-zero',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=ribbon-47',
-      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-ribbon'],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links)');
+      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-ribbon',
+      ...['circle', 'square', 'triangle', 'rectangle', 'oval', 'diamond', 'heart', 'star', 'pentagon']
+        .flatMap((s) => ['find-shape', 'find-name'].map((d) => 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=' + s + '&dir=' + d))],
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links, then the Shape Solve links)');
   }
 
   /* ---- kind=inverse: the inverse-quest bridge ----

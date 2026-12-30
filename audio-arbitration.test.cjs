@@ -24,6 +24,13 @@
  *                        Solve pages' songs (through the
  *                        word-quest-celebration.js facade).
  *   counting-voices.js   Count Solve's speech door.
+ *   shapes-voices.js     Shape Solve's speech door, composed
+ *                        over CountingVoices.transport (the
+ *                        shared transport factory above): it
+ *                        carries no audio primitive of its
+ *                        own, only the subject's utterance
+ *                        policy over its own transport
+ *                        instance.
  *   reading-voices.js    Word Solve's speech door.
  *   counting-voice.js    the legacy play page's narrator
  *                        (not a Solve surface; its own door

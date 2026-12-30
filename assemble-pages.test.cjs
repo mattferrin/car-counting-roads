@@ -500,7 +500,7 @@ function assembleTwo(srcDir, outDir, shas) {
     const realShas = { prod: SHA_A, test: SHA_B };
     const rReal = assembleTwo(root, outReal, realShas);
     assert(rReal.production.checked > 100, 'real repo assembles over 100 files per slice');
-    assert.equal(rReal.production.transformed, 11, '11 transformed files per slice (10 HTML + manifest; the ninth HTML is the test-only Word Solve page, word-quest.html, and the tenth the test-only Count Solve page, count-quest.html)');
+    assert.equal(rReal.production.transformed, 12, '12 transformed files per slice (11 HTML + manifest; the ninth HTML is the test-only Word Solve page, word-quest.html, the tenth the test-only Count Solve page, count-quest.html, and the eleventh the test-only Shape Solve page, shape-quest.html)');
     assert(rReal.production.refs > 50, 'dozens of asset refs hash-checked per slice');
     // Both slices verify, each naming its own SHA, and the artifact
     // contains no other environment directory. Slice file counts:
@@ -522,7 +522,7 @@ function assembleTwo(srcDir, outDir, shas) {
     assert(!fs.existsSync(path.join(outReal, 'test', 'robots.txt')), 'real test slice has no robots.txt');
     const SITEMAP_EXCLUDED = ['games.html', 'addition-quest.html',
       'cancellation-quest.html', 'free-play.html', 'word-quest.html',
-      'count-quest.html', 'quest-celebration-preview.html'];
+      'count-quest.html', 'shape-quest.html', 'quest-celebration-preview.html'];
     const sourceHtmlPages = fs.readdirSync(root, { withFileTypes: true })
       .filter((e) => e.isFile() && e.name.endsWith('.html')).map((e) => e.name);
     assert.deepEqual([...sourceHtmlPages].sort(), [...A.SITEMAP_PAGES, ...SITEMAP_EXCLUDED].sort(),

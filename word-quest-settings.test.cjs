@@ -102,8 +102,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html',
     { seedConfig: CONFIG });
   const doc = dom.window.document;
-  eq(doc.querySelectorAll('[data-cat-card]').length, 3,
-    'defaults: the three category cards are part of the panel');
+  eq(doc.querySelectorAll('[data-cat-card]').length, 4,
+    'defaults: the four category cards are part of the panel');
   const wordsCard = card(doc, 'words');
   ok(wordsCard, 'defaults: the Words card is there');
   eq(wordsCard.querySelector('[data-cat-toggle]').checked, false,
@@ -159,9 +159,9 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const doc = dom.window.document;
   const fieldset = doc.querySelector('.parent-operations');
   const cards = [...fieldset.querySelectorAll('[data-cat-card]')];
-  eq(cards.length, 3, 'state link: exactly three category cards');
-  deep(cards.map((c) => c.dataset.catCard), ['arithmetic', 'counting', 'words'],
-    'state link: Arithmetic, Counting, then Words, under the one heading');
+  eq(cards.length, 4, 'state link: exactly four category cards');
+  deep(cards.map((c) => c.dataset.catCard), ['arithmetic', 'counting', 'words', 'shapes'],
+    'state link: Arithmetic, Counting, Words, then Shapes, under the one heading');
   eq(fieldset.querySelector('.parent-choice-grid'), null,
     'state link: the flat choice grid is replaced by the cards');
   eq(doc.querySelector('.parent-modes-framing'), null,

@@ -422,5 +422,9 @@
     return { speakCorrectResponse: speakCorrectResponse };
   }
 
-  root.CountingVoices = { create: create };
+  /* transport is exported for Shape Solve's door
+   * (shapes-voices.js), which composes its own utterance
+   * policy over its own instance of this same machinery —
+   * one transport implementation, never a copy. */
+  root.CountingVoices = { create: create, transport: createTransport };
 })(typeof window === 'undefined' ? globalThis : window);
