@@ -45,6 +45,7 @@ function create(options){
   var WATCHDOG_MARGIN_MS = 750;
   var MISSING_RETRY_MS = 60000; // genuine 404s are not hammered
   var LOAD_SOFT_TIMEOUT_MS = 12000; // report slow loads; never discard them
+  var LOAD_HARD_TIMEOUT_MS = 10000; // a load unsettled past this is wedged: drop the in-flight entry so a retry re-issues (the load itself is never discarded — see loadClip)
   var MAX_SLICES = 48; // sliced numbers kept; sprites themselves always stay
 
   function watchAudioCtx(ctx) {
@@ -377,7 +378,7 @@ function create(options){
      * stays until the load actually settles, so retries share it
      * instead of duplicating the fetch. */
     var settled = acquired.then(function (decoded) {
-      delete state.clipLoads[key];
+      if (state.clipLoads[key] === settled) delete state.clipLoads[key];
       state.clipBuffers[key] = decoded;
       if (spritesDecoded()) {
         state.spritesReady = true; state.loadFailed = false; state.spriteMissing = false;
@@ -386,7 +387,7 @@ function create(options){
       }
       return decoded;
     }, function (err) {
-      delete state.clipLoads[key];
+      if (state.clipLoads[key] === settled) delete state.clipLoads[key];
       // Only a real HTTP miss is cached as missing. A transient
       // network/decode failure clears the entry, so the next tap
       // retries instead of staying silent until refresh.
@@ -397,6 +398,26 @@ function create(options){
       return null;
     });
     state.clipLoads[key] = settled;
+    /* A load that NEVER settles — on iOS a decode issued on a
+     * locked context can stay pending until a gesture, in the
+     * worst case indefinitely (the same failure the song
+     * loader's SONG_LOAD_TIMEOUT_MS and reading-voices'
+     * CLIP_LOAD_TIMEOUT_MS already bound) — must not wedge
+     * this key for the page's life (Matt, 2026-12-30: no
+     * sound at all on entry, and mute/unmute plus taps never
+     * recovered it, because every retry shared the wedged
+     * in-flight load). Past the hard bound the in-flight
+     * entry is dropped, so the next retry issues a fresh
+     * fetch + decode — by then usually on a running context.
+     * The underlying load is NOT discarded: if it settles
+     * late, its success still fills the cache above (a slow
+     * load is reported, never restarted from zero). */
+    var hardTimer = setTimeout(function () {
+      if (state.clipLoads[key] === settled) delete state.clipLoads[key];
+    }, LOAD_HARD_TIMEOUT_MS);
+    if (hardTimer && hardTimer.unref) hardTimer.unref();
+    settled.then(function () { clearTimeout(hardTimer); },
+      function () { clearTimeout(hardTimer); });
     return Promise.race([settled, softWait()]);
   }
 
