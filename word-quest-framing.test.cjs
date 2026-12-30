@@ -42,186 +42,38 @@
  *     "Not ready" while locked now concludes nothing — the
  *     chant holds, the rescue re-acquires live, and clip
  *     and song loads are bounded, never life sentences.
+ *  4. THE REPLAY MASH (same day, later — Drive I). Aliya
+ *     mashes Hear again, and every press restarted the chant
+ *     from the top. The replay now locks for its own
+ *     lifetime: the accepted press disables the button,
+ *     presses landing inside the replay are ignored whole —
+ *     no restart, no queue, no overlap — and the chain's
+ *     finish frees it, played out or cut by the advance, so
+ *     no lock survives its audio. The interrupt (item 2) is
+ *     unchanged: the first press still stops the celebration.
  *
  * The drives below boot the REAL page stack (transport
- * included) on an AudioContext stub whose resume lands only
- * inside a user gesture — the iOS condition both defects
- * lived in. Mocked audio establishes control flow and order,
- * not device fidelity; the device drive is reported with the
- * change. */
+ * included) on the harness's AudioContext stub, whose resume
+ * lands only inside a user gesture — the iOS condition the
+ * defects lived in. Mocked audio establishes control flow
+ * and order, not device fidelity; the device drive is
+ * reported with the change. */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { JSDOM } = require('jsdom');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
-const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
-const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-keyboard.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js',
-  'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
-  'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js', 'word-quest-celebration.js',
-  'solve-sound.js', 'solve-party.js', 'word-quest.js']
-  .map(read);
 
-const SONG_OPEN = 'audio/lets-find-out-why-a-major.mp3';
-const SONG_CLOSE = 'audio/look-again.mp3';
-const CAT_CHANT = ['audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3',
-  'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-cat.mp3'];
-
-/* One AudioContext class for every context on the page (the
- * transport's and the chant channel's alike): buffers carry
- * their URL, clips (short) end as soon as they start, songs
- * (long) sound until stopped, and resume() lands only when
- * the kit is unlocked — a gesture has happened. */
-function bootFraming(url, startState, opts) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: true });
-  const w = dom.window;
-  const sounded = [];
-  const sources = [];
-  const kit = { unlocked: false };
-  w.fetch = (fetchUrl) => {
-    const ab = new ArrayBuffer(16);
-    ab.__url = String(fetchUrl);
-    return Promise.resolve({ ok: true,
-      arrayBuffer: () => Promise.resolve(ab) });
-  };
-  w.AudioContext = class {
-    constructor() {
-      this.state = startState;
-      this.currentTime = 0;
-      this.destination = {};
-      this._listeners = {};
-    }
-    addEventListener(type, fn) {
-      (this._listeners[type] = this._listeners[type] || []).push(fn);
-    }
-    removeEventListener() {}
-    resume() {
-      if (kit.unlocked && this.state !== 'running') {
-        this.state = 'running';
-        const ls = (this._listeners.statechange || []).slice();
-        setTimeout(() => ls.forEach((f) => f()), 0);
-      }
-      return Promise.resolve();
-    }
-    decodeAudioData(ab) {
-      const u = (ab && ab.__url) || '';
-      const song = /lets-find-out-why|look-again/.test(u);
-      const buf = { duration: song ? 19 : 0.4, __url: u };
-      /* Drive C's device condition: a cold celebration-song
-       * decode that outlasts the child's tap on Next. */
-      if (opts && opts.slowCloseMs && /look-again/.test(u)) {
-        return new Promise((res) => setTimeout(() => res(buf),
-          opts.slowCloseMs));
-      }
-      /* Drive H (iOS): a locked context's decode waits. */
-      if (opts && opts.gateDecode) {
-        return new Promise((res) => {
-          const poll = () => {
-            if (kit.unlocked) res(buf); else setTimeout(poll, 25);
-          };
-          poll();
-        });
-      }
-      return Promise.resolve(buf);
-    }
-    createBufferSource() {
-      const src = { buffer: null, onended: null, stopped: false,
-        connect() {}, disconnect() {},
-        start() {
-          sounded.push(this.buffer.__url);
-          sources.push(this);
-          if (this.buffer.duration < 1) {
-            /* A clip sounds for its duration before it ends —
-             * the chain steps on ends, so a replay occupies
-             * real time and a drive can catch it mid-flight. */
-            setTimeout(() => { if (this.onended) this.onended(); },
-              this.buffer.duration * 1000);
-          }
-        },
-        stop() {
-          this.stopped = true;
-          const s = this;
-          setTimeout(() => { if (s.onended) s.onended(); }, 0);
-        } };
-      return src;
-    }
-    createGain() {
-      return { gain: { value: 1, setValueAtTime() {},
-          cancelScheduledValues() {}, exponentialRampToValueAtTime() {} },
-        connect() {}, disconnect() {} };
-    }
-  };
-  for (const src of scripts) w.eval(src);
-  return { dom, w, doc: w.document, sounded, sources, kit };
-}
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, what, cap) {
-  const t0 = Date.now();
-  while (!fn()) {
-    if (Date.now() - t0 > (cap || 8000)) throw new Error('until: ' + what);
-    await sleep(25);
-  }
-}
-const clipsOf = (sounded) => sounded.filter((u) => /audio\/(girl|boy)\//.test(u));
-/* A whole chant for SOME word, in the settled form (whole /
- * sound / sound / whole, voices alternating): the rotation's
- * next word is the session's business, not this suite's —
- * what the framing owes is that the chant that plays is a
- * complete one for the new encounter, never a leftover. */
-const chantShape = (clips) => {
-  if (clips.length !== 4) return false;
-  const word = clips[0].match(/audio\/(girl|boy)\/word-(\w+)\.mp3/);
-  if (!word) return false;
-  const lead = word[1], other = lead === 'girl' ? 'boy' : 'girl';
-  if (clips[3] !== `audio/${other}/word-${word[2]}.mp3`) return false;
-  const snd = clips[1].match(new RegExp(`audio/${other}/letter-sound-(\\w+)\\.mp3`));
-  return !!snd && clips[2] === `audio/${lead}/letter-sound-${snd[1]}.mp3`;
-};
-/* One window of clips forming a single word's whole chant,
- * in any settled form: whole → whole (a silent target
- * sound), whole → sound ×2 → whole, or whole → sound ×3 →
- * whole (the medial stage), the two voices alternating
- * throughout, the lead flipping per encounter. */
-const chantWindow = (w) => {
-  const m = w[0].match(/audio\/(girl|boy)\/word-(\w+)\.mp3/);
-  if (!m) return false;
-  const lead = m[1], other = lead === 'girl' ? 'boy' : 'girl', id = m[2];
-  const lastVoice = w.length === 5 ? lead : other;
-  if (w[w.length - 1] !== `audio/${lastVoice}/word-${id}.mp3`) return false;
-  let snd = null;
-  for (let i = 1; i < w.length - 1; i++) {
-    const s = w[i].match(/audio\/(girl|boy)\/letter-sound-(\w+)\.mp3/);
-    if (!s || s[1] !== (i % 2 === 1 ? other : lead)) return false;
-    if (snd === null) snd = s[2];
-    else if (s[2] !== snd) return false;
-  }
-  return true;
-};
-/* A new encounter's whole chant heard somewhere in these
- * clips — and never the completed word's (CAT's) chant. */
-const newChantHeard = (clips) => {
-  for (let i = 0; i < clips.length; i++) {
-    for (const len of [2, 4, 5]) {
-      const w = clips.slice(i, i + len);
-      if (w.length === len && chantWindow(w) &&
-          !w[0].includes('word-cat')) return true;
-    }
-  }
-  return false;
-};
-const songSrc = (sources, url) =>
-  sources.find((s) => s.buffer && s.buffer.__url === url);
-
+/* The harness — the real page stack on the gesture-gated
+ * AudioContext stub, and the clip-shape readers the drives
+ * assert with — lives in test-helpers/, extracted when the
+ * replay-lock drive (I) outgrew this file’s size cap. */
+const { bootFraming, sleep, until, clipsOf, chantWindow,
+  newChantHeard, songSrc, read, CAT_CHANT, SONG_OPEN,
+  SONG_CLOSE } =
+  require('./test-helpers/word-quest-framing-harness.cjs');
 const pending = [];
 
 /* ---- Drive A: the ordinary picker entry, cold ---------------
@@ -522,6 +374,107 @@ pending.push(async () => {
   dom.window.close();
 });
 
+/* ---- Drive I: the Hear again mash (Matt, 2026-12-29,
+ * from Aliya's play) ------------------------------------------
+ * She hits Hear again over and over, and every press used to
+ * restart the chant from the top. The accepted press now
+ * locks the button for the replay's own lifetime: presses
+ * landing inside it are ignored whole — no restart, no
+ * queue, no overlap — and the chain's finish frees it,
+ * played out or cut. The celebration posture keeps Drive
+ * B's contract (the first press interrupts, then locks),
+ * and Next mid-replay keeps Drive D's (the advance stops
+ * the replay) — and frees the button on the new encounter. */
+pending.push(async () => {
+  const { dom, w, doc, sounded, sources } =
+    bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
+  await until(() => clipsOf(sounded).length >= 4, 'the arrival chant plays');
+  await until(() => doc.getElementById('trio-zone').hidden === false,
+    'the choices reveal when the arrival chant ends');
+  const replayBtn = doc.getElementById('chant-replay');
+  eq(replayBtn.disabled, false, 'replay lock: Hear again starts unlocked');
+  /* The chant's lead voice flips per plan: the arrival was
+   * girl-led (CAT_CHANT), so the first replay is boy-led. */
+  const BOY_CAT = ['audio/boy/word-cat.mp3',
+    'audio/girl/letter-sound-kuh.mp3',
+    'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-cat.mp3'];
+
+  /* The mash: one accepted press, then more landing across
+   * the replay's whole flight — a same-tick burst, then a
+   * press every 200 ms while the clips sound (a toddler's
+   * presses are spread over the chant, and a spread press
+   * is the one that used to cut a sounding clip and restart
+   * the chant). Plain clicks the disabled button swallows,
+   * and dispatched clicks that reach the handler anyway.
+   * Exactly one replay may sound. */
+  const base = clipsOf(sounded).length;
+  replayBtn.click();
+  eq(replayBtn.disabled, true,
+    'replay lock: the accepted press locks the button at once');
+  replayBtn.click();
+  replayBtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  for (let i = 0; i < 6; i++) {
+    await sleep(200);
+    if (i % 2) {
+      replayBtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    } else replayBtn.click();
+    eq(replayBtn.disabled, true,
+      'replay lock: still locked mid-replay — the mash is ignored whole');
+  }
+  await until(() => clipsOf(sounded).length >= base + 4,
+    'the locked replay plays out');
+  await sleep(700);
+  deep(clipsOf(sounded).slice(base), BOY_CAT,
+    'replay lock: exactly one replay sounded — no restart, no queue, no overlap');
+  await until(() => replayBtn.disabled === false,
+    'the finish frees the button');
+  ok(true, 'replay lock: the button frees when the replay ends');
+
+  /* A press after the finish replays normally — girl-led
+   * again, the lead having flipped twice more. */
+  const base2 = clipsOf(sounded).length;
+  replayBtn.click();
+  eq(replayBtn.disabled, true, 'replay lock: the next press locks again');
+  await until(() => clipsOf(sounded).length >= base2 + 4,
+    'the second replay plays out');
+  deep(clipsOf(sounded).slice(base2), CAT_CHANT,
+    'replay lock: the post-finish press replays the whole chant');
+  await until(() => replayBtn.disabled === false,
+    'the second finish frees the button');
+  ok(true, 'replay lock: the second finish frees the button');
+
+  /* From the celebration: the first press still interrupts
+   * (Drive B), then locks; Next mid-replay cuts the replay
+   * (Drive D) and the lock dies with it. */
+  const cKey = [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => b.dataset.letter === 'c');
+  cKey.click();
+  await until(() => !doc.getElementById('celebrate-banner').hidden &&
+      sounded.includes(SONG_CLOSE),
+    'the completion presents and the celebration song sounds', 15000);
+  const base3 = clipsOf(sounded).length;
+  replayBtn.click();
+  eq(replayBtn.disabled, true,
+    'replay lock: the interrupting press locks for its own replay');
+  eq(songSrc(sources, SONG_CLOSE).stopped, true,
+    'replay lock: the celebration song still stops for that first press');
+  for (let i = 0; i < 5; i++) replayBtn.click();
+  await until(() => clipsOf(sounded).length >= base3 + 1,
+    'the celebration replay begins');
+  const replaySrc = sources[sources.length - 1];
+  const atAdvance = sounded.length;
+  doc.getElementById('new-mystery').click();
+  eq(replaySrc.stopped, true,
+    'replay lock: Next stops the sounding replay (Drive D\u2019s contract)');
+  await until(() => newChantHeard(clipsOf(sounded.slice(atAdvance))),
+    'the next encounter\u2019s chant plays', 15000);
+  await until(() => doc.getElementById('trio-zone').hidden === false,
+    'the next encounter\u2019s choices reveal');
+  eq(replayBtn.disabled, false,
+    'replay lock: no lock survives its cut replay — the new encounter\u2019s Hear again is free');
+  dom.window.close();
+});
+
 /* ---- the wiring, pinned statically --------------------------
  * The contracts above are only as strong as their call sites:
  * the unlock duty, the full-sweep fade, the interrupt call,
@@ -541,9 +494,9 @@ pending.push(async () => {
      binding.includes('if (isInterrupted()) return null;'),
     'wiring: an interrupted presentation\u2019s celebration song cannot (re)start');
   const chant = read('reading-chant.js');
-  const replayAt = chant.indexOf("el('chant-replay').addEventListener");
+  const replayAt = chant.indexOf('function createReplay');
   ok(replayAt !== -1 &&
-     chant.slice(replayAt, replayAt + 400).includes('party.cancelAudio()'),
+     chant.slice(replayAt, replayAt + 1600).includes('party.cancelAudio()'),
     'wiring: Hear again stops the celebration\u2019s audio before replaying');
   const rescueAt = chant.indexOf("addEventListener('pointerdown'");
   ok(rescueAt !== -1 &&
@@ -576,6 +529,21 @@ pending.push(async () => {
   ok(chant.includes('speakRivalResponse(deps.bumpToken(), rivalId') &&
      chant.includes('runChant.activeTok === tok'),
     'wiring: the rival answer takes its own token; a chant\u2019s finish settles its own encounter');
+  const hearAt = chant.indexOf('function onHearAgain');
+  const hearBody = chant.slice(hearAt, hearAt + 1500);
+  ok(hearAt !== -1 &&
+     hearBody.indexOf('replayToken !== null') !== -1 &&
+     hearBody.indexOf('replayToken !== null') <
+       hearBody.indexOf('party.cancelAudio()'),
+    'wiring: a locked Hear again press is ignored before it can interrupt or restart anything');
+  ok(hearBody.includes('replayToken = env.bumpToken();') &&
+     hearBody.indexOf('replayToken = env.bumpToken();') <
+       hearBody.indexOf('env.runChant(replayToken'),
+    'wiring: the replay lock engages with the accepted press, ahead of the chain\u2019s start');
+  ok(chant.includes('replay.releaseFor(tok);') &&
+     chant.includes('if (replayToken === tok) releaseReplay();') &&
+     chant.includes("env.el('chant-replay').disabled = replayToken !== null"),
+    'wiring: the replay chain\u2019s own finish releases the lock, and the button\u2019s disabled state derives from the one lock slot');
   const page = read('word-quest.js');
   ok(page.includes('voices.speakLetter(++chantToken, kind, key'),
     'wiring: key speech takes its own token — a tap pre-empts, never rides the chant\u2019s');
