@@ -62,6 +62,10 @@
     var parked = [];        // ids, parked (legacy rest state; draws still honour it)
     var lastPlayed = null;
     var debutId = null;     // word that entered and has not debuted yet
+    /* The recorded opening deal (Solve Stage, 2026-12-30):
+     * a seed records the first exercise here and next()
+     * consumes it as a rotation decision (see seedOpening). */
+    var openingId = null;
     var log = [];
 
     function note(msg) { log.push(msg); if (log.length > 60) log.shift(); }
@@ -156,7 +160,7 @@
      * played (the warm-up deal in the design trace). */
     function seed(ids) {
       active = []; counters = {}; retired = []; resting = []; parked = [];
-      lastPlayed = null; debutId = null; log = [];
+      lastPlayed = null; debutId = null; openingId = null; log = [];
       var first = ids && ids.length ? ids.slice() : allIds.slice(0, ACTIVE_COUNT);
       first.slice(0, ACTIVE_COUNT).forEach(function (id, i) {
         active.push({ id: id, stage: startStage, streak: 0, encounters: 0,
@@ -167,9 +171,24 @@
       note('seed ' + first.slice(0, ACTIVE_COUNT).join(','));
     }
 
+    function seedOpening(id) { openingId = id || null; }
     /* Choose the next word. Returns {id, via} where via is
-     * 'rescue', 'debut', 'flip' or 'first'. */
+     * 'rescue', 'debut', 'flip' or 'first' — or 'forced',
+     * a recorded opening deal, consumed before all else. */
     function next() {
+      if (openingId) {
+        var opening = openingId;
+        openingId = null;
+        /* forcePlay applies the bookkeeping when the
+         * opening stands in the active trio; a state link
+         * may seed AT an item past the trio (Shapes seeds
+         * at its target shape, introduced but not active),
+         * and the deal is the link's regardless — the old
+         * controller dealt the pick and forcePlay simply
+         * had nothing to record. The deal stands either
+         * way; only the bookkeeping is conditional. */
+        return forcePlay(opening) || { id: opening, via: 'forced' };
+      }
       if (!active.length) return null;
       var cands = active.filter(function (w) { return w.id !== lastPlayed; });
       if (!cands.length) cands = active.slice();
@@ -299,6 +318,13 @@
       parked = snap.parked || [];
       lastPlayed = snap.lastPlayed || null;
       debutId = snap.debutId || null;
+      /* A snapshot carries no opening deal (see seedOpening):
+       * restoring one retires any opening the seed recorded,
+       * so a plan return's first deal is this rotation's own
+       * pick — the specimen defect of the old factory
+       * firstPick, which survived restore on the session
+       * object, cannot recur here. */
+      openingId = null;
       log = snap.log || [];
       /* Snapshots seeded before the rest rule carry no tenure;
        * a seeded word simply starts a fresh stage tenure. */
@@ -306,9 +332,10 @@
       resting.forEach(function (w) { if (w.tenure == null) w.tenure = 0; });
     }
 
-    return { seed: seed, next: next, forcePlay: forcePlay, record: record,
+    return { seed: seed, seedOpening: seedOpening, next: next,
+      forcePlay: forcePlay, record: record,
       snapshot: snapshot, restore: restore, entry: entry,
-      note: note,
+      note: note, get openingId() { return openingId; },
       get log() { return log; },
       get active() { return active; },
       get counters() { return counters; },

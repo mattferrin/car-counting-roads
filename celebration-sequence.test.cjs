@@ -112,7 +112,7 @@ const countScripts = ['profiles.js', 'word-quest-settings.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'count-quest.js']
+  'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-stage.js', 'count-quest.js']
   .map(read);
 
 function bootCount() {
@@ -233,7 +233,7 @@ const wordScripts = ['profiles.js', 'word-quest-settings.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js',
   'word-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
   .map(read);
 
 function bootWord() {

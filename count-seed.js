@@ -62,7 +62,7 @@
       if (deps.session.startCompleted || deps.session.startPreview) {
         deps.markArrivalDone();
       }
-      deps.beginTurn();
+      deps.deal();
       if (deps.session.startCompleted) completeSeeded();
       else if (deps.session.startPreview) previewSeeded();
     }

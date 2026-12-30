@@ -27,7 +27,7 @@
           entryState('pig', 1, 0, 0, 0)],
         counters: { cat: 0, dog: 2, pig: 1 }, retired: [], parked: [],
         lastPlayed: 'cat', debutId: null, log: ['seed decode-stage4 scenario'] });
-      out.firstPick = { id: 'cat', via: 'forced' };
+      rotation.seedOpening('cat');
     },
     'decode-naked': function (rotation, out) {
       rotation.restore({
@@ -35,7 +35,7 @@
           entryState('sun', 1, 0, 0, 0)],
         counters: { cat: 0, dog: 2, sun: 1 }, retired: ['cat'], parked: [],
         lastPlayed: 'cat', debutId: null, log: ['seed decode-naked scenario'] });
-      out.firstPick = { id: 'cat', via: 'forced' };
+      rotation.seedOpening('cat');
     },
     'stage4': function (rotation, out) {
       rotation.restore({
@@ -43,7 +43,7 @@
           entryState('pig', 4, 1, 5, 3)],
         counters: { cat: 2, dog: 1, pig: 0 }, retired: [], parked: [],
         lastPlayed: 'pig', debutId: null, log: ['seed stage4 scenario'] });
-      out.firstPick = { id: 'pig', via: 'forced' };
+      rotation.seedOpening('pig');
     },
     'naked': function (rotation, out) {
       rotation.restore({
@@ -51,7 +51,7 @@
           entryState('sun', 5, 0, 9, 6)],
         counters: { cat: 2, dog: 1, sun: 0 }, retired: ['sun'], parked: [],
         lastPlayed: 'sun', debutId: null, log: ['seed naked scenario'] });
-      out.firstPick = { id: 'sun', via: 'forced' };
+      rotation.seedOpening('sun');
     },
     'digraph': function (rotation, out) {
       rotation.restore({
@@ -59,7 +59,7 @@
           entryState('fish', 2, 0, 2, 1)],
         counters: { cat: 2, dog: 1, fish: 0 }, retired: [], parked: [],
         lastPlayed: 'fish', debutId: null, log: ['seed digraph scenario'] });
-      out.firstPick = { id: 'fish', via: 'forced' };
+      rotation.seedOpening('fish');
       out.skipChant = true;
     },
     /* The edge-case experiment's wins (2026-12-29), one seed
@@ -74,7 +74,7 @@
           entryState('dog', 1, 0, 0, 0)],
         counters: { cake: 0, cat: 2, dog: 1 }, retired: [], parked: [],
         lastPlayed: 'dog', debutId: null, log: ['seed cake-middle scenario'] });
-      out.firstPick = { id: 'cake', via: 'forced' };
+      rotation.seedOpening('cake');
     },
     'sun-middle': function (rotation, out) {
       rotation.restore({
@@ -82,7 +82,7 @@
           entryState('dog', 1, 0, 0, 0)],
         counters: { sun: 0, cat: 2, dog: 1 }, retired: [], parked: [],
         lastPlayed: 'dog', debutId: null, log: ['seed sun-middle scenario'] });
-      out.firstPick = { id: 'sun', via: 'forced' };
+      rotation.seedOpening('sun');
     },
     /* The uniform key-tap feedback's silent-sound case
      * (2026-12-29): PIG at stage 3 — its middle I's sound
@@ -96,7 +96,7 @@
           entryState('dog', 1, 0, 0, 0)],
         counters: { pig: 0, cat: 2, dog: 1 }, retired: [], parked: [],
         lastPlayed: 'dog', debutId: null, log: ['seed pig-middle scenario'] });
-      out.firstPick = { id: 'pig', via: 'forced' };
+      rotation.seedOpening('pig');
     },
     'hammer-final': function (rotation, out) {
       rotation.restore({
@@ -104,7 +104,7 @@
           entryState('dog', 1, 0, 0, 0)],
         counters: { hammer: 0, cat: 2, dog: 1 }, retired: [], parked: [],
         lastPlayed: 'dog', debutId: null, log: ['seed hammer-final scenario'] });
-      out.firstPick = { id: 'hammer', via: 'forced' };
+      rotation.seedOpening('hammer');
     },
     /* SUN decoding at stage 1 — the word banner's lit first
      * letter (Matt's 2026-12-29 baseline report was this exact
@@ -115,7 +115,7 @@
           entryState('dog', 1, 0, 0, 0)],
         counters: { sun: 0, cat: 2, dog: 1 }, retired: [], parked: [],
         lastPlayed: 'dog', debutId: null, log: ['seed decode-sun scenario'] });
-      out.firstPick = { id: 'sun', via: 'forced' };
+      rotation.seedOpening('sun');
     },
     /* ROBOT at stage 1 — the arrival screenshot's own word
      * (Matt, 2026-12-30): R is deep in the alphabet, so its
@@ -129,7 +129,7 @@
           entryState('lemon', 1, 0, 0, 0)],
         counters: { robot: 0, melon: 2, lemon: 1 }, retired: [], parked: [],
         lastPlayed: 'lemon', debutId: null, log: ['seed robot scenario'] });
-      out.firstPick = { id: 'robot', via: 'forced' };
+      rotation.seedOpening('robot');
     },
     'rotation': function (rotation, out) {
       rotation.restore({
@@ -144,7 +144,7 @@
 
   function seedOrdinary(spec, bank, rotation, out) {
     rotation.seed(bank);
-    out.firstPick = { id: bank[0], via: 'forced' };
+    rotation.seedOpening(bank[0]);
     if (spec.scenario === 'shift') { out.skipChant = true; out.startShift = true; }
     if (spec.scenario === 'caps') { out.skipChant = true; out.startCaps = true; }
     if (spec.scenario === 'rival' || spec.scenario === 'sounds4' ||
@@ -203,7 +203,7 @@
       bank = IDS.filter(function (id) { return W.wordById(id).sounds === want; });
     }
     var rotation = R.create({ wordIds: bank, startStage: 1 });
-    var out = { bank: bank, rotation: rotation, firstPick: null,
+    var out = { bank: bank, rotation: rotation,
       skipChant: false, skipTrace: false, startShift: false, startCaps: false,
       startCompleted: false };
     var seed = SEEDS[spec.scenario];
