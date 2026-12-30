@@ -218,6 +218,26 @@ function parseScenario(hash, pathname) {
   return (seen.v && seen.kind && scenario) ? { scenario: scenario } : null;
 }
 
+/* The completion bookkeeping, ONE door for every operation:
+ * an encounter's finish is recorded in the rotation and
+ * counted in the session stats in exactly one place, so the
+ * three completions (encoding, decoding, the naked word)
+ * can never drift apart in what a finish means. (They once
+ * each carried a verbatim copy of these lines, and fixes
+ * landed in one copy at a time — the completion sequence
+ * and its re-entry guard had to be chased across both
+ * operations in 2026-12-29's praise work.) The recorder
+ * returns the rotation's events for the party. */
+function createRecorder(rotation, stats) {
+  return function recordCompletion(id, outcome) {
+    var events = rotation.record(id, outcome);
+    stats.encounters++;
+    if (outcome.firstTap) stats.firstTaps++;
+    if (outcome.naked) stats.nakedReads++;
+    return events;
+  };
+}
+
 function stateText(ctx) {
   function statText() {
     return 'Mode: ' + ctx.mode +
@@ -245,5 +265,6 @@ function stateText(ctx) {
 }
 
   window.ReadingSession = { create: create, parseScenario: parseScenario,
-    stateText: stateText, SCENARIOS: SCENARIOS };
+    stateText: stateText, createRecorder: createRecorder,
+    SCENARIOS: SCENARIOS };
 })();

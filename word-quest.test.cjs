@@ -405,4 +405,31 @@ function mulberry(seed) {
   dom.window.close();
 }
 
+/* ---- one completion door ----
+ * A finish — encoding's, decoding's or the naked word's —
+ * is recorded in the rotation and counted in the stats by
+ * ONE recorder (ReadingSession.createRecorder), handed to
+ * the operations through their shared contexts. The three
+ * completions once each carried a verbatim copy of the
+ * record + counting lines, and fixes landed in one copy at
+ * a time (the completion sequence and its re-entry guard,
+ * 2026-12-29). No operation module may touch the rotation's
+ * record or the stats directly again. */
+{
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const sessionSrc = read('reading-session.js');
+  const controller = read('word-quest.js');
+  const decodeSrc = read('reading-decode.js');
+  const nakedSrc = read('reading-naked.js');
+  ok(sessionSrc.includes('createRecorder') &&
+     controller.includes('createRecorder'),
+    'one completion door: the recorder exists and the controller creates it');
+  ok(decodeSrc.includes('recordCompletion(') &&
+     !/rotation\.record|stats\./.test(decodeSrc),
+    'one completion door: decoding records through the door, never directly');
+  ok(nakedSrc.includes('recordCompletion(') &&
+     !/rotation\.record|stats\./.test(nakedSrc),
+    'one completion door: the naked word records through the door, never directly');
+}
+
 console.log(`word-quest: ${checks} checks passed`);

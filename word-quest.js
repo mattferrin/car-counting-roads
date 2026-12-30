@@ -220,6 +220,8 @@
     voices.warm(rotation.active.map(function (w) { return w.id; }));
   }
   var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
+  /* The one completion door (reading-session.js): finishes record through it alone. */
+  var recordCompletion = window.ReadingSession.createRecorder(rotation, stats);
 
   /* ---------- encounter state ---------- */
   var cur = null; // {id, stage, word, pos, letterIdx, clean, wrong:Set, nakedStage}
@@ -400,9 +402,7 @@
   function completeEncounter(nakedConverted, pickedLetter) {
     if (cur.complete) return; // one completion per encounter
     var firstTap = cur.clean;
-    var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
-    stats.encounters++;
-    if (firstTap) stats.firstTaps++;
+    var events = recordCompletion(cur.id, { firstTap: firstTap, naked: false });
     /* The board settles NOW, not when the party presents:
      * the praise and the sequence take seconds, and the
      * finished board is inert under them (cur.complete is
@@ -448,7 +448,7 @@
       displayCase: function (g) { return kb.displayCase(g); },
       showParty: showParty,
       hideCelebration: hideCelebration,
-      rotation: rotation, stats: stats,
+      recordCompletion: recordCompletion,
       cur: function () { return cur; },
       setCur: function (v) { cur = v; },
       takeSkipTrace: function () {
@@ -461,7 +461,7 @@
       noteChant: function (text) { lastChant = text; },
       renderEquation: renderEquation, playChant: playChant,
       showParty: showParty, hideCelebration: hideCelebration,
-      rotation: rotation, stats: stats,
+      recordCompletion: recordCompletion,
       cur: function () { return cur; },
       setCur: function (v) { cur = v; } };
   }

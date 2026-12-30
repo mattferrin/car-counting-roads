@@ -586,9 +586,7 @@ function finishDecode() {
   // playCorrectFor, never displayed (no text surface).
   S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
   var firstTap = S.cur().clean;
-  var events = S.rotation.record(S.cur().id, { firstTap: firstTap, naked: false });
-  S.stats.encounters++;
-  if (firstTap) S.stats.firstTaps++;
+  var events = S.recordCompletion(S.cur().id, { firstTap: firstTap, naked: false });
   S.playCorrectFor(S.cur().word, S.cur().pos, function (interrupted) {
     S.showParty(S.cur().word, firstTap, events, false, interrupted);
   }, pulseAnchorOnStep);
