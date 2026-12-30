@@ -203,33 +203,38 @@ for (const theme of ['mermaids', 'cars']) {
   dom.window.close();
 }
 
-/* ---- 3. the Back artwork follows the page's world ---- */
+/* ---- 3. the top-menu Back carries NO world artwork ---- */
 {
-  // Both worlds ride the Back markup (the game list's own
-  // pattern); adult-nav.css shows the page's world. jsdom does
-  // not resolve the cascade, so this section pins the markup
-  // and the switching rules; the real-browser drive on the
-  // built change pins which artwork is actually visible.
+  // Matt, 2026-12-30 (reversing the artwork piece of the
+  // 2026-12-29 alignment above): the car/mermaid on the top
+  // Back made it the most prominent control on the page and
+  // invited kids to tap out and hop between games instead of
+  // staying and playing. The top Back is now a plain, quiet
+  // control — arrow badge + the word "Back" — under EITHER
+  // world. This section pins the absence: no artwork markup
+  // in any game page's top Back, no artwork-switching rules
+  // left in adult-nav.css, and a rendered top Back (under
+  // both profiles) holding no <use> and no <img> at all.
+  // (The hidden <symbol> defs each page carries are untouched
+  // — see the exception list in the header.)
   const navCss = read('adult-nav.css');
-  ok(/\.themed-back-art \.art-mermaids \{ display: none; \}/.test(navCss) &&
-    /body\[data-theme="mermaids"\] \.themed-back-art \.art-cars \{ display: none; \}/.test(navCss) &&
-    /body\[data-theme="mermaids"\] \.themed-back-art \.art-mermaids \{ display: block; \}/.test(navCss),
-    'back: adult-nav.css switches the Back artwork on the page\u2019s world');
+  ok(!navCss.includes('.themed-back-art'),
+    'back: adult-nav.css carries no Back-artwork switching rules');
   for (const file of ['count-quest.html', 'word-quest.html',
       'addition-quest.html', 'cancellation-quest.html', 'free-play.html']) {
     const pageSrc = read(file);
-    ok(pageSrc.includes('class="themed-back-art"'),
-      file + ': the top Back carries both worlds\u2019 artwork');
-    const dom = bootPaint(file, 'https://mathachoo.com/test/' + file,
-      { config: JSON.stringify({ theme: 'mermaids' }) });
-    const art = dom.window.document.querySelector('.top-home .themed-back-art');
-    ok(art && art.querySelector('svg.art-cars use') &&
-      art.querySelector('svg.art-cars use').getAttribute('href') === '#car-gold' &&
-      art.querySelector('img.art-mermaids') &&
-      (art.querySelector('img.art-mermaids').getAttribute('src') || '')
-        .includes('classic-e-mermaid'),
-      file + ': the Back artwork is the gold car and Classic E, world-switched by CSS');
-    dom.window.close();
+    ok(!pageSrc.includes('themed-back-art'),
+      file + ': the top Back markup carries no world artwork');
+    for (const theme of ['mermaids', 'cars']) {
+      const dom = bootPaint(file, 'https://mathachoo.com/test/' + file,
+        { config: JSON.stringify({ theme }) });
+      const back = dom.window.document.querySelector('.top-home');
+      ok(back && !back.querySelector('use') && !back.querySelector('img') &&
+        back.textContent.includes('Back'),
+        file + ': the rendered top Back (' + theme + ') is a plain ' +
+          'arrow + "Back", with no car or mermaid on it');
+      dom.window.close();
+    }
   }
 }
 
