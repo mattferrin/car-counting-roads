@@ -684,3 +684,38 @@ body:has(> .page .wq-board) .wq-mic.listening {
 body:has(> .page .wq-board) .wq-key-small.wq-key-word {
   background:var(--mh-track);color:var(--mh-muted);border-color:transparent;box-shadow:none;
 }
+/* The ✓ submit's ready face (Matt, 2026-12-30: the white
+ * face "needs to look active, or selected, so they can
+ * submit it"): the button stands only while a preview waits
+ * to be committed — reading-submit.js raises wq-submit-ready
+ * from the same derivation that unhides its row — and in
+ * that state it wears math's confirm treatment filled in:
+ * the confirm green (#17643F) as the face itself, the check
+ * turned white (the icon recoloured by filter: its artwork
+ * carries its own teal paints, so the silhouette is the
+ * white check), the border already green from its rule
+ * above. A slow, soft invitation pulse in the banner-pulse
+ * family breathes a green ambient around the ledge — the
+ * ledge rides as the keyframes' first shadow, as every glow
+ * pulse in the app keeps it — at a gentler cadence than the
+ * banner's (2.2s, the gate Start's breathing rate), because
+ * this button waits beside the word, not after a win. The
+ * press still wins over the pulse: the shared :active
+ * rule's pressed ledge is !important, and the submit
+ * consumes the preview (and hides the button) in the same
+ * press, so the pulse never outlives the decision it
+ * invites. Reduced motion keeps the filled face, still. */
+body:has(> .page .wq-board) #wq-submit.wq-submit-ready {
+  background:#17643F;color:#fff;
+  animation:wq-submit-pulse 2.2s ease-in-out infinite;
+}
+body:has(> .page .wq-board) #wq-submit.wq-submit-ready .wq-submit-icon {
+  filter:brightness(0) invert(1);
+}
+@keyframes wq-submit-pulse {
+  0%, 100% { box-shadow: var(--tap-edge), 0 6px 18px rgba(23,100,63,.35); }
+  50% { box-shadow: var(--tap-edge), 0 6px 28px rgba(23,100,63,.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(> .page .wq-board) #wq-submit.wq-submit-ready { animation: none; }
+}

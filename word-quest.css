@@ -321,12 +321,15 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 
 /* ---- the ✓ submit row ----
  * The button's face and ledge are Button Whites via the
- * harmony sheet (registered in pressable-registry.cjs);
- * only its geometry lives here. The row centres the button
- * under the board for either operation, and the hidden
- * attribute is the whole visibility rule (hide, don't
- * disable): reading-submit.js derives it from the standing
- * preview. */
+ * harmony sheet (registered in pressable-registry.cjs),
+ * and its ready face — the filled confirm green it wears
+ * whenever it stands — lives there too, with the other
+ * background-changing Word states; only its geometry
+ * lives here. The row centres the button under the board
+ * for either operation, and the hidden attribute is the
+ * whole visibility rule (hide, don't disable):
+ * reading-submit.js derives it, and the ready class, from
+ * the standing preview. */
 .wq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
 .wq-submit-row[hidden] { display: none; }
 .wq-submit {

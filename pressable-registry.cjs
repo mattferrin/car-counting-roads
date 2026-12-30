@@ -1061,15 +1061,26 @@ const ENTRIES = [
     // app's correct/go colour) so the answer button reads as
     // the same gesture in both games. It is hidden whenever
     // no preview stands, never disabled, so no disabled face
-    // is declared.
+    // is declared. Its one visible state is the ready
+    // variant below (Matt, 2026-12-30: the white face read
+    // as inactive on his device): whenever it stands, a
+    // preview is waiting, so the button wears the confirm
+    // treatment filled in — green face, white check — with
+    // the slow invitation pulse declared beside the other
+    // background-changing Word states after the whites list.
     exception: null,
     expect: {
       rest: { background: '#ffffff', color: '#17643F', borderWidth: '2px', borderStyle: 'solid', borderColor: '#17643F', shadow: RAISED },
       active: { shadow: PRESSED },
     },
+    variants: [
+      { name: 'ready', addClasses: ['wq-submit-ready'],
+        expect: { rest: { background: '#17643F', color: '#ffffff' } } },
+    ],
     claims: [
       'body:has(> .page .wq-board) #wq-submit',
       'body:has(> .page .wq-board) #wq-submit:active:not(:disabled)',
+      'body:has(> .page .wq-board) #wq-submit.wq-submit-ready',
     ],
     anchors: ['id="wq-submit"'],
   },

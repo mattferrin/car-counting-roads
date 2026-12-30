@@ -31,14 +31,25 @@
   /* The ✓ button: binds the page's static button and derives
    * its row's visibility from the encounter state alone — a
    * preview stands and the encounter is not complete — so no
-   * caller can strand it shown or hidden. Presses hand off to
-   * the owner's dispatch (the controller routes by mode). */
+   * caller can strand it shown or hidden. The same derivation
+   * raises the button's ready face (the wq-submit-ready
+   * class: the filled confirm green with its invitation
+   * pulse, declared in the harmony sheet with the other
+   * background-changing Word states and pinned as a
+   * pressable-registry variant) — the button is only ever
+   * visible in that state, and Matt's device read of the
+   * white face (2026-12-30) was that it looked inactive, so
+   * visible IS ready, by the same one derivation. Presses
+   * hand off to the owner's dispatch (the controller routes
+   * by mode). */
   function createButton(deps) {
     var row = deps.$('submit-row');
     var btn = deps.$('wq-submit');
     function sync() {
       var c = deps.cur();
-      row.hidden = !(c && !c.complete && !c.done && c.preview);
+      var live = !!(c && !c.complete && !c.done && c.preview);
+      row.hidden = !live;
+      btn.classList.toggle('wq-submit-ready', live);
     }
     btn.addEventListener('click', function () { deps.submit(); });
     return { sync: sync };
