@@ -132,11 +132,11 @@ function renderDecodeSlots() {
  * wears a filled "current" treatment either — the pointing
  * is carried by the trace and the lit letter in the word.
  * Shift/Caps keep their real places, free to press; case
- * play changes only how the labels look, never a sound. */
+ * play changes only how the labels look, never a sound. The
+ * ✓ submit keeps its Enter seat here too, like the modifiers. */
 function buildDecodeKeyboard() {
   var kb = S.$('keyboard');
-  kb.appendChild(S.$('caps-btn'));
-  kb.appendChild(S.$('shift-btn'));
+  ['caps-btn', 'shift-btn', 'wq-submit'].forEach(function (id) { kb.appendChild(S.$(id)); });
   kb.querySelectorAll('.wq-krow').forEach(function (r) { r.remove(); });
   var wordLetters = S.cur().word.units.map(function (u) { return u.g; });
   S.W.ROWS.forEach(function (rowStr, r) {
@@ -158,12 +158,12 @@ function buildDecodeKeyboard() {
       b.addEventListener('click', function () { onDecodeKey(g); });
       rowEl.appendChild(b);
     });
+    if (r === 1) rowEl.appendChild(S.$('wq-submit'));
     kb.appendChild(rowEl);
   });
   // The board's rendered state is the encounter's (the
-  // controller's keyboard module derives it): a rebuild can
-  // neither resurrect a settled board nor strand the
-  // modifier keys in the completion's disabled state.
+  // controller's keyboard module derives it): a rebuild
+  // resurrects nothing the encounter has settled.
   S.syncKeyboardState();
 }
 

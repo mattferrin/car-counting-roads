@@ -548,6 +548,7 @@ body:has(> main:not(.page)) .privacy-return {border:2px solid var(--pc-rim);bord
 body:has(> .page .stacked-garages) :is(.choice-btn,.keypad-key,.keypad-close,.i-know,.super-peek-btn,.pattern-eraser,.power-ten-title button,.power-ten-choices button,.qc-down-cue,.pill.sound):disabled,
 body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-mystery,.super-mystery):disabled,
 body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound,.pattern-eraser):disabled,
+body:has(> .page .wq-board) #wq-submit:disabled,
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled,
 body:has(> .page .cq-board) :is(.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser,.pill.sound):disabled,
 body:has(> .page .sq-board) :is(.sq-choice,.sq-chip,.pattern-eraser,.pill.sound):disabled,
@@ -688,33 +689,32 @@ body:has(> .page .wq-board) .wq-mic.listening {
 body:has(> .page .wq-board) .wq-key-small.wq-key-word {
   background:var(--mh-track);color:var(--mh-muted);border-color:transparent;box-shadow:none;
 }
-/* The ✓ submit's ready face (Matt, 2026-12-30: the white
- * face "needs to look active, or selected, so they can
- * submit it"): the button stands only while a preview waits
- * to be committed — reading-submit.js raises wq-submit-ready
- * from the same derivation that unhides its row — and in
- * that state it wears math's confirm treatment filled in:
- * the confirm green (#17643F) as the face itself, the check
- * turned white (the icon recoloured by filter: its artwork
- * carries its own teal paints, so the silhouette is the
- * white check), the border already green from its rule
- * above. A slow, soft invitation pulse in the banner-pulse
- * family breathes a green ambient around the ledge — the
- * ledge rides as the keyframes' first shadow, as every glow
- * pulse in the app keeps it — at a gentler cadence than the
+/* The ✓ submit's ready face (Matt, 2026-12-30: the button
+ * "needs to look active, or selected, so they can submit
+ * it" — and, on the same device pass, the face itself stays
+ * white: "our button language requires a white background").
+ * The submit is the keyboard's Enter key now, seated at the
+ * right end of the home row; reading-submit.js raises
+ * wq-submit-ready from the same derivation that enables it,
+ * and in that state the active read is carried inside the
+ * button language: the face stays Button Whites (the whites
+ * list above already paints it, and no rule here repaints
+ * it), the check asset shows in its own teal paints (no
+ * recolouring), the ring is the confirm green (#17643F) of
+ * its border rule above, and a slow, soft invitation pulse
+ * in the banner-pulse family breathes a green GLOW around
+ * the button — shadow only, never face colour — the ledge
+ * riding as the keyframes' first shadow, as every glow
+ * pulse in the app keeps it, at a gentler cadence than the
  * banner's (2.2s, the gate Start's breathing rate), because
- * this button waits beside the word, not after a win. The
+ * this key waits beside the word, not after a win. The
  * press still wins over the pulse: the shared :active
  * rule's pressed ledge is !important, and the submit
- * consumes the preview (and hides the button) in the same
+ * consumes the preview (and the key goes inert) in the same
  * press, so the pulse never outlives the decision it
- * invites. Reduced motion keeps the filled face, still. */
+ * invites. Reduced motion keeps the ring, still. */
 body:has(> .page .wq-board) #wq-submit.wq-submit-ready {
-  background:#17643F;color:#fff;
   animation:wq-submit-pulse 2.2s ease-in-out infinite;
-}
-body:has(> .page .wq-board) #wq-submit.wq-submit-ready .wq-submit-icon {
-  filter:brightness(0) invert(1);
 }
 @keyframes wq-submit-pulse {
   0%, 100% { box-shadow: var(--tap-edge), 0 6px 18px rgba(23,100,63,.35); }

@@ -13,11 +13,15 @@
  * the previewed one just hears it again.
  *
  * The ✓ button is the answer — the game's existing submit
- * gesture (math's ✓ family), shown only while a preview
- * stands (hide, don't disable). Only a submit can be right
- * or wrong, and only a submit is scored: the rotation's
- * signal is the first SUBMIT, never a tap (the controllers
- * compute it; this module performs the commits).
+ * gesture (math's ✓ family), seated in Word's keyboard at
+ * the Enter seat (Matt, 2026-12-30: it approximates a real
+ * key's place, so it holds that seat permanently and is
+ * inert — disabled, the keyboard's own grammar and the
+ * house rule's stated exception — until a preview stands).
+ * Only a submit can be right or wrong, and only a submit
+ * is scored: the rotation's signal is the first SUBMIT,
+ * never a tap (the controllers compute it; this module
+ * performs the commits).
  *
  * This module is the one door for the button and both
  * commits, in the deps-factory shape of reading-chant.js /
@@ -29,35 +33,37 @@
   'use strict';
 
   /* The ✓ button: binds the page's static button and derives
-   * its row's visibility from the encounter state alone — a
-   * preview stands and the encounter is not complete — so no
-   * caller can strand it shown or hidden. The same derivation
-   * raises the button's ready face (the wq-submit-ready
-   * class: the filled confirm green with its invitation
-   * pulse, declared in the harmony sheet with the other
-   * background-changing Word states and pinned as a
-   * pressable-registry variant) — the button is only ever
-   * visible in that state, and Matt's device read of the
-   * white face (2026-12-30) was that it looked inactive, so
-   * visible IS ready, by the same one derivation. Presses
-   * hand off to the owner's dispatch (the controller routes
-   * by mode).
+   * its state from the encounter state alone — a preview
+   * stands and the encounter is not complete — so no caller
+   * can strand it live or inert. The same derivation raises
+   * the button's ready face (the wq-submit-ready class: the
+   * white face kept, per the button language, with the
+   * confirm-green ring and the soft green glow pulse,
+   * declared in the harmony sheet and pinned as a
+   * pressable-registry variant). Presses hand off to the
+   * owner's dispatch (the controller routes by mode).
    * This factory is the ONE ✓-button door for every subject
-   * on the separate-submit model: Word binds its static
-   * #submit-row / #wq-submit by id (the defaults below);
-   * another subject page (Shape Solve, 2026-12-30) passes
-   * its own row/button elements through deps.row / deps.btn
-   * and its own dispatch — the visibility rule, the ready
-   * face and the press hand-off are the shared mechanism,
-   * not a copy (Shape Solve's ready face is the same class,
-   * declared for its board in the harmony sheet). */
+   * on the separate-submit model, in two seatings: Word's
+   * button is a keyboard key (deps.seated) — it never
+   * leaves its Enter seat, so its state is the disabled
+   * flag itself (inert until a preview stands, the house
+   * rule's stated exception for a keyboard key); another
+   * subject page (Shape Solve, 2026-12-30) passes its own
+   * row/button elements through deps.row / deps.btn and
+   * keeps the row's hide-don't-disable visibility — the
+   * state derivation, the ready class and the press
+   * hand-off are the shared mechanism, not a copy (Shape
+   * Solve's ready face is the same class, declared for its
+   * board in the harmony sheet). */
   function createButton(deps) {
-    var row = deps.row ? deps.row() : deps.$('submit-row');
+    var row = deps.row ? deps.row()
+      : (deps.seated ? null : deps.$('submit-row'));
     var btn = deps.btn ? deps.btn() : deps.$('wq-submit');
     function sync() {
       var c = deps.cur();
       var live = !!(c && !c.complete && !c.done && c.preview);
-      row.hidden = !live;
+      if (row) row.hidden = !live;
+      if (deps.seated) btn.disabled = !live;
       btn.classList.toggle('wq-submit-ready', live);
     }
     btn.addEventListener('click', function () { deps.submit(); });
