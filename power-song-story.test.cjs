@@ -74,6 +74,11 @@ function wiringTenOnlyHold() {
 }
 function wiringSpeakReplay() {
   const pot = read('power-of-ten.js');
+  ok(pot.includes('sweepStrayTenBoxes();') &&
+     pot.includes('drawSongTenBox(songFinalSnap.anchor)') &&
+     pot.includes('idx === q1Count - 1') &&
+     pot.includes('songCueClaims.get(pair[0])'),
+    'the whole-song hold is wired: at the song start the stray completion tenbox is swept, the ten-only hold engages, and the ten wears its cluster boxes from the first note');
   ok(pot.includes('songFinalSnap = songDanceCars') &&
      pot.includes('finalTenAnchor(songDanceKind, songActiveSnap)') &&
      pot.includes("!(isFinalTen && kind === 'song')"),
@@ -209,14 +214,26 @@ async function assertSongFinalTen(t, op, tenCars) {
  * re-resolved from the finished board. */
 async function walkSongReplay(t, op, sets) {
   const walk = op === 'addition'
-    ? [[1800, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [2500, sets.restSet, 'rest']]
-    : [[11900, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [2900, sets.restSet, 'rest']];
+    ? [[1800, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [900, sets.tenCars, 'first ten'], [1600, sets.restSet, 'rest']]
+    : [[11900, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [900, sets.tenCars, 'first ten'], [2000, sets.restSet, 'rest']];
   for (const [ms, set, name] of walk) {
     await tick(t, ms);
     ok(sameSet(boardDancerSet(t), set),
       op + ': on Speak the ' + name + ' cue dances exactly the elements its piece danced');
   }
   await tick(t, op === 'addition' ? 5400 : 4900);
+}
+
+/* From the song's first note the ten is already the only
+ * emphasis: its cluster boxes are up, the settled answer
+ * box is hidden, the result is dimmed — the emphasis
+ * never hands off to the answer mid-song. */
+function assertSongStartHold(t, op) {
+  const fb = t.d.querySelector('.power-ten-finalbox');
+  const tb = t.d.querySelector('.power-ten-tenbox:not(.power-ten-finalbox)');
+  const res = panelOf(t).querySelector('.power-ten-result');
+  ok(fb && fb.hidden && tb && res.style.opacity === '0.35',
+    op + ': at the song start the ten is boxed, the answer box is hidden and the result dimmed');
 }
 
 async function driveSpeakFinalTen(page, op, problem) {
@@ -269,7 +286,9 @@ async function driveSpeakFinalTen(page, op, problem) {
      * cancellation 19.68s in. Sampling late is safe here:
      * the song's emphasis persists (next assertions), so
      * overshoot cannot miss it. */
-    await walkSongReplay(t, op, { splitSet, partSet, restSet });
+    await tick(t, 300);
+    assertSongStartHold(t, op);
+    await walkSongReplay(t, op, { splitSet, partSet, restSet, tenCars });
     await assertSongFinalTen(t, op, tenCars);
   } finally { t.close(); }
 }
