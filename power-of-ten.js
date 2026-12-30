@@ -1149,6 +1149,22 @@
         } catch (e) { /* presentation only */ }
       });
     }
+    /* The completed lesson's settled ten (Matt, 2026-12-30):
+     * arriving at the answer creates the blue final box, and
+     * that must not retire the ten's own outline — the
+     * settled state carries BOTH boxes, the ten's green
+     * drawn through the same cluster machinery as the
+     * song's, from the same completed-ten snapshot the
+     * replay resolves against (question 1's completion
+     * anchor is the fallback). The boxes live in
+     * songDanceTenBoxes, so the existing lifecycle
+     * (stopSongDance, clearArt at the next challenge)
+     * retires them exactly like the dance's own. */
+    function drawCompletionTenBox() {
+      var anchor = (songFinalSnap && songFinalSnap.anchor.length)
+        ? songFinalSnap.anchor : completionTenAnchor;
+      if (anchor && anchor.length) drawSongTenBox(anchor);
+    }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
       songDanceTimers = [];
@@ -1189,6 +1205,12 @@
      * the one question 2's piece snapshotted before its
      * move; those elements are what Speak must re-emphasise. */
     var songFinalSnap = null;
+    /* The ten this lesson completed, captured at question
+     * 1's completion beat (where the lesson itself boxes it
+     * green): the settled state's ten outline is drawn from
+     * it when no song snapshot exists (reduced motion, or a
+     * completion the dance never ran for). */
+    var completionTenAnchor = [];
     /* Question 1's piece snapshot, likewise persisted: the
      * full song replays BOTH questions, and every cue must
      * resolve against the snapshot of the question it
@@ -5556,6 +5578,7 @@
           await frameFocal([panel, A.anchorCars], t);
           if (!alive(t)) return;
           clearArt();
+          completionTenAnchor = A.anchorCars.slice();
           boxAround(A.anchorCars, COLORS.green, false, 'power-ten-tenbox');
           if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
           drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: A.anchorCars, to: panel.querySelector('.power-ten-anchor'), color: COLORS.green }]);
@@ -5626,6 +5649,7 @@
           clearArt();
           clearCues();
           showFinalBox();
+          drawCompletionTenBox();
           panel.classList.add('power-ten-complete');
           /* The lesson is complete: its speak button seats
            * in the celebration banner beside the banner's
@@ -5666,10 +5690,12 @@
           if (!alive(t)) return;
           clearArt();
           clearCues();
-          /* Settled final state: outline only, all connecting
-           * lines removed (prototype final), so no line strikes
-           * through the completed equation. */
+          /* Settled final state: the answer's outline and
+           * the ten's own outline together, all connecting
+           * lines removed (prototype final), so no line
+           * strikes through the completed equation. */
           showFinalBox();
+          drawCompletionTenBox();
         }
       } finally {
         playing = false;
