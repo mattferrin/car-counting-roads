@@ -47,7 +47,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-pad.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 const boot = suiteHelpers.makeBoot(html, scripts, { pretendToBeVisual: true });
@@ -113,11 +113,13 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
    * check, built only in staged mode — count-staged-entry
    * pins that pad). This suite boots a one-digit exercise:
    * the direct pad. */
-  ok(controllerSrc.includes("['789', '456', '123']"),
+  const padSrc = fs.readFileSync(path.join(__dirname, 'count-pad.js'), 'utf8');
+  ok(padSrc.includes("['789', '456', '123']"),
     'pad: the digit pad is built in calculator order, wide-zero row last');
-  ok(controllerSrc.includes('buildStagedPad') &&
-    controllerSrc.includes("dataset.action = action"),
-    'pad: the staged pad (backspace + check) is built only for multi-digit answers');
+  ok(padSrc.includes('buildStagedPad') &&
+    padSrc.includes("dataset.action = action") &&
+    controllerSrc.includes('CountPad.create'),
+    'pad: the staged pad (backspace + check) is built only for multi-digit answers, by the page\u2019s pad module');
   ok(!/(pad|layout|format)-?(toggle|switch|select)/i.test(html + controllerSrc),
     'pad: no number-format toggle exists on the page');
   ok(!!fs.existsSync(path.join(__dirname, 'solve-pattern-host.js')),
