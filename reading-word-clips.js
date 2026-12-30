@@ -13,8 +13,9 @@
  * `silent`: its chant is visual-only, never a device
  * voice. `rivals` holds the non-bank rival words'
  * clips (the rival tap's chant) and `phrases` the
- * gated spoken phrases (the rival tap's praise),
- * under the same both-voices rule.
+ * gated spoken phrases (the subjects' praise and
+ * Word Solve's rival teaching lines), under the
+ * same both-voices rule.
  * Generated file; do not hand-edit. */
 (function (root) {
   'use strict';
@@ -117,8 +118,15 @@
           }
     },
     phrases: {
+          "almost-c-ka": true,
+          "almost-c-ss": true,
+          "almost-city": true,
+          "almost-k-ka": true,
+          "almost-kite": true,
           "praise-almost": true,
-          "praise-great": true
+          "praise-good": true,
+          "praise-great": true,
+          "praise-right": true
     },
     silent: [] };
 })(typeof self !== 'undefined' ? self : this);

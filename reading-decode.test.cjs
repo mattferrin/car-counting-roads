@@ -310,20 +310,22 @@ const pending = [];
       function (part, i) { steps.push([i, part[1], part[2]]); });
   });
   pending.push(doneP.then(() => {
-    deep(steps, [[0, 'praise-great', 'phrase'], [1, 'cat', 'whole'],
-        [2, 'letter-sound-kuh', 'phrase'], [3, 'letter-sound-kuh', 'phrase'],
-        [4, 'cat', 'whole']],
-      'decode: the step events are the sequence itself — praise, whole, the sound repeated, whole');
+    deep(steps, [[0, 'praise-good', 'phrase'], [1, 'praise-right', 'phrase'],
+        [2, 'cat', 'whole'],
+        [3, 'letter-sound-kuh', 'phrase'], [4, 'letter-sound-kuh', 'phrase'],
+        [5, 'cat', 'whole']],
+      'decode: the step events are the sequence itself — praise ("Good job!" + "You\'re right."), whole, the sound repeated, whole');
     eq(steps.filter((s) => s[1].indexOf('letter-sound-') === 0).length, 2,
       'decode: exactly the two sound repeats would pulse the anchor letter (edge sound, twice)');
-    eq(playedSrc.length, 5, 'decode: every reported step actually sounded');
+    eq(playedSrc.length, 6, 'decode: every reported step actually sounded');
   }));
 }
 {
   // The same wrong taps, heard: with a recording synthesiser,
   // a wrong picture produces NO device speech at all — the
-  // rival's answer is the canonical clip response (praise +
-  // the rival word's chant), which this harness cannot play,
+  // rival's answer is the canonical clip response (the
+  // almost line + the rival word's chant), which this
+  // harness cannot play,
   // so it settles in silence; device speech is never the
   // substitute. The encounter completes as if the taps never
   // happened. Its completion chant is the TARGET's alone —

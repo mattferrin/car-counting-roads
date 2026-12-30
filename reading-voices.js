@@ -40,11 +40,14 @@
  *
  * THE RIVAL RESPONSE (Matt, 2026-12-28) runs on this channel
  * too: a rival tap (either operation) is answered with the
- * gated praise phrase ("Good job — almost!") and then the
- * RIVAL word's own chant — same pattern, anchored on the
+ * almost line — the gated teaching line naming the rival
+ * letter and the sound it shares ("Almost! Letter K says ka
+ * too."; in decoding, the rival word's own form) — and then
+ * the RIVAL word's own chant — same pattern, anchored on the
  * rival sound, voices alternating across the whole response;
- * the correct answer's response is the rung above it
- * (correctPlan, below). Clips or silence, never a device voice.
+ * the correct answer's response carries the praise the rival
+ * lacks (correctPlan, below; the praise rebalance, Matt,
+ * 2026-12-29). Clips or silence, never a device voice.
  *
  * LETTER CLIPS (the per-key speech — decoding's key taps
  * speak letter SOUNDS, encoding's minor-key taps and
@@ -94,7 +97,7 @@
    * own names, so the channel's call sites read as they
    * always have. */
   var PLANS = window.ReadingPlans;
-  var rivalEntry = PLANS.rivalEntry, hasPraise = PLANS.hasPraise,
+  var rivalEntry = PLANS.rivalEntry, hasPhrase = PLANS.hasPhrase,
     soundVouched = PLANS.soundVouched,
     soundClipVoice = PLANS.soundClipVoice,
     resolvePlanVoices = PLANS.resolvePlanVoices,
@@ -399,8 +402,8 @@
     /* The chant calls are their own factory over this channel's
      * plan machinery, below; the plan builders stay here. */
     function chantPlanFor(wordObj, pos, nameKey) { return clipPlan(wordObj, pos, nameKey); }
-    function rivalPlanFor(rivalId) {
-      var plan = rivalPlan(registry(), rivalId, leadGirl);
+    function rivalPlanFor(rivalId, lineId) {
+      var plan = rivalPlan(registry(), rivalId, leadGirl, lineId);
       leadGirl = !leadGirl;
       return plan;
     }
@@ -449,22 +452,22 @@
       shared.startClipChant(token, shared.chantPlan(wordObj, pos, nameKey),
         onend, onstart);
     }
-    /* The rival tap's answer: the gated praise phrase, then
+    /* The rival tap's answer: the gated almost line, then
      * the rival word's own chant in the encounter pattern,
      * voices alternating across the WHOLE response. An
-     * unvouched rival earns silence; an unvouched praise
+     * unvouched rival earns silence; an unvouched line
      * drops out of the plan and the chant still sounds. */
-    function speakRivalResponse(token, rivalId, onend, onstart) {
+    function speakRivalResponse(token, rivalId, onend, onstart, lineId) {
       var reg = shared.registry();
-      if ((!rivalEntry(reg, rivalId) && !hasPraise(reg)) || !canPlay()) {
+      if ((!rivalEntry(reg, rivalId) && !hasPhrase(reg, lineId)) || !canPlay()) {
         shared.visualChant(onend, onstart);
         return;
       }
-      shared.startClipChant(token, shared.rivalPlan(rivalId),
+      shared.startClipChant(token, shared.rivalPlan(rivalId, lineId),
         onend, onstart);
     }
     /* The correct answer's response (both operations): the
-     * greater praise, then the target word's own chant — the
+     * praise, then the target word's own chant — the
      * caller presents the party only when the plan ends, so
      * the jingle follows the sequence, never under it. An
      * unvouched word earns the visual settle; an unvouched

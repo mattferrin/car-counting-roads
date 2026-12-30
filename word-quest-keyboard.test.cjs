@@ -300,11 +300,12 @@ pending.push((async () => {
   ok(wrong.classList.contains('locked'), 'uniform taps: the locked class stands');
   const base2 = played.length;
   keyByLetter(doc, 'a').click();
-  await until(() => played.length >= base2 + 7, 'the correct response plays');
+  await until(() => played.length >= base2 + 8, 'the correct response plays');
   deep(played.slice(base2), ['audio/boy/letter-name-a.mp3',
-      'audio/girl/praise-great.mp3', 'audio/boy/word-cake.mp3',
+      'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
+      'audio/girl/word-cake.mp3',
       'audio/boy/letter-sound-ay.mp3', 'audio/boy/letter-sound-ay.mp3',
-      'audio/boy/letter-sound-ay.mp3', 'audio/boy/word-cake.mp3'],
+      'audio/boy/letter-sound-ay.mp3', 'audio/girl/word-cake.mp3'],
     'uniform taps: the correct A speaks its name first, then the praise and CAKE\u2019s sequence');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'uniform taps: the party still presents when the sequence ends');
@@ -327,10 +328,10 @@ pending.push((async () => {
     'uniform taps: PIG chants whole / whole — the ih middle stays silent');
   const base = played.length;
   keyByLetter(doc, 'i').click();
-  await until(() => played.length >= base + 4, 'the correct response plays');
+  await until(() => played.length >= base + 5, 'the correct response plays');
   deep(played.slice(base), ['audio/boy/letter-name-i.mp3',
-      'audio/girl/praise-great.mp3', 'audio/boy/word-pig.mp3',
-      'audio/girl/word-pig.mp3'],
+      'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
+      'audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
     'uniform taps: the correct I speaks its NAME, leading the praise and the wholes');
   ok(!played.some((p) => p.includes('letter-sound-ih')),
     'uniform taps: no ih sound sounds anywhere — the name is not the sound');
@@ -360,11 +361,11 @@ pending.push((async () => {
     'uniform taps: I lands speaking its name, leading the G unit\u2019s chant');
   base = played.length;
   keyByLetter(doc, 'g').click();
-  await until(() => played.length >= base + 6, 'the correct response plays');
+  await until(() => played.length >= base + 7, 'the correct response plays');
   deep(played.slice(base), ['audio/boy/letter-name-g.mp3',
-      'audio/girl/praise-great.mp3', 'audio/boy/word-pig.mp3',
-      'audio/girl/letter-sound-guh.mp3', 'audio/boy/letter-sound-guh.mp3',
-      'audio/girl/word-pig.mp3'],
+      'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
+      'audio/girl/word-pig.mp3', 'audio/boy/letter-sound-guh.mp3',
+      'audio/girl/letter-sound-guh.mp3', 'audio/boy/word-pig.mp3'],
     'uniform taps: G lands speaking its name, leading the completion sequence');
   dom.window.close();
 })());
@@ -395,11 +396,11 @@ pending.push((async () => {
     'uniform taps: half a grapheme is not a completion');
   base = played.length;
   live('h').click();
-  await until(() => played.length >= base + 6, 'the correct response plays');
+  await until(() => played.length >= base + 7, 'the correct response plays');
   deep(played.slice(base), ['audio/girl/letter-name-h.mp3',
-      'audio/boy/praise-great.mp3', 'audio/girl/word-fish.mp3',
-      'audio/boy/letter-sound-shh.mp3', 'audio/girl/letter-sound-shh.mp3',
-      'audio/boy/word-fish.mp3'],
+      'audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3',
+      'audio/boy/word-fish.mp3', 'audio/girl/letter-sound-shh.mp3',
+      'audio/boy/letter-sound-shh.mp3', 'audio/girl/word-fish.mp3'],
     'uniform taps: the finishing H speaks its name, leading FISH\u2019s sequence');
   dom.window.close();
 })());

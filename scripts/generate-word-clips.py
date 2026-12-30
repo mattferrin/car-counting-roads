@@ -58,6 +58,36 @@ same gate, the rung above the rival's.
 The rival chant's middle is the rival sound's letter clip,
 like every chant's.
 
+THE PRAISE REBALANCE (Matt, 2026-12-29, from his daughter's
+play): she preferred the rival's "Good job — almost!" over
+the correct answer's "Great job. You're right." — "Good
+job" is the familiar phrase and its delivery sounds more
+like praise, so she was gravitating to the almost-answer to
+hear it. Word Solve's ladder is rebuilt so praise belongs
+to the correct answer alone:
+  * correct: "Good job!" + "You're right." — the two halves
+    are SLICES of the vouched takes above (PHRASE_SLICES):
+    "Good job" is cut from praise-almost's passing take and
+    "You're right." from praise-great's, at the sentence
+    gap (waveform-measured, never Whisper-timed), so the
+    delivery she responds to is the very audio that was
+    vouched — never regenerated. The staged slice files
+    are installed byte-for-byte, like the letter gate's
+    staged winning takes; a lost slice is re-derived from
+    its source take by the same documented cut, and gated.
+  * rival: NO praise. The answer is a teaching line —
+    "Almost! Letter K says ka too." (encoding: the rival
+    letter and the sound it shares) or "Almost! Kite — K
+    says ka too." (decoding: the rival word's own form) —
+    then the rival's chant, unchanged. The line validates
+    the child's ear (the rival really does make that
+    sound) while "Almost!" marks the outcome first.
+praise-almost and praise-great stay in PHRASES: Count
+Solve's ladder still speaks them (its correct and rival
+responses use the same two recordings), so the clips stay
+generated and vouched; Word Solve's plans simply no longer
+reference them.
+
 The run is RESUMABLE: transcripts are checkpointed to
 <work>/transcripts.jsonl and judgments to
 <work>/verification-partial.json as they land, and attempt
@@ -126,15 +156,73 @@ EXTRA_WORDS = [
 
 # Spoken phrases, generated and gated like the word clips:
 # id (also the clip's file stem) and the exact words the
-# transcript must be. The praise is the rival tap's first
-# beat, in each canonical voice; the greater praise is the
-# correct answer's (Matt, 2026-12-29: the right answer earns
-# the MORE praising equivalent). The tokenizer splits
-# apostrophes, so "you're" is expected as you + re.
+# transcript must be. The tokenizer splits apostrophes, so
+# "you're" is expected as you + re.
+#   praise-almost / praise-great — the original ladder
+#     ("Good job — almost!" / "Great job. You're right."):
+#     Count Solve still speaks both; Word Solve's plans no
+#     longer reference them (the rebalance, in the header).
+#   praise-good / praise-right — Word Solve's correct
+#     answer: "Good job!" + "You're right.", SLICED from
+#     the two takes above (PHRASE_SLICES), never synthesized.
+#   almost-* — Word Solve's rival teaching lines: the
+#     letter forms (encoding) name the rival letter and the
+#     sound it shares; the word forms (decoding) name the
+#     rival word, its letter and the shared sound.
+# Two heard-spelling notes, both measured, not assumed:
+#   * after "Letter C says", Whisper spells the /ka/ sound
+#     "cah" in every take (6 of 6, both voices, three
+#     speeds) — the same sound the K line is heard as "ka"
+#     for. almost-c-ka's gate therefore expects "cah": it
+#     is the /ka/, spelled with the letter just named.
+#   * a bare /s/ hiss is spelled by Whisper as a run of
+#     s's of unstable length ("sss", "ssssss", "ss");
+#     check_phrase squeezes any all-s token to "sss"
+#     before comparing (the letter gate's ay y-run rule,
+#     same reasoning). A lone "s" token — Whisper's letter
+#     name rendering ("S-2") — still fails: a hiss is a
+#     run, a letter name is not.
 PHRASES = [
     ("praise-almost", ["good", "job", "almost"]),
     ("praise-great", ["great", "job", "you", "re", "right"]),
+    ("praise-good", ["good", "job"]),
+    ("praise-right", ["you", "re", "right"]),
+    ("almost-k-ka", ["almost", "letter", "k", "says", "ka", "too"]),
+    ("almost-c-ka", ["almost", "letter", "c", "says", "cah", "too"]),
+    ("almost-c-ss", ["almost", "letter", "c", "says", "sss", "too"]),
+    ("almost-kite", ["almost", "kite", "k", "says", "ka", "too"]),
+    ("almost-city", ["almost", "city", "c", "says", "sss", "too"]),
 ]
+
+# Phrases that are CUTS of another phrase's vouched take,
+# never synthesized: pid -> (source pid, which end). The
+# cut lands at the source's sentence gap — its longest
+# internal silence (>= 0.2 s at the pipeline's -35 dB
+# detector) — split at the gap's midpoint, so no speech is
+# clipped and no boundary is ever taken from a transcript
+# timestamp. "Good job" is praise-almost's head; "You're
+# right." is praise-great's tail. The staged slice
+# (<voice>-<pid>-slice-p.mp3) is the canonical artifact:
+# installed byte-for-byte; re-derived by this same cut
+# when missing, then gated like any phrase.
+PHRASE_SLICES = {
+    "praise-good": ("praise-almost", "head"),
+    "praise-right": ("praise-great", "tail"),
+}
+
+# Plausible-duration windows per phrase (seconds): the
+# default fits the short praise lines; the almost lines
+# run six words plus a held sound, and the slices are
+# single beats of their sources.
+PHRASE_WINDOWS = {
+    "praise-good": (0.3, 1.6),
+    "praise-right": (0.3, 1.6),
+    "almost-k-ka": (1.5, 4.5),
+    "almost-c-ka": (1.5, 4.5),
+    "almost-c-ss": (1.5, 4.5),
+    "almost-kite": (1.5, 4.5),
+    "almost-city": (1.5, 4.5),
+}
 
 
 def run(cmd, **kw):
@@ -178,6 +266,72 @@ def process(src, dest):
          "loudnorm=I=-18:TP=-3,afade=t=in:d=0.005",
          "-ar", "24000", "-ac", "1", "-codec:a", "libmp3lame",
          "-b:a", "48k", dest])
+    return duration(dest)
+
+
+def _silence_gaps(path):
+    """(start, end) silence gaps at the pipeline's detector
+    settings (-35 dB, >= 0.05 s) — the same ears process()
+    trims with."""
+    det = subprocess.run(
+        ["ffmpeg", "-i", path, "-af",
+         "silencedetect=noise=-35dB:d=0.05", "-f", "null", "-"],
+        capture_output=True, text=True).stderr
+    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", det)]
+    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", det)]
+    gaps = list(zip(starts, ends))
+    if len(starts) > len(ends):
+        # A silence that runs to the file's end has a start
+        # but no end; pair it with the duration.
+        gaps.append((starts[-1], duration(path)))
+    return gaps
+
+
+def slice_segment(src, end_wanted, dest):
+    """Cut a PHRASE_SLICES segment (the head or the tail)
+    out of a vouched phrase take at its sentence gap: the
+    longest internal silence of >= 0.2 s, split at its
+    midpoint — waveform-measured, never Whisper-timed, so
+    no speech is clipped. The cut then gets a silence trim
+    in process()'s spirit (20 ms of air kept, measured
+    against the speech segments — a word-final stop's
+    closure gap must not cost the word its burst) but NO
+    loudnorm: the segment keeps its source's exact level
+    and delivery — it is the vouched audio, shortened,
+    nothing re-rendered."""
+    total = duration(src)
+    gaps = [(s, e) for (s, e) in _silence_gaps(src)
+            if s > 0.05 and e < total - 0.05 and e - s >= 0.2]
+    if not gaps:
+        return None
+    gs, ge = max(gaps, key=lambda g: g[1] - g[0])
+    mid = (gs + ge) / 2.0
+    lo, hi = (0.0, mid) if end_wanted == "head" else (mid, total)
+    tmp = dest + ".tmp.mp3"
+    run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af",
+         f"atrim=start={lo:.3f}:end={hi:.3f},asetpts=PTS-STARTPTS",
+         "-ar", "24000", "-ac", "1", "-codec:a", "libmp3lame",
+         "-b:a", "48k", tmp])
+    ttotal = duration(tmp)
+    gaps = _silence_gaps(tmp)
+    # The trim keeps 20 ms of air at each end — measured
+    # against the SPEECH, not the last gap: a word-final
+    # stop's closure is a genuine micro-silence inside the
+    # word ("right" closes before its burst), and trimming
+    # at the last gap's start would amputate the burst.
+    # The finish is the end of the last speech segment:
+    # the final gap's start when the cut ends in silence,
+    # the file's end when it ends in speech.
+    begin = max(0.0, gaps[0][1] - 0.02) \
+        if gaps and gaps[0][0] <= 0.001 else 0.0
+    finish = min(ttotal, gaps[-1][0] + 0.02) \
+        if gaps and gaps[-1][1] >= ttotal - 0.03 else ttotal
+    run(["ffmpeg", "-y", "-v", "error", "-i", tmp, "-af",
+         f"atrim=start={begin:.3f}:end={finish:.3f},"
+         "asetpts=PTS-STARTPTS,afade=t=in:d=0.005",
+         "-ar", "24000", "-ac", "1", "-codec:a", "libmp3lame",
+         "-b:a", "48k", dest])
+    os.remove(tmp)
     return duration(dest)
 
 
@@ -263,6 +417,12 @@ def check_whole(word, transcript):
 
 def check_phrase(words, transcript):
     toks = norm_tokens(transcript)
+    # A bare hiss is spelled as an s-run of unstable length;
+    # squeeze any all-s token to the canonical "sss" (see
+    # the PHRASES note). Nothing else is squeezed: "letter"
+    # is not a run, and a lone "s" stays a letter name.
+    toks = ["sss" if len(t) >= 2 and set(t) == {"s"} else t
+            for t in toks]
     if toks == words:
         return True, "transcript %r is the phrase" % (transcript,)
     return (False, "transcript %r != phrase %r"
@@ -284,6 +444,31 @@ def phrase_attempts(pid):
         return [("Great job. You're right.", 100),
                 ("Great job! You're right!", 100),
                 ("Great job. You're right.", 108)]
+    if pid == "almost-k-ka":
+        return [("Almost! Letter K says ka too.", 100),
+                ("Almost! Letter K says ka too!", 108),
+                ("Almost! Letter K says ka, too.", 95)]
+    if pid == "almost-c-ka":
+        return [("Almost! Letter C says ka too.", 100),
+                ("Almost! Letter C says ka too!", 108),
+                ("Almost! Letter C says ka, too.", 95)]
+    if pid == "almost-c-ss":
+        return [("Almost! Letter C says sss too.", 100),
+                ("Almost! Letter C says ss too.", 100),
+                ("Almost! Letter C says sss too!", 108)]
+    if pid == "almost-kite":
+        return [("Almost! Kite — K says ka too.", 100),
+                ("Almost! Kite. K says ka too.", 100),
+                ("Almost! Kite — K says ka too!", 108)]
+    if pid == "almost-city":
+        # The period variant (a2) is the girl's passing rung
+        # and the comma variant (a3) the boy's: after "City"
+        # the bare hiss is the hardest render in the set —
+        # Whisper lexicalizes it as a letter ("C-2"/"S-2")
+        # on the plain dash rung in both voices.
+        return [("Almost! City — C says sss too.", 100),
+                ("Almost! City. C says sss too.", 100),
+                ("Almost! City — C says sss, too!", 108)]
     return []
 
 
@@ -384,14 +569,55 @@ def main():
             row["pass"], row["note"] = ok, why + " (re-judged)"
             save_partial()
 
-    # 2.8) phrases: the rival tap's praise line, one clip per
-    #    voice — synthesized, processed and gated exactly like
-    #    a word clip (the gate is exact: the transcript IS the
-    #    phrase's words, nothing more, nothing else).
+    # 2.8) phrases: the spoken lines, one clip per voice —
+    #    synthesized, processed and gated exactly like a word
+    #    clip (the gate is exact: the transcript IS the
+    #    phrase's words, nothing more, nothing else), except
+    #    the PHRASE_SLICES pair, which is cut from its vouched
+    #    source take and gated on the cut bytes.
     for pid, words in PHRASES:
         for voice in VOICES:
             row = results.get((pid, "phrase", voice))
             if row and row["pass"]:
+                continue
+            if pid in PHRASE_SLICES:
+                # A slice is never synthesized: the staged
+                # slice installs byte-for-byte; a missing one
+                # is re-derived from its source's vouched
+                # take by the documented cut. Either way the
+                # gate judges the exact bytes that would ship.
+                src_pid, end = PHRASE_SLICES[pid]
+                dest = os.path.join(
+                    staging, "%s-%s-slice-p.mp3" % (voice, pid))
+                if not (os.path.exists(dest)
+                        and os.path.getsize(dest) > 2000):
+                    src_row = results.get((src_pid, "phrase", voice))
+                    if not src_row or not src_row.get("pass"):
+                        print("%s %s slice: source %s not vouched"
+                              % (voice, pid, src_pid), flush=True)
+                        continue
+                    if slice_segment(src_row["file"], end, dest) is None:
+                        print("%s %s slice: no sentence gap in source"
+                              % (voice, pid), flush=True)
+                        continue
+                dur = duration(dest)
+                transcript = transcribe(dest)
+                ok, why = check_phrase(words, transcript)
+                lo, hi = PHRASE_WINDOWS.get(pid, (0.4, 3.0))
+                if not (lo <= dur <= hi):
+                    ok, why = False, "implausible duration %.2fs" % dur
+                results[(pid, "phrase", voice)] = {
+                    "word": pid, "kind": "phrase", "voice": voice,
+                    "pass": ok, "attempts": 1,
+                    "transcript": transcript,
+                    "text": "slice of %s (%s)" % (src_pid, end),
+                    "speed": 100, "duration": round(dur, 2),
+                    "note": why, "file": dest}
+                save_partial()
+                print("%s %s slice: %s (%r)" % (
+                    voice, pid,
+                    "PASS" if ok else "fail: " + why, transcript),
+                    flush=True)
                 continue
             for n, (text, speed) in enumerate(phrase_attempts(pid), 1):
                 dest = os.path.join(
@@ -407,7 +633,8 @@ def main():
                     dur = process(raw, dest)
                 transcript = transcribe(dest)
                 ok, why = check_phrase(words, transcript)
-                if not (0.4 <= dur <= 3.0):
+                lo, hi = PHRASE_WINDOWS.get(pid, (0.4, 3.0))
+                if not (lo <= dur <= hi):
                     ok, why = False, "implausible duration %.2fs" % dur
                 results[(pid, "phrase", voice)] = {
                     "word": pid, "kind": "phrase", "voice": voice,
@@ -432,6 +659,8 @@ def main():
     for stale in glob.glob(os.path.join(REPO, "audio", "*", "word-*.mp3")):
         os.remove(stale)
     for stale in glob.glob(os.path.join(REPO, "audio", "*", "praise-*.mp3")):
+        os.remove(stale)
+    for stale in glob.glob(os.path.join(REPO, "audio", "*", "almost-*.mp3")):
         os.remove(stale)
     manifest = {}
     flagged = []
@@ -495,8 +724,9 @@ def main():
         " * `silent`: its chant is visual-only, never a device",
         " * voice. `rivals` holds the non-bank rival words'",
         " * clips (the rival tap's chant) and `phrases` the",
-        " * gated spoken phrases (the rival tap's praise),",
-        " * under the same both-voices rule.",
+        " * gated spoken phrases (the subjects' praise and",
+        " * Word Solve's rival teaching lines), under the",
+        " * same both-voices rule.",
         " * Generated file; do not hand-edit. */",
         "(function (root) {",
         "  'use strict';",

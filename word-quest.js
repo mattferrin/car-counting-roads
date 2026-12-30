@@ -348,8 +348,11 @@
       cur.locked[letter] = true; // state: any re-render keeps this key locked
       if (cur.rival && letter === cur.rival.rivalLetter) {
         // A wrong pick that still teaches a true fact: the
-        // rival's moment is this tap (praise + its own chant).
-        playRivalResponse(cur.rival.rivalId);
+        // rival's moment is this tap (the almost line naming
+        // this letter and the sound it shares, + its chant).
+        playRivalResponse(cur.rival.rivalId,
+          window.ReadingPlans.almostLineFor(cur.rival.rivalLetter,
+            cur.word.units[cur.word.rival.pos].sound));
       } else {
         speakName(letter); // minimal feedback: the letter's name, softly
       }
@@ -373,7 +376,7 @@
     cur.complete = true;
     kb.syncState();
     /* The correct answer's spoken moment (Matt, 2026-12-29):
-     * the greater praise, then the word's own sequence, and
+     * the praise, then the word's own sequence, and
      * only when it ends does the party present — the
      * celebration follows the sequence, never under it.
      * (Encoding's chant sounds before the answer, so this

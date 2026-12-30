@@ -112,7 +112,7 @@
     }
     /* The correct answer's dispatch, the chant dispatch's
      * sibling: the voices module's correct response (the
-     * greater praise, then the word's own sequence) — clips,
+     * praise, then the word's own sequence) — clips,
      * or a visual-only settle when the module is absent or
      * the word has no verified clips. */
     function correctWith(tok, word, pos, done, begin, onstep, nameKey) {
@@ -121,14 +121,15 @@
       } else { begin(); done(); }
     }
     /* The rival tap's answer, both operations: the voices
-     * module's canonical rival response (praise, then the
-     * rival word's own chant) — clips or silence. It takes
-     * its OWN token, like every speech start: riding the
-     * live token let a stepping same-token chain (a mid-word
-     * chant) swallow the rival's answer whole. */
-    function playRivalResponse(rivalId) {
+     * module's canonical rival response (the almost line the
+     * caller names, then the rival word's own chant) —
+     * clips or silence. It takes its OWN token, like every
+     * speech start: riding the live token let a stepping
+     * same-token chain (a mid-word chant) swallow the rival's
+     * answer whole. */
+    function playRivalResponse(rivalId, lineId) {
       if (voices && voices.speakRivalResponse) {
-        voices.speakRivalResponse(deps.bumpToken(), rivalId, null, null);
+        voices.speakRivalResponse(deps.bumpToken(), rivalId, null, null, lineId);
       }
     }
     var lastBegan = 0; // the last chant token that began sounding
