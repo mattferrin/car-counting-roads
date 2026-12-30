@@ -218,6 +218,27 @@ function parseScenario(hash, pathname) {
   return (seen.v && seen.kind && scenario) ? { scenario: scenario } : null;
 }
 
+/* The encounter state, ONE construction for every
+ * operation: the fields every encounter carries, built in
+ * exactly one place, with each operation's own fields
+ * declared as extras at its call site. (The four encounters
+ * once built this object by hand — encoding's, decoding's,
+ * the naked word's and the naked scaffold takeover's — and
+ * the copies had already drifted: the takeover's state
+ * omitted locked / complete / choicesShown / liveFor /
+ * liveSet entirely and survived only because every reader
+ * treats a missing field as false. One factory makes the
+ * shape a contract instead of a habit.) */
+function encounterState(id, stage, word, extras) {
+  var cur = { id: id, stage: stage, word: word, pos: 0,
+    clean: true, wrong: {}, locked: {}, complete: false,
+    choicesShown: false, liveFor: null, liveSet: null };
+  if (extras) {
+    Object.keys(extras).forEach(function (k) { cur[k] = extras[k]; });
+  }
+  return cur;
+}
+
 /* The completion bookkeeping, ONE door for every operation:
  * an encounter's finish is recorded in the rotation and
  * counted in the session stats in exactly one place, so the
@@ -266,5 +287,5 @@ function stateText(ctx) {
 
   window.ReadingSession = { create: create, parseScenario: parseScenario,
     stateText: stateText, createRecorder: createRecorder,
-    SCENARIOS: SCENARIOS };
+    encounterState: encounterState, SCENARIOS: SCENARIOS };
 })();

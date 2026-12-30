@@ -51,9 +51,9 @@ var traceToken = 0;
 
 function startDecodeEncounter(entry) {
   var word = S.W.wordById(entry.id);
-  S.setCur({ id: entry.id, stage: entry.stage, word: word,
+  S.setCur(window.ReadingSession.encounterState(entry.id, entry.stage, word, {
     pos: entry.stage === 4 ? 0 : S.targetPos(entry),
-    seq: 0, clean: true, wrong: {}, decoding: true, complete: false });
+    seq: 0, decoding: true }));
   S.show('encounter');
   S.$('chant-replay').hidden = true; // no chant exists to replay yet
   S.hideCelebration();

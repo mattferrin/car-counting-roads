@@ -313,10 +313,8 @@
       return;
     }
     var word = W.wordById(id);
-    cur = { id: id, stage: entry.stage, word: word,
-      pos: entry.stage === 4 ? 0 : targetPos(entry), letterIdx: 0,
-      clean: true, wrong: {}, locked: {}, complete: false,
-      choicesShown: false, liveFor: null, liveSet: null };
+    cur = window.ReadingSession.encounterState(id, entry.stage, word, {
+      pos: entry.stage === 4 ? 0 : targetPos(entry), letterIdx: 0 });
     show('encounter');
     hideCelebration();
     $('decode-zone').hidden = true;
