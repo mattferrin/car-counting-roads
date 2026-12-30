@@ -398,8 +398,9 @@
 
   /* Hear again is AUDIO ONLY (the word page's rule): it
    * replays the chant and touches nothing else. During the
-   * arrival the button is the arrival module's (Start /
-   * Listen); after it, the replay LOCKS for its own lifetime
+   * arrival the button is the arrival module's (Start
+   * until the first question, Hear again ever after); after
+   * it, the replay LOCKS for its own lifetime
    * (Word Solve's rule, Matt, 2026-12-29): a mash press
    * inside it is ignored whole, and the chain's own done,
    * played out or cut, frees it. */

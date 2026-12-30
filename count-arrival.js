@@ -11,12 +11,14 @@
  * His direction, weighed and settled: KEEP the opening
  * song, play it right away, wait until it FINISHES, then
  * say the question on its own. No overlap, ever. And the
- * session needs an obvious beginning: the page's one
- * question button (the chant-replay button — no second
- * start element, no start gate) carries the arrival's three
- * states on its face:
+ * session needs an obvious beginning, on ONE button only
+ * (Matt, 2026-12-30): the page's one question button (the
+ * chant-replay button — no second start element, no start
+ * gate) has exactly two faces in its whole life, and they
+ * never overlap:
  *
- *   'song'     — the button reads START. Tapping it hands
+ *   'song'     — the button reads START, shown exactly
+ *                once, at this arrival. Tapping it hands
  *                off at once: the song fades through the
  *                door and the question plays. If the song
  *                ends naturally, the question follows it
@@ -24,16 +26,20 @@
  *                (solve-framing.js, the 'finished' settle —
  *                the same gate Word Solve arms at 'attempt';
  *                the settle point is the declared variant,
- *                the gate is one).
- *   'question' — the question is speaking: the button reads
- *                LISTEN, wears the speaking cue and is
- *                inert — a replay never talks over the
- *                question it would repeat.
+ *                the gate is one). Either way Start is
+ *                never seen again — not on later exercises,
+ *                not on any later state of the page.
+ *   'question' — from the moment the first question
+ *                begins, the button IS HEAR AGAIN, and it
+ *                stays Hear again for the rest of the
+ *                session. While the question speaks it
+ *                wears the speaking cue and is inert under
+ *                its own lock — a replay never talks over
+ *                the question it would repeat.
  *   'open'     — the question has finished (either path):
  *                the exercise's input appears — it is
  *                ABSENT, not disabled, until this moment —
- *                and the button becomes HEAR AGAIN, the
- *                obvious replay affordance, with the
+ *                and Hear again is live, with the
  *                controller's replay lock on it.
  *
  * The song is a session-arrival event only: later turns
@@ -71,12 +77,13 @@
         btn.setAttribute('aria-label', 'Start');
       } else if (phase === 'question') {
         btn.hidden = false;
-        /* Inert while the question sounds — except under the
+        /* Hear again already — Start is gone for good. Inert
+         * while the question sounds — except under the
          * question hold, where the tap is the way out. */
         btn.disabled = deps.hold !== 'question';
-        if (label) label.textContent = 'Listen';
+        if (label) label.textContent = 'Hear again';
         btn.setAttribute('aria-label',
-          'Listen — the question is playing');
+          'Hear again — the question is playing');
       } else if (phase === 'open') {
         if (label) label.textContent = 'Hear again';
         btn.setAttribute('aria-label', 'Hear again');
