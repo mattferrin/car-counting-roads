@@ -247,9 +247,17 @@
   }
 
   /* The Subtraction slider: the Addition range fieldset
-   * cloned and re-keyed by the kit's one clone builder. */
+   * cloned and re-keyed by the kit's one clone builder, with
+   * Arithmetic's range declaration supplied explicitly — the
+   * explanation is Arithmetic's own copy, read from Addition's
+   * template (the subject's own source). A clone carries an
+   * explanation only when its subject's declaration gives
+   * one, so Arithmetic's text cannot leak into another
+   * subject's selector (Matt, 2026-12-29). */
   function buildSubtractionRange() {
-    return uiKit.cloneRange(rangeFieldset, 'sub');
+    var note = rangeFieldset.querySelector('[data-range-explanation]');
+    return uiKit.cloneRange(rangeFieldset, 'sub',
+      { explanation: note ? note.textContent : null });
   }
 
   function subtractionSpan() {

@@ -101,6 +101,42 @@ const SS = require('./solve-session.js');
   dom.window.close();
 }
 
+/* ---- range copy is declaration-driven (Matt, 2026-12-29) ----
+ * A cloned range carries an explanation only when its own
+ * subject's declaration supplies one: Arithmetic's
+ * range-contract text lived in the template fieldset and
+ * leaked into Counting's selectors by cloning alone. */
+{
+  const dom = new JSDOM('<!DOCTYPE html><body></body>',
+    { url: 'https://mathachoo.com/test/index.html', runScripts: 'dangerously' });
+  const w = dom.window;
+  w.eval(read('settings-ui-kit.js'));
+  const doc = w.document;
+  const kit = w.SettingsUIKit.create({
+    document: doc, read: () => ({}), config: () => ({}), write: () => {},
+    QuestProfiles: null, refresh: () => {}, fieldset: doc.body });
+  const tpl = doc.createElement('fieldset');
+  tpl.innerHTML = '<legend>Numbers they\u2019ll see</legend>' +
+    '<p data-range-explanation>Template explanation.</p>' +
+    '<div data-range-line></div><p class="parent-range-examples"></p>';
+  const withText = kit.cloneRange(tpl, 'fixa',
+    { explanation: 'Fixture subject words.' });
+  eq(withText.querySelector('[data-range-explanation]').textContent,
+    'Fixture subject words.',
+    'range copy: a declaration\u2019s explanation is the clone\u2019s');
+  const clean = kit.cloneRange(tpl, 'fixb', { explanation: null });
+  ok(!clean.querySelector('[data-range-explanation]'),
+    'range copy: a declaration with no explanation clones clean');
+  ok(!clean.textContent.includes('Fixture subject words.'),
+    'range copy: one subject\u2019s explanation never appears in another\u2019s clone');
+  ok(!clean.textContent.includes('Template explanation.'),
+    'range copy: the template\u2019s explanation is not inherited');
+  const undeclared = kit.cloneRange(tpl, 'fixc');
+  ok(!undeclared.querySelector('[data-range-explanation]'),
+    'range copy: no declaration, no explanation — leaking requires declaring');
+  dom.window.close();
+}
+
 /* ---- the one notice colour ---- */
 {
   const harmony = read('mathachoo-harmony.css');

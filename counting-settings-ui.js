@@ -43,10 +43,20 @@
      * conventions carried to the pair. Defaults 0–10 live in
      * the store; the game counts the numbers in the span. */
 
+    /* Counting's range declaration: the "Numbers they'll see"
+     * legend is the whole copy — NO explanatory text (Matt,
+     * 2026-12-29: for counting the numbers are what you count;
+     * the between-two-numbers / answers-below-the-higher text
+     * is Arithmetic's range contract, accidentally copied here
+     * by cloning). Declared explicitly so the clone builder
+     * strips the template's explanation rather than inheriting
+     * another subject's. */
+    var COUNT_RANGE = { explanation: null };
+
     /* The pair's ranges: the kit's one clone builder, re-keyed
      * per operation (the same builder Subtraction uses). */
     function buildCountRange(prefix) {
-      return deps.cloneRange(rangeFieldset, prefix);
+      return deps.cloneRange(rangeFieldset, prefix, COUNT_RANGE);
     }
 
     var countRanges = {};
