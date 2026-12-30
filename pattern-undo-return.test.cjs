@@ -496,6 +496,10 @@ function activeOf(game) {
       assert(journey.includes(exclusion),
         'the journey gates exclude: ' + exclusion);
     }
+    assert(gates.includes('!patternSlotSettled'),
+      'the gates close at completion: a slot settled by a ' +
+      'completed/celebrated exercise earns neither face ' +
+      '(Matt, 2026-12-30 — the completed-state soft-lock)');
     assert(bodyOf('patternReturnVisitAvailable')
         .includes('patternReturnGatesOpen()'),
       'the Undo face reads the one gates function');

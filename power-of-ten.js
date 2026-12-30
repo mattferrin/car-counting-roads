@@ -2429,9 +2429,36 @@
      * put-back). An earlier draft excluded it too, and
      * the undo path into an empty slot lost its return —
      * Matt's device report, 2026-12-30; see
-     * patternRedoReturnAvailable. */
+     * patternRedoReturnAvailable. And the window itself
+     * closes at completion: once the slot's exercise has
+     * completed/celebrated, neither face shows for it —
+     * that exclusion lives in the gates function itself
+     * (patternSlotSettled), not in either face's
+     * availability, so no page or branch can reopen it. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
+    /* The current slot's settled flag: set the moment a
+     * counted win settles the slot (the landing, in
+     * presentWin for the journey and in settleSharedWin
+     * for a host page's win), cleared the moment the next
+     * exercise is presented (shelfToStrip — the seat every
+     * exercise draw passes through, Solve clear() and host
+     * presentExercise alike). While it stands, the slot's
+     * exercise is completed/celebrated: its pick — or its
+     * absence — is final, landed 1:1 with the win, and the
+     * strip offers NEITHER return face for it. The flag is
+     * what closes the completed-state hole the other gates
+     * could not see (Matt, 2026-12-30, build 603475c): on
+     * a subject page the journey branch of the gates below
+     * can pass on the shared session's arithmetic state,
+     * which says nothing about the page's own exercise, so
+     * the Redo stood in the celebration beside Continue —
+     * and taking it resumed a completed exercise whose
+     * party the round trip had dismissed: no Continue
+     * anywhere, the pad greyed with its submitted answer.
+     * A soft-lock. The next pattern visit is one Continue
+     * away, so closing the window costs no opportunity. */
+    var patternSlotSettled = false;
     function patternJourneyReturnable() {
       return !!(session && session.journey && session.journey.active &&
         !session.journey.active.inverse &&
@@ -2443,18 +2470,20 @@
      * it wears (Matt, 2026-12-30: the gates that exclude
      * the stash Undo apply identically to the empty slot's
      * Redo — one gates function, so the two faces can never
-     * diverge): pattern play live, and a resumable exercise
-     * standing under the strip — on the Solve pages the
-     * journey's own active exercise, outside a Power
-     * challenge, an inverse pair, a presentation or a
-     * review; on a subject page hosting the shared session
-     * (Solve Pattern Host), which has no journey exercise
-     * to resume, the page's own declaration of an
-     * in-progress exercise through the host hook instead. */
+     * diverge): pattern play live, the slot not settled by
+     * a completed/celebrated exercise (patternSlotSettled,
+     * above), and a resumable exercise standing under the
+     * strip — on the Solve pages the journey's own active
+     * exercise, outside a Power challenge, an inverse
+     * pair, a presentation or a review; on a subject page
+     * hosting the shared session (Solve Pattern Host),
+     * which has no journey exercise to resume, the page's
+     * own declaration of an in-progress exercise through
+     * the host hook instead. */
     function patternReturnGatesOpen() {
       var hostOk = !!(hooks.hostPatternReturnAvailable &&
         hooks.hostPatternReturnAvailable());
-      return !!(patternPlayEnabled() &&
+      return !!(patternPlayEnabled() && !patternSlotSettled &&
         (patternJourneyReturnable() || hostOk));
     }
     function patternReturnVisitAvailable() {
@@ -2714,6 +2743,12 @@
       var rec = progression ? progression.recordSharedWin(stamp) : null;
       var completion = null;
       if (rec) {
+        /* The win settles the current slot (see
+         * patternSlotSettled): from here to the next
+         * exercise's presentation the strip offers no
+         * return for it, on this page whatever the shared
+         * journey's state says. */
+        patternSlotSettled = true;
         updateSession();
         if (patternPlayEnabled()) {
           var landedPlay = null;
@@ -3168,6 +3203,10 @@
       }
     }
     function shelfToStrip() {
+      /* An exercise is being presented (every draw passes
+       * through this seat): its slot is live again, so the
+       * settled flag the last win set clears here. */
+      patternSlotSettled = false;
       if (!patternEnabled() || gentle) { shelfToBanner(); return; }
       /* Strip context is earned stamps (paused or building) or
        * a chosen stamp previewing in its hole. A bare invitation
@@ -6187,6 +6226,13 @@
       var landedStashIcon = null;
       var landedPlay = null;
       if (patternPlayEnabled() && rewardPath && !win.repair) {
+        /* The win settles the current slot (see
+         * patternSlotSettled): the strip offers no return
+         * for it from this beat until the next exercise is
+         * drawn. (A repair win never runs this block: a
+         * replay is not the completion of the exercise the
+         * slot belongs to, and settles nothing.) */
+        patternSlotSettled = true;
         patternPlayMutate(function (play) {
           /* Same veto rule as settleSharedWin's landing:
            * "nothing stood to land" — a standing stash's
