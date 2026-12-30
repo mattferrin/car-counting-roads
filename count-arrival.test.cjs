@@ -28,59 +28,8 @@ let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
-const CHANNEL = new Float32Array(40000);
-class FakeSource {
-  constructor() {
-    this.buffer = null; this.onended = null;
-    this.started = false; this.stopped = false;
-    this.ended = false; this.live = false;
-  }
-  connect() {}
-  disconnect() {}
-  start() { this.started = true; this.live = true; }
-  stop() { this.stopped = true; this.finish(); }
-  finish() {
-    if (this.ended) return;
-    this.ended = true; this.live = false;
-    if (this.onended) this.onended();
-  }
-}
-class FakeAudioContext {
-  constructor() {
-    this.state = 'running'; this.destination = {};
-    this.sources = []; this.voicesCtx = false;
-    FakeAudioContext.instances.push(this);
-  }
-  resume() { this.state = 'running'; return Promise.resolve(); }
-  decodeAudioData(bytes) {
-    const file = (bytes && bytes.file) || '';
-    if (file.includes('numbers-')) this.voicesCtx = true;
-    return Promise.resolve({ __file: file, sampleRate: 100,
-      length: 40000, numberOfChannels: 1, duration: 400,
-      getChannelData: () => CHANNEL });
-  }
-  createBuffer(ch, len, rate) {
-    return { __slice: true, numberOfChannels: ch, sampleRate: rate,
-      length: len, duration: len / rate, copyToChannel() {},
-      getChannelData: () => new Float32Array(len) };
-  }
-  createBufferSource() {
-    const s = new FakeSource();
-    this.sources.push(s);
-    return s;
-  }
-  createGain() {
-    return { gain: { value: 1, cancelScheduledValues() {},
-        setValueAtTime() {}, exponentialRampToValueAtTime() {} },
-      connect() {}, disconnect() {} };
-  }
-}
-FakeAudioContext.instances = [];
-
-function fakeFetch(url) {
-  return Promise.resolve({ ok: true,
-    arrayBuffer: () => Promise.resolve({ file: String(url) }) });
-}
+const { FakeAudioContext, fakeFetch, flush, sleep, until,
+  makeEndAllSpeech } = require('./test-helpers/count-fake-audio.cjs');
 function startedSources(from, voicesWanted) {
   const out = [];
   for (const ctx of FakeAudioContext.instances.slice(from || 0)) {
@@ -96,26 +45,7 @@ const songSources = (from) => startedSources(from, false)
     .includes('lets-find-out-why'));
 const liveSong = (from) => songSources(from).filter((s) => s.live);
 
-const flush = async () => {
-  for (let i = 0; i < 12; i++) await new Promise(setImmediate);
-};
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, what) {
-  for (let i = 0; i < 300; i++) {
-    if (fn()) return;
-    await sleep(10);
-  }
-  throw new Error('timed out waiting for: ' + what);
-}
-async function endAllSpeech(from) {
-  for (let i = 0; i < 40; i++) {
-    await flush();
-    const live = liveSpeech(from);
-    if (!live.length) return;
-    live[0].finish();
-  }
-  throw new Error('speech never settled');
-}
+const endAllSpeech = makeEndAllSpeech(liveSpeech);
 
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
