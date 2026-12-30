@@ -2,36 +2,49 @@
  *
  * Part of the game (promoted from the scenario=alpha
  * experiment on 2026-12-28): when a word is completed, the
- * completed word stays in place in the equation bar and a
- * faint a–z line fades in across it — diagonally, lower-left
- * to upper-right — crossing exactly at the letter that was
- * just answered, so she can see that letter inside the
- * alphabet, with its two neighbours beside it. The answered
- * letter stands at full strength, the neighbours a step
- * behind, the rest faint; the word remains the main thing.
- * The line runs BEHIND the word's letters and every control
- * (the z-order and the card clip live in word-quest.css), and
- * the answered letter's box is much larger than the word's
- * other letters — the box is the station the line streams
- * through, its solid face standing in for the strip's own
- * target glyph.
+ * completed word stays in place in the equation bar and the
+ * alphabet fades in across it as a stream of little boxes
+ * running on one flowing curve through the answered letter's
+ * box, so she can see that letter inside the alphabet, with
+ * its two neighbours beside it. The word remains the main
+ * thing; the line runs BEHIND the word's letters and every
+ * control (the z-order and the card clip live in
+ * word-quest.css), and the stream runs off the card's edges
+ * and is clipped there — a tail leaving the card is the
+ * design, not a defect.
  *
- * The layout is MEASURED from the real box and the real
- * card at paint time (the geometry lesson of 2026-12-30):
- * the experiment's fixed 16px pitch and −18° tilt were tuned
- * while the strip painted OVER the word; once the strip
- * moved behind it, the pitch put both neighbours INSIDE the
- * ~90px station box — hidden behind its face — and the tilt
- * carried the stream out of the card's clip after a handful
- * of letters, so the completed state showed no alphabet at
- * all. Now the neighbours are placed by the box itself:
- * each sits one station gap clear of the box's face along
- * the line's axis, and the tilt and the pitch past them are
- * fitted to the card's measured rooms, so as much of the
- * stream as the card can hold stays inside it. A tail too
- * long for the card at a legible pitch leaves through the
- * card's edge, the way a stream does; the letters nearest
- * the station — the ones the line exists for — always fit.
+ * The look is the one Matt iterated to approval in mock-ups
+ * (2026-12-30): each stream box wears the answered box's own
+ * rounded-square style, subdued — varying pale greys and
+ * off-whites, quiet letters, faint borders — the two
+ * neighbours the most present of the greys and a touch
+ * larger, letters far from the answered one fading further.
+ * The curve is a diagonal with a gentle sine wander and each
+ * box turns to the curve's local tangent; a whisper-faint
+ * soft path under the boxes joins their centres. The
+ * answered letter has no stream box of its own: its yellow
+ * box IS the station, painted above the stream.
+ *
+ * The overlap rule (the heart of the approval): boxes may
+ * tuck behind the answered box and overlap each other
+ * artistically, but no letter's GLYPH may be covered by the
+ * answered box — the layout nudges a station along the
+ * curve, the smallest step at a time, until its glyph clears
+ * the box's face. Nothing else gets clearance: snug is
+ * wanted.
+ *
+ * The layout is MEASURED from the real box at paint time
+ * (the geometry lesson of 2026-12-30): the mock's sizes are
+ * proportions of its 44px answered box, so every size scales
+ * from the measured box (never below the mock's own scale),
+ * and the box's CENTRE comes from its rect — the shared
+ * answer-pop scales the box about its centre, so the centre
+ * is steady while the pop runs — but its SIZE comes from
+ * its layout size (offsetWidth/Height): a rect read during
+ * the pop reports the pop's scale, and a layout fitted to
+ * that size would strand the neighbours under the settled
+ * box. Geometry is measured from the real revealed box, like
+ * the decoding trace (reading-decode.js).
  *
  * The line belongs to the completion moment ONLY: it is
  * never present while the question is open. The controller
@@ -39,8 +52,6 @@
  * change and calls renderLine() after each render; the line
  * paints only when the equation shows the completed word
  * (a .q.revealed box), and any other render clears it.
- * Geometry is measured from the real revealed box, like the
- * decoding trace (reading-decode.js).
  *
  * Loaded before the controller, like reading-decode.js and
  * reading-naked.js; the controller hands its context (deps)
@@ -48,74 +59,128 @@
 (function () {
   'use strict';
 
-  var CELL = 16;         // the strip glyphs' cell (word-quest.css)
-  var BASE_PITCH = 16;   // the stream's natural pitch past the neighbours
-  var MIN_PITCH = 11;    // below this the far letters crowd into mush —
-                         // a tail that needs less leaves the card instead
-  var FLOOR_PITCH = 8;   // the layout pitch when no tilt fits at all
-  var STATION_GAP = 12;  // clear air between the box's face and a
-                         // neighbour glyph along the axis — also more
-                         // than the wrap's drift (±9px, word-quest.css),
-                         // so a neighbour never touches the box
-  var CARD_MARGIN = 10;  // the fit keeps this much air inside the card
-  var TILTS = [18, 15, 12, 10, 8]; // candidate tilts, the design's first
+  var MOCK_BOX = 44;    // the approved mock's answered box (px):
+                        // every size below is a proportion of it
+  var SLOPE = 0.34;     // the curve's diagonal (mock-approved)
+  var PITCH = 23.5;     // the station pitch at mock scale
+  var AMP = 13;         // the sine wander's amplitude, mock scale
+  var WAVE = 47;        // the sine wander's wavelength, mock scale
+  var NUDGE = 2;        // the glyph-clearance step at mock scale
+  var GLYPH_NEAR = 8;   // a neighbour glyph's half-extent, mock scale
+                        // (the rotated glyph's bounding box in the
+                        // app's font, drive-measured — the mock's
+                        // font ran slightly smaller)
+  var GLYPH = 7;        // any other glyph's half-extent, mock scale
+  var FAR_AT = 9;       // distance past which letters fade further
+  var MAX_TILT = 32;    // a box never turns past this, in degrees
+  var GREYS = 6;        // the varying pale fills (word-quest.css)
 
-  /* The line's fit, pure: from the revealed box's size, the
-   * card's rooms around its centre and the letter counts on
-   * each side, choose the tilt and the pitch past the
-   * neighbours. The first tilt (the design's 18° first) whose
-   * pitch stays legible wins; if none fits, the roomiest tilt
-   * at the floor pitch, tails leaving the card. The
-   * neighbours' distance (gap) is set by the box at the
-   * chosen tilt, never by the pitch. */
-  function fitLine(boxW, boxH, roomL, roomR, roomT, roomB, upCount, downCount) {
-    var chosen = null, fallback = null;
-    TILTS.forEach(function (deg) {
-      var rad = deg * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
-      var gap = (boxW * cos + boxH * sin) / 2 + CELL / 2 + STATION_GAP;
-      var runU = Math.min(roomR / cos, roomT / sin);
-      var runD = Math.min(roomL / cos, roomB / sin);
-      var fit = BASE_PITCH;
-      if (upCount > 1) fit = Math.min(fit, (runU - gap) / (upCount - 1));
-      if (downCount > 1) fit = Math.min(fit, (runD - gap) / (downCount - 1));
-      if (!fallback || fit > fallback.fit) {
-        fallback = { deg: deg, gap: gap, fit: fit };
-      }
-      if (!chosen && fit >= MIN_PITCH) {
-        chosen = { deg: deg, gap: gap, pitch: fit };
-      }
-    });
-    if (!chosen) {
-      chosen = { deg: fallback.deg, gap: fallback.gap,
-        pitch: Math.max(fallback.fit, FLOOR_PITCH) };
+  /* The curve's height at travel s from the answered centre,
+   * and its tilt there, in degrees. Pure. */
+  function curveY(s, u) {
+    return SLOPE * s + AMP * u * Math.sin(s / (WAVE * u));
+  }
+  function curveTilt(s, u) {
+    var d = SLOPE + (AMP / WAVE) * Math.cos(s / (WAVE * u));
+    var deg = Math.atan(d) * 180 / Math.PI;
+    return Math.max(-MAX_TILT, Math.min(MAX_TILT, deg));
+  }
+
+  /* The whole layout, pure: the stream's 25 stations (the
+   * answered letter has none — its box is the station) as
+   * centre offsets from the answered box's centre, in letter
+   * order, for answered letter idx and the measured box.
+   * Stations walk the curve outward from the centre at the
+   * pitch; a station whose glyph would fall under the box
+   * is nudged along the curve until the glyph clears the
+   * box's face — the overlap rule, and the only clearance
+   * there is. */
+  function layoutLine(boxW, boxH, idx) {
+    var u = Math.max(boxW / MOCK_BOX, 1);
+    function covered(x, y, gh) {
+      return Math.abs(x) < boxW / 2 + gh && Math.abs(y) < boxH / 2 + gh;
     }
-    return chosen;
+    function walk(dir, count) {
+      var out = [], x = 0;
+      for (var n = 0; n < count; n++) {
+        x += dir * PITCH * u;
+        var y = curveY(x, u);
+        var gh = (n === 0 ? GLYPH_NEAR : GLYPH) * u;
+        var guard = 0;
+        while (covered(x, y, gh) && guard < 60) {
+          x += dir * NUDGE * u; y = curveY(x, u); guard++;
+        }
+        out.push({ x: x, y: y, near: n === 0 });
+      }
+      return out;
+    }
+    var stations = [];
+    walk(-1, idx).reverse().forEach(function (p, k) {
+      stations.push({ i: k, x: p.x, y: p.y, near: p.near });
+    });
+    walk(1, 25 - idx).forEach(function (p, k) {
+      stations.push({ i: idx + 1 + k, x: p.x, y: p.y, near: p.near });
+    });
+    stations.forEach(function (st) {
+      st.tilt = curveTilt(st.x, u);
+      st.far = Math.abs(st.i - idx) > FAR_AT;
+      st.grey = (st.i * 7) % GREYS;
+    });
+    return { u: u, stations: stations };
   }
 
   /* Measure, in the host's own coordinates: the revealed
    * box (the station) and the card that clips the line, as
-   * the box's centre, its size and the card's rooms around
-   * the centre. The box's CENTRE comes from its rect — the
-   * shared answer-pop scales the box about its centre, so
-   * the centre is steady while the pop runs — but its SIZE
-   * comes from its layout size (offsetWidth/Height): a rect
-   * read during the pop reports the pop's scale (a third of
-   * the true size on the first frame, over it at the
-   * overshoot), and a gap fitted to that size would strand
-   * the neighbours under the settled box. */
+   * the box's centre, its size and the card's rect. The
+   * box's CENTRE comes from its rect (steady under the
+   * answer-pop, which scales about the centre) but its SIZE
+   * comes from its layout size — see the header. */
   function measureStation(host, targetSpan) {
     var hostRect = host.getBoundingClientRect();
     var boxRect = targetSpan.getBoundingClientRect();
     var cardEl = host.closest ? host.closest('.eqbar') : null;
     var cardRect = cardEl ? cardEl.getBoundingClientRect() : hostRect;
-    var cx = boxRect.left + boxRect.width / 2 - hostRect.left;
-    var cy = boxRect.top + boxRect.height / 2 - hostRect.top;
-    return { cx: cx, cy: cy,
+    return {
+      cx: boxRect.left + boxRect.width / 2 - hostRect.left,
+      cy: boxRect.top + boxRect.height / 2 - hostRect.top,
       boxW: targetSpan.offsetWidth, boxH: targetSpan.offsetHeight,
-      roomL: Math.max(0, cx - (cardRect.left - hostRect.left + CARD_MARGIN)),
-      roomR: Math.max(0, (cardRect.right - hostRect.left - CARD_MARGIN) - cx),
-      roomT: Math.max(0, cy - (cardRect.top - hostRect.top + CARD_MARGIN)),
-      roomB: Math.max(0, (cardRect.bottom - hostRect.top - CARD_MARGIN) - cy) };
+      cardX: cardRect.left - hostRect.left,
+      cardY: cardRect.top - hostRect.top,
+      cardW: cardRect.width, cardH: cardRect.height };
+  }
+
+  /* The whisper-faint path under the boxes, joining every
+   * station centre and the answered centre in letter order,
+   * drawn over the card's whole rect (its stroke and width
+   * live in word-quest.css). */
+  function pathUnderlay(st, idx, stations) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'wq-alpha-path');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.left = st.cardX + 'px';
+    svg.style.top = st.cardY + 'px';
+    svg.style.width = st.cardW + 'px';
+    svg.style.height = st.cardH + 'px';
+    svg.setAttribute('viewBox', '0 0 ' + st.cardW + ' ' + st.cardH);
+    var byIndex = {};
+    stations.forEach(function (s) { byIndex[s.i] = s; });
+    var pts = [];
+    for (var i = 0; i < 26; i++) {
+      var p = i === idx ? { x: 0, y: 0 } : byIndex[i];
+      pts.push((st.cx - st.cardX + p.x).toFixed(1) + ' ' +
+        (st.cy - st.cardY + p.y).toFixed(1));
+    }
+    var path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M' + pts.join(' L'));
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function cellClass(station) {
+    return 'wq-alpha-cell wq-alpha-g' + station.grey +
+      (station.near ? ' wq-alpha-near' : '') +
+      (station.far ? ' wq-alpha-far' : '');
   }
 
   function create(deps) {
@@ -139,40 +204,21 @@
       if (idx < 0 || idx > 25) return;
 
       var st = measureStation(host, targetSpan);
-      var upCount = 25 - idx;   // letters past the target, up the line
-      var downCount = idx;      // letters before it, down the line
-
-      var chosen = fitLine(st.boxW, st.boxH, st.roomL, st.roomR,
-        st.roomT, st.roomB, upCount, downCount);
-      var tilt = chosen.deg, gap = chosen.gap, pitch = chosen.pitch;
-
-      /* Positions along the axis, target at 0: the neighbours
-       * at the station gap, the rest at the fitted pitch. */
-      function along(k) {
-        var d = k - idx;
-        if (d === 0) return 0;
-        var steps = Math.abs(d);
-        return (d > 0 ? 1 : -1) * (steps === 1 ? gap : gap + (steps - 1) * pitch);
-      }
-      var sMin = along(0), sMax = along(25);
-      var originX = -sMin + CELL / 2; // the target's centre, in strip coords
-
+      var layout = layoutLine(st.boxW, st.boxH, idx);
       var wrap = deps.el('div', 'wq-alpha');
       wrap.setAttribute('aria-hidden', 'true');
-      var strip = deps.el('div', 'wq-alpha-strip');
-      'abcdefghijklmnopqrstuvwxyz'.split('').forEach(function (g, i) {
-        var span = deps.el('span',
-          i === idx ? 'wq-alpha-target'
-            : Math.abs(i - idx) === 1 ? 'wq-alpha-near' : null, g);
-        span.style.left = (originX + along(i) - CELL / 2) + 'px';
-        strip.appendChild(span);
+      wrap.style.setProperty('--wq-alpha-u', layout.u);
+      wrap.appendChild(pathUnderlay(st, idx, layout.stations));
+      layout.stations.forEach(function (station) {
+        var span = deps.el('span', cellClass(station),
+          'abcdefghijklmnopqrstuvwxyz'[station.i]);
+        span.style.left = (st.cx + station.x) + 'px';
+        span.style.top = (st.cy + station.y) + 'px';
+        span.style.transform = 'translate(-50%, -50%) rotate(' +
+          station.tilt.toFixed(1) + 'deg)';
+        wrap.appendChild(span);
       });
-      strip.style.width = (sMax - sMin + CELL) + 'px';
-      wrap.appendChild(strip);
       host.appendChild(wrap);
-      strip.style.transformOrigin = originX + 'px 50%';
-      strip.style.transform = 'translate(' + (st.cx - originX) + 'px,' +
-        (st.cy - strip.offsetHeight / 2) + 'px) rotate(' + (-tilt) + 'deg)';
     }
 
     return { renderLine: renderLine };
