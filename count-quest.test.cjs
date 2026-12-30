@@ -1,13 +1,15 @@
 'use strict';
 /* Count Solve (count-quest.html): a first-class Solve page —
- * numbers as the subject of the shared machinery. A pattern
- * step before every exercise (the pick is stashed, rides the
- * exercise, lands at the win; the top-right counter counts
- * completed exercises), then the exercise: encoding shows a
+ * numbers as the subject of the shared machinery. The page
+ * boots straight onto the exercise: encoding shows a
  * quantity of cars and asks for its numeral on the digit pad
  * (live keys blown up in place, Word Solve's keyboard grammar);
  * decoding shows the numeral and asks which car group IS that
  * many. The chant is whole → counted → whole, spoken only.
+ * Pattern is the shared session's strand, hosted exactly as
+ * Word Solve hosts it (count-quest-pattern.test.cjs pins the
+ * weave state-by-state against Numbers); the shared victory
+ * chip is the page's counter.
  * The entry model is Word Solve's: no flag — the page boots on
  * any arrival; a well-formed /test/ state link seeds its
  * session, anything else plays the ordinary session. Run with
@@ -23,12 +25,16 @@ const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
-const scripts = ['word-quest-settings.js',
+const scripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js', 'counting-cars.js',
-  'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
+  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
+  'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js', 'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'count-quest.js']
+  'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
+  'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
+  'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 
@@ -39,11 +45,9 @@ function boot(url, rngValue) {
   for (const src of scripts) dom.window.eval(src);
   return dom;
 }
-function pickPattern(doc) {
-  const b = doc.querySelector('.cq-pattern-pick');
-  ok(b, 'the pattern step offers its palette');
-  b.click();
-  return b;
+function chipLabel(doc) {
+  const chip = doc.querySelector('.victory-chip');
+  return chip ? chip.getAttribute('aria-label') : null;
 }
 function liveDigits(doc) {
   return [...doc.querySelectorAll('.cq-key-live')].map((b) => b.dataset.digit);
@@ -74,41 +78,36 @@ function key(doc, d) {
   // Production path: the fragment seeds nothing there, and the
   // page plays its ordinary session (encoding, from defaults).
   const dom = boot('https://mathachoo.com/count-quest.html#v=1&kind=counting&scenario=fresh');
-  eq(dom.window.document.getElementById('pattern-step').hidden, false,
-    'production: the ordinary session opens at the pattern step');
+  eq(dom.window.document.getElementById('encounter').hidden, false,
+    'production: the ordinary session opens on the exercise');
   dom.window.close();
 }
 {
   // Malformed link on /test/: not a state link at all — the
   // arrival is an ordinary one and plays the ordinary session.
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=bogus');
-  eq(dom.window.document.getElementById('pattern-step').hidden, false,
+  eq(dom.window.document.getElementById('encounter').hidden, false,
     'an unknown scenario is no state link: the ordinary session opens');
   dom.window.close();
   const dup = boot('https://mathachoo.com/test/count-quest.html#v=1&v=1&kind=counting&scenario=fresh');
-  eq(dup.window.document.getElementById('pattern-step').hidden, false,
+  eq(dup.window.document.getElementById('encounter').hidden, false,
     'a duplicated key is not a state link: the ordinary session opens');
   dup.window.close();
 }
 
-/* ---- encoding, fresh: pattern step, then ONE car ---- */
+/* ---- encoding, fresh: straight onto ONE car ---- */
 {
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh', 0);
   const doc = dom.window.document;
   eq(doc.getElementById('start-btn'), null, 'entry: no start button — no start gate');
-  eq(doc.getElementById('pattern-step').hidden, false,
-    'entry: every session opens at the pattern step');
-  eq(doc.getElementById('encounter').hidden, true,
-    'entry: the exercise waits for its pattern pick');
-  eq(doc.getElementById('exercise-count').textContent, '0',
-    'entry: the exercise counter starts at zero');
-  ok(doc.querySelectorAll('.cq-pattern-pick').length >= 3,
-    'the palette offers its pattern pieces');
-  pickPattern(doc);
+  eq(doc.getElementById('pattern-step'), null,
+    'entry: no pattern-step section exists on this page — the step is the shared session\u2019s');
   eq(doc.getElementById('encounter').hidden, false,
-    'the pick starts its exercise');
-  eq(doc.getElementById('pattern-step').hidden, true,
-    'the pattern step gives way to the exercise');
+    'entry: every session opens on the exercise, as in Solve');
+  eq(chipLabel(doc), '0 victories this session',
+    'entry: the shared victory chip renders at zero');
+  ok(!!doc.getElementById('quest-pattern-strip'),
+    'entry: the page carries the shared pattern strip element');
   eq(dom.window.CountingQuest.chantText(), 'One — one — one.',
     'the chant is whole → counted → whole (as data; spoken only, never displayed)');
   const cars = doc.querySelectorAll('#quantity-zone .cq-car');
@@ -142,21 +141,22 @@ function key(doc, d) {
     'the celebration banner shows in context');
   ok(doc.getElementById('celebrate-banner').classList.contains('show'),
     'the banner presents through the shared celebration mechanics');
-  eq(doc.getElementById('exercise-count').textContent, '1',
-    'the counter counts the completed exercise');
-  ok(dom.window.CountingQuest.patternText().includes('icons: celebrations/') ||
-     dom.window.CountingQuest.patternText().split('icons: ')[1].split(' ·')[0] !== '—',
-    'the stashed pattern pick landed at the win');
+  eq(chipLabel(doc), '1 victories this session',
+    'the shared counter counts the completed exercise');
   ok(dom.window.CountingQuest.statText().includes('Encounters completed: 1'),
     'the encounter is recorded');
   eq(doc.getElementById('cheer').textContent, '',
     'no visible celebratory words — the party is spoken only');
-  // Next returns to the pattern step for the next exercise.
+  // Next presents the shared pattern step the win planned —
+  // the encounter steps aside and the page is in the shared
+  // pattern-entry state, exactly as after a Solve win.
   doc.getElementById('new-mystery').click();
-  eq(doc.getElementById('pattern-step').hidden, false,
-    'Next opens the next pattern step');
+  ok(doc.body.classList.contains('pattern-entry'),
+    'Next opens the shared pattern step');
   eq(doc.getElementById('encounter').hidden, true,
-    'the next exercise waits for its pick');
+    'the encounter steps aside for the pattern step');
+  ok(doc.querySelectorAll('.pattern-play-choice').length >= 2,
+    'the shared palette offers the pattern continuations');
   dom.window.close();
 }
 
@@ -164,7 +164,6 @@ function key(doc, d) {
 {
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode', 0);
   const doc = dom.window.document;
-  pickPattern(doc);
   eq(doc.getElementById('encounter').hidden, false, 'decode: the exercise is up');
   eq(doc.getElementById('digit-zone').hidden, true, 'decode: no digit pad');
   eq(doc.getElementById('quantity-zone').hidden, true,
@@ -191,7 +190,7 @@ function key(doc, d) {
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'decode: the rival tap is answered, never a completion');
   eq(rival.disabled, false, 'decode: the rival choice stays live');
-  eq(doc.getElementById('exercise-count').textContent, '0',
+  eq(chipLabel(doc), '0 victories this session',
     'decode: nothing counted yet');
   other.click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
@@ -200,7 +199,7 @@ function key(doc, d) {
   target.click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'decode: the target group completes the exercise');
-  eq(doc.getElementById('exercise-count').textContent, '1',
+  eq(chipLabel(doc), '1 victories this session',
     'decode: the exercise counts');
   eq(dom.window.CountingQuest.chantText(), 'One — one — one.',
     'decode: the reward is the number\u2019s own chant, in full');
@@ -211,7 +210,6 @@ function key(doc, d) {
 {
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=tens', 0);
   const doc = dom.window.document;
-  pickPattern(doc);
   eq(dom.window.CountingQuest.chantText(),
     'Thirty-four — ten, twenty, thirty, thirty-one, thirty-two, ' +
     'thirty-three, thirty-four — thirty-four.',
@@ -240,7 +238,7 @@ function key(doc, d) {
   key(doc, '4').click();
   eq(doc.getElementById('count-equation').textContent, '34',
     'tens: the numeral stands revealed whole');
-  eq(doc.getElementById('exercise-count').textContent, '1',
+  eq(chipLabel(doc), '1 victories this session',
     'tens: the exercise counts');
   dom.window.close();
 }
@@ -249,7 +247,6 @@ function key(doc, d) {
 {
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens', 0);
   const doc = dom.window.document;
-  pickPattern(doc);
   eq(doc.getElementById('count-equation').textContent, '34',
     'decode-tens: the numeral is 34');
   const chips = [...doc.querySelectorAll('.cq-chip')];
@@ -259,7 +256,7 @@ function key(doc, d) {
   eq(target.querySelectorAll('.cq-car').length, 34,
     'decode-tens: the target group carries 34 cars');
   target.click();
-  eq(doc.getElementById('exercise-count').textContent, '1',
+  eq(chipLabel(doc), '1 victories this session',
     'decode-tens: the exercise counts');
   eq(dom.window.CountingQuest.chantText(),
     'Thirty-four — ten, twenty, thirty, thirty-one, thirty-two, ' +

@@ -22,7 +22,8 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { JSDOM } = require('jsdom');
+const suiteHelpers = require('./test-helpers/solve-pattern-suite-helpers.cjs');
+const { sessionState, ledgerTotal, chipLabel } = suiteHelpers;
 
 let checks = 0;
 function ok(cond, msg) {
@@ -49,39 +50,13 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'pattern-victories.js', 'pattern-units.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
-  'power-of-ten.js', 'quest-pattern-entry.js',
+  'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js',
   'word-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
-function boot(url) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
-  /* A varying seeded RNG: a constant stub starves the pattern
-   * proposal generator (it must draw two distinct symbols). */
-  let seed = 987654321;
-  dom.window.Math.random = () => {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    return seed / 2147483648;
-  };
-  for (const src of scripts) dom.window.eval(src);
-  return dom;
-}
+const boot = suiteHelpers.makeBoot(html, scripts);
 
-function sessionState(dom) {
-  const w = dom.window;
-  const key = 'counting-worlds:' +
-    w.QuestProfiles.storageKeyFor(w.location.pathname) + ':default';
-  const raw = w.sessionStorage.getItem(key);
-  return raw ? JSON.parse(raw) : null;
-}
-function ledgerTotal(dom) {
-  return dom.window.PatternVictories
-    .totals(sessionState(dom).pattern).total;
-}
-function chipLabel(dom) {
-  const chip = dom.window.document.querySelector('.victory-chip');
-  return chip ? chip.getAttribute('aria-label') : null;
-}
 function currentWordId(dom) {
   const w = dom.window;
   const chant = w.ReadingQuest.chantText().toUpperCase();

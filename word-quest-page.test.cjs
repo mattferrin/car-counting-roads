@@ -25,7 +25,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'pattern-victories.js', 'pattern-units.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
-  'power-of-ten.js', 'quest-pattern-entry.js',
+  'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js',
   'word-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));

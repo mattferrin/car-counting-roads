@@ -503,6 +503,11 @@
       voices.warm(rotation.active.map(function (w) { return w.id; }));
     }
     if (pick.via === 'forced') rotation.forcePlay(pick.id);
+    /* The pattern being built rides the exercise at the
+     * top, as it does a Solve exercise (shared host seat). */
+    if (patternHost && patternHost.presentExercise) {
+      patternHost.presentExercise();
+    }
     startEncounter(pick.id);
     chant.openEncounter(pick.id);
   }

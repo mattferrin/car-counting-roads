@@ -1,0 +1,204 @@
+/* Solve Pattern Host — the ONE binding by which a Solve
+ * subject page outside the arithmetic journey (Word Solve,
+ * Count Solve) hosts the shared Solve session's Pattern
+ * strand.
+ *
+ * Pattern is not a Numbers strand (Matt, 2026-12-29: "not
+ * 100% subject isolation"): the pattern step, the victory
+ * ledger and the top-right counter are ONE shared session
+ * across every Solve page, so each subject page hosts the
+ * same PowerTen instance the Solve pages host, over the same
+ * session key their controllers compute — no copy of the
+ * board, the ledger or the celebration exists on any subject
+ * page. The arithmetic journey is simply never presented on
+ * these pages; subject wins settle into the shared session
+ * at the party (the page's showParty calls settle), and the
+ * pattern step that follows a counted win is presented and
+ * left through the shared pattern entry
+ * (quest-pattern-entry.js), exactly as on the Solve pages.
+ * The subject's own rotation lives outside the shared
+ * session and is never touched by an interlude.
+ *
+ * This binding is the single source for that hosting: the
+ * per-page files (word-quest-pattern.js, count-quest-pattern.js)
+ * are thin wrappers that hand this factory their page's
+ * elements. A subject page must never grow its own pattern
+ * presentation — Count Solve's forked pattern step (its own
+ * strip, palette and Undo/Redo over the same pure model) is
+ * the defect this module exists to make impossible
+ * (Matt, 2026-12-29: state-by-state identical to Numbers,
+ * not "similar").
+ *
+ * The binding is optional by construction: absent the
+ * shared stack, create returns an inert host and the page
+ * plays exactly as it did before Pattern joined the mix. */
+(function () {
+  'use strict';
+
+  function parentConfig() {
+    if (!window.QuestProfiles) return null;
+    return window.QuestProfiles.loadConfig(location.pathname).config;
+  }
+
+  /* The host over the shared session: the controllers'
+   * own hook shapes, fed from the parent configuration
+   * the subject page's settings already read — the enabled
+   * operations mirror theirs, so the pattern cadence this
+   * host deals is gated exactly as it is on their pages. */
+  function createHost(deps, hostHooks) {
+    return window.PowerOfTen.create(deps.eqbar, 'addition', {
+      gentle: false,
+      sessionKey: 'counting-worlds:' +
+        window.QuestProfiles.storageKeyFor(location.pathname) + ':default',
+      engine: window.AdditionEngine || null,
+      engines: {
+        addition: window.AdditionEngine || null,
+        cancellation: window.CancellationEngine || null
+      },
+      enabledOperations: function () {
+        var config = parentConfig();
+        if (!config || config.needsResolution || !config.modes.guided) return [];
+        return window.QuestProfiles.enabledOperations(config);
+      },
+      range: function () {
+        var config = parentConfig();
+        return config ? config.range : { lower: 0, upper: 20 };
+      },
+      guidedEnabled: function () {
+        var config = parentConfig();
+        return !!config && !config.needsResolution && !!config.modes.guided;
+      },
+      mentalAnswer: function () {
+        var config = parentConfig();
+        return !!config && window.QuestProfiles
+          .effectiveIndependentAnswers(config, 'default');
+      },
+      canStartChoice: function () { return true; },
+      /* The strip Undo's return visit, hosted: the page
+       * declares an in-progress exercise of its own (there
+       * is no journey exercise on a subject page), and
+       * presenting the visit is the binding's own entry —
+       * the same contract the Solve controllers fulfil
+       * through their onPatternReturnVisit. */
+      hostPatternReturnAvailable: hostHooks.returnAvailable,
+      onPatternReturnVisit: hostHooks.presentReturnVisit,
+      soundOn: deps.soundOn,
+      reducedMotion: deps.reducedMotion
+    });
+  }
+
+  /* The pattern entry's controller slots (patternEntry /
+   * solved / the prediction control) belong to the Solve
+   * controllers' solving state, which subject pages do not
+   * have; the visit state here is this binding's own, and
+   * refreshProfile has nothing profile-driven to repaint —
+   * the host reads the parent configuration live through
+   * its hooks on every call. */
+  function createEntry(host, deps) {
+    return window.QuestPatternEntry.create({
+      getPowerTen: function () { return host; },
+      refreshProfile: function () {},
+      getCelebrateBanner: function () { return deps.$('celebrate-banner'); },
+      getCheerEl: function () { return deps.$('cheer'); },
+      getNewMysteryBtn: function () { return deps.$('new-mystery'); },
+      getNormalMysteryBtn: function () { return null; },
+      setPatternEntry: function () {},
+      setSolved: function () {},
+      updatePredictionControl: function () {}
+    });
+  }
+
+  function create(deps) {
+    var host = null;
+    var state = { entryUi: null, visitDue: false,
+      inVisit: false, returnVisit: false };
+    if (window.PowerOfTen && window.QuestProfiles && window.QuestPatternEntry) {
+      host = createHost(deps, {
+        returnAvailable: function () {
+          return !!(deps.returnAvailable && deps.returnAvailable());
+        },
+        /* PowerOfTen has already set the stash aside and
+         * planned the return visit; presenting it is the
+         * shared entry, exactly as a post-win visit. The
+         * page steps its encounter aside (onReturnVisit)
+         * and resumes the SAME exercise when the visit is
+         * left — leaveVisit reports 'return'. */
+        presentReturnVisit: function () {
+          if (!state.entryUi || !state.entryUi.showPatternEntry()) return false;
+          state.inVisit = true;
+          state.returnVisit = true;
+          if (deps.onReturnVisit) deps.onReturnVisit();
+          return true;
+        }
+      });
+      state.entryUi = createEntry(host, deps);
+    }
+    return makeBinding(deps, host, state);
+  }
+
+  function makeBinding(deps, host, state) {
+    /* A subject completion settles as a counted win in the
+     * shared session: the win records in the shared victory
+     * ledger (the top-right counter counts it exactly as it
+     * counts a Solve win), the standing pattern stash lands
+     * on it, and a completing landing returns the pattern
+     * completion the party presents as the pattern
+     * celebration. The pattern step the win plans is owed
+     * to the page's Next handler (presentVisit). */
+    function settle() {
+      if (!host) return null;
+      var completion = host.settleSharedWin('star').completion;
+      state.visitDue = host.patternVisitDue();
+      return completion;
+    }
+    /* Present the owed pattern step, when one is due and
+     * the shared entry accepts it; the page steps its
+     * encounter sections aside on a true return. */
+    function presentVisit() {
+      if (!state.visitDue || !state.entryUi ||
+          !state.entryUi.showPatternEntry()) return false;
+      state.visitDue = false;
+      state.inVisit = true;
+      return true;
+    }
+    /* Leaving the pattern screen settles the visit through
+     * the shared door the Solve pages leave it by.
+     * (The controllers clear the pattern-entry phase in
+     * their newProblem; the next encounter is the subject
+     * page's, so the clear lives here.) Reports 'return'
+     * when the visit was the strip Undo's return visit:
+     * the page then resumes the exercise it came from
+     * instead of dealing the next one. */
+    function leaveVisit() {
+      var wasReturn = state.returnVisit;
+      state.inVisit = false;
+      state.returnVisit = false;
+      if (host && host.closePatternReturnVisit) {
+        host.closePatternReturnVisit();
+      }
+      state.entryUi.openContinuation('');
+      deps.doc.body.classList.remove('pattern-entry');
+      return wasReturn ? 'return' : 'next';
+    }
+    /* An exercise of the page's own begins: seat the shelf
+     * on the pattern strip, as a Solve exercise's draw
+     * does, so the pattern being built rides the exercise
+     * at the top — visible, with its strip Undo — instead
+     * of waiting inside the hidden banner. */
+    function presentExercise() {
+      if (host && host.showPatternStrip) host.showPatternStrip();
+    }
+    return { settle: settle, presentVisit: presentVisit,
+      leaveVisit: leaveVisit, presentExercise: presentExercise,
+      /* The shared session's state, read through the host —
+       * subject pages never construct the session key
+       * themselves (the key has exactly one owner). */
+      sessionState: function () {
+        return host ? host.sessionState() : null;
+      },
+      inVisit: function () { return state.inVisit; },
+      clearDue: function () { state.visitDue = false; } };
+  }
+
+  window.SolvePatternHost = { create: create };
+})();
