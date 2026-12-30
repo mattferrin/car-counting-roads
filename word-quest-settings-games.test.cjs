@@ -11,6 +11,8 @@
  * declaration alone.
  * Run: NODE_PATH=<jsdom> node word-quest-settings-games.test.cjs */
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
@@ -69,16 +71,35 @@ const { boot, CONFIG, FULL_DEFAULTS } =
       'words only: the modes mirror follows the subjects');
     eq(doc.querySelector('[data-cat-toggle="numbers"]').checked, false,
       'words only: the card master mirrors the chip');
+    /* The refusal note is ONE element for the whole row, on
+     * its own line under the chips — never inside a chip, so
+     * showing it cannot change any chip's size (Matt,
+     * 2026-12-29: it rendered inside the Shapes chip and
+     * inflated it). The chips themselves sit in one grid of
+     * equal cells (the layout contract is CSS; pinned below
+     * from the sheet, and verified geometrically in a real
+     * browser at phone width). */
+    eq(doc.querySelectorAll('[data-chip-note]').length, 1,
+      'subjects row: exactly one refusal note');
+    ok(!doc.querySelector('[data-subject-chip] [data-chip-note]'),
+      'subjects row: the note is inside no chip');
+    const sheet = fs.readFileSync(
+      path.join(__dirname, 'counting-worlds.css'), 'utf8');
+    ok(sheet.includes('.parent-subject-chips{display:grid;' +
+      'grid-template-columns:repeat(auto-fill,minmax(88px,1fr))'),
+      'subjects row: one grid of equal-width cells, wrapping into the same cells');
+    ok(sheet.includes('.parent-chip-note{grid-column:1/-1'),
+      'subjects row: the note spans its own line under the chips');
     /* The last subject cannot be turned off: with Words the
-     * only subject on, its chip refuses and says so at the
-     * chip itself; the record never changes. */
+     * only subject on, its chip refuses and the row note says
+     * so; the record never changes. */
     chip('words').click();
     eq(gameState('solve'), 'On', 'last subject: the refusal changes nothing');
     eq(chip('words').getAttribute('aria-pressed'), 'true',
       'last subject: the chip stays on');
-    eq(doc.querySelector('[data-chip-note="words"]').hidden, false,
-      'last subject: the reason shows at the chip');
-    eq(doc.querySelector('[data-chip-note="words"]').textContent,
+    eq(doc.querySelector('[data-chip-note]').hidden, false,
+      'last subject: the reason shows under the row');
+    eq(doc.querySelector('[data-chip-note]').textContent,
       'One subject stays on.', 'last subject: the note copy');
     dom.window.close();
   }
@@ -98,8 +119,8 @@ const { boot, CONFIG, FULL_DEFAULTS } =
       .getItem('quest-config:/test/:default')).modes;
     const gameState = (id) =>
       doc.querySelector(`[data-game-row="${id}"] [data-game-state]`).textContent;
-    eq(gameState('solve'), 'Needs Numbers or Words',
-      'both off: Solve names every missing subject');
+    eq(gameState('solve'), 'Needs Numbers, Words or Shapes',
+      'both off: Solve names every missing subject, generated from its declaration');
     eq(doc.querySelector('.parent-independent').hidden, true,
       'both off: independent answers hide with Solve');
     deep(storedModes(), { guided: false, free: false },
@@ -107,6 +128,31 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     doc.querySelector('[data-subject-chip="numbers"]').click();
     eq(doc.querySelector('.parent-independent').hidden, false,
       'numbers back on: independent answers return with Solve');
+    dom.window.close();
+  }
+
+  /* A Shapes-only record: Solve is ON and bright — Shapes is
+   * part of Solve (Matt, 2026-12-29) — while Explore, which
+   * does not declare Shapes, still names what it needs. */
+  {
+    const shapesOnly = JSON.parse(JSON.stringify(CONFIG));
+    shapesOnly.wordQuest = JSON.parse(JSON.stringify(FULL_DEFAULTS));
+    shapesOnly.wordQuest.categories =
+      { numbers: false, words: false, shapes: true };
+    const dom = boot('https://mathachoo.com/test/index.html',
+      { seedConfig: shapesOnly });
+    const doc = dom.window.document;
+    const gameState = (id) =>
+      doc.querySelector(`[data-game-row="${id}"] [data-game-state]`).textContent;
+    const gameRow = (id) => doc.querySelector(`[data-game-row="${id}"]`);
+    eq(gameState('solve'), 'On',
+      'shapes only: Solve derives On from the Shapes declaration');
+    ok(!gameRow('solve').classList.contains('parent-game-off'),
+      'shapes only: the Solve row is bright, not dulled');
+    eq(gameState('explore'), 'Needs Numbers',
+      'shapes only: Explore still names its missing subject');
+    ok(gameRow('explore').classList.contains('parent-game-off'),
+      'shapes only: the Explore row is dulled');
     dom.window.close();
   }
 
@@ -121,8 +167,8 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     chip('numbers').click();
     eq(S.read().categories.numbers, true,
       'guard: the last subject stays on (chip)');
-    eq(doc.querySelector('[data-chip-note="numbers"]').hidden, false,
-      'guard: the chip note shows at the chip');
+    eq(doc.querySelector('[data-chip-note]').hidden, false,
+      'guard: the row note shows under the chips');
     /* Its card master refuses the same way, at the card. */
     const master = doc.querySelector('[data-cat-toggle="numbers"]');
     master.click();
@@ -137,7 +183,7 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     chip('numbers').click();
     eq(S.read().categories.numbers, false,
       'guard: two on — one turns off normally');
-    eq(doc.querySelector('[data-chip-note="numbers"]').hidden, true,
+    eq(doc.querySelector('[data-chip-note]').hidden, true,
       'guard: a successful change clears the note');
     /* Shapes counts as a subject like any other: it toggles
      * freely, holds the floor for Numbers, and is itself
@@ -152,8 +198,8 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     chip('shapes').click();
     eq(S.read().categories.shapes, true,
       'guard: Shapes as the last subject is refused too');
-    eq(doc.querySelector('[data-chip-note="shapes"]').hidden, false,
-      'guard: the refusal shows at the Shapes chip');
+    eq(doc.querySelector('[data-chip-note]').hidden, false,
+      'guard: the refusal shows under the row');
     dom.window.close();
   }
 

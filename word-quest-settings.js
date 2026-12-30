@@ -493,7 +493,7 @@
       var r = read();
       if (r.categories[id] && root.ParentGames.isLast(r.categories, id)) {
         root.ParentGames.refuseAt(
-          fieldset.querySelector('[data-chip-note="' + id + '"]'));
+          fieldset.querySelector('[data-chip-note]'));
         return;
       }
       r.categories[id] = !r.categories[id];

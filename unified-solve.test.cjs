@@ -6,13 +6,16 @@
  * Settings, and ONE session plan behind its Play that mixes
  * the enabled subjects. Pins:
  *  - the registry truth table (N+W → Solve+Explore; N → Solve+
- *    Explore; W → Solve only; neither → neither) and the
- *    future-proofing: changing only Explore's declaration
- *    flips the Words-only case;
+ *    Explore; W → Solve only; Shapes → Solve only; neither →
+ *    neither) and the future-proofing: changing only Explore's
+ *    declaration flips the Words-only case;
  *  - the settings summary line is the same derivation;
  *  - the picker in all four configurations: exactly one Solve
  *    card, art following the enabled subjects, no EXPERIMENTAL
  *    anywhere on the picker, Play writing the plan;
+ *  - the empty state: the one parent-facing line shows iff the
+ *    same derivation leaves zero games visible (both off,
+ *    stale modes included) and is absent whenever a card shows;
  *  - the plan dealing: strict alternation, the word arrival
  *    consumed once, the rotation snapshot carried across.
  * Run: NODE_PATH=<jsdom> node unified-solve.test.cjs */
@@ -43,6 +46,14 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     'registry: Words only → Solve only (Explore serves Numbers only)');
   deep(ids({ numbers: false, words: false }), [],
     'registry: neither → neither game');
+  deep(ids({ numbers: false, words: false, shapes: true }), ['solve'],
+    'registry: Shapes only → Solve only (Solve declares Shapes; Explore does not)');
+  eq(SS.pickerSummary({ numbers: false, words: false, shapes: true }),
+    'Only Solve will show.', 'summary: Shapes only — Solve will show, never "nothing"');
+  eq(SS.joinList(['Numbers', 'Words', 'Shapes'], 'or'),
+    'Numbers, Words or Shapes', 'list: three titles, generated');
+  eq(SS.joinList(['Solve', 'Explore'], 'and'), 'Solve and Explore',
+    'list: two titles, no comma');
   /* Future-proofing: Explore gains Words by declaration alone. */
   const future = [
     { id: 'solve', title: 'Solve', subjects: ['numbers', 'words'] },
@@ -61,12 +72,15 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
    * registry ∩ subjects, missing subjects named generically. */
   const st = (enabled, games) => SS.gameStatus(enabled, games);
   deep(st({ numbers: false, words: true }),
-    [{ id: 'solve', title: 'Solve', on: true, missing: ['Numbers'] },
+    [{ id: 'solve', title: 'Solve', on: true, missing: ['Numbers', 'Shapes'] },
      { id: 'explore', title: 'Explore', on: false, missing: ['Numbers'] }],
     'status: Words only — Solve on, Explore off needing Numbers');
   deep(st({ numbers: false, words: false }).map((g) => g.missing),
-    [['Numbers', 'Words'], ['Numbers']],
+    [['Numbers', 'Words', 'Shapes'], ['Numbers']],
     'status: both off — missing lists name every declared subject');
+  deep(st({ numbers: false, words: false, shapes: true })[0],
+    { id: 'solve', title: 'Solve', on: true, missing: ['Numbers', 'Words'] },
+    'status: Shapes only — Solve is ON (Matt, 2026-12-29: Shapes is part of Solve)');
   /* Subject declarations are data: Shapes is declared, and a
    * game naming it flows through every derivation untouched. */
   deep(SS.subjectMeta().map((m) => m.id), ['numbers', 'words', 'shapes'],
@@ -182,6 +196,10 @@ const glyphs = (doc) =>
 const visibleCards = (doc) =>
   [...doc.querySelectorAll('article.choose-game')]
     .filter((c) => !c.hidden).map((c) => c.dataset.card);
+const emptyState = (doc) => doc.querySelector('[data-empty-state]');
+const EMPTY_LINE = 'No games are on. Turn one on in Parental settings.';
+const shapeMarks = (doc) =>
+  [...doc.querySelectorAll('.card-art-shape')].map((n) => n.dataset.shape);
 
 /* The source carries one Solve card and no second system. */
 {
@@ -198,6 +216,12 @@ const visibleCards = (doc) =>
     'source: no EXPERIMENTAL tag on the picker');
   eq(fs.existsSync(path.join(__dirname, 'word-quest-card.js')), false,
     'source: the retired per-card script is deleted, not bypassed');
+  eq((html.match(/data-empty-state/g) || []).length, 1,
+    'source: exactly one empty-state line in games.html');
+  ok(/<p class="choose-empty" data-empty-state hidden>/.test(html),
+    'source: the empty-state line ships hidden; the derivation reveals it');
+  ok(read('games.js').includes('empty.hidden = visible.length !== 0'),
+    'source: the line is driven by the visible set itself, no second check');
 }
 
 /* Defaults (Numbers on, Words off): Solve + Explore, digits. */
@@ -213,6 +237,8 @@ const visibleCards = (doc) =>
     'defaults: Play enters the math page');
   eq(doc.querySelectorAll('.wq-exp-tag').length, 0,
     'defaults: no EXPERIMENTAL on the picker');
+  eq(emptyState(doc).hidden, true,
+    'defaults: games visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
@@ -233,6 +259,8 @@ const visibleCards = (doc) =>
   deep(plan.subjects, ['numbers', 'words'],
     'both on: Play writes a plan for both subjects');
   eq(plan.turn, 0, 'both on: the plan starts at turn 0');
+  eq(emptyState(doc).hidden, true,
+    'both on: games visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
@@ -251,16 +279,75 @@ const visibleCards = (doc) =>
     .getItem('solve-session:/test/'));
   deep(plan.subjects, ['words'], 'words only: the plan is words alone');
   eq(plan.pendingWord, true, 'words only: the first turn is the word turn');
+  eq(emptyState(doc).hidden, true,
+    'words only: a game is visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
-/* Both off: an empty, intact picker. */
+/* Shapes only: Solve shows (Shapes is part of Solve),
+ * Explore does not, and the art is the drawn shape pair.
+ * Play has no Shapes page yet, so it stays on the picker
+ * rather than entering a subject that is off. */
+{
+  const dom = boot({ cats: { numbers: false, words: false, shapes: true } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), ['solve'],
+    'shapes only: Solve shows and Explore does not');
+  deep(glyphs(doc), [], 'shapes only: no text glyphs in the art');
+  deep(shapeMarks(doc), ['triangle', 'square'],
+    'shapes only: the art is the shape pair, one per circle');
+  const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
+  eq(link.getAttribute('href'), 'games.html',
+    'shapes only: Play stays on the picker — no Shapes page exists yet');
+  eq(emptyState(doc).hidden, true,
+    'shapes only: a game is visible — the empty-state line stays hidden');
+  dom.window.close();
+}
+
+/* Numbers + Shapes: digit in the first circle, shape in the
+ * second; Play enters the math page as before. */
+{
+  const dom = boot({ cats: { numbers: true, words: false, shapes: true } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), ['solve', 'free-play'],
+    'numbers+shapes: Solve and Explore show');
+  deep(glyphs(doc), ['2'], 'numbers+shapes: the digit leads');
+  deep(shapeMarks(doc), ['square'],
+    'numbers+shapes: the shape mark joins the second circle');
+  const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
+  eq(link.getAttribute('href'), 'addition-quest.html?theme=cars',
+    'numbers+shapes: Play enters the math page');
+  dom.window.close();
+}
+
+/* All three: every enabled subject's mark is present —
+ * digit, letter, and the shape beside the letter. */
+{
+  const dom = boot({ cats: { numbers: true, words: true, shapes: true } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), ['solve', 'free-play'],
+    'all three: Solve and Explore show');
+  deep(glyphs(doc), ['2', 'c'],
+    'all three: digit and letter both present');
+  deep(shapeMarks(doc), ['square'],
+    'all three: the shape mark is present too');
+  dom.window.close();
+}
+
+/* Both off: an empty, intact picker — and the one derived
+ * line that says so, so the empty list reads as intended,
+ * not broken (Matt, 2026-12-29: a bare "Pick a game" over
+ * nothing gave him no way to tell). */
 {
   const dom = boot({ cats: { numbers: false, words: false } });
   const doc = dom.window.document;
   deep(visibleCards(doc), [], 'both off: neither card shows');
   ok(doc.querySelector('#games .home-welcome h1'),
     'both off: the picker page itself still renders');
+  eq(emptyState(doc).hidden, false,
+    'both off: the empty-state line shows — the derivation left nothing visible');
+  eq(emptyState(doc).textContent, EMPTY_LINE,
+    'both off: the line is the one parent-facing sentence');
   dom.window.close();
 }
 
@@ -292,6 +379,8 @@ const visibleCards = (doc) =>
   const doc = dom.window.document;
   deep(visibleCards(doc), [],
     'both off with stale on-modes: neither card shows');
+  eq(emptyState(doc).hidden, false,
+    'both off with stale on-modes: the empty-state line shows');
   dom.window.close();
 }
 
@@ -302,6 +391,8 @@ const visibleCards = (doc) =>
       operations: { addition: false, cancellation: true },
       modes: { guided: true, free: true } } });
   const doc = dom.window.document;
+  eq(emptyState(doc).hidden, true,
+    'cancellation only: a game is visible — the empty-state line stays hidden');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   eq(link.getAttribute('href'), 'cancellation-quest.html?theme=cars',
     'cancellation only: Play enters the enabled operation\u2019s page');
