@@ -432,4 +432,50 @@ function mulberry(seed) {
     'one completion door: the naked word records through the door, never directly');
 }
 
+/* ---- one encounter-state construction ----
+ * Every encounter's state comes from
+ * ReadingSession.encounterState: the common shape is built
+ * once, each operation declaring its own fields as extras.
+ * The four encounters once built the object by hand and the
+ * copies had drifted — the naked scaffold takeover's state
+ * omitted locked / complete / choicesShown / liveFor /
+ * liveSet and survived only on falsy reads. No hand-built
+ * encounter literal may come back. */
+{
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  ok(read('reading-session.js').includes('encounterState'),
+    'one encounter state: the factory exists');
+  ok(read('word-quest.js').includes('encounterState(') &&
+     !/cur = \{\s*id:/.test(read('word-quest.js')),
+    'one encounter state: encoding builds through the factory');
+  ok(read('reading-decode.js').includes('encounterState(') &&
+     !/setCur\(\{\s*id:/.test(read('reading-decode.js')),
+    'one encounter state: decoding builds through the factory');
+  ok(read('reading-naked.js').includes('encounterState(') &&
+     !/setCur\(\{\s*id:/.test(read('reading-naked.js')),
+    'one encounter state: the naked word builds through the factory');
+
+  const dom = new JSDOM('<!DOCTYPE html><body></body>',
+    { runScripts: 'outside-only', url: 'https://example.test/' });
+  dom.window.eval(read('reading-session.js'));
+  const RS = dom.window.ReadingSession;
+  const plain = (o) => JSON.parse(JSON.stringify(o));
+  const base = plain(RS.encounterState('cat', 2, { id: 'cat' }));
+  deep(base, { id: 'cat', stage: 2, word: { id: 'cat' }, pos: 0,
+    clean: true, wrong: {}, locked: {}, complete: false,
+    choicesShown: false, liveFor: null, liveSet: null },
+    'one encounter state: the factory builds the full common shape');
+  const taken = plain(RS.encounterState('cat', 4, { id: 'cat' },
+    { letterIdx: 0, clean: false }));
+  ok(taken.clean === false && taken.letterIdx === 0 &&
+     taken.locked && taken.complete === false,
+    'one encounter state: extras override and add, the shape stays whole');
+  const a = RS.encounterState('cat', 1, { id: 'cat' });
+  const b = RS.encounterState('dog', 1, { id: 'dog' });
+  a.wrong.c = true; a.locked.k = true;
+  ok(!b.wrong.c && !b.locked.k,
+    'one encounter state: each encounter gets its own wrong/locked maps');
+  dom.window.close();
+}
+
 console.log(`word-quest: ${checks} checks passed`);

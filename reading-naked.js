@@ -23,8 +23,7 @@
       S.$('notyet-btn').addEventListener('click', onNotYet);
       S.$('mic-btn').addEventListener('click', onMic);
     }
-    S.setCur({ id: id, stage: 5, word: S.W.wordById(id), pos: 0,
-      clean: true, wrong: {} });
+    S.setCur(window.ReadingSession.encounterState(id, 5, S.W.wordById(id)));
     nakedLevel = 0;
     S.show('naked');
     S.hideCelebration();
@@ -57,8 +56,8 @@
       S.hideCelebration();
       S.$('decode-zone').hidden = true;
       S.$('pic-zone').hidden = false;
-      S.setCur({ id: id, stage: 4, word: S.W.wordById(id), pos: 0,
-        letterIdx: 0, clean: false, wrong: {} });
+      S.setCur(window.ReadingSession.encounterState(id, 4, S.W.wordById(id), {
+        letterIdx: 0, clean: false }));
       S.$('pic-use').setAttribute('href', '#' + S.cur().word.pic);
       S.$('captions').textContent = '';
       S.renderEquation(false);
