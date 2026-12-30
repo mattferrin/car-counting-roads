@@ -521,6 +521,7 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=cake-middle',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sun-middle',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=hammer-final',
+      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=pig-middle',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-rival',

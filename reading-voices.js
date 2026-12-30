@@ -54,7 +54,11 @@
  * reading-letter-clips.js; an unvouched sound or name is
  * SILENT. The stage-4 blend is clip speech too: the units'
  * sound clips in turn, then the whole-word clip. Voices
- * alternate across taps.
+ * alternate across taps. Encoding's CHOICE taps speak the
+ * tapped letter's name too (Matt, 2026-12-29 — no silent
+ * taps): where the tap sets a plan off — a completion, a
+ * stage-4 advance — the name is composed as that plan's
+ * lead (pushNameLead), never as a competing clip.
  *
  * THERE IS NO DEVICE CHANNEL (retired 2026-12-28, when the
  * second clip increment covered the whole bank): Matt judged
@@ -63,6 +67,11 @@
  * silent, no speechSynthesis path in this module at all.
  * The mode a chant used is reported through deps.report
  * (window.ReadingQuest.chantVoices): 'clips', 'clips-silent'.
+ *
+ * The plan builders (the chant's and the responses' shapes)
+ * live in reading-plans.js, split at the size cap like the
+ * warming and letter halves; this module owns the channel:
+ * loading, the one-chain discipline, playback.
  *
  * Loaded before the controller, like reading-decode.js and
  * reading-naked.js; the controller hands its live state to
@@ -79,129 +88,20 @@
   function create(deps) {
     return createClipChannel(deps);
   }
-  /* The rival word's clip entry: a bank word's own entry,
-   * or the manifest's rivals section for a non-bank rival. */
-  function rivalEntry(reg, rivalId) {
-    if (reg && reg.clips && reg.clips[rivalId]) {
-      return reg.clips[rivalId];
-    }
-    if (reg && reg.rivals && reg.rivals[rivalId]) {
-      return reg.rivals[rivalId];
-    }
-    return null;
-  }
-  function hasPraise(reg) {
-    return !!(reg && reg.phrases && reg.phrases['praise-almost']);
-  }
-  function hasGreatPraise(reg) {
-    return !!(reg && reg.phrases && reg.phrases['praise-great']);
-  }
-  /* The letter channel's authority: a sound counts only when
-   * the letter manifest vouches for its clip. A sound it left
-   * silent earns NO middle in a chant — never a substitute. */
-  function soundVouched(sound) {
-    var reg = window.ReadingLetterClips;
-    return !!(reg && reg.sounds && reg.sounds[sound]);
-  }
-  /* A manifest entry that NAMES a voice (a string instead of
-   * true) vouches for that voice alone: the planned voice
-   * resolves to it, whichever slot the alternation dealt.
-   * Both-voice entries (true) resolve to the planned voice,
-   * untouched. */
-  function clipVoice(table, key, planned) {
-    var reg = window.ReadingLetterClips;
-    var t = reg ? reg[table] : null;
-    var v = t ? t[key] : null;
-    return typeof v === 'string' ? v : planned;
-  }
-  function soundClipVoice(sound, planned) {
-    return clipVoice('sounds', sound, planned);
-  }
-  /* Every plan the channel plays passes this one door: a
-   * letter part whose sound (or name) is vouched for a
-   * single voice is rewritten to that voice, so a boy-only
-   * sound sounds in the boy's clip in BOTH alternation
-   * slots — by construction, for chants, blends and key
-   * taps alike, with no per-sound case anywhere else. */
-  function resolvePlanVoices(plan) {
-    return plan.map(function (part) {
-      var m = /^letter-(sound|name)-(.+)$/.exec(part[1]);
-      if (!m) return part;
-      var v = clipVoice(m[1] === 'sound' ? 'sounds' : 'names',
-        m[2], part[0]);
-      return v === part[0] ? part : [v, part[1], part[2]];
-    });
-  }
-  /* How many times a chant repeats its target sound: twice
-   * at the word's edges (first or last sound), three times
-   * in the middle, where the sound is easier to lose. */
-  function soundReps(pos, count) {
-    return (pos === 0 || pos === count - 1) ? 2 : 3;
-  }
-  /* Push a chant's middle onto a plan: the anchor sound's
-   * letter clip, repeated — or nothing, when the gate left
-   * that sound silent (the chant is then whole / whole). */
-  function pushSoundMiddle(push, sound, reps) {
-    if (!sound || !soundVouched(sound)) return;
-    for (var i = 0; i < reps; i++) push('letter-sound-' + sound, 'phrase');
-  }
-  /* The rival word's anchor: its FIRST sound (a rival earns
-   * its place by it — KITE and CAT are bank words; CITY rides
-   * the target's decodeRival data), an edge sound, repeated twice. */
-  function rivalAnchor(rivalId) {
-    var W = window.ReadingWords;
-    if (!W) return null;
-    var w = W.wordById ? W.wordById(rivalId) : null;
-    if (w && w.units && w.units.length) {
-      return { sound: w.units[0].sound, reps: 2 };
-    }
-    var words = W.WORDS || [];
-    for (var i = 0; i < words.length; i++) {
-      var dr = words[i].decodeRival;
-      if (dr && dr.id === rivalId) return { sound: dr.sound, reps: 2 };
-    }
-    return null;
-  }
-  /* The response plan: the praise phrase (when vouched), then
-   * the rival's chant, voices alternating from the lead. */
-  function rivalPlan(reg, rivalId, girlLeads) {
-    var lead = girlLeads ? 'girl' : 'boy';
-    var other = lead === 'girl' ? 'boy' : 'girl';
-    var plan = [];
-    function push(id, kind) {
-      plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
-    }
-    if (hasPraise(reg)) push('praise-almost', 'phrase');
-    var entry = rivalEntry(reg, rivalId);
-    if (entry) {
-      push(rivalId, 'whole');
-      var anchor = rivalAnchor(rivalId);
-      if (anchor) pushSoundMiddle(push, anchor.sound, anchor.reps);
-      push(rivalId, 'whole');
-    }
-    return plan;
-  }
-  /* The correct answer's plan (Matt, 2026-12-29): the greater
-   * praise ("Great job. You're right."), then the word's own
-   * chant anchored on the position just answered — the rival
-   * plan's exact shape, one rung up. */
-  function correctPlan(reg, wordObj, pos, girlLeads) {
-    var lead = girlLeads ? 'girl' : 'boy';
-    var other = lead === 'girl' ? 'boy' : 'girl';
-    var plan = [];
-    function push(id, kind) {
-      plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
-    }
-    if (hasGreatPraise(reg)) push('praise-great', 'phrase');
-    push(wordObj.id, 'whole');
-    var units = wordObj.units || [];
-    var anchor = units[pos];
-    if (anchor) {
-      pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
-    }
-    push(wordObj.id, 'whole');
-    return plan;
-  }
+  /* The plan builders live in reading-plans.js (split at
+   * the size cap, like the warming and letter halves):
+   * the shapes this channel plays. Bound here under their
+   * own names, so the channel's call sites read as they
+   * always have. */
+  var PLANS = window.ReadingPlans;
+  var rivalEntry = PLANS.rivalEntry, hasPraise = PLANS.hasPraise,
+    soundVouched = PLANS.soundVouched,
+    soundClipVoice = PLANS.soundClipVoice,
+    resolvePlanVoices = PLANS.resolvePlanVoices,
+    soundReps = PLANS.soundReps,
+    pushSoundMiddle = PLANS.pushSoundMiddle,
+    pushNameLead = PLANS.pushNameLead,
+    rivalPlan = PLANS.rivalPlan, correctPlan = PLANS.correctPlan;
   function createClipChannel(deps) {
     var audioCtx = null;
     var clipBuffers = {};  // "girl:cat:whole" -> AudioBuffer (or false)
@@ -411,8 +311,9 @@
     /* The parts for one encounter: whole word, the target
      * sound's clip repeated (soundReps; omitted when that
      * sound is silent), whole word again — voices alternating,
-     * the lead flipping per chant. */
-    function clipPlan(wordObj, pos) {
+     * the lead flipping per chant. A stage-4 advance's landed
+     * letter leads with its name (pushNameLead). */
+    function clipPlan(wordObj, pos, nameKey) {
       var lead = leadGirl ? 'girl' : 'boy';
       leadGirl = !leadGirl;
       var other = lead === 'girl' ? 'boy' : 'girl';
@@ -420,6 +321,7 @@
       function push(id, kind) {
         plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
       }
+      pushNameLead(push, nameKey);
       push(wordObj.id, 'whole');
       var units = wordObj.units || [];
       var anchor = units[pos];
@@ -483,14 +385,14 @@
     }
     /* The chant calls are their own factory over this channel's
      * plan machinery, below; the plan builders stay here. */
-    function chantPlanFor(wordObj, pos) { return clipPlan(wordObj, pos); }
+    function chantPlanFor(wordObj, pos, nameKey) { return clipPlan(wordObj, pos, nameKey); }
     function rivalPlanFor(rivalId) {
       var plan = rivalPlan(registry(), rivalId, leadGirl);
       leadGirl = !leadGirl;
       return plan;
     }
-    function correctPlanFor(wordObj, pos) {
-      var plan = correctPlan(registry(), wordObj, pos, leadGirl);
+    function correctPlanFor(wordObj, pos, nameKey) {
+      var plan = correctPlan(registry(), wordObj, pos, leadGirl, nameKey);
       leadGirl = !leadGirl;
       return plan;
     }
@@ -521,15 +423,17 @@
     }
     /* The chant for one encounter target: canonical clips for
      * a gate-verified bank word, visual-only for any word
-     * without a verified entry. No device substitute exists. */
-    function speakChantFor(token, wordObj, pos, onend, onstart) {
+     * without a verified entry. No device substitute exists.
+     * The optional nameKey is a stage-4 advance's landed
+     * letter, whose name leads the chant (pushNameLead). */
+    function speakChantFor(token, wordObj, pos, onend, onstart, nameKey) {
       var reg = shared.registry();
       var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
       if (!entry || !canPlay()) {
         shared.visualChant(onend, onstart);
         return;
       }
-      shared.startClipChant(token, shared.chantPlan(wordObj, pos),
+      shared.startClipChant(token, shared.chantPlan(wordObj, pos, nameKey),
         onend, onstart);
     }
     /* The rival tap's answer: the gated praise phrase, then
@@ -551,15 +455,18 @@
      * caller presents the party only when the plan ends, so
      * the jingle follows the sequence, never under it. An
      * unvouched word earns the visual settle; an unvouched
-     * praise drops out and the chant sounds. */
-    function speakCorrectResponse(token, wordObj, pos, onend, onstart, onstep) {
+     * praise drops out and the chant sounds. The optional
+     * nameKey is encoding's completing letter, whose name
+     * leads the plan; decoding passes none, so its plan is
+     * the shape it has always been. */
+    function speakCorrectResponse(token, wordObj, pos, onend, onstart, onstep, nameKey) {
       var reg = shared.registry();
       var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
       if (!entry || !canPlay()) {
         shared.visualChant(onend, onstart);
         return;
       }
-      shared.startClipChant(token, shared.correctPlan(wordObj, pos),
+      shared.startClipChant(token, shared.correctPlan(wordObj, pos, nameKey),
         onend, onstart, onstep);
     }
     return { speakChantFor: speakChantFor,

@@ -225,6 +225,11 @@
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=hammer-final"
     },
     {
+      "id": "reading-pig-middle",
+      "label": "Word Solve — silent-sound middle, PIG stage 3 (the ih never sounds; the correct tap speaks the name I)",
+      "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=pig-middle"
+    },
+    {
       "id": "reading-placement",
       "label": "Word Solve — placement, Word Solve inside Solve on Pick a game",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement"
