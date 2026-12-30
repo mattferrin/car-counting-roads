@@ -213,11 +213,27 @@
     /* A per-operation numbers range: the gate's range fieldset
      * cloned and re-keyed under a prefix — one builder for
      * Subtraction's range and both Counting ranges, which used
-     * to clone it by hand in two modules. */
-    function cloneRange(rangeFieldset, prefix) {
+     * to clone it by hand in two modules.
+     * The clone's explanatory copy is DECLARATION-driven, never
+     * inherited: the template fieldset is Addition's, and its
+     * explanation ("Problems start between these two numbers…")
+     * is Arithmetic's range-contract language — it leaked into
+     * Counting's selectors by cloning alone (Matt, 2026-12-29:
+     * for counting, "Numbers they'll see" is sufficient — the
+     * numbers are what you count). So a clone carries an
+     * explanation only when the caller's declaration supplies
+     * one (decl.explanation, a string); a declaration with no
+     * explanation — or no declaration — clones clean. */
+    function cloneRange(rangeFieldset, prefix, decl) {
       if (!rangeFieldset) return el('div');
       var clone = rangeFieldset.cloneNode(true);
       clone.removeAttribute('data-range-fieldset');
+      var note = clone.querySelector('[data-range-explanation]');
+      if (note) {
+        if (decl && typeof decl.explanation === 'string') {
+          note.textContent = decl.explanation;
+        } else note.remove();
+      }
       var line = clone.querySelector('[data-range-line]');
       line.setAttribute('data-' + prefix + '-range-line', '');
       line.removeAttribute('data-range-line');

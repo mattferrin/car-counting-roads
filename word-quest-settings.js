@@ -246,10 +246,11 @@
     return label;
   }
 
-  /* The Subtraction slider: the Addition range fieldset
-   * cloned and re-keyed by the kit's one clone builder. */
+  /* The Subtraction slider: the kit clone builder, with Arithmetic's
+   * range declaration — its explanation, read from Addition's template. */
   function buildSubtractionRange() {
-    return uiKit.cloneRange(rangeFieldset, 'sub');
+    var note = rangeFieldset.querySelector('[data-range-explanation]');
+    return uiKit.cloneRange(rangeFieldset, 'sub', { explanation: note ? note.textContent : null });
   }
 
   function subtractionSpan() {
