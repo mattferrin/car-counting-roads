@@ -413,10 +413,8 @@ function mermaidRefs(d) {
         'gate: a first visit (no stored setup) opens Parental settings on its own');
       assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked,
         'gate: both operations on by default');
-      assert.equal(d.querySelector('[data-game-row="solve"] [data-game-state]').textContent, 'On',
-        'gate: Solve on by default');
-      assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent, 'On',
-        'gate: Explore on by default');
+      assert.equal(d.querySelector('[data-game-row="solve"] [data-game-state]').textContent, 'On', 'gate: Solve on by default');
+      assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent, 'On', 'gate: Explore on by default');
       assert.equal(d.querySelector('[data-game-toggle="solve"]').checked, true,
         'gate: the per-game toggles are back — Solve\u2019s stands on');
       assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true, 'gate: Explore\u2019s toggle stands on too');
@@ -449,8 +447,7 @@ function mermaidRefs(d) {
         'gate: the refusal shows at the Numbers toggle');
       d.querySelector('[data-cat-toggle="words"]').click();
       d.querySelector('[data-cat-toggle="numbers"]').click();
-      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
-        { guided: true, free: true },
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes, { guided: true, free: true },
         'gate: the game toggles are the parents\u2019 own — a subject change never rewrites them');
       assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent,
         'Needs Numbers', 'gate: Explore names its missing subject in settings');
@@ -458,8 +455,7 @@ function mermaidRefs(d) {
         'gate: an unavailable game cannot be turned on');
       assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true, 'gate: its stored toggle is kept under the unavailability');
       d.querySelector('[data-cat-toggle="numbers"]').click();
-      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
-        { guided: true, free: true },
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes, { guided: true, free: true },
         'gate: the toggles stand as the parents left them when the subject returns');
       assert.equal(d.querySelector('[data-game-toggle="explore"]').disabled, false, 'gate: Explore\u2019s toggle is live again with Numbers back');
       d.querySelector('#gate-start').click();

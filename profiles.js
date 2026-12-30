@@ -351,11 +351,9 @@
     if (!isObject(parsed)) return defaults;
 
     if (parsed.version === CONFIG_VERSION) {
-      /* Modes are the parents' per-game toggles (guided =
-       * Solve, free = Explore), a stored choice the settings
-       * guards keep from emptying play; both off is still a
-       * storable state (an older record can hold it, and the
-       * picker backstops it), so they alone skip the
+      /* Modes are the parents' per-game toggles (guided = Solve,
+       * free = Explore); both off is still a storable state (an
+       * older record can hold it), so they alone skip the
        * at-least-one reset operations keep. */
       var modes = normalizeFlags(parsed.modes, MODES, defaults.modes, true);
       /** @type {NormalizedConfig} */
