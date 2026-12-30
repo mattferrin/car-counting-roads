@@ -92,7 +92,12 @@
    * iterating the declarations — a subject added to the
    * registry appears here with no settings-side edit. Each
    * chip is the subject's primary control at the top of the
-   * panel; onToggle writes the subject's category. */
+   * panel; onToggle writes the subject's category. Every
+   * chip is the same stacked pill — name over state, no
+   * medallion (the pair medallion lives on the category card
+   * headers below; Shapes has none, and the chips must be
+   * uniform and narrow enough to share one row at phone
+   * width — Matt, 2026-12-29). */
   var chipsRowEl = null;
   function buildChips(metas, onToggle) {
     chipsRowEl = el('div', 'parent-subject-chips');
@@ -103,22 +108,23 @@
       chip.setAttribute('data-subject-chip', meta.id);
       chip.setAttribute('aria-pressed', 'false');
       chip.setAttribute('aria-label', meta.title + ' on or off');
-      if (meta.glyphs) {
-        var med = el('span', 'parent-choice-medallion parent-chip-medallion', meta.glyphs);
-        med.setAttribute('aria-hidden', 'true'); chip.appendChild(med);
-      }
       chip.appendChild(el('span', 'parent-chip-name', meta.title));
       var chipState = el('span', 'parent-chip-state', 'Off');
       chipState.setAttribute('data-chip-state', meta.id); chip.appendChild(chipState);
-      /* The last-subject refusal lands at the toggle itself:
-       * a note inside the chip, shown only when a turn-off is
-       * refused (word-quest-settings.js owns the showing). */
-      var chipNote = el('span', 'parent-chip-note', 'One subject stays on.');
-      chipNote.setAttribute('data-chip-note', meta.id);
-      chipNote.hidden = true; chip.appendChild(chipNote);
       chip.addEventListener('click', function () { onToggle(meta.id); });
       chipsRowEl.appendChild(chip);
     });
+    /* The last-subject refusal lands at the toggles: ONE note
+     * for the whole row, on its own line under the chips —
+     * never inside a chip, so showing it cannot change any
+     * chip's size (Matt, 2026-12-29: the note rendered inside
+     * the Shapes chip, inflating it). Shown only when a
+     * turn-off is refused (word-quest-settings.js owns the
+     * showing, via refuseAt). */
+    var rowNote = el('p', 'parent-chip-note', 'One subject stays on.');
+    rowNote.setAttribute('data-chip-note', '');
+    rowNote.hidden = true;
+    chipsRowEl.appendChild(rowNote);
     return chipsRowEl;
   }
   function renderChips(categories) {
@@ -142,7 +148,8 @@
       var r = row(g.id);
       if (!r) return;
       var state = r.querySelector('[data-game-state]');
-      if (state) state.textContent = g.on ? 'On' : 'Needs ' + g.missing.join(' or ');
+      if (state) state.textContent = g.on ? 'On'
+        : 'Needs ' + root.SolveSession.joinList(g.missing, 'or');
       r.classList.toggle('parent-game-off', !g.on);
       if (g.id === 'solve' && independentWrap) independentWrap.hidden = !g.on;
     });
@@ -152,8 +159,9 @@
 
   /* At least one subject stays on (Matt, 2026-12-29): turning
    * off the last enabled subject is refused at the toggle that
-   * was touched — the note sits in the chip / under the card
-   * header — and the record never changes. The rule itself is
+   * was touched — the note sits under the subjects row / under
+   * the card header, outside the toggle itself — and the
+   * record never changes. The rule itself is
    * the registry's (SolveSession.isLastEnabled), counting the
    * declared subjects, however many there are. */
   function refuseAt(note) {
