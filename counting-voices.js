@@ -36,6 +36,82 @@
   var Bank = root.CountingBank;
   var Manifest = root.CountingNumbers;
 
+  /* The bounded loader: every load the transport issues
+   * ALWAYS settles — buffer, genuinely missing, or a
+   * bounded transient failure (Matt, 2026-12-30). The
+   * failure this guards is the one reading-voices.js and
+   * the quest-audio song loader already document for iOS:
+   * a decodeAudioData issued on a locked context can stay
+   * pending until a gesture, in the worst case
+   * indefinitely. Unbounded, that pending promise wedged
+   * the transport for the page's life: no sound at all
+   * (every retry shared the wedged load), and — because
+   * Shape Solve's praise chain awaits phrase loads — a
+   * correct answer whose celebration (and its Next) never
+   * presented. So a load is raced against
+   * LOAD_TIMEOUT_MS; a timeout (or any transient failure)
+   * is NEVER latched as missing — the caller clears its
+   * entry and the next acquire retries — and it trips a
+   * short breaker during which further loads fail fast,
+   * so a chain awaiting several clips pays the bound
+   * once, not once per clip, before settling into paced
+   * silence. Only a genuine HTTP miss (404/410) latches,
+   * exactly as a missing clip always has. A decode that
+   * lands late, after its caller timed out, still fills
+   * the caller's cache through cacheLate: slow is
+   * reported, never discarded. One loader per transport. */
+  function createBoundedLoader() {
+    var LOAD_TIMEOUT_MS = 3000;
+    var LOAD_BREAKER_MS = 6000;
+    var loadBrokenUntil = 0;
+
+    /* The raw fetch + decode, classified. May itself stay
+     * pending (a hung decode); load() owns the bound. */
+    function fetchDecoded(c, url, cacheLate) {
+      return root.fetch(url)
+        .then(function (r) {
+          if (!r.ok) {
+            var e = new Error('clip fetch ' + r.status + ' ' + url);
+            e.missing = r.status === 404 || r.status === 410;
+            throw e;
+          }
+          return r.arrayBuffer();
+        })
+        .then(function (buf) { return c.decodeAudioData(buf); })
+        .then(function (decoded) {
+          if (cacheLate) cacheLate(decoded);
+          return { buffer: decoded };
+        }, function (err) {
+          return { missing: !!(err && err.missing), buffer: null };
+        });
+    }
+
+    /* One bounded acquire on an already-ensured context:
+     * resolves {buffer} on success, {missing:true} on a
+     * genuine miss, {error:true} on any transient failure
+     * or timeout — always within LOAD_TIMEOUT_MS, and at
+     * once while the breaker is tripped. */
+    function load(c, url, cacheLate) {
+      if (Date.now() < loadBrokenUntil) {
+        return Promise.resolve({ error: true });
+      }
+      var raw = fetchDecoded(c, url, cacheLate);
+      return Promise.race([raw, new Promise(function (res) {
+        setTimeout(function () { res({ timeout: true }); },
+          LOAD_TIMEOUT_MS);
+      })]).then(function (result) {
+        if (result.timeout) {
+          loadBrokenUntil = Date.now() + LOAD_BREAKER_MS;
+          return { error: true };
+        }
+        if (result.buffer) loadBrokenUntil = 0;
+        return result;
+      });
+    }
+
+    return { load: load };
+  }
+
   /* The transport: the audio context, the decoded sprites
    * and phrases, and the one-buffer player. The speech
    * policy (create, below) composes chants and responses
@@ -56,6 +132,11 @@
     var timers = [];    // silent-pacing timers, for stop()
     var info = { sprites: 'idle', lastPlan: null };
     function note() { report({ sprites: info.sprites, lastPlan: info.lastPlan }); }
+
+    /* The bounded loader (createBoundedLoader, below the
+     * transport): every load this transport issues goes
+     * through it, so every load always settles. */
+    var loader = createBoundedLoader();
 
     function capable() {
       return !!(root.AudioContext || root.webkitAudioContext) && !!Manifest;
@@ -81,23 +162,34 @@
       if (!c || typeof root.fetch !== 'function') return Promise.resolve(null);
       var file = Manifest.files[voice];
       info.sprites = 'loading'; note();
-      spriteLoads[voice] = root.fetch('audio/' + voice + '/' + file + '.mp3')
-        .then(function (r) {
-          if (!r.ok) throw new Error('sprite missing');
-          return r.arrayBuffer();
-        })
-        .then(function (buf) { return c.decodeAudioData(buf); })
-        .then(function (decoded) {
-          sprites[voice] = decoded;
+      spriteLoads[voice] = loader.load(c,
+        'audio/' + voice + '/' + file + '.mp3',
+        function (decoded) {
+          /* A decode that lands after its caller timed
+           * out still fills the cache (see the loader). */
+          if (sprites[voice] === undefined) {
+            sprites[voice] = decoded;
+            if (sprites.boy && sprites.girl) info.sprites = 'ready';
+            note();
+          }
+        }).then(function (result) {
           delete spriteLoads[voice];
-          if (sprites.boy && sprites.girl) { info.sprites = 'ready'; }
-          note();
-          return decoded;
-        })
-        .catch(function () {
-          sprites[voice] = null;
-          delete spriteLoads[voice];
-          info.sprites = 'missing'; note();
+          if (result.buffer) {
+            sprites[voice] = result.buffer;
+            if (sprites.boy && sprites.girl) { info.sprites = 'ready'; }
+            note();
+            return result.buffer;
+          }
+          if (result.missing) {
+            /* Only a genuine miss latches; a transient
+             * failure leaves the voice unknown, so the
+             * next warm/acquire retries. */
+            sprites[voice] = null;
+            info.sprites = 'missing'; note();
+          } else if (!spriteLoads.boy && !spriteLoads.girl &&
+              info.sprites === 'loading') {
+            info.sprites = 'idle'; note();
+          }
           return null;
         });
       return spriteLoads[voice];
@@ -134,17 +226,18 @@
       if (phraseLoads[key]) return phraseLoads[key];
       var c = ensureCtx();
       if (!c || typeof root.fetch !== 'function') return Promise.resolve(null);
-      phraseLoads[key] = root.fetch('audio/' + voice + '/' + kind + '.mp3')
-        .then(function (r) {
-          if (!r.ok) throw new Error('phrase missing');
-          return r.arrayBuffer();
-        })
-        .then(function (buf) { return c.decodeAudioData(buf); })
-        .then(function (decoded) {
-          phrases[key] = decoded; delete phraseLoads[key]; return decoded;
-        })
-        .catch(function () {
-          phrases[key] = null; delete phraseLoads[key]; return null;
+      phraseLoads[key] = loader.load(c,
+        'audio/' + voice + '/' + kind + '.mp3',
+        function (decoded) {
+          if (phrases[key] === undefined) phrases[key] = decoded;
+        }).then(function (result) {
+          delete phraseLoads[key];
+          if (result.buffer) { phrases[key] = result.buffer; return result.buffer; }
+          /* Only a genuine miss latches as missing; a
+           * transient failure or timeout clears the entry,
+           * so the next acquire retries (see the bounded loader). */
+          if (result.missing) phrases[key] = null;
+          return null;
         });
       return phraseLoads[key];
     }
@@ -185,10 +278,11 @@
       return new Promise(function (resolve) {
         if (token !== getToken() || !soundOn() || !ctx ||
             ctx.state !== 'running' || !buffer) { resolve(); return; }
-        var src = null, done = false;
+        var src = null, done = false, watchdog = null;
         function finish() {
           if (done) return;
           done = true;
+          if (watchdog) { clearTimeout(watchdog); watchdog = null; }
           if (src) {
             try { src.disconnect(); } catch (e) {}
             sources = sources.filter(function (s) { return s !== src; });
@@ -203,6 +297,16 @@
           src.onended = finish;
           src.start();
           if (onStart) onStart();
+          /* Watchdog: a source whose context is interrupted
+           * mid-play may never fire onended, and a chain
+           * awaiting this buffer would hang with it — the
+           * progression guarantee again (see the bounded loader).
+           * The buffer's own duration plus a margin bounds
+           * the wait; finish is once-guarded and clears it,
+           * and a cut settles through stop()'s onended. */
+          watchdog = setTimeout(finish, Math.max(300,
+            (buffer.duration ? buffer.duration * 1000 : 8000)) + 750);
+          if (watchdog && watchdog.unref) watchdog.unref();
         } catch (e) { finish(); }
       });
     }
