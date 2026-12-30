@@ -54,7 +54,8 @@
    * state derivation, the ready class and the press
    * hand-off are the shared mechanism, not a copy (Shape
    * Solve's ready face is the same class, declared for its
-   * board in the harmony sheet). */
+   * board in the harmony sheet — adopted from Word's, its
+   * #319 filled-green variant deleted, 2026-12-30). */
   function createButton(deps) {
     var row = deps.row ? deps.row()
       : (deps.seated ? null : deps.$('submit-row'));
