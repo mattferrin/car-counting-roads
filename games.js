@@ -25,9 +25,12 @@
  * The card art follows the same derivation — the two circles
  * carry the enabled subjects' marks (digits, letters, drawn
  * shapes, or a mix), ink-centred; a subject that is off is
- * absent from the art, never greyed. The picker carries the
- * name only — the one canonical Solve description lives in
- * Parental Settings.
+ * absent from the art, never greyed. The card's subtitle
+ * follows it too: SolveSession.solveSubtitle composes it
+ * from the same enabled subjects (the one derivation the
+ * Parental Settings Solve description also reads), in the
+ * same seat Explore's line occupies on its card. The fuller
+ * canonical Solve description lives in Parental Settings.
  */
 (function (root) {
   'use strict';
@@ -199,11 +202,24 @@
     words: [{ ch: 'a', letter: true }, { ch: 'c', letter: true }],
     shapes: [{ shape: 'triangle' }, { shape: 'square' }]
   };
+  /* The subtitle, in Explore's seat on the card (the <p>
+   * under the title): composed by the registry from the
+   * enabled subjects alone, so it rewrites itself whenever
+   * a subject is toggled — no copy lives here to go stale. */
+  function renderSolveSubtitle(solve) {
+    var subtitle = solve.querySelector('[data-solve-subtitle]');
+    if (!subtitle || !SS || !SS.solveSubtitle) return;
+    var line = SS.solveSubtitle(enabled);
+    subtitle.textContent = line;
+    subtitle.hidden = !line;
+  }
+
   function renderSolveCard() {
     var solve = card('solve');
     if (!solve) return;
     solve.hidden = !shows('solve');
     if (solve.hidden) return;
+    renderSolveSubtitle(solve);
     var onSubjects = ['arithmetic', 'counting', 'words', 'shapes']
       .filter(function (s) { return enabled[s]; });
     var perCircle = onSubjects.length === 1

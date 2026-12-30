@@ -22,8 +22,8 @@ ok(index.includes('across Solve and Explore'), 'index: migration explanation');
 ok(index.includes('Parental settings') && !index.includes('For grown-ups'),
    'index: Parental settings wording, no For grown-ups');
 const games = read('games.html');
-ok(games.includes('<h2>Solve</h2>') && !games.includes('mixed in one game'),
-   'games: Solve cards carry the name only — the description lives in Parental Settings');
+ok(games.includes('<h2>Solve</h2><p data-solve-subtitle hidden></p>') && !games.includes('mixed in one game'),
+   'games: Solve carries its registry-composed subtitle seat (filled by games.js from the enabled subjects) — the fuller description lives in Parental Settings');
 ok(games.includes('<h2>Explore</h2><p>Move, transfer, and cancel numbers freely.</p>'),
    'games: Explore card matches Grown-ups');
 const settings = read('parent-settings.js');

@@ -68,8 +68,11 @@
      * a subject of its own and joined the plan; the derived
      * line names whichever subjects are actually on.) */
     var SS = root.SolveSession;
-    var titles = (SS && SS.subjectMeta ? SS.subjectMeta() : [])
-      .filter(function (m) { return !!cats[m.id]; })
+    /* The one enabled-subjects derivation (solve-session.js
+     * enabledSubjectMeta): the picker card's subtitle reads
+     * its nouns from the same filtered list this description
+     * reads its titles from. */
+    var titles = (SS && SS.enabledSubjectMeta ? SS.enabledSubjectMeta(cats) : [])
       .map(function (m) { return m.title; });
     var numbery = !!(cats.arithmetic || cats.counting);
     solveDesc.hidden = !titles.length;

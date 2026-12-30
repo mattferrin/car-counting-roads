@@ -463,8 +463,7 @@ function mermaidRefs(d) {
         'gate: Start still forwards after Parental settings use');
       dom.window.close();
     }
-    // Games defaults: one mixed Quest card + both Play cards, and
-    // no settings surface at all.
+    // Games defaults: one mixed Quest card + both Play cards, no settings surface.
     {
       const dom = loadGames('/test');
       const d = dom.window.document;
@@ -474,8 +473,8 @@ function mermaidRefs(d) {
         [['solve', 'Solve'], ['free-play', 'Explore']],
         'games: defaults show the one unified Solve card and the Explore card');
       const questCard = d.querySelector('[data-card="solve"]');
-      assert.equal(questCard.querySelector('p'), null,
-        'games: the Solve card carries its name only — the one description lives in Parental Settings');
+      assert.equal(questCard.querySelector('[data-solve-subtitle]').textContent, 'Puzzles with numbers.',
+        'games: the Solve card carries the subtitle composed from the default enabled subjects — the fuller description lives in Parental Settings');
       assert([...questCard.querySelectorAll('.choose-world')]
         .every((a) => a.textContent.trim() === 'Play' && a.querySelector('.choose-play')),
         'games: entry buttons are artwork + Play + triangle, no theme name');
@@ -578,8 +577,8 @@ function mermaidRefs(d) {
       assert.deepEqual(visibleCards(dom.window.document),
         [['solve', 'Solve'], ['free-play', 'Explore']],
         'games /: stored subtraction-only config shows its Solve and Explore');
-      assert.equal(dom.window.document.querySelector('[data-card="solve"] p'), null,
-        'games /: the Solve card carries its name only — no description on the picker');
+      assert.equal(dom.window.document.querySelector('[data-card="solve"] [data-solve-subtitle]').textContent, 'Puzzles with numbers.',
+        'games /: the Solve card carries the subtitle composed from its enabled subjects');
       dom.window.close();
     }
     // Corrupt stored config heals to profile defaults.

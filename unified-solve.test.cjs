@@ -298,51 +298,10 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   dom.window.close();
 }
 
-/* ---- the picker, booted whole ---- */
-const html = read('games.html');
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'solve-session.js', 'games.js'].map(read);
-const RECORD = (cats) => ({
-  minSounds: 3, maxSounds: 3,
-  decoding: { minSounds: 3, maxSounds: 4 },
-  categories: cats,
-  operations: { decoding: true, encoding: true },
-  sync: { arithmetic: false, words: false, counting: false },
-  numbersRanges: null,
-  counting: { encoding: { lower: 0, upper: 10 },
-    decoding: { lower: 0, upper: 10 } },
-  countOperations: { encoding: true, decoding: true }
-});
-function boot(opts) {
-  opts = opts || {};
-  const dom = new JSDOM(html,
-    { url: opts.url || 'https://mathachoo.com/test/games.html',
-      runScripts: 'dangerously' });
-  const w = dom.window;
-  let stored = opts.storedConfig
-    ? JSON.parse(JSON.stringify(opts.storedConfig)) : null;
-  if (opts.cats) {
-    if (!stored) stored = { version: 2 };
-    stored.wordQuest = RECORD(opts.cats);
-  }
-  if (stored) {
-    w.localStorage.setItem('quest-config:/test/:default',
-      JSON.stringify(stored));
-  }
-  for (const src of scripts) w.eval(src);
-  return dom;
-}
-const cards = (doc) => [...doc.querySelectorAll('article.choose-game')]
-  .map((c) => c.dataset.card);
-const glyphs = (doc) =>
-  [...doc.querySelectorAll('.card-art-glyph')].map((t) => t.textContent);
-const visibleCards = (doc) =>
-  [...doc.querySelectorAll('article.choose-game')]
-    .filter((c) => !c.hidden).map((c) => c.dataset.card);
-const emptyState = (doc) => doc.querySelector('[data-empty-state]');
+/* ---- the picker, booted whole (the shared harness) ---- */
+const { boot, cards, glyphs, visibleCards, emptyState, shapeMarks, html } =
+  require('./test-helpers/games-picker-harness.cjs');
 const EMPTY_LINE = 'No games are on. Turn one on in Parental settings.';
-const shapeMarks = (doc) =>
-  [...doc.querySelectorAll('.card-art-shape')].map((n) => n.dataset.shape);
 
 /* The source carries one Solve card and no second system. */
 {
