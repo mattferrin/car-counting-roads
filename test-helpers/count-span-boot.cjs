@@ -22,7 +22,7 @@ const files = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'solve-session.js', 'count-quest.js'];
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'count-quest.js'];
 const scripts = files.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8'));
 
 function bootSpan(span, scenario) {

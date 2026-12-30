@@ -71,6 +71,19 @@
     var rotation = R.create({ wordIds: bank, startStage: 1 });
     var out = { bank: bank, span: span, rotation: rotation,
       firstPick: null, skipChant: false };
+    seedPicks(spec, pinned, pinned47, bank, rotation, out);
+    return out;
+  }
+
+  /* The state links' seeding: each scenario deals its own
+   * first exercise (the link IS the first exercise), and
+   * the ribbon links land on the completion moment itself
+   * (the word page's alpha link, counting's turn) — the
+   * controller completes the seeded encounter through the
+   * correct door at boot, the finished number already
+   * showing with its ribbon behind it, so no question
+   * chant precedes a completion that has already happened. */
+  function seedPicks(spec, pinned, pinned47, bank, rotation, out) {
     if (pinned) {
       rotation.seed(['34', '21', '12']);
       out.firstPick = { id: '34', via: 'forced' };
@@ -81,8 +94,7 @@
       var deal = dealFor(bank);
       /* The zero links and the decoding ribbon link deal
        * their number first, ahead of the opening deal's own
-       * order (which deals zero last) — the link IS the
-       * first exercise. */
+       * order (which deals zero last). */
       var firstId = deal[0];
       if (spec.scenario === 'zero' || spec.scenario === 'decode-zero' ||
           spec.scenario === 'ribbon-zero') firstId = '0';
@@ -96,18 +108,11 @@
       out.firstPick = { id: firstId, via: 'forced' };
       if (spec.scenario === 'decode') out.skipChant = true;
     }
-    /* The ribbon links land on the completion moment
-     * itself (the word page's alpha link, counting's turn):
-     * the controller completes the seeded encounter through
-     * the correct door at boot, the finished number already
-     * showing with its ribbon behind it. No question chant
-     * precedes a completion that has already happened. */
     if (spec.scenario === 'ribbon-zero' || pinned47 ||
         spec.scenario === 'decode-ribbon') {
       out.startCompleted = true;
       out.skipChant = true;
     }
-    return out;
   }
 
   /* ---------- state-link parsing (fragment, /test/ only) ----------

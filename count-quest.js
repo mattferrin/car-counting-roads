@@ -520,65 +520,19 @@
       setCur: function (v) { cur = v; } };
   }
 
-  /* ---------- the party (full, every time, IN CONTEXT) ----------
-   * The win settles into the shared Solve session first
-   * (count-quest-pattern.js does the settling), then the
-   * shared party presents on this same screen. No visible
-   * celebratory words: the cheer stays empty and hidden, as
-   * on every Solve page. The pattern step is the Next
-   * handler's, below. */
+  /* ---------- the party's present + the Next door (count-next.js) ---------- */
+  var countNext = window.CountNext ? window.CountNext.create({
+    $: $, party: party, theme: currentTheme,
+    mode: function () { return MODE; },
+    cur: function () { return cur; },
+    buildPad: function () { buildPad(); },
+    patternHost: function () { return patternHost; },
+    rotation: rotation, countOpsInForce: countOpsInForce,
+    hideCelebration: hideCelebration, show: show, beginTurn: beginTurn,
+    bumpExercisesDone: function () { exercisesDone++; } }) : null;
   function showParty(firstTap, events) {
-    $('cheer').textContent = '';
-    $('cheer').hidden = true;
-    if (cur) cur.complete = true;
-    if (MODE === 'encoding') buildPad();
-    var patternCompletion = patternHost ? patternHost.settle() : null;
-    exercisesDone++;
-    party.fadeMusic();
-    party.present(patternCompletion);
+    if (countNext) countNext.showParty(firstTap, events);
   }
-
-  /* The unified handoff, one door for both Next paths below
-   * (the word page's trySolveHandoff, twin for twin). */
-  function tryCountHandoff() {
-    return !!(window.SolveSession && SolveSession.advanceFrom('counting', {
-      theme: currentTheme, snapshot: rotation.snapshot(),
-      countOps: countOpsInForce(), countMode: MODE }));
-  }
-
-  $('new-mystery').addEventListener('click', function () {
-    if (patternHost && patternHost.inVisit()) {
-      /* Leaving the pattern screen settles the visit through
-       * the shared door the Solve pages leave it by; the
-       * counting rotation then resumes exactly where it
-       * left off — the interlude never touches it. A return
-       * visit (from the strip Undo) resumes the exercise it
-       * came from instead of dealing the next one. */
-      var wasReturn = patternHost.leaveVisit() === 'return';
-      hideCelebration();
-      if (wasReturn) { show('encounter'); return; }
-      /* The visit was this turn's pattern step, so the turn
-       * is complete: the handoff gets its chance first. */
-      if (tryCountHandoff()) return;
-      beginTurn();
-      return;
-    }
-    hideCelebration();
-    /* The pattern step follows every counted win — its
-     * cadence in Solve, unchanged: when the last completion
-     * planned a visit, Next presents it (the shared pattern
-     * entry over the same shared session) instead of the
-     * next exercise, and the encounter steps aside. */
-    if (patternHost && patternHost.presentVisit()) {
-      $('encounter').hidden = true;
-      $('chant-replay').hidden = true;
-      return;
-    }
-    if (patternHost) patternHost.clearDue();
-    /* The same handoff at the plain boundary. */
-    if (tryCountHandoff()) return;
-    beginTurn();
-  });
 
   /* ---------- turns ----------
    * Every turn opens directly on its exercise; the pattern
@@ -615,31 +569,19 @@
     if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
 
+  /* ---------- the completion seed (count-seed.js) ---------- */
+  var seed = window.CountSeed ? window.CountSeed.create({
+    $: $, session: session, mode: MODE, bank: Bank,
+    cur: function () { return cur; },
+    renderEquation: renderEquation, completeEncounter: completeEncounter,
+    beginTurn: beginTurn,
+    noteChant: function (text) { lastChant = text; },
+    markArrivalDone: function () { arrivalDone = true; } }) : null;
+
   /* ---------- boot: straight into the first exercise ---------- */
   if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();
-  /* A completion-seeded session (the ribbon links) has no
-   * arrival: its first exercise completes at boot, below,
-   * and the opening song's turn never happens. */
-  if (session.startCompleted) arrivalDone = true;
-  beginTurn();
-  /* The ribbon links land on the completion moment itself:
-   * the seeded encounter completes through the correct
-   * door — the entry's own committed state for encoding,
-   * the target chip's own click for decoding — the finished
-   * number already showing, its ribbon behind it. */
-  if (session.startCompleted && cur && !cur.complete) {
-    if (MODE === 'decoding') {
-      var targetChip = document.querySelector('.cq-chip[data-role="target"]');
-      if (targetChip) targetChip.click();
-    } else {
-      if (cur.staged) cur.entry = String(cur.value);
-      else { cur.filled = cur.digits.join(''); cur.pos = cur.digits.length; }
-      lastChant = Bank.chantText(cur.value);
-      renderEquation(true);
-      completeEncounter();
-    }
-  }
+  if (seed) seed.boot(); else beginTurn();
   releaseGate();
 })();
