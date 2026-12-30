@@ -518,8 +518,8 @@
     return section;
   }
   var shapes = categoryCard('shapes', null, 'Shapes');
-  shapes.body.appendChild(shapesOpSection('Name \u2192 Shape', '(find the shape)', 'find-shape'));
-  shapes.body.appendChild(shapesOpSection('Shape \u2192 Name', '(find the name)', 'find-name'));
+  shapes.body.appendChild(shapesOpSection('Name → Shape', '(find the shape)', 'find-shape'));
+  shapes.body.appendChild(shapesOpSection('Shape → Name', '(find the name)', 'find-name'));
   shapes.body.appendChild(el('p', 'parent-wq-note',
     'Nine shapes take turns, in order. The game counts their sides.'));
   cards.appendChild(shapes.card);
@@ -563,7 +563,7 @@
     var r = read();
     if (root.ParentGames) root.ParentGames.hideRefusals(fieldset);
     /* Every declared subject with a card on this panel, from
-     * the registry — no second list (Shapes has no card yet). */
+     * the registry — no second list. */
     subjectMetas.forEach(function (m) {
       var cat = m.id;
       var on = r.categories[cat];

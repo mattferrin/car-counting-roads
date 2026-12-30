@@ -24,6 +24,13 @@
  *                        Solve pages' songs (through the
  *                        word-quest-celebration.js facade).
  *   counting-voices.js   Count Solve's speech door.
+ *   shapes-voices.js     Shape Solve's speech door: the
+ *                        shapes subject's canonical name
+ *                        clips (or silence), composed over
+ *                        a CountingVoices instance for the
+ *                        chant's counted steps — one door
+ *                        for the subject, superseding like
+ *                        every other door.
  *   reading-voices.js    Word Solve's speech door.
  *   counting-voice.js    the legacy play page's narrator
  *                        (not a Solve surface; its own door
@@ -76,7 +83,7 @@ const REGISTRY = [
   { name: 'buffer source (createBufferSource)',
     pattern: /\.createBufferSource\s*\(/,
     files: ['counting-voice.js', 'counting-voices.js',
-      'quest-audio.js', 'reading-voices.js'] },
+      'quest-audio.js', 'reading-voices.js', 'shapes-voices.js'] },
   { name: 'oscillator (createOscillator)',
     pattern: /\.createOscillator\s*\(/,
     files: ['holiday-engine.js', 'power-of-ten.js',
@@ -85,7 +92,7 @@ const REGISTRY = [
     pattern: /new\s+(?:AC|Ctor)\s*\(/,
     files: ['counting-voice.js', 'counting-voices.js',
       'holiday-engine.js', 'power-of-ten.js', 'quest-audio.js',
-      'quest-clip-preload.js', 'reading-voices.js',
+      'quest-clip-preload.js', 'reading-voices.js', 'shapes-voices.js',
       'word-quest-celebration.js'] },
   { name: 'media element (new Audio / <audio>)',
     pattern: /new\s+Audio\s*\(|createElement\(\s*['"]audio['"]\s*\)/,

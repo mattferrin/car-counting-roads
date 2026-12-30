@@ -151,288 +151,198 @@
   "preexisting": [
     {
       "id": "inverse-add",
-      "label": "Inverse pair \u2014 addition first",
+      "label": "Inverse pair — addition first",
       "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=inverse&op=add"
     },
     {
       "id": "inverse-sub",
-      "label": "Inverse pair \u2014 subtraction first",
+      "label": "Inverse pair — subtraction first",
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=inverse&op=sub"
     },
     {
       "id": "reading-fresh",
-      "label": "Word Solve \u2014 fresh start, CAT stage 1",
+      "label": "Word Solve — fresh start, CAT stage 1",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh"
     },
     {
       "id": "reading-stage4",
-      "label": "Word Solve \u2014 PIG stage 4, whole word",
+      "label": "Word Solve — PIG stage 4, whole word",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4"
     },
     {
       "id": "reading-naked",
-      "label": "Word Solve \u2014 naked word, SUN mastered",
+      "label": "Word Solve — naked word, SUN mastered",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=naked"
     },
     {
       "id": "reading-shift",
-      "label": "Word Solve \u2014 Shift armed",
+      "label": "Word Solve — Shift armed",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=shift"
     },
     {
       "id": "reading-caps",
-      "label": "Word Solve \u2014 Caps on",
+      "label": "Word Solve — Caps on",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=caps"
     },
     {
       "id": "reading-rotation",
-      "label": "Word Solve \u2014 mid-rotation, rescue due",
+      "label": "Word Solve — mid-rotation, rescue due",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rotation"
     },
     {
       "id": "reading-rival",
-      "label": "Word Solve \u2014 rival trio, CAT with K blown up in place",
+      "label": "Word Solve — rival trio, CAT with K blown up in place",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival"
     },
     {
       "id": "reading-sounds4",
-      "label": "Word Solve \u2014 4-sound encounter, TACO (the link sets the range 4\u20134)",
+      "label": "Word Solve — 4-sound encounter, TACO (the link sets the range 4–4)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds4"
     },
     {
       "id": "reading-sounds5",
-      "label": "Word Solve \u2014 5-sound encounter, MELON (the link sets the range 5\u20135)",
+      "label": "Word Solve — 5-sound encounter, MELON (the link sets the range 5–5)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds5"
     },
     {
       "id": "reading-digraph",
-      "label": "Word Solve \u2014 digraph target, FISH stage 2 (spell sh letter by letter)",
+      "label": "Word Solve — digraph target, FISH stage 2 (spell sh letter by letter)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph"
     },
     {
       "id": "reading-cake-middle",
-      "label": "Word Solve \u2014 middle-sound chant, CAKE stage 3 (the ay repeats \u2014 won in the edge-case experiment)",
+      "label": "Word Solve — middle-sound chant, CAKE stage 3 (the ay repeats — won in the edge-case experiment)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=cake-middle"
     },
     {
       "id": "reading-sun-middle",
-      "label": "Word Solve \u2014 middle-sound chant, SUN stage 3 (the uh repeats \u2014 won in the edge-case experiment)",
+      "label": "Word Solve — middle-sound chant, SUN stage 3 (the uh repeats — won in the edge-case experiment)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sun-middle"
     },
     {
       "id": "reading-hammer-final",
-      "label": "Word Solve \u2014 final-sound chant, HAMMER stage 2 (the er repeats \u2014 won in the edge-case experiment)",
+      "label": "Word Solve — final-sound chant, HAMMER stage 2 (the er repeats — won in the edge-case experiment)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=hammer-final"
     },
     {
       "id": "reading-pig-middle",
-      "label": "Word Solve \u2014 silent-sound middle, PIG stage 3 (the ih never sounds; the correct tap speaks the name I)",
+      "label": "Word Solve — silent-sound middle, PIG stage 3 (the ih never sounds; the correct tap speaks the name I)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=pig-middle"
     },
     {
       "id": "reading-placement",
-      "label": "Word Solve \u2014 placement, Word Solve inside Solve on Pick a game",
+      "label": "Word Solve — placement, Word Solve inside Solve on Pick a game",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement"
     },
     {
       "id": "reading-decode",
-      "label": "Word Solve \u2014 decoding (Letters \u2192 Sounds), fresh CAT stage 1, arrow trace over the keys",
+      "label": "Word Solve — decoding (Letters → Sounds), fresh CAT stage 1, arrow trace over the keys",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode"
     },
     {
       "id": "reading-decode-rival",
-      "label": "Word Solve \u2014 decoding rival moment, CAT with KITE among the pictures",
+      "label": "Word Solve — decoding rival moment, CAT with KITE among the pictures",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-rival"
     },
     {
       "id": "reading-decode-stage4",
-      "label": "Word Solve \u2014 decoding stage 4, CAT tapped out key by key and blended",
+      "label": "Word Solve — decoding stage 4, CAT tapped out key by key and blended",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4"
     },
     {
       "id": "reading-decode-naked",
-      "label": "Word Solve \u2014 decoding naked word, CAT mastered, bare word to say",
+      "label": "Word Solve — decoding naked word, CAT mastered, bare word to say",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-naked"
     },
     {
       "id": "reading-decode-sun",
-      "label": "Word Solve \u2014 decoding (Letters \u2192 Sounds), fresh SUN stage 1, the word on one baseline",
+      "label": "Word Solve — decoding (Letters → Sounds), fresh SUN stage 1, the word on one baseline",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-sun"
     },
     {
       "id": "reading-alpha",
-      "label": "Word Solve \u2014 alpha experiment: alphabet line crossing CAT at C",
+      "label": "Word Solve — alpha experiment: alphabet line crossing CAT at C",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha"
     },
     {
       "id": "reading-settings",
-      "label": "Word Solve \u2014 Parental Settings, Words: Letters \u2192 Sounds (decoding) and Sounds \u2192 Letters (encoding)",
+      "label": "Word Solve — Parental Settings, Words: Letters → Sounds (decoding) and Sounds → Letters (encoding)",
       "link": "https://mathachoo.com/test/index.html#wordQuest=session"
     },
     {
       "id": "any-tap-add",
-      "label": "Any tap is good \u2014 fresh addition Solve view",
+      "label": "Any tap is good — fresh addition Solve view",
       "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add"
     },
     {
       "id": "any-tap-sub",
-      "label": "Any tap is good \u2014 fresh subtraction Solve view",
+      "label": "Any tap is good — fresh subtraction Solve view",
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub"
     },
     {
       "id": "super-add",
-      "label": "Super Mystery \u2014 promise screen, addition",
+      "label": "Super Mystery — promise screen, addition",
       "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add"
     },
     {
       "id": "super-sub",
-      "label": "Super Mystery \u2014 promise screen, subtraction",
+      "label": "Super Mystery — promise screen, subtraction",
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub"
     },
     {
       "id": "super-add-dialog",
-      "label": "Super Mystery \u2014 keypad dialog, addition",
+      "label": "Super Mystery — keypad dialog, addition",
       "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog"
     },
     {
       "id": "super-sub-dialog",
-      "label": "Super Mystery \u2014 keypad dialog, subtraction",
+      "label": "Super Mystery — keypad dialog, subtraction",
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog"
     },
     {
       "id": "landing-add",
-      "label": "Landing on a ten \u2014 addition, 20 + 15: tap Move 10, the destination lands on 30, no ten composes, no jingle",
+      "label": "Landing on a ten — addition, 20 + 15: tap Move 10, the destination lands on 30, no ten composes, no jingle",
       "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=landing&op=add&range=0-40"
     },
     {
       "id": "landing-sub",
-      "label": "Landing on a ten \u2014 subtraction, 44 \u2212 26: tap Cancel 4, the top lands on 40, no ten splits, no jingle",
+      "label": "Landing on a ten — subtraction, 44 − 26: tap Cancel 4, the top lands on 40, no ten splits, no jingle",
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50"
     },
     {
       "id": "counting-encode",
-      "label": "Count Solve \u2014 encoding (Cars \u2192 Number), fresh start, pattern step first",
+      "label": "Count Solve — encoding (Cars → Number), fresh start, pattern step first",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh"
     },
     {
       "id": "counting-decode",
-      "label": "Count Solve \u2014 decoding (Number \u2192 Cars), fresh start, pattern step first",
+      "label": "Count Solve — decoding (Number → Cars), fresh start, pattern step first",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode"
     },
     {
       "id": "counting-tens",
-      "label": "Count Solve \u2014 encoding by tens, 34 counted by tens then ones (the link sets the range 11\u201340)",
+      "label": "Count Solve — encoding by tens, 34 counted by tens then ones (the link sets the range 11–40)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=tens"
     },
     {
       "id": "counting-decode-tens",
-      "label": "Count Solve \u2014 decoding by tens, find 34 cars (the link sets the range 11\u201340)",
+      "label": "Count Solve — decoding by tens, find 34 cars (the link sets the range 11–40)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens"
     },
     {
       "id": "counting-arrival",
-      "label": "Count Solve \u2014 the arrival, parked in the Start state (the opening-song state: Start button up, input away; tap Start to hand off)",
+      "label": "Count Solve — the arrival, parked in the Start state (the opening-song state: Start button up, input away; tap Start to hand off)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival"
     },
     {
       "id": "counting-arrival-question",
-      "label": "Count Solve \u2014 the arrival\u2019s question state (the question loops with its speaking cue up; tap Listen to open the exercise)",
+      "label": "Count Solve — the arrival’s question state (the question loops with its speaking cue up; tap Listen to open the exercise)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question"
     },
     {
       "id": "counting-settings",
-      "label": "Count Solve \u2014 Parental Settings, Numbers: Cars \u2192 Number (encoding) and Number \u2192 Cars (decoding)",
+      "label": "Count Solve — Parental Settings, Numbers: Cars → Number (encoding) and Number → Cars (decoding)",
       "link": "https://mathachoo.com/test/index.html#countQuest=session"
-    },
-    {
-      "id": "shapes-circle-find-shape",
-      "label": "Shape Solve \u2014 circle, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape"
-    },
-    {
-      "id": "shapes-circle-find-name",
-      "label": "Shape Solve \u2014 circle, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-name"
-    },
-    {
-      "id": "shapes-square-find-shape",
-      "label": "Shape Solve \u2014 square, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=square&dir=find-shape"
-    },
-    {
-      "id": "shapes-square-find-name",
-      "label": "Shape Solve \u2014 square, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=square&dir=find-name"
-    },
-    {
-      "id": "shapes-triangle-find-shape",
-      "label": "Shape Solve \u2014 triangle, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=triangle&dir=find-shape"
-    },
-    {
-      "id": "shapes-triangle-find-name",
-      "label": "Shape Solve \u2014 triangle, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=triangle&dir=find-name"
-    },
-    {
-      "id": "shapes-rectangle-find-shape",
-      "label": "Shape Solve \u2014 rectangle, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=rectangle&dir=find-shape"
-    },
-    {
-      "id": "shapes-rectangle-find-name",
-      "label": "Shape Solve \u2014 rectangle, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=rectangle&dir=find-name"
-    },
-    {
-      "id": "shapes-oval-find-shape",
-      "label": "Shape Solve \u2014 oval, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=oval&dir=find-shape"
-    },
-    {
-      "id": "shapes-oval-find-name",
-      "label": "Shape Solve \u2014 oval, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=oval&dir=find-name"
-    },
-    {
-      "id": "shapes-diamond-find-shape",
-      "label": "Shape Solve \u2014 diamond, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=diamond&dir=find-shape"
-    },
-    {
-      "id": "shapes-diamond-find-name",
-      "label": "Shape Solve \u2014 diamond, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=diamond&dir=find-name"
-    },
-    {
-      "id": "shapes-heart-find-shape",
-      "label": "Shape Solve \u2014 heart, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=heart&dir=find-shape"
-    },
-    {
-      "id": "shapes-heart-find-name",
-      "label": "Shape Solve \u2014 heart, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=heart&dir=find-name"
-    },
-    {
-      "id": "shapes-star-find-shape",
-      "label": "Shape Solve \u2014 star, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=star&dir=find-shape"
-    },
-    {
-      "id": "shapes-star-find-name",
-      "label": "Shape Solve \u2014 star, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=star&dir=find-name"
-    },
-    {
-      "id": "shapes-pentagon-find-shape",
-      "label": "Shape Solve \u2014 pentagon, find-shape (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-shape"
-    },
-    {
-      "id": "shapes-pentagon-find-name",
-      "label": "Shape Solve \u2014 pentagon, find-name (first encounter)",
-      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-name"
     }
   ]
 }

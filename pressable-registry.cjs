@@ -109,7 +109,6 @@ const PAGES = [
   { id: 'explore', html: 'free-play.html', features: ['.page .stacked-garages', '.page #operation-switch'] },
   { id: 'word-quest', html: 'word-quest.html', features: ['.page .wq-board'] },
   { id: 'count-quest', html: 'count-quest.html', features: ['.page .cq-board'] },
-  { id: 'count-quest', html: 'count-quest.html', features: ['.page .sq-board'] },
   { id: 'shape-quest', html: 'shape-quest.html', features: ['.page .sq-board'] },
 ];
 const QUESTS = ['addition-quest', 'cancellation-quest'];

@@ -65,7 +65,8 @@ const FULL_DEFAULTS = {
   numbersRanges: null,
   counting: { encoding: { lower: 0, upper: 10 },
     decoding: { lower: 0, upper: 10 } },
-  countOperations: { encoding: false, decoding: false }
+  countOperations: { encoding: false, decoding: false },
+  shapesOperations: { 'find-shape': true, 'find-name': true }
 };
 /* A complete valid record with Words deliberately ON — the
  * parent's state the panel blocks exercise (Words defaults OFF
@@ -85,13 +86,9 @@ function solveDesc(doc) {
   const rowEl = doc.querySelector('.parent-modes [data-game-row="solve"]');
   return rowEl ? rowEl.querySelector('small') : null;
 }
-/* The Solve description is derived from the registry (the
- * subjects whose masters are on, named and joined): the
- * number subjects together, all three subjects, Words alone. */
-const SOLVE_MIXED = 'Arithmetic, Counting and Words, mixed in one game. ' +
+const SOLVE_MIXED = 'Numbers and Words, mixed in one game. ' +
   'Every tap helps reach the answer.';
-const SOLVE_NUMBERS = 'Arithmetic and Counting, mixed in one game. ' +
-  'Every tap helps reach the answer.';
+const SOLVE_NUMBERS = 'Every move helps solve the problem.';
 const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 
 module.exports = { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,

@@ -469,9 +469,9 @@ body:has(> .page .stacked-garages) .play-road button[data-action^="leave"].is-ex
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm)) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) #chant-replay {border:2px solid var(--pc-rim);color:var(--mh-ink);}
-body:has(> .page .cq-board) :is(.top-home,.pill.sound) 
+body:has(> .page .cq-board) :is(.top-home,.pill.sound),
 body:has(> .page .sq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
-body:has(> .page .cq-board) #chant-replay 
+body:has(> .page .cq-board) #chant-replay,
 body:has(> .page .sq-board) #chant-replay {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .stacked-garages) .top-home-badge {box-shadow:none;}
 body:has(> .page .stacked-garages) .keypad-close, body:has(> .page .stacked-garages) .keypad-peek {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
@@ -499,7 +499,7 @@ body:has(> .page .wq-board) #celebrate-banner .new-mystery {
   box-sizing:border-box;padding-top:7px;padding-bottom:7px;
 }
 /* Count Solve's banner Next wears the identical treatment. */
-body:has(> .page .cq-board) #celebrate-banner .new-mystery 
+body:has(> .page .cq-board) #celebrate-banner .new-mystery,
 body:has(> .page .sq-board) #celebrate-banner .new-mystery {
   border:3px solid var(--mh-action);color:var(--mh-action);box-shadow:var(--pc-raised);
   box-sizing:border-box;padding-top:7px;padding-bottom:7px;
@@ -526,9 +526,9 @@ body:has(> .page .stacked-garages) .pattern-eraser.armed {box-shadow:var(--pc-pr
 body:has(> .page .stacked-garages) .pattern-token:not(.erasable) {box-shadow:none;}
 body:has(> .page .wq-board) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
 body:has(> .page .wq-board) .pattern-token:not(.erasable) {box-shadow:none;}
-body:has(> .page .cq-board) .pattern-eraser.armed 
+body:has(> .page .cq-board) .pattern-eraser.armed,
 body:has(> .page .sq-board) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
-body:has(> .page .cq-board) .pattern-token:not(.erasable) 
+body:has(> .page .cq-board) .pattern-token:not(.erasable),
 body:has(> .page .sq-board) .pattern-token:not(.erasable) {box-shadow:none;}
 body:has(> .page .stacked-garages) .qc-down-cue {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
 /* Install is an adult utility; brand teal lives in text/border on the
@@ -547,7 +547,7 @@ body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled,
 body:has(> .page .cq-board) :is(.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser,.pill.sound):disabled,
 body:has(> .page .sq-board) :is(.sq-choice,.sq-chip,.pattern-eraser,.pill.sound):disabled,
-body:has(> .page .cq-board) #celebrate-banner .new-mystery:disabled 
+body:has(> .page .cq-board) #celebrate-banner .new-mystery:disabled,
 body:has(> .page .sq-board) #celebrate-banner .new-mystery:disabled {box-shadow:none!important;}
 /* Install busy is flat too: install.css's own :disabled rule
  * loses to the #install ownership rule above on specificity
@@ -602,7 +602,7 @@ body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token.f
 body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token.fusion-next {
   box-shadow:var(--pc-raised),0 2.5px 0 4px rgba(123,47,190,.45);
 }
-body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token.fusion-next 
+body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token.fusion-next,
 body:has(> .page .sq-board) .pattern-active.eraser-armed .pattern-token.fusion-next {
   box-shadow:var(--pc-raised),0 2.5px 0 4px rgba(123,47,190,.45);
 }
@@ -663,7 +663,7 @@ body:has(> .page .cq-board) .pattern-eraser:not(.armed),
 body:has(> .page .sq-board) .pattern-eraser:not(.armed),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery,
 body:has(> .page .sq-board) #celebrate-banner .new-mystery,
-body:has(> .page .cq-board) #chant-replay 
+body:has(> .page .cq-board) #chant-replay,
 body:has(> .page .sq-board) #chant-replay {background:#fff;}
 /* Word Solve's BACKGROUND-changing states live AFTER the
  * whites list on purpose: at equal specificity the later rule
