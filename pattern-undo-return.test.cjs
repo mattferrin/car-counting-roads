@@ -28,9 +28,15 @@
  * she can MAKE the pick; an accidental Continue costs no
  * more than a made pick costs. One gates function serves
  * both faces, so wherever one is excluded (Power
- * challenge, inverse pair, presentation/review, a piece
- * held) the other is too. These scenarios pin both
- * loops on both twin quests, the held-state exclusions,
+ * challenge, inverse pair, presentation/review, a landed
+ * redo held) the other is too. A CANCELLED stash is not
+ * an exclusion: it is this exercise's own pick set
+ * aside, its slot still unresolved, so the Redo face
+ * stands for it — and every path into that state (pick,
+ * undo, leave empty; Matt's device report, 2026-12-30)
+ * is pinned below, because the cancelled stash once
+ * swallowed the return whole. These scenarios pin both
+ * loops on both twin quests, the landed-redo exclusion,
  * and the gate parity. The buttons' hit-testing and face
  * metrics through the real CSS cascade — the jsdom
  * clicks here bypass pointer-events, which is how the
@@ -424,13 +430,167 @@ function activeOf(game) {
     } finally { game.close(); }
   }
 
-  /* A held piece earns NO strip button of either face:
-   * the slot is not unresolved, it is spoken for — the
-   * put-back waits for the next pattern step, exactly as
-   * it did before the return went symmetric. Two held
-   * shapes: the cancelled stash (she picked at the entry
-   * visit, undid it there, and proceeded) and the landed
-   * redo. Redo showing in either state fails here. */
+  /* Matt's device sequence, exactly (2026-12-30): a
+   * pick stands; she returns and selects SOMETHING ELSE;
+   * she undoes that; she leaves the visit without
+   * selecting anything — and the resumed exercise must
+   * offer Redo, because its slot is empty. The undo left
+   * a cancelled stash behind (stashHeld), and that state
+   * once swallowed the return: neither face showed. The
+   * full loop: strip Undo, a different pick, the step
+   * Undo, Next, strip Redo, the put-back, Next, and the
+   * restored pick landing exactly once at the win. */
+  {
+    const game = boot('addition', { range: RANGES.easy,
+      session: fatFingerSession(), problem: { a: 5, b: 5 } });
+    try {
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the pending stash rides the strip');
+      const activeBefore = activeOf(game);
+      stripUndo(game).click();
+      await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
+        game.d.querySelector('.pattern-play-choice'),
+        'the return visit opens with its palette');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, FLAME,
+        'the flame is held after the strip Undo');
+      pickIcon(game, STAR);
+      let play = sessionOf(game).patternPlay;
+      assert.equal(play.stash, STAR, 'the star is the new pick');
+      assert.equal(play.stashHeld, null,
+        'picking differently discards the held flame');
+      game.d.querySelector('.pattern-play-undo').click();
+      play = sessionOf(game).patternPlay;
+      assert.equal(play.stash, null, 'the step Undo clears the star');
+      assert.equal(play.stashHeld, STAR,
+        'the star is now the cancelled stash');
+      clickNext(game);
+      await waitFor(() => !game.d.body.classList.contains('pattern-entry'),
+        'the exercise surface is back');
+      assert.deepEqual(
+        [Number(game.d.querySelector('#eq-a').textContent),
+         Number(game.d.querySelector('#eq-b').textContent)],
+        [5, 5], 'the same problem is re-presented');
+      assert.equal(activeOf(game).id, activeBefore.id,
+        'the resumed exercise is the same journey exercise');
+      assert.equal(sessionOf(game).wins, 0, 'still no win counted');
+      assert.equal(game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'), null,
+        'no pending piece rides the strip — the slot is empty');
+      const redo = stripUndo(game);
+      assert(redo, 'the strip offers the return for the ' +
+        'undo-emptied slot — the cancelled stash must not swallow it');
+      assert.equal(redo.dataset.mode, 'redo',
+        'the undo-emptied slot\u2019s button is the Redo face');
+      assert.equal(redo.querySelector('.pattern-play-undo-label')
+        .textContent, 'Redo', 'the button says Redo');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, STAR,
+        'the cancelled stash still stands behind the Redo');
+
+      /* Back once more: the visit opens holding the star,
+       * its own button the put-back. Restore it, resume,
+       * and the star lands at the win — once. */
+      redo.click();
+      await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
+        game.d.querySelector('.pattern-play-choice'),
+        'the second return visit opens');
+      const stepBtn = game.d.querySelector('.pattern-play-undo');
+      assert.equal(stepBtn.dataset.mode, 'redo',
+        'the visit button is the put-back for the held star');
+      assert(stepBtn.querySelector('.pattern-play-redo-icon'),
+        'the put-back carries the star on it');
+      stepBtn.click();
+      assert.equal(sessionOf(game).patternPlay.stash, STAR,
+        'the put-back restores the star as the stash');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, null,
+        'nothing stays held after the put-back');
+      clickNext(game);
+      await waitFor(() => !game.d.body.classList.contains('pattern-entry'),
+        'the exercise surface is back');
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the restored stash rides the strip');
+      const undoNow = stripUndo(game);
+      assert(undoNow && undoNow.dataset.mode === 'undo',
+        'with the pick restored, the seat carries the Undo face');
+      await solveByGuess(game);
+      await toPatternScreen(game);
+      assert.deepEqual(sessionOf(game).patternPlay.icons, [STAR],
+        'the restored pick landed at the win');
+      assert.equal(sessionOf(game).wins, 1, 'the win counted once');
+      assert.equal(sessionOf(game).collection.length, 1,
+        'one prize for the one win');
+    } finally { game.close(); }
+  }
+
+  /* Cancellation: Matt's sequence in the twin — strip
+   * Undo, a different pick, the step Undo, Next, and the
+   * Redo standing on the resumed 13 − 5. */
+  {
+    const game = boot('cancellation', { range: RANGES.easy,
+      session: fatFingerSession(), problem: { a: 13, b: 5 } });
+    try {
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the pending stash rides the strip');
+      stripUndo(game).click();
+      await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
+        game.d.querySelector('.pattern-play-choice'),
+        'the return visit opens');
+      pickIcon(game, STAR);
+      game.d.querySelector('.pattern-play-undo').click();
+      assert.equal(sessionOf(game).patternPlay.stashHeld, STAR,
+        'the star is the cancelled stash after the step Undo');
+      clickNext(game);
+      await waitFor(() => !game.d.body.classList.contains('pattern-entry'),
+        'the exercise surface is back');
+      assert.deepEqual(
+        [Number(game.d.querySelector('#eq-a').textContent),
+         Number(game.d.querySelector('#eq-b').textContent)],
+        [13, 5], 'the same problem is re-presented');
+      const redo = stripUndo(game);
+      assert(redo && redo.dataset.mode === 'redo',
+        'the twin strip offers Redo for the undo-emptied slot');
+    } finally { game.close(); }
+  }
+
+  /* The neighbouring path into the same state: return
+   * and leave the visit empty IMMEDIATELY — no pick, no
+   * undo inside it. The strip Undo set the stash aside
+   * on the way in, so the resumed exercise stands in the
+   * cancelled-stash state and must offer Redo too. */
+  {
+    const game = boot('addition', { range: RANGES.easy,
+      session: fatFingerSession(), problem: { a: 5, b: 5 } });
+    try {
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the pending stash rides the strip');
+      stripUndo(game).click();
+      await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
+        game.d.querySelector('.pattern-play-choice'),
+        'the return visit opens');
+      clickNext(game);
+      await waitFor(() => !game.d.body.classList.contains('pattern-entry'),
+        'the exercise surface is back');
+      assert.equal(sessionOf(game).patternPlay.stashHeld, FLAME,
+        'the flame is still the cancelled stash');
+      assert.equal(sessionOf(game).patternPlay.stash, null,
+        'no stash stands');
+      const redo = stripUndo(game);
+      assert(redo && redo.dataset.mode === 'redo',
+        'leaving a return visit empty still earns the Redo');
+    } finally { game.close(); }
+  }
+
+  /* The other neighbouring path: pick and undo within
+   * the SAME (entry) visit, then proceed with nothing
+   * selected. The exercise that follows stands in the
+   * cancelled-stash state, so its strip offers Redo —
+   * and offers it AGAIN after a return that also leaves
+   * empty: the return is never rationed (Matt,
+   * 2026-12-30: the pick/undo/redo loop is exploration
+   * and self-limiting; reliability, not rationing). */
   {
     const game = bootEntry('addition', {});
     try {
@@ -447,15 +607,49 @@ function activeOf(game) {
       await waitFor(() => slotCount(game,
         '#quest-pattern-strip .pattern-play-sequence') === 1,
         'the blank circle rides the strip');
-      assert.equal(stripUndo(game), null,
-        'a held stash earns no strip button — neither face');
       assert.equal(game.d.querySelector(
         '#quest-pattern-strip .pattern-play-pending'), null,
         'the held circle stands blank');
+      let redo = stripUndo(game);
+      assert(redo && redo.dataset.mode === 'redo',
+        'a cancelled stash at the entry visit still earns the Redo');
+      redo.click();
+      await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
+        game.d.querySelector('.pattern-play-choice'),
+        'the return visit opens');
       assert.equal(sessionOf(game).patternPlay.stashHeld, STAR,
-        'the stash stays held for the next pattern step');
+        'the visit opens holding the cancelled stash');
+      clickNext(game);
+      await waitFor(() => !game.d.body.classList.contains('pattern-entry'),
+        'the exercise surface is back');
+      redo = stripUndo(game);
+      assert(redo && redo.dataset.mode === 'redo',
+        'the Redo is offered again after an empty return — never rationed');
+      redo.click();
+      await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
+        game.d.querySelector('.pattern-play-choice'),
+        'the second return visit opens');
+      game.d.querySelector('.pattern-play-undo').click();
+      assert.equal(sessionOf(game).patternPlay.stash, STAR,
+        'the put-back restores the star');
+      clickNext(game);
+      await waitFor(() => !game.d.body.classList.contains('pattern-entry'),
+        'the exercise surface is back');
+      await waitFor(() => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-pending'),
+        'the restored stash rides the strip');
+      const undoNow = stripUndo(game);
+      assert(undoNow && undoNow.dataset.mode === 'undo',
+        'with the pick restored, the seat carries the Undo face');
     } finally { game.close(); }
   }
+
+  /* A held LANDED redo earns NO strip button of either
+   * face: that exclusion is one of the return's four
+   * declared gates (the undone landed icon waits for the
+   * next pattern step, exactly as it did before the
+   * return went symmetric). Redo showing in this state
+   * fails here. */
   {
     const play = PP.createState();
     play.proposal = { core: [STAR, HEART, 'celebrations/gem'],
@@ -491,8 +685,9 @@ function activeOf(game) {
    * so the guarantee is that there is exactly one place
    * the gates are written and both faces read it — a
    * second, diverging gates copy fails here. The
-   * behaviourally reachable exclusions (a piece held, a
-   * visit already open) are pinned by the blocks above. */
+   * behaviourally reachable exclusions (a landed redo
+   * held, a visit already open) are pinned by the blocks
+   * above. */
   {
     const src = fs.readFileSync(path.join(__dirname, 'power-of-ten.js'),
       'utf8');
@@ -520,10 +715,13 @@ function activeOf(game) {
         .includes('patternReturnGatesOpen()'),
       'the Redo face reads the SAME gates function — parity by construction');
     assert(bodyOf('patternRedoReturnAvailable').includes('!play.stash') &&
-      bodyOf('patternRedoReturnAvailable').includes('!play.stashHeld') &&
-      bodyOf('patternRedoReturnAvailable').includes('!play.redoIcon'),
+      bodyOf('patternRedoReturnAvailable').includes('!play.redoIcon') &&
+      !bodyOf('patternRedoReturnAvailable').includes('stashHeld'),
       'the Redo face requires the slot genuinely unresolved: ' +
-      'no stash, nothing held');
+      'no stash standing, no landed redo held — and a cancelled ' +
+      'stash must NOT swallow it (Matt, 2026-12-30 device report: ' +
+      'reintroducing that condition fails here and in the ' +
+      'behavioural blocks above)');
   }
 
   console.log('pattern-undo-return.test.cjs: all scenarios passed');
