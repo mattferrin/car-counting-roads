@@ -101,7 +101,7 @@ SOUND_TOKENS = {
     "juh": {"juh", "ja", "jah", "ju", "j"},
     "kuh": {"kuh", "cuh", "ku", "ka", "kah", "cah", "keh", "k"},
     "kwuh": {"kwuh", "kwa", "kwah", "kwu"},
-    "ks":  {"ks", "kss", "x"},
+    "ks":  {"ks", "kss", "x", "ecks", "eks", "ex"},
     "lll": {"lll", "ll", "l", "el", "ell"},
     "mmm": {"mmm", "mm", "m", "hmm", "um"},
     "ng":  {"ng", "nng", "ing"},
@@ -153,13 +153,39 @@ SOUND_ATTEMPTS = {
     # the defect returning and fails however clean its
     # transcript looks.
     "vvv": [("vuh", 100), ("vuh", 118), ("vuh", 90)],
+    # ks (Matt's ear, 2026-12-30): the shipped pair was
+    # the "kss" family's — boy 1.69 s ("KSS."), girl
+    # 1.86 s of sustained hiss ("KSSSSSSSS") — the set's
+    # longest, and unreliable in the way those numbers
+    # hint: fresh "kss" renders swing between a clean
+    # cluster, z-hiss blowouts and foreign words, and on
+    # the X key it did not reliably read as the X sound.
+    # His own hypothesis "ehcs" reads as the four letter
+    # NAMES in both voices (1.3–2.5 s) — the spelled-out
+    # failure, not a cluster. The audition that replaced
+    # it (~/workspace/x-sound-audition) ran the ladder's
+    # whole /ks/ family in both voices; the winner is
+    # the single-syllable respelling "ecks" at speed
+    # 118: 11 of 12 takes the clipped cluster at
+    # 0.46–0.68 s, no hiss tails, no foreign words —
+    # boy take 0.50 s, girl take 0.46 s, both rendering
+    # as the bare letter basis "X.", and his ear picked
+    # it outright ("completely reliable... perfect").
+    # The honest subtlety, recorded rather than hidden:
+    # /ɛks/ IS the letter's name sound, so Whisper
+    # cannot tell a clipped cluster from a clipped name
+    # reading — the transcripts prove a single syllable
+    # at isolated-sound duration, and SOUND_MAX_DUR
+    # below is the guard that keeps it one (the
+    # drawn-out name readings ran 1.29–2.51 s).
+    "ks": [("ecks", 118), ("ecks", 100), ("ecks", 90)],
 }
-SOUND_MAX_DUR = {"sss": 1.0, "vvv": 1.0}
+SOUND_MAX_DUR = {"sss": 1.0, "vvv": 1.0, "ks": 1.0}
 
 # Attempt-3 synthesis variants for the sounds whose plain
 # respelling is the likeliest to be refused or misread.
 SOUND_VARIANTS = {
-    "ks": ("kss", 100), "ng": ("nnng", 100), "ooo": ("ooh", 100),
+    "ng": ("nnng", 100), "ooo": ("ooh", 100),
     "er": ("errr", 100), "shh": ("shhh", 100), "ay": ("ay", 90),
     "eye": ("eye", 90), "uh": ("uh", 90), "ah": ("ah", 90),
 }
@@ -407,11 +433,20 @@ SOUND_RETRY = {
 #   zzz — BOTH voices on ("zz", 100) -> "ZZ": the brevity
 #         lever from the sss fix; "zzz" sustained 4-5.7 s
 #         buzzes in the boy voice and never passed.
-#   ks  — girl ("kss", 100) -> "KSS"; boy ("kss", 118)
-#         -> "X". Boy's take is 2.75 s and hiss-heavy —
-#         inside the gate's 3 s window but the family's
-#         longest member; ks is a key-tap default only,
-#         in no bank word.
+#   ks  — RETIRED from this pass 2026-12-30: the takes
+#         this ladder shipped (boy "kss" @100, 1.69 s,
+#         "KSS."; girl "kss" @100, 1.86 s of sustained
+#         hiss) were the set's longest and, per Matt's
+#         ear on the X key, unreliable — fresh "kss"
+#         renders would not hold the cluster. The
+#         replacement is a directed family, not an edge
+#         ladder (see SOUND_ATTEMPTS): the respelling
+#         "ecks" at speed 118, auditioned against fresh
+#         "kss", plain "ks" and "cks" in both voices and
+#         picked by his ear as completely reliable. The
+#         old ladder is removed rather than kept as a
+#         fallback: if "ecks" ever fails everywhere, ks
+#         goes silent instead of resurrecting "kss".
 #   er  — boy only, ("urr", 118) -> "...er."; the girl
 #         voice's r-colored schwa collapses to "Ugh." or
 #         expands to the phrase "You are" on every recipe,
@@ -433,8 +468,6 @@ SOUND_EDGE = {
            ("a", 85), ("uh", 85), ("Uh", 100)],
     "er": [("err", 118), ("ur", 118), ("err", 85),
            ("er.", 100), ("urr", 118), ("Er", 100)],
-    "ks": [("kss", 100), ("kss", 118), ("kss", 85),
-           ("cks", 100), ("ks", 118), ("kss.", 100)],
     "zzz": [("zz", 100), ("zz", 118), ("z", 118),
             ("zzz", 118), ("zz", 85), ("Zzz", 100)],
 }
@@ -651,7 +684,8 @@ def main():
                     break
 
     # Edge-case experiment pass (SOUND_EDGE above): the
-    # five sounds the 2026-12-29 experiment moved at all,
+    # sounds the 2026-12-29 experiment moved and kept
+    # (ks retired out of it 2026-12-30 — see its bullet),
     # on its own ladders — staged winning takes (e-file
     # names) are reused byte-for-byte, fresh takes at any
     # rung are gated exactly like every other pass.
