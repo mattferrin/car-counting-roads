@@ -203,6 +203,10 @@
       deps.renderEquation(false);
       deps.syncSubmit();
       deps.syncMods();
+      /* The key's own selected look follows the preview it
+       * just set (or kept): the keyboard module derives it
+       * from the encounter state, like every board state. */
+      deps.syncKeyboardState();
     }
     return { hear: hear };
   }

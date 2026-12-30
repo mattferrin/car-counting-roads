@@ -518,6 +518,22 @@ body:has(> .page .sq-board) #celebrate-banner .new-mystery {
 body:has(> .page .wq-board) .wq-mod[aria-pressed="true"] {
   border-color:var(--mh-control-line);color:var(--mh-control-ink);box-shadow:var(--pc-pressed);
 }
+/* The previewed letter's key, selected (Matt, 2026-12-30:
+ * "when you select a letter, it needs to look active on
+ * the key"): the button language's own pressed ledge, HELD
+ * for as long as the preview stands — the key reads as the
+ * one she is holding down. The face stays Button Whites
+ * (the whites list below paints it; no rule here repaints
+ * it), the dashed outline half of the treatment lives in
+ * word-quest.css beside the previewed chip's, and no green
+ * appears — green is correct/go, and the Enter ✓ already
+ * owns the green ring. The class is derived by the
+ * keyboard module from the encounter's preview state, so
+ * it moves with a swap and clears with the preview;
+ * registered as the wq-key-live 'selected' variant. */
+body:has(> .page .wq-board) .wq-key-live.wq-key-selected {
+  box-shadow:var(--pc-pressed);
+}
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .super-mystery {border:2px solid var(--mh-power-ink);color:var(--mh-power-ink);}
 body:has(> .page .stacked-garages):not(.pattern-choices) #celebrate-banner .normal-mystery {border:2px solid #1668d6;color:#1668d6;}
 /* Pattern stamp choices must remain peers, not three different priorities. */

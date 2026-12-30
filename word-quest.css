@@ -358,6 +358,21 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * the only paint. */
 .wq-chip.wq-chip-preview { outline: 3px dashed var(--mh-control-line); outline-offset: 2px; }
 
+/* The previewed letter's KEY (the separate-submit model,
+ * 2026-12-30): the same dashed outline, so the key and the
+ * faint letter it stood in the blank read as one selection
+ * in two places. The class is derived by the keyboard
+ * module from the encounter's preview — exactly one live
+ * key wears it, for exactly as long as the preview stands.
+ * The outline is the only paint here; the held pressed-in
+ * half of the treatment (the button language's own pressed
+ * ledge, held) is declared in the harmony sheet's state
+ * rules, where ledges are owned, and the face stays Button
+ * Whites — never the green ring (the correct answer's
+ * alone, and solid) and no size or skin change, so it can
+ * never be read as one of decoding's word keys. */
+.wq-key-live.wq-key-selected { outline: 3px dashed var(--mh-control-line); outline-offset: 2px; }
+
 /* The previewed letter in the blank: the letter stands in
  * the .q box faint and muted — visibly there, visibly not
  * yet the answer (the landed letters stand at full strength

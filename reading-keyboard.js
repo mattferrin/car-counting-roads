@@ -59,8 +59,15 @@
      * rides on the board element (the wq-board-done state in
      * word-quest.css; the flat face itself is the shared
      * :disabled rule), so Next reads as the one live thing.
-     * Called after every state change and every rebuild, from
-     * either operation. */
+     * The previewed letter's key wears the selected state
+     * (wq-key-selected) for exactly as long as its preview
+     * stands in the box: derived here, from the same state,
+     * so a swap moves it, a re-tap of the same key keeps it
+     * (the preview is unchanged), and a submit or a fresh
+     * encounter — whose preview is null — clears it. A
+     * decoding preview names a picture, never a letter, so
+     * no key is ever selected there. Called after every
+     * state change and every rebuild, from either operation. */
     function syncState() {
       var c = cur();
       var done = !!(c && c.complete);
@@ -70,6 +77,8 @@
         var locked = !!(c && c.locked && c.locked[b.dataset.letter]);
         b.disabled = done || locked;
         b.classList.toggle('locked', locked);
+        b.classList.toggle('wq-key-selected',
+          !!(c && c.preview && c.preview.letter === b.dataset.letter));
       });
       $('caps-btn').disabled = done;
       $('shift-btn').disabled = done;
