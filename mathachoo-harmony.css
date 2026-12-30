@@ -48,17 +48,26 @@ body:has(> :is(#gate,#games,#install), > .page .stacked-garages, > .page .wq-boa
   --mh-reward-ink: #79500B;
   /* The ONE notice colour (Matt, 2026-12-29): every refusal
    * note in Parental Settings — subjects, games, operations —
-   * reads in this token and no other. It is the reward ink
-   * itself (the EXPERIMENTAL tag's warm brown-gold): a theme
-   * colour that reads as a gentle stop, neither the plain
-   * body ink nor a new alarm colour. Call sites use the
-   * .parent-group-note class; the value lives only here. */
-  --mh-notice-ink: #79500B;
+   * reads in this token and no other. One token, theme-scoped
+   * values: a single fixed brown sat in neither world (Matt:
+   * "doesn't seem super harmonized with both of the themes"),
+   * so each world declares its own — here, Cars' deepened
+   * gold-car amber (the gold side's ink family, one step
+   * deeper for contrast on the card interiors); the Mermaids
+   * block below declares the berry world's. Neither is the
+   * plain body ink nor a new alarm colour: each is its own
+   * theme's gentle stop. Call sites use the
+   * .parent-group-note class; the values live only here. */
+  --mh-notice-ink: #855C00;
   background: radial-gradient(ellipse at 10% 0%, #FFF4D9 0%, transparent 44%),
     linear-gradient(180deg, #DCEBF4 0%, #E8EEE8 53%, #CBDCC0 100%);
   background-attachment: fixed;
 }
 body[data-theme="mermaids"]:has(> :is(#gate,#games), > .page .stacked-garages) {
+  /* The notice token in this world's own ink: the mermaids
+   * berry (--mh-mer-ink), the gentle stop that belongs to
+   * this palette, as the Cars block's amber belongs to its. */
+  --mh-notice-ink: #8B3E64;
   --mh-action: var(--mh-mer-action);
   --mh-action-hi: #A9547E;
   --mh-action-deep: #823B60;
@@ -222,14 +231,11 @@ body:has(> .page .stacked-garages), body:has(> .page .wq-board) {
   --mh-reward-paper: #FFF5DC;
   --mh-reward-edge: #C99B48;
   --mh-reward-ink: #79500B;
-  /* The ONE notice colour (Matt, 2026-12-29): every refusal
-   * note in Parental Settings — subjects, games, operations —
-   * reads in this token and no other. It is the reward ink
-   * itself (the EXPERIMENTAL tag's warm brown-gold): a theme
-   * colour that reads as a gentle stop, neither the plain
-   * body ink nor a new alarm colour. Call sites use the
-   * .parent-group-note class; the value lives only here. */
-  --mh-notice-ink: #79500B;
+  /* The ONE notice colour, theme-scoped as in the gate
+   * scope above: Cars' deepened gold-car amber here, the
+   * berry ink in the Mermaids block. The values live only
+   * in this sheet. */
+  --mh-notice-ink: #855C00;
   --mh-power-paper: #F7F1FA;
   --mh-power-edge: #C7B6D8;
   --mh-success-ink: #17643F;
