@@ -139,9 +139,11 @@
     /* The alphabet line is part of the game now (it fades in
      * over the completed word); its state link exists so the
      * placement can be judged, so it seeds like the rival
-     * link — CAT first, chant skipped, the completion one tap
-     * away. */
-    if (spec.scenario === 'alpha') { out.skipChant = true; }
+     * link — CAT first, chant skipped — and then completes
+     * on arrival (startCompleted): the link lands on the
+     * completion moment itself, the finished word revealed
+     * with the line already across it. */
+    if (spec.scenario === 'alpha') { out.skipChant = true; out.startCompleted = true; }
   }
 
   function create(spec, mode) {
@@ -183,7 +185,8 @@
     }
     var rotation = R.create({ wordIds: bank, startStage: 1 });
     var out = { bank: bank, rotation: rotation, firstPick: null,
-      skipChant: false, skipTrace: false, startShift: false, startCaps: false };
+      skipChant: false, skipTrace: false, startShift: false, startCaps: false,
+      startCompleted: false };
     var seed = SEEDS[spec.scenario];
     if (seed) seed(rotation, out); else seedOrdinary(spec, bank, rotation, out);
     return out;

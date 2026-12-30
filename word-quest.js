@@ -168,15 +168,11 @@
     chantToken: function () { return chantToken; },
     report: function (info) { window.ReadingQuest.chantVoices = info; }
   }) : null;
-  /* The alphabet line lives in reading-alpha.js; it belongs
-   * to the completion moment of every encoding encounter, so
-   * the controller creates it for every session. It paints
-   * only over a completed word — never during the question. */
+  /* The alphabet line (reading-alpha.js): created for every
+   * session; it paints only over a completed word. */
   var alpha = window.ReadingAlpha ? window.ReadingAlpha.create({
-    $: $, el: el,
-    cur: function () { return cur; },
-    mode: function () { return MODE; }
-  }) : null;
+    $: $, el: el, cur: function () { return cur; },
+    mode: function () { return MODE; } }) : null;
   var rotation = session.rotation;
   /* ---------- the shared Solve session: Pattern in the mix ----------
    * The page's binding to the shared session's Pattern
@@ -259,13 +255,10 @@
   window.ReadingQuest.chantText = function () { return lastChant; };
   ['statText', 'rotationText', 'logText'].forEach(function (k) { window.ReadingQuest[k] = stateText[k]; });
   /* ---------- the question, as an equation ----------
-   * One renderer for every encounter kind, painting into the
-   * shared .equation element: known letters stand as plain spans,
-   * the asked-for unit is the equation's own dashed ? box (.q),
-   * later units in a whole-word encounter wait as ? boxes, and a
-   * completed word reveals its answer in the box (.q.revealed).
-   * Decoding paints its own spans into the same element; boxed
-   * spans come from the centring module (reading-glyph-centre.js). */
+   * One renderer for every encounter kind: known letters are
+   * plain spans, the asked-for unit is the dashed ? box (.q),
+   * a completed word reveals its answer in the box
+   * (.q.revealed); boxed spans come from the centring module. */
   function boxedSpan(cls, text) { return window.ReadingGlyphCentre ? window.ReadingGlyphCentre.boxed(cls, text) : el('span', cls, text); }
   function renderEquation(revealed) {
     var host = $('word-equation');
@@ -585,13 +578,19 @@
   }
 
   /* ---------- boot: straight into the first exercise ----------
-   * No start gate: entering lands directly on the first
-   * exercise; the scenario's seeded case state applies as it
-   * opens. */
+   * No start gate: the scenario's seeded state applies as it opens. */
   if (alpha) window.addEventListener('resize', alpha.renderLine);
   soundToggle.update();
   party.warmJingles();
   kb.seed(session.startShift, session.startCaps);
   nextTurn();
+  /* The alpha link lands on the completion moment itself:
+   * the seeded encounter completes through the correct
+   * pick's own door, the finished word already showing. */
+  if (session.startCompleted && cur && MODE === 'encoding' && cur.stage !== 5) {
+    var u = cur.word.units[cur.pos], seedLetter = u.g.charAt(cur.letterIdx || 0);
+    cur['filled' + cur.pos] = (cur['filled' + cur.pos] || '') + seedLetter;
+    if (++cur.letterIdx >= u.g.length) { renderEquation(true); completeEncounter(false, seedLetter); }
+  }
   releaseGate();
 })();
