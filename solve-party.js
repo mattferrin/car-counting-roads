@@ -17,7 +17,12 @@
  * interaction moves to commit-on-submit) — as one call:
  *
  *   celebrateCommitted({
- *     exerciseId,          // per-encounter unique scope id
+ *     exerciseId,          // the exercise's base scope id;
+ *                          // the contract appends its own
+ *                          // sequence number, so the scope
+ *                          // it declares is unique per
+ *                          // commit even when a base id
+ *                          // repeats across a session
  *     praise(done),        // the subject's congratulation
  *                          // chain; MUST call done exactly
  *                          // once, with done(interrupted)
@@ -76,10 +81,11 @@
      * subjects' chains all settle by construction: their
      * doors fire done on completion, on a cut, and when
      * no audio can sound at all). */
+    var commitSeq = 0;
     function celebrateCommitted(commit) {
       if (!commit) return;
       if (commit.exerciseId && party.scopeExercise) {
-        party.scopeExercise(commit.exerciseId);
+        party.scopeExercise(commit.exerciseId + '/' + (++commitSeq));
       }
       var presented = false;
       function done(interrupted) {

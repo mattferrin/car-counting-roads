@@ -67,13 +67,8 @@
   function soundOn() { return soundToggle.on(); }
 
   var chantToken = 0;
-  /* The commit sequence: every committed answer on this
-   * page takes the next number, so the celebration scope
-   * id a commit declares (the commit contract in
-   * solve-party.js) is unique per encounter, the way the
-   * chant's opening ids are ('wq-' + turnSeq in
-   * reading-chant.js). */
-  var commitSeq = 0;
+  /* The praise chain declared to the shared commit contract (solve-party.js). */
+  function praiseChain(word, pos, onstep, picked) { return function (done) { correctWith(++chantToken, word, pos, done, function () { party.fadeMusic(); }, onstep, picked); }; }
   /* The last chant's string, kept as DATA only (spoken, never
    * shown — Matt, 2026-12-28): how the suites observe it. */
   var lastChant = '';
@@ -430,23 +425,9 @@
      * plan's own chain replacement before it could sound.
      * And the ending still reports a cut: if a press cut
      * this sequence, the party it lands is the interrupted,
-     * songless kind.
-     * The whole moment is reported through the shared
-     * commit contract (solve-party.js): the contract
-     * scopes the celebration song to THIS encounter, runs
-     * this chain as its praise, and presents only at the
-     * chain's completion — the song follows the praise,
-     * never under it. */
-    solveParty.celebrateCommitted({
-      exerciseId: 'wq-' + (++commitSeq) + '-' + cur.id,
-      praise: function (done) {
-        correctWith(++chantToken, cur.word, cur.pos, done,
-          function () { party.fadeMusic(); }, null, pickedLetter);
-      },
-      present: function (interrupted) {
-        showParty(cur.word, firstTap, events, nakedConverted, interrupted);
-      }
-    });
+     * songless kind. */
+    solveParty.celebrateCommitted({ exerciseId: 'wq-' + cur.id, praise: praiseChain(cur.word, cur.pos, null, pickedLetter),
+      present: function (interrupted) { showParty(cur.word, firstTap, events, nakedConverted, interrupted); } });
   }
 
   /* The decoding module's window into this controller: the
@@ -460,20 +441,8 @@
       playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
       playCorrectFor: function (word, pos, done, onstep) {
-        /* Decoding's commit rides the same contract as
-         * encoding's (completeEncounter, above): the
-         * decode module's done is this commit's present
-         * step, and the chain's cut report rides through. */
-        solveParty.celebrateCommitted({
-          exerciseId: 'wq-' + (++commitSeq) + '-' + word.id,
-          praise: function (d) {
-            correctWith(++chantToken, word, pos, d,
-              function () { party.fadeMusic(); }, onstep);
-          },
-          present: function (interrupted) {
-            if (done) done(interrupted);
-          }
-        });
+        solveParty.celebrateCommitted({ exerciseId: 'wq-' + word.id, praise: praiseChain(word, pos, onstep),
+          present: function (interrupted) { if (done) done(interrupted); } });
       },
       displayCase: function (g) { return kb.displayCase(g); },
       showParty: showParty,
@@ -490,20 +459,7 @@
     return { W: W, $: $, show: show,
       noteChant: function (text) { lastChant = text; },
       renderEquation: renderEquation, playChant: playChant,
-      /* The naked capstone's commit: it has no praise
-       * chain (the child read the word aloud herself), so
-       * its commit declares no praise and presents at
-       * once — through the same contract, so its
-       * celebration song is scoped to its own encounter
-       * like every other commit's. */
-      commitParty: function (word, events) {
-        solveParty.celebrateCommitted({
-          exerciseId: 'wq-' + (++commitSeq) + '-' + word.id,
-          praise: null,
-          present: function () { showParty(word, true, events, true); }
-        });
-      },
-      showParty: showParty, hideCelebration: hideCelebration,
+      showParty: showParty, hideCelebration: hideCelebration, celebrateCommitted: solveParty.celebrateCommitted,
       recordCompletion: recordCompletion,
       cur: function () { return cur; },
       setCur: function (v) { cur = v; } };

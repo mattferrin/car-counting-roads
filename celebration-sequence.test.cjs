@@ -307,8 +307,8 @@ async function wordMain() {
 function contractPins() {
   const party = read('solve-party.js');
   ok(party.includes('celebrateCommitted') &&
-     party.includes('party.scopeExercise(commit.exerciseId)'),
-    'contract: SolveParty scopes the song at the commit event');
+     party.includes("party.scopeExercise(commit.exerciseId + '/' + (++commitSeq))"),
+    'contract: SolveParty scopes the song at the commit event, sequenced by the contract itself');
   const binding = read('word-quest-celebration.js');
   ok(binding.includes('function scopeExercise(id)') &&
      binding.includes('transport.setJingleExercise(id)'),
@@ -317,8 +317,12 @@ function contractPins() {
   eq(count.split('solveParty.celebrateCommitted').length - 1, 2,
     'contract: Count commits through the contract in both operations');
   const word = read('word-quest.js');
-  eq(word.split('solveParty.celebrateCommitted').length - 1, 3,
-    'contract: Word commits through the contract in both operations + the naked capstone');
+  eq(word.split('solveParty.celebrateCommitted({').length - 1, 2,
+    'contract: Word commits through the contract in both operations');
+  const naked = read('reading-naked.js');
+  ok(naked.includes('S.celebrateCommitted') &&
+     word.includes('celebrateCommitted: solveParty.celebrateCommitted'),
+    'contract: the naked capstone commits through the contract too');
   ok(!count.includes('playCelebrationSong') &&
      !word.includes('playCelebrationSong'),
     'contract: neither Solve controller touches the song trigger — it lives in the shared binding alone');
