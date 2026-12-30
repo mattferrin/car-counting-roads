@@ -507,14 +507,15 @@ function onDecodePick(btn, item) {
   if (btn.disabled || S.cur().done) return;
   if (item.role === 'target') { finishDecode(); return; }
   if (item.role === 'rival') {
-    /* The rival's moment is the tap itself (Matt, 2026-12-28):
-     * praise — "Good job — almost!" — then the rival word's
-     * own chant, affirming the true fact she just used (K
-     * does say kuh, in KITE). Otherwise the tap is exactly a
-     * wrong tap: no completion, no lock, no grey, no state
-     * change; the choice stays live. And the completion party
-     * never mentions the rival again — its moment was here. */
-    S.playRivalResponse(item.id);
+    /* The rival's moment is the tap itself (Matt, 2026-12-28): the
+     * almost line in the rival word's own form — "Almost! Kite —
+     * K says ka too." — then the rival word's own chant, affirming
+     * the true fact she just used (K does say kuh, in KITE). No
+     * praise sounds here (Matt, 2026-12-29: praise is the correct
+     * answer's alone). Otherwise the tap is exactly a wrong tap:
+     * no completion, no lock, no grey, no state change; the choice
+     * stays live, and the party never mentions the rival again. */
+    S.playRivalResponse(item.id, 'almost-' + item.id);
     return;
   }
   /* A plain-wrong picture is simply NOT ACCEPTED, the Power
@@ -526,8 +527,8 @@ function onDecodePick(btn, item) {
 /* The reward, in place: the picture and the correct
  * answer's response arrive — the things the encounter
  * withheld — and the shared party celebrates on this same
- * screen. The order (Matt, 2026-12-29): the greater praise
- * ("Great job. You're right."), then the target word's
+ * screen. The order (Matt, 2026-12-29): the praise
+ * ("Good job! You're right."), then the target word's
  * sequence (whole / the sound repeated / whole, from its
  * verified clips), and only when the sequence ends does
  * the party present, so the success jingle — the shared

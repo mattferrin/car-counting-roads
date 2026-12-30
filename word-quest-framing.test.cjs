@@ -413,7 +413,7 @@ pending.push(async () => {
   const cKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c');
   cKey.click();
-  await until(() => sounded.some((u) => /praise-great/.test(u)),
+  await until(() => sounded.some((u) => /praise-good/.test(u)),
     'the correct sequence begins (praise heard)');
   const clipsAtPress = clipsOf(sounded).length;
   doc.getElementById('chant-replay').click();
@@ -443,8 +443,8 @@ pending.push(async () => {
   const kKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'k');
   kKey.click();
-  await until(() => sounded.some((u) => /praise-almost/.test(u)),
-    'the rival response begins (praise heard)');
+  await until(() => sounded.some((u) => /almost-k-ka/.test(u)),
+    'the rival response begins (the almost line heard)');
   /* Any minor key — the trio's neighbour is random. */
   const xKey = doc.querySelector('.wq-key-small');
   const xName = 'letter-name-' + xKey.dataset.letter;
@@ -472,7 +472,7 @@ pending.push(async () => {
     'the decode choices appear');
   const target = doc.querySelector('.wq-chip[data-role="target"]');
   target.click();
-  await until(() => sounded.some((u) => /praise-great/.test(u)),
+  await until(() => sounded.some((u) => /praise-good/.test(u)),
     'the correct sequence begins (praise heard)');
   const dKey = [...doc.querySelectorAll('.wq-key-small')]
     .find((b) => b.dataset.letter === 'd');

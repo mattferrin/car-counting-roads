@@ -4,10 +4,17 @@
  * letter halves already made). A plan is a list of
  * [voice, clipId, kind] parts: the chant's shape (whole
  * word, the target sound's clip repeated, whole word), the
- * rival response (the gated praise, then the rival word's
- * own chant) and the correct response (the tapped letter's
- * name when the caller names one, the greater praise, then
- * the word's own chant). The builders are pure over the
+ * rival response (the almost line — the teaching line that
+ * names the rival letter and the sound it shares — then
+ * the rival word's own chant) and the correct response
+ * (the tapped letter's name when the caller names one,
+ * "Good job! You're right.", then the word's own chant).
+ * Praise lives ONLY in the correct response (Matt,
+ * 2026-12-29: his daughter preferred the rival's old
+ * "Good job — almost!" to the correct answer's praise and
+ * gravitated to the almost-answer to hear it, so "Good
+ * job" moved to the correct answer and the rival's praise
+ * was removed outright). The builders are pure over the
  * manifests — the letter gate (reading-letter-clips.js)
  * and the word clips (reading-word-clips.js) are the only
  * authorities: a sound the gate left silent earns no
@@ -31,11 +38,23 @@
     }
     return null;
   }
-  function hasPraise(reg) {
-    return !!(reg && reg.phrases && reg.phrases['praise-almost']);
+  /* A spoken phrase counts only when the word manifest
+   * vouches for it (both voices passed the gate) — the
+   * phrase gate, twin of the sound and name gates below. */
+  function hasPhrase(reg, id) {
+    return !!(reg && reg.phrases && id && reg.phrases[id]);
   }
-  function hasGreatPraise(reg) {
-    return !!(reg && reg.phrases && reg.phrases['praise-great']);
+  /* The encoding rival's teaching line, from the rival
+   * letter and the sound it shares with the target: the
+   * bank's rival pairs are C<->K on /k/ and S->C on /s/
+   * (reading-words.js), and the line ids name the letter
+   * and the sound's spoken form (ka / ss). A pair outside
+   * the table earns no line — the rival chant still
+   * sounds, the plan simply opens with it. */
+  function almostLineFor(letter, sound) {
+    var tail = { kuh: 'ka', sss: 'ss' }[sound];
+    if (!letter || !tail) return null;
+    return 'almost-' + letter + '-' + tail;
   }
   /* The letter channel's authority: a sound counts only when
    * the letter manifest vouches for its clip. A sound it left
@@ -131,16 +150,20 @@
     }
     return null;
   }
-  /* The response plan: the praise phrase (when vouched), then
-   * the rival's chant, voices alternating from the lead. */
-  function rivalPlan(reg, rivalId, girlLeads) {
+  /* The rival's response plan: the almost line (when the
+   * caller names one and it is vouched), then the rival's
+   * chant, voices alternating from the lead. NO praise
+   * sounds here, ever — praise is the correct answer's
+   * alone (the rebalance in the header). An unvouched line
+   * drops out and the chant still sounds. */
+  function rivalPlan(reg, rivalId, girlLeads, lineId) {
     var lead = girlLeads ? 'girl' : 'boy';
     var other = lead === 'girl' ? 'boy' : 'girl';
     var plan = [];
     function push(id, kind) {
       plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
     }
-    if (hasPraise(reg)) push('praise-almost', 'phrase');
+    if (hasPhrase(reg, lineId)) push(lineId, 'phrase');
     var entry = rivalEntry(reg, rivalId);
     if (entry) {
       push(rivalId, 'whole');
@@ -150,14 +173,16 @@
     }
     return plan;
   }
-  /* The correct answer's plan (Matt, 2026-12-29): the greater
-   * praise ("Great job. You're right."), then the word's own
-   * chant anchored on the position just answered — the rival
-   * plan's exact shape, one rung up. When the caller names
-   * the letter the completing tap landed (encoding's picks
-   * do; decoding's picture pick has no letter), that letter's
-   * NAME leads the plan — the tap's own feedback, ahead of
-   * the praise it earned. */
+  /* The correct answer's plan (Matt, 2026-12-29): the praise
+   * ("Good job! You're right." — the familiar "Good job"
+   * lives here now, sliced from the vouched rival-era take;
+   * the rebalance in the header), then the word's own chant
+   * anchored on the position just answered — the rival
+   * plan's exact shape, with the praise the rival lacks.
+   * When the caller names the letter the completing tap
+   * landed (encoding's picks do; decoding's picture pick
+   * has no letter), that letter's NAME leads the plan —
+   * the tap's own feedback, ahead of the praise it earned. */
   function correctPlan(reg, wordObj, pos, girlLeads, nameKey) {
     var lead = girlLeads ? 'girl' : 'boy';
     var other = lead === 'girl' ? 'boy' : 'girl';
@@ -166,7 +191,8 @@
       plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
     }
     pushNameLead(push, nameKey);
-    if (hasGreatPraise(reg)) push('praise-great', 'phrase');
+    if (hasPhrase(reg, 'praise-good')) push('praise-good', 'phrase');
+    if (hasPhrase(reg, 'praise-right')) push('praise-right', 'phrase');
     push(wordObj.id, 'whole');
     var units = wordObj.units || [];
     var anchor = units[pos];
@@ -178,7 +204,7 @@
   }
 
   window.ReadingPlans = { rivalEntry: rivalEntry,
-    hasPraise: hasPraise, hasGreatPraise: hasGreatPraise,
+    hasPhrase: hasPhrase, almostLineFor: almostLineFor,
     soundVouched: soundVouched, nameVouched: nameVouched,
     soundClipVoice: soundClipVoice,
     resolvePlanVoices: resolvePlanVoices, soundReps: soundReps,
