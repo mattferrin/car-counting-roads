@@ -349,6 +349,9 @@
     noteChant: function (text) { lastChant = text; },
     current: function () { return cur; },
     mode: function () { return MODE; },
+    /* The arrival owns the speech button until the session
+     * begins (the Start handoff, either mode), read live. */
+    arrivalPress: function () { return !!(arrival && arrival.press()); },
     el: $
   });
   var playChant = chant.playChant;
@@ -579,21 +582,18 @@
     if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
 
-  /* ---------- boot: straight into the first exercise ----------
-   * No start gate: entering lands directly on the first
-   * exercise; the scenario's seeded state applies as it opens. */
+  var arrival = window.WordArrival ? window.WordArrival.create({
+    $: $, session: session, party: party, nextTurn: nextTurn,
+    current: function () { return cur; }, mode: function () { return MODE; },
+    renderEquation: renderEquation,
+    completeEncounter: function (naked, letter) { completeEncounter(naked, letter); }
+  }) : null;
+
+  /* ---------- boot: the arrival (word-arrival.js) deals first ---------- */
   if (alpha) window.addEventListener('resize', alpha.renderLine);
   soundToggle.update();
   party.warmJingles();
   kb.seed(session.startShift, session.startCaps);
-  nextTurn();
-  /* The alpha link lands on the completion moment itself:
-   * the seeded encounter completes through the correct
-   * pick's own door, the finished word already showing. */
-  if (session.startCompleted && cur && MODE === 'encoding' && cur.stage !== 5) {
-    var u = cur.word.units[cur.pos], seedLetter = u.g.charAt(cur.letterIdx || 0);
-    cur['filled' + cur.pos] = (cur['filled' + cur.pos] || '') + seedLetter;
-    if (++cur.letterIdx >= u.g.length) { renderEquation(true); completeEncounter(false, seedLetter); }
-  }
+  if (arrival) arrival.start(); else nextTurn();
   releaseGate();
 })();
