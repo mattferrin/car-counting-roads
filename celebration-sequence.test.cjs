@@ -344,8 +344,82 @@ function contractPins() {
   }
 }
 
+/* ================= the bounded fallback =================
+ * The contract's rescue (Matt, 2026-12-30, the Shapes
+ * soft-lock): a praise chain that NEVER reports — dead
+ * audio, a hung clip load — must still reach its
+ * presentation, as an interrupted one, within the bound;
+ * a chain that reports in time presents exactly once,
+ * uninterrupted, and the bound never re-presents it; a
+ * chain that throws setting out presents at once. Driven
+ * against SolveParty alone, with a stub celebration
+ * binding, so the pin is the shared contract itself —
+ * every subject routing through it (Word, Count, Shapes)
+ * carries the same protection. */
+async function watchdogMain() {
+  const src = read('solve-party.js');
+  function bootParty(boundMs) {
+    const dom = new JSDOM('<!DOCTYPE html><body>' +
+      '<div id="banner" hidden></div><p id="cheer" hidden></p>' +
+      '<button id="next" hidden></button></body>', {
+      url: 'https://mathachoo.com/test/shape-quest.html',
+      runScripts: 'dangerously', pretendToBeVisual: true });
+    dom.window.WordQuestCelebration = { create: () => ({
+      cancel() {}, cancelAudio() {}, present() {}, scopeExercise() {} }) };
+    dom.window.eval(src);
+    dom.window.SolveParty.COMMIT_BOUND_MS = boundMs;
+    const party = dom.window.SolveParty.create({
+      banner: dom.window.document.getElementById('banner'),
+      cheer: dom.window.document.getElementById('cheer'),
+      next: dom.window.document.getElementById('next'),
+      soundOn: () => true, stopSpeech: () => {} });
+    return { dom, party };
+  }
+  /* Never-reporting chain: presented by the bound, as
+   * interrupted, not before it. */
+  {
+    const { dom, party } = bootParty(250);
+    let presented = null;
+    party.celebrateCommitted({ exerciseId: 'wd-never',
+      praise: () => {}, present: (i) => { presented = i; } });
+    await sleep(80);
+    eq(presented, null, 'watchdog: a live chain is not cut early');
+    await until(() => presented !== null,
+      'watchdog: the bound presents a chain that never reports');
+    eq(presented, true,
+      'watchdog: the bound presentation is the interrupted kind');
+    dom.window.close();
+  }
+  /* In-time chain: presents once, uninterrupted; the
+   * bound stays silent afterwards. */
+  {
+    const { dom, party } = bootParty(250);
+    let calls = 0, presented = null;
+    party.celebrateCommitted({ exerciseId: 'wd-intime',
+      praise: (done) => setTimeout(() => done(false), 40),
+      present: (i) => { calls++; presented = i; } });
+    await until(() => presented !== null, 'watchdog: an in-time chain presents');
+    eq(presented, false, 'watchdog: an in-time presentation is uninterrupted');
+    await sleep(400);
+    eq(calls, 1, 'watchdog: the bound never re-presents a settled commit');
+    dom.window.close();
+  }
+  /* Throwing chain: presented at once, as interrupted. */
+  {
+    const { dom, party } = bootParty(250);
+    let presented = null;
+    party.celebrateCommitted({ exerciseId: 'wd-throw',
+      praise: () => { throw new Error('door dead'); },
+      present: (i) => { presented = i; } });
+    eq(presented, true,
+      'watchdog: a chain that throws setting out presents at once, interrupted');
+    dom.window.close();
+  }
+}
+
 async function main() {
   contractPins();
+  await watchdogMain();
   await countMain();
   await countRapidTap();
   await wordMain();

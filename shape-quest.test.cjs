@@ -62,6 +62,36 @@ function boot(url) {
   for (const src of scripts) dom.window.eval(src);
   return dom;
 }
+/* Dead audio (Matt, 2026-12-30, build b048142): a context
+ * that exists but never runs, and a fetch that never
+ * answers — every speech await in the praise chain hangs
+ * forever (the device state behind the post-submit
+ * soft-lock: he submitted the correct answer and nothing
+ * was clickable to go forward). The shared bounds are
+ * shortened through their exposed seams so the suite can
+ * assert the rescue, not wait it out at full length. */
+function bootDead(url) {
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
+    pretendToBeVisual: true });
+  dom.window.AudioContext = class {
+    constructor() { this.state = 'suspended'; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    decodeAudioData() { return new Promise(() => {}); }
+    createBuffer() { return { duration: 1, numberOfChannels: 1,
+      sampleRate: 100, length: 100,
+      getChannelData: () => new Float32Array(100), copyToChannel() {} }; }
+    createBufferSource() { return { buffer: null, onended: null,
+      connect() {}, disconnect() {}, start() {}, stop() {} }; }
+    createGain() { return { gain: { value: 1, setValueAtTime() {},
+        exponentialRampToValueAtTime() {}, cancelScheduledValues() {} },
+      connect() {}, disconnect() {} }; }
+  };
+  dom.window.fetch = () => new Promise(() => {});
+  for (const src of scripts) dom.window.eval(src);
+  dom.window.SolveParty.COMMIT_BOUND_MS = 900;
+  /* (The loader bound is #326's, fixed; the party bound above is the seam.) */
+  return dom;
+}
 function settle() { return new Promise((r) => setTimeout(r, 30)); }
 async function until(fn, label) {
   for (let i = 0; i < 200; i++) { if (fn()) return; await settle(); }
@@ -168,23 +198,33 @@ function contracts() {
     submitFaceContracts();
   }
 
-  /* ---- state-link parsing ---- */
-  {
-    const dom = boot('https://mathachoo.com/test/shape-quest.html');
-    const P = dom.window.ShapeQuest.parseScenario;
-    eq(P('#v=1&kind=shapes&shape=star&dir=find-name', '/test/shape-quest.html').shape,
-      'star', 'a well-formed link seeds its shape');
-    eq(P('#v=1&kind=shapes&shape=star&dir=find-name', '/shape-quest.html'),
-      null, 'state links are /test/ only');
-    eq(P('#v=1&kind=shapes&shape=hexagon&dir=find-name', '/test/shape-quest.html'),
-      null, 'hexagon is not a Stage 1 link');
-    eq(P('#v=1&kind=shapes&shape=star&shape=star&dir=find-name', '/test/shape-quest.html'),
-      null, 'a duplicated key is not a state link');
-    eq(P('#v=1&kind=shapes&shape=star', '/test/shape-quest.html'),
-      null, 'a link without a direction is not a state link');
-    dom.window.close();
-  }
+  stateLinkParsing();
+}
 
+/* ---- state-link parsing ---- */
+function stateLinkParsing() {
+  const dom = boot('https://mathachoo.com/test/shape-quest.html');
+  const P = dom.window.ShapeQuest.parseScenario;
+  eq(P('#v=1&kind=shapes&shape=star&dir=find-name', '/test/shape-quest.html').shape,
+    'star', 'a well-formed link seeds its shape');
+  eq(P('#v=1&kind=shapes&shape=star&dir=find-name', '/shape-quest.html'),
+    null, 'state links are /test/ only');
+  eq(P('#v=1&kind=shapes&shape=hexagon&dir=find-name', '/test/shape-quest.html'),
+    null, 'hexagon is not a Stage 1 link');
+  eq(P('#v=1&kind=shapes&shape=star&shape=star&dir=find-name', '/test/shape-quest.html'),
+    null, 'a duplicated key is not a state link');
+  eq(P('#v=1&kind=shapes&shape=star', '/test/shape-quest.html'),
+    null, 'a link without a direction is not a state link');
+  eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle',
+      '/test/shape-quest.html').preview,
+    'circle', 'a preview key naming a bank shape seeds a standing preview');
+  eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=hexagon',
+      '/test/shape-quest.html'),
+    null, 'a preview key naming no bank shape is not a state link');
+  eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle&preview=circle',
+      '/test/shape-quest.html'),
+    null, 'a duplicated preview key is not a state link');
+  dom.window.close();
 }
 
 async function main() {
@@ -493,6 +533,67 @@ async function main3() {
   }
 }
 
+/* ---- dead audio: a correct submit can NEVER soft-lock
+ * (Matt, 2026-12-30, build b048142). With every speech
+ * await hanging, the celebration must still present
+ * within a bounded time, Next present and enabled, and
+ * Next must advance. Both directions. */
+async function deadDrive(url, targetId, listFn, label) {
+  const dom = bootDead(url);
+  const doc = dom.window.document;
+  await settle();
+  const list = listFn(doc);
+  eq(list.length, 3, label + ': three choices stand');
+  const target = list.find((b) => b.dataset.shapeId === targetId);
+  ok(!!target, label + ': the target stands');
+  target.click();
+  await settle();
+  doc.getElementById('sq-submit').click();
+  await until(() => !doc.getElementById('celebrate-banner').hidden,
+    label + ': the celebration presents despite dead audio');
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    label + ': the celebration presents within the bound');
+  const next = doc.getElementById('new-mystery');
+  ok(!next.hidden && !next.disabled, label + ': Next stands present and enabled with sound dead');
+  let advanced = false;
+  for (let i = 0; i < 4 && !advanced; i++) {
+    if (!next.hidden) next.click();
+    await settle(); await settle();
+    advanced = doc.getElementById('celebrate-banner').hidden;
+  }
+  ok(advanced, label + ': Next advances past the completed exercise');
+  dom.window.close();
+}
+async function deadAudio() {
+  await deadDrive('https://mathachoo.com/test/shape-quest.html' +
+    '#v=1&kind=shapes&shape=circle&dir=find-shape',
+    'circle', choices, 'dead-audio find-shape');
+  await deadDrive('https://mathachoo.com/test/shape-quest.html' +
+    '#v=1&kind=shapes&shape=triangle&dir=find-name',
+    'triangle', chips, 'dead-audio find-name');
+}
+
+/* ---- the preview state link: a correct preview stands on
+ * arrival, so ONE ✓ tap reproduces the post-submit state. ---- */
+async function previewScenario() {
+  const dom = boot('https://mathachoo.com/test/shape-quest.html' +
+    '#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle');
+  const doc = dom.window.document;
+  await settle();
+  const target = choices(doc).find((b) => b.dataset.shapeId === 'circle');
+  ok(target && target.classList.contains('sq-preview'),
+    'preview link: the seeded preview stands on the target choice');
+  eq(doc.getElementById('submit-row').hidden, false,
+    'preview link: the ✓ stands with the preview');
+  doc.getElementById('sq-submit').click();
+  await settle(); await settle();
+  ok(done(dom, 1), 'preview link: one ✓ tap submits the standing preview');
+  await until(() => !doc.getElementById('celebrate-banner').hidden,
+    'preview link: the celebration presents');
+  dom.window.close();
+}
+
 (async () => { await main(); await main2(); await mainWrongA(); await prodArrival(); await main3();
+  await deadAudio(); await previewScenario();
   console.log(`shape-quest.test.cjs: ${checks} checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });
