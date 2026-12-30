@@ -238,34 +238,25 @@
 
 /* ---- the ✓ submit (the separate-submit model) ----
  * The check exists only while a preview stands, and
- * while it stands it is ARMED: the confirm family's own
- * face — math's keypad ✓ green fill (--good, the same
- * green counting-base declares and the keypad confirm
- * wears), white glyph — with a gentle pulse on its
- * ledge for an invitation. One treatment for both of
- * Count's checks: the pad's check key (cq-armed, over
- * its cq-key-live face) and decoding's submit button
- * below its choices (cq-submit). */
-/* (The armed check key's face and pulse live in
- * mathachoo-harmony.css, after the Button Whites list —
- * a background-changing state must outrank the whites
- * rule, the wq-key-word precedent; only the keyframes
- * live here, with the pad's own styles.) */
-@keyframes cq-check-pulse {
-  0%, 100% { box-shadow: var(--pc-raised); }
-  50% { box-shadow: var(--pc-raised), 0 0 0 6px rgba(29, 158, 87, .22); }
-}
+ * while it stands it is ARMED. One treatment for both
+ * of Count's checks — the pad's check key (cq-armed,
+ * over its cq-key-live face) and decoding's submit
+ * button below its choices (cq-submit) — and the same
+ * treatment Word's and Shapes' submits wear (Matt,
+ * 2026-12-30: the button language requires a white
+ * background): the face stays Button Whites, ready
+ * reads from the confirm-green ring (#17643F) and the
+ * shared glow pulse. The faces, rings and pulse live
+ * in mathachoo-harmony.css (registered in
+ * pressable-registry.cjs); only geometry lives here,
+ * mirroring word-quest.css's .wq-submit. */
 .cq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
 .cq-submit-row[hidden] { display: none; }
 .cq-submit {
   font: inherit; cursor: pointer; width: 84px; height: 64px;
   border-radius: 16px; padding: 0;
   display: flex; align-items: center; justify-content: center;
-  background: var(--good); border: 2px solid var(--good); color: #fff;
-  box-shadow: var(--pc-raised);
-  animation: cq-check-pulse 1.6s ease-in-out infinite;
 }
-.cq-submit:active { box-shadow: var(--pc-pressed); }
 .cq-submit-icon { width: 36px; height: 36px; }
 
 /* ---- decoding choices: three quantities carried by cars ---- */

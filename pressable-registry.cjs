@@ -1276,14 +1276,18 @@ const ENTRIES = [
       active: { shadow: PRESSED },
     },
     // The pad's check key, armed (the separate-submit
-    // model, 2026-12-30): while a preview stands the check
-    // wears the confirm family's green fill — math's
-    // keypad ✓ face (--good) with a white glyph — declared
-    // as a variant, the wq-key-word pattern. It exists
-    // only while armed, so the variant IS its rest state.
+    // model, 2026-12-30): it exists only while armed, so
+    // the variant IS its rest state. Its face ADOPTS the
+    // ✓ submit's ready treatment (Matt, 2026-12-30, after
+    // Word #321 and Shapes #322): the #320 green fill is
+    // deleted — the face stays Button Whites, ready reads
+    // from the confirm-green ring (#17643F) and the shared
+    // glow pulse (shadow only, inside its keyframes, so
+    // the armed rule's claim below covers its ring and
+    // ink declarations, not a face repaint).
     variants: [
       { name: 'check-armed', addClasses: ['cq-key-act', 'cq-armed'],
-        expect: { rest: { background: 'var(--good)', color: '#ffffff', borderColor: 'var(--good)', shadow: RAISED } } },
+        expect: { rest: { background: '#ffffff', color: '#17643F', borderColor: '#17643F', shadow: RAISED } } },
     ],
     // Claims include the shared Count Solve disabled-flat list,
     // claimed once, here.
@@ -1332,20 +1336,28 @@ const ENTRIES = [
     ancestors: [{ id: 'board' }],
     // The decoding ✓ submit (the separate-submit model,
     // 2026-12-30): Word Solve's #wq-submit's twin in
-    // behaviour — hidden whenever no preview stands, never
-    // disabled, so no disabled face is declared — wearing
-    // the armed check's face, the confirm family's green
-    // fill (--good, math's keypad ✓), because it only ever
-    // appears armed. Its ledge is the shared raised one;
-    // its pulse animates the shadow around it (the
-    // new-mystery precedent: an animation is not a face
-    // declaration).
-    exception: 'semantic-green-confirm — the decoding check keeps the confirm family\u2019s green fill in every state it can appear in; it is hidden, never disabled, while no preview stands',
+    // behaviour and now in face — hidden whenever no
+    // preview stands, never disabled, so no disabled face
+    // is declared — and because it only ever appears
+    // armed, it wears the ✓ submit's ready treatment in
+    // its rest state (Matt, 2026-12-30, after Word #321
+    // and Shapes #322): Button Whites face, the
+    // confirm-green ring and ink (#17643F), and the
+    // shared glow pulse (an animation, not a face
+    // declaration — the new-mystery precedent). The #320
+    // semantic-green exception is retired with the fill
+    // it excused. Claims mirror the wq-submit entry's:
+    // the one selector text covers its ownership, whites
+    // and border rules in the harmony sheet.
+    exception: null,
     expect: {
-      rest: { background: 'var(--good)', color: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--good)', shadow: RAISED },
+      rest: { background: '#ffffff', color: '#17643F', borderWidth: '2px', borderStyle: 'solid', borderColor: '#17643F', shadow: RAISED },
       active: { shadow: PRESSED },
     },
-    claims: ['.cq-submit', '.cq-submit:active'],
+    claims: [
+      'body:has(> .page .cq-board) #cq-submit',
+      'body:has(> .page .cq-board) #cq-submit:active:not(:disabled)',
+    ],
     anchors: ['id="cq-submit"'],
   },
 

@@ -16,7 +16,7 @@
  * through the tap door itself — the answer's digit key
  * clicked for encoding, the target chip clicked for
  * decoding — the number faint in its place, the check
- * lit green, nothing committed.
+ * ringed green, nothing committed.
  *
  * An ordinary session's boot is just its first turn. The
  * controller hands its context (deps) to create() once,
