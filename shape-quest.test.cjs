@@ -198,32 +198,33 @@ function contracts() {
     submitFaceContracts();
   }
 
-  /* ---- state-link parsing ---- */
-  {
-    const dom = boot('https://mathachoo.com/test/shape-quest.html');
-    const P = dom.window.ShapeQuest.parseScenario;
-    eq(P('#v=1&kind=shapes&shape=star&dir=find-name', '/test/shape-quest.html').shape,
-      'star', 'a well-formed link seeds its shape');
-    eq(P('#v=1&kind=shapes&shape=star&dir=find-name', '/shape-quest.html'),
-      null, 'state links are /test/ only');
-    eq(P('#v=1&kind=shapes&shape=hexagon&dir=find-name', '/test/shape-quest.html'),
-      null, 'hexagon is not a Stage 1 link');
-    eq(P('#v=1&kind=shapes&shape=star&shape=star&dir=find-name', '/test/shape-quest.html'),
-      null, 'a duplicated key is not a state link');
-    eq(P('#v=1&kind=shapes&shape=star', '/test/shape-quest.html'),
-      null, 'a link without a direction is not a state link');
-    eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle',
-        '/test/shape-quest.html').preview,
-      'circle', 'a preview key naming a bank shape seeds a standing preview');
-    eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=hexagon',
-        '/test/shape-quest.html'),
-      null, 'a preview key naming no bank shape is not a state link');
-    eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle&preview=circle',
-        '/test/shape-quest.html'),
-      null, 'a duplicated preview key is not a state link');
-    dom.window.close();
-  }
+  stateLinkParsing();
+}
 
+/* ---- state-link parsing ---- */
+function stateLinkParsing() {
+  const dom = boot('https://mathachoo.com/test/shape-quest.html');
+  const P = dom.window.ShapeQuest.parseScenario;
+  eq(P('#v=1&kind=shapes&shape=star&dir=find-name', '/test/shape-quest.html').shape,
+    'star', 'a well-formed link seeds its shape');
+  eq(P('#v=1&kind=shapes&shape=star&dir=find-name', '/shape-quest.html'),
+    null, 'state links are /test/ only');
+  eq(P('#v=1&kind=shapes&shape=hexagon&dir=find-name', '/test/shape-quest.html'),
+    null, 'hexagon is not a Stage 1 link');
+  eq(P('#v=1&kind=shapes&shape=star&shape=star&dir=find-name', '/test/shape-quest.html'),
+    null, 'a duplicated key is not a state link');
+  eq(P('#v=1&kind=shapes&shape=star', '/test/shape-quest.html'),
+    null, 'a link without a direction is not a state link');
+  eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle',
+      '/test/shape-quest.html').preview,
+    'circle', 'a preview key naming a bank shape seeds a standing preview');
+  eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=hexagon',
+      '/test/shape-quest.html'),
+    null, 'a preview key naming no bank shape is not a state link');
+  eq(P('#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle&preview=circle',
+      '/test/shape-quest.html'),
+    null, 'a duplicated preview key is not a state link');
+  dom.window.close();
 }
 
 async function main() {
@@ -533,12 +534,10 @@ async function main3() {
 }
 
 /* ---- dead audio: a correct submit can NEVER soft-lock
- * (Matt, 2026-12-30, build b048142: "it feels like I
- * submitted the correct answer and now I'm completely
- * stuck and can't click anything to go forward"). With
- * every speech await hanging, the celebration must still
- * present within a bounded time, Next must stand present
- * and enabled, and Next must advance. Both directions. */
+ * (Matt, 2026-12-30, build b048142). With every speech
+ * await hanging, the celebration must still present
+ * within a bounded time, Next present and enabled, and
+ * Next must advance. Both directions. */
 async function deadDrive(url, targetId, listFn, label) {
   const dom = bootDead(url);
   const doc = dom.window.document;
@@ -555,8 +554,7 @@ async function deadDrive(url, targetId, listFn, label) {
   eq(doc.getElementById('celebrate-banner').hidden, false,
     label + ': the celebration presents within the bound');
   const next = doc.getElementById('new-mystery');
-  ok(!next.hidden && !next.disabled,
-    label + ': Next stands present and enabled with sound dead');
+  ok(!next.hidden && !next.disabled, label + ': Next stands present and enabled with sound dead');
   let advanced = false;
   for (let i = 0; i < 4 && !advanced; i++) {
     if (!next.hidden) next.click();
@@ -575,9 +573,8 @@ async function deadAudio() {
     'triangle', chips, 'dead-audio find-name');
 }
 
-/* ---- the preview state link: a correct preview stands
- * on arrival, so ONE ✓ tap reproduces the post-submit
- * state (the soft-lock's delivery scenario). ---- */
+/* ---- the preview state link: a correct preview stands on
+ * arrival, so ONE ✓ tap reproduces the post-submit state. ---- */
 async function previewScenario() {
   const dom = boot('https://mathachoo.com/test/shape-quest.html' +
     '#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle');

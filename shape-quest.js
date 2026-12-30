@@ -93,17 +93,16 @@
   function shuffled(items) {
     var out = items.slice();
     for (var i = out.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = out[i]; out[i] = out[j]; out[j] = t;
+      var j = Math.floor(Math.random() * (i + 1)), t = out[i];
+      out[i] = out[j]; out[j] = t;
     }
     return out;
   }
 
   var spec = parseScenario(window.location.hash || '',
     window.location.pathname || '');
-  /* A plan-driven arrival is consumed exactly once; it
-   * carries the rotation snapshot across the page change so
-   * shape progress survives the mix, like the word page's. */
+  /* A plan-driven arrival is consumed exactly once; it carries
+   * the rotation snapshot across the page change, like Word's. */
   var planArrival = (!spec && window.SolveSession && window.SolveSession.shapesArrival)
     ? window.SolveSession.shapesArrival() : null;
 
@@ -124,8 +123,7 @@
   }
 
   /* ---------- the tap-result lock (the correct sequence's
-   * alone, as on the Count page: a wrong pick never takes
-   * it) ---------- */
+   * alone, as on Count: a wrong pick never takes it) ---------- */
   var resultLock = false;
   var replayLock = false;
   function beginResult() { resultLock = true; syncResultLock(); }
@@ -135,13 +133,10 @@
     syncResultLock();
   }
   /* The choices' pressable state as a pure reflection of
-   * the encounter state — Word Solve's keyboard sync
-   * (reading-keyboard.js) applied here: a choice is disabled
-   * exactly when the encounter says so — the result lock, or
-   * this item retired by a wrong submit (cur.tried) — and a
-   * tried item carries the `locked` class (grey in
-   * shape-quest.css). Re-derived after every change, so no
-   * lock release can resurrect a retired item. */
+   * the encounter state — Word Solve's keyboard sync applied
+   * here: a choice is disabled exactly when the encounter
+   * says so (the result lock, or cur.tried — retired by a
+   * wrong submit, carrying the grey `locked` class). */
   function syncChoiceStates() {
     Array.prototype.forEach.call(
       document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
@@ -193,23 +188,21 @@
   /* ---------- session state, as data (for the suites) ---------- */
   window.ShapeQuest.chantText = function () { return lastChant; };
   window.ShapeQuest.statText = function () {
-    return 'Encounters completed: ' + stats.encounters +
-      ' · First-submit completions: ' + stats.firstSubmits +
-      ' · Exercises done: ' + exercisesDone +
+    return 'Encounters completed: ' + stats.encounters + ' · First-submit completions: ' +
+      stats.firstSubmits + ' · Exercises done: ' + exercisesDone +
       ' · Introduced: ' + session.introducedIds().join(', ');
   };
   window.ShapeQuest.rotationText = function () {
     return rotation.active.map(function (w) {
-      return w.id + ' · stage ' + w.stage + ' · streak ' + w.streak +
-        ' · encounters ' + w.encounters + ' · counter ' + rotation.counters[w.id];
+      return w.id + ' · stage ' + w.stage + ' · streak ' + w.streak + ' · encounters ' +
+        w.encounters + ' · counter ' + rotation.counters[w.id];
     }).join('\n');
   };
   window.ShapeQuest.patternText = function () {
     var state = patternHost ? patternHost.sessionState() : null;
-    var a = PP.analyze(state && state.patternPlay
-      ? state.patternPlay : PP.createState());
-    return 'icons: ' + (a.icons.join(', ') || '—') +
-      ' · stash: ' + (a.stash || '—') + ' · cycles: ' + a.completedCycles;
+    var a = PP.analyze(state && state.patternPlay ? state.patternPlay : PP.createState());
+    return 'icons: ' + (a.icons.join(', ') || '—') + ' · stash: ' + (a.stash || '—') +
+      ' · cycles: ' + a.completedCycles;
   };
 
   /* ---------- the arrival (the session's first turn) ----------
@@ -227,12 +220,10 @@
     var label = btn.querySelector('span');
     if (arrivalPhase === 'song') {
       btn.hidden = false; btn.disabled = false;
-      if (label) label.textContent = 'Start';
-      btn.setAttribute('aria-label', 'Start');
+      if (label) label.textContent = 'Start'; btn.setAttribute('aria-label', 'Start');
     } else if (arrivalPhase === 'question') {
       btn.hidden = false; btn.disabled = true;
-      if (label) label.textContent = 'Listen';
-      btn.setAttribute('aria-label', 'Listen — the question is playing');
+      if (label) label.textContent = 'Listen'; btn.setAttribute('aria-label', 'Listen — the question is playing');
     } else if (arrivalPhase === 'open') {
       if (label) label.textContent = 'Hear again';
       btn.setAttribute('aria-label', 'Hear again');
@@ -245,10 +236,7 @@
   function setInput(open) {
     $('shape-choices').style.visibility = open ? '' : 'hidden';
     $('name-choices').style.visibility = open ? '' : 'hidden';
-    /* The ✓ row is input too: a seeded preview can stand
-     * during the arrival song, and its ✓ waits with the
-     * choices until the question opens. */
-    $('submit-row').style.visibility = open ? '' : 'hidden';
+    $('submit-row').style.visibility = open ? '' : 'hidden'; // the ✓ row is input too
   }
   function arrivalBegin() {
     arrivalPhase = 'song';
@@ -310,9 +298,7 @@
     } else if (done) done();
   }
   function speakItemName(id) {
-    if (voices && voices.speakShapeName) {
-      voices.speakShapeName(chantToken, id, voiceA(), null);
-    }
+    if (voices && voices.speakShapeName) voices.speakShapeName(chantToken, id, voiceA(), null);
   }
 
   /* ---------- encounter state ---------- */
@@ -320,11 +306,9 @@
 
   /* ---------- the ✓ submit (the shared door) ----------
    * reading-submit.js's button factory — the same mechanism
-   * Word Solve binds — derives the row's visibility from
-   * the encounter state alone (a preview stands, the
-   * encounter not complete). This page passes its own row /
-   * button elements and its own dispatch; the visibility
-   * rule and the press hand-off are the shared ones. */
+   * Word Solve binds — derives the row's visibility from the
+   * encounter state alone. This page passes its own elements
+   * and dispatch; the rule and hand-off are the shared ones. */
   var submitButton = window.ReadingSubmit ? window.ReadingSubmit.createButton({
     $: $,
     row: function () { return $('submit-row'); },
@@ -380,18 +364,12 @@
       showDisplay(shape);
       buildNameChoices(trio);
     }
-    /* A state link's preview seed: the named choice stands
-     * as this encounter's preview on arrival (no speech —
-     * the seed is a state, not a tap), so one ✓ tap
-     * reproduces the submit. Consumed by the first
-     * encounter that can stand it; a seed naming a shape
-     * outside the dealt trio stands nothing. */
+    /* A state link's preview seed: the named choice stands as
+     * this encounter's preview on arrival (no speech — the seed
+     * is a state, not a tap), so one ✓ tap reproduces the submit. */
     if (session.firstPreview) {
       var seedBtn = choiceEl(session.firstPreview);
-      if (seedBtn) {
-        cur.preview = { id: session.firstPreview };
-        seedBtn.classList.add('sq-preview');
-      }
+      if (seedBtn) { cur.preview = { id: session.firstPreview }; seedBtn.classList.add('sq-preview'); }
       session.firstPreview = null;
     }
     if (patternHost) patternHost.presentExercise();
@@ -537,13 +515,9 @@
       exerciseId: 'sq-' + encountersStarted + '-' + cur.id,
       praise: function (done) {
         if (voices && voices.speakCorrectResponse) {
-          /* The door takes the shape's ID (its other
-           * callers pass ids); passing the shape object
-           * here made the chant look the object up as an
-           * id, find nothing, and settle at once — the
-           * counted chant never sounded after a correct
-           * submit (found in the 2026-12-30 soft-lock
-           * diagnosis of this chain). */
+          /* The door takes the shape's ID; passing the object
+           * made the chant settle at once, unsounded (found in
+           * the 2026-12-30 soft-lock diagnosis of this chain). */
           voices.speakCorrectResponse(++chantToken, cur.id, voiceA(), voiceB(), {
             begin: function () { if (party && party.fadeMusic) party.fadeMusic(); },
             onStep: lightTrace,
