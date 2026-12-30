@@ -720,22 +720,24 @@ body:has(> .page .wq-board) #wq-submit.wq-submit-ready {
   0%, 100% { box-shadow: var(--tap-edge), 0 6px 18px rgba(23,100,63,.35); }
   50% { box-shadow: var(--tap-edge), 0 6px 28px rgba(23,100,63,.6); }
 }
-@media (prefers-reduced-motion: reduce) {
-  body:has(> .page .wq-board) #wq-submit.wq-submit-ready { animation: none; }
-}
-/* Shape Solve's ✓ submit wears the same ready face, from
- * the same shared derivation (reading-submit.js raises the
- * same class on this page's button): filled confirm green,
- * white check, the same invitation pulse keyframes. Declared
- * for the shapes board beside Word's, so the gesture reads
- * identically in both games. */
+/* Shape Solve's ✓ submit ADOPTS Word's ready face above
+ * (Matt, 2026-12-30 09:00: the white-background ruling,
+ * applied to Shapes by adopting the shared treatment, not
+ * a shapes variant): the #319 filled-green face and its
+ * white-check recolour are deleted, and this page's button
+ * — which keeps its row seating (the Enter seat is Word's
+ * layout only) and is hidden until a preview stands —
+ * wears exactly Word's ready treatment: the face stays
+ * Button Whites (the whites list above paints it; no rule
+ * here repaints it), the ring is the confirm green
+ * (#17643F) of its border rule above, the check asset
+ * shows in its own teal paints, and the same invitation
+ * pulse breathes the same green glow. Reduced motion
+ * keeps the ring, still. */
 body:has(> .page .sq-board) #sq-submit.wq-submit-ready {
-  background:#17643F;color:#fff;
   animation:wq-submit-pulse 2.2s ease-in-out infinite;
 }
-body:has(> .page .sq-board) #sq-submit.wq-submit-ready .sq-submit-icon {
-  filter:brightness(0) invert(1);
-}
 @media (prefers-reduced-motion: reduce) {
+  body:has(> .page .wq-board) #wq-submit.wq-submit-ready,
   body:has(> .page .sq-board) #sq-submit.wq-submit-ready { animation: none; }
 }

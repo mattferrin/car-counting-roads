@@ -1389,8 +1389,12 @@ const ENTRIES = [
     // never disabled, so no disabled face is declared. Its
     // one visible state is the ready variant below — the
     // shared factory raises the same wq-submit-ready class
-    // here, and the harmony sheet declares the same filled
-    // face for this board.
+    // here, and Shapes ADOPTS Word's ready treatment
+    // (Matt, 2026-12-30 09:00): the #319 filled-green face
+    // is deleted; the face stays white, ready reads from
+    // the green ring (its border rule) and the slow glow
+    // pulse, and the check asset keeps its own colours.
+    // There is no shapes-specific ready variant.
     exception: null,
     expect: {
       rest: { background: '#ffffff', color: '#17643F', borderWidth: '2px', borderStyle: 'solid', borderColor: '#17643F', shadow: RAISED },
@@ -1398,12 +1402,16 @@ const ENTRIES = [
     },
     variants: [
       { name: 'ready', addClasses: ['wq-submit-ready'],
-        expect: { rest: { background: '#17643F', color: '#ffffff' } } },
+        expect: { rest: { background: '#ffffff', color: '#17643F' } } },
     ],
+    // (No claim for the ready rule, exactly as Word's entry
+    // above: it declares no face property — the glow is
+    // shadow inside its keyframes — so it is not a face
+    // selector. The ready variant still resolves, and its
+    // expect pins the face white under the class.)
     claims: [
       'body:has(> .page .sq-board) #sq-submit',
       'body:has(> .page .sq-board) #sq-submit:active:not(:disabled)',
-      'body:has(> .page .sq-board) #sq-submit.wq-submit-ready',
     ],
     anchors: ['id="sq-submit"'],
   },
