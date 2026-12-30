@@ -37,10 +37,7 @@
   }
 
   function nakedSuccess() {
-    var events = S.rotation.record(S.cur().id, { firstTap: true, naked: true });
-    S.stats.encounters++;
-    S.stats.firstTaps++;
-    S.stats.nakedReads++;
+    var events = S.recordCompletion(S.cur().id, { firstTap: true, naked: true });
     S.renderEquation(true);
     S.showParty(S.cur().word, true, events, true);
   }
