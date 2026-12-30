@@ -76,6 +76,9 @@ function wiringTenOnlyHold() {
      pot.includes('drawSongTenBox(anchor, finalCars)') &&
      (pot.match(/drawCompletionTenBox\(\);/g) || []).length === 2,
     'the main exercise\'s settled completion draws the ten\'s outline beside the answer box at both settle points — arriving at the answer never retires the ten (Matt, 2026-12-30)');
+  ok(pot.includes('boxSpecs.push({ target: target, el: box, pad: p });') &&
+     pot.includes('var p = spec.pad || 5;'),
+    'a box keeps the pad it was drawn with: the one box sync honours the recorded pad, so the ten\'s wide outer ring survives the dance\'s per-frame re-sync instead of snapping back over the answer\'s box');
 }
 function wiringSpeakReplay() {
   const pot = read('power-of-ten.js');
