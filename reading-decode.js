@@ -479,10 +479,8 @@ function finishTraceNow() {
   if (svg) svg.classList.add('wq-trace-hold');
 }
 
-
 function revealDecodeChoices() {
-  if (!S.cur() || !S.cur().decoding || S.cur().stage === 4 ||
-      S.cur().done) return;
+  if (!S.cur() || !S.cur().decoding || S.cur().stage === 4 || S.cur().done) return;
   var trio = S.W.decodeTrio(S.cur().word, S.cur().pos, Math.random);
   S.cur().trio = trio;
   var host = S.$('decode-choices');

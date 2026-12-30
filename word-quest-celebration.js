@@ -169,20 +169,11 @@
       nextBtn.classList.add('show');
     }
 
-    /* A completion whose landing completed the pattern is
-     * the pattern celebration — the same opts shape the
-     * Solve win path presents (patternPlay rides the
-     * ordinary presentation). Ordinary completions pass
-     * null and present exactly as they always have.
-     * opts.quietSong (an interrupted presentation): the
-     * completion landed because a press cut its spoken
-     * sequence — Hear again, a key tap, a mute — and that
-     * press's own sound owns the air, so the presentation
-     * is staged with its song already interrupted: the
-     * latch below is set, not cleared, and the song trigger
-     * is never pulled, so no attempt (and no controller
-     * retry of one) can start the song over the speech
-     * that replaced the sequence. */
+    /* patternCompletion: the pattern celebration rides the
+     * ordinary presentation; ordinary completions pass null.
+     * opts.quietSong — an interrupted presentation (a press
+     * cut the sequence; its sound owns the air): the song
+     * latch is set, never cleared; the trigger never pulled. */
     function present(patternCompletion, opts) {
       songInterrupted = false; // a new presentation re-arms its song
       showBanner();

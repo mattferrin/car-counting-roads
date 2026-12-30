@@ -41,9 +41,7 @@
      * first-tap rescue: the chant waits until the song has
      * started (its begin then fades the song) or the attempt
      * has settled, bounded by the transport's defer window
-     * (2500 ms) plus a cold load's fetch+decode allowance —
-     * a slower load is a failed frame, and the chant
-     * proceeds alone. No live attempt: it begins at once. */
+     * plus a cold load's allowance. No live attempt: at once. */
     function framedChant(tok, opening, armWatchdog) {
       var begin = function () {
         if (tok === token()) runChant(tok, armWatchdog);
@@ -129,20 +127,16 @@
       }
     }
     var lastBegan = 0; // the last chant token that began sounding
-    /* The latest chant run's token. A chant's finish settles
-     * its encounter's board only while it is still the
-     * encounter's chant: a replay supersedes by taking this
-     * slot (its own finish settles the board at its end),
-     * while a letter tap or rival answer that cut the chant
-     * short never takes it — the cut chant's finish then
-     * reveals the choices itself, so pre-empting the chant
-     * can never strand the encounter without them. The
-     * encounter identity is the guard's other half: a chant
-     * from a previous encounter settles nothing here. */
-    var activeChantTok = 0;
     function runChant(tok, armWatchdog, keepBoard) {
       var enc = cur();
-      activeChantTok = tok;
+      /* The encounter's chant slot (a property of this
+       * function — one runner per session): a replay takes
+       * it and its own finish settles the board; a letter
+       * tap or rival answer that cut this chant never does,
+       * so the cut chant's finish below still reveals the
+       * choices — a pre-emption cannot strand the encounter.
+       * The encounter identity is the guard's other half. */
+      runChant.activeTok = tok;
       var started = false, done = false;
       var finish = function () {
         done = true;
@@ -151,7 +145,7 @@
         // A replay's finish leaves the board exactly as it
         // stands; only a chant whose choices never appeared
         // reveals them.
-        if (activeChantTok === tok &&
+        if (runChant.activeTok === tok &&
             (!keepBoard || !enc.choicesShown)) kb.reveal();
       };
       var begin = function () {

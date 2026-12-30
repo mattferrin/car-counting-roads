@@ -34,19 +34,14 @@
  *     already used — whose guard also keeps the stopped song
  *     from restarting over the replay (the celebration
  *     controller retries a failed song attempt once).
- *  3. THE SILENT ARRIVAL, AGAIN (same day, the real entry on
- *     iOS — Drive H). The held branch covered a chant whose
- *     clips were decoded but whose context had not started;
- *     on the settings → picker entry the child's first page
- *     gesture is still ahead of her, and on iOS the DECODE
- *     itself is gated on the lock: the acquire grace expired
- *     with the clips still pending, the chant settled
- *     visual-only, and Hear again was the only ignition.
- *     "Not ready" while the context is locked now concludes
- *     nothing — the chant holds, and the rescue's adoption
- *     re-acquires on the live context; clip and song loads
- *     are bounded, so a wedged decode resolves as a
- *     retryable failure instead of a life sentence.
+ *  3. THE SILENT ARRIVAL, AGAIN (same day, iOS — Drive H).
+ *     The held branch covered decoded clips on a stopped
+ *     context; on the settings → picker entry the DECODE
+ *     itself is gated on the lock, the grace expired with
+ *     the clips pending, and the chant settled visual-only.
+ *     "Not ready" while locked now concludes nothing — the
+ *     chant holds, the rescue re-acquires live, and clip
+ *     and song loads are bounded, never life sentences.
  *
  * The drives below boot the REAL page stack (transport
  * included) on an AudioContext stub whose resume lands only
@@ -128,9 +123,7 @@ function bootFraming(url, startState, opts) {
         return new Promise((res) => setTimeout(() => res(buf),
           opts.slowCloseMs));
       }
-      /* Drive H's device condition (iOS): a decode issued
-       * while the context is locked stays pending until the
-       * unlock — it does not fail, it waits. */
+      /* Drive H (iOS): a locked context's decode waits. */
       if (opts && opts.gateDecode) {
         return new Promise((res) => {
           const poll = () => {
@@ -273,10 +266,9 @@ pending.push(async () => {
 
 /* ---- Drive B: warm entry, and Hear again interrupts ---------
  * The context runs from the start: the chant announces on
- * arrival with no tap at all. After the completion, the
- * celebration song sounds; Hear again stops it and the chant
- * replays in the clear — the banner (and Next) untouched, and
- * the stopped song never restarts over the replay. */
+ * arrival with no tap at all. After the completion, Hear
+ * again stops the celebration song and the chant replays in
+ * the clear — banner untouched, the song never restarting. */
 pending.push(async () => {
   const { dom, doc, sounded, sources } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
@@ -313,24 +305,15 @@ pending.push(async () => {
 
 /* ---- Drive C: Next while the celebration song is still
  * loading (Matt, 2026-12-29, first amendment) ---------------
- * On device the celebration song's decode can outlast the
- * child's tap on Next: the attempt is in flight, nothing is
- * sounding yet, and the tap must retire it for good — the
- * song may never start over what the advance brought next.
- * The shared celebration controller's cancel is the advance
- * door on every Solve page, and it now retires the
- * presentation's song lifecycle itself; the word page's
- * Next reaches it through the binding's cancel, as Solve's
- * newProblem teardown does. Before, cancel left the
- * lifecycle armed (the song state is the presentation's,
- * reset only by the next present), and whether a late
- * start could follow the advance depended on the order
- * the abort, the retry and the stage teardown happened to
- * land in; the retirement makes the outcome independent
- * of that ordering. (Solve's Next is additionally gated
- * until its presentation settles — its done() is held for
- * the song — which is why the wide-open window was the
- * word page's to hit: its Next is live from frame one.) */
+ * The song's decode can outlast the tap on Next: the tap
+ * must retire the in-flight attempt for good. The shared
+ * controller's cancel — the advance door on every Solve
+ * page, reached here through the binding's cancel — now
+ * retires the presentation's song lifecycle itself; before,
+ * whether a late start followed the advance depended on
+ * abort/retry/teardown ordering. (Solve's Next is gated
+ * until its presentation settles; the word page's is live
+ * from frame one — the wide-open window was its to hit.) */
 pending.push(async () => {
   const { dom, doc, sounded } = bootFraming(
     'https://mathachoo.com/test/word-quest.html', 'running',
@@ -362,17 +345,12 @@ pending.push(async () => {
 
 /* ---- Drive D: Hear again, then Next mid-replay (Matt,
  * 2026-12-29, second amendment — the generalised rule) -----
- * Advancing cancels WHATEVER audio is playing, whichever
- * control started it: a Hear again replay in flight at the
- * tap on Next fades/cancels with everything else, and the
- * next encounter starts clean. The word page's speech lived
- * on its own channel with no advance stop at all — Next
- * silenced the celebration and left the replay stepping
- * into the new encounter. The advance now runs the page's
- * one speech stopper (the pagehide/mute duty) alongside the
- * celebration cancel, at the Next handler and again at
- * startEncounter's head, so a framing that begins by any
- * door begins clean. */
+ * Advancing cancels WHATEVER is playing, whichever control
+ * started it. The word page's speech had no advance stop at
+ * all — Next silenced the celebration and left a replay
+ * stepping into the new encounter; the advance now runs
+ * the page's one speech stopper alongside the celebration
+ * cancel, at Next and at startEncounter's head. */
 pending.push(async () => {
   const { dom, doc, sounded, sources } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
@@ -421,18 +399,11 @@ pending.push(async () => {
 
 /* ---- Drive E: Hear again DURING the correct sequence
  * (Matt, 2026-12-29, the overlap itself) ----------------------
- * The correct sequence is still stepping — praise heard, the
- * word's own sequence under way — and the child presses Hear
- * again. The replay's chain supersedes the sequence's, and
- * the sequence chain's ending used to fire its completion
- * callback as if it had played out: the party presented on
- * the spot and its celebration song started — while the
- * replayed chant was stepping on the other channel, the two
- * duetting (the fade is an event, not a state: it had fired
- * before the song attempt existed). Now a cut chain ends
- * INTERRUPTED: the completion still lands — the party
- * presents — but as an interrupted presentation, its song
- * suppressed, so the replay owns the air alone. */
+ * The replay supersedes the still-stepping sequence, whose
+ * ending used to fire its completion callback as if played
+ * out: the party presented and its song started under the
+ * replay — a duet. A cut chain now ends INTERRUPTED: the
+ * party still presents, its song suppressed. */
 pending.push(async () => {
   const { dom, doc, sounded } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
@@ -459,15 +430,10 @@ pending.push(async () => {
 });
 
 /* ---- Drive F: a minor key DURING the rival response
- * (Matt, 2026-12-29: "ignore button presses and keep
- * playing") ---------------------------------------------------
- * The rival response is stepping and the child taps an
- * exploring key. The key's speech door used to pass the
- * LIVE chant token — the rival chain's own — and the
- * channel's same-token guard swallowed the tap whole: no
- * letter name, and the rival played on. Key speech now
- * takes its own token, like every speech start: the tap
- * is heard, and what was playing stops. */
+ * (Matt, 2026-12-29: "ignore button presses") ----------------
+ * Key speech used to pass the LIVE chant token — the rival
+ * chain's own — and the same-token guard swallowed the tap
+ * whole. It now takes its own token: heard, and pre-empting. */
 pending.push(async () => {
   const { dom, doc, sounded } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
@@ -479,9 +445,7 @@ pending.push(async () => {
   kKey.click();
   await until(() => sounded.some((u) => /praise-almost/.test(u)),
     'the rival response begins (praise heard)');
-  /* Any minor key will do — the trio's third member is a
-   * random neighbour, so the drive takes whichever key the
-   * board itself left minor. */
+  /* Any minor key — the trio's neighbour is random. */
   const xKey = doc.querySelector('.wq-key-small');
   const xName = 'letter-name-' + xKey.dataset.letter;
   xKey.click();
@@ -497,13 +461,9 @@ pending.push(async () => {
 
 /* ---- Drive G: a key tap DURING decoding's correct
  * sequence ---------------------------------------------------
- * The same swallow, on the inverse operation, with the
- * completion behind it: a key tap while the reward sequence
- * steps was dropped by the shared token, and the sequence
- * played out into a full-song party the tap never touched.
- * Now the tap pre-empts: its letter sound is heard, the
- * sequence is cut, and the party that lands is the
- * interrupted, songless kind. */
+ * The same swallow on the inverse operation: the tap now
+ * pre-empts — its sound heard, the sequence cut, and the
+ * party that lands the interrupted, songless kind. */
 pending.push(async () => {
   const { dom, doc, sounded } = bootFraming(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode',
@@ -529,20 +489,10 @@ pending.push(async () => {
 
 /* ---- Drive H: the locked entry, decodes gated on the
  * unlock (Matt, 2026-12-29 — the silent arrival recurs) -----
- * The real settings → picker entry on iOS: no gesture has
- * happened on THIS page, so its contexts are locked — and
- * on iOS a decode issued on a locked context can stay
- * pending until the first gesture. The framing fix held a
- * chant whose clips were decoded but whose context had not
- * started; on this path the DECODE is the gated step, and
- * the acquire grace expired with the clips still pending:
- * the chant settled VISUAL-ONLY (choices revealed, rescue
- * never armed) and only Hear again — pressed after the
- * unlock, its decodes landing at once — ever sounded. Now
- * "not ready" while the context is locked concludes
- * nothing: the chant holds, the first tap's rescue
- * re-acquires on the live context, and the arrival plays
- * whole — opening song, then the chant, then the choices. */
+ * Header item 3's path, modelled exactly: decodes pending
+ * until the unlock. Pre-fix the chant settled visual-only
+ * inside the grace; now it holds, and the first tap's
+ * rescue plays the arrival whole — song, chant, choices. */
 pending.push(async () => {
   const { dom, w, doc, sounded, sources, kit } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'suspended',
@@ -569,7 +519,6 @@ pending.push(async () => {
     'locked entry: the chant\u2019s begin faded the song — it yields, never duets');
   await until(() => doc.getElementById('trio-zone').hidden === false,
     'the choices reveal when the rescued chant ends');
-  ok(true, 'locked entry: the choices reveal when the rescued chant ends');
   dom.window.close();
 });
 
@@ -625,7 +574,7 @@ pending.push(async () => {
      binding.includes('songInterrupted = true; return;'),
     'wiring: an interrupted presentation is staged with its song suppressed');
   ok(chant.includes('speakRivalResponse(deps.bumpToken(), rivalId') &&
-     chant.includes('activeChantTok === tok'),
+     chant.includes('runChant.activeTok === tok'),
     'wiring: the rival answer takes its own token; a chant\u2019s finish settles its own encounter');
   const page = read('word-quest.js');
   ok(page.includes('voices.speakLetter(++chantToken, kind, key'),
@@ -641,9 +590,8 @@ pending.push(async () => {
 }
 
 /* The drives run one at a time: each models wall-clock
- * races (defer windows, decode deadlines) at production
- * durations, and four pages racing one contended event
- * loop would measure the machine, not the contract. */
+ * races at production durations, and pages racing one
+ * contended loop would measure the machine, not the contract. */
 (async () => {
   for (const run of pending) await run();
 })().then(() => {
