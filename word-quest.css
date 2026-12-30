@@ -99,6 +99,29 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * card, behind the letters and the Hear again button, and can
  * never spill onto the picture or the keyboard below. */
 .eqbar { overflow: hidden; }
+/* One larger question box (Matt, 2026-12-30): the card now
+ * carries the word, the picture and Hear again in one stack,
+ * and wears more interior room than the shared sheet's
+ * equation bar — the room the alphabet line's neighbours
+ * need to stand clear of the answered box and the card's
+ * edges at a completion (his ROBOT screenshot: Q clipped at
+ * the card's top-left edge, S crowded behind the R box). */
+.eqbar { padding: 24px 18px 14px; }
+/* The completion composition (quest-celebration.css) compacts
+ * every quest card's padding while the banner shows — on the
+ * Solve cards, whose equation stands alone. This card carries
+ * the word, the picture and the button, and the alphabet line
+ * is laid out against the card at the completion: compacting
+ * the padding under it would move the word inside its own
+ * stream and take back the neighbours' room at exactly the
+ * moment Matt reads them (his ROBOT screenshot is the party
+ * state). The word card keeps its room in both states — the
+ * compaction's selector, restated in the page's own sheet
+ * with the header element named, so it holds. */
+.page:has(#celebrate-banner.show) header.eqbar { padding: 24px 18px 14px; }
+/* The arrival cover hides the word until Start: the hidden
+ * attribute is the whole rule, as for the picture. */
+#word-equation[hidden] { display: none; }
 /* The answered letter, much larger in its yellow box: the box
  * is the station the alphabet line streams through. Only the
  * revealed box grows — the word's other letters keep their

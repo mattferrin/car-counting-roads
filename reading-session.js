@@ -117,6 +117,20 @@
         lastPlayed: 'dog', debutId: null, log: ['seed decode-sun scenario'] });
       out.firstPick = { id: 'sun', via: 'forced' };
     },
+    /* ROBOT at stage 1 — the arrival screenshot's own word
+     * (Matt, 2026-12-30): R is deep in the alphabet, so its
+     * completion is where the alphabet line's neighbours
+     * (Q before, S after) are hardest to keep clear of the
+     * answered box and the card's edges. One tap away for
+     * the eye: Start, the chant, then R's completion. */
+    'robot': function (rotation, out) {
+      rotation.restore({
+        active: [entryState('robot', 1, 0, 0, 0), entryState('melon', 1, 0, 0, 0),
+          entryState('lemon', 1, 0, 0, 0)],
+        counters: { robot: 0, melon: 2, lemon: 1 }, retired: [], parked: [],
+        lastPlayed: 'lemon', debutId: null, log: ['seed robot scenario'] });
+      out.firstPick = { id: 'robot', via: 'forced' };
+    },
     'rotation': function (rotation, out) {
       rotation.restore({
         active: [entryState('cat', 2, 1, 4, 2), entryState('dog', 1, 0, 3, 1),
@@ -144,6 +158,11 @@
      * completion moment itself, the finished word revealed
      * with the line already across it. */
     if (spec.scenario === 'alpha') { out.skipChant = true; out.startCompleted = true; }
+    /* The arrival link parks the session in its Start state
+     * (the hold in reading-chant.js's arrival): the song leg
+     * settles and Start stays up for inspection, exactly the
+     * state an ordinary arrival shows while its song plays. */
+    if (spec.scenario === 'arrival') { out.holdStart = true; }
   }
 
   function create(spec, mode) {
@@ -203,7 +222,7 @@ var SCENARIOS = ['fresh', 'stage4', 'naked', 'shift', 'caps', 'rotation',
   'rival', 'placement', 'sounds4', 'sounds5', 'digraph',
   'cake-middle', 'sun-middle', 'hammer-final', 'pig-middle',
   'decode', 'decode-rival', 'decode-stage4', 'decode-naked', 'alpha',
-  'decode-sun'];
+  'decode-sun', 'arrival', 'robot'];
 
 function validPair(key, value) {
   if (key === 'v') return value === '1';

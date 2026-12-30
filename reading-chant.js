@@ -231,12 +231,108 @@
     var replay = createReplay({
       el: deps.el, mode: deps.mode, current: deps.current,
       party: party, bumpToken: deps.bumpToken,
+      arrivalPress: deps.arrivalPress,
       noteChant: noteChant, runChant: runChant });
 
     return { playChant: playChant, runChant: runChant,
       chantWith: chantWith, correctWith: correctWith,
       playRivalResponse: playRivalResponse,
       openEncounter: openEncounter };
+  }
+
+  /* ============ the arrival: Start, once ============
+   * The session arrival (Matt, 2026-12-30), Count Solve's
+   * one-button lifecycle (count-arrival.js) carried to this
+   * page: the page opens behind its opening song with the
+   * one speech button reading START — the picture and the
+   * keyboard are not up, the question has not been dealt —
+   * and exactly one of two things begins the session: the
+   * song finishes (the shared framing gate at its 'finished'
+   * settle, the same gate Count arms), or the Start tap
+   * (the song fades through the door and the encounter is
+   * dealt at once). Start is never seen again: from the
+   * begin on, the button is Hear again in its seat under
+   * the picture, owned by the replay below.
+   *
+   * The song attempt is claimed under the FIRST encounter's
+   * own exercise id (the controller passes its playOpening
+   * for the id its first openEncounter will use), so the
+   * encounter's own opening attempt, when it comes, finds
+   * the claim already made and the chant follows at once —
+   * the song sounds once, at the arrival, and the per-
+   * encounter framing inside the session is untouched.
+   *
+   * The declared variant against Count's arrival: Count
+   * deals its encounter first and defers only the question
+   * utterance; Word's question IS its encounter (the chant
+   * is dealt with it), so this arrival defers the deal
+   * itself — deps.begin deals the first encounter. The
+   * state-link hold (dev only, seeded by reading-session.js)
+   * parks the arrival in the Start state after the song leg
+   * settles, so the state can be looked at; it cannot occur
+   * in an ordinary session. */
+  function createArrival(deps) {
+    var btn = deps.button;
+    var label = btn ? btn.querySelector('span') : null;
+    var gate = window.SolveFraming ? window.SolveFraming.gate() : null;
+    var phase = 'idle'; // idle | song | open
+    var startPressed = false;
+
+    function render() {
+      if (!btn) return;
+      if (phase === 'song') {
+        btn.hidden = false;
+        btn.disabled = false;
+        if (label) label.textContent = 'Start';
+        btn.setAttribute('aria-label', 'Start');
+      } else if (phase === 'open') {
+        if (label) label.textContent = 'Hear again';
+        btn.setAttribute('aria-label', 'Hear again');
+      }
+    }
+
+    /* The gate's run: the song leg has settled (finished,
+     * died, or been released by the Start tap). Under the
+     * hold an unreleased settle parks instead — the Start
+     * state stays up for inspection. */
+    function gateRun() {
+      if (phase !== 'song') return;
+      if (deps.hold === 'song' && !startPressed) return;
+      phase = 'open';
+      render();
+      deps.begin();
+    }
+
+    /* Open the arrival: the button becomes Start and the
+     * opening song is attempted, claimed for the first
+     * encounter. The encounter is NOT dealt yet. */
+    function start() {
+      phase = 'song';
+      startPressed = false;
+      render();
+      var opening = deps.playOpening();
+      if (gate) {
+        gate.arm({ attempt: opening, settle: 'finished',
+          isPlaying: deps.isPlaying, boundMs: 6000, run: gateRun });
+      } else gateRun();
+    }
+
+    /* The button's press, while the arrival owns it: the
+     * Start handoff (the song fades through the door, the
+     * encounter is dealt at once). Any other phase leaves
+     * the press to the replay. */
+    function press() {
+      if (phase !== 'song') return false;
+      startPressed = true;
+      deps.fadeMusic();
+      if (gate && gate.isArmed()) gate.release();
+      else gateRun();
+      return true;
+    }
+
+    return { start: start, press: press,
+      active: function () { return phase === 'song'; },
+      state: function () { return phase; } };
   }
 
   /* ============ the replay: Hear again and its lock ============
@@ -266,6 +362,10 @@
       if (replayToken === tok) releaseReplay();
     }
     function onHearAgain() {
+      /* While the arrival owns the button the press is the
+       * Start handoff, in either mode — the arrival answers
+       * first, and a consumed press never reaches the replay. */
+      if (env.arrivalPress && env.arrivalPress()) return;
       if (!env.current() || env.mode() !== 'encoding') return;
       /* Locked — a replay is already sounding: the press is
        * ignored whole. The disabled button swallows real
@@ -286,5 +386,5 @@
     env.el('chant-replay').addEventListener('click', onHearAgain);
     return { releaseFor: releaseFor };
   }
-  window.ReadingChant = { create: create };
+  window.ReadingChant = { create: create, createArrival: createArrival };
 })();
