@@ -88,10 +88,13 @@
      * rival — target + rival + one neighbour. */
     function build(live) {
       var kb = $('keyboard');
-      // The two modifier keys live outside the rows: rescue
-      // them before clearing, then seat them in their rows.
+      // The two modifier keys and the ✓ submit live outside
+      // the rows: rescue them before clearing, then seat them
+      // in their rows — the submit at the Enter seat, the
+      // right end of the home row, after L (Matt, 2026-12-30).
       kb.appendChild($('caps-btn'));
       kb.appendChild($('shift-btn'));
+      kb.appendChild($('wq-submit'));
       kb.querySelectorAll('.wq-krow').forEach(function (r) { r.remove(); });
       W.ROWS.forEach(function (rowStr, r) {
         var rowEl = el('div', 'wq-krow');
@@ -114,6 +117,7 @@
           }
           rowEl.appendChild(b);
         });
+        if (r === 1) rowEl.appendChild($('wq-submit'));
         kb.appendChild(rowEl);
       });
       syncState();

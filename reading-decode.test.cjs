@@ -213,8 +213,10 @@ function start(dom) {
     'decode: the tapped picture stands as the preview (dashed, not chosen)');
   eq(doc.getElementById('captions').textContent, '',
     'decode: a wrong picture shows no line');
-  eq(doc.getElementById('submit-row').hidden, false,
-    'decode: the ✓ shows while a preview stands');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'decode: the ✓ is live while a preview stands');
+  eq(doc.getElementById('wq-submit').closest('.wq-krow').dataset.row, 'asdfghjkl',
+    'decode: the ✓ keeps its Enter seat on the decoding board too');
   doc.getElementById('wq-submit').click();
   eq(other.disabled, false,
     'decode: a plain-wrong SUBMIT is NOT accepted either — it stays live (Power of Ten rules)');

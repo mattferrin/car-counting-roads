@@ -1059,28 +1059,38 @@ const ENTRIES = [
     // pressable, wearing math's confirm green (#17643F — the
     // keypad ✓ family's own border and ink, green being the
     // app's correct/go colour) so the answer button reads as
-    // the same gesture in both games. It is hidden whenever
-    // no preview stands, never disabled, so no disabled face
-    // is declared. Its one visible state is the ready
-    // variant below (Matt, 2026-12-30: the white face read
-    // as inactive on his device): whenever it stands, a
-    // preview is waiting, so the button wears the confirm
-    // treatment filled in — green face, white check — with
-    // the slow invitation pulse declared beside the other
-    // background-changing Word states after the whites list.
+    // the same gesture in both games. It is a keyboard key
+    // (Matt, 2026-12-30): seated permanently at the Enter
+    // seat — the right end of the home row — so the other
+    // keys never shift, and inert until a preview stands:
+    // disabled, flat like every disabled key (the house
+    // rule's stated exception for a keyboard key), its
+    // disabled face declared below. Its one live state is
+    // the ready variant (Matt, 2026-12-30: it must "look
+    // active, or selected, so they can submit it" — with
+    // the face kept white, per the button language): the
+    // white face unchanged, the prepared check asset in its
+    // own colours, the green ring, and the slow glow pulse
+    // (shadow only) declared after the whites list.
     exception: null,
     expect: {
       rest: { background: '#ffffff', color: '#17643F', borderWidth: '2px', borderStyle: 'solid', borderColor: '#17643F', shadow: RAISED },
+      disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
     variants: [
       { name: 'ready', addClasses: ['wq-submit-ready'],
-        expect: { rest: { background: '#17643F', color: '#ffffff' } } },
+        expect: { rest: { background: '#ffffff', color: '#17643F' } } },
     ],
+    // (No claim for the ready rule: it declares no face
+    // property — the glow is shadow inside its keyframes —
+    // so it is not a face selector. The ready variant above
+    // still resolves, and its expect pins the face white
+    // under the class, so a future repaint fails here.)
     claims: [
       'body:has(> .page .wq-board) #wq-submit',
       'body:has(> .page .wq-board) #wq-submit:active:not(:disabled)',
-      'body:has(> .page .wq-board) #wq-submit.wq-submit-ready',
+      'body:has(> .page .wq-board) #wq-submit:disabled',
     ],
     anchors: ['id="wq-submit"'],
   },

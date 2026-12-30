@@ -143,13 +143,15 @@ function keyByLetter(doc, letter) {
   ok(!kBtn.classList.contains('locked'), 'the rival tap leaves no locked class');
   eq(doc.querySelector('.wq-preview-letter').textContent, 'k',
     'the rival tap stands k in the blank as the preview');
-  eq(doc.getElementById('submit-row').hidden, false,
-    'a preview stands: the ✓ shows');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'a preview stands: the ✓ Enter key is live');
+  ok(doc.getElementById('wq-submit').classList.contains('wq-submit-ready'),
+    'a preview stands: the ✓ wears its ready face');
   doc.getElementById('wq-submit').click(); // the rival SUBMIT: Almost + the lock
   eq(kBtn.disabled, true, 'the rival submit locks k');
   ok(kBtn.classList.contains('locked'), 'the locked key wears the locked class');
-  eq(doc.getElementById('submit-row').hidden, true,
-    'the submit consumed the preview: the ✓ hides');
+  eq(doc.getElementById('wq-submit').disabled, true,
+    'the submit consumed the preview: the ✓ is inert again');
   const liveBefore = liveLetters(doc);
   // Case state is the encounter's too: arm Caps, then listen again.
   doc.getElementById('caps-btn').click();

@@ -327,7 +327,7 @@
     $('pic-use').setAttribute('href', '#' + word.pic);
     $('captions').textContent = '';
     renderEquation(false);
-    submitButton.sync(); // the new encounter's preview is null: submit hidden
+    submitButton.sync(); // the new encounter's preview is null: submit inert
     /* The pattern seat, as Count seats it: after the
      * encounter stands, before its chant. */
     if (patternHost) patternHost.presentExercise();
@@ -375,7 +375,7 @@
     syncSubmit: function () { submitButton.sync(); }
   });
   var submitButton = window.ReadingSubmit.createButton({
-    $: $, cur: function () { return cur; },
+    $: $, seated: true, cur: function () { return cur; },
     submit: function () {
       if (MODE === 'decoding') { window.ReadingDecode.submit(); return; }
       encSubmit.submit();
