@@ -2743,11 +2743,8 @@
       var rec = progression ? progression.recordSharedWin(stamp) : null;
       var completion = null;
       if (rec) {
-        /* The win settles the current slot (see
-         * patternSlotSettled): from here to the next
-         * exercise's presentation the strip offers no
-         * return for it, on this page whatever the shared
-         * journey's state says. */
+        /* The win settles the slot (patternSlotSettled):
+         * no return for it until the next exercise. */
         patternSlotSettled = true;
         updateSession();
         if (patternPlayEnabled()) {
@@ -2780,12 +2777,9 @@
           }
           /* The pattern step follows the win (presentWin's
            * rule, same exclusions): plan the post-win visit
-           * unless the shared journey's next slot is already
-           * the interior of a committed pair — a reservation,
-           * an inverse's mirror half, or a non-Power
-           * obligation. A word win always counts and is never
-           * a repair, so those two presentWin conditions hold
-           * by construction. */
+           * unless the journey's next slot is already the
+           * interior of a committed pair (a reservation, an
+           * inverse's mirror half, a non-Power obligation). */
           var follows = !gentle &&
             (!session.journey.obligation ||
               session.journey.obligation.kind === 'power') &&
