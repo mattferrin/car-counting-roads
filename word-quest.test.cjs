@@ -309,4 +309,28 @@ function mulberry(seed) {
   ok(!rot4.retired.includes('sun'), 'the word is no longer retired');
 }
 
+/* ---- one token per speech start (the #279 discipline) ----
+ * Every speech door takes its OWN token: a start that rides
+ * the live token shares whatever chain is stepping under it,
+ * and the channel's same-token guard swallows the new plan
+ * whole — the defect that ate rival answers and key taps
+ * (device, 2026-12-29). The controller's header asserts the
+ * rule; the stage-4 blend was the last door still riding the
+ * token (its letter chain is cut only because the call is
+ * synchronous — a stepping chain would swallow the blend).
+ * Pinned on the source so no future door can ride it. */
+{
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const controller = read('word-quest.js');
+  ok(/voices\.speakLetter\(\+\+chantToken/.test(controller) &&
+     /voices\.speakBlend\(\+\+chantToken/.test(controller),
+    'token discipline: every clip door in the controller takes its own token');
+  ok(!/voices\.speak\w+\(\s*chantToken\s*,/.test(controller),
+    'token discipline: no speech start rides the live token');
+  const chantSrc = read('reading-chant.js');
+  ok(chantSrc.includes('deps.bumpToken()') &&
+     !/speakRivalResponse\(deps\.token\(\)/.test(chantSrc),
+    'token discipline: the chant module dispatches only on bumped tokens');
+}
+
 console.log(`word-quest: ${checks} checks passed`);

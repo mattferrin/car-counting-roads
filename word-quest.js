@@ -91,7 +91,7 @@
   function speakSound(sound) { speakLetter('sound', sound); }
   function speakBlend(wordObj) {
     if (voices && voices.speakBlend) {
-      voices.speakBlend(chantToken, wordObj, null, null);
+      voices.speakBlend(++chantToken, wordObj, null, null);
     }
   }
   function stopSpeech() {
