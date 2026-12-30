@@ -79,12 +79,22 @@
 
     /* The whole → counted → whole chant for a shape,
      * tracing each counted step through onStep(step) as
-     * its number sounds. */
+     * its number sounds. The counted steps are the plan's
+     * step parts alone — the plan's whole parts are the
+     * name clips this function itself frames the steps
+     * with. (Found in the 2026-12-30 soft-lock diagnosis:
+     * this called chantPlan(id) with the id STRING, where
+     * the bank's plan takes the shape object, so the plan
+     * came back with no steps at all and the counted
+     * middle never sounded — the chain settled, but the
+     * chant was silently missing its middle.) */
     function speakChant(token, id, voiceA, voiceB, cbs) {
       var shape = Bank && Bank.shape(id);
       cbs = cbs || {};
       if (!shape) { if (cbs.done) cbs.done(); return; }
-      var steps = Bank.chantPlan(id);
+      var steps = Bank.chantPlan(shape).filter(function (part) {
+        return part.part === 'step';
+      });
       var chain = playClip(token, voiceA, 'shape-' + id, null);
       steps.forEach(function (step) {
         chain = chain.then(function () {

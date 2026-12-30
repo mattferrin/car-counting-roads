@@ -245,6 +245,10 @@
   function setInput(open) {
     $('shape-choices').style.visibility = open ? '' : 'hidden';
     $('name-choices').style.visibility = open ? '' : 'hidden';
+    /* The ✓ row is input too: a seeded preview can stand
+     * during the arrival song, and its ✓ waits with the
+     * choices until the question opens. */
+    $('submit-row').style.visibility = open ? '' : 'hidden';
   }
   function arrivalBegin() {
     arrivalPhase = 'song';
@@ -375,6 +379,20 @@
         'Which shape is this? Find its name.');
       showDisplay(shape);
       buildNameChoices(trio);
+    }
+    /* A state link's preview seed: the named choice stands
+     * as this encounter's preview on arrival (no speech —
+     * the seed is a state, not a tap), so one ✓ tap
+     * reproduces the submit. Consumed by the first
+     * encounter that can stand it; a seed naming a shape
+     * outside the dealt trio stands nothing. */
+    if (session.firstPreview) {
+      var seedBtn = choiceEl(session.firstPreview);
+      if (seedBtn) {
+        cur.preview = { id: session.firstPreview };
+        seedBtn.classList.add('sq-preview');
+      }
+      session.firstPreview = null;
     }
     if (patternHost) patternHost.presentExercise();
     syncSubmit(); // a fresh encounter never inherits a preview
@@ -519,7 +537,14 @@
       exerciseId: 'sq-' + encountersStarted + '-' + cur.id,
       praise: function (done) {
         if (voices && voices.speakCorrectResponse) {
-          voices.speakCorrectResponse(++chantToken, cur.shape, voiceA(), voiceB(), {
+          /* The door takes the shape's ID (its other
+           * callers pass ids); passing the shape object
+           * here made the chant look the object up as an
+           * id, find nothing, and settle at once — the
+           * counted chant never sounded after a correct
+           * submit (found in the 2026-12-30 soft-lock
+           * diagnosis of this chain). */
+          voices.speakCorrectResponse(++chantToken, cur.id, voiceA(), voiceB(), {
             begin: function () { if (party && party.fadeMusic) party.fadeMusic(); },
             onStep: lightTrace,
             done: function () { done(false); }
