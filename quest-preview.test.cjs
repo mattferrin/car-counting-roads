@@ -544,9 +544,26 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question',
-      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
-      'https://mathachoo.com/test/index.html#countQuest=session'],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links)');
+      'https://mathachoo.com/test/index.html#countQuest=session',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-name',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=square&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=square&dir=find-name',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=triangle&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=triangle&dir=find-name',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=rectangle&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=rectangle&dir=find-name',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=oval&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=oval&dir=find-name',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=diamond&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=diamond&dir=find-name',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=heart&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=heart&dir=find-name',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=star&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=star&dir=find-name',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-shape',
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-name'],
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links, then the Shape Solve links)');
   }
 
   /* ---- kind=inverse: the inverse-quest bridge ----
