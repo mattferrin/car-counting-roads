@@ -47,6 +47,22 @@
       ? 'mermaids' : 'cars';
   }
 
+  /* The pair's names, from the theme vocabulary: the
+   * encoding name is the world's objects → Number, the
+   * decoding name its inverse, and the section note counts
+   * the world's objects. Pure in the theme — the live
+   * repaints inside create() are built from these. */
+  function nameFor(op, theme) {
+    var v = root.ThemeVocab.forTheme(theme);
+    return op === 'encoding'
+      ? v.thingsTitle + ' → Number'
+      : 'Number → ' + v.thingsTitle;
+  }
+  function noteFor(theme) {
+    return 'Numbers in this range take turns. The game counts the ' +
+      root.ThemeVocab.forTheme(theme).things + '.';
+  }
+
   function create(deps) {
     var el = deps.el;
     var opRow = deps.opRow;
@@ -67,17 +83,6 @@
      * world in this same panel, so the names can never go
      * stale behind the toggle. */
     var worldNow = familyWorld();
-    function nameFor(op, theme) {
-      var v = root.ThemeVocab.forTheme(theme);
-      return op === 'encoding'
-        ? v.thingsTitle + ' → Number'
-        : 'Number → ' + v.thingsTitle;
-    }
-    function noteFor(theme) {
-      var v = root.ThemeVocab.forTheme(theme);
-      return 'Numbers in this range take turns. The game counts the ' +
-        v.things + '.';
-    }
     var themedRows = {};
     var noteEl = null;
     function applyWorld(theme) {

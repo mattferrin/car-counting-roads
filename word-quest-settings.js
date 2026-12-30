@@ -15,20 +15,19 @@
  * parent-settings.js, the config's other writer, cannot clobber
  * each other's fields (parent-settings takes the section from
  * storage at save time).
- * The categories (gate only): sibling CARDS — Arithmetic,
- * Counting and Words (the registry's subjects; Counting split
- * out of Numbers on the early-education call, Matt, 2026-12-29)
- * — each crowned by a header band (master switch; off collapses
- * it to its header plus one line), one boxed section per
- * operation, a sync bridge on the seam, and every operation
- * switch an item of the kit's one toggle-group contract. Words
- * holds decoding first, then encoding; this script also owns
- * the one canonical Solve description and its state-aware badge.
- * There is no flag: the cards are part of Parental Settings for
- * everyone; the legacy #wordQuest=session / #countQuest=session
- * fragments are harmless no-ops that still open the panel. The
- * settings panel's one EXPERIMENTAL tag stays the Words
- * header's, per the harmony rule. */
+ * The categories (gate only): sibling CARDS — Arithmetic, Counting
+ * and Words (the registry's subjects; Counting split out of Numbers
+ * on the early-education call, Matt, 2026-12-29) — each crowned by
+ * a header band (master switch; off collapses it to its header plus
+ * one line), one boxed section per operation, a sync bridge on the
+ * seam, and every operation switch an item of the kit's one
+ * toggle-group contract. Words holds decoding first, then encoding;
+ * this script also owns the one canonical Solve description and its
+ * state-aware badge. There is no flag: the cards are part of
+ * Parental Settings for everyone; the legacy #wordQuest=session /
+ * #countQuest=session fragments are harmless no-ops that still open
+ * the panel. The settings panel's one EXPERIMENTAL tag stays the
+ * Words header's, per the harmony rule. */
 (function (root) {
   'use strict';
   /* ---------- the settings store ---------- */
@@ -473,10 +472,8 @@
     rangeFieldset: rangeFieldset, read: read, write: write });
   countUI.nodes.forEach(function (n) { countingCard.body.appendChild(n); });
   cards.appendChild(countingCard.card);
-  /* The counting pair is named for the family's world in the
-   * theme vocabulary's words; the gate's render path calls
-   * here when the world toggles, so the names follow the
-   * toggle in the same paint (parent-settings.js). */
+  /* The counting pair's names follow the world toggle in
+   * the same paint, via the gate's render path. */
   root.WordQuestSettings.applyWorld = function (theme) {
     countUI.applyWorld(theme);
   };
