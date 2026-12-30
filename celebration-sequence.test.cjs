@@ -134,10 +134,10 @@ async function countExercise(dom, from, n) {
   const label = 'count exercise ' + n + ' (value ' + value + ')';
   const digits = String(value).split('');
   for (const d of digits) { key(doc, d).click(); await flush(); }
-  if (digits.length > 1) {
-    doc.querySelector('#digit-pad [data-action="ok"]').click();
-    await flush();
-  }
+  /* The taps only preview; the pad's check commits, at
+   * every digit count (the separate-submit model). */
+  doc.querySelector('#digit-pad [data-action="ok"]').click();
+  await flush();
   await drainChain(from, n - 1, label);
   eq(doc.getElementById('celebrate-banner').hidden, false,
     label + ': the party presents when the praise chain completes');
@@ -190,8 +190,10 @@ async function countRapidTap() {
   doc.getElementById('chant-replay').click();
   await endAllSpeech(from);
   await flush();
-  const speechBefore = speech(from).length;
-  key(doc, '1').click(); // the correct tap (fresh value is 1)
+  key(doc, '1').click(); // the correct digit previews (fresh value is 1)
+  await flush();
+  const speechBefore = speech(from).length; // the preview's own name is not the chain
+  doc.querySelector('#digit-pad [data-action="ok"]').click(); // the check answers
   await flush();
   ok(liveSpeech(from).length >= 1, 'rapid: the praise chain is sounding');
   /* The mash: pad keys, both Hear again seats, repeatedly. */

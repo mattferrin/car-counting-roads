@@ -104,22 +104,22 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     'solve-pattern-host.js', 'count-quest-pattern.js', 'power-of-ten.css']) {
     ok(html.includes(f), 'host: the page loads ' + f);
   }
-  /* Number entry (Matt, 2026-12-29): one layout everywhere —
-   * standalone digits use the numpad grid in calculator
+  /* Number entry (Matt, 2026-12-29; unified 2026-12-30):
+   * one layout everywhere — the numpad grid in calculator
    * order with a wide zero; no format toggle on the page or
-   * in settings. The entry MODE is the answer's shape: one
-   * digit commits per tap and the pad carries no action
-   * keys at all; a multi-digit answer stages (backspace +
-   * check, built only in staged mode — count-staged-entry
-   * pins that pad). This suite boots a one-digit exercise:
-   * the direct pad. */
+   * in settings. ONE pad serves every encoding exercise:
+   * taps preview (single-digit answers) or compose
+   * (multi-digit), and the pad's check — rendered only
+   * while a preview stands — is the answer at every digit
+   * count (the separate-submit model; count-staged-entry
+   * and count-quest pin the behaviour). */
   const padSrc = fs.readFileSync(path.join(__dirname, 'count-pad.js'), 'utf8');
   ok(padSrc.includes("['789', '456', '123']"),
     'pad: the digit pad is built in calculator order, wide-zero row last');
-  ok(padSrc.includes('buildStagedPad') &&
-    padSrc.includes("dataset.action = action") &&
+  ok(padSrc.includes("actionKey('back'") &&
+    padSrc.includes("dataset.action = 'ok'") &&
     controllerSrc.includes('CountPad.create'),
-    'pad: the staged pad (backspace + check) is built only for multi-digit answers, by the page\u2019s pad module');
+    'pad: one pad module builds the bottom row (wide zero, backspace, check) for every encoding exercise');
   ok(!/(pad|layout|format)-?(toggle|switch|select)/i.test(html + controllerSrc),
     'pad: no number-format toggle exists on the page');
   ok(!!fs.existsSync(path.join(__dirname, 'solve-pattern-host.js')),
@@ -146,8 +146,8 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
   const zeroKey = doc.querySelector('#digit-pad [data-digit="0"]');
   ok(zeroKey.classList.contains('cq-key-wide'),
     'pad: the zero is the wide bottom key');
-  eq(doc.querySelectorAll('#digit-pad button').length, 10,
-    'pad: exactly the ten digits — no Enter, no toggle, no extra keys');
+  eq(doc.querySelectorAll('#digit-pad button').length, 11,
+    'pad: the ten digits plus the backspace — no Enter, no toggle, no extra keys (the check joins only once a preview stands)');
   /* The wide zero's geometry, pinned on the sheet (jsdom
    * lays nothing out; the real-browser drive measures the
    * same numbers): bottom-left corner seat, ~1.5× a single
@@ -162,15 +162,17 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
   const wideCalc = /width: calc\((\d+)px \* ([\d.]+)\)/.exec(wideRule);
   ok(!!wideCalc && Number(wideCalc[1]) === keyW && Number(wideCalc[2]) === 1.5,
     'pad geometry: the zero is 1.5x a single key\u2019s width, no more');
-  eq(Number(/height: (\d+)px/.exec(wideRule)[1]), keyH,
-    'pad geometry: the zero stands at exactly the standard key height');
+  eq(/height:/.test(wideRule), false,
+    'pad geometry: the wide rule declares NO height of its own — the zero stands at its key class\u2019s height in every state (the class heights are pinned in count-staged-entry)');
   /* The corner seat is the bottom row's first template
    * column — the same 1.5 units, in the shared sheet. */
   const bottomRule = /\.cq-drow-bottom \{([^}]*)\}/.exec(npCss)[1];
   ok(bottomRule.includes('calc(' + keyW + 'px * 1.5)'),
     'pad geometry: the zero is seated in the bottom-left corner (the bottom row\u2019s first, wide column)');
-  eq(doc.querySelector('#digit-pad [data-action]'), null,
-    'pad: this one-digit exercise is direct — no backspace/check keys are rendered');
+  ok(doc.querySelector('#digit-pad [data-action="back"]'),
+    'pad: the backspace rides the bottom row in every encoding exercise');
+  eq(doc.querySelector('#digit-pad [data-action="ok"]'), null,
+    'pad: no check is rendered while nothing is previewed — hidden, never a dead control');
   const rows = doc.querySelectorAll('#digit-pad .cq-drow');
   eq(rows[rows.length - 1].firstElementChild, zeroKey,
     'pad geometry: the zero leads its (bottom) row — the corner seat in the DOM');
@@ -328,7 +330,9 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     .find((b) => b.dataset.role === 'target');
   ok(!!target, 'decode: the target choice is up');
   target.click();
-  eq(ledgerTotal(dom), 1, 'decode: the decoding win counts identically');
+  eq(ledgerTotal(dom), 0, 'decode: the chip tap alone is a preview — nothing counts');
+  doc.getElementById('cq-submit').click();
+  eq(ledgerTotal(dom), 1, 'decode: the decoding win counts identically — at the ✓');
   nextBtn(dom).click();
   ok(doc.body.classList.contains('pattern-entry'),
     'decode: the pattern step follows the decoding win');

@@ -5,35 +5,61 @@
  *
  * One layout (the shared keypad language, number-pad.css):
  * the numpad grid in calculator order, wide zero at the
- * bottom-left. What the answer's own shape declares is
- * only the entry MODE:
+ * bottom-left, the bottom row completed by the backspace
+ * and the check in that order — the same bottom row in
+ * both entry modes.
  *
- *   direct (one-digit answers) — a tap commits the digit
- *     at once, exactly as a letter tap commits in Word
- *     Solve. The live choices blow up in place — the
- *     target digit at this position, the rival's digit
- *     there while the rival path is still open, and one
- *     near digit — and every other digit stays small and
- *     tappable for exploration. A wrong tap retires that
- *     key for the exercise and speaks the digit's name.
+ * THE MODEL (Matt, 2026-12-30 — Word Solve's separate-
+ * submit model, PR #312, adopted for numbers because the
+ * premise is identical: Aliya taps everything repeatedly
+ * just to HEAR it, so no tap can be an answer):
+ *
+ *   a tap only HEARS and PREVIEWS. A digit tap speaks the
+ *   digit's name and stands the number in the answer place
+ *   as a preview — faint/dashed in the equation and in the
+ *   calculator box's entry strip (count-entry-display.js),
+ *   the game's not-yet-real language. Taps change the
+ *   preview freely, any number of times; nothing is
+ *   scored, nothing locks, nothing retires.
+ *
+ *   the ✓ check IS the answer. It exists only while a
+ *   preview stands (hidden, never a disabled dead control),
+ *   and while it stands it is armed — green fill, the
+ *   confirm family's own face, pulsing its invitation.
+ *   Only a submit can be right or wrong, and scoring keys
+ *   off the FIRST SUBMIT, never a tap.
+ *
+ * What the answer's own shape still declares is only how
+ * the preview composes:
+ *
+ *   direct (one-digit answers) — the preview is the last
+ *     digit tapped; tapping another digit swaps it. The
+ *     live choices blow up in place — the target digit,
+ *     the rival's digit while the rival path is open, and
+ *     one near digit — and every other digit stays small
+ *     and tappable for exploration (it previews too).
  *
  *   staged (multi-digit answers) — the digits compose in
- *     the equation, a backspace edits, a check submits
- *     (Matt, 2026-12-29, after the 60 bug: per-digit commit
- *     judged each digit the moment it landed and retired
- *     a "wrong" digit for the whole exercise, so a digit
- *     the answer still needed at a later position — the 0
- *     of 60, after any earlier tap on 0 — was permanently
- *     refused and the exercise could not be completed).
- *     Every digit stands full-size (any may be composed);
- *     a wrong submission speaks the composed number's name
- *     once, locks nothing, and the composition stands for
- *     editing. In direct mode the action keys are not
- *     rendered at all — hidden, never disabled.
+ *     the equation (the composition IS the preview), a
+ *     backspace edits, the check submits the composed
+ *     number. Every digit stands full-size (any may be
+ *     composed). Per-digit commit stays retired (Matt,
+ *     2026-12-29, the 60 bug: judging each digit as it
+ *     landed retired a "wrong" digit the answer still
+ *     needed at a later position, and the exercise could
+ *     not be completed).
+ *
+ * A wrong submit — either mode — earns exactly the old
+ * wrong-pick feedback (Matt's near-miss correction,
+ * 2026-12-29): the submitted number speaks its own name
+ * once, no "Almost!", no lock, and the preview STANDS for
+ * editing. Only the first-try credit is spent. A correct
+ * submit reveals the number and completes the encounter
+ * through the controller.
  *
  * Live state (the encounter, the tap-result lock) arrives
  * through get deps accessors over the controller's own var
- * slots; the controller's response functions (the wrong
+ * slots; the controller's response functions (the spoken
  * name, the feedback cut, the equation render, the
  * completion) are passed as stable values / apply-wrapped,
  * so no call timing changes.
@@ -55,7 +81,10 @@
     /* The rival's digit at this position, when the entered
      * prefix still matches the rival's own: the rival path
      * is open only while both numbers share the digits so
-     * far. */
+     * far. (Direct mode never advances the position now —
+     * the preview is a whole one-digit answer, judged only
+     * at the submit — so the position is the first digit's,
+     * and the prefix is empty.) */
     function rivalDigit() {
       var cur = getCur();
       if (cur.rival == null) return null;
@@ -80,6 +109,13 @@
       return set;
     }
 
+    /* A preview stands: the composed entry in staged mode,
+     * the tapped digit in direct mode. The check exists
+     * exactly while this is true. */
+    function hasPreview(cur) {
+      return cur.staged ? cur.entry.length > 0 : cur.preview != null;
+    }
+
     function digitKey(d, isLive) {
       var b = el('button', isLive ? 'cq-key-live' : 'cq-key-small');
       if (d === '0') b.classList.add('cq-key-wide');
@@ -95,67 +131,38 @@
       var pad = $('digit-pad');
       pad.textContent = '';
       pad.classList.toggle('cq-board-done', !!cur.complete);
-      if (cur.staged) { buildStagedPad(pad); return; }
-      var live = liveSet();
+      var live = cur.staged ? null : liveSet();
       ['789', '456', '123'].forEach(function (rowStr) {
         var rowEl = el('div', 'cq-drow');
         rowStr.split('').forEach(function (d) {
-          var b = digitKey(d, !!live[d]);
+          var b = digitKey(d, cur.staged ? true : !!live[d]);
           if (resultLock && resultLock.digit === d) {
             b.classList.add('cq-result');
           }
-          if (cur.locked[d] || cur.complete || resultLock) {
-            b.disabled = true;
-            if (cur.locked[d]) b.classList.add('locked');
-          }
-          b.addEventListener('click', function () { onDigit(b, d); });
+          if (cur.complete || resultLock) b.disabled = true;
+          b.addEventListener('click', function () { onDigit(d); });
           rowEl.appendChild(b);
         });
         pad.appendChild(rowEl);
       });
       var bottom = el('div', 'cq-drow cq-drow-bottom');
-      var zero = digitKey('0', !!live['0']);
+      var zero = digitKey('0', cur.staged ? true : !!live['0']);
       if (resultLock && resultLock.digit === '0') {
         zero.classList.add('cq-result');
       }
-      if (cur.locked['0'] || cur.complete || resultLock) {
-        zero.disabled = true;
-        if (cur.locked['0']) zero.classList.add('locked');
-      }
-      zero.addEventListener('click', function () { onDigit(zero, '0'); });
+      if (cur.complete || resultLock) zero.disabled = true;
+      zero.addEventListener('click', function () { onDigit('0'); });
       bottom.appendChild(zero);
+      bottom.appendChild(actionKey('back', '#lt-controls-delete',
+        'Delete last digit', onBack));
+      /* The check is rendered only while a preview stands:
+       * with nothing to submit it does not exist — hidden,
+       * never a disabled dead control (Word Solve's submit
+       * rule, and the answer keypad's check before it). */
+      if (hasPreview(cur)) bottom.appendChild(checkKey());
       pad.appendChild(bottom);
     }
 
-    /* Staged entry's pad: the same grid, the same zero in
-     * the same corner — and the bottom row completed by
-     * the two action keys in the keypad language's seats:
-     * backspace, then the check. */
-    function buildStagedPad(pad) {
-      ['789', '456', '123'].forEach(function (rowStr) {
-        var rowEl = el('div', 'cq-drow');
-        rowStr.split('').forEach(function (d) {
-          var b = digitKey(d, true);
-          wireStagedDigit(b, d);
-          rowEl.appendChild(b);
-        });
-        pad.appendChild(rowEl);
-      });
-      var bottom = el('div', 'cq-drow cq-drow-bottom');
-      var zero = digitKey('0', true);
-      wireStagedDigit(zero, '0');
-      bottom.appendChild(zero);
-      bottom.appendChild(actionKey('back', '#lt-controls-delete',
-        'Delete last digit', onStagedBack));
-      bottom.appendChild(actionKey('ok', '#lt-controls-check',
-        'Guess this answer', onStagedOk));
-      pad.appendChild(bottom);
-    }
-    function wireStagedDigit(b, d) {
-      var cur = getCur();
-      if (cur.complete || getResultLock()) b.disabled = true;
-      b.addEventListener('click', function () { onStagedDigit(d); });
-    }
     function actionKey(action, icon, label, handler) {
       var cur = getCur();
       var resultLock = getResultLock();
@@ -166,91 +173,97 @@
       b.innerHTML = '<svg class="lt-icon" aria-hidden="true" ' +
         'focusable="false"><use href="' + icon + '"></use></svg>';
       if (cur.complete || resultLock) b.disabled = true;
-      if (action === 'ok') {
-        /* The check lights only once there is a number to
-         * check — the answer keypad's own rule (its check
-         * is disabled while its entry is empty). */
-        if (!cur.entry) b.disabled = true;
-        if (resultLock && resultLock.ok) b.classList.add('cq-result');
-      }
       b.addEventListener('click', handler);
       return b;
     }
 
-    function onStagedDigit(d) {
+    /* The check, armed: while a preview stands it wears
+     * the confirm family's green fill and pulses its
+     * invitation (count-quest.css); during the correct
+     * submit's own sequence it wears the result emphasis,
+     * like every committing control before it. */
+    function checkKey() {
+      var cur = getCur();
+      var resultLock = getResultLock();
+      var b = el('button', 'cq-key-live cq-key-act cq-armed');
+      b.type = 'button';
+      b.dataset.action = 'ok';
+      b.setAttribute('aria-label', 'Guess this answer');
+      b.innerHTML = '<svg class="lt-icon" aria-hidden="true" ' +
+        'focusable="false"><use href="#lt-controls-check"></use></svg>';
+      if (cur.complete || resultLock) b.disabled = true;
+      if (resultLock && resultLock.ok) b.classList.add('cq-result');
+      b.addEventListener('click', function () { submitPreview(); });
+      return b;
+    }
+
+    function onDigit(d) {
       var cur = getCur();
       if (cur.complete || getResultLock()) return;
+      /* A tap that starts no utterance of its own still
+       * cuts a sounding name at the door; speaking taps
+       * supersede it there by construction. */
       cutFeedback();
-      /* A full composition ignores further digits, as a
-       * calculator's display does — nothing is judged yet. */
-      if (cur.entry.length >= cur.digits.length) return;
-      /* A leading zero is replaced, not kept — the answer
-       * keypad's rule ("0" then "5" is 5). */
-      cur.entry = cur.entry === '0' ? d : cur.entry + d;
+      if (cur.staged) {
+        /* A full composition ignores further digits, as a
+         * calculator's display does — nothing is judged
+         * yet. A leading zero is replaced, not kept — the
+         * answer keypad's rule ("0" then "5" is 5). Staged
+         * taps stay silent, as they always were: the
+         * composition is seen, and the submitted number is
+         * what speaks. */
+        if (cur.entry.length >= cur.digits.length) return;
+        cur.entry = cur.entry === '0' ? d : cur.entry + d;
+        renderEquation(false);
+        buildPad();
+        return;
+      }
+      /* Direct: hear and preview. The digit's name speaks
+       * (the same spoken-name door a wrong pick used), and
+       * the digit stands as the preview; nothing else
+       * happens — no score, no lock, no retirement. */
+      cur.preview = d;
+      renderEquation(false);
+      buildPad();
+      speakWrongName(Number(d));
+    }
+
+    function onBack() {
+      var cur = getCur();
+      if (cur.complete || getResultLock()) return;
+      if (cur.staged) {
+        if (!cur.entry) return;
+        cur.entry = cur.entry.slice(0, -1);
+      } else {
+        if (cur.preview == null) return;
+        cur.preview = null;
+      }
       renderEquation(false);
       buildPad();
     }
-    function onStagedBack() {
+
+    /* The ✓ press — the encounter's only answer. The seed
+     * (count-seed.js) commits through this same door. */
+    function submitPreview() {
       var cur = getCur();
-      if (cur.complete || getResultLock() || !cur.entry) return;
-      cur.entry = cur.entry.slice(0, -1);
-      renderEquation(false);
-      buildPad();
-    }
-    function onStagedOk() {
-      var cur = getCur();
-      if (cur.complete || getResultLock() || !cur.entry) return;
+      if (cur.complete || getResultLock() || !hasPreview(cur)) return;
       cutFeedback();
-      if (Number(cur.entry) === cur.value) {
+      var submitted = cur.staged ? Number(cur.entry) : Number(cur.preview);
+      if (submitted === cur.value) {
         renderEquation(true);
         completeEncounter();
         return;
       }
-      /* A wrong staged submission earns exactly what a
-       * wrong tap earns (Matt's near-miss correction,
-       * 2026-12-29): the composed number speaks its own
-       * name once, nothing locks, and the composition
-       * STANDS — the child backspaces, edits or clears and
-       * tries again. Only the first-try credit is spent. */
+      /* A wrong submission: the submitted number speaks
+       * its own name once, nothing locks, and the preview
+       * STANDS — she edits it or swaps it and submits
+       * again. Only the first-try credit is spent. */
       cur.clean = false;
-      speakWrongName(Number(cur.entry));
+      speakWrongName(submitted);
       buildPad();
     }
 
-    function onDigit(btn, d) {
-      var cur = getCur();
-      if (btn.disabled || cur.complete || getResultLock()) return;
-      /* A tap that starts no utterance of its own still
-       * cuts a wrong pick's sounding name at the door;
-       * speaking taps supersede it there by construction. */
-      cutFeedback();
-      if (d === cur.digits[cur.pos]) {
-        cur.filled += d;
-        cur.pos++;
-        if (cur.pos >= cur.digits.length) {
-          renderEquation(true);
-          completeEncounter();
-        } else {
-          renderEquation(false);
-          buildPad();
-        }
-      } else {
-        /* A wrong pick — the rival's digit included — earns
-         * NO ceremony (Matt's near-miss correction,
-         * 2026-12-29): no "Almost!", no fact, no chant of
-         * its own, and no lock. The picked digit speaks its
-         * own name once, unlocked, and the key alone retires
-         * (the ordinary wrong-tap rule). Word Solve's rival
-         * letter really makes its sound — true partial
-         * knowledge; a digit either is the count or isn't. */
-        cur.clean = false;
-        cur.locked[d] = true;
-        buildPad();
-        speakWrongName(Number(d));
-      }
-    }
-
-    return { buildPad: buildPad };
+    return { buildPad: buildPad, submitPreview: submitPreview };
   }
 
   root.CountPad = { create: create };

@@ -295,6 +295,15 @@ body.startup-blocked .page{visibility:hidden}
              answer is tapped. Hidden in encoding. -->
         <div class="cq-decode-zone" id="decode-zone" hidden>
           <div class="cq-chips" id="decode-choices"></div>
+          <!-- The ✓ submit (the separate-submit model,
+               2026-12-30): one row, one button, for decoding —
+               hidden until a chip stands as the preview
+               (hide, don't disable), and counting-decode.js
+               owns its behaviour. Encoding's ✓ is the pad's
+               own check key; the gesture is one. -->
+          <div class="cq-submit-row" id="decode-submit-row" hidden>
+            <button type="button" id="cq-submit" class="cq-submit" aria-label="Check"><svg class="cq-submit-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
+          </div>
         </div>
       </div>
     </section>

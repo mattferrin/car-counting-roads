@@ -46,6 +46,13 @@
 .equation { position: relative; justify-content: center; }
 .eqbar { overflow: hidden; }
 .equation .q.revealed { font-size: 1.8em; }
+/* The preview slot (the separate-submit model): an
+ * entered-but-uncommitted number stands in the dashed
+ * question box, faded — the game's not-yet-real language,
+ * Word Solve's preview letter (.wq-preview-letter)
+ * exactly: muted ink at .55. It renders identically in
+ * the entry strip, which reuses the equation's classes. */
+.equation .q.cq-preview { color: var(--mh-muted); opacity: .55; }
 .equation > span { position: relative; z-index: 1; }
 
 /* ---- the number ribbon (counting-alpha.js) ----
@@ -183,23 +190,37 @@
   font: inherit; cursor: pointer; min-width: 0; height: 40px;
   width: 100%; max-width: 64px; justify-self: center;
   color: var(--mh-muted);
-  border: 2px solid transparent; border-radius: 7px;
+  border: 2px solid var(--pc-rim); border-radius: 7px;
   display: flex; align-items: center; justify-content: center;
   font-size: 17px; font-weight: 600; padding: 0;
 }
 /* The wide zero's proportions (1.5× a key's width, the
- * standard key height, the bottom-left corner seat) are
- * the shared keypad language's — number-pad.css. What
- * stays here is the small state's face: uncapped width
- * and a glyph grown with the key; its muted face still
- * says exploration, not a live choice. */
-.cq-key-small.cq-key-wide { max-width: none; font-size: 40px; }
+ * bottom-left corner seat) are the shared keypad
+ * language's — number-pad.css. The zero differs from its
+ * row ONLY in width (Matt's key-state rule, 2026-12-30):
+ * its height is its own class's key height and its glyph
+ * is its own class's glyph — the small zero is a small
+ * key, uncapped so it can take its seat's width, with
+ * the same 17px digit as every other small key. (Its
+ * face previously declared a transparent border and a
+ * 40px glyph at the live key's 96px height: on the white
+ * calculator box the white face and the stripped disabled
+ * ledge left literally no chrome in the done state — the
+ * bare-numerals pad of Matt's screenshot. The rim border
+ * every other Count pressable wears is the fix, declared
+ * here and in the pressable registry together.) */
+.cq-key-small.cq-key-wide { max-width: none; }
 /* The tapped key (or chip) while its spoken result
  * plays: the exercise's inputs are locked for exactly
  * that long (the controller derives the disabled state),
  * and this one stands out — a step larger, ringed with
- * the focus colour — until the result ends. */
-.cq-key-live.cq-result, .cq-key-small.cq-result, .cq-chip.cq-result {
+ * the focus colour — until the result ends. The decoding
+ * preview wears the same ring treatment: the previewed
+ * chip is the one standing out, for as long as it stands
+ * (its own class — the result lock's sync never touches
+ * it). */
+.cq-key-live.cq-result, .cq-key-small.cq-result, .cq-chip.cq-result,
+.cq-chip.cq-preview {
   transform: scale(1.07);
   outline: 3px solid var(--mh-focus);
   outline-offset: 2px;
@@ -207,11 +228,45 @@
 /* The completed board: when the encounter is complete and
  * Next is the action, every key reads as obviously off —
  * muted, with the ledge already gone via the shared
- * :disabled rule in the harmony sheet. The state lives on
- * the pad element, derived from the encounter's completion
- * state on every render. */
+ * :disabled rule in the harmony sheet. The keys keep
+ * their faces and their uniform glyphs under the mute —
+ * never bare text. The state lives on the pad element,
+ * derived from the encounter's completion state on every
+ * render. */
 .cq-digit-pad.cq-board-done .cq-key-live,
 .cq-digit-pad.cq-board-done .cq-key-small { opacity: .45; cursor: default; }
+
+/* ---- the ✓ submit (the separate-submit model) ----
+ * The check exists only while a preview stands, and
+ * while it stands it is ARMED: the confirm family's own
+ * face — math's keypad ✓ green fill (--good, the same
+ * green counting-base declares and the keypad confirm
+ * wears), white glyph — with a gentle pulse on its
+ * ledge for an invitation. One treatment for both of
+ * Count's checks: the pad's check key (cq-armed, over
+ * its cq-key-live face) and decoding's submit button
+ * below its choices (cq-submit). */
+/* (The armed check key's face and pulse live in
+ * mathachoo-harmony.css, after the Button Whites list —
+ * a background-changing state must outrank the whites
+ * rule, the wq-key-word precedent; only the keyframes
+ * live here, with the pad's own styles.) */
+@keyframes cq-check-pulse {
+  0%, 100% { box-shadow: var(--pc-raised); }
+  50% { box-shadow: var(--pc-raised), 0 0 0 6px rgba(29, 158, 87, .22); }
+}
+.cq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
+.cq-submit-row[hidden] { display: none; }
+.cq-submit {
+  font: inherit; cursor: pointer; width: 84px; height: 64px;
+  border-radius: 16px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--good); border: 2px solid var(--good); color: #fff;
+  box-shadow: var(--pc-raised);
+  animation: cq-check-pulse 1.6s ease-in-out infinite;
+}
+.cq-submit:active { box-shadow: var(--pc-pressed); }
+.cq-submit-icon { width: 36px; height: 36px; }
 
 /* ---- decoding choices: three quantities carried by cars ---- */
 .cq-decode-zone { margin-top: 14px; }
@@ -224,12 +279,13 @@
   border: 2px solid var(--pc-rim); border-radius: 16px;
   display: flex; align-items: center; justify-content: center;
 }
-/* A wrong chip is never locked or dimmed: the tap is simply
- * not accepted (the Power of Ten rule) and the choice stays
- * live — see onDecodePick in counting-decode.js. */
+/* A chip is never locked or dimmed by a tap or a wrong
+ * submit: a tap previews it, a wrong submit leaves it
+ * standing — see onDecodePick in counting-decode.js. */
 
 @media (prefers-reduced-motion: reduce) {
   .cq-car { transition: none; }
   #chant-replay.cq-speaking .lt-icon { animation: none; }
   .cq-num { animation: none; }
+  .cq-submit { animation: none; }
 }

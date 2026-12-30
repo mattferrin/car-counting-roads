@@ -20,28 +20,54 @@
  *   ten), and one other. The groups sit in counting order at
  *   stages 1–2 and scattered from stage 3, the same stage
  *   ladder encoding climbs.
- * - A wrong tap — the rival included — is answered at the
- *   tap with the picked quantity's own number name, once,
- *   and nothing else: no "Almost!", no fact, no chant of
- *   its own, no lock, and the choice stays live (Matt's
- *   near-miss correction, 2026-12-29 — a quantity either
- *   is the count or it isn't; there is no partial
- *   knowledge to honour the way a rival letter's sound is
- *   honoured in Word Solve decoding).
+ * - THE MODEL is the separate-submit one (Matt, 2026-12-30,
+ *   Word Solve's PR #312 model, adopted for numbers): a tap
+ *   on a chip only HEARS and PREVIEWS — the picked quantity
+ *   speaks its own number name once and the chip stands
+ *   ringed as the preview; tapping another chip moves the
+ *   preview. Nothing is scored, nothing locks, no choice
+ *   retires, and the target tap completes nothing. The ✓
+ *   under the choices is the answer: it exists only while
+ *   a preview stands (hidden, never disabled), armed green
+ *   like encoding's check. Only a submit can be right or
+ *   wrong, and scoring keys off the first submit: a wrong
+ *   submit — the rival included — earns the picked
+ *   quantity's name once and nothing else (Matt's near-miss
+ *   correction, 2026-12-29: no "Almost!", no fact, no chant
+ *   of its own, no lock — a quantity either is the count
+ *   or it isn't), the preview stands, and only the
+ *   first-try credit is spent.
  */
 (function () {
   'use strict';
   var S = null; // the controller's shared context, set by start()
+  var submitBound = false; // the static check binds once; S is read live
 
   function start(shared, entry) {
     S = shared;
+    if (!submitBound) {
+      submitBound = true;
+      S.$('cq-submit').addEventListener('click', onDecodeSubmit);
+    }
     startDecodeEncounter(entry);
+  }
+
+  /* The ✓ row under the choices: visible exactly while a
+   * preview stands on an unfinished encounter — derived
+   * from the encounter state at every sync, so no caller
+   * can strand it shown or hidden (reading-submit.js's
+   * rule for Word Solve's button, the same mechanism). */
+  function syncSubmit() {
+    var cur = S.cur();
+    S.$('decode-submit-row').hidden =
+      !(cur && !cur.done && cur.preview);
   }
 
   function startDecodeEncounter(entry) {
     var value = Number(entry.id);
     S.setCur({ id: entry.id, value: value, stage: entry.stage,
-      clean: true, decoding: true, complete: false, done: false });
+      clean: true, decoding: true, complete: false, done: false,
+      preview: null, previewEl: null });
     S.show('encounter');
     S.hideCelebration();
     S.$('chant-replay').hidden = true; // no chant exists to replay yet
@@ -98,21 +124,43 @@
       host.appendChild(b);
     });
     S.$('decode-zone').hidden = false;
+    syncSubmit(); // the new encounter's preview is null: submit hidden
   }
 
   function onDecodePick(btn, item) {
     if (btn.disabled || S.cur().done || S.resultLocked()) return;
-    if (item.role === 'target') { finishDecode(btn); return; }
-    /* A wrong quantity — the rival included — earns NO
-     * ceremony (Matt's near-miss correction, 2026-12-29):
-     * no "Almost!", no fact, no chant of its own, and no
-     * lock. The picked quantity speaks its own number
-     * name once, unlocked: every choice stays live while
-     * it sounds, and the next tap — above all the
-     * target — cuts it at the speech door and lands. No
-     * state changes beyond the streak's cleanliness. */
-    S.cur().clean = false;
+    /* Hear and preview: the picked quantity speaks its own
+     * number name once, unlocked — every choice stays live
+     * while it sounds, and the next tap cuts it at the
+     * speech door — and the chip stands ringed as the
+     * preview (the pad's result-ring treatment, worn here
+     * by the not-yet-committed choice). Tapping another
+     * chip moves the preview; re-tapping this one just
+     * hears it again. No state changes beyond the preview
+     * itself: scoring waits for the submit. */
+    var cur = S.cur();
+    cur.preview = item;
+    cur.previewEl = btn;
+    var chips = S.$('decode-choices').querySelectorAll('.cq-chip');
+    Array.prototype.forEach.call(chips, function (chip) {
+      chip.classList.toggle('cq-preview', chip === btn);
+    });
     S.speakWrongName(item.value);
+    syncSubmit();
+  }
+
+  /* The ✓ press — decoding's only answer. The target
+   * completes the encounter (finishDecode, the reward
+   * exactly as a correct tap used to bring it); anything
+   * else is a wrong submit: the previewed quantity's name
+   * once, the preview standing, the first-try credit
+   * spent — and nothing else. */
+  function onDecodeSubmit() {
+    var cur = S.cur();
+    if (!cur || cur.done || !cur.preview || S.resultLocked()) return;
+    if (cur.preview.role === 'target') { finishDecode(cur.previewEl); return; }
+    cur.clean = false;
+    S.speakWrongName(cur.preview.value);
   }
 
   /* The reward, in place: the correct answer's response
@@ -127,6 +175,7 @@
   function finishDecode(btn) {
     if (S.cur().done) return;
     S.cur().done = true;
+    syncSubmit(); // a finished encounter shows no submit
     S.beginResult({ chipEl: btn });
     S.noteChant(S.Bank.chantText(S.cur().value));
     var firstTap = S.cur().clean;
