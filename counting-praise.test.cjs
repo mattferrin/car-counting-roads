@@ -18,20 +18,21 @@
  *     speaks, pinned byte-for-byte below (sha256 of the
  *     shipped files — a regenerated delivery fails here
  *     until it is re-vouched on purpose).
- *  2. RIVAL: NO praise, ever. "Almost!" (the vouched tail
- *     slice of praise-almost), then the true fact composed
- *     of vouched units — the landed number's sprite name,
- *     the relation phrase, the target's sprite name — then
- *     the rival's chant, exactly as before. Exclusivity is
- *     behavioural: no praise-* file is fetched or played
- *     anywhere in a rival response, and the old fused
+ *  2. WRONG PICK: no response at all (Matt's near-miss
+ *     correction, 2026-12-29, superseding the rebalance's
+ *     first Count draft, which answered a rival pick with
+ *     "Almost!" + a true fact + the rival's chant). A
+ *     digit either is the count or it isn't — no partial
+ *     knowledge, no ceremony: the picked number speaks
+ *     its own name once through speakName, and that is
+ *     the whole feedback. The module does not even carry
+ *     a rival response to wire up. Exclusivity survives
+ *     and widens: no praise-* file is fetched or played
+ *     anywhere in a wrong pick's feedback — and neither
+ *     is any almost or rel-* phrase; the old fused
  *     phrases (praise-almost / praise-great) are fetched
- *     or played by NEITHER response — they survive only
- *     as the slices' vouched sources in the manifest.
- *  3. The fact's shape is data (counting-bank.js's
- *     rivalOpeningPlan, pinned in counting-bank.test.cjs);
- *     here the played order is pinned against it through
- *     the transport's noted opening.
+ *     or played by NO response — they survive only as
+ *     the slices' vouched sources in the manifest.
  *
  * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
@@ -47,16 +48,14 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 /* ---------- the byte-for-byte pins ----------
  * sha256 of the shipped slice files: praise-good is cut
  * from the vouched praise-almost take and praise-right
- * from praise-great (the generator's PHRASE_SLICES);
- * almost is praise-almost's tail. These bytes ARE Word
- * Solve's correct-answer clips — the same files. */
+ * from praise-great (the generator's PHRASE_SLICES).
+ * These bytes ARE Word Solve's correct-answer clips —
+ * the same files. */
 const SLICE_SHA256 = {
   'boy/praise-good': 'f35353d64f333d7a5257b4cbd76868cf1540b6c09849cc9b3f572311f467fdc8',
   'girl/praise-good': '6d2381015bade8a8ee9802d163ef13049dd0a117d86d0b6a2ccdbac2bee23977',
   'boy/praise-right': 'd62cc23e47a687e769057cbb98c44bd0500fafbfcb379ed772d835d2a06659b3',
   'girl/praise-right': '63f759a686e4809c62c0a44bb339c53800858b33227c928f231f6650254c8d3a',
-  'boy/almost': 'ff14bfe6cdadf9c2bcb9f26e02f0ed7b800f91c9a6884bf980b40d85f3639285',
-  'girl/almost': '3cad13c028ebe0797faf389509b01bcc9e672ee707caee5242b4402caa54bfc3',
 };
 for (const [stem, want] of Object.entries(SLICE_SHA256)) {
   const bytes = fs.readFileSync(
@@ -66,13 +65,16 @@ for (const [stem, want] of Object.entries(SLICE_SHA256)) {
 }
 
 /* The manifest vouches every phrase the ladder speaks —
- * and still vouches the slices' sources. */
+ * and still vouches the slices' sources. (The almost
+ * slice and the rel-* phrases stay vouched recordings in
+ * the manifest, unspoken by any Count response since the
+ * near-miss correction — the same standing praise-almost
+ * itself has always had as a slice source.) */
 global.self = globalThis;
 (0, eval)(fs.readFileSync(path.join(__dirname, 'reading-word-clips.js'), 'utf8'));
 const phrases = globalThis.ReadingWordClips.phrases;
-for (const id of ['praise-good', 'praise-right', 'almost',
-  'rel-one-more', 'rel-one-less', 'rel-ten-more', 'rel-ten-less',
-  'rel-swap', 'praise-almost', 'praise-great']) {
+for (const id of ['praise-good', 'praise-right',
+  'praise-almost', 'praise-great']) {
   eq(phrases[id], true, `clips: the manifest vouches ${id}`);
 }
 
@@ -158,58 +160,33 @@ async function correctSection(voices, token) {
     'correct: the number\u2019s own chant follows the praise, as before');
 }
 
-/* ---- the rival: "Almost!" + the true fact, no praise ---- */
-async function rivalSection(voices, token, Numbers) {
+/* ---- the wrong pick: its own name, and nothing else ----
+ * A near miss (6 picked for 5) is the case that used to
+ * earn the ceremony. Now the module does not know the
+ * target at all: speakName speaks the picked number's
+ * name, once, and the feedback is over. The pins are
+ * behavioural: exactly one sprite slice sounds (the
+ * picked value's, told by the manifest's own duration),
+ * and NO phrase file of any kind is fetched — no praise
+ * (the exclusivity the rebalance pinned), no almost, no
+ * rel-* glue (the correction's wider ban). */
+async function wrongPickSection(voices, token, Numbers) {
+  eq(typeof voices.speakRivalResponse, 'undefined',
+    'wrong pick: the module carries no rival response to wire up');
+  ok(!('lastOpening' in voices.info()),
+    'wrong pick: no opening is composed or noted, ever');
   played.length = 0; fetched.length = 0;
-  let rivalDone = false;
-  voices.speakRivalResponse(token, 6, 'boy', 'girl',
-    { done: () => { rivalDone = true; } }, 5);
+  let nameDone = false;
+  voices.speakName(token, 6, 'girl', () => { nameDone = true; });
   await endAll();
-  eq(rivalDone, true, 'rival: the response completes');
-  deep(voices.info().lastOpening,
-    [{ phrase: 'almost' }, { value: 6 },
-     { phrase: 'rel-one-more' }, { value: 5 }],
-    'rival: the opening is "Almost! Six is one more than five."');
-  const rivalPhrases = played.filter((p) => p.file).map((p) => p.file);
-  deep(rivalPhrases,
-    ['audio/girl/almost.mp3', 'audio/girl/rel-one-more.mp3'],
-    'rival: the almost and the relation sound in the other voice, in order');
-  ok(!fetched.some((u) => u.includes('praise-')),
-    'rival EXCLUSIVITY: no praise clip is fetched, let alone played');
-  ok(!played.some((p) => p.file && p.file.includes('praise-')),
-    'rival EXCLUSIVITY: no praise clip sounds in a near-miss response');
-  /* The fact's two names are sprite slices, in order:
-   * landed (6) before target (5), told apart by the
-   * manifest's own durations. */
+  eq(nameDone, true, 'wrong pick: the name\u2019s done fires at its end');
   const sliceLen = (voice, v) => Math.floor(Numbers[voice][v][1] * 100);
-  assert.notEqual(sliceLen('girl', 6), sliceLen('girl', 5),
-    'precondition: 5 and 6 slice apart in the girl sprite');
-  const factSlices = [];
-  let seenAlmost = false, seenRel = false;
-  for (const p of played) {
-    if (p.file && p.file.includes('almost')) seenAlmost = true;
-    else if (p.file && p.file.includes('rel-')) seenRel = true;
-    else if (seenAlmost && !seenRel && p.sliceLen !== undefined) factSlices.push(p.sliceLen);
-    else if (seenRel && p.sliceLen !== undefined && factSlices.length < 2) factSlices.push(p.sliceLen);
-  }
-  deep(factSlices, [sliceLen('girl', 6), sliceLen('girl', 5)],
-    'rival: the fact names the landed number, then the target');
-  deep(voices.info().lastPlan, [6, 1, 2, 3, 4, 5, 6, 6],
-    'rival: the rival\u2019s own chant follows the fact, as before');
-}
-
-/* ---- the swap fact, decoding's other rival shape ---- */
-async function swapSection(voices, token) {
-  played.length = 0; fetched.length = 0;
-  voices.speakRivalResponse(token, 43, 'boy', 'girl',
-    { done: () => {} }, 34);
-  await endAll();
-  deep(voices.info().lastOpening,
-    [{ phrase: 'almost' }, { value: 43 },
-     { phrase: 'rel-swap' }, { value: 34 }],
-    'rival (swap): "Almost! Forty-three swaps the digits of thirty-four."');
-  ok(!fetched.some((u) => u.includes('praise-')),
-    'rival (swap) EXCLUSIVITY: no praise clip is fetched');
+  deep(played, [{ sliceLen: sliceLen('girl', 6) }],
+    'wrong pick: exactly the picked number\u2019s name sounds, once');
+  ok(!fetched.some((u) => /praise-|almost|rel-/.test(u)),
+    'wrong pick EXCLUSIVITY: no praise, almost or fact phrase is fetched');
+  ok(!played.some((p) => p.file),
+    'wrong pick EXCLUSIVITY: no phrase clip sounds at all');
 }
 
 async function main() {
@@ -225,8 +202,7 @@ async function main() {
   voices.warm();
   await until(() => voices.spritesReady(), 'voices: sprites ready');
   await correctSection(voices, token);
-  await rivalSection(voices, token, Numbers);
-  await swapSection(voices, token);
+  await wrongPickSection(voices, token, Numbers);
   console.log(`counting-praise: ${checks} checks passed`);
 }
 
