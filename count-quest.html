@@ -266,7 +266,27 @@ body.startup-blocked .page{visibility:hidden}
            .wq-board). -->
       <div class="cq-board" id="board">
         <div class="cq-digit-zone" id="digit-zone">
-          <div class="cq-digit-pad" id="digit-pad"></div>
+          <!-- The calculator box (Matt, 2026-12-30): the pad
+               sits inside a box in the math answer keypad's
+               card language, and the entry display is REPEATED
+               at the top of the box — the equation's own slots,
+               rendered from the same encounter state by the
+               same render — so the child sees what she is
+               typing where she is typing it. The strip's Hear
+               again is the question's own replay control in a
+               second seat: one handler, one replay through
+               the speech door. No speaker for the typed
+               number: digit taps already speak their names.
+               The box is a frame, never a shrink: the keys
+               keep their full kids-game size and the box
+               grows around them. -->
+          <div class="cq-calculator" id="calculator-box">
+            <div class="cq-entry-strip">
+              <div class="cq-entry-slots equation" id="entry-slots" aria-hidden="true"></div>
+              <button type="button" id="entry-replay" class="pill"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+            </div>
+            <div class="cq-digit-pad" id="digit-pad"></div>
+          </div>
         </div>
         <!-- Decoding choices (Number → Cars encounters only):
              three quantities carried by car groups. The

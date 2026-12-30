@@ -1,0 +1,274 @@
+'use strict';
+/* Count Solve — the calculator box (Matt, 2026-12-30).
+ *
+ * His main concern, from playing the arrival build: when
+ * the keypad appears, the child can't see the box she is
+ * typing into — the composed digits and ?? placeholders
+ * live up in the equation, far from the pad. So the pad
+ * now sits inside a BOX in the math answer keypad's card
+ * language, and the entry display is REPEATED at the top
+ * of the box: the same slots, rendered from the same
+ * encounter state by the same render pass, so the two
+ * strips can never drift. The strip also carries the
+ * question's Hear again in a second seat of the same
+ * control (one handler, one replay through the speech
+ * door) — and NO speaker for the typed number, which he
+ * considered and rejected: digit taps already speak
+ * their names.
+ *
+ * Two of his constraints ride along, pinned here:
+ *  - the box is a FRAME, not a shrink: the keys keep
+ *    their kids-game scale (86×96, the zero at 1.5×) and
+ *    the box grows to fit them;
+ *  - exploratory taps stay free: a wrong digit speaks
+ *    its name and nothing more — no penalty, no lock, no
+ *    emphasis — exactly the #294 wrong-pick behaviour,
+ *    unchanged by the box.
+ * Run with NODE_PATH=<jsdom>. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+let checks = 0;
+const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const ok = (v, m) => { assert.ok(v, m); checks++; };
+
+/* The span boot is the Count suites' shared harness
+ * (test-helpers/count-span-boot.cjs) — one copy, here and
+ * in count-staged-entry.test.cjs alike. */
+const { bootSpan, key, act, html, scripts } =
+  require('./test-helpers/count-span-boot.cjs');
+
+function slotsOf(sel, doc) {
+  return [...doc.querySelectorAll(sel + ' > span')]
+    .map((s) => ({ text: s.textContent, cls: s.getAttribute('class') || '' }));
+}
+const eqSlots = (doc) => slotsOf('#count-equation', doc);
+const stripSlots = (doc) => slotsOf('#entry-slots', doc);
+function syncEq(doc, step) {
+  deep(stripSlots(doc), eqSlots(doc),
+    'strip == equation: ' + step + ' (text and slot class, in order)');
+}
+function served(doc) { return doc.querySelectorAll('#quantity-zone .cq-car').length; }
+function completeCurrent(dom) {
+  const doc = dom.window.document;
+  const v = served(doc);
+  for (const d of String(v)) key(doc, d).click();
+  const okKey = act(doc, 'ok');
+  if (okKey) okKey.click();
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    'the served ' + v + ' completes');
+  return v;
+}
+function advance(dom) {
+  const next = dom.window.document.getElementById('new-mystery');
+  next.click();
+  next.click();
+}
+
+/* ---- structure: the pad lives in the box, the strip on top ---- */
+{
+  const dom = bootSpan({ lower: 0, upper: 10 });
+  const doc = dom.window.document;
+  const box = doc.getElementById('calculator-box');
+  ok(box, 'structure: the calculator box exists');
+  eq(box.parentElement.id, 'digit-zone',
+    'structure: the box sits in the digit zone (the page is unchanged around it)');
+  eq(box.querySelector('#digit-pad'), doc.getElementById('digit-pad'),
+    'structure: the pad is inside the box');
+  const strip = box.querySelector('.cq-entry-strip');
+  ok(strip, 'structure: the entry strip is in the box');
+  eq(box.firstElementChild, strip,
+    'structure: the strip stands at the TOP of the box, above the pad');
+  ok(strip.querySelector('#entry-slots'),
+    'structure: the strip carries the entry slots');
+  const replay = strip.querySelector('#entry-replay');
+  ok(replay, 'structure: the strip carries the Hear again seat');
+  eq(replay.textContent.trim(), 'Hear again',
+    'structure: the strip seat is the Hear again control, same words');
+  ok(replay.querySelector('use').getAttribute('href').includes('speak'),
+    'structure: the strip seat wears the speaker artwork');
+  eq(box.querySelectorAll('button').length,
+    doc.querySelectorAll('#digit-pad button').length + 1,
+    'structure: the box adds exactly one control — no speaker for the typed number, no extra buttons');
+  dom.window.close();
+}
+
+/* ---- the staged drive: strip == equation at every step ---- */
+{
+  const dom = bootSpan({ lower: 58, upper: 62 });
+  const doc = dom.window.document;
+  let guard = 0;
+  while (served(doc) !== 60 && guard++ < 12) { completeCurrent(dom); advance(dom); }
+  eq(served(doc), 60, 'drive: a served 60 (the #298 drive, at the strip)');
+  syncEq(doc, 'the empty composition');
+  deep(stripSlots(doc).map((s) => s.text), ['?', '?'],
+    'strip: both ?? stand in the box before typing — what she is typing into is visible at the pad');
+  key(doc, '0').click();
+  syncEq(doc, 'a leading 0 composes');
+  key(doc, '6').click();
+  syncEq(doc, 'the leading zero is replaced');
+  key(doc, '1').click();
+  syncEq(doc, '61 composed');
+  deep(stripSlots(doc).map((s) => s.text), ['6', '1'],
+    'strip: 61 stands in the box as it is typed');
+  key(doc, '7').click();
+  syncEq(doc, 'a full composition ignores further digits — the strip does not grow');
+  eq(stripSlots(doc).length, 2, 'strip: still exactly two slots when full');
+  act(doc, 'ok').click();
+  syncEq(doc, 'the wrong submission stands');
+  act(doc, 'back').click();
+  syncEq(doc, 'backspace edits');
+  key(doc, '0').click();
+  syncEq(doc, '60 composed');
+  act(doc, 'ok').click();
+  syncEq(doc, 'the reveal');
+  deep(stripSlots(doc), [{ text: '60', cls: 'q revealed' }],
+    'strip: the revealed answer stands in the box too');
+  dom.window.close();
+}
+
+/* ---- direct mode: one slot, exploratory taps stay free ---- */
+{
+  const dom = bootSpan({ lower: 0, upper: 10 });
+  const doc = dom.window.document;
+  eq(served(doc), 1, 'direct: the fresh session opens on 1');
+  syncEq(doc, 'the direct exercise opens');
+  deep(stripSlots(doc), [{ text: '?', cls: 'q' }],
+    'direct: the strip shows its single slot');
+  key(doc, '3').click(); // exploration: not the answer
+  syncEq(doc, 'an exploratory tap changes no slot');
+  eq(key(doc, '3').disabled, true,
+    'direct: the explored key retires itself (the ordinary wrong-tap rule)');
+  eq(key(doc, '1').disabled, false,
+    'direct: the pad stays live after exploration — no lock');
+  eq(doc.querySelectorAll('#digit-pad .cq-result').length, 0,
+    'direct: no emphasis wears on an exploratory tap');
+  key(doc, '5').click(); // another exploratory tap, still free
+  eq(key(doc, '1').disabled, false,
+    'direct: a second exploratory tap costs nothing either');
+  key(doc, '1').click();
+  syncEq(doc, 'the direct answer reveals');
+  deep(stripSlots(doc), [{ text: '1', cls: 'q revealed' }],
+    'direct: the revealed slot stands in the box');
+  dom.window.close();
+}
+
+/* ---- the box's chrome and the keys' scale (CSS, pinned) ---- */
+{
+  const np = fs.readFileSync(path.join(__dirname, 'number-pad.css'), 'utf8');
+  const cq = fs.readFileSync(path.join(__dirname, 'count-quest.css'), 'utf8');
+  const modal = fs.readFileSync(path.join(__dirname, 'keypad-modal.css'), 'utf8');
+  const boxRule = /\.cq-calculator \{([^}]*)\}/.exec(np);
+  ok(boxRule, 'box: its chrome is declared in the shared number-pad sheet');
+  const cardRule = /\.keypad-card \{([^}]*)\}/.exec(modal);
+  for (const decl of ['background: #fff', 'border: 1px solid rgba(35, 63, 84, .28)',
+      'border-radius: 22px', 'box-shadow: 0 1px 0 rgba(35, 63, 84, .08)']) {
+    ok(boxRule[1].includes(decl), 'box: the calculator box carries the keypad card\u2019s ' + decl);
+    ok(cardRule[1].includes(decl), 'box: the keypad card itself carries ' + decl + ' (the same family, checked both ways)');
+  }
+  /* The frame never shrinks the keys: the pad's geometry
+   * is exactly what #298 shipped — 86px units, 96px key
+   * height, the wide zero — and no rule inside the box
+   * restyles a key. */
+  ok(/\.cq-drow \{[^}]*grid-template-columns: repeat\(3, 86px\)/.test(np),
+    'keys: the digit rows are still three 86px units');
+  const live = /\.cq-key-live \{([^}]*)\}/.exec(cq)[1];
+  ok(live.includes('width: 86px') && live.includes('height: 96px'),
+    'keys: the live key is still 86×96 — the box did not shrink it');
+  ok(!/\.cq-calculator[^{]*\.cq-key/.test(np + cq),
+    'keys: no rule inside the calculator box restyles a key');
+  ok(!/\.cq-calculator \{[^}]*height/.test(np),
+    'keys: the box declares no height of its own — it grows to fit the pad');
+}
+
+/* ---- the strip's Hear again: the same replay, through the door ---- */
+const { FakeAudioContext, fakeFetch, flush, until,
+  makeEndAllSpeech } = require('./test-helpers/count-fake-audio.cjs');
+function speechSources(from) {
+  const out = [];
+  for (const ctx of FakeAudioContext.instances.slice(from || 0)) {
+    if (!ctx.voicesCtx) continue;
+    for (const s of ctx.sources) if (s.started) out.push(s);
+  }
+  return out;
+}
+const liveSpeech = (from) => speechSources(from).filter((s) => s.live);
+const endAllSpeech = makeEndAllSpeech(liveSpeech);
+const fakeScripts = scripts; // the shared boot's list, evaluated with the fake audio in place
+function bootFake(scenario) {
+  const dom = new JSDOM(html, {
+    url: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=' + scenario,
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  dom.window.Math.random = () => 0;
+  dom.window.AudioContext = FakeAudioContext;
+  dom.window.fetch = fakeFetch;
+  for (const src of fakeScripts) dom.window.eval(src);
+  return dom;
+}
+
+async function replaySection() {
+  const from = FakeAudioContext.instances.length;
+  const dom = bootFake('fresh');
+  const doc = dom.window.document;
+  await until(() => dom.window.CountingQuest.chantVoices &&
+    dom.window.CountingQuest.chantVoices.sprites === 'ready',
+    'replay: sprites ready');
+  doc.getElementById('chant-replay').click(); // the arrival's Start handoff
+  await until(() => liveSpeech(from).length === 1, 'replay: the question sounds');
+  await endAllSpeech(from);
+  await flush();
+  eq(dom.window.CountingQuest.arrivalState(), 'open', 'replay: the exercise is open');
+
+  const stripBtn = doc.getElementById('entry-replay');
+  const mainBtn = doc.getElementById('chant-replay');
+  eq(stripBtn.disabled, false, 'replay: the strip seat is live when the exercise is');
+  stripBtn.click();
+  await until(() => liveSpeech(from).length >= 1,
+    'replay: the strip seat replays the question through the speech door');
+  eq(stripBtn.disabled, true,
+    'replay: the strip seat locks for its own replay (the one replay lock)');
+  eq(mainBtn.disabled, true,
+    'replay: the main seat locks with it — one control, one lock, two seats');
+  const started = speechSources(from).length;
+  stripBtn.click(); // disabled: a mash press starts nothing
+  await flush();
+  eq(speechSources(from).length, started,
+    'replay: a press during the replay starts nothing new');
+  await endAllSpeech(from);
+  await flush();
+  eq(stripBtn.disabled, false, 'replay: the strip seat frees with the replay');
+  eq(mainBtn.disabled, false, 'replay: the main seat frees with it');
+
+  /* Exploratory taps stay free beside the box: a wrong
+   * digit's name sounds, nothing locks, nothing is
+   * emphasised, and the correct tap lands mid-name. */
+  key(doc, '7').click();
+  await until(() => liveSpeech(from).length === 1, 'explore: the name sounds');
+  const nameSrc = liveSpeech(from)[0];
+  eq(key(doc, '1').disabled, false,
+    'explore: the correct key stays live while the name sounds');
+  eq(doc.querySelectorAll('#digit-pad .cq-result').length, 0,
+    'explore: no emphasis for an exploratory tap');
+  key(doc, '1').click();
+  await flush();
+  eq(nameSrc.stopped, true, 'explore: the correct tap cuts the name and lands');
+  await endAllSpeech(from);
+  await flush();
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    'explore: the exercise completes after free exploration');
+  dom.window.close();
+}
+
+async function main() {
+  await replaySection();
+  console.log(`count-calculator-box: ${checks} checks passed`);
+}
+const watchdog = setTimeout(() => {
+  console.error('count-calculator-box: timed out');
+  process.exit(1);
+}, 60000);
+main().then(() => clearTimeout(watchdog))
+  .catch((e) => { console.error(e); process.exit(1); });

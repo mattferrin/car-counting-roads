@@ -122,6 +122,11 @@
     }
     var replay = $('chant-replay');
     if (replay) replay.disabled = !!(resultLock || replayLock);
+    /* The entry strip's second seat of the same control
+     * (count-quest.html's calculator box) disables in
+     * lockstep — one control, two seats, one state. */
+    var stripReplay = $('entry-replay');
+    if (stripReplay) stripReplay.disabled = !!(resultLock || replayLock);
   }
 
   /* ---------- wrong-pick feedback ----------
@@ -397,7 +402,11 @@
    * (Word Solve's rule, Matt, 2026-12-29): a mash press
    * inside it is ignored whole, and the chain's own done,
    * played out or cut, frees it. */
-  $('chant-replay').addEventListener('click', function () {
+  /* One replay handler for both seats of the control:
+   * the eqbar's Hear again and the calculator box's entry
+   * strip repeat (Matt, 2026-12-30) — the same press, the
+   * same lock, the same chant through the same door. */
+  function onReplayPress() {
     if (arrival && arrival.press()) return;
     if (!cur || MODE !== 'encoding' || resultLock || replayLock) return;
     lastChant = Bank.chantText(cur.value);
@@ -408,31 +417,44 @@
       replayLock = false;
       syncResultLock();
     });
-  });
+  }
+  $('chant-replay').addEventListener('click', onReplayPress);
+  $('entry-replay').addEventListener('click', onReplayPress);
 
+  /* The entry slots as data: the ONE description of what
+   * the child has entered, from the encounter state alone.
+   * Staged entry's display: the composed digits stand where
+   * they were typed, the places still to come stay question
+   * marks — the same spans the per-digit board showed,
+   * filled by composition instead. */
+  function entrySlots(revealed) {
+    if (revealed) return [{ cls: 'q revealed', text: String(cur.value) }];
+    var slots = [];
+    cur.digits.forEach(function (d, i) {
+      var filled = cur.staged ? i < cur.entry.length : i < cur.pos;
+      slots.push(filled
+        ? { cls: null, text: cur.staged ? cur.entry.charAt(i) : d }
+        : { cls: 'q', text: '?' });
+    });
+    return slots;
+  }
   function renderEquation(revealed) {
     var host = $('count-equation');
     host.classList.remove('cq-eq-centred');
     host.textContent = '';
+    /* The calculator box's entry strip renders the SAME
+     * slots from the SAME state in the same pass (Matt,
+     * 2026-12-30: the child types at the pad, so the entry
+     * display repeats at the top of the pad's box) — one
+     * source of truth, two renderings, never a second
+     * state that could drift. */
+    var strip = $('entry-slots');
+    if (strip) strip.textContent = '';
     if (!cur) return;
-    if (revealed) {
-      host.appendChild(el('span', 'q revealed', String(cur.value)));
-    } else if (cur.staged) {
-      /* Staged entry's display: the composed digits stand
-       * where they were typed, the places still to come
-       * stay question marks — the same spans the per-digit
-       * board showed, filled by composition instead. */
-      cur.digits.forEach(function (d, i) {
-        if (i < cur.entry.length) {
-          host.appendChild(el('span', null, cur.entry.charAt(i)));
-        } else host.appendChild(el('span', 'q', '?'));
-      });
-    } else {
-      cur.digits.forEach(function (d, i) {
-        if (i < cur.pos) host.appendChild(el('span', null, d));
-        else host.appendChild(el('span', 'q', '?'));
-      });
-    }
+    entrySlots(revealed).forEach(function (s) {
+      host.appendChild(el('span', s.cls, s.text));
+      if (strip) strip.appendChild(el('span', s.cls, s.text));
+    });
     host.setAttribute('aria-label', 'Number: ' + cur.value +
       (revealed ? '' : ' — find the missing digit'));
   }
