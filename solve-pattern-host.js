@@ -203,8 +203,13 @@
     /* An exercise of the page's own begins: seat the shelf
      * on the pattern strip, as a Solve exercise's draw
      * does, so the pattern being built rides the exercise
-     * at the top — visible, with its strip Undo — instead
-     * of waiting inside the hidden banner. */
+     * at the top — visible, with its strip return —
+     * instead of waiting inside the hidden banner. A
+     * return visit's resume calls this too, on every host
+     * page: the resumed exercise is presented again, so
+     * the pick the visit made (or restored) rides it with
+     * the return's other face beside it, never leaving the
+     * strip hidden until the next exercise is dealt. */
     function presentExercise() {
       if (host && host.showPatternStrip) host.showPatternStrip();
     }

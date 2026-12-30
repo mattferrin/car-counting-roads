@@ -545,17 +545,8 @@
     if (patternHost && patternHost.inVisit()) {
       var wasReturn = patternHost.leaveVisit() === 'return';
       hideCelebration();
-      if (wasReturn) {
-        /* A return visit resumes the exercise it came
-         * from, presented again as Word's and Count's
-         * return resumes present theirs: the strip
-         * re-seats over it, so the pick the return visit
-         * made (or restored) rides the exercise it
-         * belongs to. */
-        $('encounter').hidden = false;
-        patternHost.presentExercise();
-        return;
-      }
+      if (wasReturn) { $('encounter').hidden = false;
+        patternHost.presentExercise(); return; }
       beginTurn();
       return;
     }

@@ -80,20 +80,28 @@
     return handler ? handler(spec, value) : false;
   }
 
+  /* The kinds that carry a stage, with each kind's stages:
+   * the first is the default the kind lands on when the
+   * link names none. A stage on any other kind — or a
+   * stage from another kind's list — invalidates the
+   * link, in validateSpec below. */
+  var KIND_STAGES = {
+    super: ['promise', 'dialog'],
+    pattern: ['empty', 'stash']
+  };
+
   /* The whole-fragment verdict: version + kind present, an
    * operation wherever the kind names one (every kind but
-   * reset, which forbids one), and a stage only on Super,
-   * where it defaults to the promise screen. */
+   * reset, which forbids one), and a stage only on a kind
+   * that carries one, defaulted to its first stage. */
   function validateSpec(spec, seen) {
     if (!seen.v || !spec.kind) return false;
     if (spec.kind !== 'reset' && !spec.operation) return false;
     if (spec.kind === 'reset' && spec.operation) return false;
-    if (spec.kind === 'super') {
-      if (!spec.stage) spec.stage = 'promise';
-      if (spec.stage !== 'promise' && spec.stage !== 'dialog') return false;
-    } else if (spec.kind === 'pattern') {
-      if (!spec.stage) spec.stage = 'empty';
-      if (spec.stage !== 'empty' && spec.stage !== 'stash') return false;
+    var stages = KIND_STAGES[spec.kind];
+    if (stages) {
+      if (!spec.stage) spec.stage = stages[0];
+      if (stages.indexOf(spec.stage) < 0) return false;
     } else if (spec.stage) return false;
     return true;
   }

@@ -98,28 +98,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     '#v=1&kind=inverse&op=add', 'inverse-add canonical link');
   eq(QP.buildFragment({ kind: 'inverse', operation: 'cancellation' }, Profiles),
     '#v=1&kind=inverse&op=sub', 'inverse-sub canonical link');
-  deep(QP.parseFragment('#v=1&kind=pattern&op=add'),
-    { kind: 'pattern', operation: 'addition', range: null, seed: 1, theme: null, stage: 'empty' },
-    'parse pattern-add (the empty stage is the default)');
-  deep(QP.parseFragment('#v=1&kind=pattern&op=sub&stage=stash'),
-    { kind: 'pattern', operation: 'cancellation', range: null, seed: 1, theme: null, stage: 'stash' },
-    'parse pattern-sub with the stash stage');
-  deep(QP.parseFragment('#v=1&stage=stash&kind=pattern&op=add'),
-    { kind: 'pattern', operation: 'addition', range: null, seed: 1, theme: null, stage: 'stash' },
-    'pattern stage is honoured whatever order the keys arrive in');
-  eq(QP.parseFragment('#v=1&kind=pattern'), null, 'pattern without op rejected');
-  eq(QP.parseFragment('#v=1&kind=pattern&op=add&stage=dialog'), null,
-    'the super dialog stage is not a pattern stage');
-  eq(QP.parseFragment('#v=1&kind=super&op=add&stage=stash'), null,
-    'the pattern stash stage is not a super stage');
-  eq(QP.parseFragment('#v=1&kind=pattern&op=add&stage=sideways'), null,
-    'an unknown pattern stage rejected');
-  eq(QP.buildFragment({ kind: 'pattern', operation: 'addition' }, Profiles),
-    '#v=1&kind=pattern&op=add', 'pattern-add canonical link (empty stage omitted)');
-  eq(QP.buildFragment({ kind: 'pattern', operation: 'addition', stage: 'empty' }, Profiles),
-    '#v=1&kind=pattern&op=add', 'an explicit empty stage is still the canonical short link');
-  eq(QP.buildFragment({ kind: 'pattern', operation: 'cancellation', stage: 'stash' }, Profiles),
-    '#v=1&kind=pattern&op=sub&stage=stash', 'pattern-sub stash canonical link');
+  /* kind=pattern's format pins live in
+   * quest-preview-pattern.test.cjs (split at the size cap). */
   /* The inverse overlay config always satisfies
    * InverseQuest.allowed(): guided on, both operations on,
    * and — with QuestRange at hand, as the browser entry has
@@ -183,43 +163,6 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'landing session: the fixed landing problem');
     deep(active.range, range, 'landing session: the range the link names');
     eq(built.pair, null, 'landing session: no Power pair');
-  }
-}
-
-/* ---- pure session: kind=pattern commits the solve problem
- * with a standing pattern-play record ---- */
-{
-  const deps = {
-    freshSession: require('./quest-progression.js').freshSession,
-    createPatternState: require('./pattern-victories.js').createState,
-    createPatternPlayState: require('./pattern-state.js').createState,
-    powerPair: () => null, rand: () => 0.5 };
-  for (const [fragment, operation, stage] of [
-    ['#v=1&kind=pattern&op=add', 'addition', 'empty'],
-    ['#v=1&kind=pattern&op=sub&stage=stash', 'cancellation', 'stash']]) {
-    const built = QP.sessionFor(QP.parseFragment(fragment), deps);
-    const active = built.session.journey.active;
-    eq(active.kind, 'ordinary', 'pattern session: an ordinary-kind exercise');
-    eq(active.mode, 'normal', 'pattern session: committed in normal mode');
-    eq(active.operation, operation, 'pattern session: operation');
-    deep({ a: active.a, b: active.b }, QP.SOLVE_PROBLEMS[operation],
-      'pattern session: the fixed solve problem');
-    const play = built.session.patternPlay;
-    ok(!!play, 'pattern session: a pattern-play record stands');
-    deep(play.proposal.core, ['worlds/octopus', 'celebrations/heart'],
-      'pattern session: the seeded proposal');
-    if (stage === 'empty') {
-      deep(play.icons, ['worlds/octopus'],
-        'pattern session (empty): one icon landed from an earlier win');
-      eq(play.stash, null, 'pattern session (empty): no stash stands');
-      eq(play.stashHeld, null, 'pattern session (empty): nothing held');
-      eq(play.redoIcon, null, 'pattern session (empty): no redo held');
-    } else {
-      eq(play.stash, 'worlds/flame',
-        'pattern session (stash): the pick stands for the exercise');
-      deep(play.icons, [], 'pattern session (stash): nothing landed yet');
-    }
-    eq(built.pair, null, 'pattern session: no Power pair');
   }
 }
 
@@ -496,92 +439,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     } finally { dialogLoad.game.close(); }
   }
 
-  /* ---- kind=pattern: an exercise whose strip shows one
-   * face of the strip return ----
-   * The symmetric-return state links (2026-12-30): each
-   * commits the solve kinds' fixed problem with a
-   * pattern-play record already standing. The empty stage
-   * (the default) leaves the current slot unresolved — one
-   * icon landed, nothing stashed or held — so the strip
-   * shows the empty circle beside the Redo return; the
-   * stash stage stands a pick for the exercise, so the
-   * strip shows the pending circle beside the Undo return.
-   * Entry-only: capture names no pattern state. */
-  for (const [page, opKey, operation] of [
-    ['addition-quest.html', 'add', 'addition'],
-    ['cancellation-quest.html', 'sub', 'cancellation']]) {
-    const emptyLoad = await drive.loadGolden(
-      { id: 'pattern-redo-' + opKey, page, kind: 'pattern' },
-      '#v=1&kind=pattern&op=' + opKey);
-    try {
-      eq(emptyLoad.previewActive, true, 'pattern-' + opKey + ': preview active');
-      const journey = emptyLoad.records.session.journey;
-      eq(journey.active.kind, 'ordinary', 'pattern-' + opKey + ': ordinary exercise committed');
-      eq(journey.active.mode, 'normal', 'pattern-' + opKey + ': normal mode');
-      eq(journey.active.operation, operation, 'pattern-' + opKey + ': operation');
-      deep({ a: journey.active.a, b: journey.active.b },
-        QP.SOLVE_PROBLEMS[operation], 'pattern-' + opKey + ': the fixed problem');
-      const play = emptyLoad.records.session.patternPlay;
-      deep(play.icons, ['worlds/octopus'],
-        'pattern-' + opKey + ': one icon landed from an earlier win');
-      eq(play.stash, null, 'pattern-' + opKey + ': no stash stands');
-      eq(play.stashHeld, null, 'pattern-' + opKey + ': nothing held');
-      eq(play.redoIcon, null, 'pattern-' + opKey + ': no redo held');
-      const d = emptyLoad.game.d;
-      eq(d.body.classList.contains('pattern-entry'), false,
-        'pattern-' + opKey + ': on the exercise, not in a visit');
-      const strip = d.getElementById('quest-pattern-strip');
-      eq(strip.hidden, false,
-        'pattern-' + opKey + ': the strip stands for the unresolved slot');
-      ok(d.querySelector('#quest-pattern-strip .pattern-play-slot'),
-        'pattern-' + opKey + ': the empty circle rides the strip');
-      eq(d.querySelector('#quest-pattern-strip .pattern-play-pending-icon'), null,
-        'pattern-' + opKey + ': no pending piece rides the circle');
-      const redoBtn = d.querySelector('#quest-pattern-strip .pattern-play-undo');
-      ok(!!redoBtn, 'pattern-' + opKey + ': the strip carries the return');
-      eq(redoBtn.dataset.mode, 'redo',
-        'pattern-' + opKey + ': the return wears the Redo face');
-      eq(redoBtn.dataset.surface, 'strip',
-        'pattern-' + opKey + ': the Redo is the strip surface');
-      eq(redoBtn.querySelector('.pattern-play-undo-label').textContent, 'Redo',
-        'pattern-' + opKey + ': the button says Redo');
-      eq(emptyLoad.capture, null,
-        'pattern-' + opKey + ': capture names no pattern state (entry-only)');
-      eq(emptyLoad.sentinels.session, 'REAL-SESSION-SENTINEL',
-        'pattern-' + opKey + ': real session record untouched');
-      eq(emptyLoad.sentinels.config, 'REAL-CONFIG-SENTINEL',
-        'pattern-' + opKey + ': real parent config untouched');
-    } finally { emptyLoad.game.close(); }
-    const stashLoad = await drive.loadGolden(
-      { id: 'pattern-undo-' + opKey, page, kind: 'pattern' },
-      '#v=1&kind=pattern&op=' + opKey + '&stage=stash');
-    try {
-      eq(stashLoad.previewActive, true, 'pattern-stash-' + opKey + ': preview active');
-      const play = stashLoad.records.session.patternPlay;
-      eq(play.stash, 'worlds/flame',
-        'pattern-stash-' + opKey + ': the pick stands for the exercise');
-      deep(play.icons, [], 'pattern-stash-' + opKey + ': nothing landed yet');
-      const d = stashLoad.game.d;
-      eq(d.body.classList.contains('pattern-entry'), false,
-        'pattern-stash-' + opKey + ': on the exercise, not in a visit');
-      ok(d.querySelector('#quest-pattern-strip .pattern-play-pending-icon'),
-        'pattern-stash-' + opKey + ': the pending piece rides its circle');
-      const undoBtn = d.querySelector('#quest-pattern-strip .pattern-play-undo');
-      ok(!!undoBtn, 'pattern-stash-' + opKey + ': the strip carries the return');
-      eq(undoBtn.dataset.mode, 'undo',
-        'pattern-stash-' + opKey + ': the return wears the Undo face');
-      eq(undoBtn.dataset.surface, 'strip',
-        'pattern-stash-' + opKey + ': the Undo is the strip surface');
-      eq(undoBtn.querySelector('.pattern-play-undo-label').textContent, 'Undo',
-        'pattern-stash-' + opKey + ': the button says Undo');
-      eq(stashLoad.capture, null,
-        'pattern-stash-' + opKey + ': capture names no pattern state (entry-only)');
-      eq(stashLoad.sentinels.session, 'REAL-SESSION-SENTINEL',
-        'pattern-stash-' + opKey + ': real session record untouched');
-      eq(stashLoad.sentinels.config, 'REAL-CONFIG-SENTINEL',
-        'pattern-stash-' + opKey + ': real parent config untouched');
-    } finally { stashLoad.game.close(); }
-  }
+  /* ---- kind=pattern: loaded in quest-preview-pattern.test.cjs
+   * (split at the size cap) ---- */
 
   /* ---- infeasible range: documented fallback ---- */
   {

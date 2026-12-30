@@ -247,6 +247,32 @@
     cancellation: { a: 44, b: 26 }
   };
 
+  /* The pattern-play record a kind=pattern link stands on
+   * the seeded session (pattern-play's own state shape,
+   * built through its factory so the seed cannot drift
+   * from the model): one generated proposal, then the
+   * stage's slot state. stage=empty: one icon landed from
+   * an earlier win and the current slot stands unresolved
+   * — nothing stashed, nothing held — so the strip shows
+   * the empty circle beside the Redo return. stage=stash:
+   * a pick stands for the current exercise, made under a
+   * visit key no live visit can reuse, so the strip shows
+   * the pending circle beside the Undo return. */
+  function seedPatternPlay(spec, deps) {
+    var play = deps.createPatternPlayState();
+    play.proposal = { core: ['worlds/octopus', 'celebrations/heart'],
+      source: 'generated' };
+    play.proposalCount = 1;
+    play.lastProposalKey = 'worlds/octopuscelebrations/heart';
+    if (spec.stage === 'stash') {
+      play.stash = 'worlds/flame';
+      play.lastPickVisit = 'preview:pattern';
+    } else {
+      play.icons = ['worlds/octopus'];
+    }
+    return play;
+  }
+
   /* Session record (the game's own snapshot format) for a spec.
    * For kind=power the lesson pair is drawn by the injected
    * powerPair planner; when it cannot form a pair in the range,
@@ -284,29 +310,7 @@
       session.nextOrdinaryOperation = spec.operation;
     }
     if (spec.kind === 'pattern' && deps.createPatternPlayState) {
-      /* The pattern-play record the strip reads (pattern-play's
-       * own state shape, built through its factory so the seed
-       * cannot drift from the model): one generated proposal,
-       * then the stage's slot state. stage=empty: one icon
-       * landed from an earlier win and the current slot stands
-       * unresolved — nothing stashed, nothing held — so the
-       * strip shows the empty circle beside the Redo return.
-       * stage=stash: a pick stands for the current exercise,
-       * made under a visit key no live visit can reuse, so the
-       * strip shows the pending circle beside the Undo
-       * return. */
-      var play = deps.createPatternPlayState();
-      play.proposal = { core: ['worlds/octopus', 'celebrations/heart'],
-        source: 'generated' };
-      play.proposalCount = 1;
-      play.lastProposalKey = 'worlds/octopuscelebrations/heart';
-      if (spec.stage === 'stash') {
-        play.stash = 'worlds/flame';
-        play.lastPickVisit = 'preview:pattern';
-      } else {
-        play.icons = ['worlds/octopus'];
-      }
-      session.patternPlay = play;
+      session.patternPlay = seedPatternPlay(spec, deps);
     }
     if (spec.kind === 'power') {
       pair = deps.powerPair(spec.operation, { a: 0, b: 0 },
