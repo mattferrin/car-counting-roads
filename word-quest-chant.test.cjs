@@ -20,7 +20,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-keyboard.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-voices.js',
+  'reading-keyboard.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
   'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
@@ -376,11 +376,11 @@ pending.push((async () => {
     'correct (encoding): the finished board is inert under its spoken sequence');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'correct (encoding): the party waits for the praise and the sequence');
-  await until(() => played.length === 10, 'the correct response plays');
-  deep(played.slice(5), ['audio/boy/praise-great.mp3', 'audio/girl/word-cat.mp3',
-      'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3',
-      'audio/boy/word-cat.mp3'],
-    'correct (encoding): the greater praise (boy), then CAT whole / kuh / kuh / whole, then the party');
+  await until(() => played.length === 11, 'the correct response plays');
+  deep(played.slice(5), ['audio/boy/letter-name-c.mp3', 'audio/girl/praise-great.mp3',
+      'audio/boy/word-cat.mp3', 'audio/girl/letter-sound-kuh.mp3',
+      'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-cat.mp3'],
+    'correct (encoding): the tapped letter\u2019s NAME leads (boy), then the greater praise (girl), then CAT whole / kuh / kuh / whole, then the party');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'correct (encoding): the party presents when the sequence ends');
   ok(!/K says|CAT takes C/.test(doc.getElementById('cheer').textContent),

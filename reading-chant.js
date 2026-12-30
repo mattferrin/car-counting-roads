@@ -26,7 +26,14 @@
  *
  * The controller owns the chant token and the chant's text
  * (shared with the letter speech and the decode/naked
- * windows); this module works through the deps accessors. */
+ * windows); this module works through the deps accessors.
+ *
+ * THE NAMEKEY: the dispatches below thread one optional
+ * value from encoding's picks — the landed letter, whose
+ * NAME leads the plan its tap sets off (a stage-4 advance's
+ * next chant; the completing pick's correct response), so
+ * no encoding tap is silent (Matt, 2026-12-29). Decoding
+ * and the encounter openings pass none. */
 (function () {
   function create(deps) {
     var W = deps.words;
@@ -54,12 +61,10 @@
       } else begin();
     }
 
-    function playChant(frame) {
+    function playChant(frame, nameKey) {
       // A new encounter's framing supersedes any chant still
-      // pending from an earlier one (a held scaffold chant
-      // whose encounter was settled by a button, say): the
-      // stale entry must never block this chant's own
-      // watchdog from arming the first-tap rescue.
+      // pending from an earlier one: the stale entry must
+      // never block this chant's watchdog from arming.
       pendingChant = null;
       // Spoken only: the chant's text is data, never rendered.
       deps.noteChant(W.chantDisplay(cur().word, cur().pos));
@@ -83,7 +88,7 @@
           }
         }, 1200);
       }
-      else runChant(deps.bumpToken(), true);
+      else runChant(deps.bumpToken(), true, false, nameKey);
     }
 
     /* The chant, spoken. No start gate: an attempt that never
@@ -100,9 +105,9 @@
      * canonical clips, or a visual-only settle when the module
      * is absent or the word has no verified clips. The chant
      * has no device-speech path (retired 2026-12-28). */
-    function chantWith(tok, word, pos, done, begin) {
+    function chantWith(tok, word, pos, done, begin, nameKey) {
       if (voices && voices.speakChantFor) {
-        voices.speakChantFor(tok, word, pos, done, begin);
+        voices.speakChantFor(tok, word, pos, done, begin, nameKey);
       } else { begin(); done(); }
     }
     /* The correct answer's dispatch, the chant dispatch's
@@ -110,9 +115,9 @@
      * greater praise, then the word's own sequence) — clips,
      * or a visual-only settle when the module is absent or
      * the word has no verified clips. */
-    function correctWith(tok, word, pos, done, begin, onstep) {
+    function correctWith(tok, word, pos, done, begin, onstep, nameKey) {
       if (voices && voices.speakCorrectResponse) {
-        voices.speakCorrectResponse(tok, word, pos, done, begin, onstep);
+        voices.speakCorrectResponse(tok, word, pos, done, begin, onstep, nameKey);
       } else { begin(); done(); }
     }
     /* The rival tap's answer, both operations: the voices
@@ -127,7 +132,7 @@
       }
     }
     var lastBegan = 0; // the last chant token that began sounding
-    function runChant(tok, armWatchdog, keepBoard) {
+    function runChant(tok, armWatchdog, keepBoard, nameKey) {
       var enc = cur();
       /* The encounter's chant slot (a property of this
        * function — one runner per session): a replay takes
@@ -155,7 +160,7 @@
         // every song yields the moment the chant starts.
         party.fadeMusic();
       };
-      chantWith(tok, cur().word, cur().pos, finish, begin);
+      chantWith(tok, cur().word, cur().pos, finish, begin, nameKey);
       if (!armWatchdog) return;
       setTimeout(function () {
         if (started || done || tok !== token()) return;

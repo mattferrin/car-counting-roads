@@ -71,18 +71,17 @@
    * shown — Matt, 2026-12-28): how the suites observe it. */
   var lastChant = '';
   /* The per-key speech doors: letter NAMES (encoding's
-   * minor-key taps and wrong-pick feedback), letter SOUNDS
-   * (decoding's key taps) and the stage-4 blend — canonical
-   * letter clips through the voices module, or silence.
-   * A key's sound takes its OWN token (++), like every
-   * other speech start: the channel's rule is that a new
-   * chain cuts the one sounding, so the tap is heard and
-   * what was playing stops. Riding the live chant token
-   * instead (the old shape) made the tap share the token
-   * of whatever was stepping — a rival response, a correct
-   * sequence — and the channel's same-token guard swallowed
-   * it whole: the press was ignored and the sequence kept
-   * playing (device, 2026-12-29). */
+   * minor-key taps, wrong-pick feedback and the correct
+   * taps nothing follows — a half-spelled grapheme), letter
+   * SOUNDS (decoding's key taps) and the stage-4 blend —
+   * canonical letter clips through the voices module, or
+   * silence. A correct tap that sets a plan off (a
+   * completion, a stage-4 advance) speaks its name as that
+   * plan's lead instead — see onPick. And every door here
+   * takes its OWN token (++), like every speech start:
+   * riding the live chant token made the tap share whatever
+   * was stepping, and the channel's same-token guard
+   * swallowed it whole (device, 2026-12-29). */
   function speakLetter(kind, key) {
     if (voices && voices.speakLetter) {
       voices.speakLetter(++chantToken, kind, key, null, null, null);
@@ -324,15 +323,25 @@
         (wasUpper ? letter.toUpperCase() : letter);
       if (cur['filled' + cur.pos].length < cur.word.units[cur.pos].g.length) {
         cur.letterIdx++;
+        /* No silent taps (Matt, 2026-12-29): the landed
+         * letter speaks its NAME — the name never gives the
+         * sound away, so first-tap credit still measures
+         * knowledge. Nothing follows this tap, so the name
+         * sounds on its own, like a wrong pick's. */
+        speakName(letter);
         renderEquation(false);
         kb.reveal();
       } else if (cur.stage === 4 && cur.pos < cur.word.units.length - 1) {
         cur.pos++; cur.letterIdx = 0;
         renderEquation(false);
-        playChant(false);
+        /* The name leads the next unit's chant (the chant
+         * module threads it into the plan): composed into
+         * the follow-on plan, the tap is never silent and
+         * the name never competes with what it precedes. */
+        playChant(false, letter);
       } else {
         renderEquation(true); // the finished word, revealed in its box
-        completeEncounter(false);
+        completeEncounter(false, letter);
       }
     } else {
       cur.clean = false;
@@ -349,7 +358,7 @@
     kb.syncState();
   }
 
-  function completeEncounter(nakedConverted) {
+  function completeEncounter(nakedConverted, pickedLetter) {
     if (cur.complete) return; // one completion per encounter
     var firstTap = cur.clean;
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
@@ -369,10 +378,18 @@
      * celebration follows the sequence, never under it.
      * (Encoding's chant sounds before the answer, so this
      * completion sequence is new here: the symmetric half
-     * of decoding's reward, one shape for both operations.) */
+     * of decoding's reward, one shape for both operations.)
+     * The completing tap's letter NAME leads the sequence
+     * (no silent taps, Matt, 2026-12-29): composed into the
+     * plan itself, so it sounds first and the praise follows
+     * it — a name spoken beside the plan would be cut by the
+     * plan's own chain replacement before it could sound.
+     * And the ending still reports a cut: if a press cut
+     * this sequence, the party it lands is the interrupted,
+     * songless kind. */
     correctWith(++chantToken, cur.word, cur.pos, function (interrupted) {
       showParty(cur.word, firstTap, events, nakedConverted, interrupted);
-    }, function () { party.fadeMusic(); });
+    }, function () { party.fadeMusic(); }, null, pickedLetter);
   }
 
   /* The decoding module's window into this controller: the

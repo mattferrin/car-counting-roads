@@ -81,6 +81,8 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sun-middle' },
   { id: 'reading-hammer-final', label: 'Word Solve — final-sound chant, HAMMER stage 2 (the er repeats — won in the edge-case experiment)',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=hammer-final' },
+  { id: 'reading-pig-middle', label: 'Word Solve — silent-sound middle, PIG stage 3 (the ih never sounds; the correct tap speaks the name I)',
+    link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=pig-middle' },
   { id: 'reading-placement', label: 'Word Solve — placement, Word Solve inside Solve on Pick a game',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement' },
   { id: 'reading-decode', label: 'Word Solve — decoding (Letters → Sounds), fresh CAT stage 1, arrow trace over the keys',
