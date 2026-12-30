@@ -19,13 +19,22 @@
  *
  * Stages ("The Blank Grows"): 1 first letter blank, 2 last, 3
  * middle, 4 whole word, 5 naked (mastered words only). Three
- * consecutive first-tap completions at a stage promote to the
- * next stage; at stage 4 they retire the word. A retired word
- * drawn back into a slot arrives naked (stage 5). Park rule: a
- * word with 10 encounters and no first-tap completion parks
- * (leaves the rotation, eligible another day) and its slot
- * refills by random draw — usually a new word, occasionally a
- * retired one.
+ * first-tap completions at a stage promote to the next stage;
+ * at stage 4 they retire the word. The three are BANKED, not
+ * consecutive: a slip never erases them, it just doesn't add
+ * one (the original consecutive-streak bar, plus a park rule
+ * that demanded zero lifetime first-taps, sealed the rotation
+ * under real play — no word ever left, so no new word ever
+ * entered; measured 2026-12-29: three distinct words in 60
+ * mixed-play encounters). A retired word drawn back into a
+ * slot arrives naked (stage 5). Rest rule: a word that has
+ * had REST_TENURE encounters at its stage without promoting
+ * rests — it leaves the rotation WITH its progress (stage and
+ * banked completions) kept, eligible to resume — and its slot
+ * refills by draw, fresh words first, so a player keeps
+ * meeting new words even before anything is mastered. A
+ * rested word resumes once the draw reaches it (no fresh word
+ * standing, no retired word waiting).
  *
  * Pure logic: no DOM, no storage. The page keeps all state in
  * memory; state links seed a snapshot through restore().
@@ -35,7 +44,7 @@
 
   var ACTIVE_COUNT = 3;
   var PROMOTE_STREAK = 3;
-  var PARK_ENCOUNTERS = 10;
+  var REST_TENURE = 5;
   var RETIRED_DRAW_CHANCE = 0.25;
 
   function create(options) {
@@ -46,10 +55,11 @@
      * block sets it for the session; default 1, the first sound).
      * Retired words drawn back still arrive naked (stage 5). */
     var startStage = Math.min(3, Math.max(1, options.startStage || 1));
-    var active = [];        // {id, stage, streak, encounters, firstTaps, read}
+    var active = [];        // {id, stage, streak, encounters, firstTaps, read, tenure}
     var counters = {};      // id -> 0..3
-    var retired = [];       // ids, mastered (stage 4 streak complete)
-    var parked = [];        // ids, parked by the park rule
+    var retired = [];       // ids, mastered (stage 4 complete)
+    var resting = [];       // entries, rested by the rest rule (progress kept)
+    var parked = [];        // ids, parked (legacy rest state; draws still honour it)
     var lastPlayed = null;
     var debutId = null;     // word that entered and has not debuted yet
     var log = [];
@@ -65,13 +75,20 @@
     }
     function pick(list) { return list[Math.floor(rng() * list.length)]; }
 
+    function isResting(id) {
+      return resting.some(function (w) { return w.id === id; });
+    }
+
     /* Random draw for a refill: fresh words first; when both a
      * fresh and a retired word are available, the retired word is
-     * drawn only occasionally. Parked words come back only when
-     * nothing else is left (another day, in the real product). */
+     * drawn only occasionally. Rested words resume once no fresh
+     * or retired word is standing; parked words come back only
+     * when nothing else is left (another day, in the real
+     * product). */
     function drawWord() {
       var fresh = allIds.filter(function (id) {
-        return !isActive(id) && retired.indexOf(id) < 0 && parked.indexOf(id) < 0;
+        return !isActive(id) && retired.indexOf(id) < 0 &&
+          parked.indexOf(id) < 0 && !isResting(id);
       });
       var back = retired.filter(function (id) { return !isActive(id); });
       if (fresh.length && back.length) {
@@ -79,6 +96,8 @@
       }
       if (fresh.length) return pick(fresh);
       if (back.length) return pick(back);
+      var rest = resting.filter(function (w) { return !isActive(w.id); });
+      if (rest.length) return pick(rest).id;
       var unpark = parked.filter(function (id) { return !isActive(id); });
       if (unpark.length) return pick(unpark);
       return null;
@@ -87,7 +106,7 @@
     function addWord(id) {
       var stage = retired.indexOf(id) >= 0 ? 5 : startStage;
       active.push({ id: id, stage: stage, streak: 0, encounters: 0,
-        firstTaps: 0, read: false });
+        firstTaps: 0, read: false, tenure: 0 });
       counters[id] = 3;
       debutId = id;
       note('enter ' + id + ' at counter 3 (stage ' + stage + ')');
@@ -95,7 +114,24 @@
 
     function refill() {
       var id = drawWord();
-      if (id) addWord(id);
+      if (!id) return null;
+      var ri = -1;
+      for (var i = 0; i < resting.length; i++) {
+        if (resting[i].id === id) { ri = i; break; }
+      }
+      if (ri >= 0) {
+        /* A rested word resumes with its progress intact: the
+         * same entry, its stage and banked completions kept,
+         * only the stage tenure restarted. */
+        var e = resting.splice(ri, 1)[0];
+        e.tenure = 0;
+        active.push(e);
+        counters[id] = 3;
+        debutId = id;
+        note('resume ' + id + ' at counter 3 (stage ' + e.stage + ')');
+      } else {
+        addWord(id);
+      }
       return id;
     }
 
@@ -109,12 +145,12 @@
      * the counters start distinct and the third counts as just
      * played (the warm-up deal in the design trace). */
     function seed(ids) {
-      active = []; counters = {}; retired = []; parked = [];
+      active = []; counters = {}; retired = []; resting = []; parked = [];
       lastPlayed = null; debutId = null; log = [];
       var first = ids && ids.length ? ids.slice() : allIds.slice(0, ACTIVE_COUNT);
       first.slice(0, ACTIVE_COUNT).forEach(function (id, i) {
         active.push({ id: id, stage: startStage, streak: 0, encounters: 0,
-          firstTaps: 0, read: false });
+          firstTaps: 0, read: false, tenure: 0 });
         counters[id] = ACTIVE_COUNT - 1 - i; // 2, 1, 0
       });
       lastPlayed = first[ACTIVE_COUNT - 1];
@@ -166,13 +202,17 @@
 
     /* Record a completed encounter. outcome: {firstTap, naked}.
      * Returns the list of events that fired ('promoted',
-     * 'retired', 'parked', 'naked-read', 'naked-missed'). */
+     * 'retired', 'rested', 'naked-read', 'naked-missed'). */
     function record(id, outcome) {
       var w = entry(id);
       if (!w) return [];
       var events = [];
       w.encounters++;
-      if (outcome.firstTap) { w.firstTaps++; w.streak++; } else { w.streak = 0; }
+      w.tenure = (w.tenure || 0) + 1;
+      /* The stage's first-tap completions are BANKED: a slip
+       * adds nothing but erases nothing. (The field keeps its
+       * original name, streak, in the saved state shape.) */
+      if (outcome.firstTap) { w.firstTaps++; w.streak++; }
 
       if (w.stage === 5) {
         // A naked encounter: success is the strongest completion
@@ -188,7 +228,7 @@
           events.push('naked-missed');
           note(id + ' needed scaffolds — back to stage 4 work');
           active.push({ id: id, stage: 4, streak: 0, encounters: w.encounters,
-            firstTaps: w.firstTaps, read: false });
+            firstTaps: w.firstTaps, read: false, tenure: 0 });
           counters[id] = 3; debutId = id;
           return events;
         }
@@ -196,18 +236,9 @@
         return events;
       }
 
-      if (w.encounters >= PARK_ENCOUNTERS && w.firstTaps === 0) {
-        removeActive(id);
-        parked.push(id);
-        events.push('parked');
-        note(id + ' parked after ' + w.encounters + ' encounters, no first-tap');
-        refill();
-        return events;
-      }
-
       if (w.streak >= PROMOTE_STREAK) {
         if (w.stage < 4) {
-          w.stage++; w.streak = 0;
+          w.stage++; w.streak = 0; w.tenure = 0;
           events.push('promoted');
           note(id + ' promoted to stage ' + w.stage);
         } else {
@@ -217,25 +248,52 @@
           note(id + ' retired — mastered');
           refill();
         }
+        return events;
       }
+
+      /* The rest rule (restWord below): REST_TENURE encounters
+       * at this stage without promoting and the word rests.
+       * Promotion is checked first, so a word whose tenure runs
+       * out on the very encounter that banks its third first-tap
+       * completion promotes, never rests. */
+      if (w.tenure >= REST_TENURE) { restWord(id, w, events); }
       return events;
+    }
+
+    /* Rest a word: it leaves the rotation with its progress
+     * (stage and banked completions) kept on the resting list,
+     * and its slot refills. */
+    function restWord(id, w, events) {
+      removeActive(id);
+      resting.push({ id: id, stage: w.stage, streak: w.streak,
+        encounters: w.encounters, firstTaps: w.firstTaps,
+        read: false, tenure: 0 });
+      events.push('rested');
+      note(id + ' rests after ' + w.tenure + ' encounters at stage ' +
+        w.stage + ' — progress kept');
+      refill();
     }
 
     function snapshot() {
       return JSON.parse(JSON.stringify({
         active: active, counters: counters, retired: retired,
-        parked: parked, lastPlayed: lastPlayed, debutId: debutId,
-        log: log }));
+        resting: resting, parked: parked, lastPlayed: lastPlayed,
+        debutId: debutId, log: log }));
     }
 
     function restore(snap) {
       active = snap.active || [];
       counters = snap.counters || {};
       retired = snap.retired || [];
+      resting = snap.resting || [];
       parked = snap.parked || [];
       lastPlayed = snap.lastPlayed || null;
       debutId = snap.debutId || null;
       log = snap.log || [];
+      /* Snapshots seeded before the rest rule carry no tenure;
+       * a seeded word simply starts a fresh stage tenure. */
+      active.forEach(function (w) { if (w.tenure == null) w.tenure = 0; });
+      resting.forEach(function (w) { if (w.tenure == null) w.tenure = 0; });
     }
 
     return { seed: seed, next: next, forcePlay: forcePlay, record: record,
@@ -245,12 +303,13 @@
       get active() { return active; },
       get counters() { return counters; },
       get retired() { return retired; },
+      get resting() { return resting; },
       get parked() { return parked; },
       get lastPlayed() { return lastPlayed; } };
   }
 
   var api = { create: create, ACTIVE_COUNT: ACTIVE_COUNT,
-    PROMOTE_STREAK: PROMOTE_STREAK, PARK_ENCOUNTERS: PARK_ENCOUNTERS };
+    PROMOTE_STREAK: PROMOTE_STREAK, REST_TENURE: REST_TENURE };
   root.ReadingRotation = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

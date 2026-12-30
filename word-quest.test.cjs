@@ -1,7 +1,7 @@
 'use strict';
 /* Word Solve — the data and the engine: word data, keyboard
  * windows, the decided rotation algorithm, stages/promotion/
- * retirement/park rules, and naked words. The page half (arrival,
+ * retirement/rest rules, and naked words. The page half (arrival,
  * state links, settings-shaped sessions, the Back anchor, the
  * catalog) lives in word-quest-page.test.cjs, split at the size
  * cap. Run with NODE_PATH=<jsdom>. */
@@ -120,10 +120,23 @@ function mulberry(seed) {
     if (pick.via === 'rescue') rescues++;
     if (pick.via === 'flip') flips++;
     const cs = Object.values(rot.counters);
-    eq(new Set(cs).size, cs.length, 'counters all different after a turn');
+    if (new Set(cs).size !== cs.length) {
+      // The one documented exception: the entry edge, where a
+      // word that just entered sits frozen at 3 beside the word
+      // already holding 3 until the older rescue fires.
+      const dup = cs.find((v, i) => cs.indexOf(v) !== i);
+      ok(dup === 3 && rot.snapshot().debutId,
+        'counters all different after a turn (or the debut freeze)');
+    }
     // Random outcomes: mostly eliminations, sometimes first-tap.
     rot.record(pick.id, { firstTap: turn % 5 === 0, naked: false });
     eq(rot.active.length, 3, 'rotation always holds three words');
+    // A word that left (rested, retired) starts a new gap when
+    // it comes back; forget it while it is away.
+    const activeIds = rot.active.map((w) => w.id);
+    for (const id of Object.keys(lastSeen)) {
+      if (!activeIds.includes(id)) delete lastSeen[id];
+    }
   }
   ok(rescues > 0, 'rescues fire');
   ok(flips > 0, 'coin-flips fire');
@@ -144,7 +157,7 @@ function mulberry(seed) {
   eq(pick.via, 'rescue', 'rescue, not a flip');
 }
 
-/* ---- stages: promotion, retirement, park ---- */
+/* ---- stages: promotion, retirement, rest ---- */
 {
   const rot = R.create({ wordIds: W.WORDS.map((w) => w.id), rng: mulberry(3) });
   rot.seed(['cat', 'dog', 'sun']);
@@ -157,7 +170,20 @@ function mulberry(seed) {
   eq(rot.entry('cat').streak, 0, 'streak resets on promotion');
   rot.forcePlay('cat');
   rot.record('cat', { firstTap: false, naked: false });
-  eq(rot.entry('cat').streak, 0, 'an elimination resets the streak');
+  eq(rot.entry('cat').streak, 0, 'a slip banks nothing at the new stage');
+  // Banked, not consecutive: first-tap, slip, first-tap, first-tap
+  // still promotes — a slip never erases banked completions.
+  rot.forcePlay('cat');
+  rot.record('cat', { firstTap: true, naked: false });
+  rot.forcePlay('cat');
+  rot.record('cat', { firstTap: false, naked: false });
+  eq(rot.entry('cat').streak, 1, 'a slip does not erase a banked completion');
+  rot.forcePlay('cat');
+  rot.record('cat', { firstTap: true, naked: false });
+  rot.forcePlay('cat');
+  deep(rot.record('cat', { firstTap: true, naked: false }), ['promoted'],
+    'the third banked completion promotes, slips notwithstanding');
+  eq(rot.entry('cat').stage, 3, 'cat promoted to stage 3 on banked completions');
 
   const rot2 = R.create({ wordIds: W.WORDS.map((w) => w.id), rng: mulberry(5) });
   rot2.restore({
@@ -189,13 +215,67 @@ function mulberry(seed) {
   const rot3 = R.create({ wordIds: W.WORDS.map((w) => w.id), rng: mulberry(9) });
   rot3.seed(['cat', 'dog', 'sun']);
   let events = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 5; i++) {
     rot3.forcePlay('dog');
     events = rot3.record('dog', { firstTap: false, naked: false });
   }
-  deep(events, ['parked'], 'ten encounters, no first-tap: the word parks');
-  ok(rot3.parked.includes('dog'), 'dog is parked');
-  eq(rot3.active.length, 3, 'the parked slot refilled');
+  deep(events, ['rested'], 'five encounters at a stage without promoting: the word rests');
+  const restedDog = rot3.resting.find((w) => w.id === 'dog');
+  ok(restedDog, 'dog is resting');
+  eq(restedDog.encounters, 5, 'the rested word keeps its encounters (progress kept)');
+  eq(rot3.active.length, 3, 'the rested slot refilled');
+  ok(!rot3.active.some((w) => w.id === 'dog'), 'the rested word left the rotation');
+
+  // A rested word resumes with its progress once no fresh word
+  // is standing: a four-word bank, worked through by rests.
+  const rot5 = R.create({ wordIds: ['cat', 'dog', 'sun', 'pig'], rng: mulberry(21) });
+  rot5.seed(['cat', 'dog', 'sun']);
+  for (let i = 0; i < 5; i++) {
+    rot5.forcePlay('dog');
+    rot5.record('dog', { firstTap: i === 0, naked: false });
+  }
+  ok(rot5.resting.some((w) => w.id === 'dog'), 'dog rests with a banked completion');
+  ok(rot5.active.some((w) => w.id === 'pig'), 'the fresh word took the slot');
+  for (let i = 0; i < 5; i++) {
+    rot5.forcePlay('pig');
+    rot5.record('pig', { firstTap: false, naked: false });
+  }
+  const resumed = rot5.entry('dog');
+  ok(resumed, 'with no fresh word standing, the rested word resumes');
+  eq(resumed.encounters, 5, 'the resumed word kept its encounters');
+  eq(resumed.streak, 1, 'the resumed word kept its banked completion');
+  eq(resumed.tenure, 0, 'the resumed word starts a fresh stage tenure');
+}
+
+/* ---- breadth under realistic play (the 2026-12-29 blocker) ----
+ * Mixed play — a first-tap about half the time, slips and
+ * Hear-agains between — must meet the bank, not just the seed
+ * trio: the first new word inside a first sitting and at least
+ * five distinct words inside thirty encounters, at both default
+ * spans (encoding 3–3, decoding 3–4). (The sealed rotation this
+ * replaced met exactly three, and a new word never arrived.) */
+{
+  const bankOf = (ids) => W.WORDS.map((w) => w.id)
+    .filter((id) => ids.includes(W.wordById(id).sounds));
+  for (const [label, bank] of [['encoding', bankOf([3])], ['decoding', bankOf([3, 4])]]) {
+    const outcomes = mulberry(7);
+    const rot = R.create({ wordIds: bank, rng: mulberry(42) });
+    rot.seed(bank);
+    const seen = [];
+    let pick = { id: bank[0] };
+    rot.forcePlay(pick.id);
+    for (let turn = 0; turn < 30; turn++) {
+      seen.push(pick.id);
+      rot.record(pick.id, { firstTap: outcomes() < 0.5, naked: false });
+      if (turn < 29) pick = rot.next();
+    }
+    const distinct = new Set(seen);
+    ok(distinct.size >= 5,
+      `${label}: mixed play meets at least five words in 30 encounters, got ${distinct.size}`);
+    const firstNew = seen.findIndex((id) => !bank.slice(0, 3).includes(id));
+    ok(firstNew >= 0 && firstNew < 15,
+      `${label}: the first new word arrives inside a first sitting, at encounter ${firstNew + 1}`);
+  }
 }
 
 /* ---- naked words ---- */

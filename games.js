@@ -6,24 +6,26 @@
  *
  * Visibility is STRUCTURAL (solve-session.js): every game
  * declares the subjects it supports in the one capability
- * registry — Solve: Numbers + Words; Explore: Numbers only —
- * and a card shows iff its declared subjects intersect the
- * subjects enabled in Parental Settings. There is no per-card
- * show/hide logic here or anywhere else, and no other input:
- * the stored modes in particular play no part (they are a
- * derived mirror the settings page keeps for the quest pages,
- * never a visibility input — a record whose modes say "on"
- * while its subjects are off shows nothing).
+ * registry — Solve: Numbers, Words and Shapes; Explore:
+ * Numbers only — and a card shows iff its declared subjects
+ * intersect the subjects enabled in Parental Settings. There
+ * is no per-card show/hide logic here or anywhere else, and
+ * no other input: the stored modes in particular play no
+ * part (they are a derived mirror the settings page keeps
+ * for the quest pages, never a visibility input — a record
+ * whose modes say "on" while its subjects are off shows
+ * nothing).
  *
- * Solve is ONE game: one card, one Play, whatever subjects are
- * enabled. Play writes the unified session plan
- * (solve-session.js) and enters the first subject's page; the
- * plan mixes the enabled subjects across the session. The card
- * art follows the same derivation — the two circles carry the
- * enabled subjects' glyphs (numbers, letters, or one of each),
- * ink-centred; a subject that is off is absent from the art,
- * never greyed. The picker carries the name only — the one
- * canonical Solve description lives in Parental Settings.
+ * Solve is ONE game: one card, one Play, whatever subjects
+ * are enabled. Play writes the unified session plan
+ * (solve-session.js) and enters the first subject's page;
+ * the plan mixes the enabled subjects across the session.
+ * The card art follows the same derivation — the two circles
+ * carry the enabled subjects' marks (digits, letters, drawn
+ * shapes, or a mix), ink-centred; a subject that is off is
+ * absent from the art, never greyed. The picker carries the
+ * name only — the one canonical Solve description lives in
+ * Parental Settings.
  */
 (function (root) {
   'use strict';
@@ -59,12 +61,13 @@
   })();
 
   /* The enabled subjects, from the one settings store: the
-   * Parental Settings category masters (Numbers / Words),
-   * narrowed by what each subject actually has switched on —
-   * Numbers needs an operation, Words an operation of its own.
+   * Parental Settings category masters, narrowed by what each
+   * subject actually has switched on — Numbers needs an
+   * operation, Words an operation of its own; Shapes has no
+   * operations yet, so its category alone speaks for it.
    * Nothing else feeds visibility: not the modes, not any
    * per-card condition. Defaults (no Words section ever
-   * written): Numbers on, Words off. */
+   * written): Numbers on, Words off, Shapes off. */
   var store = root.WordQuestSettings;
   var wq = (store && store.read) ? store.read() : null;
   var cats = wq ? wq.categories : { numbers: true, words: false };
@@ -72,7 +75,8 @@
   var questOps = QP.enabledOperations(config);
   var enabled = {
     numbers: !!(cats.numbers && questOps.length),
-    words: !!(cats.words && (wordOps.decoding || wordOps.encoding))
+    words: !!(cats.words && (wordOps.decoding || wordOps.encoding)),
+    shapes: !!cats.shapes
   };
 
   var SS = root.SolveSession;
@@ -102,16 +106,17 @@
    * change, never re-derive from the text box). */
   var GLYPH_FILL = { '#eff3f9': '#b9cfe2', '#faf0e9': '#e2c9b4' };
   var DIGIT_LIFT = 0.344; // of font size, below the circle centre
-  function addGlyph(svg, circle, ch, isLetter) {
-    var fs = Math.round(Number(circle.getAttribute('r')) * 1.28);
+  function addGlyph(svg, circle, ch, isLetter, dx, scale) {
+    var fs = Math.round(Number(circle.getAttribute('r')) * 1.28 * scale);
     var t = doc.createElementNS('http://www.w3.org/2000/svg', 'text');
     var cx = Number(circle.getAttribute('cx'));
     var cy = Number(circle.getAttribute('cy'));
     /* Letter ink sits ~2 units left of box centre on the left
      * circle and ~0.5 on the right (the retired word card's
      * measured placements, relative to its circle centres). */
-    t.setAttribute('x', String(isLetter ? cx - (cx < 180 ? 2.2 : 0.5) : cx));
-    t.setAttribute('y', String(isLetter ? cy + 34
+    t.setAttribute('x', String(cx + dx -
+      (isLetter ? (cx < 180 ? 2.2 : 0.5) * scale : 0)));
+    t.setAttribute('y', String(isLetter ? cy + 34 * scale
       : cy + Math.round(DIGIT_LIFT * fs * 10) / 10));
     t.setAttribute('font-size', String(fs));
     t.setAttribute('font-weight', '800');
@@ -122,27 +127,86 @@
     svg.appendChild(t);
   }
 
+  /* A Shapes mark: a drawn shape in the same circle, filled
+   * like the glyphs and centred on its own ink — the square on
+   * its box centre, the (equilateral) triangle on its
+   * centroid, which sits a third of its height below centre. */
+  function addShape(svg, circle, shape, dx, scale) {
+    var size = Number(circle.getAttribute('r')) * 1.28 * scale * 0.78;
+    var cx = Number(circle.getAttribute('cx')) + dx;
+    var cy = Number(circle.getAttribute('cy'));
+    var fill = GLYPH_FILL[circle.getAttribute('fill')] || '#b9cfe2';
+    var node;
+    if (shape === 'square') {
+      node = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      node.setAttribute('x', String(cx - size / 2));
+      node.setAttribute('y', String(cy - size / 2));
+      node.setAttribute('width', String(size));
+      node.setAttribute('height', String(size));
+      node.setAttribute('rx', String(size * 0.14));
+    } else {
+      node = doc.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      var hh = size / 2, hw = size * 0.577;
+      var pts = [[0, -hh - hh / 3], [-hw, hh - hh / 3], [hw, hh - hh / 3]]
+        .map(function (p) { return (cx + p[0]) + ',' + (cy + p[1]); })
+        .join(' ');
+      node.setAttribute('points', pts);
+    }
+    node.setAttribute('fill', fill);
+    node.setAttribute('class', 'card-art-shape');
+    node.setAttribute('data-shape', shape);
+    svg.appendChild(node);
+  }
+
+  /* Each subject's pair of marks, in the card's language:
+   * digits, letters, drawn shapes. A lone enabled subject
+   * shows its pair, one mark per circle — the card as it has
+   * always looked. With more subjects on, the first circle
+   * carries the first subject's first mark and the second
+   * circle carries every other subject's second mark (the
+   * far glyph of its medallion — the mixed card's "2 c"),
+   * two smaller marks side by side when all three are on, so
+   * each enabled subject is present and an off one is absent. */
+  var MARKS = {
+    numbers: [{ ch: '2', letter: false }, { ch: '3', letter: false }],
+    words: [{ ch: 'a', letter: true }, { ch: 'c', letter: true }],
+    shapes: [{ shape: 'triangle' }, { shape: 'square' }]
+  };
   function renderSolveCard() {
     var solve = card('solve');
     if (!solve) return;
     solve.hidden = !shows('solve');
     if (solve.hidden) return;
-    var glyphs = enabled.numbers && enabled.words
-      ? [['2', false], ['c', true]]
-      : enabled.words ? [['a', true], ['c', true]] : [['2', false], ['3', false]];
+    var onSubjects = ['numbers', 'words', 'shapes']
+      .filter(function (s) { return enabled[s]; });
+    var perCircle = onSubjects.length === 1
+      ? [[MARKS[onSubjects[0]][0]], [MARKS[onSubjects[0]][1]]]
+      : [[MARKS[onSubjects[0]][0]],
+         onSubjects.slice(1).map(function (s) { return MARKS[s][1]; })];
     var svg = solve.querySelector('svg.card-art');
     var circles = svg ? svg.querySelectorAll('circle') : [];
-    glyphs.forEach(function (pair, i) {
-      if (circles[i]) addGlyph(svg, circles[i], pair[0], pair[1]);
+    perCircle.forEach(function (marks, i) {
+      if (!circles[i]) return;
+      var scale = marks.length > 1 ? 0.62 : 1;
+      marks.forEach(function (mark, j) {
+        var dx = marks.length > 1 ? (j - (marks.length - 1) / 2) * 80 : 0;
+        if (mark.shape) addShape(svg, circles[i], mark.shape, dx, scale);
+        else addGlyph(svg, circles[i], mark.ch, mark.letter, dx, scale);
+      });
     });
     /* One Play per world, both entering the SAME unified
      * session: the link target is the first turn's page, and
-     * the click first writes the plan that mixes the rest. */
+     * the click first writes the plan that mixes the rest.
+     * Shapes has no page yet (its session is a separate
+     * build), so a Shapes-only Play stays on the picker
+     * rather than entering a subject that is off; begin()
+     * likewise writes no plan for it. */
     Array.prototype.slice.call(solve.querySelectorAll('.choose-world'))
       .forEach(function (link) {
         var theme = link.classList.contains('mermaids') ? 'mermaids' : 'cars';
         link.setAttribute('href', enabled.numbers
-          ? mathPage + '?theme=' + theme : wordLink);
+          ? mathPage + '?theme=' + theme
+          : enabled.words ? wordLink : 'games.html');
         link.addEventListener('click', function () {
           if (!SS) return;
           SS.begin({
@@ -158,6 +222,14 @@
   function renderCards() {
     renderSolveCard();
     card('free-play').hidden = !shows('explore');
+    /* The empty state is this same derivation, nothing else:
+     * the parent-facing line shows iff the registry ∩ enabled
+     * subjects left nothing visible — no separate both-off
+     * check, no stored-mode input. A bare "Pick a game"
+     * heading over an empty list left a parent unable to tell
+     * intended from broken (Matt, 2026-12-29). */
+    var empty = doc.querySelector('[data-empty-state]');
+    if (empty) empty.hidden = visible.length !== 0;
   }
 
   /* The Grown-ups world choice themes this page and is the only

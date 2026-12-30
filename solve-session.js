@@ -3,8 +3,9 @@
  *
  * THE REGISTRY (single source of truth for picker visibility):
  * every game on the Pick-a-game list declares the subjects it
- * supports, once, here. Solve serves Numbers and Words; Explore
- * serves Numbers only (today). Picker visibility is DERIVED —
+ * supports, once, here. Solve serves Numbers, Words and
+ * Shapes; Explore serves Numbers only (today). Picker
+ * visibility is DERIVED —
  * a game shows iff at least one subject it supports is enabled
  * in Parental Settings (registry ∩ enabled subjects). No card
  * carries its own show/hide condition anywhere else: not in
@@ -34,11 +35,17 @@
   'use strict';
 
   /* ---------- the capability registry ---------- */
+  /* The subjects the session PLAN can deal today (see begin):
+   * the registry below declares what each game supports —
+   * Solve already declares Shapes — but a plan turn needs a
+   * page to land on, and the Shapes page is a separate build;
+   * until it lands, begin() deals Numbers/Words turns only and
+   * Shapes counts for visibility, status and the guard, which
+   * all read the registry, not this list. */
   var SUBJECTS = ['numbers', 'words'];
   /* Every subject the app knows, in display order, with the
    * label settings and labels use — declared once, here.
-   * Shapes is a known subject before any game declares it:
-   * it renders in the settings Subjects row by this entry
+   * Shapes renders in the settings Subjects row by this entry
    * alone, and a game gains it by naming 'shapes' in its own
    * declaration — no settings-side edit. `glyphs` is the
    * subject's pair medallion text, where one exists. */
@@ -48,7 +55,7 @@
     { id: 'shapes', title: 'Shapes', glyphs: null }
   ];
   var GAMES = [
-    { id: 'solve', title: 'Solve', subjects: ['numbers', 'words'] },
+    { id: 'solve', title: 'Solve', subjects: ['numbers', 'words', 'shapes'] },
     { id: 'explore', title: 'Explore', subjects: ['numbers'] }
   ];
 
@@ -109,8 +116,19 @@
     var titles = visibleGames(enabled, games).map(function (g) { return g.title; });
     if (!titles.length) return 'Nothing will show in play.';
     if (titles.length === 1) return 'Only ' + titles[0] + ' will show.';
-    return titles.slice(0, -1).join(', ') + ' and ' +
-      titles[titles.length - 1] + ' will show.';
+    return joinList(titles, 'and') + ' will show.';
+  }
+
+  /* A parent-facing list, formatted once for every derived
+   * surface: "A", "A or B", "A, B or C" (conjunction varies by
+   * caller). The settings summary and the Games list's Needs
+   * labels both build from this, so a subject added to a
+   * declaration lengthens every label the same way. */
+  function joinList(items, conj) {
+    if (!items.length) return '';
+    if (items.length === 1) return items[0];
+    return items.slice(0, -1).join(', ') + ' ' + conj + ' ' +
+      items[items.length - 1];
   }
 
   /* ---------- the session plan ---------- */
@@ -248,6 +266,7 @@
     gameStatus: gameStatus,
     isLastEnabled: isLastEnabled,
     pickerSummary: pickerSummary,
+    joinList: joinList,
     begin: begin,
     read: read,
     subjectForTurn: subjectForTurn,
