@@ -498,14 +498,14 @@ pending.push((async () => {
   const base = played.length;
   doc.querySelector('.wq-key-small[data-letter="w"]').click();
   await until(() => played.length > base, 'the minor key sounds its name');
-  eq(played[base], 'audio/girl/letter-name-w.mp3',
+  eq(played[base], 'audio/boy/letter-name-w.mp3',
     'letter clips: a minor-key tap plays the letter\'s NAME clip');
   const wrong = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => !['c', 'k'].includes(b.dataset.letter));
   wrong.click();
   await until(() => played.length > base + 1, 'the wrong pick sounds its name');
   eq(played[base + 1],
-    'audio/boy/letter-name-' + wrong.dataset.letter + '.mp3',
+    'audio/girl/letter-name-' + wrong.dataset.letter + '.mp3',
     'letter clips: a wrong pick answers with its NAME clip, the other voice');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'letter clips: no device speech sounds for a name tap');
@@ -563,7 +563,7 @@ pending.push((async () => {
     'no-device: decode speaks only through the clip doors');
   ok(!controller.includes('Have a great rest of your day'),
     'no-device: the party farewell line is retired');
-  ok(letterSrc.includes('speakLetter') && letterSrc.includes('letterRegistry') &&
+  ok(letterSrc.includes('speakLetter') && letterSrc.includes('soundVouched') &&
      voicesSrc.includes('ReadingLetterChannel.create'),
     'letter-clips: the letter channel rides the clip machinery');
   ok(html.includes('reading-letter-clips.js') &&

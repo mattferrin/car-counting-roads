@@ -515,7 +515,7 @@ function onDecodePick(btn, item) {
      * answer's alone). Otherwise the tap is exactly a wrong tap:
      * no completion, no lock, no grey, no state change; the choice
      * stays live, and the party never mentions the rival again. */
-    S.playRivalResponse(item.id, 'almost-' + item.id);
+    S.playRivalResponse(item.id, window.ReadingPlans.almostWordLineFor(item.id));
     return;
   }
   /* A plain-wrong picture is simply NOT ACCEPTED, the Power

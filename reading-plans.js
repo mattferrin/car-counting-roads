@@ -133,6 +133,33 @@
     if (!nameKey || !nameVouched(nameKey)) return;
     push('letter-name-' + nameKey, 'phrase');
   }
+  /* The decoding rival's teaching line names the rival
+   * WORD (its own form of the encoding line above): the
+   * line ids live in the word manifest's phrases, composed
+   * by the generator for exactly the bank's rival words. */
+  function almostWordLineFor(rivalId) {
+    return rivalId ? 'almost-' + rivalId : null;
+  }
+  /* ONE plan builder for every plan the channel plays: the
+   * plan is a list of parts in two alternating voices from
+   * the caller's lead, and the fill callback pushes its
+   * parts through the one alternating pusher — so the
+   * alternation rule (strict voice alternation by plan
+   * position) has exactly one implementation, and a part's
+   * voice can never be hand-derived from a unit index or a
+   * fixed slot (the blend's even-unit parity slip: its
+   * whole word was pushed in a hard-coded voice and repeated
+   * the previous part's voice on every even-unit word). */
+  function buildPlan(leadGirl, fill) {
+    var lead = leadGirl ? 'girl' : 'boy';
+    var other = lead === 'girl' ? 'boy' : 'girl';
+    var plan = [];
+    function push(id, kind) {
+      plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
+    }
+    fill(push);
+    return plan;
+  }
   /* The rival word's anchor: its FIRST sound (a rival earns
    * its place by it — KITE and CAT are bank words; CITY rides
    * the target's decodeRival data), an edge sound, repeated twice. */
@@ -157,21 +184,16 @@
    * alone (the rebalance in the header). An unvouched line
    * drops out and the chant still sounds. */
   function rivalPlan(reg, rivalId, girlLeads, lineId) {
-    var lead = girlLeads ? 'girl' : 'boy';
-    var other = lead === 'girl' ? 'boy' : 'girl';
-    var plan = [];
-    function push(id, kind) {
-      plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
-    }
-    if (hasPhrase(reg, lineId)) push(lineId, 'phrase');
-    var entry = rivalEntry(reg, rivalId);
-    if (entry) {
-      push(rivalId, 'whole');
-      var anchor = rivalAnchor(rivalId);
-      if (anchor) pushSoundMiddle(push, anchor.sound, anchor.reps);
-      push(rivalId, 'whole');
-    }
-    return plan;
+    return buildPlan(girlLeads, function (push) {
+      if (hasPhrase(reg, lineId)) push(lineId, 'phrase');
+      var entry = rivalEntry(reg, rivalId);
+      if (entry) {
+        push(rivalId, 'whole');
+        var anchor = rivalAnchor(rivalId);
+        if (anchor) pushSoundMiddle(push, anchor.sound, anchor.reps);
+        push(rivalId, 'whole');
+      }
+    });
   }
   /* The correct answer's plan (Matt, 2026-12-29): the praise
    * ("Good job! You're right." — the familiar "Good job"
@@ -184,27 +206,23 @@
    * has no letter), that letter's NAME leads the plan —
    * the tap's own feedback, ahead of the praise it earned. */
   function correctPlan(reg, wordObj, pos, girlLeads, nameKey) {
-    var lead = girlLeads ? 'girl' : 'boy';
-    var other = lead === 'girl' ? 'boy' : 'girl';
-    var plan = [];
-    function push(id, kind) {
-      plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
-    }
-    pushNameLead(push, nameKey);
-    if (hasPhrase(reg, 'praise-good')) push('praise-good', 'phrase');
-    if (hasPhrase(reg, 'praise-right')) push('praise-right', 'phrase');
-    push(wordObj.id, 'whole');
-    var units = wordObj.units || [];
-    var anchor = units[pos];
-    if (anchor) {
-      pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
-    }
-    push(wordObj.id, 'whole');
-    return plan;
+    return buildPlan(girlLeads, function (push) {
+      pushNameLead(push, nameKey);
+      if (hasPhrase(reg, 'praise-good')) push('praise-good', 'phrase');
+      if (hasPhrase(reg, 'praise-right')) push('praise-right', 'phrase');
+      push(wordObj.id, 'whole');
+      var units = wordObj.units || [];
+      var anchor = units[pos];
+      if (anchor) {
+        pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
+      }
+      push(wordObj.id, 'whole');
+    });
   }
 
   window.ReadingPlans = { rivalEntry: rivalEntry,
     hasPhrase: hasPhrase, almostLineFor: almostLineFor,
+    almostWordLineFor: almostWordLineFor, buildPlan: buildPlan,
     soundVouched: soundVouched, nameVouched: nameVouched,
     soundClipVoice: soundClipVoice,
     resolvePlanVoices: resolvePlanVoices, soundReps: soundReps,
