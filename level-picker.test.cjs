@@ -127,24 +127,25 @@ function examplesInRange(d, lower, upper) {
     indBox(d).click();
     cfg = stored(w, 'quest-config:/test/:default');
     assert.equal(cfg.independentAnswers, false, 'turning independent answers off auto-saves');
-    assert.equal(d.querySelector('[data-mode="free"]'), null,
-      'no per-game toggles remain — the games list is derived from the subjects');
+    assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true,
+      'the per-game toggles are back — Explore\u2019s stands on');
     d.querySelector('[data-cat-toggle="words"]').click();
     d.querySelector('[data-cat-toggle="numbers"]').click();
     cfg = stored(w, 'quest-config:/test/:default');
-    assert.deepEqual(cfg.modes, { guided: true, free: false },
-      'modes derive from the subjects (Words only)');
+    assert.deepEqual(cfg.modes, { guided: true, free: true },
+      'the game toggles are the parents\u2019 own — subjects never rewrite them (Words only)');
     assert.equal(d.querySelector('.parent-independent').hidden, false,
-      'independent answers stay with Solve (Words keeps Solve on)');
+      'independent answers stay with Solve (Words keeps Solve available, its toggle on)');
     d.querySelector('[data-cat-toggle="numbers"]').click();
     cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.modes, { guided: true, free: true },
-      'the derived modes return with the subject');
+      'the toggles stand as the parents left them when the subject returns');
     t.close(); checks++;
   }
-  // An arrived both-off record: Solve is off, so independent
-  // answers hide and the dormant value is retained; turning a
-  // subject back on restores both.
+  // An arrived record with Solve toggled off and both subjects
+  // off: independent answers hide and the dormant value is
+  // retained; a subject returning is not enough — Solve's own
+  // toggle restores both.
   {
     const t = boot('/test', '', (w) => {
       w.localStorage.setItem('quest-config:/test/:default', JSON.stringify({
@@ -164,8 +165,11 @@ function examplesInRange(d, lower, upper) {
     assert.equal(stored(w, 'quest-config:/test/:default').independentAnswers, false,
       'dormant independent value retained');
     d.querySelector('[data-subject-chip="numbers"]').click();
+    assert.equal(d.querySelector('.parent-independent').hidden, true,
+      'a subject returning is not enough — Solve\u2019s own toggle is still off');
+    d.querySelector('[data-game-toggle="solve"]').click();
     assert.equal(d.querySelector('.parent-independent').hidden, false,
-      'independent answers return with Solve');
+      'independent answers return with Solve\u2019s toggle');
     assert.equal(indBox(d).checked, false, 'independent value restored with Solve');
     t.close(); checks++;
   }
@@ -209,10 +213,12 @@ function examplesInRange(d, lower, upper) {
     assert.deepEqual(cfg.range, { lower: 0, upper: 2 }, 'range auto-saved');
     t.close(); checks++;
   }
-  // The range floor follows the derived modes: an arrived
-  // both-off record (Solve off) lets the range sit at 0-0, and
-  // turning a subject back on raises the floor again through
-  // the same save that derives the modes.
+  // The range floor follows Solve's effective on-ness — its
+  // own toggle over an enabled subject: an arrived record with
+  // Solve toggled off lets the range sit at 0-0; a subject
+  // returning alone does not raise the floor, but Solve's
+  // toggle turning on does, through the refresh its write
+  // asks of the sibling panel.
   {
     const t = boot('/test', '', (w) => {
       w.localStorage.setItem('quest-config:/test/:default', JSON.stringify({
@@ -230,6 +236,9 @@ function examplesInRange(d, lower, upper) {
     key(w, handle(d, 'upper'), 'Home');
     assert.equal(output(d, 'upper'), '0', 'Solve off: the range may be 0-0');
     d.querySelector('[data-subject-chip="words"]').click();
+    assert.equal(output(d, 'upper'), '0',
+      'a subject back on is not enough — Solve\u2019s toggle is still off');
+    d.querySelector('[data-game-toggle="solve"]').click();
     assert.equal(output(d, 'upper'), '2', 'Solve back on raises upper to the floor');
     const cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.range, { lower: 0, upper: 2 });

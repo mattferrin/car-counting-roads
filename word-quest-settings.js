@@ -485,16 +485,24 @@
     'Words with this many sounds take turns. The game counts the sounds.'));
   cards.appendChild(words.card);
 
-  /* Subjects row (parent-games.js): each chip writes its category. */
   var subjectMetas = root.SolveSession && root.SolveSession.subjectMeta
     ? root.SolveSession.subjectMeta() : [];
   var chipsRow = root.ParentGames ? root.ParentGames.buildChips(subjectMetas,
     function (id) {
       var r = read();
-      if (r.categories[id] && root.ParentGames.isLast(r.categories, id)) {
-        root.ParentGames.refuseAt(
-          fieldset.querySelector('[data-chip-note]'));
-        return;
+      if (r.categories[id]) {
+        /* Turning a subject OFF is refused at the chip, with the reason
+         * beside it, when either guard holds: the last subject on, or
+         * the subject keeping the only on game in play (cross-layer). */
+        var note = fieldset.querySelector('[data-chip-note]');
+        if (root.ParentGames.isLast(r.categories, id)) {
+          root.ParentGames.refuseAt(note, 'One subject stays on.');
+          return;
+        }
+        if (root.ParentGames.emptiesPlay(r.categories, id)) {
+          root.ParentGames.refuseAt(note, 'One game stays on.');
+          return;
+        }
       }
       r.categories[id] = !r.categories[id];
       write(r); applyCategories();
@@ -527,10 +535,11 @@
     });
     if (root.ParentGames) root.ParentGames.renderChips(r.categories);
     bothOff.hidden = r.categories.numbers || r.categories.words;
-    if (!bothOff.hidden && root.SolveSession) bothOff.textContent = root.SolveSession.pickerSummary(r.categories);
+    if (!bothOff.hidden && root.SolveSession) bothOff.textContent =
+      root.SolveSession.pickerSummary(r.categories, root.ParentGames ? root.ParentGames.gameToggles() : null);
     if (root.ParentGames) root.ParentGames.render(r.categories);
-    /* Refresh the parent-settings draft too: its range floor
-     * reads the derived modes a subject flip just changed. */
+    /* Refresh the parent-settings draft too: its range floor reads
+     * Solve's effective on-ness, which a subject flip can change. */
     if (root.ParentSettings && root.ParentSettings.refresh) root.ParentSettings.refresh();
   }
 
@@ -542,11 +551,16 @@
   bindAll('[data-cat-toggle]', function (input) {
     var cat = input.dataset.catToggle;
     var r = read();
-    if (!input.checked && root.ParentGames &&
-        root.ParentGames.isLast(r.categories, cat)) {
+    /* Both guards refuse a turn-off at the card master as at the chip. */
+    var refuse = !input.checked && root.ParentGames &&
+      (root.ParentGames.isLast(r.categories, cat) ||
+        root.ParentGames.emptiesPlay(r.categories, cat));
+    if (refuse) {
       input.checked = true;
       root.ParentGames.refuseAt(
-        fieldset.querySelector('[data-cat-note="' + cat + '"]'));
+        fieldset.querySelector('[data-cat-note="' + cat + '"]'),
+        root.ParentGames.isLast(r.categories, cat)
+          ? 'One subject stays on.' : 'One game stays on.');
       return;
     }
     r.categories[cat] = input.checked;

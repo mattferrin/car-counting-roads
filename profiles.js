@@ -351,9 +351,10 @@
     if (!isObject(parsed)) return defaults;
 
     if (parsed.version === CONFIG_VERSION) {
-      /* Modes are a derived mirror of the subjects now (both
-       * off is a real state: no subjects, no games), so they
-       * alone skip the at-least-one reset operations keep. */
+      /* Modes are the parents' per-game toggles (guided = Solve,
+       * free = Explore); both off is still a storable state (an
+       * older record can hold it), so they alone skip the
+       * at-least-one reset operations keep. */
       var modes = normalizeFlags(parsed.modes, MODES, defaults.modes, true);
       /** @type {NormalizedConfig} */
       var out = {

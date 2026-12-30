@@ -403,7 +403,6 @@ function mermaidRefs(d) {
       .filter((c) => !c.hidden)
       .map((c) => [c.dataset.card, c.querySelector('h2').textContent]);
     const opBox = (d, op) => d.querySelector(`[data-operation="${op}"]`);
-    const modeBox = (d, mode) => d.querySelector(`[data-mode="${mode}"]`);
     const storedCfg = (w, key) => JSON.parse(w.localStorage.getItem(key));
     // General gate (test env): new defaults, using Parental settings never
     // forwards, Start still forwards afterwards.
@@ -414,12 +413,11 @@ function mermaidRefs(d) {
         'gate: a first visit (no stored setup) opens Parental settings on its own');
       assert.ok(opBox(d, 'addition').checked && opBox(d, 'cancellation').checked,
         'gate: both operations on by default');
-      assert.equal(d.querySelector('[data-game-row="solve"] [data-game-state]').textContent, 'On',
-        'gate: Solve derived on by default');
-      assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent, 'On',
-        'gate: Explore derived on by default');
-      assert.equal(d.querySelector('[data-mode="guided"]'), null,
-        'gate: no per-game toggles remain — the games list is derived');
+      assert.equal(d.querySelector('[data-game-row="solve"] [data-game-state]').textContent, 'On', 'gate: Solve on by default');
+      assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent, 'On', 'gate: Explore on by default');
+      assert.equal(d.querySelector('[data-game-toggle="solve"]').checked, true,
+        'gate: the per-game toggles are back — Solve\u2019s stands on');
+      assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true, 'gate: Explore\u2019s toggle stands on too');
       assert.equal(d.querySelector('[data-independent-answers]').checked, true,
         'gate: new general independent answers on');
       assert.equal(d.querySelector('[data-range-output="lower"]').textContent, '0');
@@ -449,14 +447,17 @@ function mermaidRefs(d) {
         'gate: the refusal shows at the Numbers toggle');
       d.querySelector('[data-cat-toggle="words"]').click();
       d.querySelector('[data-cat-toggle="numbers"]').click();
-      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
-        { guided: true, free: false },
-        'gate: modes are derived from the subjects and written to the shared config');
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes, { guided: true, free: true },
+        'gate: the game toggles are the parents\u2019 own — a subject change never rewrites them');
       assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent,
         'Needs Numbers', 'gate: Explore names its missing subject in settings');
+      assert.equal(d.querySelector('[data-game-toggle="explore"]').disabled, true,
+        'gate: an unavailable game cannot be turned on');
+      assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true, 'gate: its stored toggle is kept under the unavailability');
       d.querySelector('[data-cat-toggle="numbers"]').click();
-      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
-        { guided: true, free: true }, 'gate: the derived modes heal with the subjects');
+      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes, { guided: true, free: true },
+        'gate: the toggles stand as the parents left them when the subject returns');
+      assert.equal(d.querySelector('[data-game-toggle="explore"]').disabled, false, 'gate: Explore\u2019s toggle is live again with Numbers back');
       d.querySelector('#gate-start').click();
       assert.equal(dom.window.__gateForward, 'games.html',
         'gate: Start still forwards after Parental settings use');

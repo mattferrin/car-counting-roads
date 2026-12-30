@@ -3,19 +3,26 @@
  * ONE Solve card on the Pick-a-game list, its visibility and
  * Explore's derived from the one capability registry
  * (solve-session.js) ∩ the subjects enabled in Parental
- * Settings, and ONE session plan behind its Play that mixes
+ * Settings ∩ the parents' per-game toggles (the config's
+ * modes), and ONE session plan behind its Play that mixes
  * the enabled subjects. Pins:
  *  - the registry truth table (N+W → Solve+Explore; N → Solve+
  *    Explore; W → Solve only; Shapes → Solve only; neither →
- *    neither) and the future-proofing: changing only Explore's
- *    declaration flips the Words-only case;
+ *    neither), the toggles as the second input (a game off at
+ *    its own toggle hides whatever its subjects say), and the
+ *    future-proofing: changing only Explore's declaration
+ *    flips the Words-only case;
+ *  - the two guards as pure rules: the last on-and-available
+ *    game cannot be turned off, and a subject change that
+ *    would empty play over the toggles is refused;
  *  - the settings summary line is the same derivation;
  *  - the picker in all four configurations: exactly one Solve
  *    card, art following the enabled subjects, no EXPERIMENTAL
  *    anywhere on the picker, Play writing the plan;
  *  - the empty state: the one parent-facing line shows iff the
- *    same derivation leaves zero games visible (both off,
- *    stale modes included) and is absent whenever a card shows;
+ *    same derivation leaves zero games visible (both subjects
+ *    off, or both games toggled off in a persisted record) and
+ *    is absent whenever a card shows;
  *  - the plan dealing: strict alternation, the word arrival
  *    consumed once, the rotation snapshot carried across.
  * Run: NODE_PATH=<jsdom> node unified-solve.test.cjs */
@@ -68,19 +75,74 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     'Only Solve will show.', 'summary: Words only derives from the registry');
   eq(SS.pickerSummary({ numbers: true, words: false }),
     'Solve and Explore will show.', 'summary: Numbers only derives likewise');
-  /* Derived game status (the settings Games list): pure
-   * registry ∩ subjects, missing subjects named generically. */
+  /* The toggles are the second input, by the registry's own
+   * mode mapping: a mode never written reads on; a mode
+   * written false is that game's stored off. */
+  deep(SS.togglesFromModes(null), { solve: true, explore: true },
+    'toggles: no modes written — both games on');
+  deep(SS.togglesFromModes({ guided: false, free: true }),
+    { solve: false, explore: true },
+    'toggles: guided is Solve\u2019s key, free is Explore\u2019s');
+  deep(ids({ numbers: true, words: true }, undefined),
+    ['solve', 'explore'], 'toggles: absent toggles read as all on');
+  deep(SS.visibleGames({ numbers: true, words: true }, { explore: false })
+    .map((g) => g.id), ['solve'],
+    'toggles: Explore off at its toggle — hidden though Numbers is on');
+  deep(SS.visibleGames({ numbers: true, words: true }, { solve: false })
+    .map((g) => g.id), ['explore'],
+    'toggles: Solve off at its toggle — Explore alone shows');
+  deep(SS.visibleGames({ numbers: false, words: true }, { solve: false })
+    .map((g) => g.id), [],
+    'toggles: Words only with Solve off — nothing shows (Explore cannot serve Words)');
+  eq(SS.pickerSummary({ numbers: true, words: true }, { explore: false }),
+    'Only Solve will show.', 'summary: the toggles feed the same derivation');
+  eq(SS.pickerSummary({ numbers: true, words: true },
+    { solve: false, explore: false }), 'Nothing will show in play.',
+    'summary: both games toggled off derives to nothing showing');
+  /* Derived game status (the settings Games list): registry
+   * ∩ subjects for availability, the toggle for the rest,
+   * missing subjects named generically. */
   const st = (enabled, games) => SS.gameStatus(enabled, games);
   deep(st({ numbers: false, words: true }),
-    [{ id: 'solve', title: 'Solve', on: true, missing: ['Numbers', 'Shapes'] },
-     { id: 'explore', title: 'Explore', on: false, missing: ['Numbers'] }],
-    'status: Words only — Solve on, Explore off needing Numbers');
+    [{ id: 'solve', title: 'Solve', on: true, available: true, gameOn: true,
+       missing: ['Numbers', 'Shapes'] },
+     { id: 'explore', title: 'Explore', on: false, available: false,
+       gameOn: true, missing: ['Numbers'] }],
+    'status: Words only — Solve on, Explore unavailable needing Numbers');
   deep(st({ numbers: false, words: false }).map((g) => g.missing),
     [['Numbers', 'Words', 'Shapes'], ['Numbers']],
     'status: both off — missing lists name every declared subject');
   deep(st({ numbers: false, words: false, shapes: true })[0],
-    { id: 'solve', title: 'Solve', on: true, missing: ['Numbers', 'Words'] },
+    { id: 'solve', title: 'Solve', on: true, available: true, gameOn: true,
+      missing: ['Numbers', 'Words'] },
     'status: Shapes only — Solve is ON (Matt, 2026-12-29: Shapes is part of Solve)');
+  deep(SS.gameStatus({ numbers: true }, { explore: false })[1],
+    { id: 'explore', title: 'Explore', on: false, available: true,
+      gameOn: false, missing: [] },
+    'status: an available game the parent turned off needs nothing but its toggle');
+  /* The guards, as pure rules over the same two inputs. */
+  eq(SS.canTurnGameOff({ numbers: true }, { solve: true, explore: true },
+    'explore'), true, 'guard: Explore off while Solve is on — allowed');
+  eq(SS.canTurnGameOff({ numbers: true }, { solve: true, explore: false },
+    'solve'), false, 'guard: Solve is the last game on — its off is refused');
+  eq(SS.canTurnGameOff({ numbers: false, words: true },
+    { solve: true, explore: true }, 'solve'), false,
+    'guard: Words only — Solve is the only available game, so it stays on');
+  eq(SS.canTurnGameOff({ numbers: false, words: true },
+    { solve: true, explore: true }, 'explore'), true,
+    'guard: an unavailable game is never the one holding play up');
+  eq(SS.subjectOffLeavesNoGame({ numbers: true, words: true },
+    { solve: false, explore: true }, 'numbers'), true,
+    'cross-layer: Numbers off over a Solve-off record would empty play');
+  eq(SS.subjectOffLeavesNoGame({ numbers: true, words: true },
+    { solve: false, explore: true }, 'words'), false,
+    'cross-layer: Words off there leaves Explore on Numbers — allowed');
+  eq(SS.subjectOffLeavesNoGame({ numbers: true, words: true },
+    { solve: true, explore: true }, 'numbers'), false,
+    'cross-layer: both games on — a subject off empties nothing');
+  eq(SS.subjectOffLeavesNoGame({ numbers: true },
+    { solve: false, explore: false }, 'numbers'), false,
+    'cross-layer: play already empty in the record — the guard creates no trap');
   /* Subject declarations are data: Shapes is declared, and a
    * game naming it flows through every derivation untouched. */
   deep(SS.subjectMeta().map((m) => m.id), ['numbers', 'words', 'shapes'],
@@ -351,26 +413,44 @@ const shapeMarks = (doc) =>
   dom.window.close();
 }
 
-/* A stored modes mirror that disagrees with the subjects is
- * not a picker input at all: visibility derives from the
- * subjects alone (the mirror is settings' own write, for the
- * gameplay pages). */
+/* The modes are the parents' game toggles, the picker's
+ * second input: Numbers on with Explore toggled off shows
+ * Solve alone (Matt's example), and the settings guards keep
+ * this reachable only one game at a time from the panel. */
+{
+  const dom = boot({ cats: { numbers: true, words: false },
+    storedConfig: { version: 2,
+      operations: { addition: true, cancellation: true },
+      modes: { guided: true, free: false } } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), ['solve'],
+    'explore toggled off: Solve alone shows though Numbers is on');
+  eq(emptyState(doc).hidden, true,
+    'explore toggled off: a game is visible — the empty-state line stays hidden');
+  dom.window.close();
+}
+
+/* A persisted record with both games toggled off (the guards
+ * make it unreachable from the panel, but a record can still
+ * arrive holding it) shows neither card, and the empty-state
+ * line backstops it. */
 {
   const dom = boot({ cats: { numbers: true, words: true },
     storedConfig: { version: 2,
       operations: { addition: true, cancellation: true },
       modes: { guided: false, free: false } } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve', 'free-play'],
-    'stale modes mirror: the picker still derives from the subjects');
+  deep(visibleCards(doc), [],
+    'both games toggled off: neither card shows');
+  eq(emptyState(doc).hidden, false,
+    'both games toggled off: the empty-state line shows');
   dom.window.close();
 }
 
 /* The reported defect, pinned end to end at the picker: a
- * both-off record whose modes still claim both games on (a
- * save from before the derivation existed) shows NEITHER card.
- * The modes are never a visibility input, in either
- * direction. */
+ * both-off record whose toggles still say both games on (a
+ * save from before the derivation existed) shows NEITHER
+ * card — the subjects gate the toggles, never the reverse. */
 {
   const dom = boot({ cats: { numbers: false, words: false },
     storedConfig: { version: 2,
@@ -378,9 +458,25 @@ const shapeMarks = (doc) =>
       modes: { guided: true, free: true } } });
   const doc = dom.window.document;
   deep(visibleCards(doc), [],
-    'both off with stale on-modes: neither card shows');
+    'both subjects off with on-toggles: neither card shows');
   eq(emptyState(doc).hidden, false,
-    'both off with stale on-modes: the empty-state line shows');
+    'both subjects off with on-toggles: the empty-state line shows');
+  dom.window.close();
+}
+
+/* Words only with Solve toggled off: Explore cannot serve
+ * Words, so nothing shows — the Words-only guard exists
+ * precisely to keep a parent from choosing this in settings. */
+{
+  const dom = boot({ cats: { numbers: false, words: true },
+    storedConfig: { version: 2,
+      operations: { addition: true, cancellation: true },
+      modes: { guided: false, free: true } } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), [],
+    'words only, Solve toggled off: neither card shows');
+  eq(emptyState(doc).hidden, false,
+    'words only, Solve toggled off: the empty-state line shows');
   dom.window.close();
 }
 

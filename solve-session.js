@@ -5,9 +5,17 @@
  * every game on the Pick-a-game list declares the subjects it
  * supports, once, here. Solve serves Numbers, Words and
  * Shapes; Explore serves Numbers only (today). Picker
- * visibility is DERIVED —
- * a game shows iff at least one subject it supports is enabled
- * in Parental Settings (registry ∩ enabled subjects). No card
+ * visibility is DERIVED from exactly two inputs — this
+ * registry and the parent's own choices: a game shows iff at
+ * least one subject it supports is enabled in Parental
+ * Settings AND the parent's per-game toggle for it is on
+ * (registry ∩ enabled subjects, ∩ game toggles). The toggles
+ * are the config's modes (guided = Solve, free = Explore —
+ * each game's declaration below names its mode key), a stored
+ * parent choice like the category masters; a game whose
+ * subjects are all off is unavailable whatever its toggle
+ * says, and its toggle is a curtain: when the subjects come
+ * back, the game returns as the parent left it. No card
  * carries its own show/hide condition anywhere else: not in
  * games.js, not in the settings panel, not in a stylesheet.
  * If Explore later gains Words, changing only its declaration
@@ -55,8 +63,9 @@
     { id: 'shapes', title: 'Shapes', glyphs: null }
   ];
   var GAMES = [
-    { id: 'solve', title: 'Solve', subjects: ['numbers', 'words', 'shapes'] },
-    { id: 'explore', title: 'Explore', subjects: ['numbers'] }
+    { id: 'solve', title: 'Solve', mode: 'guided',
+      subjects: ['numbers', 'words', 'shapes'] },
+    { id: 'explore', title: 'Explore', mode: 'free', subjects: ['numbers'] }
   ];
 
   function subjectMeta() {
@@ -71,30 +80,97 @@
     return id;
   }
 
+  /* The parents' per-game toggles, read off the config's
+   * modes by each game's declared mode key: a game with no
+   * mode key named, or a mode never written, reads ON — the
+   * toggles default on, and only a parent's own turn-off is
+   * stored. */
+  function togglesFromModes(modes, games) {
+    var out = {};
+    (games || GAMES).forEach(function (game) {
+      out[game.id] = !modes || !game.mode || modes[game.mode] !== false;
+    });
+    return out;
+  }
+
+  /* The optional middle argument, shared by the derivations
+   * below: the game toggles, or — in the registry pins that
+   * predate them — an injected games list. An array is a
+   * games list; an object is toggles; absent means every
+   * toggle on. */
+  function splitArgs(toggles, games) {
+    if (Array.isArray(toggles)) return { toggles: null, games: toggles };
+    return { toggles: toggles || null, games: games || null };
+  }
+  function toggleOn(toggles, game) {
+    return !toggles || toggles[game.id] !== false;
+  }
+  function gameAvailable(enabled, game) {
+    return game.subjects.some(function (s) { return !!(enabled && enabled[s]); });
+  }
+
   /* The derivation, and the only one: a game is visible iff
-   * its declared subjects intersect the enabled subjects.
-   * `games` is injectable so a test can prove that changing a
-   * declaration — and nothing else — flips visibility. */
-  function visibleGames(enabled, games) {
-    return (games || GAMES).filter(function (game) {
-      return game.subjects.some(function (s) { return !!(enabled && enabled[s]); });
+   * its declared subjects intersect the enabled subjects AND
+   * its own toggle is on. `games` is injectable so a test can
+   * prove that changing a declaration — and nothing else —
+   * flips visibility. */
+  function visibleGames(enabled, toggles, games) {
+    var args = splitArgs(toggles, games);
+    return (args.games || GAMES).filter(function (game) {
+      return gameAvailable(enabled, game) && toggleOn(args.toggles, game);
     });
   }
 
-  /* Each game's derived status for the settings Games list:
-   * on, or off with the titles of the subjects it is missing
-   * (every declared subject is missing when a game is off).
-   * The list is a pure function of registry ∩ enabled subjects —
-   * no stored per-game state exists that could contradict it. */
-  function gameStatus(enabled, games) {
-    return (games || GAMES).map(function (game) {
+  /* Each game's status for the settings Games list, from the
+   * same two inputs: `available` is the registry derivation
+   * (a declared subject is on), `gameOn` is the parent's
+   * stored toggle, `on` — what play will actually show — is
+   * both. A game that is off names the subjects it is missing
+   * when it is unavailable (every declared subject is missing
+   * then); an available game the parent turned off names
+   * none — it needs nothing but its own toggle. */
+  function gameStatus(enabled, toggles, games) {
+    var args = splitArgs(toggles, games);
+    return (args.games || GAMES).map(function (game) {
+      var available = gameAvailable(enabled, game);
       var missing = game.subjects.filter(function (s) {
         return !(enabled && enabled[s]);
       });
+      var on = toggleOn(args.toggles, game);
       return { id: game.id, title: game.title,
-        on: missing.length < game.subjects.length,
+        on: available && on, available: available, gameOn: on,
         missing: missing.map(subjectTitle) };
     });
+  }
+
+  /* The last-game guard (Matt, 2026-12-29): at least one
+   * AVAILABLE game stays on. Turning a game off is allowed
+   * iff some other game remains both available and toggled
+   * on; a game that is unavailable, or already off, is never
+   * the one holding play up. */
+  function canTurnGameOff(enabled, toggles, gameId, games) {
+    var args = splitArgs(toggles, games);
+    return (args.games || GAMES).some(function (game) {
+      return game.id !== gameId && gameAvailable(enabled, game) &&
+        toggleOn(args.toggles, game);
+    });
+  }
+
+  /* The cross-layer guard, the subject side of the same rule:
+   * turning a subject off must not silently empty play either.
+   * It is refused only when it would CREATE the empty state —
+   * play currently shows something, and with this subject off
+   * the derivation would show nothing (the games that remain
+   * available are toggled off, or none remain available). A
+   * record that already shows nothing is not trapped by it:
+   * the parent fixes that at the game toggles, not here. */
+  function subjectOffLeavesNoGame(enabled, toggles, subjectId, games) {
+    var args = splitArgs(toggles, games);
+    if (!visibleGames(enabled, args.toggles, args.games).length) return false;
+    var next = {};
+    SUBJECT_META.forEach(function (m) { next[m.id] = !!(enabled && enabled[m.id]); });
+    next[subjectId] = false;
+    return !visibleGames(next, args.toggles, args.games).length;
   }
 
   /* At least one subject stays on (Matt, 2026-12-29): the
@@ -111,9 +187,11 @@
 
   /* The settings summary line, computed from the same
    * derivation (never hand-written per case): what will show
-   * in play for a given set of enabled subjects. */
-  function pickerSummary(enabled, games) {
-    var titles = visibleGames(enabled, games).map(function (g) { return g.title; });
+   * in play for a given set of enabled subjects and game
+   * toggles. */
+  function pickerSummary(enabled, toggles, games) {
+    var titles = visibleGames(enabled, toggles, games)
+      .map(function (g) { return g.title; });
     if (!titles.length) return 'Nothing will show in play.';
     if (titles.length === 1) return 'Only ' + titles[0] + ' will show.';
     return joinList(titles, 'and') + ' will show.';
@@ -262,8 +340,11 @@
     GAMES: GAMES,
     subjectMeta: subjectMeta,
     subjectTitle: subjectTitle,
+    togglesFromModes: togglesFromModes,
     visibleGames: visibleGames,
     gameStatus: gameStatus,
+    canTurnGameOff: canTurnGameOff,
+    subjectOffLeavesNoGame: subjectOffLeavesNoGame,
     isLastEnabled: isLastEnabled,
     pickerSummary: pickerSummary,
     joinList: joinList,

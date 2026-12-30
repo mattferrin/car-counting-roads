@@ -8,13 +8,15 @@
  * declares the subjects it supports in the one capability
  * registry — Solve: Numbers, Words and Shapes; Explore:
  * Numbers only — and a card shows iff its declared subjects
- * intersect the subjects enabled in Parental Settings. There
- * is no per-card show/hide logic here or anywhere else, and
- * no other input: the stored modes in particular play no
- * part (they are a derived mirror the settings page keeps
- * for the quest pages, never a visibility input — a record
- * whose modes say "on" while its subjects are off shows
- * nothing).
+ * intersect the subjects enabled in Parental Settings AND
+ * the parent's per-game toggle for it is on. The toggles are
+ * the config's modes (guided = Solve, free = Explore), the
+ * parents' own stored choice, read through the registry's
+ * togglesFromModes — exactly two inputs, no per-card
+ * show/hide logic here or anywhere else: a record whose
+ * toggles say "on" while its subjects are off shows nothing,
+ * and a game the parent turned off stays hidden while its
+ * subjects are on.
  *
  * Solve is ONE game: one card, one Play, whatever subjects
  * are enabled. Play writes the unified session plan
@@ -65,9 +67,10 @@
    * subject actually has switched on — Numbers needs an
    * operation, Words an operation of its own; Shapes has no
    * operations yet, so its category alone speaks for it.
-   * Nothing else feeds visibility: not the modes, not any
-   * per-card condition. Defaults (no Words section ever
-   * written): Numbers on, Words off, Shapes off. */
+   * Defaults (no Words section ever written): Numbers on,
+   * Words off, Shapes off. The second input is the parents'
+   * per-game toggles, the config's modes by the registry's
+   * own mapping; nothing else feeds visibility. */
   var store = root.WordQuestSettings;
   var wq = (store && store.read) ? store.read() : null;
   var cats = wq ? wq.categories : { numbers: true, words: false };
@@ -80,7 +83,9 @@
   };
 
   var SS = root.SolveSession;
-  var visible = SS ? SS.visibleGames(enabled).map(function (g) { return g.id; }) : [];
+  var toggles = SS ? SS.togglesFromModes(config.modes) : {};
+  var visible = SS ? SS.visibleGames(enabled, toggles)
+    .map(function (g) { return g.id; }) : [];
   function shows(id) { return visible.indexOf(id) !== -1; }
   function card(name) { return doc.querySelector('[data-card="' + name + '"]'); }
 
@@ -223,11 +228,14 @@
     renderSolveCard();
     card('free-play').hidden = !shows('explore');
     /* The empty state is this same derivation, nothing else:
-     * the parent-facing line shows iff the registry ∩ enabled
-     * subjects left nothing visible — no separate both-off
-     * check, no stored-mode input. A bare "Pick a game"
-     * heading over an empty list left a parent unable to tell
-     * intended from broken (Matt, 2026-12-29). */
+     * the parent-facing line shows iff the two inputs —
+     * registry ∩ enabled subjects, ∩ game toggles — left
+     * nothing visible: no separate both-off check. The
+     * settings guards now make an empty picker unreachable
+     * from the panel, but a persisted record can still arrive
+     * empty, and a bare "Pick a game" heading over an empty
+     * list left a parent unable to tell intended from broken
+     * (Matt, 2026-12-29). */
     var empty = doc.querySelector('[data-empty-state]');
     if (empty) empty.hidden = visible.length !== 0;
   }
