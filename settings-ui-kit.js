@@ -29,9 +29,10 @@
   /* The one refusal-notice behaviour, shared by every guard
    * in the panel: show the note at the toggle that was
    * touched; it clears itself after a few seconds. The note's
-   * colour is the one notice token (--mh-notice-ink, the
-   * theme's reward ink) via the .parent-group-note class —
-   * never a colour chosen at a call site. */
+   * colour is the one notice token (--mh-notice-ink, its
+   * value scoped per theme in the harmony sheet) via the
+   * .parent-group-note class — never a colour chosen at a
+   * call site. */
   function showNotice(note) {
     if (!note) return;
     note.hidden = false;
@@ -193,6 +194,14 @@
         section.insertBefore(item.off, anchor);
         return item;
       }
+      /* Re-label an item whose name follows something live
+       * (the counting pair is named for the family's world):
+       * the label and its generated off line move together,
+       * so a rename can never leave the off line behind. */
+      function setLabel(item, label) {
+        item.label = label;
+        if (item.off) item.off.textContent = offText(label);
+      }
       function bind(input, item) {
         item.input = input;
         input.addEventListener('change', function () {
@@ -207,7 +216,8 @@
         });
       }
       return { addItem: addItem, chrome: chrome, bind: bind,
-        render: render, countOn: countOn, items: items };
+        render: render, countOn: countOn, items: items,
+        setLabel: setLabel };
     }
 
     /* A per-operation numbers range: the gate's range fieldset

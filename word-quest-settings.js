@@ -15,20 +15,19 @@
  * parent-settings.js, the config's other writer, cannot clobber
  * each other's fields (parent-settings takes the section from
  * storage at save time).
- * The categories (gate only): sibling CARDS — Arithmetic,
- * Counting and Words (the registry's subjects; Counting split
- * out of Numbers on the early-education call, Matt, 2026-12-29)
- * — each crowned by a header band (master switch; off collapses
- * it to its header plus one line), one boxed section per
- * operation, a sync bridge on the seam, and every operation
- * switch an item of the kit's one toggle-group contract. Words
- * holds decoding first, then encoding; this script also owns
- * the one canonical Solve description and its state-aware badge.
- * There is no flag: the cards are part of Parental Settings for
- * everyone; the legacy #wordQuest=session / #countQuest=session
- * fragments are harmless no-ops that still open the panel. The
- * settings panel's one EXPERIMENTAL tag stays the Words
- * header's, per the harmony rule. */
+ * The categories (gate only): sibling CARDS — Arithmetic, Counting
+ * and Words (the registry's subjects; Counting split out of Numbers
+ * on the early-education call, Matt, 2026-12-29) — each crowned by
+ * a header band (master switch; off collapses it to its header plus
+ * one line), one boxed section per operation, a sync bridge on the
+ * seam, and every operation switch an item of the kit's one
+ * toggle-group contract. Words holds decoding first, then encoding;
+ * this script also owns the one canonical Solve description and its
+ * state-aware badge. There is no flag: the cards are part of
+ * Parental Settings for everyone; the legacy #wordQuest=session /
+ * #countQuest=session fragments are harmless no-ops that still open
+ * the panel. The settings panel's one EXPERIMENTAL tag stays the
+ * Words header's, per the harmony rule. */
 (function (root) {
   'use strict';
   /* ---------- the settings store ---------- */
@@ -39,8 +38,8 @@
 
   /* Category keys are the registry's declared subjects: founders
    * keep their defaults; a later declaration joins, default off.
-   * Counting defaults ON, like the Numbers category it split
-   * from — its operations still default off, exactly as before. */
+   * Counting defaults ON, like the Numbers category it split from —
+   * its operations still default off, exactly as before. */
   function categoryDefaults() {
     var d = { arithmetic: true, counting: true, words: false };
     if (root.SolveSession && root.SolveSession.subjectMeta) {
@@ -101,9 +100,9 @@
     return { lower: lo, upper: hi };
   }
 
-  /* Count Solve's spans: a number range like the operations'
-   * own, defaulting to 0–10. A pre-counting record carries no
-   * counting fields — absence is the default, never invalid. */
+  /* Count Solve's spans: a number range like the operations' own,
+   * defaulting to 0–10. A pre-counting record carries no counting
+   * fields — absence is the default, never invalid. */
   var COUNT_SPAN_DEFAULT = { lower: 0, upper: 10 };
   function rangeOr(value, fallback) {
     if (value == null) return { lower: fallback.lower, upper: fallback.upper };
@@ -193,16 +192,12 @@
     catch (e) { return false; }
   })();
 
-  /* The panel's shared pieces live in the UI kit
-   * (settings-ui-kit.js): one switch, one slider grammar, one card grammar. */
+  /* The panel's shared pieces live in the UI kit (settings-ui-kit.js):
+   * one switch, one slider grammar, one card grammar. */
   var uiKit = window.SettingsUIKit.create({ document: doc, read: read });
-  var el = uiKit.el;
-  var switchInput = uiKit.switchInput;
-  var badgeEl = uiKit.badgeEl;
-  var categoryCard = uiKit.categoryCard;
-  var opRow = uiKit.opRow;
-  var opSection = uiKit.opSection;
-  var syncBridge = uiKit.syncBridge;
+  var el = uiKit.el, switchInput = uiKit.switchInput, badgeEl = uiKit.badgeEl,
+    categoryCard = uiKit.categoryCard, opRow = uiKit.opRow,
+    opSection = uiKit.opSection, syncBridge = uiKit.syncBridge;
 
   function liveConfigRange() {
     try {
@@ -397,8 +392,8 @@
    * QuestProfiles, as the game toggles write the modes);
    * Words' items live in this store. Counting's group is
    * declared in counting-settings-ui.js, in its own card. */
-  /* The panel's live config (resolution draft included);
-   * writes go through its update path — no early save. */
+  /* The panel's live config (resolution draft included); writes
+   * go through its update path — no early save. */
   function questOperations() {
     try {
       if (root.ParentSettings && root.ParentSettings.config) {
@@ -473,6 +468,8 @@
     rangeFieldset: rangeFieldset, read: read, write: write });
   countUI.nodes.forEach(function (n) { countingCard.body.appendChild(n); });
   cards.appendChild(countingCard.card);
+  /* The counting pair's names follow the world toggle in the same paint. */
+  root.WordQuestSettings.applyWorld = function (theme) { countUI.applyWorld(theme); };
 
   var words = categoryCard('words', 'a c', 'Words');
   words.card.setAttribute('data-word-quest-settings', '');
@@ -545,6 +542,7 @@
     if (root.ParentGames) root.ParentGames.render(r.categories);
     /* Refresh the parent-settings draft too: its range floor reads
      * Solve's effective on-ness, which a subject flip can change. */
+
     if (root.ParentSettings && root.ParentSettings.refresh) root.ParentSettings.refresh();
   }
 

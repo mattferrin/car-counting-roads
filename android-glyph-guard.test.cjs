@@ -56,13 +56,15 @@ const EXEMPTIONS = [
       'label family as its encoding inverse, punctuation not icon' },
   { file: 'counting-settings-ui.js', hex: '2192', markers: ['Number →'],
     reason: 'adult settings heading typography: the approved ' +
-      'Number → Cars (decoding) label — the same directional ' +
-      'label family as its encoding inverse, punctuation not icon' }
+      'Number → <World> (decoding) label, built from the theme ' +
+      'vocabulary — the same directional label family as its ' +
+      'encoding inverse, punctuation not icon' }
 ,
-  { file: 'counting-settings-ui.js', hex: '2192', markers: ['Cars →'],
+  { file: 'counting-settings-ui.js', hex: '2192', markers: [' → Number'],
     reason: 'adult settings heading typography: the approved ' +
-      'Cars → Number (encoding) label — the same directional ' +
-      'label family as the Words pair, punctuation not icon' }
+      '<World> → Number (encoding) label, built from the theme ' +
+      'vocabulary — the same directional label family as the ' +
+      'Words pair, punctuation not icon' }
 ];
 
 function stripComments(text) {
