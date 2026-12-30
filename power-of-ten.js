@@ -2078,13 +2078,29 @@
          * re-opens the pattern visit for this exercise (see
          * onPatternStripUndo), where the palette and the
          * Redo arrow work exactly as they did on the first
-         * visit. No Redo, no palette and no control row ever
-         * render on the strip. */
+         * visit. No palette and no control row ever render
+         * on the strip. */
         if (patternReturnVisitAvailable()) {
           seq.appendChild(patternStripUndoButton(play));
         }
       } else if (!visit && (play.stashHeld || play.redoIcon)) {
         seq.appendChild(patternPlaySlot());
+      } else if (!visit && patternRedoReturnAvailable()) {
+        /* The unresolved slot (Matt, 2026-12-30, superseding
+         * the 2026-12-26 no-stash-no-button pin): she
+         * continued past this exercise's pattern visit
+         * without picking, so the circle stands EMPTY on
+         * the strip — and the return is symmetric: the same
+         * seat carries the button's other face, Redo, which
+         * takes her back to that visit to MAKE the pick
+         * (see onPatternStripRedo). An accidental Continue
+         * no longer costs the exercise its pattern slot
+         * while a made pick could be taken back. A held
+         * piece (the branch above) never earns this button:
+         * that state waits for the next pattern step, as it
+         * always has. */
+        seq.appendChild(patternPlaySlot());
+        seq.appendChild(patternStripRedoButton(play));
       }
       /* Controls live ONLY at the pattern step (Matt,
        * 2026-12-25 15:43, device report on c61c064): the
@@ -2098,9 +2114,13 @@
        * amendment that put a strip Undo under the row.)
        * The 2026-12-27 amendment above narrows this by
        * exactly one control: the strip Undo that navigates
-       * back to the pattern step. In-place editing on the
-       * exercise page remains impossible — the button's
-       * whole action is leaving for the step. */
+       * back to the pattern step. The 2026-12-30 amendment
+       * completes the pair: the SAME seat, under the SAME
+       * gates, carries a Redo return while the slot stands
+       * unresolved — the two faces of one return, never two
+       * controls. In-place editing on the exercise page
+       * remains impossible — either button's whole action
+       * is leaving for the step. */
       main.appendChild(seq);
       /* No discovery banner row (Matt, 2026-12-25): the
        * mini-icon row under the pattern read as stray
@@ -2352,33 +2372,47 @@
       renderPatternSurface();
     }
     /* ---- The return visit (Matt, 2026-12-27, approved
-     * wireframe): the fat-finger escape from the exercise
-     * page. The strip Undo above never edits in place — it
+     * wireframe; made symmetric 2026-12-30): the escape
+     * from the exercise page back to THIS exercise's
+     * pattern visit. The strip carries ONE return button
+     * in one seat whenever the current slot is unresolved,
+     * in two faces. While a stash stands it is the
+     * fat-finger Undo above: it never edits in place — it
      * sets the standing stash aside (the model's stashUndo,
      * exactly as the pattern step's own Undo does) and
-     * re-opens THIS exercise's pattern visit, so the child
-     * lands on the pattern page precisely as she left it on
-     * her first visit: blank circle, every palette option
-     * live, and the one button in Redo mode carrying the
-     * set-aside piece. Proceeding (Next) resumes the SAME
-     * active exercise through the controllers' existing
-     * required-exercise resume (startRequired): the problem
-     * is re-presented verbatim, its board progress restored
-     * by the resume path where it was persisted, and the
-     * round trip counts no win, lands nothing and advances
-     * no scheduler state — the only state it touches is the
+     * re-opens the visit, so the child lands on the pattern
+     * page precisely as she left it on her first visit:
+     * blank circle, every palette option live, and the one
+     * button in Redo mode carrying the set-aside piece.
+     * While NO stash stands — she continued past the visit
+     * without picking, the slot's circle empty — the same
+     * seat carries the Redo face (Matt, 2026-12-30,
+     * superseding the 2026-12-26 ruling that the no-stash
+     * case shows no button): it re-opens the visit so she
+     * can MAKE the pick, the visit opening exactly as the
+     * first one did, nothing held. An accidental Continue
+     * costs no more than a made pick costs. Either way,
+     * proceeding (Next) resumes the SAME active exercise
+     * through the controllers' existing required-exercise
+     * resume (startRequired): the problem is re-presented
+     * verbatim, its board progress restored by the resume
+     * path where it was persisted, and the round trip
+     * counts no win, lands nothing and advances no
+     * scheduler state — the only state it touches is the
      * pattern-play stash itself. Declared exclusions, each
-     * the same shape as an existing visit gate: no return
-     * visit while a Power lesson/practice challenge owns
-     * the screen (its panel is not a board exercise), none
-     * inside an inverse pair (the visit gate likewise
-     * excludes the pair interior), and none while a win
-     * presentation or review is pending (the strip is not
-     * the live surface then). It also requires no landed
-     * redo to be held: the shared button builder would
-     * otherwise wear its Redo face, and the strip never
-     * offers a Redo — that state waits for the next
-     * pattern step, as it did before this amendment. */
+     * the same shape as an existing visit gate, and shared
+     * by BOTH faces through the one gates function below:
+     * no return visit while a Power lesson/practice
+     * challenge owns the screen (its panel is not a board
+     * exercise), none inside an inverse pair (the visit
+     * gate likewise excludes the pair interior), and none
+     * while a win presentation or review is pending (the
+     * strip is not the live surface then). Neither face
+     * shows while a piece is held — a landed redo or a
+     * cancelled stash: the shared button builder would
+     * wear its put-back face for that state, and the strip
+     * never offers a put-back — that state waits for the
+     * next pattern step, as it did before this amendment. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
     function patternJourneyReturnable() {
@@ -2388,18 +2422,44 @@
         !challenge && !session.journey.presentation &&
         !reviewPending());
     }
-    function patternReturnVisitAvailable() {
-      var play = patternPlayState();
-      /* A subject page hosting the shared session (Solve
-       * Pattern Host) has no journey exercise to resume; it
-       * declares its own in-progress exercise through the
-       * host hook instead. The journey branch is unchanged
-       * for the Solve controllers. */
+    /* The gates EVERY strip return passes, whichever face
+     * it wears (Matt, 2026-12-30: the gates that exclude
+     * the stash Undo apply identically to the empty slot's
+     * Redo — one gates function, so the two faces can never
+     * diverge): pattern play live, and a resumable exercise
+     * standing under the strip — on the Solve pages the
+     * journey's own active exercise, outside a Power
+     * challenge, an inverse pair, a presentation or a
+     * review; on a subject page hosting the shared session
+     * (Solve Pattern Host), which has no journey exercise
+     * to resume, the page's own declaration of an
+     * in-progress exercise through the host hook instead. */
+    function patternReturnGatesOpen() {
       var hostOk = !!(hooks.hostPatternReturnAvailable &&
         hooks.hostPatternReturnAvailable());
-      return !!(patternPlayEnabled() && play && play.stash &&
-        !play.redoIcon &&
+      return !!(patternPlayEnabled() &&
         (patternJourneyReturnable() || hostOk));
+    }
+    function patternReturnVisitAvailable() {
+      var play = patternPlayState();
+      return !!(play && play.stash && !play.redoIcon &&
+        patternReturnGatesOpen());
+    }
+    /* The empty slot's return (Matt, 2026-12-30): no stash
+     * stands for this exercise — she continued past its
+     * pattern visit without picking — and nothing is held
+     * either. (A held piece, landed redo or cancelled
+     * stash, is its own excluded state: the shared button
+     * builder would wear its put-back face for it, and the
+     * strip never offers a put-back — that state waits for
+     * the next pattern step, exactly as it did before this
+     * amendment.) The slot is unresolved, so the return
+     * shows: wherever the stash case passes these gates,
+     * this case passes the very same ones. */
+    function patternRedoReturnAvailable() {
+      var play = patternPlayState();
+      return !!(play && !play.stash && !play.stashHeld &&
+        !play.redoIcon && patternReturnGatesOpen());
     }
     /* The strip Undo: the pattern step's own button face
      * (patternUndoButton, Undo mode — a standing stash is
@@ -2415,16 +2475,40 @@
       btn.addEventListener('click', onPatternStripUndo);
       return btn;
     }
-    function onPatternStripUndo() {
-      if (patternVisitActive() || !patternReturnVisitAvailable()) return;
-      /* Set the stash aside first, while the strip is still
-       * the surface: the mutation is the pattern step's own
-       * stashUndo, so the visit opens already holding the
-       * redo. The visit key is fresh to THIS return visit —
-       * reusing the original visit's key would read the
-       * re-opened choice as already spent (lastPickVisit),
-       * and the palette would arrive dead. */
-      patternPlayMutate(function (play) { return PP.stashUndo(play); });
+    /* The strip Redo: the same button in the same seat —
+     * same class, same strip face — wearing the Redo word
+     * and the up-arrow of the step's Redo face, but with NO
+     * held icon composited over the arrow: there is no
+     * piece to put back, the arrow alone says "go back".
+     * Its name says plainly what it does: go back and MAKE
+     * the pick this exercise's visit left unmade. */
+    function patternStripRedoButton(play) {
+      var btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pattern-play-undo';
+      btn.dataset.mode = 'redo';
+      btn.dataset.surface = 'strip';
+      btn.style.marginLeft = '2px';
+      btn.innerHTML = '<span class="pattern-play-redo-face">' +
+        iconHtml('controls/arrow-up', 'pattern-play-arrow') +
+        '</span>' +
+        '<span class="pattern-play-undo-label">Redo</span>';
+      btn.setAttribute('aria-label',
+        'Redo: go back and choose the pattern piece for this exercise');
+      btn.addEventListener('click', onPatternStripRedo);
+      return btn;
+    }
+    /* Open the return visit, whichever face was tapped:
+     * plan it and present it through the host hook. The
+     * visit key is fresh to THIS return visit — reusing the
+     * original visit's key would read the re-opened choice
+     * as already spent (lastPickVisit), and the palette
+     * would arrive dead. A refused open (the quest is
+     * mid-animation) closes the visit that never opened;
+     * the caller restores whatever it set aside, so the
+     * exercise page is exactly as it was before the tap.
+     * Reports whether the visit opened. */
+    function openPatternReturnVisit() {
       patternReturnVisit = true;
       plannedChoices = {};
       choiceButtons = {};
@@ -2432,14 +2516,31 @@
         Math.floor(Math.random() * 1e9).toString(36);
       var opened = !!(hooks.onPatternReturnVisit &&
         hooks.onPatternReturnVisit());
-      if (!opened) {
-        /* The quest refused (a move is animating): put the
-         * stash straight back and close the visit that
-         * never opened — the exercise page is exactly as it
-         * was before the tap. */
+      if (!opened) closePatternReturnVisit();
+      return opened;
+    }
+    function onPatternStripUndo() {
+      if (patternVisitActive() || !patternReturnVisitAvailable()) return;
+      /* Set the stash aside first, while the strip is still
+       * the surface: the mutation is the pattern step's own
+       * stashUndo, so the visit opens already holding the
+       * redo. */
+      patternPlayMutate(function (play) { return PP.stashUndo(play); });
+      if (!openPatternReturnVisit()) {
+        /* The quest refused: put the stash straight back —
+         * the exercise page is exactly as it was. */
         patternPlayMutate(function (play) { return PP.stashRedo(play); });
-        closePatternReturnVisit();
       }
+      renderPatternSurface();
+    }
+    function onPatternStripRedo() {
+      if (patternVisitActive() || !patternRedoReturnAvailable()) return;
+      /* Nothing to set aside and nothing held to restore:
+       * the visit opens exactly as this exercise's first
+       * visit did — blank circle, whole palette live — and
+       * proceeding resumes the SAME exercise through the
+       * same door the strip Undo's return uses. */
+      openPatternReturnVisit();
       renderPatternSurface();
     }
     /* Close a return visit without settling anything: the
@@ -3049,7 +3150,18 @@
            * redo (landed or stash) likewise keeps the strip:
            * its blank circle and Redo button live there. */
           !!patternPlayState().stash || !!patternPlayState().stashHeld ||
-          !!patternPlayState().redoIcon));
+          !!patternPlayState().redoIcon ||
+          /* The unresolved slot is strip context too (Matt,
+           * 2026-12-30): no stash stands and nothing is held,
+           * but this exercise's pattern slot is still open —
+           * its blank circle and the Redo return ride the
+           * strip, including the very first cycle, before
+           * anything has landed, exactly as a standing stash
+           * does. The availability predicate carries the
+           * return's gates, so states where no return may
+           * show (a Power challenge, an inverse pair, a
+           * presentation) earn no strip from this clause. */
+          patternRedoReturnAvailable()));
       if (!hasContext) { shelfToBanner(); return; }
       patternStrip.hidden = false;
       if (shelf.parentNode !== patternStrip) patternStrip.appendChild(shelf);

@@ -39,19 +39,22 @@
   }
 
   /* One handler per fragment key: spec field in, false rejects
-   * the link. Only kind=super carries a stage: which Super
-   * surface the link lands on — the promise screen (the
-   * default) or the keypad dialog itself; it is validated
-   * against the kind once the whole fragment is read, since
-   * the keys may arrive in any order. */
+   * the link. Two kinds carry a stage: kind=super (which Super
+   * surface the link lands on — the promise screen, the
+   * default, or the keypad dialog itself) and kind=pattern
+   * (which face of the strip's return the seeded slot wears —
+   * the empty slot, the default, or the standing stash); the
+   * stage vocabulary is the union, and each kind's own stages
+   * are validated against the kind once the whole fragment is
+   * read, since the keys may arrive in any order. */
   var PARAM_HANDLERS = {
     v: function (spec, value) { return value === String(VERSION); },
     kind: function (spec, value) {
-      if (['power', 'reset', 'solve', 'super', 'landing', 'inverse'].indexOf(value) < 0) return false;
+      if (['power', 'reset', 'solve', 'super', 'landing', 'inverse', 'pattern'].indexOf(value) < 0) return false;
       spec.kind = value; return true;
     },
     stage: function (spec, value) {
-      if (['promise', 'dialog'].indexOf(value) < 0) return false;
+      if (['promise', 'dialog', 'empty', 'stash'].indexOf(value) < 0) return false;
       spec.stage = value; return true;
     },
     op: function (spec, value) {
@@ -77,16 +80,28 @@
     return handler ? handler(spec, value) : false;
   }
 
+  /* The kinds that carry a stage, with each kind's stages:
+   * the first is the default the kind lands on when the
+   * link names none. A stage on any other kind — or a
+   * stage from another kind's list — invalidates the
+   * link, in validateSpec below. */
+  var KIND_STAGES = {
+    super: ['promise', 'dialog'],
+    pattern: ['empty', 'stash']
+  };
+
   /* The whole-fragment verdict: version + kind present, an
    * operation wherever the kind names one (every kind but
-   * reset, which forbids one), and a stage only on Super,
-   * where it defaults to the promise screen. */
+   * reset, which forbids one), and a stage only on a kind
+   * that carries one, defaulted to its first stage. */
   function validateSpec(spec, seen) {
     if (!seen.v || !spec.kind) return false;
     if (spec.kind !== 'reset' && !spec.operation) return false;
     if (spec.kind === 'reset' && spec.operation) return false;
-    if (spec.kind === 'super') {
-      if (!spec.stage) spec.stage = 'promise';
+    var stages = KIND_STAGES[spec.kind];
+    if (stages) {
+      if (!spec.stage) spec.stage = stages[0];
+      if (stages.indexOf(spec.stage) < 0) return false;
     } else if (spec.stage) return false;
     return true;
   }

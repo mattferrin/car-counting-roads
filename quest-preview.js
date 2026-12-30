@@ -83,6 +83,17 @@
  * session record is seeded: the lesson's journey lives in
  * the overlay at the inverse scope the controllers already
  * use. Entry-only like solve: capture never names it.
+ *
+ * Added 2026-12-30 (the symmetric strip return): kind
+ * `pattern` — the solve kinds' fixed problem committed with
+ * a pattern-play record already standing, so the exercise
+ * strip shows one face of the strip's return. Its `stage`
+ * key names the slot's state: `empty` (the default — the
+ * exercise's pattern visit was left without a pick: one
+ * icon landed from an earlier win, the current slot's
+ * circle empty beside the Redo return) or `stash` (a pick
+ * stands for the current exercise: the pending circle and
+ * the Undo return beside it). Entry-only like solve.
  */
 (function (root) {
   'use strict';
@@ -135,7 +146,7 @@
    * fragment — capturing an untouched reset state yields no
    * fragment at all. */
   /* Kinds whose link names an operation. */
-  var OP_KINDS = { power: true, solve: true, super: true, landing: true, inverse: true };
+  var OP_KINDS = { power: true, solve: true, super: true, landing: true, inverse: true, pattern: true };
 
   /* The trailing optional keys, in canonical order: range,
    * seed, theme — each present only when it differs from the
@@ -155,6 +166,7 @@
     var parts = ['v=' + VERSION, 'kind=' + spec.kind];
     if (OP_KINDS[spec.kind]) parts.push('op=' + OPERATION_KEYS[spec.operation]);
     if (spec.kind === 'super' && spec.stage === 'dialog') parts.push('stage=dialog');
+    if (spec.kind === 'pattern' && spec.stage === 'stash') parts.push('stage=stash');
     pushOptionalParts(parts, spec, range, theme, isDefaultRange, Profiles);
     return '#' + parts.join('&');
   }
@@ -235,6 +247,32 @@
     cancellation: { a: 44, b: 26 }
   };
 
+  /* The pattern-play record a kind=pattern link stands on
+   * the seeded session (pattern-play's own state shape,
+   * built through its factory so the seed cannot drift
+   * from the model): one generated proposal, then the
+   * stage's slot state. stage=empty: one icon landed from
+   * an earlier win and the current slot stands unresolved
+   * — nothing stashed, nothing held — so the strip shows
+   * the empty circle beside the Redo return. stage=stash:
+   * a pick stands for the current exercise, made under a
+   * visit key no live visit can reuse, so the strip shows
+   * the pending circle beside the Undo return. */
+  function seedPatternPlay(spec, deps) {
+    var play = deps.createPatternPlayState();
+    play.proposal = { core: ['worlds/octopus', 'celebrations/heart'],
+      source: 'generated' };
+    play.proposalCount = 1;
+    play.lastProposalKey = 'worlds/octopuscelebrations/heart';
+    if (spec.stage === 'stash') {
+      play.stash = 'worlds/flame';
+      play.lastPickVisit = 'preview:pattern';
+    } else {
+      play.icons = ['worlds/octopus'];
+    }
+    return play;
+  }
+
   /* Session record (the game's own snapshot format) for a spec.
    * For kind=power the lesson pair is drawn by the injected
    * powerPair planner; when it cannot form a pair in the range,
@@ -242,12 +280,14 @@
    * documented fallback. For kind=solve the fixed problem is
    * committed as the journey's active ordinary exercise, in the
    * same record shape the progression planner itself writes.
-   * deps: { freshSession, createPatternState, powerPair, rand }. */
+   * deps: { freshSession, createPatternState, powerPair, rand,
+   * createPatternPlayState (kind=pattern only) }. */
   function sessionFor(spec, deps) {
     var session = deps.freshSession(false);
     session.pattern = deps.createPatternState();
     var pair = null;
-    if (spec.kind === 'solve' || spec.kind === 'super' || spec.kind === 'landing') {
+    if (spec.kind === 'solve' || spec.kind === 'super' ||
+        spec.kind === 'landing' || spec.kind === 'pattern') {
       /* One committed fixed problem (SOLVE_PROBLEMS; the
        * landing kind's own LANDING_PROBLEMS): solve and landing
        * in normal mode, Super with mode 'super' — the page
@@ -268,6 +308,9 @@
         obligation: null, reservation: null, presentation: null,
         reservationOperation: spec.operation === 'addition' ? 'cancellation' : 'addition' };
       session.nextOrdinaryOperation = spec.operation;
+    }
+    if (spec.kind === 'pattern' && deps.createPatternPlayState) {
+      session.patternPlay = seedPatternPlay(spec, deps);
     }
     if (spec.kind === 'power') {
       pair = deps.powerPair(spec.operation, { a: 0, b: 0 },
@@ -372,12 +415,14 @@
   var Progression = root.QuestProgression;
   var Power = root.PowerOfTen;
   var PV = root.PatternVictories;
-  if (!Profiles || !Progression || !Power || !PV) return;
+  var PatternState = root.PatternState;
+  if (!Profiles || !Progression || !Power || !PV || !PatternState) return;
 
   var rand = mulberry32(spec.seed);
   var built = sessionFor(spec, {
     freshSession: function (gentle) { return Progression.freshSession(gentle); },
     createPatternState: function () { return PV.createState(); },
+    createPatternPlayState: function () { return PatternState.createState(); },
     powerPair: function (op, prev, range, opts) {
       return Power.powerPair(op, prev, range, opts); },
     rand: rand });

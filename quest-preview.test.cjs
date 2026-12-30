@@ -98,6 +98,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     '#v=1&kind=inverse&op=add', 'inverse-add canonical link');
   eq(QP.buildFragment({ kind: 'inverse', operation: 'cancellation' }, Profiles),
     '#v=1&kind=inverse&op=sub', 'inverse-sub canonical link');
+  /* kind=pattern's format pins live in
+   * quest-preview-pattern.test.cjs (split at the size cap). */
   /* The inverse overlay config always satisfies
    * InverseQuest.allowed(): guided on, both operations on,
    * and — with QuestRange at hand, as the browser entry has
@@ -437,6 +439,9 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
     } finally { dialogLoad.game.close(); }
   }
 
+  /* ---- kind=pattern: loaded in quest-preview-pattern.test.cjs
+   * (split at the size cap) ---- */
+
   /* ---- infeasible range: documented fallback ---- */
   {
     const scenario = drive.SCENARIOS.find((s) => s.id === 'power-add');
@@ -497,59 +502,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'early: adult-nav bounce exempts a valid preview spec');
   }
 
-  /* ---- index page is generated from the catalog ---- */
-  {
-    const page = fs.readFileSync(
-      path.join(__dirname, 'scripts', 'seasonal', 'dev-config.html'), 'utf8');
-    const block = /<!--preview-links:start-->\n([\s\S]*)\n<!--preview-links:end-->/.exec(page);
-    ok(block, 'dev-config.html carries the generated links block');
-    eq(block[1], drive.renderLinksHtml(catalog),
-      'dev-config.html list equals the catalog rendering (no drift)');
-    deep(catalog.preexisting.map((p) => p.link), [
-      'https://mathachoo.com/test/addition-quest.html#v=1&kind=inverse&op=add',
-      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=inverse&op=sub',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=naked',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=shift',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=caps',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rotation',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds4',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds5',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=cake-middle',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sun-middle',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=hammer-final',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=pig-middle',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-rival',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-naked',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-sun',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=arrival',
-      'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=robot',
-      'https://mathachoo.com/test/index.html#wordQuest=session',
-      'https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add',
-      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub',
-      'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add',
-      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub',
-      'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog',
-      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub&stage=dialog',
-      'https://mathachoo.com/test/addition-quest.html#v=1&kind=landing&op=add&range=0-40',
-      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50',
-      ...['fresh', 'decode', 'tens', 'decode-tens', 'arrival', 'arrival-question', 'fresh']
-        .map((s) => 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=' + s),
-      'https://mathachoo.com/test/index.html#countQuest=session',
-      ...['zero', 'decode-zero', 'ribbon-zero', 'ribbon-47', 'decode-ribbon',
-        'preview', 'preview-zero', 'decode-preview']
-        .map((s) => 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=' + s),
-      ...['circle', 'square', 'triangle', 'rectangle', 'oval', 'diamond', 'heart', 'star', 'pentagon']
-        .flatMap((s) => ['find-shape', 'find-name'].map((d) => 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=' + s + '&dir=' + d))],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links, then the Shape Solve links)');
-  }
+  /* ---- the catalog / dev-config index block lives in
+   * quest-preview-catalog.test.cjs (split at the size cap) ---- */
 
   /* ---- kind=inverse: the inverse-quest bridge ----
    * inverse-quest.js reads the validated spec from

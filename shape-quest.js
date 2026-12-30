@@ -545,7 +545,8 @@
     if (patternHost && patternHost.inVisit()) {
       var wasReturn = patternHost.leaveVisit() === 'return';
       hideCelebration();
-      if (wasReturn) { $('encounter').hidden = false; return; }
+      if (wasReturn) { $('encounter').hidden = false;
+        patternHost.presentExercise(); return; }
       beginTurn();
       return;
     }
