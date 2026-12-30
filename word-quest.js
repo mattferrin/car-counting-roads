@@ -382,10 +382,9 @@
     }
   });
 
-  /* A live key's tap only HEARS (the separate-submit
-   * model): reading-submit.js owns the hear, the preview's
-   * painting, the ✓ button and both commits; the keyboard
-   * module owns the board's mechanics. */
+  /* A live key's tap only HEARS (the separate-submit model):
+   * reading-submit.js owns the hear, the preview's painting, the ✓
+   * button and both commits; the keyboard module owns the board's mechanics. */
   var encHear = window.ReadingSubmit.createEncodingHear({
     cur: function () { return cur; },
     takeUpper: function () { return kb.takeUpper(); },
@@ -393,7 +392,8 @@
     speakSound: speakSound,
     renderEquation: function (revealed) { renderEquation(revealed); },
     syncSubmit: function () { submitButton.sync(); },
-    syncMods: function () { kb.syncMods(); }
+    syncMods: function () { kb.syncMods(); },
+    syncKeyboardState: function () { kb.syncState(); }
   });
 
   function completeEncounter(nakedConverted, pickedLetter) {

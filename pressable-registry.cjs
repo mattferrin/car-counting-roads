@@ -1104,10 +1104,22 @@ const ENTRIES = [
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
+    // The selected variant (Matt, 2026-12-30): the key of
+    // the letter currently standing as the preview wears
+    // the button language's pressed ledge, held — the face
+    // stays Button Whites, and the dashed outline half of
+    // the treatment (word-quest.css, beside the previewed
+    // chip's) is not a face property, so only the ledge
+    // rule is claimed, here.
+    variants: [
+      { name: 'selected', addClasses: ['wq-key-selected'],
+        expect: { rest: { background: '#ffffff', shadow: PRESSED } } },
+    ],
     // Claims include the shared Word Solve disabled-flat list,
     // claimed once, here.
     claims: [
       '.wq-key-live',
+      'body:has(> .page .wq-board) .wq-key-live.wq-key-selected',
       'body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound,.pattern-eraser):disabled',
     ],
     anchors: ['wq-key-live'],
