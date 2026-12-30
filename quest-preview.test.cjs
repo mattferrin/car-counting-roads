@@ -546,24 +546,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
       'https://mathachoo.com/test/index.html#countQuest=session',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-name',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=square&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=square&dir=find-name',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=triangle&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=triangle&dir=find-name',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=rectangle&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=rectangle&dir=find-name',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=oval&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=oval&dir=find-name',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=diamond&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=diamond&dir=find-name',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=heart&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=heart&dir=find-name',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=star&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=star&dir=find-name',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-shape',
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-name'],
+      ...['circle', 'square', 'triangle', 'rectangle', 'oval', 'diamond', 'heart', 'star', 'pentagon']
+        .flatMap((s) => ['find-shape', 'find-name'].map((d) => 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=' + s + '&dir=' + d))],
       'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links, then the Shape Solve links)');
   }
 
