@@ -84,8 +84,8 @@ function countToggle(doc, op) {
   const dom = boot('https://mathachoo.com/test/index.html',
     { seedConfig: CONFIG });
   const doc = dom.window.document;
-  const numbers = card(doc, 'numbers');
-  ok(numbers, 'the Numbers card renders for everyone — no flag');
+  const numbers = card(doc, 'counting');
+  ok(numbers, 'the Counting card renders for everyone — no flag');
   ok(countToggle(doc, 'encoding'), 'Cars → Number has its switch');
   ok(countToggle(doc, 'decoding'), 'Number → Cars has its switch');
   eq(countToggle(doc, 'encoding').checked, false,
@@ -107,7 +107,14 @@ function countToggle(doc, op) {
   eq(S.read().countOperations.encoding, true,
     'the encoding switch writes the record');
   countToggle(doc, 'encoding').click();
-  eq(S.read().countOperations.encoding, false, 'and back off');
+  eq(S.read().countOperations.encoding, true,
+    'the last Counting part refuses to turn off (the group guard)');
+  eq(doc.querySelector('[data-group-note="count-encoding"]').hidden, false,
+    'the refusal note shows at the counting toggle');
+  countToggle(doc, 'decoding').click();
+  countToggle(doc, 'encoding').click();
+  eq(S.read().countOperations.encoding, false,
+    'and back off once the other part is on — independent');
   dom.window.close();
 }
 {

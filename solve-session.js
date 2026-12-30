@@ -3,8 +3,12 @@
  *
  * THE REGISTRY (single source of truth for picker visibility):
  * every game on the Pick-a-game list declares the subjects it
- * supports, once, here. Solve serves Numbers, Words and
- * Shapes; Explore serves Numbers only (today). Picker
+ * supports, once, here. Solve serves Arithmetic, Counting,
+ * Words and Shapes; Explore serves Arithmetic only (today —
+ * Explore is free arithmetic play: quantities moved,
+ * transferred and cancelled, gated in its code by the
+ * arithmetic operations, so Counting does not carry it).
+ * Picker
  * visibility is DERIVED from exactly two inputs — this
  * registry and the parent's own choices: a game shows iff at
  * least one subject it supports is enabled in Parental
@@ -24,8 +28,8 @@
  * THE PLAN (one Solve session behind the one Solve card): the
  * picker writes a session plan when Play is pressed; the Solve
  * pages advance it at their clean Next boundary. The plan
- * deals the enabled subjects in strict alternation (Numbers,
- * Words, Numbers, … — the order the subjects are listed in
+ * deals the enabled subjects in strict alternation
+ * (Arithmetic, Words, Arithmetic, … — the order the subjects are listed in
  * the registry declaration), so a session with both subjects
  * on genuinely mixes math and word exercises in one session,
  * through this shared door — never a per-page fork. With one
@@ -43,14 +47,33 @@
   'use strict';
 
   /* ---------- the capability registry ---------- */
+  /* The subjects, decided pedagogically (Matt, 2026-12-29, on
+   * an early-education expert's call over his own first
+   * instinct): Counting — quantity recognition, cardinality,
+   * encoding/decoding amounts — is a developmental strand of
+   * its own, distinct from Arithmetic (operating on numbers:
+   * addition, subtraction and the strands built on them), in
+   * the standard curricular taxonomy (Counting & Cardinality
+   * is its own domain, apart from Operations) and in this
+   * app's content: a child's counting level routinely differs
+   * from their arithmetic level, which is why each carries
+   * its own ranges and its own operations group in settings.
+   * Four subjects: Arithmetic, Counting, Words, Shapes. */
   /* The subjects the session PLAN can deal today (see begin):
    * the registry below declares what each game supports —
    * Solve already declares Shapes — but a plan turn needs a
-   * page to land on, and the Shapes page is a separate build;
-   * until it lands, begin() deals Numbers/Words turns only and
-   * Shapes counts for visibility, status and the guard, which
-   * all read the registry, not this list. */
+   * page to land on. The plan's own subject names are the
+   * pages' names: 'numbers' is the plan's name for the
+   * Arithmetic subject's turns (the math pages call
+   * advanceFrom('numbers') and that scheduling is a separate
+   * build's settled behaviour — Counting rides to its own
+   * card today and has no plan turns, and the Shapes page is
+   * still a separate build). begin() translates registry
+   * subjects to plan subjects through PLAN_FOR, the one seam
+   * between the two namings; everything else — visibility,
+   * status, guards — reads the registry ids only. */
   var SUBJECTS = ['numbers', 'words'];
+  var PLAN_FOR = { arithmetic: 'numbers', words: 'words' };
   /* Every subject the app knows, in display order, with the
    * label settings and labels use — declared once, here.
    * Shapes renders in the settings Subjects row by this entry
@@ -58,14 +81,15 @@
    * declaration — no settings-side edit. `glyphs` is the
    * subject's pair medallion text, where one exists. */
   var SUBJECT_META = [
-    { id: 'numbers', title: 'Numbers', glyphs: '2 3' },
+    { id: 'arithmetic', title: 'Arithmetic', glyphs: '2 3' },
+    { id: 'counting', title: 'Counting', glyphs: '• ••' },
     { id: 'words', title: 'Words', glyphs: 'a c' },
     { id: 'shapes', title: 'Shapes', glyphs: null }
   ];
   var GAMES = [
     { id: 'solve', title: 'Solve', mode: 'guided',
-      subjects: ['numbers', 'words', 'shapes'] },
-    { id: 'explore', title: 'Explore', mode: 'free', subjects: ['numbers'] }
+      subjects: ['arithmetic', 'counting', 'words', 'shapes'] },
+    { id: 'explore', title: 'Explore', mode: 'free', subjects: ['arithmetic'] }
   ];
 
   function subjectMeta() {
@@ -252,7 +276,15 @@
   function begin(opts) {
     opts = opts || {};
     var wanted = opts.subjects || {};
-    var subjects = SUBJECTS.filter(function (s) { return wanted[s]; });
+    /* Registry subjects in, plan subjects out (PLAN_FOR, the
+     * one seam): a registry subject with no plan entry —
+     * Counting, Shapes — writes no turn, exactly as Shapes
+     * alone wrote none before the split. */
+    var subjects = SUBJECTS.filter(function (s) {
+      return Object.keys(PLAN_FOR).some(function (id) {
+        return PLAN_FOR[id] === s && wanted[id];
+      });
+    });
     if (!subjects.length) return null;
     var plan = {
       v: PLAN_VERSION,

@@ -47,10 +47,13 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     /* The row renders one chip per declared subject — Shapes
      * included, by its registry declaration alone. */
     deep([...doc.querySelectorAll('[data-subject-chip]')]
-      .map((c) => c.dataset.subjectChip), ['numbers', 'words', 'shapes'],
+      .map((c) => c.dataset.subjectChip),
+      ['arithmetic', 'counting', 'words', 'shapes'],
       'subjects row: one chip per declared subject, Shapes by declaration');
-    eq(chip('numbers').getAttribute('aria-pressed'), 'true',
-      'subjects row: Numbers starts on');
+    eq(chip('arithmetic').getAttribute('aria-pressed'), 'true',
+      'subjects row: Arithmetic starts on');
+    eq(chip('counting').getAttribute('aria-pressed'), 'true',
+      'subjects row: Counting starts on');
     eq(chip('words').getAttribute('aria-pressed'), 'false',
       'subjects row: Words starts off');
     eq(chip('shapes').getAttribute('aria-pressed'), 'false',
@@ -78,8 +81,9 @@ const { boot, CONFIG, FULL_DEFAULTS } =
      * settings, its toggle disabled but holding its stored
      * on (a curtain), while Solve stays On. */
     chip('words').click();
-    chip('numbers').click();
-    eq(gameState('explore'), 'Needs Numbers',
+    chip('arithmetic').click();
+    chip('counting').click();
+    eq(gameState('explore'), 'Needs Arithmetic',
       'words only: Explore is labelled with its missing subject');
     ok(gameRow('explore').classList.contains('parent-game-off'),
       'words only: the Explore row is dulled in settings');
@@ -90,7 +94,7 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     eq(gameState('solve'), 'On', 'words only: Solve stays On');
     deep(storedModes(), { guided: true, free: true },
       'words only: a subject change never rewrites the game toggles');
-    eq(doc.querySelector('[data-cat-toggle="numbers"]').checked, false,
+    eq(doc.querySelector('[data-cat-toggle="arithmetic"]').checked, false,
       'words only: the card master mirrors the chip');
     /* The refusal note is ONE element for the whole row, on
      * its own line under the chips — never inside a chip, so
@@ -179,10 +183,10 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     deep(storedModes(), { guided: true, free: false },
       'curtain: Explore off again, Solve back on');
     chip('words').click();
-    chip('numbers').click();
+    chip('arithmetic').click();
     eq(toggle('explore').disabled, true,
-      'curtain: Numbers off — Explore is unavailable');
-    chip('numbers').click();
+      'curtain: Arithmetic off — Explore is unavailable');
+    chip('arithmetic').click();
     eq(toggle('explore').disabled, false,
       'curtain: Numbers back — the toggle is live again');
     eq(toggle('explore').checked, false,
@@ -199,7 +203,7 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     const wordsOnly = JSON.parse(JSON.stringify(CONFIG));
     wordsOnly.wordQuest = JSON.parse(JSON.stringify(FULL_DEFAULTS));
     wordsOnly.wordQuest.categories =
-      { numbers: false, words: true, shapes: false };
+      { arithmetic: false, counting: false, words: true, shapes: false };
     const dom = boot('https://mathachoo.com/test/index.html',
       { seedConfig: wordsOnly });
     const doc = dom.window.document;
@@ -229,30 +233,36 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     doc.querySelector('[data-game-toggle="solve"]').click();
     deep(storedModes(), { guided: false, free: true },
       'cross-layer setup: Solve off, Explore on');
-    chip('numbers').click();
-    eq(S.read().categories.numbers, true,
-      'cross-layer: Numbers off would empty play — refused at the chip');
+    chip('arithmetic').click();
+    eq(S.read().categories.arithmetic, true,
+      'cross-layer: Arithmetic off would empty play — refused at the chip');
     eq(doc.querySelector('[data-chip-note]').hidden, false,
       'cross-layer: the reason shows under the subjects row');
     eq(doc.querySelector('[data-chip-note]').textContent,
       'One game stays on.', 'cross-layer: the note names the game guard');
-    const master = doc.querySelector('[data-cat-toggle="numbers"]');
+    const master = doc.querySelector('[data-cat-toggle="arithmetic"]');
     master.click();
     eq(master.checked, true,
       'cross-layer: the card master refuses the same way');
-    eq(S.read().categories.numbers, true,
+    eq(S.read().categories.arithmetic, true,
       'cross-layer: the record never changes');
-    eq(doc.querySelector('[data-cat-note="numbers"]').textContent,
+    eq(doc.querySelector('[data-cat-note="arithmetic"]').textContent,
       'One game stays on.', 'cross-layer: the card note names the game guard');
-    /* Words off is fine there (Numbers still serves Explore);
-     * after it, Numbers is the last subject and the subject
-     * guard takes over, with its own note back in place. */
+    /* Solve back on, Words off is fine (Arithmetic still
+     * serves Explore); Arithmetic off is fine too — Counting
+     * keeps Solve in play. After both, Counting is the last
+     * subject and the subject guard takes over, with its own
+     * note back in place. */
+    doc.querySelector('[data-game-toggle="solve"]').click();
     chip('words').click();
     eq(S.read().categories.words, false,
       'cross-layer: Words off empties nothing — allowed');
-    chip('numbers').click();
-    eq(S.read().categories.numbers, true,
-      'cross-layer: then the last-subject guard holds Numbers');
+    chip('arithmetic').click();
+    eq(S.read().categories.arithmetic, false,
+      'cross-layer: Arithmetic off — Counting keeps Solve in play');
+    chip('counting').click();
+    eq(S.read().categories.counting, true,
+      'cross-layer: then the last-subject guard holds Counting');
     eq(doc.querySelector('[data-chip-note]').textContent,
       'One subject stays on.', 'cross-layer: the subject note is restored');
     dom.window.close();
@@ -265,7 +275,7 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     const bothOff = JSON.parse(JSON.stringify(CONFIG));
     bothOff.wordQuest = JSON.parse(JSON.stringify(FULL_DEFAULTS));
     bothOff.wordQuest.categories =
-      { numbers: false, words: false, shapes: false };
+      { arithmetic: false, counting: false, words: false, shapes: false };
     const dom = boot('https://mathachoo.com/test/index.html',
       { seedConfig: bothOff });
     const doc = dom.window.document;
@@ -273,15 +283,15 @@ const { boot, CONFIG, FULL_DEFAULTS } =
       .getItem('quest-config:/test/:default')).modes;
     const gameState = (id) =>
       doc.querySelector(`[data-game-row="${id}"] [data-game-state]`).textContent;
-    eq(gameState('solve'), 'Needs Numbers, Words or Shapes',
+    eq(gameState('solve'), 'Needs Arithmetic, Counting, Words or Shapes',
       'both off: Solve names every missing subject, generated from its declaration');
     eq(doc.querySelector('.parent-independent').hidden, true,
       'both off: independent answers hide with Solve');
     deep(storedModes(), { guided: true, free: true },
       'both off: the game toggles stand as stored — no derivation rewrites them');
-    doc.querySelector('[data-subject-chip="numbers"]').click();
+    doc.querySelector('[data-subject-chip="arithmetic"]').click();
     eq(doc.querySelector('.parent-independent').hidden, false,
-      'numbers back on: independent answers return with Solve');
+      'arithmetic back on: independent answers return with Solve');
     dom.window.close();
   }
 
@@ -292,7 +302,7 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     const shapesOnly = JSON.parse(JSON.stringify(CONFIG));
     shapesOnly.wordQuest = JSON.parse(JSON.stringify(FULL_DEFAULTS));
     shapesOnly.wordQuest.categories =
-      { numbers: false, words: false, shapes: true };
+      { arithmetic: false, counting: false, words: false, shapes: true };
     const dom = boot('https://mathachoo.com/test/index.html',
       { seedConfig: shapesOnly });
     const doc = dom.window.document;
@@ -303,12 +313,12 @@ const { boot, CONFIG, FULL_DEFAULTS } =
       'shapes only: Solve derives On from the Shapes declaration');
     ok(!gameRow('solve').classList.contains('parent-game-off'),
       'shapes only: the Solve row is bright, not dulled');
-    eq(gameState('explore'), 'Needs Numbers',
+    eq(gameState('explore'), 'Needs Arithmetic',
       'shapes only: Explore still names its missing subject');
     ok(gameRow('explore').classList.contains('parent-game-off'),
       'shapes only: the Explore row is dulled');
     eq(doc.querySelector('[data-game-toggle="explore"]').disabled, true,
-      'shapes only: Explore cannot be turned on without Numbers');
+      'shapes only: Explore cannot be turned on without Arithmetic');
     eq(doc.querySelector('[data-game-toggle="solve"]').disabled, false,
       'shapes only: Solve\u2019s toggle is live — Shapes makes it available');
     dom.window.close();
@@ -321,38 +331,42 @@ const { boot, CONFIG, FULL_DEFAULTS } =
     const doc = dom.window.document;
     const S = dom.window.WordQuestSettings;
     const chip = (id) => doc.querySelector(`[data-subject-chip="${id}"]`);
-    /* Numbers is the only subject on: its chip refuses. */
-    chip('numbers').click();
-    eq(S.read().categories.numbers, true,
+    /* Counting off first, so Arithmetic is the only subject
+     * on: its chip refuses. */
+    chip('counting').click();
+    eq(S.read().categories.counting, false,
+      'guard: Counting off while Arithmetic is on — independent');
+    chip('arithmetic').click();
+    eq(S.read().categories.arithmetic, true,
       'guard: the last subject stays on (chip)');
     eq(doc.querySelector('[data-chip-note]').hidden, false,
       'guard: the row note shows under the chips');
     /* Its card master refuses the same way, at the card. */
-    const master = doc.querySelector('[data-cat-toggle="numbers"]');
+    const master = doc.querySelector('[data-cat-toggle="arithmetic"]');
     master.click();
     eq(master.checked, true, 'guard: the card master stays checked');
-    eq(S.read().categories.numbers, true,
+    eq(S.read().categories.arithmetic, true,
       'guard: the last subject stays on (card master)');
-    eq(doc.querySelector('[data-cat-note="numbers"]').hidden, false,
+    eq(doc.querySelector('[data-cat-note="arithmetic"]').hidden, false,
       'guard: the card note shows at the card');
     /* With a second subject on, turning one off works and the
      * refusal note clears. */
     chip('words').click();
-    chip('numbers').click();
-    eq(S.read().categories.numbers, false,
+    chip('arithmetic').click();
+    eq(S.read().categories.arithmetic, false,
       'guard: two on — one turns off normally');
     eq(doc.querySelector('[data-chip-note]').hidden, true,
       'guard: a successful change clears the note');
     /* Shapes counts as a subject like any other: it toggles
      * freely, holds the floor for Numbers, and is itself
      * refused as the last subject on. */
-    chip('numbers').click();
+    chip('arithmetic').click();
     chip('words').click();
     chip('shapes').click();
     eq(S.read().categories.shapes, true, 'guard: Shapes turns on');
-    chip('numbers').click();
-    eq(S.read().categories.numbers, false,
-      'guard: with Shapes on, Numbers turns off normally');
+    chip('arithmetic').click();
+    eq(S.read().categories.arithmetic, false,
+      'guard: with Shapes on, Arithmetic turns off normally');
     chip('shapes').click();
     eq(S.read().categories.shapes, true,
       'guard: Shapes as the last subject is refused too');

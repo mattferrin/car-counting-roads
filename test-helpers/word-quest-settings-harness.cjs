@@ -59,9 +59,9 @@ const CONFIG = { version: 2, operations: { addition: true, cancellation: true },
 const FULL_DEFAULTS = {
   minSounds: 3, maxSounds: 3,
   decoding: { minSounds: 3, maxSounds: 4 },
-  categories: { numbers: true, words: false, shapes: false },
+  categories: { arithmetic: true, counting: true, words: false, shapes: false },
   operations: { decoding: true, encoding: true },
-  sync: { numbers: false, words: false, counting: false },
+  sync: { arithmetic: false, words: false, counting: false },
   numbersRanges: null,
   counting: { encoding: { lower: 0, upper: 10 },
     decoding: { lower: 0, upper: 10 } },
@@ -72,7 +72,7 @@ const FULL_DEFAULTS = {
  * until a parent turns it on; that default is pinned
  * separately). */
 const WORDS_ON_RECORD = JSON.parse(JSON.stringify(FULL_DEFAULTS));
-WORDS_ON_RECORD.categories = { numbers: true, words: true };
+WORDS_ON_RECORD.categories = { arithmetic: true, counting: true, words: true };
 function block(doc) {
   return doc.querySelector('[data-word-quest-settings]');
 }

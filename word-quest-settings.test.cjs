@@ -64,7 +64,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     { ...FULL_DEFAULTS, minSounds: 3, maxSounds: 5 },
     'validator: a span-only record passes, the rest defaulted');
   eq(S.validSettings({ minSounds: 3, maxSounds: 3,
-    categories: { numbers: 'yes' } }), null,
+    categories: { arithmetic: 'yes' } }), null,
     'validator: a non-boolean category switch rejected');
   eq(S.write({ minSounds: 4, maxSounds: 5 }), true,
     'write: a sound record is stored');
@@ -102,8 +102,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html',
     { seedConfig: CONFIG });
   const doc = dom.window.document;
-  eq(doc.querySelectorAll('[data-cat-card]').length, 2,
-    'defaults: the two category cards are part of the panel');
+  eq(doc.querySelectorAll('[data-cat-card]').length, 3,
+    'defaults: the three category cards are part of the panel');
   const wordsCard = card(doc, 'words');
   ok(wordsCard, 'defaults: the Words card is there');
   eq(wordsCard.querySelector('[data-cat-toggle]').checked, false,
@@ -117,14 +117,16 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     'defaults: the off line names the subject and the hiding');
   eq(wordsCard.querySelector('.wq-exp-tag').textContent, 'Experimental',
     'defaults: the Words card carries the EXPERIMENTAL label');
-  eq(card(doc, 'numbers').querySelector('[data-cat-toggle]').checked,
-    true, 'defaults: the Numbers master starts on, as today');
+  eq(card(doc, 'arithmetic').querySelector('[data-cat-toggle]').checked, true,
+    'defaults: the Arithmetic master starts on, as today');
+  eq(card(doc, 'counting').querySelector('[data-cat-toggle]').checked, true,
+    'defaults: the Counting master starts on too — its operations are the opt-in');
   eq(doc.querySelector('.parent-settings').open, false,
     'defaults: the panel is not opened by this script');
   eq(dom.window.sessionStorage.getItem('word-quest:settings'), null,
     'defaults: nothing is written to session storage');
   eq(doc.querySelector('.parent-modes-framing'), null,
-    'defaults: no second Solve description is added to Games that are on');
+    'defaults: no second Solve description in Games that are on');
   eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
     'defaults: Words off — the Solve description is the Numbers line');
   eq(solveDesc(doc).hidden, false, 'defaults: the description shows');
@@ -157,9 +159,9 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const doc = dom.window.document;
   const fieldset = doc.querySelector('.parent-operations');
   const cards = [...fieldset.querySelectorAll('[data-cat-card]')];
-  eq(cards.length, 2, 'state link: exactly two category cards');
-  deep(cards.map((c) => c.dataset.catCard), ['numbers', 'words'],
-    'state link: Numbers first, then Words, under the one heading');
+  eq(cards.length, 3, 'state link: exactly three category cards');
+  deep(cards.map((c) => c.dataset.catCard), ['arithmetic', 'counting', 'words'],
+    'state link: Arithmetic, Counting, then Words, under the one heading');
   eq(fieldset.querySelector('.parent-choice-grid'), null,
     'state link: the flat choice grid is replaced by the cards');
   eq(doc.querySelector('.parent-modes-framing'), null,
@@ -168,8 +170,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   eq(solveDesc(doc).textContent, SOLVE_MIXED,
     'state link: both subjects on — the description is the mixed line');
   eq(solveDesc(doc).hidden, false, 'state link: the description shows');
-  for (const [cat, glyphs, name] of
-      [['numbers', '2 3', 'Numbers'], ['words', 'a c', 'Words']]) {
+  for (const [cat, glyphs, name] of [['arithmetic', '2 3', 'Arithmetic'],
+      ['counting', '• ••', 'Counting'], ['words', 'a c', 'Words']]) {
     const c = card(doc, cat);
     eq(c.querySelector('.parent-cat-medallion').textContent, glyphs,
       `state link: the ${name} header carries its glyph circle`);
@@ -182,11 +184,9 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     ok(c.querySelector(`[data-sync-for="${cat}"]`),
       `state link: ${name} (two operations) shows the sync toggle`);
   }
-  /* One glyph per subject header (2026-12-29): the pair
-   * medallion is the header's only glyph element — the single
-   * badge that used to duplicate it is gone at the source, and
-   * this pin keeps the duplication from returning. */
-  for (const [cat, glyphs] of [['numbers', '2 3'], ['words', 'a c']]) {
+  /* One glyph per subject header (2026-12-29): the pair medallion
+   * is the header's only glyph element — no duplicating badge. */
+  for (const [cat, glyphs] of [['arithmetic', '2 3'], ['counting', '• ••'], ['words', 'a c']]) {
     const head = card(doc, cat).querySelector('.parent-cat-head');
     eq(head.querySelectorAll('.wq-badge').length, 0,
       `one glyph: the ${cat} header carries no badge`);
@@ -206,8 +206,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const exploreBadge = doc.querySelector('.parent-modes [data-game-row="explore"] .wq-badge');
   eq(exploreBadge.textContent, '3',
     'badges: Explore wears the numbers badge (it is numbers-only today)');
-  /* Numbers rows: the existing selections, re-presented. */
-  const numbers = card(doc, 'numbers');
+  /* Arithmetic rows: the existing selections, re-presented. */
+  const numbers = card(doc, 'arithmetic');
   const add = numbers.querySelector('[data-operation="addition"]');
   const sub = numbers.querySelector('[data-operation="cancellation"]');
   ok(add && sub, 'numbers: both existing operation inputs are in the card');
@@ -225,16 +225,14 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     'words: decoding first, then encoding, one row format');
   ok(!words.textContent.includes('Turning sounds into letters'),
     'words: no Words-only explainer paragraph (the cards parse identically)');
-  for (const cat of ['numbers', 'words']) {
+  for (const cat of ['arithmetic', 'counting', 'words']) {
     ok(card(doc, cat).querySelector(`[data-sync-for="${cat}"]`)
       .classList.contains('parent-switch-sm'),
       `state link: the ${cat} sync switch carries the small size class`);
-    eq(card(doc, cat).querySelectorAll('.parent-op-section').length,
-      cat === 'numbers' ? 4 : 2,
-      `state link: ${cat} holds its boxed operation sections`);
-    eq(card(doc, cat).querySelectorAll('[data-sync-for]').length,
-      cat === 'numbers' ? 2 : 1,
-      `state link: the ${cat} sync control count (Numbers also bridges the counting pair)`);
+    eq(card(doc, cat).querySelectorAll('.parent-op-section').length, 2,
+      `state link: ${cat} holds its two boxed operation sections`);
+    eq(card(doc, cat).querySelectorAll('[data-sync-for]').length, 1,
+      `state link: the ${cat} sync control count (one bridge per pair)`);
     eq(card(doc, cat).querySelector('.parent-sync-row'), null,
       `state link: the ${cat} sync footer row is gone`);
     const bridge = card(doc, cat).querySelector('.parent-sync-bridge');
@@ -343,10 +341,11 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     'curtain: the setting inside survived the off period untouched');
   eq(solveDesc(doc).textContent, SOLVE_MIXED,
     'description: Words back on — the mixed line returns, live');
-  const numbers = card(doc, 'numbers');
+  const numbers = card(doc, 'arithmetic');
   numbers.querySelector('[data-cat-toggle]').click();
+  card(doc, 'counting').querySelector('[data-cat-toggle]').click();
   eq(solveDesc(doc).textContent, SOLVE_WORDS,
-    'description: Numbers off — the line reads as Words alone, live');
+    'description: both number subjects off — the line reads as Words alone, live');
   /* Words is now the last subject on: its master refuses, so
    * both-off is unreachable from the toggles. */
   words.querySelector('[data-cat-toggle]').click();
@@ -361,7 +360,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
  * derived summary line covers the state. */
 {
   const bothOffRecord = JSON.parse(JSON.stringify(FULL_DEFAULTS));
-  bothOffRecord.categories = { numbers: false, words: false, shapes: false };
+  bothOffRecord.categories = { arithmetic: false, counting: false, words: false, shapes: false };
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: bothOffRecord });
   const doc = dom.window.document;
@@ -391,6 +390,10 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   words.querySelector('[data-op-toggle="encoding"]').click();
   eq(stored().operations.encoding, false,
     'operations: the encoding switch is a real persisted preference');
+  /* The Words group's own guard and generated off line are
+   * pinned in settings-groups.test.cjs, with the other groups'. */
+  words.querySelector('[data-op-toggle="encoding"]').click();
+  eq(stored().operations.encoding, true, 'operations: encoding back on');
   words.querySelector('[data-op-toggle="decoding"]').click();
   eq(stored().operations.decoding, false,
     'operations: the decoding switch is a real persisted preference');
@@ -443,7 +446,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     .getItem('quest-config:/test/:default')).wordQuest;
   const config = () => JSON.parse(dom.window.localStorage
     .getItem('quest-config:/test/:default'));
-  const numbers = card(doc, 'numbers');
+  const numbers = card(doc, 'arithmetic');
   numbers.querySelector('[data-operation="addition"]').click();
   eq(config().operations.addition, false,
     'numbers: the Addition switch drives the real operation selection');
@@ -466,7 +469,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
-  const numbers = card(doc, 'numbers');
+  const numbers = card(doc, 'arithmetic');
   const addEx = numbers.querySelector('.parent-range-examples');
   const subEx = numbers.querySelector('[data-sub-examples]');
   ok(addEx && subEx, 'examples: each operation has its own examples line');
@@ -489,59 +492,6 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   dom.window.close();
 }
 
-/* ---- the Solve badge follows the masters; Words examples ---- */
-{
-  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
-  const doc = dom.window.document;
-  const badge = () => doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
-  const words = card(doc, 'words');
-  const decEx = words.querySelector('[data-dec-examples]');
-  const encEx = words.querySelector('[data-wq-examples]');
-  ok(decEx && encEx, 'words examples: each Words operation has its pill');
-  eq(decEx.textContent, 'Examples: bed · train',
-    'words examples: decoding shows whole words from its own span (3–4)');
-  eq(encEx.textContent, 'Examples: _us · _ish',
-    'words examples: encoding blanks the first letter, its own span (3–3)');
-  const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
-    'keydown', { key: k, bubbles: true }));
-  key(words.querySelector('[data-wq-handle="upper"]'), 'ArrowRight');
-  eq(encEx.textContent, 'Examples: _ed · _rain',
-    'words examples: encoding re-renders when its own slider moves (3–4)');
-  eq(decEx.textContent, 'Examples: bed · train',
-    'words examples: decoding is untouched by encoding\u2019s slider');
-  key(words.querySelector('[data-dec-handle="upper"]'), 'ArrowRight');
-  eq(decEx.textContent, 'Examples: moon · nest',
-    'words examples: decoding re-renders when its own slider moves (3–5)');
-  words.querySelector('[data-cat-toggle]').click();
-  eq(badge().querySelectorAll('circle').length, 1,
-    'badges: Words off — the Solve badge narrows to one circle');
-  eq(badge().textContent, '3', 'badges: Words off — the digit alone');
-  words.querySelector('[data-cat-toggle]').click();
-  card(doc, 'numbers').querySelector('[data-cat-toggle]').click();
-  eq(badge().textContent, 'a',
-    'badges: Numbers off — the Solve badge is the letter alone');
-  words.querySelector('[data-cat-toggle]').click();
-  eq(badge().textContent, 'a',
-    'badges: the last subject refuses — the letter alone stands');
-  eq(badge().hidden, false, 'badges: the badge stays with Solve on');
-  dom.window.close();
-}
-
-/* An arrived both-off record hides the Solve badge with the
- * description. */
-{
-  const bothOffRecord = JSON.parse(JSON.stringify(FULL_DEFAULTS));
-  bothOffRecord.categories = { numbers: false, words: false, shapes: false };
-  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
-    { seedConfig: CONFIG, seedSettings: bothOffRecord });
-  const doc = dom.window.document;
-  const badge = doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
-  eq(badge.hidden, true,
-    'badges: both off — the Solve badge hides with the description');
-  dom.window.close();
-}
-
 /* ---- Numbers sync, both directions (observer is async) ---- */
 (async () => {
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
@@ -551,13 +501,13 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     .getItem('quest-config:/test/:default')).wordQuest;
   const config = () => JSON.parse(dom.window.localStorage
     .getItem('quest-config:/test/:default'));
-  const numbers = card(doc, 'numbers');
+  const numbers = card(doc, 'arithmetic');
   const key = (h, k) => h.dispatchEvent(new dom.window.KeyboardEvent(
     'keydown', { key: k, bubbles: true }));
   const subUpper = numbers.querySelector('[data-sub-handle="upper"]');
   key(subUpper, 'ArrowRight'); // subtraction 0–21, config still 0–20
-  numbers.querySelector('[data-sync-for="numbers"]').click();
-  eq(stored().sync.numbers, true, 'numbers sync: the preference is written');
+  numbers.querySelector('[data-sync-for="arithmetic"]').click();
+  eq(stored().sync.arithmetic, true, 'arithmetic sync: the preference is written');
   deep(stored().numbersRanges.subtraction, { lower: 0, upper: 20 },
     'numbers sync on: Subtraction takes the live (Addition) span');
   key(numbers.querySelector('[data-range-handle="upper"]'), 'ArrowRight');

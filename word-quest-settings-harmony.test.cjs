@@ -32,7 +32,7 @@ const { boot, card, solveDesc, CONFIG, WORDS_ON_RECORD,
     { seedConfig: CONFIG });
   const doc = dom.window.document;
   const words = card(doc, 'words');
-  const numbers = card(doc, 'numbers');
+  const numbers = card(doc, 'arithmetic');
   eq(words.querySelector('[data-cat-toggle]').checked, false,
     'fresh session: the Words master starts OFF (a parent turns it on)');
   eq(words.querySelector('[data-cat-state]').textContent, 'Off',
@@ -42,7 +42,7 @@ const { boot, card, solveDesc, CONFIG, WORDS_ON_RECORD,
   eq(words.querySelector('[data-cat-off]').hidden, false,
     'fresh session: the Words off line shows (hidden in play, progress kept)');
   eq(numbers.querySelector('[data-cat-toggle]').checked, true,
-    'fresh session: Numbers starts on — Solve presents as numbers only');
+    'fresh session: Arithmetic starts on — Solve presents as numbers only');
   eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
     'fresh session: the Solve description is the numbers-only line');
   words.querySelector('[data-cat-toggle]').click();
@@ -62,8 +62,10 @@ const { boot, card, solveDesc, CONFIG, WORDS_ON_RECORD,
   ok(tag && tag.classList.contains('wq-exp-tag'),
     'tag: the Words header carries the shared EXPERIMENTAL tag');
   eq(tag.textContent, 'Experimental', 'tag: its text is Experimental');
-  eq(card(doc, 'numbers').querySelector('[data-exp-tag]'), null,
-    'tag: the Numbers header carries none');
+  eq(card(doc, 'arithmetic').querySelector('[data-exp-tag]'), null,
+    'tag: the Arithmetic header carries none');
+  eq(card(doc, 'counting').querySelector('[data-exp-tag]'), null,
+    'tag: the Counting header carries none');
   eq(doc.querySelectorAll('[data-exp-tag]').length, 1,
     'tag: exactly one in the whole panel');
   dom.window.close();
@@ -77,7 +79,7 @@ const { boot, card, solveDesc, CONFIG, WORDS_ON_RECORD,
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
-  for (const cat of ['numbers', 'words']) {
+  for (const cat of ['arithmetic', 'counting', 'words']) {
     const kids = [...card(doc, cat)
       .querySelector('.parent-sync-bridge').children];
     ok(kids[0].matches('input.parent-switch-sm'),

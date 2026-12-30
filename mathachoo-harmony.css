@@ -46,6 +46,14 @@ body:has(> :is(#gate,#games,#install), > .page .stacked-garages, > .page .wq-boa
   --mh-reward-paper: #FFF5DC;
   --mh-reward-edge: #C99B48;
   --mh-reward-ink: #79500B;
+  /* The ONE notice colour (Matt, 2026-12-29): every refusal
+   * note in Parental Settings — subjects, games, operations —
+   * reads in this token and no other. It is the reward ink
+   * itself (the EXPERIMENTAL tag's warm brown-gold): a theme
+   * colour that reads as a gentle stop, neither the plain
+   * body ink nor a new alarm colour. Call sites use the
+   * .parent-group-note class; the value lives only here. */
+  --mh-notice-ink: #79500B;
   background: radial-gradient(ellipse at 10% 0%, #FFF4D9 0%, transparent 44%),
     linear-gradient(180deg, #DCEBF4 0%, #E8EEE8 53%, #CBDCC0 100%);
   background-attachment: fixed;
@@ -214,6 +222,14 @@ body:has(> .page .stacked-garages), body:has(> .page .wq-board) {
   --mh-reward-paper: #FFF5DC;
   --mh-reward-edge: #C99B48;
   --mh-reward-ink: #79500B;
+  /* The ONE notice colour (Matt, 2026-12-29): every refusal
+   * note in Parental Settings — subjects, games, operations —
+   * reads in this token and no other. It is the reward ink
+   * itself (the EXPERIMENTAL tag's warm brown-gold): a theme
+   * colour that reads as a gentle stop, neither the plain
+   * body ink nor a new alarm colour. Call sites use the
+   * .parent-group-note class; the value lives only here. */
+  --mh-notice-ink: #79500B;
   --mh-power-paper: #F7F1FA;
   --mh-power-edge: #C7B6D8;
   --mh-success-ink: #17643F;
