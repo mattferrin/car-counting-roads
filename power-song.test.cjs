@@ -21,7 +21,9 @@
  *     end sing nothing;
  *   - the completed lesson's speak button (the inverse
  *     Speak's labelled pill, seated in the lesson panel's own
- *     title row) sings the full recording through a
+ *     title row) sings the lesson's OWN operation's part of
+ *     the recording (its two pieces back to back — never the
+ *     other operation's verses; Matt, 2026-12-30) through a
  *     preempting cue, and its re-press fades and restarts it;
  *   - the family is DOMINANT over the move lifecycle
  *     (Matt, 2026-12-28, after the first board move cut a
@@ -98,11 +100,14 @@ function wiringJingles() {
 
 function wiringFullSong() {
   const qa = read('quest-audio.js');
-  ok(qa.includes("POWER_SONG_URL, POWER_SONG_CLAIM, 'make-a-ten', {\n" +
-      "      priority: true, preempt: true, mode: 'cue', dominant: true,\n" +
-      '      bufferLoader: powerFullLoader()\n' +
-      '    });'),
-    'the full song is a priority, preempting, dominant cue — the speak tap fades a sounding song and starts at once');
+  ok(qa.includes('var powerSongJingles = {};') &&
+     qa.includes("powerSongJingles[operation] = createJingle(\n" +
+      "      POWER_SONG_URL, POWER_SONG_CLAIM + operation + ':', 'make-a-ten', {\n" +
+      "        priority: true, preempt: true, mode: 'cue', dominant: true,\n" +
+      '        bufferLoader: powerSongLoader(operation)\n' +
+      '      });') &&
+     !qa.includes('powerFullLoader'),
+    'each operation\'s replay is a priority, preempting, dominant cue over its own part of the recording — the speak tap fades a sounding song and starts at once, and no whole-recording loader survives');
 }
 
 function wiringLifecycle() {
@@ -124,7 +129,7 @@ function wiringLifecycle() {
     'playFragment refuses a counting fragment while the song is dominant');
   ok(qa.includes('spareDominant && dominantSources.indexOf(s) !== -1'),
     'stopSpeech spares the dominant sources while sound stays on');
-  ok(qa.includes('powerSongJingle.scopeExercise(id);'),
+  ok(qa.includes('eachPowerSong(function (jingle) { jingle.scopeExercise(id); });'),
     'setJingleExercise scopes the power family');
   for (const surface of ['playPowerCue:playPowerCue', 'warmPowerCue:warmPowerCue',
       'powerCuePlayed:powerCuePlayed', 'powerCuePlaying:powerCuePlaying',
@@ -152,12 +157,12 @@ function wiringHooks() {
       file + ': the lesson hook plays this quest\'s pieces (' + op + ')');
     ok(src.includes("warm: function () { if (questAudio.warmPowerCue) questAudio.warmPowerCue('question1', '" + op + "'); }"),
       file + ': the lesson hook warms the first piece');
-    ok(src.includes('playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong() : null; }'),
-      file + ': the lesson hook plays the full song');
-    ok(src.includes('playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying() : false; }'),
-      file + ': the lesson hook reports the full song sounding');
-    ok(src.includes('fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; }'),
-      file + ': the lesson hook fades the full song for a restart');
+    ok(src.includes("playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong('" + op + "') : null; }"),
+      file + ': the lesson hook plays this quest\'s own part of the song');
+    ok(src.includes("playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying('" + op + "') : false; }"),
+      file + ': the lesson hook reports its replay sounding');
+    ok(src.includes("fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong('" + op + "') : null; }"),
+      file + ': the lesson hook fades its replay for a restart');
     ok(src.includes('sounding: function () { return questAudio.powerSounding ? questAudio.powerSounding() : false; }'),
       file + ': the lesson hook reports the song dominant (the tone gate\'s read)');
     ok(src.includes("cues: function (kind) { return questAudio.powerCues ? questAudio.powerCues(kind, '" + op + "') : null; }"),
@@ -332,13 +337,15 @@ function cueData() {
        q2.map((c) => c[1]).join(',') === 'rest,done,done,ten',
       'the cue moves follow the lyric: ten, split, part, ten — rest, done, done, ten');
     const song = s.audio.powerCues('song', 'addition');
-    ok(song.length === 8 && Math.abs(song[0][0] - (0.44 + q1[0][0])) < 1e-9 &&
-       Math.abs(song[4][0] - (5.26 + q2[0][0])) < 1e-9,
-      'the full song\'s cues are the pieces\' cues at their slice offsets — derived, never restated');
+    ok(song.length === 8 && Math.abs(song[0][0] - q1[0][0]) < 1e-9 &&
+       Math.abs(song[4][0] - ((5.26 - 0.44) + q2[0][0])) < 1e-9 &&
+       song[7][0] < 10.08,
+      'the song\'s cues are the pieces\' cues at their offsets within the operation\'s own part — derived, never restated, on the part\'s own clock');
     const songSub = s.audio.powerCues('song', 'cancellation');
-    ok(Math.abs(songSub[0][0] - (10.52 + q1[0][0])) < 1e-9 &&
-       Math.abs(songSub[4][0] - (15.78 + q2[0][0])) < 1e-9,
-      'the subtraction song\'s cues derive from its own slices');
+    ok(Math.abs(songSub[0][0] - q1[0][0]) < 1e-9 &&
+       Math.abs(songSub[4][0] - ((15.78 - 10.52) + q2[0][0])) < 1e-9 &&
+       songSub[7][0] < 10.79,
+      'the subtraction song\'s cues derive from its own part the same way');
     ok(s.audio.powerCues('bogus', 'addition') === null,
       'an unknown cue kind resolves to no dance');
   } finally { s.close(); }
@@ -360,12 +367,22 @@ async function transportCues() {
        s.audio.powerCuePlayed('question3', 'addition') === false &&
        s.log.starts.length === 2,
       'unknown (kind, operation) pairs no-op — no handle, no start');
-    const hs = s.audio.playPowerSong();
+    const hs = s.audio.playPowerSong('addition');
     ok(!!hs && await hs.promise === true &&
-       startedSlice(s, 2) === 'master' &&
-       s.audio.powerSongPlaying() === true,
-      'the full song starts the whole recording and reports itself sounding');
+       s.audio.powerSongPlaying('addition') === true &&
+       s.audio.powerSongPlaying('cancellation') === false,
+      'the speak replay starts and reports itself sounding');
+    assert.deepEqual(startedSlice(s, 2), [440, 10080],
+      'the started buffer is the addition part of the recording — its two pieces back to back, never the whole song');
+    checks++;
     s.log.starts[2].onended();
+    const hc2 = s.audio.playPowerSong('cancellation');
+    ok(!!hc2 && await hc2.promise === true,
+      'the subtraction replay starts once the addition replay is done');
+    assert.deepEqual(startedSlice(s, 3), [10520, 10790],
+      'the started buffer is the subtraction part of the recording the same way');
+    checks++;
+    s.log.starts[3].onended();
   } finally { s.close(); }
 }
 
@@ -377,7 +394,7 @@ async function transportPreempt() {
     ok(!!hla && await hla.promise === true, 'preempt: the closing song sounds');
     const closingSrc = s.log.starts[0];
     let songStarted = null;
-    const hsg = s.audio.playPowerSong();
+    const hsg = s.audio.playPowerSong('addition');
     ok(!!hsg, 'preempt: the speak attempt is taken while the closing song sounds');
     hsg.promise.then((v) => { songStarted = v; });
     await sleep(450);

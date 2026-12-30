@@ -79,6 +79,17 @@ async function settle(t, seen, pred, label) {
 
 const isPiece = (b, slot) => !!b && b._startSample === PIECES[slot][0] &&
   b.length === PIECES[slot][1];
+/* Each operation's Speak replay, as (startSample, length)
+ * at the mocked 1kHz rate: the operation's own part of the
+ * recording — its two pieces back to back (Matt, 2026-12-30:
+ * the replay sings only its own operation's verses, never
+ * the whole recording). */
+const SONGS = {
+  addition: [440, 10080],
+  cancellation: [10520, 10790],
+};
+const isSong = (b, op) => !!b && b._startSample === SONGS[op][0] &&
+  b.length === SONGS[op][1];
 const isMaster = (b) => !!b && b.bytes && b.bytes.path === 'audio/make-a-ten.mp3';
 const panelOf = (t) => t.d.querySelector('.power-ten');
 const choicesOf = (t) => [...t.d.querySelectorAll('.power-ten-choices button')];
@@ -147,11 +158,11 @@ async function speakAtCompletion(t, seen, op) {
   const prev = speak.previousElementSibling;
   ok(!!prev && (prev.id === 'review-next' || prev.id === 'new-mystery'),
     op + ': the speak button stands directly beside the banner\'s Next');
-  const mastersBefore = seen.filter(isMaster).length;
+  const songsBefore = seen.filter((b) => isSong(b, op)).length;
   speak.click();
-  await settle(t, seen, () => seen.filter(isMaster).length > mastersBefore,
-    op + ': the speak tap starts the full recording');
-  ok(true, op + ': the speak button sang the whole song');
+  await settle(t, seen, () => seen.filter((b) => isSong(b, op)).length > songsBefore,
+    op + ': the speak tap starts this operation\'s part of the song');
+  ok(true, op + ': the speak button sang this operation\'s part of the song — its own verses only');
   /* Leaving the completed lesson: the presented banner's
    * Next starts the follow-up practice, the new-problem draw
    * clears the lesson, and the speak button must be parked
@@ -174,6 +185,6 @@ async function speakAtCompletion(t, seen, op) {
     op + ': the parked speak button is out of the banner, back in the title row');
 }
 
-module.exports = { bindOk, PIECES, bootPowerQuest, settle, isPiece,
-  isMaster, panelOf, choicesOf, startLesson, tapWrongAnswer,
+module.exports = { bindOk, PIECES, SONGS, bootPowerQuest, settle, isPiece,
+  isSong, isMaster, panelOf, choicesOf, startLesson, tapWrongAnswer,
   tapAnswer, speakAtCompletion };

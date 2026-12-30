@@ -515,8 +515,13 @@ function create(options){
    *    correctly answers that question — the first question
    *    ("how many to add / take to make the ten") sings the
    *    operation's first piece, the second ("how many are
-   *    left") its second — and the full song, sung from the
-   *    completed lesson's speak button. The question-to-clip
+   *    left") its second — and the operation's own part of
+   *    the song (its two pieces back to back, nothing of the
+   *    other operation's verses), sung from the completed
+   *    lesson's speak button (Matt, 2026-12-30: the replay
+   *    must sing only its own operation — the addition
+   *    lesson's replay sang "take", the subtraction lesson's
+   *    led with "add"). The question-to-clip
    *    mapping and every interval are the declared tables
    *    below (POWER_CUE_KEYS, POWER_SLICES); the lesson names
    *    only (kind, operation) and never a clip or a time.
@@ -1645,9 +1650,11 @@ function create(options){
    * The offsets sit on the chant's even phrasing (two lines
    * per piece, two phrases per line) inside the ear-verified
    * slice boundaries above — rhythmic placement, tunable
-   * here alone. The full song's cue list is DERIVED: the two
-   * pieces' cues at their slice offsets, never restated, so
-   * the Speak replay re-performs exactly the pieces' dances. */
+   * here alone. The song's cue list is DERIVED: the two
+   * pieces' cues at their offsets within the operation's
+   * own part, never restated, so the Speak replay
+   * re-performs exactly the pieces' dances on the part's
+   * own clock. */
   var POWER_CUES = {
     question1: [
       [0.1, 'ten'],   /* "Make/Find a ten" — the goal ten */
@@ -1668,8 +1675,9 @@ function create(options){
     }
     if (kind === 'song' && POWER_SLICES[operation]) {
       var out = [];
+      var partStart = POWER_SLICES[operation].question1[0];
       ['question1', 'question2'].forEach(function (k) {
-        var start = POWER_SLICES[operation][k][0];
+        var start = POWER_SLICES[operation][k][0] - partStart;
         POWER_CUES[k].forEach(function (cue) {
           out.push([start + cue[0], cue[1]]);
         });
@@ -1694,24 +1702,37 @@ function create(options){
       });
     };
   }
-  function powerFullLoader() {
-    return function (ctx) { return powerMasterStore.load(ctx); };
+  /* The Speak replay's loader: the operation's own part
+   * of the recording — its two pieces back to back, cut
+   * from the same decoded master through the same slice
+   * mechanism as the pieces. The whole recording is never
+   * a started buffer: the other operation's verses are
+   * not in the replay (Matt, 2026-12-30). */
+  function powerSongLoader(operation) {
+    return function (ctx) {
+      return powerMasterStore.load(ctx).then(function (master) {
+        if (!master) return null;
+        var range = [POWER_SLICES[operation].question1[0],
+          POWER_SLICES[operation].question2[1]];
+        return powerMasterStore.slice(ctx, master, range[0], range[1]);
+      });
+    };
   }
   /* The family's jingles: the pieces are cues (one per
    * answered question, replayable — a question re-asked
    * after a failed move is answered again, and that tap
-   * sings again), the full song is a cue (one per
-   * speak-button press, replayable) — and all of them are
-   * priority, holding the song floor while they sound, and
-   * dominant, outranking the move lifecycle while they
+   * sings again), each operation's replay is a cue (one
+   * per speak-button press, replayable) — and all of them
+   * are priority, holding the song floor while they sound,
+   * and dominant, outranking the move lifecycle while they
    * sound (see the family's note in the createJingle
-   * header). The full song alone is also preempting (Matt,
-   * 2026-12-28, as for the inverse family's speak): it is
-   * the family's one deliberate user tap, so a press fades
-   * a sounding celebration song and starts at once instead
-   * of queueing behind it; the automatic pieces keep the
-   * wait. Claim keys are built from the clip names, never
-   * spelled out a second time. */
+   * header). The replays alone are also preempting (Matt,
+   * 2026-12-28, as for the inverse family's speak): the
+   * speak tap is the family's one deliberate user tap, so
+   * a press fades a sounding celebration song and starts
+   * at once instead of queueing behind it; the automatic
+   * pieces keep the wait. Claim keys are built from the
+   * clip names, never spelled out a second time. */
   var powerCueJingles = {};
   Object.keys(POWER_CUE_KEYS).forEach(function (operation) {
     ['question1', 'question2'].forEach(function (kind) {
@@ -1723,11 +1744,22 @@ function create(options){
         });
     });
   });
-  var powerSongJingle = createJingle(
-    POWER_SONG_URL, POWER_SONG_CLAIM, 'make-a-ten', {
-      priority: true, preempt: true, mode: 'cue', dominant: true,
-      bufferLoader: powerFullLoader()
+  var powerSongJingles = {};
+  Object.keys(POWER_SLICES).forEach(function (operation) {
+    powerSongJingles[operation] = createJingle(
+      POWER_SONG_URL, POWER_SONG_CLAIM + operation + ':', 'make-a-ten', {
+        priority: true, preempt: true, mode: 'cue', dominant: true,
+        bufferLoader: powerSongLoader(operation)
+      });
+  });
+  function powerSong(operation) {
+    return powerSongJingles[operation] || null;
+  }
+  function eachPowerSong(fn) {
+    Object.keys(powerSongJingles).forEach(function (operation) {
+      fn(powerSongJingles[operation]);
     });
+  }
   function powerCue(kind, operation) {
     return powerCueJingles[kind + ':' + operation] || null;
   }
@@ -1752,8 +1784,14 @@ function create(options){
     var jingle = powerCue(kind, operation);
     return jingle ? jingle.playing() : false;
   }
-  function playPowerSong() { return powerSongJingle.play(); }
-  function powerSongPlaying() { return powerSongJingle.playing(); }
+  function playPowerSong(operation) {
+    var jingle = powerSong(operation);
+    return jingle ? jingle.play() : null;
+  }
+  function powerSongPlaying(operation) {
+    var jingle = powerSong(operation);
+    return jingle ? jingle.playing() : false;
+  }
   /* Whether the family's song is dominant right now — a
    * piece or the full song pending or sounding. The move
    * sounds' gates (playFragment's counting gate below, the
@@ -1764,14 +1802,18 @@ function create(options){
    * whenever the family is silent, so every gated sound
    * behaves exactly as before outside the song. */
   function powerSounding() {
-    if (powerSongJingle.playing()) return true;
+    var replaySounding = false;
+    eachPowerSong(function (jingle) {
+      if (jingle.playing()) replaySounding = true;
+    });
+    if (replaySounding) return true;
     var sounding = false;
     eachPowerCue(function (jingle) {
       if (jingle.playing()) sounding = true;
     });
     return sounding;
   }
-  /* Fade the one full power song: the speak button's
+  /* Fade an operation's replay song: the speak button's
    * graceful restart surface (a re-press fades the sounding
    * replay out on the jingle's own fade, then starts it
    * again). Targeted — a restart must never touch the
@@ -1783,7 +1825,10 @@ function create(options){
    * because in this lesson the committed answer IS the
    * pieces' trigger, and its own move must not be able to
    * silence what it started. */
-  function fadePowerSong() { powerSongJingle.fade(); }
+  function fadePowerSong(operation) {
+    var jingle = powerSong(operation);
+    if (jingle) jingle.fade();
+  }
 
   /* Point every jingle at the exercise now being played. The
    * controllers call this on every committed-move computation
@@ -1806,7 +1851,7 @@ function create(options){
     eachInverseCue(function (jingle) { jingle.scopeExercise(id); });
     eachInverseSong(function (jingle) { jingle.scopeExercise(id); });
     eachPowerCue(function (jingle) { jingle.scopeExercise(id); });
-    powerSongJingle.scopeExercise(id);
+    eachPowerSong(function (jingle) { jingle.scopeExercise(id); });
   }
 
   function playTenInOne() { return tenInOneJingle.play(); }
