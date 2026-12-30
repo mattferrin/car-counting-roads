@@ -421,43 +421,15 @@
   $('chant-replay').addEventListener('click', onReplayPress);
   $('entry-replay').addEventListener('click', onReplayPress);
 
-  /* The entry slots as data: the ONE description of what
-   * the child has entered, from the encounter state alone.
-   * Staged entry's display: the composed digits stand where
-   * they were typed, the places still to come stay question
-   * marks — the same spans the per-digit board showed,
-   * filled by composition instead. */
-  function entrySlots(revealed) {
-    if (revealed) return [{ cls: 'q revealed', text: String(cur.value) }];
-    var slots = [];
-    cur.digits.forEach(function (d, i) {
-      var filled = cur.staged ? i < cur.entry.length : i < cur.pos;
-      slots.push(filled
-        ? { cls: null, text: cur.staged ? cur.entry.charAt(i) : d }
-        : { cls: 'q', text: '?' });
-    });
-    return slots;
-  }
-  function renderEquation(revealed) {
-    var host = $('count-equation');
-    host.classList.remove('cq-eq-centred');
-    host.textContent = '';
-    /* The calculator box's entry strip renders the SAME
-     * slots from the SAME state in the same pass (Matt,
-     * 2026-12-30: the child types at the pad, so the entry
-     * display repeats at the top of the pad's box) — one
-     * source of truth, two renderings, never a second
-     * state that could drift. */
-    var strip = $('entry-slots');
-    if (strip) strip.textContent = '';
-    if (!cur) return;
-    entrySlots(revealed).forEach(function (s) {
-      host.appendChild(el('span', s.cls, s.text));
-      if (strip) strip.appendChild(el('span', s.cls, s.text));
-    });
-    host.setAttribute('aria-label', 'Number: ' + cur.value +
-      (revealed ? '' : ' — find the missing digit'));
-  }
+  /* ---------- the entry display (count-entry-display.js) ----------
+   * The equation's slots — and, since the calculator box,
+   * the entry strip's repeat of them — are the
+   * CountEntryDisplay factory's: one slot description
+   * from the encounter state, rendered into both hosts. */
+  var entryDisplay = window.CountEntryDisplay.create({
+    $: $, el: el, getCur: function () { return cur; }
+  });
+  var renderEquation = entryDisplay.renderEquation;
 
   /* ---------- the digit pad (count-pad.js) ----------
    * The pad's construction and tap handling are the

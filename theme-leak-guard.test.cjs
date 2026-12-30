@@ -150,7 +150,7 @@ const countScripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-pad.js', 'count-arrival.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-quest.js']
   .map(read);
 
 function bootCount(url, theme) {
