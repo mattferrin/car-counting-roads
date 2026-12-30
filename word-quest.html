@@ -497,6 +497,19 @@ body.startup-blocked .page{visibility:hidden}
          box (.q). One renderer (renderEquation in word-quest.js)
          paints every encounter kind into this one element. -->
     <div class="equation" id="word-equation" role="heading" aria-label="Word problem"></div>
+    <!-- One larger question box (Matt, 2026-12-30): the
+         picture lives INSIDE the question card, under the
+         word — not floating between the card and the
+         keyboard — and Hear again sits underneath the
+         picture, the card's own last row. The card's extra
+         room is also what lets the alphabet line's
+         neighbours stand clear of the answered box and the
+         card's edges at a completion. Before the session's
+         Start, the card shows the Start button alone: the
+         word and the picture stay hidden until it is hit. -->
+    <div class="wq-pic" id="pic-zone" hidden>
+      <svg class="wq-pic-svg" aria-hidden="true"><use id="pic-use" href="#pic-cat"></use></svg>
+    </div>
     <div class="toggles">
       <button type="button" id="chant-replay" class="pill" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
     </div>
@@ -505,18 +518,18 @@ body.startup-blocked .page{visibility:hidden}
        never displayed anywhere on this page — there is no chant
        line above the board or anywhere else. No "I know!" route
        exists in Word Solve — there is no answer to enter early;
-       taps on the keyboard only hear, and the ✓ below the
-       board is the route to an answer. -->
+       taps on the keyboard only hear, and the ✓ at the
+       keyboard's Enter seat is the route to an answer. -->
 
   <main>
-    <!-- No start gate: the page boots straight into the first
-         exercise. If the browser holds the chant until a first
-         tap, the pending chant plays on that tap — there is no
-         "tap to start" element anywhere. -->
+    <!-- The session opens behind its opening song, on the
+         question card's one button reading Start (the
+         arrival in reading-chant.js, Count's one-button
+         lifecycle): the first exercise is dealt when the
+         song finishes or Start is hit — never before. If the
+         browser then holds the chant until a first tap, the
+         pending chant plays on that tap, as before. -->
     <section id="encounter" hidden>
-      <div class="wq-pic" id="pic-zone">
-        <svg class="wq-pic-svg" aria-hidden="true"><use id="pic-use" href="#pic-cat"></use></svg>
-      </div>
       <!-- No chant skip lives here (Matt, 2026-12-28): the
            game's only way on is the celebration's Next, and
            while the chant plays there is nothing to cut it
@@ -535,14 +548,23 @@ body.startup-blocked .page{visibility:hidden}
                tappable for exploration only. Shift and Caps are
                real keys in their real positions (Caps at the left
                of the home row, Shift at the left of the bottom
-               row); the script moves these two buttons into their
-               rows. -->
+               row); the script moves these buttons into their
+               rows. The ✓ submit is a real key too (Matt,
+               2026-12-30): it sits at the Enter seat — the right
+               end of the home row, after L — permanently, so the
+               other keys never shift under her fingers; it is
+               disabled (the keyboard's inert grammar, the house
+               rule's stated exception) until a preview stands,
+               and reading-submit.js owns its state. -->
           <div class="wq-keyboard" id="keyboard">
             <button type="button" id="caps-btn" class="wq-mod" aria-pressed="false" aria-label="Caps lock">
               <svg class="wq-mod-icon" aria-hidden="true"><use href="#icon-caps"></use></svg>
             </button>
             <button type="button" id="shift-btn" class="wq-mod" aria-pressed="false" aria-label="Shift">
               <svg class="wq-mod-icon" aria-hidden="true"><use href="#icon-shift"></use></svg>
+            </button>
+            <button type="button" id="wq-submit" class="wq-submit" aria-label="Check" disabled>
+              <svg class="wq-submit-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg>
             </button>
           </div>
         </div>
@@ -554,18 +576,12 @@ body.startup-blocked .page{visibility:hidden}
         <div class="wq-decode-zone" id="decode-zone" hidden>
           <div class="wq-chips" id="decode-choices"></div>
         </div>
-        <!-- The ✓ submit (the separate-submit model, 2026-12-30):
-             taps on keys and pictures only HEAR — they stand a
-             preview in the answer place — and this button, the
+        <!-- The ✓ submit (the separate-submit model, 2026-12-30)
+             sits in the keyboard above, at the Enter seat: taps
+             on keys and pictures only HEAR — they stand a
+             preview in the answer place — and that key, the
              game's existing submit gesture (math's ✓ family),
-             is the answer. It shows only while a preview stands
-             (hide, don't disable), for either operation, and
-             reading-submit.js owns its behaviour. -->
-        <div class="wq-submit-row" id="submit-row" hidden>
-          <button type="button" id="wq-submit" class="wq-submit" aria-label="Check">
-            <svg class="wq-submit-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg>
-          </button>
-        </div>
+             is the answer, for either operation. -->
       </div>
     </section>
 
@@ -625,7 +641,7 @@ body.startup-blocked .page{visibility:hidden}
 <script src="quest-pattern-entry.js" defer></script>
 <script src="solve-pattern-host.js" defer></script>
 <script src="word-quest-pattern.js" defer></script>
-<script src="solve-framing.js" defer></script><script src="reading-chant.js" defer></script><script src="reading-submit.js" defer></script><script src="word-quest-celebration.js" defer></script>
+<script src="solve-framing.js" defer></script><script src="reading-chant.js" defer></script><script src="word-arrival.js" defer></script><script src="reading-submit.js" defer></script><script src="word-quest-celebration.js" defer></script>
 <script src="solve-sound.js" defer></script>
 <script src="solve-party.js" defer></script>
 <script src="solve-session.js" defer></script>

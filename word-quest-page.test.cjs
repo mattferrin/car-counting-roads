@@ -20,7 +20,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js', 'reading-word-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'pattern-victories.js', 'pattern-units.js',
@@ -119,6 +119,10 @@ function start(dom) {
   eq(smalls.length, 23, 'fresh: the other 23 letters stay small');
   eq(doc.getElementById('caps-btn').closest('.wq-krow').dataset.row, 'asdfghjkl', 'fresh: Caps is a key at the left of the home row');
   eq(doc.getElementById('shift-btn').closest('.wq-krow').dataset.row, 'zxcvbnm', 'fresh: Shift is a key at the left of the bottom row');
+  const submitKey = doc.getElementById('wq-submit');
+  eq(submitKey.closest('.wq-krow').dataset.row, 'asdfghjkl', 'fresh: the ✓ is a key in the home row — the Enter seat');
+  eq(submitKey.closest('.wq-krow').lastElementChild, submitKey, 'fresh: the ✓ sits at the right end of the home row, after L');
+  eq(submitKey.disabled, true, 'fresh: no preview yet — the ✓ is inert');
   // A small key is exploration only: never a pick, never a
   // preview, never locks.
   const q = smalls.find((b) => b.dataset.letter === 'q');
@@ -133,11 +137,11 @@ function start(dom) {
   eq(kBtn.disabled, false, 'the rival tap locks nothing');
   eq(doc.querySelector('.wq-preview-letter').textContent, 'k',
     'the rival tap stands k as the preview');
-  eq(doc.getElementById('submit-row').hidden, false, 'the ✓ shows while a preview stands');
+  eq(doc.getElementById('wq-submit').disabled, false, 'the ✓ is live while a preview stands');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'the rival tap does not complete the round');
   doc.getElementById('wq-submit').click();
   eq(kBtn.disabled, true, 'the rival submit locks that letter');
-  eq(doc.getElementById('submit-row').hidden, true, 'the ✓ hides once the preview is answered');
+  eq(doc.getElementById('wq-submit').disabled, true, 'the ✓ is inert once the preview is answered');
   third.click();
   eq(third.disabled, false, 'a wrong neighbour tap locks nothing either');
   doc.getElementById('wq-submit').click();

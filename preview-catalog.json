@@ -161,7 +161,7 @@
     },
     {
       "id": "reading-fresh",
-      "label": "Word Solve \u2014 fresh start, CAT stage 1",
+      "label": "Word Solve \u2014 fresh start, CAT stage 1 (opens on Start, like every arrival)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh"
     },
     {
@@ -263,6 +263,16 @@
       "id": "reading-alpha",
       "label": "Word Solve \u2014 alpha experiment: alphabet line crossing CAT at C",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha"
+    },
+    {
+      "id": "reading-arrival",
+      "label": "Word Solve — the arrival: Start on the question card while the opening song plays (picture and keyboard wait for Start)",
+      "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=arrival"
+    },
+    {
+      "id": "reading-robot",
+      "label": "Word Solve — ROBOT stage 1, R first: complete it and Q and S stand clear around the R box",
+      "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=robot"
     },
     {
       "id": "reading-settings",
