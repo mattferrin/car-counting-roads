@@ -255,12 +255,26 @@ body.startup-blocked .page{visibility:hidden}
         <div class="sq-display-art" id="display-art"></div>
       </div>
       <!-- The board: the answer surface. In find-shape it is
-           three shapes; in find-name, three speaking name
-           chips. Its class is also the page's harmony
-           feature marker (.sq-board). -->
+           three shapes; in find-name, three name chips —
+           name text only, no shape artwork (the shape stands
+           once, in the display above). Its class is also the
+           page's harmony feature marker (.sq-board). -->
       <div class="sq-board" id="board">
         <div class="sq-choices" id="shape-choices"></div>
         <div class="sq-chips" id="name-choices" hidden></div>
+        <!-- The ✓ submit (the separate-submit model, shared
+             with Word Solve, 2026-12-30): taps on shapes and
+             name chips only HEAR — they stand a preview — and
+             this button, the game's existing submit gesture
+             (math's ✓ family), is the answer. It shows only
+             while a preview stands (hide, don't disable), for
+             either direction, and reading-submit.js owns its
+             behaviour. -->
+        <div class="sq-submit-row" id="submit-row" hidden>
+          <button type="button" id="sq-submit" class="sq-submit" aria-label="Check">
+            <svg class="sq-submit-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg>
+          </button>
+        </div>
       </div>
     </section>
     <div class="caption-bar" id="captions" aria-live="polite"></div>
@@ -286,7 +300,7 @@ body.startup-blocked .page{visibility:hidden}
 <script src="solve-party.js" defer></script>
 <script src="solve-framing.js" defer></script>
 <script src="solve-session.js" defer></script>
-<script src="counting-voices.js" defer></script><script src="shape-quest.js" defer></script>
+<script src="counting-voices.js" defer></script><script src="reading-submit.js" defer></script><script src="shape-quest.js" defer></script>
 </body>
 </html>
 

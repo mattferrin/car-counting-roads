@@ -177,6 +177,26 @@
         host.closePatternReturnVisit();
       }
       state.entryUi.openContinuation('');
+      /* openContinuation SETTLES the visit (its ledger duty)
+       * but also PRESENTS a continuation banner — shown,
+       * with its Next standing. A subject page leaving the
+       * visit is about to deal or resume its own exercise,
+       * so that presentation must not survive the leave:
+       * on device it stood over the next exercise's question
+       * (Shape Solve, 2026-12-30 — the previous exercise's
+       * banner and Next still up over a find-name question).
+       * The settle stays; the presentation is closed here,
+       * at the shared door every subject page leaves by, so
+       * no caller has to remember to re-hide it. */
+      var banner = deps.$('celebrate-banner');
+      if (banner) { banner.hidden = true; banner.classList.remove('show'); }
+      var cheer = deps.$('cheer');
+      if (cheer) { cheer.hidden = true; cheer.textContent = ''; }
+      var next = deps.$('new-mystery');
+      if (next) {
+        next.hidden = true; next.disabled = true;
+        next.classList.remove('show');
+      }
       deps.doc.body.classList.remove('pattern-entry');
       return wasReturn ? 'return' : 'next';
     }

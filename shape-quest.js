@@ -20,20 +20,38 @@
  *     choices appear: the target, its true rival, and one
  *     other, drawn only from shapes already introduced.
  *   find-name (Direction B) — the shape is shown with no name
- *     given; three name chips appear. A tap on a chip SPEAKS
- *     its name and selects it (an exploration tap, never a
- *     pick — the Word Solve minor-key rule, so the direction
- *     tests shape->name knowledge, not reading); a second tap
- *     on the selected chip commits it as the answer.
+ *     given; three NAME CHIPS appear — chips carrying the name
+ *     text only, never shape artwork (the target shape stands
+ *     once, in the display; a shape inside a choice would give
+ *     the answer away by matching).
  *
- * A wrong committed pick follows the shared Count rule
- * (post-#294): the picked shape's own name speaks once, and
- * nothing else — no "Almost!", no fact, no chant, no lock;
- * every input stays live. Praise ("Good job! You're right.")
- * belongs to the correct answer alone, and its sequence —
- * praise, then the shape's chant, whole -> counted -> whole
- * while the outline traces one side per number — is the one
- * result the tap-result lock holds for.
+ * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, the model he
+ * approved for Word Solve and shipped there in #312, applied
+ * here the same day after his find-shape device report —
+ * "hitting is submitting; shouldn't we be trying to make it
+ * a two step process consistently in all exercises"): TAPS
+ * NEVER ANSWER, in either direction. A tap only HEARS — it
+ * speaks the tapped item's name, freely and repeatedly
+ * (repetition is listening; no tap count signals a choice) —
+ * and stands the item as a faint/dashed PREVIEW, freely
+ * changeable. Only the ✓ button commits, through the shared
+ * submit door (reading-submit.js's button factory, the same
+ * mechanism Word Solve binds; the ✓ shows only while a
+ * preview stands). Praise, the wrong-pick response and
+ * scoring run ONLY on the first submit: the rotation's
+ * signal is the first SUBMIT, never a tap. (An earlier
+ * one-tap-answers draft of this fix was built and discarded
+ * unpublished the same morning, on this redirect.)
+ *
+ * A wrong SUBMIT follows the shared Count rule (post-#294):
+ * the submitted shape's own name speaks once, and nothing
+ * else — no "Almost!", no fact, no chant, no lock; the
+ * preview is consumed and every input stays live. Praise
+ * ("Good job! You're right.") belongs to the correct submit
+ * alone, and its sequence — praise, then the shape's chant,
+ * whole -> counted -> whole while the outline traces one
+ * side per number — is the one result the tap-result lock
+ * holds for.
  *
  * The pattern step is the shared session's, hosted exactly
  * as Count Solve hosts it (shape-quest-pattern.js over
@@ -134,7 +152,7 @@
     report: function (info) { window.ShapeQuest.nameClips = info; }
   }) : null;
   if (voices && voices.warm) voices.warm();
-  var stats = { encounters: 0, firstTaps: 0 };
+  var stats = { encounters: 0, firstSubmits: 0 };
   var exercisesDone = 0;
 
   var patternHost = window.ShapeQuestPattern ? window.ShapeQuestPattern.create({
@@ -152,7 +170,7 @@
   window.ShapeQuest.chantText = function () { return lastChant; };
   window.ShapeQuest.statText = function () {
     return 'Encounters completed: ' + stats.encounters +
-      ' · First-tap completions: ' + stats.firstTaps +
+      ' · First-submit completions: ' + stats.firstSubmits +
       ' · Exercises done: ' + exercisesDone +
       ' · Introduced: ' + session.introducedIds().join(', ');
   };
@@ -263,7 +281,7 @@
       voices.speakShapeName(chantToken, cur.id, voiceA(), done || function () {});
     } else if (done) done();
   }
-  function speakWrongName(id) {
+  function speakItemName(id) {
     if (voices && voices.speakShapeName) {
       voices.speakShapeName(chantToken, id, voiceA(), null);
     }
@@ -271,6 +289,22 @@
 
   /* ---------- encounter state ---------- */
   var cur = null;
+
+  /* ---------- the ✓ submit (the shared door) ----------
+   * reading-submit.js's button factory — the same mechanism
+   * Word Solve binds — derives the row's visibility from
+   * the encounter state alone (a preview stands, the
+   * encounter not complete). This page passes its own row /
+   * button elements and its own dispatch; the visibility
+   * rule and the press hand-off are the shared ones. */
+  var submitButton = window.ReadingSubmit ? window.ReadingSubmit.createButton({
+    $: $,
+    row: function () { return $('submit-row'); },
+    btn: function () { return $('sq-submit'); },
+    cur: function () { return cur; },
+    submit: function () { submitAnswer(); }
+  }) : null;
+  function syncSubmit() { if (submitButton) submitButton.sync(); }
 
   function lightTrace(item) {
     if (!cur || !cur.displayEl) return;
@@ -298,7 +332,7 @@
     if (!shape) { beginTurn(); return; }
     var dir = session.directionFor();
     cur = { id: id, shape: shape, dir: dir, clean: true,
-      complete: false, selected: null, displayEl: null };
+      complete: false, preview: null, displayEl: null };
     $('encounter').hidden = false;
     hideCelebration();
     lastChant = '';
@@ -319,6 +353,7 @@
       buildNameChoices(trio);
     }
     if (patternHost) patternHost.presentExercise();
+    syncSubmit(); // a fresh encounter never inherits a preview
     arrivalRender();
     if (arrivalPhase !== 'song' && dir === 'find-shape') speakPromptName();
   }
@@ -326,6 +361,12 @@
   function buildShapeChoices(trio) {
     var zone = $('shape-choices');
     zone.textContent = '';
+    /* The other direction's zone is EMPTIED, not merely
+     * hidden: a hidden-but-populated zone can resurface
+     * (a display rule defeating [hidden]) with the previous
+     * exercise's live, result-marked choices standing over
+     * this exercise — the 2026-12-30 device defect. */
+    $('name-choices').textContent = '';
     $('name-choices').hidden = true;
     zone.hidden = false;
     shuffled(trio).forEach(function (item) {
@@ -343,64 +384,94 @@
   function buildNameChoices(trio) {
     var zone = $('name-choices');
     zone.textContent = '';
+    /* Emptied, not merely hidden — see buildShapeChoices.
+     * At arrival no chip carries any selected/pressed state:
+     * the chips are built fresh here and nothing marks one
+     * until an answer lands. */
+    $('shape-choices').textContent = '';
     $('shape-choices').hidden = true;
     zone.hidden = false;
     shuffled(trio).forEach(function (item) {
       var s = Bank.shape(item.id);
+      /* Name text ONLY — no artwork inside a name chip, by
+       * construction: the chip's label, its data-shape id
+       * and the name it speaks are the one trio item's. */
       var b = el('button', 'sq-chip', s.name);
       b.type = 'button';
       b.dataset.shapeId = item.id;
-      b.setAttribute('aria-pressed', 'false');
       b.setAttribute('aria-label', cap(s.name));
       b.addEventListener('click', function () { onNameTap(item.id, b); });
       zone.appendChild(b);
     });
   }
 
-  /* Direction A: a tap is a pick. Wrong (rival included):
-   * the picked shape's name, once, unlocked, nothing else. */
-  function onShapeTap(id, btn) {
+  /* A tap, either direction: HEAR + PREVIEW only. It speaks
+   * the tapped item's name and stands the item as the
+   * dashed preview; tapping another item swaps the preview,
+   * re-tapping the previewed one just hears it again.
+   * Nothing is recorded, nothing locks, no response fires —
+   * the ✓ is the only answer. */
+  function onPreviewTap(id, btn) {
     if (!cur || cur.complete || resultLock) return;
-    if (id === cur.id) { completeEncounter(btn); return; }
-    cur.clean = false;
-    speakWrongName(id);
+    cur.preview = { id: id };
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
+        b.classList.toggle('sq-preview', b === btn);
+      });
+    speakItemName(id);
+    syncSubmit();
+  }
+  function onShapeTap(id, btn) { onPreviewTap(id, btn); }
+  function onNameTap(id, btn) { onPreviewTap(id, btn); }
+
+  function clearPreview() {
+    if (cur) cur.preview = null;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.sq-preview'), function (b) {
+        b.classList.remove('sq-preview');
+      });
+    syncSubmit();
+  }
+  function choiceEl(id) {
+    return document.querySelector(
+      (cur && cur.dir === 'find-shape' ? '.sq-choice' : '.sq-chip') +
+      '[data-shape-id="' + id + '"]');
   }
 
-  /* Direction B: a tap speaks and selects (exploration); a
-   * tap on the selected chip commits it. A wrong commit is
-   * the shared wrong-pick rule — its name has just spoken as
-   * the exploration tap, which IS the once — and the chip
-   * stays live, deselected, for another try. */
-  function onNameTap(id, btn) {
-    if (!cur || cur.complete || resultLock) return;
-    if (cur.selected === id) {
-      if (id === cur.id) { completeEncounter(btn); return; }
-      cur.clean = false;
-      cur.selected = null;
-      btn.setAttribute('aria-pressed', 'false');
-      return;
-    }
-    cur.selected = id;
-    Array.prototype.forEach.call(
-      document.querySelectorAll('.sq-chip'), function (chip) {
-        chip.setAttribute('aria-pressed',
-          chip.dataset.shapeId === id ? 'true' : 'false');
-      });
-    speakWrongName(id);
+  /* The ✓ submit: the preview is consumed either way. The
+   * target completes (praise + chant + celebration through
+   * celebrateCommitted in completeEncounter); anything else
+   * is the shared wrong-pick rule — the submitted shape's
+   * name spoken once, the encounter's clean first-submit
+   * spent, everything live. This submit is the encounter's
+   * scored signal: rotation.record reads cur.clean at
+   * completion, and only a wrong submit can dirty it. */
+  function submitAnswer() {
+    if (!cur || cur.complete || resultLock || !cur.preview) return;
+    var id = cur.preview.id;
+    var btn = choiceEl(id);
+    clearPreview();
+    if (id === cur.id) { completeEncounter(btn); return; }
+    cur.clean = false;
+    speakItemName(id);
   }
 
   function completeEncounter(btn) {
     if (cur.complete) return;
     cur.complete = true;
+    syncSubmit(); // complete: the submit row closes with the encounter
     beginResult();
     if (btn) btn.classList.add('sq-result');
     if (cur.dir === 'find-shape') showDisplay(cur.shape);
-    var firstTap = cur.clean;
-    var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
+    /* The scored signal is the first SUBMIT (the rotation's
+     * field keeps its shared name): cur.clean survived every
+     * tap — only a wrong submit could spend it. */
+    var firstSubmit = cur.clean;
+    var events = rotation.record(cur.id, { firstTap: firstSubmit, naked: false });
     void events;
     session.noteEncounter();
     stats.encounters++;
-    if (firstTap) stats.firstTaps++;
+    if (firstSubmit) stats.firstSubmits++;
     lastChant = Bank.chantText(cur.shape);
     /* The committed answer, through the shared commit
      * contract (solve-party.js): the praise chain first,
@@ -418,7 +489,7 @@
           });
         } else done(false);
       },
-      present: function () { endResult(); showParty(firstTap); }
+      present: function () { endResult(); showParty(firstSubmit); }
     });
   }
 
