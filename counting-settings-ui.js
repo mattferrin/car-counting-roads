@@ -1,17 +1,50 @@
-/* Counting settings UI — Count Solve's pair inside the
- * Numbers category of Parental Settings, as a factory over
- * the panel's shared pieces (settings-ui-kit.js) and the
- * settings store, the QuestDom pattern: Cars -> Number
- * (encoding) and Number -> Cars (decoding), each with the
- * Numbers range grammar and a sync bridge between them,
- * the category's own conventions carried to the pair. The
- * store record (word-quest-settings.js) owns the counting
- * fields; this module owns only their presentation and
- * wiring. Its placement link carries its own fragment
+/* Counting settings UI — the Counting category's pair in
+ * Parental Settings, as a factory over the panel's shared
+ * pieces (settings-ui-kit.js) and the settings store, the
+ * QuestDom pattern: Cars -> Number (encoding) and Number ->
+ * Cars (decoding), each with the Numbers range grammar and a
+ * sync bridge between them. Counting is a subject of its own
+ * (Matt, 2026-12-29, the early-education call: quantity
+ * recognition is a distinct developmental strand from
+ * Arithmetic), so these sections fill the Counting category
+ * card, and their two switches are items of the Counting
+ * toggle group — the kit's one group contract, which gives
+ * them their off-state lines and their at-least-one guard.
+ * The store record (word-quest-settings.js) owns the
+ * counting fields; this module owns only their presentation
+ * and wiring. Its placement link carries its own fragment (Theme alignment: the family's chosen world reaches every page (Aliya's report))
  * (#countQuest=session), opening the panel exactly as the
  * Words one does. */
 (function (root) {
   'use strict';
+
+  /* Counting's range declaration: the "Numbers they'll see"
+   * legend is the whole copy — NO explanatory text (Matt,
+   * 2026-12-29: for counting the numbers are what you count;
+   * the between-two-numbers / answers-below-the-higher text
+   * is Arithmetic's range contract, accidentally copied here
+   * by cloning). Declared so the kit's clone builder strips
+   * the template's explanation for Counting's ranges instead
+   * of inheriting another subject's. */
+  var COUNT_RANGE = { explanation: null };
+
+  /* The family's world, from the parent configuration — the
+   * source of truth — with the page's painted theme (the body
+   * dataset the gate/list set from that same config) as the
+   * fallback. The counting pair is named for this world. */
+  function familyWorld() {
+    try {
+      var QP = root.QuestProfiles;
+      var loaded = QP && QP.loadConfig
+        ? QP.loadConfig(root.location.pathname) : null;
+      if (loaded && loaded.config && loaded.config.theme === 'mermaids') {
+        return 'mermaids';
+      }
+    } catch (e) {}
+    return root.document && root.document.body &&
+      root.document.body.dataset.theme === 'mermaids'
+      ? 'mermaids' : 'cars';
+  }
 
   function create(deps) {
     var el = deps.el;
@@ -23,6 +56,12 @@
     var read = deps.read;
     var write = deps.write;
 
+    /* The pair's names follow the family's world: under
+     * Mermaids the rows read Mermaids → Number / Number →
+     * Mermaids — a settings panel that names cars to a
+     * mermaids family was part of the 2026-12-29 theme leak. */
+    var world = familyWorld();
+
     function sessionOverride() {
       if (!/^\/test\//.test(root.location.pathname || '')) return false;
       var hash = root.location.hash || '';
@@ -31,29 +70,20 @@
       catch (e) { return false; }
     }
     /* ----- Counting: the pair inside Numbers -----
-     * Cars → Number (encoding) and Number → Cars (decoding),
+     * The world's objects → Number (encoding) and Number →
+     * the world's objects (decoding), named for the world at
+     * render time (Cars → Number in the Cars world),
      * each with the Numbers range grammar (the Addition
      * fieldset cloned and re-keyed, exactly like Subtraction's)
      * and a sync bridge between them, the category's own
      * conventions carried to the pair. Defaults 0–10 live in
      * the store; the game counts the numbers in the span. */
 
+    /* The pair's ranges: the kit's one clone builder, re-keyed
+     * per operation (the same builder Subtraction uses), with
+     * Counting's range declaration (module scope, above). */
     function buildCountRange(prefix) {
-      if (!rangeFieldset) return el('div');
-      var clone = rangeFieldset.cloneNode(true);
-      clone.removeAttribute('data-range-fieldset');
-      var line = clone.querySelector('[data-range-line]');
-      line.setAttribute('data-' + prefix + '-range-line', '');
-      line.removeAttribute('data-range-line');
-      Array.prototype.slice.call(clone.querySelectorAll('[data-range-handle]'))
-        .forEach(function (h) { h.setAttribute('data-' + prefix + '-handle', h.dataset.rangeHandle);
-          h.removeAttribute('data-range-handle'); });
-      Array.prototype.slice.call(clone.querySelectorAll('[data-range-output]'))
-        .forEach(function (o) { o.setAttribute('data-' + prefix + '-output', o.dataset.rangeOutput);
-          o.removeAttribute('data-range-output'); });
-      var examples = clone.querySelector('.parent-range-examples');
-      if (examples) examples.setAttribute('data-' + prefix + '-examples', '');
-      return clone;
+      return deps.cloneRange(rangeFieldset, prefix, COUNT_RANGE);
     }
 
     var countRanges = {};
@@ -103,17 +133,29 @@
       countRanges[op] = range;
     }
 
+    /* The Counting operations group: the pair, declared as
+     * items of the kit's one toggle-group contract — the
+     * guard, the off lines and the refusal note are the
+     * mechanism's, not this module's. */
+    var group = deps.createToggleGroup({ noteText: 'One part stays on.' });
     function countOpRow(name, sub, op) {
       var row = opRow(name, sub);
       var input = switchInput('data-count-op-toggle', op, read().countOperations[op]);
       input.setAttribute('aria-label', name + ' on or off');
-      input.addEventListener('change', function () {
-        var r = read();
-        r.countOperations[op] = input.checked;
-        write(r);
-      });
+      var item = group.addItem({ id: 'count-' + op, label: name,
+        isOn: function () { return !!read().countOperations[op]; },
+        setOn: function (on) {
+          var r = read(); r.countOperations[op] = on; write(r);
+        } });
+      group.bind(input, item);
       row.appendChild(input);
-      return row;
+      return { row: row, item: item };
+    }
+    function countSection(name, sub, op, clone) {
+      var part = countOpRow(name, sub, op);
+      var section = opSection(part.row, clone);
+      group.chrome(part.item, section, part.row);
+      return section;
     }
 
     function syncNow() {
@@ -130,15 +172,16 @@
     wireCountRange('countenc', countEncClone, 'encoding');
     wireCountRange('countdec', countDecClone, 'decoding');
     var nodes = [
-      el('p', 'parent-wq-label', 'Counting'),
-      opSection(countOpRow('Cars → Number', '(encoding)', 'encoding'), countEncClone),
+      countSection(world === 'mermaids' ? 'Mermaids → Number' : 'Cars → Number', '(encoding)', 'encoding', countEncClone),
       syncBridge('counting'),
-      opSection(countOpRow('Number → Cars', '(decoding)', 'decoding'), countDecClone),
+      countSection(world === 'mermaids' ? 'Number → Mermaids' : 'Number → Cars', '(decoding)', 'decoding', countDecClone),
       el('p', 'parent-wq-note',
-        'Numbers in this range take turns. The game counts the cars.')
+        'Numbers in this range take turns. The game counts the ' +
+        (world === 'mermaids' ? 'mermaids.' : 'cars.'))
     ];
     return { nodes: nodes, sessionOverride: sessionOverride(),
-      syncNow: syncNow, renderExamples: renderCountExamples };
+      syncNow: syncNow, renderExamples: renderCountExamples,
+      renderOps: group.render };
   }
 
   root.CountingSettingsUI = { create: create };

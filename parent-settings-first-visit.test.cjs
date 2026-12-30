@@ -101,7 +101,7 @@ const installHtml = read('install.html');
    * starting numbers AND the answer. The copy claims exactly that
    * — answers never exceed the higher number, and nothing claims
    * they stay above the lower one. */
-  ok(indexHtml.includes('<p>Problems start between these two numbers. ' +
+  ok(indexHtml.includes('<p data-range-explanation>Problems start between these two numbers. ' +
     'Answers stay at or below the higher one.</p>'),
     'range copy: the two plain lines, verbatim, in the range section');
   ok(!indexHtml.includes('Solve starts with both numbers in this range'),

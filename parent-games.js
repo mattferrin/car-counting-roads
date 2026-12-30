@@ -62,15 +62,19 @@
 
   function renderSolveDescription(cats) {
     if (!solveDesc) return;
-    solveDesc.hidden = !cats.numbers && !cats.words;
+    /* "Numbers" in this prose is the number subjects together
+     * (Arithmetic, Counting) — the description speaks of the
+     * mix, the chips and cards carry the subjects' own names. */
+    var numbery = !!(cats.arithmetic || cats.counting);
+    solveDesc.hidden = !numbery && !cats.words;
     if (solveBadge) {
       solveBadge.hidden = solveDesc.hidden;
       if (!solveBadge.hidden && root.SubjectBadges) solveBadge.innerHTML =
-        root.SubjectBadges.svg(cats.numbers
+        root.SubjectBadges.svg(numbery
           ? (cats.words ? 'mixed' : 'numbers') : 'letters', false);
     }
     if (solveDesc.hidden) return;
-    solveDesc.textContent = cats.numbers
+    solveDesc.textContent = numbery
       ? (cats.words ? SOLVE_TEXT.both : SOLVE_TEXT.numbers) : SOLVE_TEXT.words;
   }
 
@@ -124,7 +128,7 @@
         onGameToggle(game.id, input);
       });
       r.appendChild(input);
-      var note = el('p', 'parent-game-note', 'One game stays on.');
+      var note = el('p', 'parent-game-note parent-group-note', 'One game stays on.');
       note.setAttribute('data-game-note', game.id);
       note.hidden = true;
       r.appendChild(note);
@@ -203,7 +207,7 @@
      * the Shapes chip, inflating it). Shown only when a
      * turn-off is refused (word-quest-settings.js owns the
      * showing, via refuseAt). */
-    var rowNote = el('p', 'parent-chip-note', 'One subject stays on.');
+    var rowNote = el('p', 'parent-chip-note parent-group-note', 'One subject stays on.');
     rowNote.setAttribute('data-chip-note', '');
     rowNote.hidden = true;
     chipsRowEl.appendChild(rowNote);
@@ -262,13 +266,19 @@
   function refuseAt(note, text) {
     if (!note) return;
     if (text) note.textContent = text;
+    /* The one notice behaviour is the kit's (showNotice) —
+     * this stays as the settings modules' asking of it. */
+    if (root.SettingsUIKit && root.SettingsUIKit.showNotice) {
+      root.SettingsUIKit.showNotice(note);
+      return;
+    }
     note.hidden = false;
-    if (note._refuseTimer) clearTimeout(note._refuseTimer);
-    note._refuseTimer = setTimeout(function () { note.hidden = true; }, 5000);
+    if (note._noticeTimer) clearTimeout(note._noticeTimer);
+    note._noticeTimer = setTimeout(function () { note.hidden = true; }, 5000);
   }
   function hideRefusals(scope) {
     Array.prototype.slice.call(scope.querySelectorAll(
-      '[data-chip-note], [data-cat-note], [data-game-note]'))
+      '[data-chip-note], [data-cat-note], [data-game-note], [data-group-note]'))
       .forEach(function (n) { n.hidden = true; });
   }
   function isLast(cats, id) {

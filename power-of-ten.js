@@ -1059,13 +1059,56 @@
       songBoxFrame = root.requestAnimationFrame(step);
     }
     var songDanceTimers = [];
-    var songDanceTenBox = null;
+    /* The song's ten box is one box PER CLUSTER of the ten
+     * (Matt, 2026-12-29): a single rectangle around a split
+     * ten — part in the grid, part across the corridor —
+     * spans everything between the parts, the taken-away
+     * car inside the outline included, and reads as
+     * emphasising eleven. Each spatially-connected group
+     * of the ten gets its own tight box; together they say
+     * "these parts are one ten". */
+    var songDanceTenBoxes = [];
     function clearSongTenBox() {
-      if (!songDanceTenBox) return;
-      var i = boxSpecs.findIndex(function (s) { return s.el === songDanceTenBox; });
-      if (i >= 0) boxSpecs.splice(i, 1);
-      songDanceTenBox.remove();
-      songDanceTenBox = null;
+      songDanceTenBoxes.forEach(function (box) {
+        var i = boxSpecs.findIndex(function (s) { return s.el === box; });
+        if (i >= 0) boxSpecs.splice(i, 1);
+        box.remove();
+      });
+      songDanceTenBoxes = [];
+    }
+    function clusterTenGroups(els) {
+      var items = els.filter(Boolean).map(function (el) {
+        return { el: el, r: rectOf(el) };
+      }).filter(function (x) { return !!x.r; });
+      var parent = items.map(function (_, i) { return i; });
+      function find(i) { return parent[i] === i ? i : (parent[i] = find(parent[i])); }
+      function near(a, b) {
+        var gx = Math.max(a.left - b.right, b.left - a.right, 0);
+        var gy = Math.max(a.top - b.bottom, b.top - a.bottom, 0);
+        var tol = Math.min(a.width, a.height, b.width, b.height) * 0.9;
+        return gx <= tol && gy <= tol;
+      }
+      items.forEach(function (x, i) {
+        items.forEach(function (y, j) {
+          if (j > i && near(x.r, y.r)) parent[find(j)] = find(i);
+        });
+      });
+      var groups = {};
+      items.forEach(function (x, i) {
+        var rootIdx = find(i);
+        if (!groups[rootIdx]) groups[rootIdx] = [];
+        groups[rootIdx].push(x.el);
+      });
+      return Object.keys(groups).map(function (k) { return groups[k]; });
+    }
+    function drawSongTenBox(anchor) {
+      clearSongTenBox();
+      clusterTenGroups(anchor).forEach(function (group) {
+        try {
+          var box = boxAround(group, COLORS.green, false, 'power-ten-tenbox');
+          if (box) songDanceTenBoxes.push(box);
+        } catch (e) { /* presentation only */ }
+      });
     }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
@@ -1293,11 +1336,7 @@
       var anchor = finalTenAnchor(kind, cueSnap);
       if (isFinalTen && kind === 'song') holdTenEmphasis();
       if (isFinalTen && anchor.length) {
-        clearSongTenBox();
-        try {
-          songDanceTenBox = boxAround(anchor,
-            COLORS.green, false, 'power-ten-tenbox');
-        } catch (e) { /* presentation only */ }
+        drawSongTenBox(anchor);
       }
     }
     function clearSongCue(cue, isFinalTen, cueSnap) {

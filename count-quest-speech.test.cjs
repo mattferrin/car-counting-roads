@@ -1,33 +1,41 @@
 'use strict';
 /* Count Solve — the speech door and the tap-result lock
- * (Matt's device verdict, 2026-12-29, second round).
+ * (Matt's device verdict, 2026-12-29, second round; the
+ * lock refined by his near-miss correction, same day).
  *
  * Three behaviours, pinned with a fake AudioContext whose
  * sources the suite ends by hand, so playback lifetimes are
  * exact rather than timed:
  *
  *  1. THE DOOR (counting-voices.js, module level): one
- *     utterance at a time. A new entry — a digit's name, a
- *     rival response, the correct response, a fresh chant —
- *     stops the previous utterance's sources and retires
- *     its chain, so two of the page's sounds can never be
- *     heard together, whatever the controller's token does
- *     (tap results reuse the chant's token; the token alone
- *     could not serialise them, and the pile-up was real:
- *     five rapid wrong taps sounded four names at once).
- *  2. THE LOCK (the page, encoding + decoding): while a
- *     tap's spoken result plays, the exercise's inputs are
- *     disabled and the tapped key/chip wears .cq-result;
- *     the lock releases from the result's own done — never
- *     a fixed delay — and a stop (the sound toggle) releases
- *     it too. A rival chip is live again afterwards: the
- *     lock is a pause, never the permanent lock a wrong
- *     encoding key earns.
- *  3. THE TRANSITION: answering through the rival's
- *     response to the party and taking Next leaves nothing
- *     of the outgoing exercise sounding or yet to start —
- *     beginTurn stops the speech, and the party only ever
- *     presents after the correct response has ended.
+ *     utterance at a time. A new entry — a digit's name,
+ *     the correct response, a fresh chant — stops the
+ *     previous utterance's sources and retires its chain,
+ *     so two of the page's sounds can never be heard
+ *     together, whatever the controller's token does
+ *     (tap results reuse the chant's token; the token
+ *     alone could not serialise them, and the pile-up was
+ *     real: five rapid wrong taps sounded four names at
+ *     once). The module carries no rival response at all.
+ *  2. THE SPLIT (the page, encoding + decoding): a WRONG
+ *     pick — the rival included — speaks only the picked
+ *     number's name, UNLOCKED: every input stays live, no
+ *     key or chip wears .cq-result, and any next tap cuts
+ *     the name at the door and lands (a speaking tap
+ *     supersedes it; the silent intermediate-digit tap
+ *     cuts it through the controller's feedback cut). The
+ *     tap-result LOCK holds for the correct answer's
+ *     sequence alone: inputs disabled, the tapped key or
+ *     chip wearing .cq-result, releasing from the
+ *     sequence's own done — never a fixed delay. A wrong
+ *     encoding key still retires itself (the ordinary
+ *     wrong-tap rule); that is the key's own state, not
+ *     the lock.
+ *  3. THE TRANSITION: answering through to the party and
+ *     taking Next leaves nothing of the outgoing exercise
+ *     sounding or yet to start — beginTurn stops the
+ *     speech, and the party only ever presents after the
+ *     correct response has ended.
  *
  * The icon half of the same verdict (the banner Next's
  * unconstrained sparkles) is pinned in count-quest.test.cjs
@@ -208,35 +216,34 @@ async function doorSection() {
     }
 }
 
-/* A rival response starts; the correct response supersedes
- * it mid-chant — the rival chain is cut and its done still
- * answers (a lock held on it would be released, never
- * stranded). */
+/* A wrong pick's name is sounding; the correct response
+ * supersedes it — the name is cut at the door and its done
+ * still answers, so nothing that tracked the name can be
+ * stranded. And the module surface itself is pinned: no
+ * rival response exists to wire up. */
 async function doorSupersedeSection(voices, from, token) {
-  let rivalDone = false;
-  voices.speakRivalResponse(token, 2, 'boy', 'girl',
-    { done: () => { rivalDone = true; } });
+  eq(typeof voices.speakRivalResponse, 'undefined',
+    'door: the module carries no rival response');
+  let nameDone = false;
+  voices.speakName(token, 2, 'boy', () => { nameDone = true; });
   await until(() => liveSpeech(from).length === 1,
-    'door: the rival opening is sounding');
-  liveSpeech(from)[0].finish(); // the opening ends; the rival chant begins
-  await until(() => liveSpeech(from).length === 1,
-    'door: the rival chant is sounding');
-  const rivalSrc = liveSpeech(from)[0];
+    'door: the wrong pick\u2019s name is sounding');
+  const nameSrc = liveSpeech(from)[0];
   let correctDone = false;
   voices.speakCorrectResponse(token, 2, 'boy', 'girl',
     { done: () => { correctDone = true; } });
-  eq(rivalSrc.stopped, true,
-    'door: the correct response stops the rival chant at once');
+  eq(nameSrc.stopped, true,
+    'door: the correct response stops the name at once');
   await flush();
-  eq(rivalDone, true,
-    'door: a superseded response’s done still fires');
+  eq(nameDone, true,
+    'door: a cut name\u2019s done still fires');
   await endAllSpeech(from);
   eq(correctDone, true,
     'door: the correct response’s done fires at its end');
   eq(liveSpeech(from).length, 0, 'door: quiet at the end');
 }
 
-/* ================= 2. the lock, encoding ================= */
+/* ================= 2. the split, encoding ================= */
 async function encodingSection() {
     const from = FakeAudioContext.instances.length;
     const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh');
@@ -248,68 +255,84 @@ async function encodingSection() {
     // sprites were still loading); let its march finish.
     await sleep(2200);
 
-    // A wrong small key: its name is the tap's result.
+    // A wrong small key: its name sounds, UNLOCKED.
     key(doc, '7').click();
     await until(() => liveSpeech(from).length === 1, 'encoding: the name sounds');
-    ok(allKeysDisabled(doc),
-      'lock: every pad key is disabled while the result plays');
-    ok(key(doc, '7').classList.contains('cq-result'),
-      'lock: the tapped key wears the result emphasis');
-    const startedDuringLock = speechSources(from).length;
-    key(doc, '8').click(); // a mash tap: it cannot land
+    const name7 = liveSpeech(from)[0];
+    eq(key(doc, '8').disabled, false,
+      'unlocked: the pad stays live while a wrong name sounds');
+    eq(key(doc, '1').disabled, false,
+      'unlocked: the correct key stays live, above all');
+    eq(key(doc, '7').disabled, true,
+      'unlocked: the wrong key itself retires (the ordinary wrong-tap rule)');
+    eq(doc.querySelectorAll('.cq-result').length, 0,
+      'unlocked: no key wears the result emphasis for a wrong pick');
+
+    // A mash tap LANDS now: it cuts the sounding name at
+    // the door and speaks its own.
+    key(doc, '8').click();
     await flush();
-    eq(speechSources(from).length, startedDuringLock,
-      'lock: a tap during the result starts no new sound');
+    eq(name7.stopped, true,
+      'interrupt: the next tap cuts the sounding name at the door');
+    await until(() => liveSpeech(from).length === 1,
+      'interrupt: the new name sounds, alone');
+    eq(key(doc, '8').disabled, true,
+      'interrupt: the second wrong key retires too');
+    eq(key(doc, '1').disabled, false,
+      'interrupt: the pad is still live');
     liveSpeech(from)[0].finish();
     await flush();
-    eq(key(doc, '8').disabled, false,
-      'lock: the pad is live again the moment the result ends');
-    eq(key(doc, '7').disabled, true,
-      'lock: the wrong key itself stays locked (the ordinary wrong-tap rule)');
-    eq(doc.querySelectorAll('.cq-result').length, 0,
-      'lock: the emphasis is gone with the result');
 
-    await encodingRivalSection(doc, from);
-
-    // A stop releases the lock: the sound toggle mid-result
-    // ends the result and frees the pad with it.
-    key(doc, '3').click(); // a near digit: its name is the result
+    // A stop ends the name: the sound toggle mid-name.
+    key(doc, '3').click(); // a near digit: its name sounds
     await until(() => liveSpeech(from).length === 1, 'mute: the name sounds');
-    ok(allKeysDisabled(doc), 'mute: the pad is held for the result');
     doc.getElementById('sound-toggle').click();
     await flush();
-    eq(liveSpeech(from).length, 0, 'mute: the result is stopped');
-    eq(key(doc, '8').disabled, false, 'mute: the lock releases with the stop');
+    eq(liveSpeech(from).length, 0, 'mute: the name is stopped');
     doc.getElementById('sound-toggle').click(); // sound back on
+
+    await encodingRivalSection(doc, from);
     return { dom, doc, from };
 }
 
-/* The rival key: "Almost!" + the true fact + the rival's
- * whole chant, the pad held for all of it — the correct
- * tap cannot land mid-response, and the pad is live again
- * at its end. */
+/* The rival key: no ceremony at all — its name alone,
+ * unlocked, exactly like any wrong key. The correct tap
+ * lands DURING the name: it cuts the name at the door,
+ * and the lock engages for the correct sequence alone,
+ * the tapped key wearing the emphasis until the sequence
+ * ends and the party presents. */
 async function encodingRivalSection(doc, from) {
+  const before = speechSources(from).length;
   key(doc, '2').click();
-  await until(() => liveSpeech(from).length === 1, 'rival: the opening sounds');
-  ok(allKeysDisabled(doc), 'rival: the pad is held for the response');
-  ok(key(doc, '2').classList.contains('cq-result'),
-    'rival: the rival key wears the emphasis');
-  key(doc, '1').click();
+  await until(() => liveSpeech(from).length === 1, 'rival: its name sounds');
+  const nameSrc = liveSpeech(from)[0];
+  const started = speechSources(from).slice(before);
+  eq(started.length, 1, 'rival: exactly one sound starts for the pick');
+  ok(!started[0].buffer || !started[0].buffer.__file,
+    'rival: the one sound is a number name, not a phrase clip');
+  eq(key(doc, '1').disabled, false,
+    'rival: the pad stays live — no lock for a wrong pick');
+  eq(doc.querySelectorAll('.cq-result').length, 0,
+    'rival: no emphasis for a wrong pick');
+  key(doc, '1').click(); // the correct tap, mid-name
   await flush();
-  eq(doc.getElementById('celebrate-banner').hidden, true,
-    'rival: the correct tap cannot land during the response');
+  eq(nameSrc.stopped, true,
+    'interrupt: the correct tap cuts the rival\u2019s name at once');
+  await until(() => liveSpeech(from).length >= 1, 'correct: the ladder sounds');
+  ok(allKeysDisabled(doc),
+    'correct lock: every pad key is disabled during the correct sequence');
+  ok(key(doc, '1').classList.contains('cq-result'),
+    'correct lock: the correct key wears the emphasis');
   await endAllSpeech(from);
   await flush();
-  eq(key(doc, '1').disabled, false,
-    'rival: the pad is live again when the response ends');
   eq(doc.querySelectorAll('.cq-result').length, 0,
-    'rival: the emphasis is gone with the response');
+    'correct lock: the emphasis is gone with the sequence');
 }
 
 /* ============ 3. the transition, same page ============ */
 async function transitionSection({ dom, doc, from }) {
-    key(doc, '1').click(); // the correct response, then the party
-    await endAllSpeech(from);
+    // The encoding section ended with the correct sequence
+    // finished and the party presented.
     await flush();
     eq(doc.getElementById('celebrate-banner').hidden, false,
       'transition: the party presents after the correct response');
@@ -332,7 +355,7 @@ async function transitionSection({ dom, doc, from }) {
     dom.window.close();
 }
 
-/* ================= 2b. the lock, decoding ================= */
+/* ================= 2b. the split, decoding ================= */
 async function decodingSection() {
     const from = FakeAudioContext.instances.length;
     const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode');
@@ -342,28 +365,49 @@ async function decodingSection() {
       'decoding: sprites ready');
     const chips = [...doc.querySelectorAll('.cq-chip')];
     const rival = chips.find((c) => c.dataset.role === 'rival');
+    const other = chips.find((c) => c.dataset.role === 'other');
     const target = chips.find((c) => c.dataset.role === 'target');
+
+    // A wrong quantity: its name alone, UNLOCKED.
     rival.click();
-    await until(() => liveSpeech(from).length === 1, 'decoding: the opening sounds');
-    ok(chips.every((c) => c.disabled),
-      'decoding lock: every choice is disabled during the response');
-    ok(rival.classList.contains('cq-result'),
-      'decoding lock: the rival chip wears the emphasis');
-    target.click();
-    await flush();
-    eq(doc.getElementById('celebrate-banner').hidden, true,
-      'decoding lock: the target tap cannot land during the response');
-    await endAllSpeech(from);
+    await until(() => liveSpeech(from).length === 1,
+      'decoding: the rival\u2019s name sounds');
+    const rivalName = liveSpeech(from)[0];
+    ok(!rivalName.buffer || !rivalName.buffer.__file,
+      'decoding: the one sound is a number name, not a phrase clip');
+    ok(chips.every((c) => !c.disabled),
+      'decoding unlocked: every choice stays live during a wrong name');
+    eq(doc.querySelectorAll('.cq-result').length, 0,
+      'decoding unlocked: no chip wears the emphasis for a wrong pick');
+    rivalName.finish();
     await flush();
     eq(rival.disabled, false,
-      'decoding lock: the rival choice is live again — the lock was a pause, not a lockout');
-    eq(doc.querySelectorAll('.cq-result').length, 0,
-      'decoding lock: the emphasis is gone with the response');
+      'decoding unlocked: the rival choice is live again after its name');
+
+    // The other wrong quantity behaves identically — and
+    // the target tap lands DURING its name, cuts it at the
+    // door, and takes the lock for the correct sequence
+    // alone.
+    other.click();
+    await until(() => liveSpeech(from).length === 1,
+      'decoding: the other name sounds');
+    const otherName = liveSpeech(from)[0];
     target.click();
+    await flush();
+    eq(otherName.stopped, true,
+      'decoding interrupt: the target tap cuts the sounding name');
+    ok(chips.every((c) => c.disabled),
+      'decoding lock: every choice is disabled during the correct sequence');
+    ok(target.classList.contains('cq-result'),
+      'decoding lock: the target chip wears the emphasis');
     await endAllSpeech(from);
     await flush();
     eq(doc.getElementById('celebrate-banner').hidden, false,
-      'decoding: the target completes once the response has ended');
+      'decoding: the party presents after the correct sequence');
+    eq(rival.disabled, false,
+      'decoding lock: the lock released with the sequence');
+    eq(doc.querySelectorAll('.cq-result').length, 0,
+      'decoding lock: the emphasis is gone with the sequence');
     dom.window.close();
 }
 

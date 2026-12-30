@@ -90,7 +90,8 @@
     var store = root.WordQuestSettings;
     if (store && store.read) {
       var cats = store.read().categories;
-      return config.modes.guided !== false && !!(cats.numbers || cats.words);
+      return config.modes.guided !== false &&
+        !!(cats.arithmetic || cats.counting || cats.words);
     }
     return !!config.modes.guided;
   }
@@ -233,18 +234,14 @@
     });
   }
 
-  operationBoxes.forEach(function (box) {
-    box.addEventListener('change', function () {
-      var op = box.dataset.operation;
-      if (!box.checked && QP.enabledOperations(config).length === 1) {
-        box.checked = true;
-        setNote('Keep at least one thing to practice on.');
-        return;
-      }
-      setNote('');
-      update(function (next) { next.operations[op] = box.checked; });
-    });
-  });
+  /* The operation switches themselves are NOT wired here:
+   * they are items of the Arithmetic toggle group
+   * (settings-ui-kit.js's one group contract, declared in
+   * word-quest-settings.js, which owns the Numbers card they
+   * are re-presented into) — the group's at-least-one rule,
+   * off-state line and at-the-toggle refusal note come from
+   * that mechanism, not from a handler of this panel's own.
+   * This panel only renders their stored state (above). */
   if (independentBox) {
     independentBox.addEventListener('change', function () {
       setNote('');
@@ -327,6 +324,15 @@
     refresh: function () {
       config = QP.loadConfig(root.location.pathname).config;
       render();
+    },
+    /* The live config — the resolution draft while one is
+     * pending, the stored record otherwise. The Arithmetic
+     * toggle group reads and writes operations through here,
+     * so a draft edit is never saved as effective before its
+     * confirmation, exactly like every other field's. */
+    config: function () { return config; },
+    updateOperation: function (operation, on) {
+      update(function (next) { next.operations[operation] = on; });
     }
   };
 })(typeof window === 'undefined' ? globalThis : window);

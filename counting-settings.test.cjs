@@ -84,8 +84,8 @@ function countToggle(doc, op) {
   const dom = boot('https://mathachoo.com/test/index.html',
     { seedConfig: CONFIG });
   const doc = dom.window.document;
-  const numbers = card(doc, 'numbers');
-  ok(numbers, 'the Numbers card renders for everyone — no flag');
+  const numbers = card(doc, 'counting');
+  ok(numbers, 'the Counting card renders for everyone — no flag');
   ok(countToggle(doc, 'encoding'), 'Cars → Number has its switch');
   ok(countToggle(doc, 'decoding'), 'Number → Cars has its switch');
   eq(countToggle(doc, 'encoding').checked, false,
@@ -100,6 +100,35 @@ function countToggle(doc, op) {
     'Examples: 0 · 5 · 10', 'encoding\u2019s examples name the span\u2019s numbers');
   eq(doc.querySelector('[data-countdec-examples]').textContent,
     'Examples: 0 · 5 · 10', 'decoding\u2019s examples name the span\u2019s numbers');
+  /* Range copy (Matt, 2026-12-29): for counting, the
+   * "Numbers they'll see" legend is the whole copy — the
+   * between-two-numbers explanation is Arithmetic's range
+   * contract, accidentally copied here by cloning, and
+   * Counting's declaration now carries no explanation. */
+  for (const p of ['countenc', 'countdec']) {
+    const fsEl = doc.querySelector(`[data-${p}-handle="lower"]`)
+      .closest('fieldset');
+    eq(fsEl.querySelector('legend').textContent, "Numbers they'll see",
+      `${p}: the legend is the whole copy`);
+    ok(!fsEl.querySelector('[data-range-explanation]'),
+      `${p}: no explanation element on the counting selector`);
+    ok(!fsEl.textContent.includes('Problems start between'),
+      `${p}: none of Arithmetic\u2019s explanation shows`);
+  }
+  /* Arithmetic's own selectors keep their explanation —
+   * it is correct there (the range contract). */
+  const addFs = doc.querySelector('[data-range-handle="lower"]')
+    .closest('fieldset');
+  eq(addFs.querySelector('[data-range-explanation]').textContent,
+    'Problems start between these two numbers. ' +
+    'Answers stay at or below the higher one.',
+    'addition: Arithmetic\u2019s explanation stays');
+  const subFs = doc.querySelector('[data-sub-handle="lower"]')
+    .closest('fieldset');
+  eq(subFs.querySelector('[data-range-explanation]').textContent,
+    'Problems start between these two numbers. ' +
+    'Answers stay at or below the higher one.',
+    'subtraction: Arithmetic\u2019s explanation stays, from its declaration');
   ok(doc.querySelector('[data-sync-for="counting"]'),
     'the pair has the category\u2019s sync bridge');
   const S = dom.window.WordQuestSettings;
@@ -107,7 +136,14 @@ function countToggle(doc, op) {
   eq(S.read().countOperations.encoding, true,
     'the encoding switch writes the record');
   countToggle(doc, 'encoding').click();
-  eq(S.read().countOperations.encoding, false, 'and back off');
+  eq(S.read().countOperations.encoding, true,
+    'the last Counting part refuses to turn off (the group guard)');
+  eq(doc.querySelector('[data-group-note="count-encoding"]').hidden, false,
+    'the refusal note shows at the counting toggle');
+  countToggle(doc, 'decoding').click();
+  countToggle(doc, 'encoding').click();
+  eq(S.read().countOperations.encoding, false,
+    'and back off once the other part is on — independent');
   dom.window.close();
 }
 {

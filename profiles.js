@@ -353,13 +353,18 @@
     if (parsed.version === CONFIG_VERSION) {
       /* Modes are the parents' per-game toggles (guided = Solve,
        * free = Explore); both off is still a storable state (an
-       * older record can hold it), so they alone skip the
-       * at-least-one reset operations keep. */
+       * older record can hold it), so they skip the at-least-one
+       * reset. Operations join them (Matt, 2026-12-29): the
+       * settings toggle groups hold the at-least-one rule now —
+       * Arithmetic's group spans its own operations, and a
+       * parent who keeps only Counting on stores both
+       * arithmetic operations off on purpose; healing that back
+       * to both-on would silently undo their choice. */
       var modes = normalizeFlags(parsed.modes, MODES, defaults.modes, true);
       /** @type {NormalizedConfig} */
       var out = {
         version: CONFIG_VERSION,
-        operations: normalizeFlags(parsed.operations, OPERATIONS, defaults.operations),
+        operations: normalizeFlags(parsed.operations, OPERATIONS, defaults.operations, true),
         modes: modes,
         independentAnswers: prof.mentalAnswer &&
           (typeof parsed.independentAnswers === 'boolean'
@@ -408,10 +413,18 @@
 
   /** @param {NormalizedConfig} [config] @returns {string[]} */
   function enabledOperations(config) {
+    /* No operations record at all reads as the defaults (both
+     * on) — the pre-settings case. A record that IS present
+     * speaks for itself, both-off included: that state is a
+     * parent's deliberate choice (Counting carries Numbers
+     * practice on its own), and masking it as both-on would
+     * put arithmetic problems back into play behind their
+     * back. Callers already derive from the length (the
+     * picker's Numbers narrowing, Explore's empty check). */
+    if (!config || !isObject(config.operations)) return OPERATIONS.slice();
     /** @type {Object.<string, boolean>} */
-    var flags = config && config.operations ? config.operations : {};
-    var ops = OPERATIONS.filter(function (op) { return flags[op] !== false; });
-    return ops.length ? ops : OPERATIONS.slice();
+    var flags = config.operations;
+    return OPERATIONS.filter(function (op) { return flags[op] !== false; });
   }
   /** @param {NormalizedConfig} [config] @returns {string[]} */
   function enabledModes(config) {

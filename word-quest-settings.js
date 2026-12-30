@@ -1,36 +1,34 @@
-/* Word Solve settings + its Parental Settings categories.
+/* Word Solve settings + the Parental Settings categories.
  * The store (window.WordQuestSettings): the Words ranges — SOUNDS
- * (phonemes) per word, encoding and decoding alike — plus the category
- * state (masters, switches, sync) and the Numbers per-operation
- * ranges, all on the shared slider (dual-range.js). Defaults carry the
- * lag (decoding 3–4, encoding 3–3) and Words OFF (a parent turns it
- * on). The record lives in the parent configuration (profiles.js) as
- * its `wordQuest` section — persisted; an absent section reads as the
- * defaults. Every read is a fresh config load and every write a
- * load → set section → save, so this store and parent-settings.js,
- * the config's other writer, cannot clobber each other's fields
- * (parent-settings takes the section from storage at save time).
- * The categories (gate only): Operations groups into two sibling
- * CARDS — Numbers and Words — each crowned by a header band (master
- * switch; off collapses it to its header plus one line), one boxed
- * section per operation, and a sync bridge on the seam. Words holds
- * decoding first, then encoding (both live on word-quest.html); this
- * script also owns the one canonical Solve description and its
- * state-aware badge. There is no flag: the cards are part of Parental
- * Settings for everyone; on /test/, a state link carrying the legacy
- * #wordQuest=session fragment — a harmless no-op now — still opens
- * the panel it lands on.
- *
- * Count Solve's pair lives in this same record: its two spans
- * (numbers per encounter, 0–10 by default) and its operation
- * switches, under `counting` / `countOperations` — one record,
- * one store, the counting sections inside the Numbers card (Cars
- * → Number, then Number → Cars, with their sync bridge). The
- * counting operations default OFF: a parent turns them on
- * deliberately; the EXPERIMENTAL tag rides the pair's state
- * links and its picker card (the settings panel's one tag
- * stays the Words header's, per the harmony rule). The legacy
- * #countQuest=session fragment opens the panel the same way. */
+ * (phonemes) per word, encoding and decoding alike — plus the
+ * category state (masters, switches, sync), the Arithmetic
+ * per-operation ranges and Count Solve's pair (its two spans,
+ * 0–10 by default, and its operation switches, under `counting` /
+ * `countOperations`; the counting operations default OFF — a
+ * parent turns them on deliberately), all on the shared slider
+ * (dual-range.js). Defaults carry the lag (decoding 3–4,
+ * encoding 3–3) and Words OFF (a parent turns it on). The record
+ * lives in the parent configuration (profiles.js) as its
+ * `wordQuest` section — persisted; an absent section reads as
+ * the defaults. Every read is a fresh config load and every
+ * write a load → set section → save, so this store and
+ * parent-settings.js, the config's other writer, cannot clobber
+ * each other's fields (parent-settings takes the section from
+ * storage at save time).
+ * The categories (gate only): sibling CARDS — Arithmetic,
+ * Counting and Words (the registry's subjects; Counting split
+ * out of Numbers on the early-education call, Matt, 2026-12-29)
+ * — each crowned by a header band (master switch; off collapses
+ * it to its header plus one line), one boxed section per
+ * operation, a sync bridge on the seam, and every operation
+ * switch an item of the kit's one toggle-group contract. Words
+ * holds decoding first, then encoding; this script also owns
+ * the one canonical Solve description and its state-aware badge.
+ * There is no flag: the cards are part of Parental Settings for
+ * everyone; the legacy #wordQuest=session / #countQuest=session
+ * fragments are harmless no-ops that still open the panel. The
+ * settings panel's one EXPERIMENTAL tag stays the Words
+ * header's, per the harmony rule. */
 (function (root) {
   'use strict';
   /* ---------- the settings store ---------- */
@@ -40,15 +38,32 @@
   var DECODING_DEFAULTS = { minSounds: 3, maxSounds: 4 };
 
   /* Category keys are the registry's declared subjects: founders
-   * keep their defaults; a later declaration joins, default off. */
+   * keep their defaults; a later declaration joins, default off.
+   * Counting defaults ON, like the Numbers category it split
+   * from — its operations still default off, exactly as before. */
   function categoryDefaults() {
-    var d = { numbers: true, words: false };
+    var d = { arithmetic: true, counting: true, words: false };
     if (root.SolveSession && root.SolveSession.subjectMeta) {
       root.SolveSession.subjectMeta().forEach(function (m) {
         if (!(m.id in d)) d[m.id] = false;
       });
     }
     return d;
+  }
+
+  /* The four-subject split's migration (Matt, 2026-12-29):
+   * records written while Counting lived inside Numbers carry
+   * a `numbers` category (and a `numbers` sync key). A stored
+   * Numbers state maps onto BOTH successors — on to both on,
+   * off to both off — so no parent's setup changes silently;
+   * a record already carrying `arithmetic` passes through. */
+  function foldLegacySubjects(map, legacyKey, targetKeys) {
+    if (!map || typeof map !== 'object') return map;
+    if (!(legacyKey in map) || targetKeys[0] in map) return map;
+    var out = {}, k;
+    for (k in map) { if (k !== legacyKey) out[k] = map[k]; }
+    targetKeys.forEach(function (t) { out[t] = map[legacyKey]; });
+    return out;
   }
 
   function validSpan(value) {
@@ -86,11 +101,9 @@
     return { lower: lo, upper: hi };
   }
 
-  /* Count Solve's spans (the counting pair inside Numbers):
-   * a number range like the operations' own, defaulting to
-   * the four-year-old's 0–10. A record from before counting
-   * existed carries no counting fields at all — absence is
-   * the default, never an invalid record. */
+  /* Count Solve's spans: a number range like the operations'
+   * own, defaulting to 0–10. A pre-counting record carries no
+   * counting fields — absence is the default, never invalid. */
   var COUNT_SPAN_DEFAULT = { lower: 0, upper: 10 };
   function rangeOr(value, fallback) {
     if (value == null) return { lower: fallback.lower, upper: fallback.upper };
@@ -111,9 +124,13 @@
     var out = { minSounds: enc.minSounds, maxSounds: enc.maxSounds };
     out.decoding = spanOr(value.decoding, DECODING_DEFAULTS);
     if (!out.decoding) return null;
-    out.categories = flagsOr(value.categories, categoryDefaults());
+    out.categories = flagsOr(
+      foldLegacySubjects(value.categories, 'numbers', ['arithmetic', 'counting']),
+      categoryDefaults());
     out.operations = flagsOr(value.operations, { decoding: true, encoding: true });
-    out.sync = flagsOr(value.sync, { numbers: false, words: false, counting: false });
+    out.sync = flagsOr(
+      foldLegacySubjects(value.sync, 'numbers', ['arithmetic']),
+      { arithmetic: false, words: false, counting: false });
     if (!out.categories || !out.operations || !out.sync) return null;
     out.numbersRanges = null;
     if (value.numbersRanges != null) {
@@ -133,7 +150,7 @@
     return { minSounds: ENCODING_DEFAULTS.minSounds, maxSounds: ENCODING_DEFAULTS.maxSounds,
       decoding: { minSounds: DECODING_DEFAULTS.minSounds, maxSounds: DECODING_DEFAULTS.maxSounds },
       categories: categoryDefaults(), operations: { decoding: true, encoding: true },
-      sync: { numbers: false, words: false, counting: false }, numbersRanges: null,
+      sync: { arithmetic: false, words: false, counting: false }, numbersRanges: null,
       counting: { encoding: { lower: 0, upper: 10 }, decoding: { lower: 0, upper: 10 } },
       countOperations: { encoding: false, decoding: false } };
   }
@@ -177,8 +194,7 @@
   })();
 
   /* The panel's shared pieces live in the UI kit
-   * (settings-ui-kit.js): one switch, one slider grammar,
-   * one card grammar for every category. */
+   * (settings-ui-kit.js): one switch, one slider grammar, one card grammar. */
   var uiKit = window.SettingsUIKit.create({ document: doc, read: read });
   var el = uiKit.el;
   var switchInput = uiKit.switchInput;
@@ -196,74 +212,19 @@
   }
 
   /* ----- shared pieces: one switch, one slider grammar ----- */
-
-  /* A sounds range in the numbers range's own grammar. */
+  /* The sounds range lives in the kit now (settings-ui-kit.js),
+   * with the panel's other shared grammar; these two keep this
+   * module's call sites speaking in its own span terms. */
   function buildSoundsRange(prefix, span) {
-    var wrap = el('div');
-    wrap.appendChild(el('p', 'parent-wq-label', 'Sounds in a word'));
-    var values = el('div', 'range-values');
-    [['lower', 'From'], ['upper', 'To']].forEach(function (pair) {
-      var s = el('span', null, pair[1] + ' ');
-      var out = el('output');
-      out.setAttribute('data-' + prefix + '-output', pair[0]);
-      out.textContent = String(pair[0] === 'lower' ? span.minSounds : span.maxSounds);
-      s.appendChild(out); values.appendChild(s);
-    });
-    wrap.appendChild(values);
-    var line = el('div', 'range-line');
-    line.setAttribute('data-' + prefix + '-range-line', '');
-    ['range-track', 'range-fill'].forEach(function (cls) {
-      var s = el('span', cls);
-      s.setAttribute('aria-hidden', 'true'); line.appendChild(s);
-    });
-    [['lower', 'Fewest sounds in a word'], ['upper', 'Most sounds in a word']].forEach(function (pair) {
-      var h = el('button', 'range-handle');
-      h.type = 'button'; h.setAttribute('data-' + prefix + '-handle', pair[0]);
-      h.setAttribute('role', 'slider'); h.setAttribute('aria-label', pair[1]);
-      h.setAttribute('aria-valuemin', String(SOUND_MIN));
-      h.setAttribute('aria-valuemax', String(SOUND_MAX)); line.appendChild(h);
-    });
-    [[SOUND_MIN, 'range-tick-0'], [4, 'range-tick-50'], [SOUND_MAX, 'range-tick-100']].forEach(function (pair) {
-      var tick = el('span', 'range-tick ' + pair[1], String(pair[0]));
-      tick.setAttribute('aria-hidden', 'true'); line.appendChild(tick);
-    });
-    wrap.appendChild(line);
-    var ex = el('p', 'parent-range-examples');
-    ex.setAttribute('data-' + prefix + '-examples', '');
-    ex.setAttribute('aria-live', 'polite'); wrap.appendChild(ex);
-    return wrap;
+    return uiKit.buildSoundsRange(prefix, span, SOUND_MIN, SOUND_MAX);
   }
-
   function soundsRange(rangeEl, prefix, getSpan, setSpan) {
-    if (!root.DualRange) return null;
-    var handles = {}, outputs = {};
-    Array.prototype.slice.call(rangeEl.querySelectorAll('[data-' + prefix + '-handle]'))
-      .forEach(function (h) { handles[h.dataset[prefix + 'Handle']] = h; });
-    Array.prototype.slice.call(rangeEl.querySelectorAll('[data-' + prefix + '-output]'))
-      .forEach(function (o) { outputs[o.dataset[prefix + 'Output']] = o; });
-    function span() { var s = getSpan(); return { lower: s.minSounds, upper: s.maxSounds }; }
-    var range = root.DualRange.create({
-      line: rangeEl.querySelector('[data-' + prefix + '-range-line]'),
-      fill: rangeEl.querySelector('.range-fill'),
-      handles: handles, outputs: outputs
-    }, {
-      min: SOUND_MIN, max: SOUND_MAX, pageStep: 10,
-      upperFloor: function () { return SOUND_MIN; },
-      get: span,
-      onChange: function (which, value) {
-        var s = getSpan();
-        s[which === 'lower' ? 'minSounds' : 'maxSounds'] = value;
-        setSpan(s);
-        range.sync(span());
-      }
-    });
-    if (range) range.sync(span());
-    return range;
+    return uiKit.soundsRange(rangeEl, prefix, getSpan, setSpan, SOUND_MIN, SOUND_MAX);
   }
 
   /* ----- the category cards ----- */
 
-  /* ----- Numbers: the existing choices, re-presented ----- */
+  /* ----- Arithmetic: the existing choices, re-presented ----- */
 
   var rangeFieldset = panel.querySelector('.parent-range');
   var grid = fieldset.querySelector('.parent-choice-grid');
@@ -285,22 +246,11 @@
     return label;
   }
 
-  /* The Subtraction slider clones the Addition range fieldset, re-keyed, examples included. */
+  /* The Subtraction slider: the kit clone builder, with Arithmetic's
+   * range declaration — its explanation, read from Addition's template. */
   function buildSubtractionRange() {
-    if (!rangeFieldset) return el('div');
-    var clone = rangeFieldset.cloneNode(true);
-    clone.removeAttribute('data-range-fieldset');
-    var line = clone.querySelector('[data-range-line]');
-    line.setAttribute('data-sub-range-line', ''); line.removeAttribute('data-range-line');
-    Array.prototype.slice.call(clone.querySelectorAll('[data-range-handle]'))
-      .forEach(function (h) { h.setAttribute('data-sub-handle', h.dataset.rangeHandle);
-        h.removeAttribute('data-range-handle'); });
-    Array.prototype.slice.call(clone.querySelectorAll('[data-range-output]'))
-      .forEach(function (o) { o.setAttribute('data-sub-output', o.dataset.rangeOutput);
-        o.removeAttribute('data-range-output'); });
-    var examples = clone.querySelector('.parent-range-examples');
-    if (examples) examples.setAttribute('data-sub-examples', '');
-    return clone;
+    var note = rangeFieldset.querySelector('[data-range-explanation]');
+    return uiKit.cloneRange(rangeFieldset, 'sub', { explanation: note ? note.textContent : null });
   }
 
   function subtractionSpan() {
@@ -313,19 +263,12 @@
     r.numbersRanges = { addition: liveConfigRange(), subtraction: span }; write(r);
   }
 
-  /* Sync bridge, Subtraction → Addition: a synced move drives Addition's slider by pointer. */
+  /* Sync bridge, Subtraction → Addition: a synced move drives
+   * Addition's slider by pointer, through the kit's driver. */
   function driveAddition(which, value) {
-    var line = panel.querySelector('[data-range-line]');
-    var handle = panel.querySelector('[data-range-handle="' + which + '"]');
-    if (!line || !handle || !root.PointerEvent) return;
-    var rect = line.getBoundingClientRect(); if (!rect.width) return;
-    var x = rect.left + (rect.width * value) / 100;
-    function mk(type, cx) { return new root.PointerEvent(type, { pointerId: 91, clientX: cx, bubbles: true }); }
-    handle.dispatchEvent(mk('pointerdown', x));
-    handle.dispatchEvent(mk('pointermove', x));
-    handle.dispatchEvent(mk('pointerup', x));
+    uiKit.driveHandle(panel.querySelector('[data-range-line]'),
+      panel.querySelector('[data-range-handle="' + which + '"]'), value, 100);
   }
-
   var subRange = null;
   function wireSubtraction(clone) {
     if (!root.DualRange) return;
@@ -348,7 +291,7 @@
         writeSubtraction(span);
         subRange.sync(span);
         renderExamples();
-        if (read().sync.numbers) driveAddition(which, value);
+        if (read().sync.arithmetic) driveAddition(which, value);
       }
     });
     if (subRange) subRange.sync(subtractionSpan());
@@ -358,7 +301,7 @@
   function watchAddition() {
     if (!root.MutationObserver) return;
     var observer = new root.MutationObserver(function () {
-      if (read().sync.numbers && subRange) {
+      if (read().sync.arithmetic && subRange) {
         var span = liveConfigRange();
         var sub = subtractionSpan();
         if (span.lower !== sub.lower || span.upper !== sub.upper) {
@@ -446,31 +389,90 @@
       });
   }
 
-  function wordsOpRow(name, sub, op) {
+  /* ----- the operations groups -----
+   * Each subject's operations are items of one toggle group
+   * (the kit's contract): the guard, the off lines and the
+   * refusal notes are the mechanism's. Arithmetic's items
+   * live in the config's operations (written here through
+   * QuestProfiles, as the game toggles write the modes);
+   * Words' items live in this store. Counting's group is
+   * declared in counting-settings-ui.js, in its own card. */
+  /* The panel's live config (resolution draft included);
+   * writes go through its update path — no early save. */
+  function questOperations() {
+    try {
+      if (root.ParentSettings && root.ParentSettings.config) {
+        return root.ParentSettings.config().operations;
+      }
+      return root.QuestProfiles.loadConfig(root.location.pathname).config.operations;
+    } catch (e) { return { addition: true, cancellation: true }; }
+  }
+  function writeQuestOperation(op, on) {
+    if (root.ParentSettings && root.ParentSettings.updateOperation) {
+      root.ParentSettings.updateOperation(op, on);
+      return;
+    }
+    var QP = root.QuestProfiles;
+    if (!QP) return;
+    try {
+      var loaded = QP.loadConfig(root.location.pathname);
+      loaded.config.operations[op] = on;
+      QP.saveConfig(root.location.pathname, loaded.profileName, loaded.config);
+    } catch (e) { /* the group re-renders from the record, as saved */ }
+    if (root.ParentSettings && root.ParentSettings.refresh) {
+      root.ParentSettings.refresh();
+    }
+  }
+  var arithmeticGroup = uiKit.createToggleGroup({ noteText: 'One part stays on.' });
+  function arithmeticSection(op, label, rangeEl) {
+    var row = numbersOpRow(op);
+    var section = opSection(row, rangeEl);
+    var item = arithmeticGroup.addItem({ id: op, label: label,
+      isOn: function () { return questOperations()[op] !== false; },
+      setOn: function (on) { writeQuestOperation(op, on); } });
+    arithmeticGroup.chrome(item, section, row);
+    arithmeticGroup.bind(row.querySelector('[data-operation]'), item);
+    return section;
+  }
+
+  var wordsGroup = uiKit.createToggleGroup({ noteText: 'One part stays on.' });
+  function wordsOpSection(name, sub, op, rangeEl) {
     var row = opRow(name, sub);
     var input = switchInput('data-op-toggle', op, read().operations[op]);
     input.setAttribute('aria-label', name + ' on or off');
+    var item = wordsGroup.addItem({ id: op, label: name,
+      isOn: function () { return !!read().operations[op]; },
+      setOn: function (on) {
+        var r = read(); r.operations[op] = on; write(r);
+      } });
+    wordsGroup.bind(input, item);
     row.appendChild(input);
-    return row;
+    var section = opSection(row, rangeEl);
+    wordsGroup.chrome(item, section, row);
+    return section;
   }
 
   /* ----- assembly ----- */
 
   fieldset.classList.add('wq-on');
   var cards = el('div', 'parent-cat-cards');
-  var numbers = categoryCard('numbers', '2 3', 'Numbers');
+  var arithmetic = categoryCard('arithmetic', '2 3', 'Arithmetic');
   var subClone = buildSubtractionRange();
   addExamples = rangeFieldset ? rangeFieldset.querySelector('.parent-range-examples') : null;
   subExamples = subClone.querySelector('[data-sub-examples]');
-  numbers.body.appendChild(opSection(numbersOpRow('addition'), rangeFieldset));
-  numbers.body.appendChild(syncBridge('numbers'));
-  numbers.body.appendChild(opSection(numbersOpRow('cancellation'), subClone));
+  arithmetic.body.appendChild(arithmeticSection('addition', 'Addition', rangeFieldset));
+  arithmetic.body.appendChild(syncBridge('arithmetic'));
+  arithmetic.body.appendChild(arithmeticSection('cancellation', 'Subtraction', subClone));
+  cards.appendChild(arithmetic.card);
+
+  var countingCard = categoryCard('counting', '• ••', 'Counting');
   var countUI = window.CountingSettingsUI.create({
     el: el, opRow: opRow, opSection: opSection,
     switchInput: switchInput, syncBridge: syncBridge,
+    createToggleGroup: uiKit.createToggleGroup, cloneRange: uiKit.cloneRange,
     rangeFieldset: rangeFieldset, read: read, write: write });
-  countUI.nodes.forEach(function (n) { numbers.body.appendChild(n); });
-  cards.appendChild(numbers.card);
+  countUI.nodes.forEach(function (n) { countingCard.body.appendChild(n); });
+  cards.appendChild(countingCard.card);
 
   var words = categoryCard('words', 'a c', 'Words');
   words.card.setAttribute('data-word-quest-settings', '');
@@ -478,9 +480,9 @@
   var decEl = buildSoundsRange('dec', read().decoding);
   decExamples = decEl.querySelector('[data-dec-examples]');
   encExamples = encEl.querySelector('[data-wq-examples]');
-  words.body.appendChild(opSection(wordsOpRow('Letters → Sounds', '(decoding)', 'decoding'), decEl));
+  words.body.appendChild(wordsOpSection('Letters → Sounds', '(decoding)', 'decoding', decEl));
   words.body.appendChild(syncBridge('words'));
-  words.body.appendChild(opSection(wordsOpRow('Sounds → Letters', '(encoding)', 'encoding'), encEl));
+  words.body.appendChild(wordsOpSection('Sounds → Letters', '(encoding)', 'encoding', encEl));
   words.body.appendChild(el('p', 'parent-wq-note',
     'Words with this many sounds take turns. The game counts the sounds.'));
   cards.appendChild(words.card);
@@ -523,7 +525,10 @@
   function applyCategories() {
     var r = read();
     if (root.ParentGames) root.ParentGames.hideRefusals(fieldset);
-    ['numbers', 'words'].forEach(function (cat) {
+    /* Every declared subject with a card on this panel, from
+     * the registry — no second list (Shapes has no card yet). */
+    subjectMetas.forEach(function (m) {
+      var cat = m.id;
       var on = r.categories[cat];
       var body = fieldset.querySelector('[data-cat-body="' + cat + '"]');
       var off = fieldset.querySelector('[data-cat-off="' + cat + '"]');
@@ -534,7 +539,7 @@
       if (toggle) toggle.checked = on;
     });
     if (root.ParentGames) root.ParentGames.renderChips(r.categories);
-    bothOff.hidden = r.categories.numbers || r.categories.words;
+    bothOff.hidden = subjectMetas.some(function (m) { return r.categories[m.id]; });
     if (!bothOff.hidden && root.SolveSession) bothOff.textContent =
       root.SolveSession.pickerSummary(r.categories, root.ParentGames ? root.ParentGames.gameToggles() : null);
     if (root.ParentGames) root.ParentGames.render(r.categories);
@@ -566,17 +571,14 @@
     r.categories[cat] = input.checked;
     write(r); applyCategories();
   });
-  bindAll('[data-op-toggle]', function (input) {
-    var r = read();
-    r.operations[input.dataset.opToggle] = input.checked;
-    write(r);
-  });
+  /* The Words operation switches are bound by the Words
+   * toggle group (wordsOpSection), not here. */
   bindAll('[data-sync-for]', function (input) {
     var cat = input.dataset.syncFor;
     var r = read();
     r.sync[cat] = input.checked;
     write(r);
-    if (input.checked && cat === 'numbers' && subRange) {
+    if (input.checked && cat === 'arithmetic' && subRange) {
       var span = liveConfigRange();
       writeSubtraction(span); subRange.sync(span); renderExamples();
     }
