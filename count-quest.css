@@ -25,8 +25,8 @@
 /* Hear again: the shared speaker artwork beside two
  * early-reader words, sized the way the nav's sound pill
  * sizes its own lt icon (the word page's rule, shared).
- * The same button carries the arrival on its face (Start
- * once, then Hear again for good — count-arrival.js):
+ * The same button carries the arrival's states on its face
+ * (Start, then Listen, then Hear again — count-arrival.js):
  * while the question speaks it wears the speaking cue, a
  * gentle pulse on the speaker itself. */
 #chant-replay, #entry-replay { display: inline-flex; align-items: center; gap: 6px; }

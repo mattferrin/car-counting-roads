@@ -1140,21 +1140,11 @@
       });
       return Object.keys(groups).map(function (k) { return groups[k]; });
     }
-    function drawSongTenBox(anchor, outerCars) {
+    function drawSongTenBox(anchor) {
       clearSongTenBox();
       clusterTenGroups(anchor).forEach(function (group) {
         try {
-          /* The settled completion only (outerCars passed):
-           * where a cluster of the ten IS the answer's own
-           * cars — subtraction, where the cars that stayed
-           * are both — its green box rings OUTSIDE the
-           * answer's blue box instead of painting over the
-           * same rectangle, so both outlines read and the
-           * ten's stays the outer, more prominent one
-           * (Matt, 2026-12-30). */
-          var outer = !!outerCars && outerCars.length === group.length &&
-            group.every(function (el) { return outerCars.indexOf(el) >= 0; });
-          var box = boxAround(group, COLORS.green, false, 'power-ten-tenbox', outer ? 11 : 5);
+          var box = boxAround(group, COLORS.green, false, 'power-ten-tenbox');
           if (box) songDanceTenBoxes.push(box);
         } catch (e) { /* presentation only */ }
       });
@@ -1173,10 +1163,7 @@
     function drawCompletionTenBox() {
       var anchor = (songFinalSnap && songFinalSnap.anchor.length)
         ? songFinalSnap.anchor : completionTenAnchor;
-      if (!anchor || !anchor.length) return;
-      var finalCars = [];
-      try { finalCars = anchors().finalCars || []; } catch (e) { /* presentation only */ }
-      drawSongTenBox(anchor, finalCars);
+      if (anchor && anchor.length) drawSongTenBox(anchor);
     }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
@@ -5148,20 +5135,19 @@
         if (spec.trail) trailNodes = { path: path, dots: dots };
       });
     }
-    function boxAround(target, color, dashed, cls, pad) {
+    function boxAround(target, color, dashed, cls) {
       var r = rectOf(target);
       if (!r) return null;
-      var p = pad || 5;
       var box = doc.createElement('div');
       box.className = 'power-ten-groupbox' + (dashed ? ' dashed' : '') + (cls ? ' ' + cls : '');
-      box.style.left = (r.left - p) + 'px';
-      box.style.top = (r.top - p) + 'px';
-      box.style.width = (r.width + 2 * p) + 'px';
-      box.style.height = (r.height + 2 * p) + 'px';
+      box.style.left = (r.left - 5) + 'px';
+      box.style.top = (r.top - 5) + 'px';
+      box.style.width = (r.width + 10) + 'px';
+      box.style.height = (r.height + 10) + 'px';
       box.style.borderColor = color;
       sizeOverlay();
       overlay.appendChild(box);
-      boxSpecs.push({ target: target, el: box, pad: p });
+      boxSpecs.push({ target: target, el: box });
       return box;
     }
     /* The settled result can outlive the original board nodes and
@@ -5279,14 +5265,10 @@
       boxSpecs.forEach(function (spec) {
         var r = rectOf(spec.target);
         if (!r) return;
-        /* A box keeps the pad it was drawn with (the
-         * completion ten's wide outer ring above all): the
-         * sync repositions, it never re-pads. */
-        var p = spec.pad || 5;
-        spec.el.style.left = (r.left - p) + 'px';
-        spec.el.style.top = (r.top - p) + 'px';
-        spec.el.style.width = (r.width + 2 * p) + 'px';
-        spec.el.style.height = (r.height + 2 * p) + 'px';
+        spec.el.style.left = (r.left - 5) + 'px';
+        spec.el.style.top = (r.top - 5) + 'px';
+        spec.el.style.width = (r.width + 10) + 'px';
+        spec.el.style.height = (r.height + 10) + 'px';
       });
     }
     var redrawQueued = false;

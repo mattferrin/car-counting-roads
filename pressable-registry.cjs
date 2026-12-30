@@ -1199,10 +1199,27 @@ const ENTRIES = [
       active: { shadow: PRESSED },
     },
     claims: [
-      'body:has(> .page .cq-board) #chant-replay',
-      'body:has(> .page .cq-board) #chant-replay:active:not(:disabled)',
+      'body:has(> .page .cq-board) :is(#chant-replay, #entry-replay)',
+      'body:has(> .page .cq-board) :is(#chant-replay, #entry-replay):active:not(:disabled)',
     ],
     anchors: ['id="chant-replay"'],
+  },
+  {
+    /* The calculator box's entry-strip seat of the SAME
+     * replay control (Matt, 2026-12-30): one handler, one
+     * replay — the face selectors are the shared ones
+     * claimed once by cq-chant-replay above, so this entry
+     * claims none of its own. */
+    id: 'cq-entry-replay', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', id: 'entry-replay', classes: ['pill'] },
+    ancestors: [{ classes: ['cq-entry-strip'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      active: { shadow: PRESSED },
+    },
+    claims: [],
+    anchors: ['id="entry-replay"'],
   },
   {
     id: 'cq-key-live', kind: 'pressable', pages: ['count-quest'],

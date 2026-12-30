@@ -505,8 +505,7 @@ body.startup-blocked .page{visibility:hidden}
        never displayed anywhere on this page — there is no chant
        line above the board or anywhere else. No "I know!" route
        exists in Word Solve — there is no answer to enter early;
-       taps on the keyboard only hear, and the ✓ below the
-       board is the route to an answer. -->
+       every tap on the keyboard is the route. -->
 
   <main>
     <!-- No start gate: the page boots straight into the first
@@ -553,18 +552,6 @@ body.startup-blocked .page{visibility:hidden}
              encoding. -->
         <div class="wq-decode-zone" id="decode-zone" hidden>
           <div class="wq-chips" id="decode-choices"></div>
-        </div>
-        <!-- The ✓ submit (the separate-submit model, 2026-12-30):
-             taps on keys and pictures only HEAR — they stand a
-             preview in the answer place — and this button, the
-             game's existing submit gesture (math's ✓ family),
-             is the answer. It shows only while a preview stands
-             (hide, don't disable), for either operation, and
-             reading-submit.js owns its behaviour. -->
-        <div class="wq-submit-row" id="submit-row" hidden>
-          <button type="button" id="wq-submit" class="wq-submit" aria-label="Check">
-            <svg class="wq-submit-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg>
-          </button>
         </div>
       </div>
     </section>
@@ -625,7 +612,7 @@ body.startup-blocked .page{visibility:hidden}
 <script src="quest-pattern-entry.js" defer></script>
 <script src="solve-pattern-host.js" defer></script>
 <script src="word-quest-pattern.js" defer></script>
-<script src="solve-framing.js" defer></script><script src="reading-chant.js" defer></script><script src="reading-submit.js" defer></script><script src="word-quest-celebration.js" defer></script>
+<script src="solve-framing.js" defer></script><script src="reading-chant.js" defer></script><script src="word-quest-celebration.js" defer></script>
 <script src="solve-sound.js" defer></script>
 <script src="solve-party.js" defer></script>
 <script src="solve-session.js" defer></script>

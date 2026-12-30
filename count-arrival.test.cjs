@@ -6,16 +6,11 @@
  * one question button carries the arrival on its face —
  * Start while the song sounds (a tap hands off at once:
  * the song fades through the door, the question plays),
- * shown exactly once in the session's whole life; from
- * the moment the first question begins the button IS Hear
- * again — under its speaking cue and inert while the
- * question sounds (a replay never talks over its
- * question), live once the exercise is open (with the
- * replay lock Word Solve's rule gives it) — and Start
- * never returns, on any later exercise or state (Matt,
- * 2026-12-30: one button, one seat, two faces that never
- * overlap). The song is an arrival event only: later
- * turns attempt none.
+ * Listen with the speaking cue while the question sounds
+ * (inert — a replay never talks over its question), Hear
+ * again once the exercise is open (with the replay lock
+ * Word Solve's rule gives it). The song is an arrival
+ * event only: later turns attempt none.
  *
  * Driven on the speech suite's fake-audio harness: a
  * running context whose sources end only when the suite
@@ -51,9 +46,6 @@ const songSources = (from) => startedSources(from, false)
 const liveSong = (from) => songSources(from).filter((s) => s.live);
 
 const endAllSpeech = makeEndAllSpeech(liveSpeech);
-const partySong = (from) => startedSources(from, false)
-  .filter((s) => s.buffer && String(s.buffer.__file)
-    .includes('look-again'));
 
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
@@ -66,7 +58,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'counting-cars.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'solve-session.js', 'count-quest.js']
+  'counting-cars.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url, fetchImpl) {
@@ -110,11 +102,7 @@ async function naturalEncoding() {
   liveSong(from)[0].finish(); // the song ends, on its own
   await until(() => state(dom) === 'question',
     'natural: the question follows the finished song');
-  eq(label(doc), 'Hear again',
-    'natural: the button is already Hear again while the question speaks — Start never returns');
-  eq(btn(doc).getAttribute('aria-label'),
-    'Hear again — the question is playing',
-    'natural: the aria name follows the one-button lifecycle');
+  eq(label(doc), 'Listen', 'natural: the button reads Listen while the question speaks');
   eq(btn(doc).disabled, true, 'natural: the button is inert during the question');
   ok(btn(doc).classList.contains('cq-speaking'),
     'natural: the speaking cue is on the button');
@@ -203,10 +191,6 @@ async function naturalDecoding() {
   liveSong(from)[0].finish();
   await until(() => state(dom) === 'question',
     'decoding: the prompt follows the finished song');
-  eq(label(doc), 'Hear again',
-    'decoding: the button is Hear again while the prompt speaks — no second face');
-  ok(btn(doc).classList.contains('cq-speaking'),
-    'decoding: the speaking cue rides on Hear again');
   await until(() => liveSpeech(from).length === 1,
     'decoding: the numeral\u2019s name sounds');
   liveSpeech(from)[0].finish();
@@ -244,8 +228,7 @@ async function holds() {
   await spritesReady(dom2);
   await until(() => state(dom2) === 'question',
     'hold-question: the arrival goes straight to the question');
-  eq(label(doc2), 'Hear again',
-    'hold-question: the button reads Hear again — the speaking state has no other face');
+  eq(label(doc2), 'Listen', 'hold-question: the button reads Listen');
   eq(btn(doc2).disabled, false,
     'hold-question: the tap is the way out, so the button stays live');
   await until(() => liveSpeech(from2).length === 1,
@@ -297,64 +280,6 @@ async function muteDuringSilentQuestion() {
   dom.window.close();
 }
 
-/* ============ G. one button, whole session: Start exactly once ============
- * The full lifecycle across three exercises: Start at the
- * arrival and nowhere else — every later state of the page,
- * including the next exercises' openings, wears Hear again. */
-async function oneButtonSession() {
-  const from = FakeAudioContext.instances.length;
-  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh');
-  const doc = dom.window.document;
-  await spritesReady(dom);
-  const seen = [];
-  const sample = () => { const face = label(doc); seen.push(face); return face; };
-  eq(sample(), 'Start', 'session: the session opens on Start');
-  btn(doc).click(); // Start: hand off at once
-  await until(() => state(dom) === 'question',
-    'session: the question follows the Start tap');
-  eq(sample(), 'Hear again',
-    'session: the question state already wears Hear again');
-  eq(btn(doc).disabled, true,
-    'session: Hear again is inert under the question');
-  ok(btn(doc).classList.contains('cq-speaking'),
-    'session: the speaking cue rides on Hear again');
-  await endAllSpeech(from);
-  await until(() => state(dom) === 'open', 'session: the first exercise opens');
-  const key = (d) => doc.querySelector('#digit-pad [data-digit="' + d + '"]');
-  for (let n = 1; n <= 3; n++) {
-    eq(sample(), 'Hear again', 'session: exercise ' + n + ' opens on Hear again');
-    eq(btn(doc).disabled, false,
-      'session: Hear again is live on exercise ' + n);
-    const value = doc.querySelectorAll('#quantity-zone .cq-car').length;
-    const digits = String(value).split('');
-    for (const d of digits) { key(d).click(); await flush(); }
-    if (digits.length > 1) {
-      doc.querySelector('#digit-pad [data-action="ok"]').click();
-      await flush();
-    }
-    await endAllSpeech(from); // the praise chain and the chant
-    await until(() => partySong(from).filter((s) => s.live).length === 1,
-      'session: exercise ' + n + ' gets its celebration song');
-    partySong(from).forEach((s) => { if (s.live) s.finish(); });
-    await flush();
-    eq(sample(), 'Hear again',
-      'session: the party changes nothing — still Hear again');
-    if (n < 3) {
-      doc.getElementById('new-mystery').click(); // the pattern step
-      await flush(); await sleep(200);
-      doc.getElementById('new-mystery').click(); // leave it: a new exercise
-      await flush(); await sleep(200);
-      await endAllSpeech(from); // the new exercise's question
-      await flush();
-      eq(state(dom), 'open',
-        'session: no second arrival — exercise ' + (n + 1) + ' is simply open');
-    }
-  }
-  eq(seen.filter((f) => f === 'Start').length, 1,
-    'session: Start was seen in exactly one state, at the arrival, and never again');
-  dom.window.close();
-}
-
 async function main() {
   await naturalEncoding();
   await startTapEncoding();
@@ -362,7 +287,6 @@ async function main() {
   await naturalDecoding();
   await holds();
   await muteDuringSilentQuestion();
-  await oneButtonSession();
   console.log(`count-arrival: ${checks} checks passed`);
 }
 main().catch((e) => { console.error(e); process.exit(1); });
