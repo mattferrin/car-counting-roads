@@ -33,6 +33,12 @@
 #chant-replay { display: inline-flex; align-items: center; gap: 6px; }
 #chant-replay[hidden] { display: none; }
 #chant-replay .lt-icon { width: 22px; height: 22px; }
+/* The muted rendering's passive note (the shared
+ * arrival-controls pattern, solve-framing.js): small and
+ * quiet, never a button, standing in the vacated seat
+ * while effectiveMuted holds. */
+.wq-muted-note { font-size: 13px; font-weight: 700; color: var(--mh-muted); align-self: center; white-space: nowrap; }
+.wq-muted-note[hidden] { display: none; }
 /* Hear again fits its box (Matt, 2026-12-28): the button is a
  * standard app button now (its face and ledge are Button Whites
  * via the harmony sheet), and the toggles row carries clear

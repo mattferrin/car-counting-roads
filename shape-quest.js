@@ -130,8 +130,10 @@
   }
   function syncResultLock() {
     syncChoiceStates();
-    var replay = $('chant-replay');
-    if (replay) replay.disabled = !!(resultLock || replayLock);
+    /* The seat's disabled state is the arrival controls'
+     * render (solve-framing.js): its locked dep reads this
+     * same pair — never a per-seat write that could drift. */
+    if (arrivalControls) arrivalControls.render();
   }
 
   /* ---------- the shared celebration + exit duties ---------- */
@@ -185,40 +187,47 @@
 
   /* ---------- the arrival (the session's first turn) ----------
    * Song first, finished, then the question — through the shared
-   * framing gate, the Count arrival's settled model in its
-   * smallest form: chant-replay carries Start while the song
-   * plays, and input is ABSENT until the question has sounded.
-   * Later turns attempt no song and ask at once. */
-  var arrivalPhase = 'none'; // none | song | question | open
+   * framing gate, and the seat through the ONE shared
+   * arrival-controls pattern (solve-framing.js), whose single
+   * phase state this block drives: the seat carries Start while
+   * the song plays, Hear again (inert) while the question
+   * sounds, Hear again live after; input is ABSENT until the
+   * question has sounded. This page's seat is the pattern's
+   * single (lower) seat, and it applies only to find-shape —
+   * the name direction has no spoken question to repeat. The
+   * 'Listen' face this page used to render in the question
+   * phase is retired: the pattern has no such face, on any
+   * page. Muted (effectiveMuted), the arrival deals and opens
+   * at once — no song leg, no Start, the seat's sound-off
+   * note standing instead. Later turns attempt no song and
+   * ask at once. */
   var arrivalGate = window.SolveFraming ? window.SolveFraming.gate() : null;
-  function arrivalRender() {
-    var btn = $('chant-replay');
-    if (!btn) return;
-    var label = btn.querySelector('span');
-    if (arrivalPhase === 'song') {
-      btn.hidden = false; btn.disabled = false;
-      if (label) label.textContent = 'Start'; btn.setAttribute('aria-label', 'Start');
-    } else if (arrivalPhase === 'question') {
-      btn.hidden = false; btn.disabled = true;
-      if (label) label.textContent = 'Listen'; btn.setAttribute('aria-label', 'Listen — the question is playing');
-    } else if (arrivalPhase === 'open') {
-      if (label) label.textContent = 'Hear again';
-      btn.setAttribute('aria-label', 'Hear again');
-      btn.disabled = false;
-      btn.hidden = !(cur && cur.dir === 'find-shape');
-    } else {
-      btn.hidden = !(cur && cur.dir === 'find-shape' && !cur.complete);
+  var arrivalControls = window.SolveFraming ? window.SolveFraming.arrivalControls({
+    top: null, lower: $('chant-replay'), note: $('sq-muted-note'),
+    muted: function () { return soundToggle.effectiveMuted(); },
+    locked: function () { return !!(resultLock || replayLock); },
+    applies: function () {
+      return !!(cur && cur.dir === 'find-shape' && !cur.complete);
     }
-  }
+  }) : null;
+  function arrivalPhase() { return arrivalControls ? arrivalControls.phase() : 'none'; }
+  function arrivalRender() { if (arrivalControls) arrivalControls.render(); }
+  soundToggle.subscribe(function () { arrivalRender(); });
   function setInput(open) {
     $('shape-choices').style.visibility = open ? '' : 'hidden';
     $('name-choices').style.visibility = open ? '' : 'hidden';
     $('submit-row').style.visibility = open ? '' : 'hidden';
   }
   function arrivalBegin() {
-    arrivalPhase = 'song';
+    if (!arrivalControls) { setInput(true); return; }
+    if (soundToggle.effectiveMuted()) {
+      if (arrivalGate) arrivalGate.cancel();
+      arrivalControls.setPhase('open');
+      setInput(true);
+      return;
+    }
+    arrivalControls.setPhase('song');
     setInput(false);
-    arrivalRender();
     var opening = party && party.playOpening
       ? party.playOpening('sq-arrival-' + (cur ? cur.id : '0')) : null;
     if (arrivalGate) {
@@ -228,20 +237,17 @@
         },
         boundMs: 6000,
         run: function () {
-          if (arrivalPhase !== 'song') return;
-          arrivalPhase = 'question';
-          arrivalRender();
+          if (arrivalPhase() !== 'song') return;
+          arrivalControls.setPhase('question');
           runArrivalQuestion(function () {
-            if (arrivalPhase !== 'question') return;
-            arrivalPhase = 'open';
+            if (arrivalPhase() !== 'question') return;
+            arrivalControls.setPhase('open');
             setInput(true);
-            arrivalRender();
           });
         } });
     } else {
-      arrivalPhase = 'open';
+      arrivalControls.setPhase('open');
       setInput(true);
-      arrivalRender();
     }
   }
   function runArrivalQuestion(done) {
@@ -250,12 +256,12 @@
     else done();
   }
   $('chant-replay').addEventListener('click', function () {
-    if (arrivalPhase === 'song') {
+    if (arrivalPhase() === 'song') {
       if (party && party.fadeMusic) party.fadeMusic();
       if (arrivalGate && arrivalGate.isArmed()) arrivalGate.release();
       return;
     }
-    if (arrivalPhase !== 'open' && arrivalPhase !== 'none') return;
+    if (arrivalPhase() !== 'open' && arrivalPhase() !== 'none') return;
     if (!cur || cur.dir !== 'find-shape' || resultLock || replayLock) return;
     replayLock = true;
     syncResultLock();
@@ -399,7 +405,7 @@
     if (patternHost) patternHost.presentExercise();
     syncSubmit(); // a fresh encounter never inherits a preview
     arrivalRender();
-    if (arrivalPhase !== 'song' && dir === 'find-shape') speakPromptName();
+    if (arrivalPhase() !== 'song' && dir === 'find-shape') speakPromptName();
   }
 
   function buildShapeChoices(trio) {
@@ -577,11 +583,11 @@
     if (!pick) return;
     if (pick.via === 'forced') rotation.forcePlay(pick.id);
     encountersStarted++;
-    var isArrival = arrivalPhase === 'none';
-    if (isArrival) arrivalPhase = 'song';
+    var isArrival = arrivalPhase() === 'none';
+    if (isArrival && arrivalControls) arrivalControls.setPhase('song');
     startEncounter(pick.id);
     if (isArrival) arrivalBegin();
-    else arrivalPhase = 'open';
+    else if (arrivalControls) arrivalControls.setPhase('open');
   }
 
   function releaseGate() {

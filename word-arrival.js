@@ -31,6 +31,9 @@
     }
     var arrival = window.ReadingChant.createArrival({
       button: $('chant-replay'),
+      note: $('wq-muted-note'),
+      muted: deps.muted,
+      seatApplies: deps.seatApplies,
       hold: session.holdStart ? 'song' : null,
       playOpening: function () {
         return deps.party.playOpening('wq-1-' +
@@ -64,6 +67,7 @@
       arrival.start();
     }
     return { start: start,
+      renderSeats: function () { arrival.render(); },
       press: function () { return arrival.press(); } };
   }
 

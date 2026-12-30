@@ -249,11 +249,17 @@
     return Math.floor(len / 2); // stage 3: middle
   }
 
+  var seatSection = null; // the section show() last stood up
   function show(section) {
     ['encounter', 'naked'].forEach(function (id) { $(id).hidden = id !== section; });
     document.body.classList.toggle('wq-naked', section === 'naked');
-    $('chant-replay').hidden =
-      !(section === 'encounter' && MODE === 'encoding' && !!cur);
+    seatSection = section;
+    /* The seat renders from the shared arrival controls'
+     * one phase state (solve-framing.js, via the arrival
+     * binding): this page's seatApplies dep below carries
+     * the rule this line used to write by hand — the seat
+     * belongs to an encoding encounter, nothing else. */
+    if (arrival) arrival.renderSeats();
   }
 
   /* ---------- session state, as data ----------
@@ -585,9 +591,16 @@
   var arrival = window.WordArrival ? window.WordArrival.create({
     $: $, session: session, party: party, nextTurn: nextTurn,
     current: function () { return cur; }, mode: function () { return MODE; },
+    muted: function () { return soundToggle.effectiveMuted(); },
+    seatApplies: function () {
+      return seatSection === 'encounter' && MODE === 'encoding' && !!cur;
+    },
     renderEquation: renderEquation,
     completeEncounter: function (naked, letter) { completeEncounter(naked, letter); }
   }) : null;
+  /* A mute change re-renders the seat from the same phase
+   * state (the muted rendering is the controls' own). */
+  if (arrival) soundToggle.subscribe(function () { arrival.renderSeats(); });
 
   /* ---------- boot: the arrival (word-arrival.js) deals first ---------- */
   if (alpha) window.addEventListener('resize', alpha.renderLine);

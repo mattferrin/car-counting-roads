@@ -1255,8 +1255,8 @@ const ENTRIES = [
       active: { shadow: PRESSED },
     },
     claims: [
-      'body:has(> .page .cq-board) :is(#chant-replay, #entry-replay)',
-      'body:has(> .page .cq-board) :is(#chant-replay, #entry-replay):active:not(:disabled)',
+      'body:has(> .page .cq-board) :is(#chant-replay, #entry-replay, #decode-replay)',
+      'body:has(> .page .cq-board) :is(#chant-replay, #entry-replay, #decode-replay):active:not(:disabled)',
     ],
     anchors: ['id="chant-replay"'],
   },
@@ -1276,6 +1276,24 @@ const ENTRIES = [
     },
     claims: [],
     anchors: ['id="entry-replay"'],
+  },
+  {
+    /* The decode zone's own seat of the same replay
+     * control (the shared arrival-controls pattern,
+     * 2026-12-30): decoding's lower seat, wearing the same
+     * face through the shared selectors claimed once by
+     * cq-chant-replay above, so this entry claims none of
+     * its own. */
+    id: 'cq-decode-replay', kind: 'pressable', pages: ['count-quest'],
+    element: { tag: 'button', id: 'decode-replay', classes: ['pill'] },
+    ancestors: [{ classes: ['cq-decode-seat'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      active: { shadow: PRESSED },
+    },
+    claims: [],
+    anchors: ['id="decode-replay"'],
   },
   {
     id: 'cq-key-live', kind: 'pressable', pages: ['count-quest'],

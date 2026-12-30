@@ -25,22 +25,49 @@
 /* Hear again: the shared speaker artwork beside two
  * early-reader words, sized the way the nav's sound pill
  * sizes its own lt icon (the word page's rule, shared).
- * The same button carries the arrival on its face (Start
- * once, then Hear again for good — count-arrival.js):
- * while the question speaks it wears the speaking cue, a
- * gentle pulse on the speaker itself. */
-#chant-replay, #entry-replay { display: inline-flex; align-items: center; gap: 6px; }
-#chant-replay[hidden] { display: none; }
-#chant-replay .lt-icon, #entry-replay .lt-icon { width: 22px; height: 22px; }
+ * The seats are the shared arrival-controls pattern's
+ * (solve-framing.js, driven by count-arrival.js): the
+ * eqbar's button is the TOP seat (Start at arrival, never
+ * anything else), the strip's and the decode zone's are
+ * the LOWER seats (Hear again, post-arrival only); while
+ * the question speaks the lower seat wears the speaking
+ * cue, a gentle pulse on the speaker itself. */
+#chant-replay, #entry-replay, #decode-replay { display: inline-flex; align-items: center; gap: 6px; }
+#chant-replay[hidden], #entry-replay[hidden], #decode-replay[hidden] { display: none; }
+#chant-replay .lt-icon, #entry-replay .lt-icon, #decode-replay .lt-icon { width: 22px; height: 22px; }
 /* The entry strip's seat of the replay control never
  * shrinks beside the slots it repeats the question for. */
 #entry-replay { flex: none; }
-#chant-replay.cq-speaking .lt-icon { animation: cq-speak-pulse .9s ease-in-out infinite; }
+/* The speaking cue rides the LOWER seat while the question
+ * sounds (the shared arrival-controls pattern renders it
+ * there; the top seat is Start-only and never speaks). */
+#entry-replay.cq-speaking .lt-icon, #decode-replay.cq-speaking .lt-icon { animation: cq-speak-pulse .9s ease-in-out infinite; }
+/* The muted rendering's passive note: small, quiet, never
+ * a button — it stands in the vacated Hear again seat
+ * while effectiveMuted holds (solve-framing.js). */
+.cq-muted-note {
+  font-size: 13px; font-weight: 700; color: var(--mh-muted);
+  align-self: center; white-space: nowrap;
+}
+.cq-muted-note[hidden] { display: none; }
+.cq-decode-seat { display: flex; justify-content: center; margin-bottom: 10px; }
+.cq-decode-seat:has(#decode-replay[hidden]):has(#decode-muted-note[hidden]) { display: none; }
 @keyframes cq-speak-pulse {
   0%, 100% { transform: scale(1); opacity: .7; }
   50% { transform: scale(1.22); opacity: 1; }
 }
 .eqbar .toggles { margin-bottom: 8px; position: relative; z-index: 2; }
+/* Ribbon breathing room (Matt, 2026-12-30): the number
+ * ribbon's line runs through the answer's centre, and the
+ * card must give it roughly equal visible room above and
+ * below — more above than the shared bar's stock padding
+ * gave, a little less below. The answer stays centred (the
+ * ribbon is laid out from its centre by construction); the
+ * top seat's row, empty once Start has gone, gives its
+ * margins back so the room below the line stays the
+ * smaller share. */
+.eqbar { padding-top: 22px; padding-bottom: 6px; }
+.eqbar .toggles:has(> #chant-replay[hidden]) { margin-top: 0; margin-bottom: 0; }
 
 /* ---- the equation's number states ---- */
 .equation { position: relative; justify-content: center; }
@@ -261,8 +288,15 @@
  * rings and pulse live in mathachoo-harmony.css
  * (registered in pressable-registry.cjs); only geometry
  * lives here, mirroring word-quest.css's .wq-submit. */
-.cq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
-.cq-submit-row[hidden] { display: none; }
+/* The ✓ co-locates with the previewed chip (Matt,
+ * 2026-12-30): each chip stands in its own column, and the
+ * column's submit slot — a fixed-height seat under the
+ * chip — holds the one ✓ button exactly while that chip
+ * is the preview. The slot's height never changes, so the
+ * row does not jump as the ✓ moves between chips. */
+.cq-chip-col { display: flex; flex-direction: column; flex: 1 1 0; max-width: 150px; }
+.cq-chip-col .cq-chip { flex: 1 1 auto; width: 100%; }
+.cq-submit-slot { height: 78px; display: flex; align-items: flex-start; justify-content: center; padding-top: 14px; }
 .cq-submit {
   font: inherit; cursor: pointer; width: 84px; height: 64px;
   border-radius: 16px; padding: 0;
@@ -287,7 +321,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cq-car { transition: none; }
-  #chant-replay.cq-speaking .lt-icon { animation: none; }
+  #entry-replay.cq-speaking .lt-icon, #decode-replay.cq-speaking .lt-icon { animation: none; }
   .cq-num { animation: none; }
   .cq-submit { animation: none; }
 }

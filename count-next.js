@@ -82,7 +82,10 @@
        * steps aside. */
       if (patternHost && patternHost.presentVisit()) {
         $('encounter').hidden = true;
-        $('chant-replay').hidden = true;
+        /* The seats step aside with the encounter, through
+         * the arrival controls' suspension (the controller's
+         * dep) — never a direct seat write here. */
+        if (deps.suspendSeats) deps.suspendSeats();
         return;
       }
       if (patternHost) patternHost.clearDue();

@@ -286,43 +286,52 @@
    * in an ordinary session. */
   function createArrival(deps) {
     var btn = deps.button;
-    var label = btn ? btn.querySelector('span') : null;
     var gate = window.SolveFraming ? window.SolveFraming.gate() : null;
-    var phase = 'idle'; // idle | song | open
     var startPressed = false;
-
-    function render() {
-      if (!btn) return;
-      if (phase === 'song') {
-        btn.hidden = false;
-        btn.disabled = false;
-        if (label) label.textContent = 'Start';
-        btn.setAttribute('aria-label', 'Start');
-      } else if (phase === 'open') {
-        if (label) label.textContent = 'Hear again';
-        btn.setAttribute('aria-label', 'Hear again');
-      }
-    }
+    /* The seat renders through the ONE shared
+     * arrival-controls pattern (solve-framing.js): this
+     * page's single seat is declared the LOWER seat — at
+     * arrival it carries Start (the encounter is not dealt
+     * yet, so the seat is the arrival seat), and from the
+     * deal on it is Hear again, its disabled state owned by
+     * the replay lock below (no locked dep: the pattern
+     * leaves the open phase's disabled state to it). The
+     * phase state is the pattern's, not a local copy. */
+    var controls = window.SolveFraming ? window.SolveFraming.arrivalControls({
+      top: null, lower: btn, note: deps.note || null,
+      muted: deps.muted, applies: deps.seatApplies
+    }) : null;
+    function phase() { return controls ? controls.phase() : 'none'; }
+    function render() { if (controls) controls.render(); }
 
     /* The gate's run: the song leg has settled (finished,
      * died, or been released by the Start tap). Under the
      * hold an unreleased settle parks instead — the Start
      * state stays up for inspection. */
     function gateRun() {
-      if (phase !== 'song') return;
+      if (phase() !== 'song') return;
       if (deps.hold === 'song' && !startPressed) return;
-      phase = 'open';
-      render();
+      controls.setPhase('open');
       deps.begin();
     }
 
-    /* Open the arrival: the button becomes Start and the
+    /* Open the arrival: the seat becomes Start and the
      * opening song is attempted, claimed for the first
-     * encounter. The encounter is NOT dealt yet. */
+     * encounter. The encounter is NOT dealt yet. Muted
+     * (effectiveMuted — solve-sound.js), there is no song
+     * leg at all: the encounter deals at once and neither
+     * button renders, the seat's sound-off note standing
+     * instead — a muted child is never stranded behind a
+     * silent song. */
     function start() {
-      phase = 'song';
       startPressed = false;
-      render();
+      if (deps.muted && deps.muted()) {
+        if (gate) gate.cancel();
+        controls.setPhase('open');
+        deps.begin();
+        return;
+      }
+      controls.setPhase('song');
       var opening = deps.playOpening();
       if (gate) {
         gate.arm({ attempt: opening, settle: 'finished',
@@ -335,7 +344,7 @@
      * encounter is dealt at once). Any other phase leaves
      * the press to the replay. */
     function press() {
-      if (phase !== 'song') return false;
+      if (phase() !== 'song') return false;
       startPressed = true;
       deps.fadeMusic();
       if (gate && gate.isArmed()) gate.release();
@@ -343,9 +352,9 @@
       return true;
     }
 
-    return { start: start, press: press,
-      active: function () { return phase === 'song'; },
-      state: function () { return phase; } };
+    return { start: start, press: press, render: render,
+      active: function () { return phase() === 'song'; },
+      state: function () { return phase(); } };
   }
 
   /* ============ the replay: Hear again and its lock ============
