@@ -114,7 +114,7 @@ SOUND_TOKENS = {
     "sss": {"sss", "ss", "s", "hiss"},
     "tuh": {"tuh", "ta", "tah", "tu", "t"},
     "uh":  {"uh", "uhh", "a"},
-    "vvv": {"vvv", "vv", "v"},
+    "vvv": {"vvv", "vv", "v", "vuh", "va", "vah", "vu"},
     "wuh": {"wuh", "wa", "wah", "wu", "w"},
     "yuh": {"yuh", "ya", "yah", "yu", "y"},
     "zzz": {"zzz", "zz", "z"},
@@ -136,8 +136,25 @@ SOUND_TOKENS = {
 # however clean its transcript is.
 SOUND_ATTEMPTS = {
     "sss": [("ss", 100), ("ss", 118), ("s", 118)],
+    # vvv (Matt's ear, 2026-12-30): fed "vvv", the
+    # synthesizer reads the letter NAME three times —
+    # "vee, vee, vee" — not the /v/ phoneme. It shipped
+    # because Whisper writes the name-trio "VVV.", which
+    # the accepted bare-run token could not tell apart
+    # from a sustained buzz (the boy take runs 1.83 s,
+    # the girl 1.45 s, against the stop family's ~0.4 s).
+    # The fix is the stop family's own form: the
+    # dictionary respelling "vuh" (kuh / tuh / puh …) on
+    # the same speed ladder. "vee" is not in vvv's
+    # accepted set, so a take that still renders the name
+    # fails the gate on its transcript; SOUND_MAX_DUR
+    # below is the second guard — three name syllables
+    # cannot fit under a second, so an over-long take is
+    # the defect returning and fails however clean its
+    # transcript looks.
+    "vvv": [("vuh", 100), ("vuh", 118), ("vuh", 90)],
 }
-SOUND_MAX_DUR = {"sss": 1.0}
+SOUND_MAX_DUR = {"sss": 1.0, "vvv": 1.0}
 
 # Attempt-3 synthesis variants for the sounds whose plain
 # respelling is the likeliest to be refused or misread.
