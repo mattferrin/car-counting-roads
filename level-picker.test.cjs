@@ -122,7 +122,10 @@ function examplesInRange(d, lower, upper) {
     assert.equal(w.sessionStorage.getItem('victory-session-sentinel'), 'untouched');
     opBox(d, 'addition').click();
     assert.equal(opBox(d, 'addition').checked, true, 'last operation cannot be unchecked');
-    assert.match(d.querySelector('.parent-settings-note').textContent, /at least one/i);
+    assert.equal(d.querySelector('[data-group-note="addition"]').hidden, false,
+      'the last-operation refusal shows at the Addition toggle');
+    assert.equal(d.querySelector('[data-group-note="addition"]').textContent,
+      'One part stays on.');
     opBox(d, 'cancellation').click();
     indBox(d).click();
     cfg = stored(w, 'quest-config:/test/:default');
@@ -130,13 +133,14 @@ function examplesInRange(d, lower, upper) {
     assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true,
       'the per-game toggles are back — Explore\u2019s stands on');
     d.querySelector('[data-cat-toggle="words"]').click();
-    d.querySelector('[data-cat-toggle="numbers"]').click();
+    d.querySelector('[data-cat-toggle="arithmetic"]').click();
+    d.querySelector('[data-cat-toggle="counting"]').click();
     cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.modes, { guided: true, free: true },
       'the game toggles are the parents\u2019 own — subjects never rewrite them (Words only)');
     assert.equal(d.querySelector('.parent-independent').hidden, false,
       'independent answers stay with Solve (Words keeps Solve available, its toggle on)');
-    d.querySelector('[data-cat-toggle="numbers"]').click();
+    d.querySelector('[data-cat-toggle="arithmetic"]').click();
     cfg = stored(w, 'quest-config:/test/:default');
     assert.deepEqual(cfg.modes, { guided: true, free: true },
       'the toggles stand as the parents left them when the subject returns');
@@ -154,9 +158,9 @@ function examplesInRange(d, lower, upper) {
         range: { lower: 0, upper: 20 }, theme: 'cars',
         wordQuest: { minSounds: 3, maxSounds: 3,
           decoding: { minSounds: 3, maxSounds: 4 },
-          categories: { numbers: false, words: false },
+          categories: { arithmetic: false, counting: false, words: false },
           operations: { decoding: true, encoding: true },
-          sync: { numbers: false, words: false }, numbersRanges: null }
+          sync: { arithmetic: false, words: false, counting: false }, numbersRanges: null }
       }));
     });
     const { d, w } = t;
@@ -164,7 +168,7 @@ function examplesInRange(d, lower, upper) {
       'independent answers hidden when Solve is off');
     assert.equal(stored(w, 'quest-config:/test/:default').independentAnswers, false,
       'dormant independent value retained');
-    d.querySelector('[data-subject-chip="numbers"]').click();
+    d.querySelector('[data-subject-chip="arithmetic"]').click();
     assert.equal(d.querySelector('.parent-independent').hidden, true,
       'a subject returning is not enough — Solve\u2019s own toggle is still off');
     d.querySelector('[data-game-toggle="solve"]').click();
@@ -227,9 +231,9 @@ function examplesInRange(d, lower, upper) {
         range: { lower: 0, upper: 0 }, theme: 'cars',
         wordQuest: { minSounds: 3, maxSounds: 3,
           decoding: { minSounds: 3, maxSounds: 4 },
-          categories: { numbers: false, words: false },
+          categories: { arithmetic: false, counting: false, words: false },
           operations: { decoding: true, encoding: true },
-          sync: { numbers: false, words: false }, numbersRanges: null }
+          sync: { arithmetic: false, words: false, counting: false }, numbersRanges: null }
       }));
     });
     const { d, w } = t;

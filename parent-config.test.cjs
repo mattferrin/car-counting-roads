@@ -127,7 +127,13 @@ test('normalization heals invariants without inventing access', () => {
     independentAnswers: true,
     range: { lower: 90, upper: 0 }
   }, 'default');
-  assert.deepEqual(healed.operations, { addition: true, cancellation: true });
+  /* Operations no longer heal either (Matt, 2026-12-29): the
+   * settings toggle groups hold the at-least-one rule, and a
+   * parent who keeps only Counting on stores both arithmetic
+   * operations off on purpose — healing would undo the choice.
+   * enabledOperations reports that record honestly as none. */
+  assert.deepEqual(healed.operations, { addition: false, cancellation: false });
+  assert.deepEqual(QP.enabledOperations(healed), []);
   /* Modes no longer heal: they are a derived mirror of the
    * subjects, and both-off is a real state (no games in play). */
   assert.deepEqual(healed.modes, { guided: false, free: false });

@@ -53,13 +53,20 @@ const storage = {
 const REQUIRED_KEYS = ['version', 'operations', 'modes',
   'independentAnswers', 'soundAllowed', 'theme', 'range'];
 
-function assertFlags(flags, keys, label) {
+function assertFlags(flags, keys, label, atLeastOne) {
   assert.deepEqual(Object.keys(flags).sort(), keys.slice().sort(),
     `${label}: flag keys`);
   for (const key of keys) {
     assert.equal(typeof flags[key], 'boolean', `${label}: ${key} boolean`);
   }
-  assert.ok(keys.some(k => flags[k]), `${label}: at least one flag on`);
+  /* Operations may stand both-off (Matt, 2026-12-29): a parent
+   * who keeps only Counting on stores both arithmetic
+   * operations off on purpose, and the settings toggle groups
+   * hold the at-least-one rule — normalization must not heal
+   * the parent's choice away. Modes keep the floor here. */
+  if (atLeastOne !== false) {
+    assert.ok(keys.some(k => flags[k]), `${label}: at least one flag on`);
+  }
 }
 
 function assertContract(out, label) {
@@ -74,7 +81,7 @@ function assertContract(out, label) {
   }
   assert.equal(out.version, 2, `${label}: version`);
   assertFlags(out.operations, ['addition', 'cancellation'],
-    `${label} operations`);
+    `${label} operations`, false);
   assertFlags(out.modes, ['guided', 'free'], `${label} modes`);
   assert.equal(typeof out.independentAnswers, 'boolean',
     `${label}: independentAnswers boolean`);

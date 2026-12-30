@@ -98,7 +98,8 @@ function bootWord(snap, url) {
 }
 const storedConfig = (w) => JSON.parse(w.localStorage.getItem(CONFIG_KEY));
 const wordsCard = (doc) => doc.querySelector('[data-cat-card="words"]');
-const numbersCard = (doc) => doc.querySelector('[data-cat-card="numbers"]');
+const numbersCard = (doc) => doc.querySelector('[data-cat-card="arithmetic"]');
+const countingCard = (doc) => doc.querySelector('[data-cat-card="counting"]');
 const pickerCards = (doc) => [...doc.querySelectorAll('article.choose-game')]
   .map((c) => c.dataset.card);
 
@@ -152,7 +153,7 @@ const pickerCards = (doc) => [...doc.querySelectorAll('article.choose-game')]
   deep(S.read(), FULL_DEFAULTS,
     'junk section: the store falls back to the defaults');
   const next = JSON.parse(JSON.stringify(FULL_DEFAULTS));
-  next.categories = { numbers: true, words: true, shapes: false };
+  next.categories = { arithmetic: true, counting: true, words: true, shapes: false };
   eq(S.write(next), true, 'junk section: a good write lands');
   deep(storedConfig(dom.window).wordQuest, next,
     'junk section: the write replaced the section wholesale');
@@ -174,14 +175,18 @@ let flowSnap;
   eq(words.querySelector('[data-cat-toggle]').checked, false,
     'flow: Words starts OFF');
   eq(numbersCard(doc).querySelector('[data-cat-toggle]').checked, true,
-    'flow: Numbers starts on');
+    'flow: Arithmetic starts on');
+  eq(countingCard(doc).querySelector('[data-cat-toggle]').checked, true,
+    'flow: Counting starts on');
   deep(dom.window.WordQuestSettings.read(), FULL_DEFAULTS,
     'flow: a fresh load reads the clean defaults');
-  /* Turn Words ON and Numbers OFF, by hand, in settings. */
+  /* Turn Words ON and both number subjects OFF, by hand. */
   words.querySelector('[data-cat-toggle]').click();
   numbersCard(doc).querySelector('[data-cat-toggle]').click();
+  countingCard(doc).querySelector('[data-cat-toggle]').click();
   const cfg = storedConfig(dom.window);
-  deep(cfg.wordQuest.categories, { numbers: false, words: true, shapes: false },
+  deep(cfg.wordQuest.categories,
+    { arithmetic: false, counting: false, words: true, shapes: false },
     'flow: the flips persisted into the config\u2019s wordQuest section');
   deep(cfg.operations, { addition: true, cancellation: true },
     'flow: the math operation selections are untouched by the flips');
@@ -227,13 +232,15 @@ let flowSnap;
   eq(wordsCard(doc).querySelector('[data-cat-toggle]').checked, true,
     'reload: Words is still ON');
   eq(numbersCard(doc).querySelector('[data-cat-toggle]').checked, false,
-    'reload: Numbers is still OFF');
+    'reload: Arithmetic is still OFF');
+  eq(countingCard(doc).querySelector('[data-cat-toggle]').checked, false,
+    'reload: Counting is still OFF');
   eq(wordsCard(doc).querySelector('[data-wq-output="upper"]').textContent, '3',
     'reload: encoding still ends at 3 sounds');
   eq(wordsCard(doc).querySelector('[data-dec-output="upper"]').textContent, '4',
     'reload: decoding still ends at 4 sounds');
   deep(dom.window.WordQuestSettings.read().categories,
-    { numbers: false, words: true, shapes: false },
+    { arithmetic: false, counting: false, words: true, shapes: false },
     'reload: the persisted categories are exactly as set');
   dom.window.close();
 }
@@ -248,7 +255,8 @@ let flowSnap;
   const cfg = storedConfig(dom.window);
   eq(cfg.operations.addition, false,
     'clobber: the math save landed (Addition now off)');
-  deep(cfg.wordQuest.categories, { numbers: false, words: true, shapes: false },
+  deep(cfg.wordQuest.categories,
+    { arithmetic: false, counting: false, words: true, shapes: false },
     'clobber: the Words section survived the math save — ' +
     'parent-settings took it from storage, not its stale draft');
   dom.window.close();
@@ -290,7 +298,8 @@ let flowSnap;
   eq(gdoc.querySelector('[data-card="free-play"]').hidden, false,
     'both on: Explore shows (Numbers on)');
   eq(gdoc.querySelectorAll('.card-art-glyph').length, 2,
-    'both on: the Solve card art mixes a digit and a letter');
+    'both on: the Solve card art mixes a digit and a letter ' +
+    '(Counting adds no mark — no counting operation is on)');
   games.window.close();
 }
 

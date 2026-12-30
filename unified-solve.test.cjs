@@ -45,36 +45,38 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 {
   const ids = (enabled, games) =>
     SS.visibleGames(enabled, games).map((g) => g.id);
-  deep(ids({ numbers: true, words: true }), ['solve', 'explore'],
-    'registry: Numbers+Words → Solve and Explore');
-  deep(ids({ numbers: true, words: false }), ['solve', 'explore'],
-    'registry: Numbers only → Solve and Explore');
-  deep(ids({ numbers: false, words: true }), ['solve'],
-    'registry: Words only → Solve only (Explore serves Numbers only)');
-  deep(ids({ numbers: false, words: false }), [],
-    'registry: neither → neither game');
-  deep(ids({ numbers: false, words: false, shapes: true }), ['solve'],
+  deep(ids({ arithmetic: true, words: true }), ['solve', 'explore'],
+    'registry: Arithmetic+Words → Solve and Explore');
+  deep(ids({ arithmetic: true, words: false }), ['solve', 'explore'],
+    'registry: Arithmetic only → Solve and Explore');
+  deep(ids({ counting: true, words: false }), ['solve'],
+    'registry: Counting only → Solve only (Explore declares Arithmetic, not Counting)');
+  deep(ids({ arithmetic: false, words: true }), ['solve'],
+    'registry: Words only → Solve only (Explore serves Arithmetic only)');
+  deep(ids({ arithmetic: false, counting: false, words: false }), [],
+    'registry: none → neither game');
+  deep(ids({ arithmetic: false, words: false, shapes: true }), ['solve'],
     'registry: Shapes only → Solve only (Solve declares Shapes; Explore does not)');
-  eq(SS.pickerSummary({ numbers: false, words: false, shapes: true }),
+  eq(SS.pickerSummary({ arithmetic: false, words: false, shapes: true }),
     'Only Solve will show.', 'summary: Shapes only — Solve will show, never "nothing"');
-  eq(SS.joinList(['Numbers', 'Words', 'Shapes'], 'or'),
-    'Numbers, Words or Shapes', 'list: three titles, generated');
+  eq(SS.joinList(['Arithmetic', 'Words', 'Shapes'], 'or'),
+    'Arithmetic, Words or Shapes', 'list: three titles, generated');
   eq(SS.joinList(['Solve', 'Explore'], 'and'), 'Solve and Explore',
     'list: two titles, no comma');
   /* Future-proofing: Explore gains Words by declaration alone. */
   const future = [
-    { id: 'solve', title: 'Solve', subjects: ['numbers', 'words'] },
-    { id: 'explore', title: 'Explore', subjects: ['numbers', 'words'] }
+    { id: 'solve', title: 'Solve', subjects: ['arithmetic', 'words'] },
+    { id: 'explore', title: 'Explore', subjects: ['arithmetic', 'words'] }
   ];
-  deep(ids({ numbers: false, words: true }, future), ['solve', 'explore'],
+  deep(ids({ arithmetic: false, words: true }, future), ['solve', 'explore'],
     'registry: a declaration-only change flips Words-only to show Explore');
-  eq(SS.pickerSummary({ numbers: false, words: false }),
+  eq(SS.pickerSummary({ arithmetic: false, counting: false, words: false }),
     'Nothing will show in play.',
-    'summary: both off derives to nothing showing');
-  eq(SS.pickerSummary({ numbers: false, words: true }),
+    'summary: all off derives to nothing showing');
+  eq(SS.pickerSummary({ arithmetic: false, words: true }),
     'Only Solve will show.', 'summary: Words only derives from the registry');
-  eq(SS.pickerSummary({ numbers: true, words: false }),
-    'Solve and Explore will show.', 'summary: Numbers only derives likewise');
+  eq(SS.pickerSummary({ arithmetic: true, words: false }),
+    'Solve and Explore will show.', 'summary: Arithmetic only derives likewise');
   /* The toggles are the second input, by the registry's own
    * mode mapping: a mode never written reads on; a mode
    * written false is that game's stored off. */
@@ -83,90 +85,92 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   deep(SS.togglesFromModes({ guided: false, free: true }),
     { solve: false, explore: true },
     'toggles: guided is Solve\u2019s key, free is Explore\u2019s');
-  deep(ids({ numbers: true, words: true }, undefined),
+  deep(ids({ arithmetic: true, words: true }, undefined),
     ['solve', 'explore'], 'toggles: absent toggles read as all on');
-  deep(SS.visibleGames({ numbers: true, words: true }, { explore: false })
+  deep(SS.visibleGames({ arithmetic: true, words: true }, { explore: false })
     .map((g) => g.id), ['solve'],
-    'toggles: Explore off at its toggle — hidden though Numbers is on');
-  deep(SS.visibleGames({ numbers: true, words: true }, { solve: false })
+    'toggles: Explore off at its toggle — hidden though Arithmetic is on');
+  deep(SS.visibleGames({ arithmetic: true, words: true }, { solve: false })
     .map((g) => g.id), ['explore'],
     'toggles: Solve off at its toggle — Explore alone shows');
-  deep(SS.visibleGames({ numbers: false, words: true }, { solve: false })
+  deep(SS.visibleGames({ arithmetic: false, words: true }, { solve: false })
     .map((g) => g.id), [],
     'toggles: Words only with Solve off — nothing shows (Explore cannot serve Words)');
-  eq(SS.pickerSummary({ numbers: true, words: true }, { explore: false }),
+  eq(SS.pickerSummary({ arithmetic: true, words: true }, { explore: false }),
     'Only Solve will show.', 'summary: the toggles feed the same derivation');
-  eq(SS.pickerSummary({ numbers: true, words: true },
+  eq(SS.pickerSummary({ arithmetic: true, words: true },
     { solve: false, explore: false }), 'Nothing will show in play.',
     'summary: both games toggled off derives to nothing showing');
   /* Derived game status (the settings Games list): registry
    * ∩ subjects for availability, the toggle for the rest,
    * missing subjects named generically. */
   const st = (enabled, games) => SS.gameStatus(enabled, games);
-  deep(st({ numbers: false, words: true }),
+  deep(st({ arithmetic: false, counting: false, words: true }),
     [{ id: 'solve', title: 'Solve', on: true, available: true, gameOn: true,
-       missing: ['Numbers', 'Shapes'] },
+       missing: ['Arithmetic', 'Counting', 'Shapes'] },
      { id: 'explore', title: 'Explore', on: false, available: false,
-       gameOn: true, missing: ['Numbers'] }],
-    'status: Words only — Solve on, Explore unavailable needing Numbers');
-  deep(st({ numbers: false, words: false }).map((g) => g.missing),
-    [['Numbers', 'Words', 'Shapes'], ['Numbers']],
-    'status: both off — missing lists name every declared subject');
-  deep(st({ numbers: false, words: false, shapes: true })[0],
+       gameOn: true, missing: ['Arithmetic'] }],
+    'status: Words only — Solve on, Explore unavailable needing Arithmetic');
+  deep(st({ arithmetic: false, counting: false, words: false }).map((g) => g.missing),
+    [['Arithmetic', 'Counting', 'Words', 'Shapes'], ['Arithmetic']],
+    'status: all off — missing lists name every declared subject');
+  deep(st({ arithmetic: false, counting: false, words: false, shapes: true })[0],
     { id: 'solve', title: 'Solve', on: true, available: true, gameOn: true,
-      missing: ['Numbers', 'Words'] },
+      missing: ['Arithmetic', 'Counting', 'Words'] },
     'status: Shapes only — Solve is ON (Matt, 2026-12-29: Shapes is part of Solve)');
-  deep(SS.gameStatus({ numbers: true }, { explore: false })[1],
+  deep(SS.gameStatus({ arithmetic: true }, { explore: false })[1],
     { id: 'explore', title: 'Explore', on: false, available: true,
       gameOn: false, missing: [] },
     'status: an available game the parent turned off needs nothing but its toggle');
   /* The guards, as pure rules over the same two inputs. */
-  eq(SS.canTurnGameOff({ numbers: true }, { solve: true, explore: true },
+  eq(SS.canTurnGameOff({ arithmetic: true }, { solve: true, explore: true },
     'explore'), true, 'guard: Explore off while Solve is on — allowed');
-  eq(SS.canTurnGameOff({ numbers: true }, { solve: true, explore: false },
+  eq(SS.canTurnGameOff({ arithmetic: true }, { solve: true, explore: false },
     'solve'), false, 'guard: Solve is the last game on — its off is refused');
-  eq(SS.canTurnGameOff({ numbers: false, words: true },
+  eq(SS.canTurnGameOff({ arithmetic: false, words: true },
     { solve: true, explore: true }, 'solve'), false,
     'guard: Words only — Solve is the only available game, so it stays on');
-  eq(SS.canTurnGameOff({ numbers: false, words: true },
+  eq(SS.canTurnGameOff({ arithmetic: false, words: true },
     { solve: true, explore: true }, 'explore'), true,
     'guard: an unavailable game is never the one holding play up');
-  eq(SS.subjectOffLeavesNoGame({ numbers: true, words: true },
-    { solve: false, explore: true }, 'numbers'), true,
-    'cross-layer: Numbers off over a Solve-off record would empty play');
-  eq(SS.subjectOffLeavesNoGame({ numbers: true, words: true },
+  eq(SS.subjectOffLeavesNoGame({ arithmetic: true, words: true },
+    { solve: false, explore: true }, 'arithmetic'), true,
+    'cross-layer: Arithmetic off over a Solve-off record would empty play');
+  eq(SS.subjectOffLeavesNoGame({ arithmetic: true, words: true },
     { solve: false, explore: true }, 'words'), false,
-    'cross-layer: Words off there leaves Explore on Numbers — allowed');
-  eq(SS.subjectOffLeavesNoGame({ numbers: true, words: true },
-    { solve: true, explore: true }, 'numbers'), false,
+    'cross-layer: Words off there leaves Explore on Arithmetic — allowed');
+  eq(SS.subjectOffLeavesNoGame({ arithmetic: true, words: true },
+    { solve: true, explore: true }, 'arithmetic'), false,
     'cross-layer: both games on — a subject off empties nothing');
-  eq(SS.subjectOffLeavesNoGame({ numbers: true },
-    { solve: false, explore: false }, 'numbers'), false,
+  eq(SS.subjectOffLeavesNoGame({ arithmetic: true },
+    { solve: false, explore: false }, 'arithmetic'), false,
     'cross-layer: play already empty in the record — the guard creates no trap');
   /* Subject declarations are data: Shapes is declared, and a
    * game naming it flows through every derivation untouched. */
-  deep(SS.subjectMeta().map((m) => m.id), ['numbers', 'words', 'shapes'],
+  deep(SS.subjectMeta().map((m) => m.id),
+    ['arithmetic', 'counting', 'words', 'shapes'],
     'registry: the declared subjects, in display order');
   const withShapes = [
-    { id: 'solve', title: 'Solve', subjects: ['numbers', 'words', 'shapes'] },
-    { id: 'explore', title: 'Explore', subjects: ['numbers'] }
+    { id: 'solve', title: 'Solve',
+      subjects: ['arithmetic', 'counting', 'words', 'shapes'] },
+    { id: 'explore', title: 'Explore', subjects: ['arithmetic'] }
   ];
-  deep(ids({ numbers: false, words: false, shapes: true }, withShapes),
+  deep(ids({ arithmetic: false, counting: false, words: false, shapes: true }, withShapes),
     ['solve'], 'registry: a Shapes-only derivation shows Solve by declaration alone');
-  deep(st({ numbers: true, words: false, shapes: false }, withShapes)[0].missing,
-    ['Words', 'Shapes'], 'status: missing names the new subject generically');
+  deep(st({ arithmetic: true, counting: false, words: false, shapes: false }, withShapes)[0].missing,
+    ['Counting', 'Words', 'Shapes'], 'status: missing names the new subjects generically');
   /* The last-subject rule, counted over the declared subjects
    * however many there are: a subject is last only when it is
    * on and every other declared subject is off. */
-  eq(SS.isLastEnabled({ numbers: true, words: false }, 'numbers'), true,
+  eq(SS.isLastEnabled({ arithmetic: true, words: false }, 'arithmetic'), true,
     'last: the only enabled subject is last');
-  eq(SS.isLastEnabled({ numbers: true, words: true }, 'numbers'), false,
+  eq(SS.isLastEnabled({ arithmetic: true, words: true }, 'arithmetic'), false,
     'last: two on — neither is last');
-  eq(SS.isLastEnabled({ numbers: true, words: false }, 'words'), false,
+  eq(SS.isLastEnabled({ arithmetic: true, words: false }, 'words'), false,
     'last: an off subject is never last');
-  eq(SS.isLastEnabled({ numbers: false, words: false, shapes: true }, 'shapes'),
+  eq(SS.isLastEnabled({ arithmetic: false, words: false, shapes: true }, 'shapes'),
     true, 'last: the rule counts a later-declared subject the same way');
-  eq(SS.isLastEnabled({ numbers: false, words: false }, 'numbers'), false,
+  eq(SS.isLastEnabled({ arithmetic: false, words: false }, 'arithmetic'), false,
     'last: nothing on — nothing is last');
 }
 
@@ -178,7 +182,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   w.eval(read('solve-session.js'));
   const S = w.SolveSession;
   const plan = () => S.read();
-  S.begin({ subjects: { numbers: true, words: true },
+  S.begin({ subjects: { arithmetic: true, words: true },
     mathPage: 'addition-quest.html', theme: 'cars', wordMode: 'encoding' });
   deep(plan().subjects, ['numbers', 'words'],
     'plan: both subjects, registry order');
@@ -213,7 +217,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   eq(S.wordArrival('placement'), null,
     'plan: a non-play scenario never consumes an arrival');
   /* A single-subject plan never hands off. */
-  S.begin({ subjects: { numbers: false, words: true }, wordMode: 'decoding' });
+  S.begin({ subjects: { arithmetic: false, words: true }, wordMode: 'decoding' });
   eq(plan().pendingWord, true, 'plan: Words-only Play starts on a word turn');
   eq(S.advanceFrom('words', { snapshot: snap }), false,
     'plan: a Words-only session never hands off');
@@ -229,8 +233,11 @@ const RECORD = (cats) => ({
   decoding: { minSounds: 3, maxSounds: 4 },
   categories: cats,
   operations: { decoding: true, encoding: true },
-  sync: { numbers: false, words: false },
-  numbersRanges: null
+  sync: { arithmetic: false, words: false, counting: false },
+  numbersRanges: null,
+  counting: { encoding: { lower: 0, upper: 10 },
+    decoding: { lower: 0, upper: 10 } },
+  countOperations: { encoding: true, decoding: true }
 });
 function boot(opts) {
   opts = opts || {};
@@ -306,14 +313,14 @@ const shapeMarks = (doc) =>
 
 /* Both on: one card, mixed art, Play writes the mixing plan. */
 {
-  const dom = boot({ cats: { numbers: true, words: true } });
+  const dom = boot({ cats: { arithmetic: true, counting: true, words: true } });
   const doc = dom.window.document;
   deep(visibleCards(doc), ['solve', 'free-play'],
     'both on: Solve and Explore show — one Solve card, not two');
   eq(doc.querySelectorAll('article.choose-game:not([hidden]) h2').length, 2,
     'both on: exactly two visible cards total');
-  deep(glyphs(doc), ['2', 'c'],
-    'both on: the art mixes a digit and a letter');
+  deep(glyphs(doc), ['2', '••', 'c'],
+    'both on: the art mixes a digit, the counting dots and a letter');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   link.click();
   const plan = JSON.parse(dom.window.sessionStorage
@@ -328,7 +335,7 @@ const shapeMarks = (doc) =>
 
 /* Words only: Solve only — no Explore — letters, word entry. */
 {
-  const dom = boot({ cats: { numbers: false, words: true } });
+  const dom = boot({ cats: { arithmetic: false, counting: false, words: true } });
   const doc = dom.window.document;
   deep(visibleCards(doc), ['solve'],
     'words only: Solve shows and Explore does not (registry truth table)');
@@ -351,7 +358,7 @@ const shapeMarks = (doc) =>
  * Play has no Shapes page yet, so it stays on the picker
  * rather than entering a subject that is off. */
 {
-  const dom = boot({ cats: { numbers: false, words: false, shapes: true } });
+  const dom = boot({ cats: { arithmetic: false, counting: false, words: false, shapes: true } });
   const doc = dom.window.document;
   deep(visibleCards(doc), ['solve'],
     'shapes only: Solve shows and Explore does not');
@@ -369,7 +376,7 @@ const shapeMarks = (doc) =>
 /* Numbers + Shapes: digit in the first circle, shape in the
  * second; Play enters the math page as before. */
 {
-  const dom = boot({ cats: { numbers: true, words: false, shapes: true } });
+  const dom = boot({ cats: { arithmetic: true, counting: false, words: false, shapes: true } });
   const doc = dom.window.document;
   deep(visibleCards(doc), ['solve', 'free-play'],
     'numbers+shapes: Solve and Explore show');
@@ -385,7 +392,7 @@ const shapeMarks = (doc) =>
 /* All three: every enabled subject's mark is present —
  * digit, letter, and the shape beside the letter. */
 {
-  const dom = boot({ cats: { numbers: true, words: true, shapes: true } });
+  const dom = boot({ cats: { arithmetic: true, counting: false, words: true, shapes: true } });
   const doc = dom.window.document;
   deep(visibleCards(doc), ['solve', 'free-play'],
     'all three: Solve and Explore show');
@@ -396,12 +403,31 @@ const shapeMarks = (doc) =>
   dom.window.close();
 }
 
+/* Counting only: Solve shows with the dot marks, Explore
+ * does not (it declares Arithmetic), and Play stays on the
+ * picker — Counting is entered through its own card, the
+ * planner seam the split keeps (Amendment 3). */
+{
+  const dom = boot({ cats: { arithmetic: false, counting: true, words: false } });
+  const doc = dom.window.document;
+  deep(visibleCards(doc), ['solve'],
+    'counting only: Solve shows and Explore does not');
+  deep(glyphs(doc), ['•', '••'],
+    'counting only: the art is the counting dots, one and two');
+  const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
+  eq(link.getAttribute('href'), 'games.html',
+    'counting only: Solve Play stays on the picker (Counting has its own card)');
+  eq(emptyState(doc).hidden, true,
+    'counting only: a game is visible — the empty-state line stays hidden');
+  dom.window.close();
+}
+
 /* Both off: an empty, intact picker — and the one derived
  * line that says so, so the empty list reads as intended,
  * not broken (Matt, 2026-12-29: a bare "Pick a game" over
  * nothing gave him no way to tell). */
 {
-  const dom = boot({ cats: { numbers: false, words: false } });
+  const dom = boot({ cats: { arithmetic: false, counting: false, words: false } });
   const doc = dom.window.document;
   deep(visibleCards(doc), [], 'both off: neither card shows');
   ok(doc.querySelector('#games .home-welcome h1'),
@@ -418,7 +444,7 @@ const shapeMarks = (doc) =>
  * Solve alone (Matt's example), and the settings guards keep
  * this reachable only one game at a time from the panel. */
 {
-  const dom = boot({ cats: { numbers: true, words: false },
+  const dom = boot({ cats: { arithmetic: true, counting: false, words: false },
     storedConfig: { version: 2,
       operations: { addition: true, cancellation: true },
       modes: { guided: true, free: false } } });
@@ -435,7 +461,7 @@ const shapeMarks = (doc) =>
  * arrive holding it) shows neither card, and the empty-state
  * line backstops it. */
 {
-  const dom = boot({ cats: { numbers: true, words: true },
+  const dom = boot({ cats: { arithmetic: true, counting: true, words: true },
     storedConfig: { version: 2,
       operations: { addition: true, cancellation: true },
       modes: { guided: false, free: false } } });
@@ -468,7 +494,7 @@ const shapeMarks = (doc) =>
  * Words, so nothing shows — the Words-only guard exists
  * precisely to keep a parent from choosing this in settings. */
 {
-  const dom = boot({ cats: { numbers: false, words: true },
+  const dom = boot({ cats: { arithmetic: false, counting: false, words: true },
     storedConfig: { version: 2,
       operations: { addition: true, cancellation: true },
       modes: { guided: false, free: true } } });
@@ -482,7 +508,7 @@ const shapeMarks = (doc) =>
 
 /* Cancellation only: Play enters the cancellation page. */
 {
-  const dom = boot({ cats: { numbers: true, words: false },
+  const dom = boot({ cats: { arithmetic: true, counting: false, words: false },
     storedConfig: { version: 2,
       operations: { addition: false, cancellation: true },
       modes: { guided: true, free: true } } });

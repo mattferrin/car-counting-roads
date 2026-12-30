@@ -437,27 +437,27 @@ function mermaidRefs(d) {
       opBox(d, 'addition').click();
       assert.equal(opBox(d, 'addition').checked, true,
         'gate: last operation checkbox reverts');
-      assert(/at least one/i.test(d.querySelector('.parent-settings-note').textContent),
-        'gate: revert explains itself in the aria-live note');
-      d.querySelector('[data-cat-toggle="numbers"]').click();
+      assert.equal(d.querySelector('[data-group-note="addition"]').hidden, false,
+        'gate: the refusal shows at the Addition toggle');
+      assert.equal(d.querySelector('[data-group-note="addition"]').textContent,
+        'One part stays on.', 'gate: the operations group note wording');
+      d.querySelector('[data-cat-toggle="arithmetic"]').click();
+      d.querySelector('[data-cat-toggle="counting"]').click();
       assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
         { guided: true, free: true },
-        'gate: the last subject refuses to turn off — modes unchanged');
-      assert.equal(d.querySelector('[data-cat-note="numbers"]').hidden, false,
-        'gate: the refusal shows at the Numbers toggle');
+        'gate: subject changes never rewrite the game toggles — and the ' +
+        'last subject (Counting) refuses to turn off');
+      assert.equal(d.querySelector('[data-cat-note="counting"]').hidden, false,
+        'gate: the refusal shows at the Counting toggle');
       d.querySelector('[data-cat-toggle="words"]').click();
-      d.querySelector('[data-cat-toggle="numbers"]').click();
-      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes, { guided: true, free: true },
-        'gate: the game toggles are the parents\u2019 own — a subject change never rewrites them');
+      d.querySelector('[data-cat-toggle="counting"]').click();
       assert.equal(d.querySelector('[data-game-row="explore"] [data-game-state]').textContent,
-        'Needs Numbers', 'gate: Explore names its missing subject in settings');
+        'Needs Arithmetic', 'gate: Explore names its missing subject in settings');
       assert.equal(d.querySelector('[data-game-toggle="explore"]').disabled, true,
         'gate: an unavailable game cannot be turned on');
       assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true, 'gate: its stored toggle is kept under the unavailability');
-      d.querySelector('[data-cat-toggle="numbers"]').click();
-      assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes, { guided: true, free: true },
-        'gate: the toggles stand as the parents left them when the subject returns');
-      assert.equal(d.querySelector('[data-game-toggle="explore"]').disabled, false, 'gate: Explore\u2019s toggle is live again with Numbers back');
+      d.querySelector('[data-cat-toggle="arithmetic"]').click();
+      assert.equal(d.querySelector('[data-game-toggle="explore"]').disabled, false, 'gate: Explore\u2019s toggle is live again with Arithmetic back');
       d.querySelector('#gate-start').click();
       assert.equal(dom.window.__gateForward, 'games.html',
         'gate: Start still forwards after Parental settings use');
@@ -495,9 +495,9 @@ function mermaidRefs(d) {
             range: { lower: 0, upper: 20 },
             wordQuest: { minSounds: 3, maxSounds: 3,
               decoding: { minSounds: 3, maxSounds: 4 },
-              categories: { numbers: false, words: true },
+              categories: { arithmetic: false, counting: false, words: true },
               operations: { decoding: true, encoding: true },
-              sync: { numbers: false, words: false }, numbersRanges: null } }));
+              sync: { arithmetic: false, words: false, counting: false }, numbersRanges: null } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
         [['solve', 'Solve']],
@@ -514,9 +514,9 @@ function mermaidRefs(d) {
             range: { lower: 0, upper: 20 },
             wordQuest: { minSounds: 3, maxSounds: 3,
               decoding: { minSounds: 3, maxSounds: 4 },
-              categories: { numbers: false, words: false },
+              categories: { arithmetic: false, counting: false, words: false },
               operations: { decoding: true, encoding: true },
-              sync: { numbers: false, words: false }, numbersRanges: null } }));
+              sync: { arithmetic: false, words: false, counting: false }, numbersRanges: null } }));
       });
       assert.deepEqual(visibleCards(dom.window.document),
         [],

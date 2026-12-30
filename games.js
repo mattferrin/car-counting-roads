@@ -64,20 +64,23 @@
 
   /* The enabled subjects, from the one settings store: the
    * Parental Settings category masters, narrowed by what each
-   * subject actually has switched on — Numbers needs an
-   * operation, Words an operation of its own; Shapes has no
+   * subject actually has switched on — Arithmetic needs an
+   * operation, Counting a counting operation, Words an
+   * operation of its own; Shapes has no
    * operations yet, so its category alone speaks for it.
-   * Defaults (no Words section ever written): Numbers on,
+   * Defaults (no Words section ever written): Arithmetic on,
    * Words off, Shapes off. The second input is the parents'
    * per-game toggles, the config's modes by the registry's
    * own mapping; nothing else feeds visibility. */
   var store = root.WordQuestSettings;
   var wq = (store && store.read) ? store.read() : null;
-  var cats = wq ? wq.categories : { numbers: true, words: false };
+  var cats = wq ? wq.categories : { arithmetic: true, words: false };
   var wordOps = wq ? wq.operations : { decoding: true, encoding: true };
+  var countOps = wq ? wq.countOperations : { decoding: false, encoding: false };
   var questOps = QP.enabledOperations(config);
   var enabled = {
-    numbers: !!(cats.numbers && questOps.length),
+    arithmetic: !!(cats.arithmetic && questOps.length),
+    counting: !!(cats.counting && (countOps.decoding || countOps.encoding)),
     words: !!(cats.words && (wordOps.decoding || wordOps.encoding)),
     shapes: !!cats.shapes
   };
@@ -173,7 +176,12 @@
    * two smaller marks side by side when all three are on, so
    * each enabled subject is present and an off one is absent. */
   var MARKS = {
-    numbers: [{ ch: '2', letter: false }, { ch: '3', letter: false }],
+    arithmetic: [{ ch: '2', letter: false }, { ch: '3', letter: false }],
+    /* Counting's marks are quantities, not digits: one dot,
+     * two dots — what the strand itself practises, in the
+     * same circles. A bullet's ink centre sits where a
+     * digit's does, so the digit placement carries it. */
+    counting: [{ ch: '•', letter: false }, { ch: '••', letter: false }],
     words: [{ ch: 'a', letter: true }, { ch: 'c', letter: true }],
     shapes: [{ shape: 'triangle' }, { shape: 'square' }]
   };
@@ -182,7 +190,7 @@
     if (!solve) return;
     solve.hidden = !shows('solve');
     if (solve.hidden) return;
-    var onSubjects = ['numbers', 'words', 'shapes']
+    var onSubjects = ['arithmetic', 'counting', 'words', 'shapes']
       .filter(function (s) { return enabled[s]; });
     var perCircle = onSubjects.length === 1
       ? [[MARKS[onSubjects[0]][0]], [MARKS[onSubjects[0]][1]]]
@@ -203,13 +211,14 @@
      * session: the link target is the first turn's page, and
      * the click first writes the plan that mixes the rest.
      * Shapes has no page yet (its session is a separate
-     * build), so a Shapes-only Play stays on the picker
-     * rather than entering a subject that is off; begin()
-     * likewise writes no plan for it. */
+     * build) and Counting's session is entered from its own
+     * card, so a Play with neither Arithmetic nor Words on
+     * stays on the picker rather than entering a subject
+     * that is off; begin() likewise writes no plan for it. */
     Array.prototype.slice.call(solve.querySelectorAll('.choose-world'))
       .forEach(function (link) {
         var theme = link.classList.contains('mermaids') ? 'mermaids' : 'cars';
-        link.setAttribute('href', enabled.numbers
+        link.setAttribute('href', enabled.arithmetic
           ? mathPage + '?theme=' + theme
           : enabled.words ? wordLink : 'games.html');
         link.addEventListener('click', function () {

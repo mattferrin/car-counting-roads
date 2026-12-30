@@ -2,10 +2,10 @@
  *
  * Count Solve is part of Solve: Solve is the subject-neutral
  * find-the-missing-piece mode, and counting is one subject of
- * it alongside maths and words. This script adds the game's
+ * it alongside arithmetic and words. This script adds the game's
  * Solve card to the Solve group on the game list when the
  * parent has turned a counting operation on in Parental
- * Settings. Counting lives inside the Numbers category and
+ * Settings. Counting is a category of its own and
  * its operations default OFF — a parent turns one on
  * deliberately — so with the persisted settings at their
  * defaults this script changes nothing at all and the
@@ -67,20 +67,20 @@
    * parent configuration's wordQuest section, read here
    * through the one store (word-quest-settings.js); an off
    * operation is ABSENT from the game list, never greyed.
-   * Counting lives inside the Numbers category: Numbers off,
+   * Counting is a category of its own: Counting off,
    * or both counting operations off, means this card is never
    * added. No section — the common case before a parent ever
-   * opens settings — means the defaults: Numbers on, both
+   * opens settings — means the defaults: Counting on, both
    * counting operations off. */
   var store = root.WordQuestSettings;
-  var state = { numbers: true, encoding: false, decoding: false };
+  var state = { counting: true, encoding: false, decoding: false };
   if (store && store.read) {
     var r = store.read();
-    state.numbers = r.categories.numbers !== false;
+    state.counting = r.categories.counting !== false;
     state.encoding = !!(r.countOperations && r.countOperations.encoding);
     state.decoding = !!(r.countOperations && r.countOperations.decoding);
   }
-  if (!state.numbers || (!state.encoding && !state.decoding)) return;
+  if (!state.counting || (!state.encoding && !state.decoding)) return;
 
   /* The card opens the operation the parent left on:
    * encoding's fresh link, or decoding's when encoding is
