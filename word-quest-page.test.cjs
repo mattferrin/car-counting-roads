@@ -281,6 +281,21 @@ function bootWithSettings(url, record) {
   dom.window.close();
 }
 {
+  // A pinned (seeded) scenario ignores the span entirely: the
+  // digraph link deals FISH (4 sounds) even under a 3-to-3
+  // span that would filter it out of an ordinary session.
+  // The pinned classification is derived from the seed table
+  // (reading-session.js), so this holds for every seed.
+  const dom = bootWithSettings(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph',
+    { minSounds: 3, maxSounds: 3 }, false);
+  const doc = start(dom);
+  const state = dom.window.ReadingQuest.rotationText();
+  ok(state.includes('fish · stage 2'),
+    'settings: a pinned scenario deals its seeded word outside the span');
+  dom.window.close();
+}
+{
   // A config section left in the retired bank/stage shape is
   // ignored, and a record under the retired session key is never
   // read at all: the game boots on the clean defaults.
