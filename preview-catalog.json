@@ -320,6 +320,26 @@
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=landing&op=sub&range=0-50"
     },
     {
+      "id": "pattern-redo-add",
+      "label": "Pattern \u2014 the empty slot, addition: the exercise in progress, its pattern visit left without a pick \u2014 the strip\u2019s empty circle carries the Redo return; tap it to go back and make the pick",
+      "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=pattern&op=add"
+    },
+    {
+      "id": "pattern-redo-sub",
+      "label": "Pattern \u2014 the empty slot, subtraction: the exercise in progress, its pattern visit left without a pick \u2014 the strip\u2019s empty circle carries the Redo return; tap it to go back and make the pick",
+      "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=pattern&op=sub"
+    },
+    {
+      "id": "pattern-undo-add",
+      "label": "Pattern \u2014 the standing stash, addition: a pick stands for the exercise in progress \u2014 the strip\u2019s pending circle carries the Undo return; tap it to go back and choose again",
+      "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=pattern&op=add&stage=stash"
+    },
+    {
+      "id": "pattern-undo-sub",
+      "label": "Pattern \u2014 the standing stash, subtraction: a pick stands for the exercise in progress \u2014 the strip\u2019s pending circle carries the Undo return; tap it to go back and choose again",
+      "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=pattern&op=sub&stage=stash"
+    },
+    {
       "id": "counting-encode",
       "label": "Count Solve \u2014 encoding (Cars \u2192 Number), fresh start, pattern step first",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh"

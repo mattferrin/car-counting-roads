@@ -1374,6 +1374,18 @@ body:not(.pattern-choices) .celebrate-banner .new-mystery .choice-token {
 .pattern-strip .pattern-play-undo .pattern-play-mitten {
   width: 15px; height: 15px; flex: 0 0 15px;
 }
+/* The strip Redo's arrow (2026-12-30): the empty slot's
+ * return wears the step Redo's up-arrow without the held
+ * icon the put-back composites over it — there is no piece
+ * to put back — sized on the strip exactly as the Undo's
+ * mitten is sized: the two faces of the one seat carry
+ * their artwork at the same measure. */
+.pattern-strip .pattern-play-undo .pattern-play-redo-face {
+  width: 15px; height: 15px; flex: 0 0 15px;
+}
+.pattern-strip .pattern-play-undo .pattern-play-redo-face .pattern-play-arrow {
+  width: 15px; height: 15px;
+}
 .pattern-strip .victory-shelf { margin: 0 auto; }
 .pattern-strip .victory-collected,
 .pattern-strip .pattern-fork { display: none !important; }

@@ -16,6 +16,10 @@
  * binding Word Solve wraps). Blocks:
  *   1. the weave on this page (win → visit → pick → landing
  *      → completion), mirroring word-quest-pattern.test.cjs;
+ *   1b. the empty slot (2026-12-30): the visit left without
+ *      a pick — the strip's Redo return on this host page,
+ *      the pick made on the return visit, the same exercise
+ *      resumed, the pick landing at its win;
  *   2. the state matrix: the same capture taken on
  *      addition-quest (booted through the pattern-rework
  *      helpers) and on this page at the same journey beats,
@@ -318,6 +322,90 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
   eq(journey.active, null, 'isolation: no arithmetic exercise was started');
   eq(journey.obligation, null, 'isolation: no obligation was planned');
   eq(journey.reservation, null, 'isolation: no reservation was made');
+  dom.window.close();
+}
+
+/* ---- 1b: the empty slot — the visit left without a pick ----
+ * The symmetric return on a host page (Matt, 2026-12-30):
+ * win 1 plans the visit; she leaves it WITHOUT picking, so
+ * the next exercise's slot stands unresolved — and the
+ * strip carries the Redo face of the return, through the
+ * host's own availability declaration (no journey stands
+ * on this page). The return visit opens with nothing
+ * held, the pick is made there, the SAME exercise resumes,
+ * and the pick lands at its win. */
+{
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh');
+  const w = dom.window;
+  const doc = w.document;
+
+  completeCurrentCount(dom);
+  eq(ledgerTotal(dom), 1, 'empty slot: win 1 counts');
+  nextBtn(dom).click();
+  ok(doc.body.classList.contains('pattern-entry'),
+    'empty slot: the pattern step follows the win');
+  /* Leave without picking: the visit's pick was never made. */
+  nextBtn(dom).click();
+  ok(!doc.body.classList.contains('pattern-entry'),
+    'empty slot: the visit is left behind, unpicked');
+  eq(doc.getElementById('encounter').hidden, false,
+    'empty slot: the next exercise is up');
+  eq(sessionState(dom).patternPlay.stash, null,
+    'empty slot: no stash stands for the exercise');
+  eq(sessionState(dom).patternPlay.stashHeld, null,
+    'empty slot: nothing is held either');
+  const second = currentValue(dom);
+
+  const stripRedo = doc.querySelector('#quest-pattern-strip .pattern-play-undo');
+  ok(!!stripRedo, 'empty slot: the strip carries the return');
+  eq(stripRedo.dataset.mode, 'redo',
+    'empty slot: the return wears the Redo face');
+  eq(stripRedo.dataset.surface, 'strip',
+    'empty slot: the Redo is the strip surface');
+  eq(stripRedo.querySelector('.pattern-play-undo-label').textContent, 'Redo',
+    'empty slot: the button says Redo');
+  ok(!!doc.querySelector('#quest-pattern-strip .pattern-play-slot'),
+    'empty slot: the empty circle rides the strip');
+  eq(doc.querySelector('#quest-pattern-strip .pattern-play-pending-icon'), null,
+    'empty slot: no pending piece rides the circle');
+
+  /* The return: the visit re-opens exactly as it first
+   * opened — nothing held, the palette live. */
+  stripRedo.click();
+  ok(doc.body.classList.contains('pattern-entry'),
+    'redo return: the pattern step re-opens');
+  eq(doc.getElementById('encounter').hidden, true,
+    'redo return: the exercise steps aside');
+  eq(sessionState(dom).patternPlay.stash, null,
+    'redo return: still no stash — the pick is yet to be made');
+  eq(sessionState(dom).patternPlay.stashHeld, null,
+    'redo return: nothing held for a put-back');
+  eq(sessionState(dom).patternPlay.redoIcon, null,
+    'redo return: no redo held either');
+  const pick = pickExpected(dom);
+  eq(sessionState(dom).patternPlay.stash, pick,
+    'redo return: the pick is made on the return visit');
+
+  /* Leaving resumes the SAME exercise, and the strip now
+   * wears the return's other face. */
+  nextBtn(dom).click();
+  ok(!doc.body.classList.contains('pattern-entry'),
+    'redo return: leaving returns to the exercise');
+  eq(currentValue(dom), second,
+    'redo return: the SAME exercise resumes — nothing was re-dealt');
+  const stripUndo2 = doc.querySelector('#quest-pattern-strip .pattern-play-undo');
+  ok(!!stripUndo2 && stripUndo2.dataset.mode === 'undo',
+    'redo return: with the pick made, the seat carries the Undo face');
+  ok(!!doc.querySelector('#quest-pattern-strip .pattern-play-pending-icon'),
+    'redo return: the made pick rides its circle');
+
+  /* The win lands the made pick, once. */
+  completeCurrentCount(dom);
+  eq(ledgerTotal(dom), 2, 'redo return: the exercise\u2019s win counts');
+  eq(sessionState(dom).patternPlay.icons.length, 1,
+    'redo return: the made pick landed on the win');
+  eq(sessionState(dom).patternPlay.icons[0], pick,
+    'redo return: the landed icon is the made pick');
   dom.window.close();
 }
 

@@ -39,19 +39,22 @@
   }
 
   /* One handler per fragment key: spec field in, false rejects
-   * the link. Only kind=super carries a stage: which Super
-   * surface the link lands on — the promise screen (the
-   * default) or the keypad dialog itself; it is validated
-   * against the kind once the whole fragment is read, since
-   * the keys may arrive in any order. */
+   * the link. Two kinds carry a stage: kind=super (which Super
+   * surface the link lands on — the promise screen, the
+   * default, or the keypad dialog itself) and kind=pattern
+   * (which face of the strip's return the seeded slot wears —
+   * the empty slot, the default, or the standing stash); the
+   * stage vocabulary is the union, and each kind's own stages
+   * are validated against the kind once the whole fragment is
+   * read, since the keys may arrive in any order. */
   var PARAM_HANDLERS = {
     v: function (spec, value) { return value === String(VERSION); },
     kind: function (spec, value) {
-      if (['power', 'reset', 'solve', 'super', 'landing', 'inverse'].indexOf(value) < 0) return false;
+      if (['power', 'reset', 'solve', 'super', 'landing', 'inverse', 'pattern'].indexOf(value) < 0) return false;
       spec.kind = value; return true;
     },
     stage: function (spec, value) {
-      if (['promise', 'dialog'].indexOf(value) < 0) return false;
+      if (['promise', 'dialog', 'empty', 'stash'].indexOf(value) < 0) return false;
       spec.stage = value; return true;
     },
     op: function (spec, value) {
@@ -87,6 +90,10 @@
     if (spec.kind === 'reset' && spec.operation) return false;
     if (spec.kind === 'super') {
       if (!spec.stage) spec.stage = 'promise';
+      if (spec.stage !== 'promise' && spec.stage !== 'dialog') return false;
+    } else if (spec.kind === 'pattern') {
+      if (!spec.stage) spec.stage = 'empty';
+      if (spec.stage !== 'empty' && spec.stage !== 'stash') return false;
     } else if (spec.stage) return false;
     return true;
   }

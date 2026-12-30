@@ -52,12 +52,25 @@
          * through the shared door the Solve pages leave it
          * by; the counting rotation then resumes exactly
          * where it left off — the interlude never touches
-         * it. A return visit (from the strip Undo) resumes
-         * the exercise it came from instead of dealing the
-         * next one. */
+         * it. A return visit (from the strip return, either
+         * face) resumes the exercise it came from instead of
+         * dealing the next one — and the resumed exercise is
+         * presented again, as Word's return resume presents
+         * its encounter: the strip re-seats over it, so the
+         * pick the return visit made (or restored) rides
+         * the exercise it belongs to, with the return's
+         * other face beside it. (Before 2026-12-30 this
+         * path only re-showed the encounter, and the strip
+         * stayed hidden until the next exercise was dealt —
+         * a divergence from Word the empty-slot return's
+         * Count scenario exposed.) */
         var wasReturn = patternHost.leaveVisit() === 'return';
         deps.hideCelebration();
-        if (wasReturn) { deps.show('encounter'); return; }
+        if (wasReturn) {
+          deps.show('encounter');
+          patternHost.presentExercise();
+          return;
+        }
         /* The visit was this turn's pattern step, so the
          * turn is complete: the handoff gets its chance
          * first. */
