@@ -202,21 +202,24 @@
     words: [{ ch: 'a', letter: true }, { ch: 'c', letter: true }],
     shapes: [{ shape: 'triangle' }, { shape: 'square' }]
   };
+  /* The subtitle, in Explore's seat on the card (the <p>
+   * under the title): composed by the registry from the
+   * enabled subjects alone, so it rewrites itself whenever
+   * a subject is toggled — no copy lives here to go stale. */
+  function renderSolveSubtitle(solve) {
+    var subtitle = solve.querySelector('[data-solve-subtitle]');
+    if (!subtitle || !SS || !SS.solveSubtitle) return;
+    var line = SS.solveSubtitle(enabled);
+    subtitle.textContent = line;
+    subtitle.hidden = !line;
+  }
+
   function renderSolveCard() {
     var solve = card('solve');
     if (!solve) return;
     solve.hidden = !shows('solve');
     if (solve.hidden) return;
-    /* The subtitle, in Explore's seat on the card (the <p>
-     * under the title): composed by the registry from the
-     * enabled subjects alone, so it rewrites itself whenever
-     * a subject is toggled — no copy lives here to go stale. */
-    var subtitle = solve.querySelector('[data-solve-subtitle]');
-    if (subtitle && SS && SS.solveSubtitle) {
-      var line = SS.solveSubtitle(enabled);
-      subtitle.textContent = line;
-      subtitle.hidden = !line;
-    }
+    renderSolveSubtitle(solve);
     var onSubjects = ['arithmetic', 'counting', 'words', 'shapes']
       .filter(function (s) { return enabled[s]; });
     var perCircle = onSubjects.length === 1

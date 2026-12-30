@@ -67,35 +67,6 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     'Arithmetic, Words or Shapes', 'list: three titles, generated');
   eq(SS.joinList(['Solve', 'Explore'], 'and'), 'Solve and Explore',
     'list: two titles, no comma');
-  /* The picker subtitle composition, pinned exactly (Matt,
-   * 2026-12-30): "Puzzles with {list}." over the enabled
-   * subjects' nouns, Oxford-joined — the four adopted worked
-   * examples first, then subsets beyond them, so a fixed
-   * string in place of the derivation fails here on every
-   * case but one. */
-  eq(SS.solveSubtitle({ arithmetic: true, counting: true, words: true, shapes: true }),
-    'Puzzles with numbers, counting, words, and shapes.',
-    'subtitle: all on — the full line');
-  eq(SS.solveSubtitle({ arithmetic: true, counting: true, words: true, shapes: false }),
-    'Puzzles with numbers, counting, and words.',
-    'subtitle: Shapes off — the list shrinks, the sentence stands');
-  eq(SS.solveSubtitle({ arithmetic: true, counting: false, words: true, shapes: false }),
-    'Puzzles with numbers and words.', 'subtitle: Numbers and Words only');
-  eq(SS.solveSubtitle({ arithmetic: false, counting: false, words: true, shapes: false }),
-    'Puzzles with words.', 'subtitle: Words only — one item, plain');
-  eq(SS.solveSubtitle({ arithmetic: false, counting: true, words: false, shapes: true }),
-    'Puzzles with counting and shapes.',
-    'subtitle: Counting and Shapes — a two-item subset beyond the examples');
-  eq(SS.solveSubtitle({ arithmetic: false, counting: true, words: true, shapes: true }),
-    'Puzzles with counting, words, and shapes.',
-    'subtitle: Counting, Words and Shapes — a three-item subset beyond the examples, Oxford comma without Numbers');
-  eq(SS.solveSubtitle({ arithmetic: true, counting: false, words: false, shapes: false }),
-    'Puzzles with numbers.', 'subtitle: Numbers only — Arithmetic by its plain noun');
-  eq(SS.solveSubtitle({ arithmetic: false, counting: false, words: false, shapes: false }),
-    '', 'subtitle: no subject on — no line (the card itself is hidden then)');
-  deep(SS.enabledSubjectMeta({ arithmetic: true, counting: false, words: true })
-    .map((m) => m.id), ['arithmetic', 'words'],
-    'subtitle: the enabled derivation is registry order, enabled only — the same list the settings description reads titles from');
   /* Future-proofing: Explore gains Words by declaration alone. */
   const future = [
     { id: 'solve', title: 'Solve', subjects: ['arithmetic', 'words'] },
@@ -327,53 +298,10 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   dom.window.close();
 }
 
-/* ---- the picker, booted whole ---- */
-const html = read('games.html');
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'solve-session.js', 'games.js'].map(read);
-const RECORD = (cats) => ({
-  minSounds: 3, maxSounds: 3,
-  decoding: { minSounds: 3, maxSounds: 4 },
-  categories: cats,
-  operations: { decoding: true, encoding: true },
-  sync: { arithmetic: false, words: false, counting: false },
-  numbersRanges: null,
-  counting: { encoding: { lower: 0, upper: 10 },
-    decoding: { lower: 0, upper: 10 } },
-  countOperations: { encoding: true, decoding: true }
-});
-function boot(opts) {
-  opts = opts || {};
-  const dom = new JSDOM(html,
-    { url: opts.url || 'https://mathachoo.com/test/games.html',
-      runScripts: 'dangerously' });
-  const w = dom.window;
-  let stored = opts.storedConfig
-    ? JSON.parse(JSON.stringify(opts.storedConfig)) : null;
-  if (opts.cats) {
-    if (!stored) stored = { version: 2 };
-    stored.wordQuest = RECORD(opts.cats);
-  }
-  if (stored) {
-    w.localStorage.setItem('quest-config:/test/:default',
-      JSON.stringify(stored));
-  }
-  for (const src of scripts) w.eval(src);
-  return dom;
-}
-const cards = (doc) => [...doc.querySelectorAll('article.choose-game')]
-  .map((c) => c.dataset.card);
-const glyphs = (doc) =>
-  [...doc.querySelectorAll('.card-art-glyph')].map((t) => t.textContent);
-const visibleCards = (doc) =>
-  [...doc.querySelectorAll('article.choose-game')]
-    .filter((c) => !c.hidden).map((c) => c.dataset.card);
-const emptyState = (doc) => doc.querySelector('[data-empty-state]');
-const solveSubtitleEl = (doc) =>
-  doc.querySelector('[data-card="solve"] [data-solve-subtitle]');
+/* ---- the picker, booted whole (the shared harness) ---- */
+const { boot, cards, glyphs, visibleCards, emptyState, shapeMarks, html } =
+  require('./test-helpers/games-picker-harness.cjs');
 const EMPTY_LINE = 'No games are on. Turn one on in Parental settings.';
-const shapeMarks = (doc) =>
-  [...doc.querySelectorAll('.card-art-shape')].map((n) => n.dataset.shape);
 
 /* The source carries one Solve card and no second system. */
 {
@@ -394,14 +322,6 @@ const shapeMarks = (doc) =>
     'source: the retired count-card script is deleted, not bypassed');
   ok(!html.includes('count-quest-card'), 'source: no count-card script tag');
   ok(!html.includes('data-card="count-quest"'), 'source: no count card');
-  eq((html.match(/data-solve-subtitle/g) || []).length, 1,
-    'source: exactly one Solve subtitle seat in games.html');
-  ok(/<h2>Solve<\/h2><p data-solve-subtitle hidden><\/p>/.test(html),
-    'source: the subtitle sits in Explore\u2019s seat — the <p> under the card title');
-  ok(!html.includes('Puzzles with') && !read('games.js').includes('Puzzles with'),
-    'source: no subtitle copy in the page or the picker wiring — the line is composed by the registry derivation alone');
-  ok(read('games.js').includes('SS.solveSubtitle(enabled)'),
-    'source: the picker asks the registry for the subtitle from the same enabled record that drives visibility');
   eq((html.match(/data-empty-state/g) || []).length, 1,
     'source: exactly one empty-state line in games.html');
   ok(/<p class="choose-empty" data-empty-state hidden>/.test(html),
@@ -417,9 +337,6 @@ const shapeMarks = (doc) =>
   deep(cards(doc), ['solve', 'free-play'], 'defaults: the card set');
   deep(visibleCards(doc), ['solve', 'free-play'], 'defaults: both show');
   deep(glyphs(doc), ['2', '3'], 'defaults: the art is numbers');
-  eq(solveSubtitleEl(doc).textContent, 'Puzzles with numbers.',
-    'defaults: the subtitle names the one enabled subject');
-  eq(solveSubtitleEl(doc).hidden, false, 'defaults: the subtitle shows');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   eq(link.getAttribute('href'), 'addition-quest.html?theme=cars',
     'defaults: Play enters the math page');
@@ -438,8 +355,6 @@ const shapeMarks = (doc) =>
   eq(doc.querySelectorAll('article.choose-game:not([hidden]) h2').length, 2,
     'both on: exactly two visible cards total');
   deep(glyphs(doc), ['2', '••', 'c'], 'both on: digit, dots and letter');
-  eq(solveSubtitleEl(doc).textContent, 'Puzzles with numbers, counting, and words.',
-    'both on: the subtitle lists every enabled subject, Oxford-joined');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   link.click();
   const plan = JSON.parse(dom.window.sessionStorage.getItem('solve-session:/test/'));
@@ -458,8 +373,6 @@ const shapeMarks = (doc) =>
   const doc = dom.window.document;
   deep(visibleCards(doc), ['solve'], 'words only: Solve shows alone');
   deep(glyphs(doc), ['a', 'c'], 'words only: the art is letters');
-  eq(solveSubtitleEl(doc).textContent, 'Puzzles with words.',
-    'words only: the subtitle is the one subject, plain');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   ok(link.getAttribute('href').startsWith('word-quest.html'),
     'words only: Play enters the word page');
@@ -478,8 +391,6 @@ const shapeMarks = (doc) =>
   deep(visibleCards(doc), ['solve'], 'shapes only: Solve shows alone');
   deep(glyphs(doc), [], 'shapes only: no text glyphs in the art');
   deep(shapeMarks(doc), ['triangle', 'square'], 'shapes only: shape pair');
-  eq(solveSubtitleEl(doc).textContent, 'Puzzles with shapes.',
-    'shapes only: the subtitle names Shapes alone');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   eq(link.getAttribute('href'), 'shape-quest.html?theme=cars',
     'shapes only: Play enters the Shapes page');
@@ -515,41 +426,6 @@ const shapeMarks = (doc) =>
   dom.window.close();
 }
 
-/* All four on: the subtitle is the adopted full line. */
-{
-  const dom = boot({ cats: { arithmetic: true, counting: true, words: true, shapes: true } });
-  const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve', 'free-play'], 'all four: both cards show');
-  eq(solveSubtitleEl(doc).textContent,
-    'Puzzles with numbers, counting, words, and shapes.',
-    'all four: the subtitle is the full composed line');
-  eq(solveSubtitleEl(doc).hidden, false, 'all four: the subtitle shows');
-  dom.window.close();
-}
-
-/* Counting + Words + Shapes (no Numbers): a three-item
- * subset beyond the worked examples, composed end to end. */
-{
-  const dom = boot({ cats: { arithmetic: false, counting: true, words: true, shapes: true } });
-  const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve'], 'no numbers: Solve shows alone');
-  eq(solveSubtitleEl(doc).textContent,
-    'Puzzles with counting, words, and shapes.',
-    'no numbers: the subtitle drops Numbers and still reads whole');
-  dom.window.close();
-}
-
-/* Counting + Shapes: a two-item subset beyond the worked
- * examples, composed end to end. */
-{
-  const dom = boot({ cats: { arithmetic: false, counting: true, words: false, shapes: true } });
-  const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve'], 'counting+shapes: Solve shows alone');
-  eq(solveSubtitleEl(doc).textContent, 'Puzzles with counting and shapes.',
-    'counting+shapes: the subtitle joins the pair with "and"');
-  dom.window.close();
-}
-
 /* Counting only: Solve shows with the dot marks, Explore
  * does not, and Play enters the count page through the one
  * Solve card (Matt, 2026-12-30); no Count card of its own. */
@@ -558,8 +434,6 @@ const shapeMarks = (doc) =>
   const doc = dom.window.document;
   deep(visibleCards(doc), ['solve'], 'counting only: Solve shows alone');
   deep(glyphs(doc), ['•', '••'], 'counting only: the art is counting dots');
-  eq(solveSubtitleEl(doc).textContent, 'Puzzles with counting.',
-    'counting only: the subtitle names Counting alone');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   eq(link.getAttribute('href'), 'count-quest.html?theme=cars',
     'counting only: Play enters the count page, no fragment');
