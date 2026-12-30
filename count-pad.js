@@ -24,8 +24,9 @@
  *
  *   the ✓ check IS the answer. It exists only while a
  *   preview stands (hidden, never a disabled dead control),
- *   and while it stands it is armed — green fill, the
- *   confirm family's own face, pulsing its invitation.
+ *   and while it stands it is armed — the shared submit
+ *   face: white, ringed in the confirm green, pulsing
+ *   its invitation glow.
  *   Only a submit can be right or wrong, and scoring keys
  *   off the FIRST SUBMIT, never a tap.
  *
@@ -178,10 +179,10 @@
     }
 
     /* The check, armed: while a preview stands it wears
-     * the confirm family's green fill and pulses its
-     * invitation (count-quest.css); during the correct
-     * submit's own sequence it wears the result emphasis,
-     * like every committing control before it. */
+     * the shared submit face — white, confirm-green ring,
+     * invitation glow (mathachoo-harmony.css); during the
+     * correct submit's own sequence it wears the result
+     * emphasis, like every committing control before it. */
     function checkKey() {
       var cur = getCur();
       var resultLock = getResultLock();

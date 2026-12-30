@@ -375,6 +375,7 @@ body:has(> .page .sq-board) :is(.top-home,.pill.sound,.sq-choice,.sq-chip,.patte
 body:has(> .page .cq-board) #celebrate-banner .new-mystery,
 body:has(> .page .sq-board) #celebrate-banner .new-mystery,
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
+body:has(> .page .cq-board) #cq-submit,
 body:has(> .page .sq-board) #chant-replay,
 body:has(> .page .sq-board) #sq-submit,
 body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token,
@@ -473,6 +474,7 @@ body:has(> .page .wq-board) :is(.top-home,.pill.sound) {border:2px solid var(--p
 body:has(> .page .wq-board) #chant-replay {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) #wq-submit {border:2px solid #17643F;color:#17643F;}
 body:has(> .page .sq-board) #sq-submit {border:2px solid #17643F;color:#17643F;}
+body:has(> .page .cq-board) #cq-submit {border:2px solid #17643F;color:#17643F;}
 body:has(> .page .cq-board) :is(.top-home,.pill.sound),
 body:has(> .page .sq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
@@ -575,6 +577,7 @@ body:has(> .page .sq-board) #celebrate-banner .new-mystery:active:not(:disabled)
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay):active:not(:disabled),
 body:has(> .page .sq-board) #chant-replay:active:not(:disabled),
 body:has(> .page .sq-board) #sq-submit:active:not(:disabled),
+body:has(> .page .cq-board) #cq-submit:active:not(:disabled),
 body:has(> .page .stacked-garages) .play-road button:active:not(:disabled),
 body:has(> .page .stacked-garages) #operation-switch:active,
 body:has(> .page .stacked-garages) .play-wheel:not(.is-fixed):not([aria-disabled="true"]):active {box-shadow:var(--pc-pressed)!important;}
@@ -672,6 +675,7 @@ body:has(> .page .sq-board) .pattern-eraser:not(.armed),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery,
 body:has(> .page .sq-board) #celebrate-banner .new-mystery,
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
+body:has(> .page .cq-board) #cq-submit,
 body:has(> .page .sq-board) #chant-replay,
 body:has(> .page .sq-board) #sq-submit {background:#fff;}
 /* Word Solve's BACKGROUND-changing states live AFTER the
@@ -689,20 +693,26 @@ body:has(> .page .wq-board) .wq-mic.listening {
 body:has(> .page .wq-board) .wq-key-small.wq-key-word {
   background:var(--mh-track);color:var(--mh-muted);border-color:transparent;box-shadow:none;
 }
-/* Count Solve's armed check (the separate-submit model,
- * 2026-12-30): the pad's ✓ key while a preview stands —
- * the confirm family's green fill (--good, math's keypad
- * ✓ face) with a white glyph and the shared raised ledge,
- * pulsing its invitation (cq-check-pulse, count-quest.css).
- * A background-changing state, so it lives here after the
- * whites list like the wq states above; registered as the
- * cq-key-live 'check-armed' variant. */
+/* Count Solve's armed check ADOPTS the ✓ submit's ready
+ * face (Matt, 2026-12-30, the white-background ruling
+ * applied to Count after Word #321 and Shapes #322): the
+ * #320 filled-green face (--good fill, white glyph) is
+ * deleted. The pad's ✓ key while a preview stands
+ * (cq-armed — the key exists only armed, so the armed
+ * state is its rest state) keeps the Button Whites face
+ * the whites list paints — no rule here repaints it — and
+ * reads ready exactly as the submits below do: the
+ * confirm-green ring (#17643F; declared here, not in the
+ * border section, because the pad key's own border is the
+ * shared cq-key-live rule in count-quest.css) and the
+ * shared wq-submit-pulse green glow. A face-changing
+ * state, so it lives here after the whites list like the
+ * wq states above; registered as the cq-key-live
+ * 'check-armed' variant. Reduced motion joins the shared
+ * block below. */
 body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed {
-  background:var(--good);border-color:var(--good);color:#fff;
-  animation:cq-check-pulse 1.6s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed {animation:none;}
+  border-color:#17643F;color:#17643F;
+  animation:wq-submit-pulse 2.2s ease-in-out infinite;
 }
 /* The ✓ submit's ready face (Matt, 2026-12-30: the button
  * "needs to look active, or selected, so they can submit
@@ -752,7 +762,18 @@ body:has(> .page .wq-board) #wq-submit.wq-submit-ready {
 body:has(> .page .sq-board) #sq-submit.wq-submit-ready {
   animation:wq-submit-pulse 2.2s ease-in-out infinite;
 }
+/* Count Solve's decoding ✓ submit joins the same ready
+ * treatment: it only ever appears armed (hidden until a
+ * preview stands), so its base rule carries the pulse —
+ * the face stays Button Whites (the whites list above),
+ * the ring is the confirm green of its border rule
+ * above, the check asset shows in its own paints. */
+body:has(> .page .cq-board) #cq-submit {
+  animation:wq-submit-pulse 2.2s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   body:has(> .page .wq-board) #wq-submit.wq-submit-ready,
-  body:has(> .page .sq-board) #sq-submit.wq-submit-ready { animation: none; }
+  body:has(> .page .sq-board) #sq-submit.wq-submit-ready,
+  body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed,
+  body:has(> .page .cq-board) #cq-submit { animation: none; }
 }

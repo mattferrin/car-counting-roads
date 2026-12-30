@@ -386,17 +386,17 @@
     },
     {
       "id": "counting-preview",
-      "label": "Count Solve \u2014 the preview: a digit tapped and standing faint in the answer place, the \u2713 lit green on the pad \u2014 taps only hear, the \u2713 is the answer",
+      "label": "Count Solve \u2014 the preview: a digit tapped and standing faint in the answer place, the \u2713 ringed green on the pad \u2014 taps only hear, the \u2713 is the answer",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=preview"
     },
     {
       "id": "counting-preview-zero",
-      "label": "Count Solve \u2014 the preview at zero: the empty scene, 0 tapped and standing faint, the \u2713 lit green on the pad",
+      "label": "Count Solve \u2014 the preview at zero: the empty scene, 0 tapped and standing faint, the \u2713 ringed green on the pad",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=preview-zero"
     },
     {
       "id": "counting-decode-preview",
-      "label": "Count Solve \u2014 the decoding preview: a quantity tapped and ringed as the preview, the \u2713 lit green beneath the choices \u2014 the \u2713 commits it",
+      "label": "Count Solve \u2014 the decoding preview: a quantity tapped and ringed as the preview, the \u2713 ringed green beneath the choices \u2014 the \u2713 commits it",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-preview"
     },
     {
