@@ -264,7 +264,7 @@ const AREAS = {
     prefixes: [],
     files: [
       'index.html', 'games.html', 'games.js', 'profiles.js',
-      'count-quest-card.js', 'word-quest-settings.js',
+      'word-quest-settings.js',
       'settings-ui-kit.js', 'counting-settings-ui.js',
       'solve-session.js', 'parent-games.js',
       'subject-badges.js',
@@ -571,7 +571,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'solve-pattern-host.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared Pattern host binding (the PowerTen host over the shared session + the shared pattern entry), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'count-quest-pattern.js', reason: 'quest silo subject at the root: Count Solve\u2019s thin naming wrapper over solve-pattern-host.js, loaded by count-quest.html at the slice root path' },
   { file: 'count-quest-pattern.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Pattern woven into Count Solve sessions: the shared strand, counter and celebration, state-by-state against Numbers)' },
-  { file: 'count-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve page and its game-list card)' },
+  { file: 'count-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve page, its unified-plan arrival/handoff, and the one-Solve game list)' },
   { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
   { file: 'count-quest-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve speech door: one utterance at a time, the tap-result lock and the transition stop)' },
   { file: 'count-staged-entry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Count Solve staged big-number entry, serving legality against the configured span, and the one keypad language shared with the arithmetic keypad)' },
@@ -585,7 +585,6 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'count-pad.js', reason: 'quest silo subject at the root: the Count Solve encoding digit pad (both entry modes: direct commit and staged composition) as a factory over the page controller\u2019s live state, loaded by count-quest.html at the slice root path' },
   { file: 'counting-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve bank)' },
   { file: 'counting-praise.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve praise rebalance: praise exclusive to the correct answer, a wrong pick\u2019s name the whole of its feedback, the vouched slices pinned byte-for-byte)' },
-  { file: 'count-quest-card.js', reason: 'site silo subject (the game list\u2019s Count Solve card, added when a counting operation is on in Parental Settings, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
   { file: 'counting-settings.test.cjs', reason: 'site silo suite (the counting pair inside the Parental Settings Numbers category + its persisted spans and switches): root until the dedicated site silo move, with every other site suite' },
   { file: 'theme-nouns.test.cjs', reason: 'site silo suite (the theme-noun guard: settings copy reads the world\u2019s nouns from theme-vocab.js and follows the world toggle live): root until the dedicated site silo move, with every other site suite' },
   { file: 'solve-session.js', reason: 'site silo subject (the picker capability registry and the unified Solve session plan, loaded by the game list, the gate, and the Solve pages at the slice root): root until the dedicated site silo move' },
@@ -719,7 +718,7 @@ const PAGE_LOADS = {
   'count-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-arrival.js', 'count-entry-display.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-arrival.js', 'count-entry-display.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
   },
 };
 
