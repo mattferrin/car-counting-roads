@@ -87,6 +87,7 @@
       ops: ops,
       firstPick: null,
       firstDir: null,
+      firstPreview: null,
       introducedIds: introducedIds,
       debutEligible: debutEligible,
       /* One encounter completed: advance the count the
@@ -125,6 +126,13 @@
       gate.encounters = 99; // seeded: the gate is satisfied by the link
       out.firstPick = { id: spec.shape, via: 'forced' };
       out.firstDir = spec.dir || null;
+      /* A preview seed (the counting scenario=preview
+       * precedent, in this fragment family's own key):
+       * the named shape stands as the encounter's preview
+       * on arrival, so one ✓ tap reproduces the submit —
+       * the controller stands it only if the dealt trio
+       * actually contains it, and consumes it once. */
+      out.firstPreview = spec.preview || null;
     } else {
       rotation.seed(Bank.ids());
       noteIntroduced();
@@ -135,14 +143,17 @@
   /* ---------- state-link parsing (fragment, /test/ only) ----------
    * The link is the session's initializer: v + kind + shape +
    * dir, each exactly once, nothing else (the counting-session
-   * rule). kind=shapes, shape is a Stage 1 id, dir is one of
-   * the two directions. Any defect is not a state link at
-   * all, and the page plays the ordinary session. */
+   * rule), plus the OPTIONAL preview key (a Stage 1 id, at
+   * most once — the preview seed above). kind=shapes, shape
+   * is a Stage 1 id, dir is one of the two directions. Any
+   * defect is not a state link at all, and the page plays
+   * the ordinary session. */
   function validPair(key, value) {
     if (key === 'v') return value === '1';
     if (key === 'kind') return value === 'shapes';
     if (key === 'shape') return !!Bank.shape(value);
     if (key === 'dir') return DIRECTIONS.indexOf(value) >= 0;
+    if (key === 'preview') return !!Bank.shape(value);
     return false;
   }
 
@@ -151,15 +162,16 @@
     if (!hash || hash === '#') return null;
     var params = new URLSearchParams(hash.slice(1));
     var seen = {};
-    var shape = null, dir = null;
+    var shape = null, dir = null, preview = null;
     for (var entry of params.entries()) {
       if (seen[entry[0]] || !validPair(entry[0], entry[1])) return null;
       seen[entry[0]] = true;
       if (entry[0] === 'shape') shape = entry[1];
       if (entry[0] === 'dir') dir = entry[1];
+      if (entry[0] === 'preview') preview = entry[1];
     }
     return (seen.v && seen.kind && shape && dir)
-      ? { shape: shape, dir: dir } : null;
+      ? { shape: shape, dir: dir, preview: preview } : null;
   }
 
   window.ShapesSession = { create: create, parseScenario: parseScenario,

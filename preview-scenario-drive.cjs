@@ -195,6 +195,8 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-shape' },
   { id: 'shapes-pentagon-find-name', label: 'Shape Solve — Pentagon, find the name (first encounter)',
     link: 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-name' },
+  { id: 'shapes-circle-find-shape-preview', label: 'Shape Solve — Circle, find the shape, the correct preview standing: tap the ✓ once to submit it — the celebration and Next must present even with sound off or dead (the soft-lock check)',
+    link: 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle' },
 ];
 
 function bootWindow(page, url) {

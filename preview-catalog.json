@@ -508,6 +508,11 @@
       "id": "shapes-pentagon-find-name",
       "label": "Shape Solve \u2014 Pentagon, find the name (first encounter)",
       "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-name"
+    },
+    {
+      "id": "shapes-circle-find-shape-preview",
+      "label": "Shape Solve \u2014 Circle, find the shape, the correct preview standing: tap the \u2713 once to submit it \u2014 the celebration and Next must present even with sound off or dead (the soft-lock check)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle"
     }
   ]
 }

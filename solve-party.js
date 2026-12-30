@@ -47,7 +47,26 @@
  * second exercise on, because its claim scope still
  * pointed at the arrival exercise) without leaving the
  * contract — celebration-sequence.test.cjs pins all of
- * this, and audio-arbitration.test.cjs guards the doors. */
+ * this, and audio-arbitration.test.cjs guards the doors.
+ *
+ * THE BOUNDED FALLBACK (Matt, 2026-12-30, the Shapes
+ * soft-lock on build b048142): the praise-first order is
+ * a sequencing rule, never a lock. A correct submit on
+ * the Shapes page stranded the player — choices and
+ * Hear again held by the result lock, no celebration,
+ * no Next anywhere — because the chain's waits are
+ * speech promises (clip loads, buffer endings) and with
+ * the device in a dead-audio state one of them never
+ * settled, so done never fired and present() never ran.
+ * A committed answer must ALWAYS reach its presentation:
+ * if the chain has not reported within COMMIT_BOUND_MS
+ * of the commit — or throws setting out — the contract
+ * presents anyway, as an interrupted presentation (the
+ * subjects' quiet-song kind), through the same
+ * once-guarded done. Healthy chains settle in seconds
+ * and never meet the bound; the bound is the difference
+ * between a long praise and a stuck screen. The bound
+ * is exposed on SolveParty so suites can shorten it. */
 (function (root) {
   'use strict';
 
@@ -74,13 +93,11 @@
       if (root.document.hidden) { deps.stopSpeech(); party.cancelAudio(); }
     });
     /* The commit contract (see the header): scope at the
-     * commit event, praise first, present only at the
-     * chain's completion — the done is once-guarded, so a
-     * chain that double-reports can never present twice,
-     * and a chain that never reports presents never (the
-     * subjects' chains all settle by construction: their
-     * doors fire done on completion, on a cut, and when
-     * no audio can sound at all). */
+     * commit event, praise first, present at the chain's
+     * completion — the done is once-guarded, so a chain
+     * that double-reports can never present twice, and a
+     * chain that never reports is presented by the bound
+     * above, as interrupted. */
     var commitSeq = 0;
     function celebrateCommitted(commit) {
       if (!commit) return;
@@ -88,13 +105,19 @@
         party.scopeExercise(commit.exerciseId + '/' + (++commitSeq));
       }
       var presented = false;
+      var boundMs = (root.SolveParty && root.SolveParty.COMMIT_BOUND_MS) ||
+        COMMIT_BOUND_MS;
+      var boundTimer = root.setTimeout(function () { done(true); }, boundMs);
       function done(interrupted) {
         if (presented) return;
         presented = true;
+        root.clearTimeout(boundTimer);
         if (commit.present) commit.present(interrupted === true);
       }
-      if (commit.praise) commit.praise(done);
-      else done(false);
+      try {
+        if (commit.praise) commit.praise(done);
+        else done(false);
+      } catch (e) { done(true); }
     }
     return { party: party, currentTheme: currentTheme,
       reducedMotion: reducedMotion,
@@ -102,5 +125,10 @@
       hideCelebration: function () { party.cancel(); } };
   }
 
-  root.SolveParty = { create: create };
+  /* The fallback bound (see the header): twenty seconds
+   * is beyond every subject's longest healthy praise
+   * chain (seconds each) and finite — a stuck screen is
+   * a wait of this length at worst, never forever. */
+  var COMMIT_BOUND_MS = 20000;
+  root.SolveParty = { create: create, COMMIT_BOUND_MS: COMMIT_BOUND_MS };
 })(typeof window === 'undefined' ? globalThis : window);
