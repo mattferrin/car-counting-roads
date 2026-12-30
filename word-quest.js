@@ -186,10 +186,32 @@
    * and the pattern step that follows a counted win is
    * presented and left through it from the Next handler
    * below. Absent the binding, the page plays as before. */
+  /* The encounter sections, stepped aside for a pattern
+   * visit and restored exactly as they stood: which sections
+   * are up is encounter state, so the restore is verbatim. */
+  var encounterAside = null;
+  function setEncounterAside(aside) {
+    var ids = ['encounter', 'naked', 'chant-replay'];
+    if (aside) {
+      encounterAside = ids.map(function (id) { return $(id).hidden; });
+      ids.forEach(function (id) { $(id).hidden = true; });
+    } else if (encounterAside) {
+      ids.forEach(function (id, i) { $(id).hidden = encounterAside[i]; });
+      encounterAside = null;
+    }
+  }
   var patternHost = window.WordQuestPattern ? window.WordQuestPattern.create({
     eqbar: document.querySelector('.eqbar'), $: $, doc: document,
     soundOn: function () { return soundOn; },
-    reducedMotion: reducedMotion
+    reducedMotion: reducedMotion,
+    /* The strip Undo's return visit (Count's page contract):
+     * available while an encounter of this page's own is in
+     * progress; the encounter steps aside for it as it stood,
+     * and leaving it resumes that encounter (Next, below). */
+    returnAvailable: function () {
+      return !!cur && !cur.complete;
+    },
+    onReturnVisit: function () { setEncounterAside(true); }
   }) : null;
   /* Warm the active words' canonical chant clips ahead of
    * play (the math sprites' pattern): only the rotation's
@@ -275,8 +297,19 @@
     stopSpeech(); // a new encounter's framing begins clean (stopForAdvance)
     var entry = rotation.entry(id);
     if (!entry) { nextTurn(); return; }
-    if (entry.stage === 5) { window.ReadingNaked.start(nakedShared(), id); return; }
-    if (MODE === 'decoding') { window.ReadingDecode.start(decodeShared(), entry); return; }
+    if (entry.stage === 5) {
+      window.ReadingNaked.start(nakedShared(), id);
+      /* The pattern seat (shared host): presented now the
+       * encounter stands, so the strip's Undo gate reads
+       * this encounter, not the last one. */
+      if (patternHost) patternHost.presentExercise();
+      return;
+    }
+    if (MODE === 'decoding') {
+      window.ReadingDecode.start(decodeShared(), entry);
+      if (patternHost) patternHost.presentExercise();
+      return;
+    }
     var word = W.wordById(id);
     cur = { id: id, stage: entry.stage, word: word,
       pos: entry.stage === 4 ? 0 : targetPos(entry), letterIdx: 0,
@@ -290,6 +323,9 @@
     $('pic-use').setAttribute('href', '#' + word.pic);
     $('captions').textContent = '';
     renderEquation(false);
+    /* The pattern seat, as Count seats it: after the
+     * encounter stands, before its chant. */
+    if (patternHost) patternHost.presentExercise();
     playChant(true);
   }
 
@@ -478,12 +514,33 @@
   $('new-mystery').addEventListener('click', function () {
     if (patternHost && patternHost.inVisit()) {
       /* Leaving the pattern screen settles the visit through
-       * the shared door the Solve pages leave it by; the word
-       * rotation then resumes exactly where it left off. The
-       * visit was this turn's pattern step, so the turn is
-       * complete: the handoff gets its chance before the next word. */
-      patternHost.leaveVisit();
+       * the shared door the Solve pages leave it by. A return
+       * visit is the exception: it resumes the encounter it
+       * belongs to (Count resumes its exercise the same way) —
+       * no rotation advance, no handoff; the banner closes. */
+      var wasReturn = patternHost.leaveVisit() === 'return';
       stopForAdvance();
+      if (wasReturn) {
+        hideCelebration();
+        setEncounterAside(false);
+        patternHost.presentExercise();
+        /* The stop above supersedes any chant in flight —
+         * safe for a new encounter, fatal for a resumed one
+         * whose current letter's choices never appeared.
+         * Re-run this encounter's chant for its current
+         * letter (a letter advance's own call); its finish
+         * reveals them. Encoding only: decoding and the
+         * naked capstone gate nothing on a chant. */
+        if (cur && !cur.complete && MODE === 'encoding' &&
+            cur.stage !== 5 &&
+            cur.liveFor !== cur.pos + ':' + (cur.letterIdx || 0)) {
+          playChant(false);
+        }
+        return;
+      }
+      /* The visit was this turn's pattern step, so the turn
+       * is complete: the handoff gets its chance before the
+       * next word. */
       if (trySolveHandoff()) return;
       nextTurn();
       return;
@@ -514,11 +571,6 @@
       voices.warm(rotation.active.map(function (w) { return w.id; }));
     }
     if (pick.via === 'forced') rotation.forcePlay(pick.id);
-    /* The pattern being built rides the exercise at the
-     * top, as it does a Solve exercise (shared host seat). */
-    if (patternHost && patternHost.presentExercise) {
-      patternHost.presentExercise();
-    }
     startEncounter(pick.id);
     chant.openEncounter(pick.id);
   }
