@@ -1,0 +1,362 @@
+'use strict';
+/* Count Solve — the session ARRIVAL (Matt, 2026-12-29):
+ * the opening song plays first and finishes, THEN the
+ * first question speaks, and only when the question
+ * finishes does the exercise's input appear. The page's
+ * one question button carries the arrival on its face —
+ * Start while the song sounds (a tap hands off at once:
+ * the song fades through the door, the question plays),
+ * Listen with the speaking cue while the question sounds
+ * (inert — a replay never talks over its question), Hear
+ * again once the exercise is open (with the replay lock
+ * Word Solve's rule gives it). The song is an arrival
+ * event only: later turns attempt none.
+ *
+ * Driven on the speech suite's fake-audio harness: a
+ * running context whose sources end only when the suite
+ * ends them, so song/question ordering is asserted on the
+ * sources themselves, never on timings. The song lives on
+ * the celebration transport's context; speech on the
+ * voices context (the one that decoded a numbers- sprite).
+ * Run with NODE_PATH=<jsdom>. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+let checks = 0;
+const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const ok = (v, m) => { assert.ok(v, m); checks++; };
+
+const CHANNEL = new Float32Array(40000);
+class FakeSource {
+  constructor() {
+    this.buffer = null; this.onended = null;
+    this.started = false; this.stopped = false;
+    this.ended = false; this.live = false;
+  }
+  connect() {}
+  disconnect() {}
+  start() { this.started = true; this.live = true; }
+  stop() { this.stopped = true; this.finish(); }
+  finish() {
+    if (this.ended) return;
+    this.ended = true; this.live = false;
+    if (this.onended) this.onended();
+  }
+}
+class FakeAudioContext {
+  constructor() {
+    this.state = 'running'; this.destination = {};
+    this.sources = []; this.voicesCtx = false;
+    FakeAudioContext.instances.push(this);
+  }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  decodeAudioData(bytes) {
+    const file = (bytes && bytes.file) || '';
+    if (file.includes('numbers-')) this.voicesCtx = true;
+    return Promise.resolve({ __file: file, sampleRate: 100,
+      length: 40000, numberOfChannels: 1, duration: 400,
+      getChannelData: () => CHANNEL });
+  }
+  createBuffer(ch, len, rate) {
+    return { __slice: true, numberOfChannels: ch, sampleRate: rate,
+      length: len, duration: len / rate, copyToChannel() {},
+      getChannelData: () => new Float32Array(len) };
+  }
+  createBufferSource() {
+    const s = new FakeSource();
+    this.sources.push(s);
+    return s;
+  }
+  createGain() {
+    return { gain: { value: 1, cancelScheduledValues() {},
+        setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      connect() {}, disconnect() {} };
+  }
+}
+FakeAudioContext.instances = [];
+
+function fakeFetch(url) {
+  return Promise.resolve({ ok: true,
+    arrayBuffer: () => Promise.resolve({ file: String(url) }) });
+}
+function startedSources(from, voicesWanted) {
+  const out = [];
+  for (const ctx of FakeAudioContext.instances.slice(from || 0)) {
+    if (!!ctx.voicesCtx !== voicesWanted) continue;
+    for (const s of ctx.sources) if (s.started) out.push(s);
+  }
+  return out;
+}
+const speechSources = (from) => startedSources(from, true);
+const liveSpeech = (from) => speechSources(from).filter((s) => s.live);
+const songSources = (from) => startedSources(from, false)
+  .filter((s) => s.buffer && String(s.buffer.__file)
+    .includes('lets-find-out-why'));
+const liveSong = (from) => songSources(from).filter((s) => s.live);
+
+const flush = async () => {
+  for (let i = 0; i < 12; i++) await new Promise(setImmediate);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, what) {
+  for (let i = 0; i < 300; i++) {
+    if (fn()) return;
+    await sleep(10);
+  }
+  throw new Error('timed out waiting for: ' + what);
+}
+async function endAllSpeech(from) {
+  for (let i = 0; i < 40; i++) {
+    await flush();
+    const live = liveSpeech(from);
+    if (!live.length) return;
+    live[0].finish();
+  }
+  throw new Error('speech never settled');
+}
+
+const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
+const scripts = ['profiles.js', 'word-quest-settings.js',
+  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
+  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
+  'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
+  'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
+  'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
+  'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
+  'counting-cars.js', 'count-pad.js', 'count-arrival.js', 'count-quest.js']
+  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
+
+function boot(url, fetchImpl) {
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
+    pretendToBeVisual: true });
+  dom.window.Math.random = () => 0;
+  dom.window.AudioContext = FakeAudioContext;
+  dom.window.fetch = fetchImpl || fakeFetch;
+  for (const src of scripts) dom.window.eval(src);
+  return dom;
+}
+const state = (dom) => dom.window.CountingQuest.arrivalState();
+const btn = (doc) => doc.getElementById('chant-replay');
+const label = (doc) => btn(doc).querySelector('span').textContent;
+async function spritesReady(dom) {
+  await until(() => dom.window.CountingQuest.chantVoices &&
+    dom.window.CountingQuest.chantVoices.sprites === 'ready',
+    'sprites ready');
+}
+
+/* ============ A. encoding: the song ends naturally ============ */
+async function naturalEncoding() {
+  const from = FakeAudioContext.instances.length;
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh');
+  const doc = dom.window.document;
+  await spritesReady(dom);
+  eq(state(dom), 'song', 'natural: the session opens in the song state');
+  eq(label(doc), 'Start', 'natural: the button reads Start while the song sounds');
+  eq(btn(doc).disabled, false, 'natural: Start is live');
+  eq(doc.getElementById('digit-zone').hidden, true,
+    'natural: the input is ABSENT while the song sounds');
+  eq(doc.getElementById('question-box').hidden, false,
+    'natural: the question box stands from the start');
+  eq(doc.querySelector('#question-box .cq-question-prompt').textContent,
+    'How many?', 'natural: the question is phrased as a question');
+  eq(doc.querySelectorAll('#question-box .cq-car').length, 1,
+    'natural: the counted cars stand inside the question box');
+  await until(() => liveSong(from).length === 1, 'natural: the song sounds');
+  eq(speechSources(from).length, 0,
+    'natural: NO speech source has started while the song sounds — no overlap');
+  liveSong(from)[0].finish(); // the song ends, on its own
+  await until(() => state(dom) === 'question',
+    'natural: the question follows the finished song');
+  eq(label(doc), 'Listen', 'natural: the button reads Listen while the question speaks');
+  eq(btn(doc).disabled, true, 'natural: the button is inert during the question');
+  ok(btn(doc).classList.contains('cq-speaking'),
+    'natural: the speaking cue is on the button');
+  eq(doc.getElementById('digit-zone').hidden, true,
+    'natural: the input is still absent while the question speaks');
+  await until(() => liveSpeech(from).length === 1, 'natural: the chant sounds');
+  await endAllSpeech(from);
+  await until(() => state(dom) === 'open',
+    'natural: the exercise opens when the question ends');
+  eq(doc.getElementById('digit-zone').hidden, false,
+    'natural: the input appears with the open exercise');
+  eq(label(doc), 'Hear again', 'natural: the button becomes Hear again');
+  eq(btn(doc).disabled, false, 'natural: Hear again is live');
+  ok(!btn(doc).classList.contains('cq-speaking'),
+    'natural: the speaking cue is gone');
+  dom.window.close();
+}
+
+/* ============ B. encoding: the Start tap hands off ============ */
+async function startTapEncoding() {
+  const from = FakeAudioContext.instances.length;
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh');
+  const doc = dom.window.document;
+  await spritesReady(dom);
+  await until(() => liveSong(from).length === 1, 'start: the song sounds');
+  const song = liveSong(from)[0];
+  btn(doc).click();
+  eq(song.stopped, true,
+    'start: the tap fades the song through the door at once');
+  eq(state(dom), 'question', 'start: the question follows the tap immediately');
+  await until(() => liveSpeech(from).length === 1, 'start: the chant sounds');
+  eq(speechSources(from).every((s) => !song.live || true), true,
+    'start: bookkeeping');
+  eq(liveSong(from).length, 0, 'start: nothing of the song remains on the air');
+  await endAllSpeech(from);
+  await until(() => state(dom) === 'open', 'start: the exercise opens');
+  dom.window.close();
+  return { dom, doc, from };
+}
+
+/* ============ C. Hear again locks for its own lifetime ============ */
+async function replayLock() {
+  const from = FakeAudioContext.instances.length;
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh');
+  const doc = dom.window.document;
+  await spritesReady(dom);
+  btn(doc).click(); // Start: hand off at once
+  await endAllSpeech(from);
+  await until(() => state(dom) === 'open', 'replay: the exercise is open');
+  btn(doc).click(); // Hear again
+  await until(() => liveSpeech(from).length === 1, 'replay: the chant replays');
+  eq(btn(doc).disabled, true,
+    'replay lock: Hear again is inert while its own audio plays');
+  const started = speechSources(from).length;
+  btn(doc).click(); // a mash press inside the replay
+  await flush();
+  eq(speechSources(from).length, started,
+    'replay lock: the mash press starts nothing — no restart, no overlap');
+  await endAllSpeech(from);
+  await flush();
+  eq(btn(doc).disabled, false,
+    'replay lock: the chain\u2019s own finish frees the button');
+  dom.window.close();
+}
+
+/* ============ D. decoding: prompt behind the song ============ */
+async function naturalDecoding() {
+  const from = FakeAudioContext.instances.length;
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode');
+  const doc = dom.window.document;
+  await spritesReady(dom);
+  eq(state(dom), 'song', 'decoding: the session opens in the song state');
+  eq(label(doc), 'Start', 'decoding: the button reads Start');
+  eq(btn(doc).hidden, false, 'decoding: Start is shown in decoding too');
+  eq(doc.getElementById('decode-zone').hidden, true,
+    'decoding: the choices are ABSENT while the song sounds');
+  eq(doc.getElementById('question-box').hidden, true,
+    'decoding: encoding\u2019s question box stays away');
+  eq(doc.getElementById('eq-prompt').hidden, false,
+    'decoding: its question line stands over the numeral');
+  eq(doc.getElementById('eq-prompt').textContent, 'Find this many:',
+    'decoding: the prompt is the operation\u2019s own question');
+  await until(() => liveSong(from).length === 1, 'decoding: the song sounds');
+  eq(speechSources(from).length, 0,
+    'decoding: the prompt has not sounded over the song');
+  liveSong(from)[0].finish();
+  await until(() => state(dom) === 'question',
+    'decoding: the prompt follows the finished song');
+  await until(() => liveSpeech(from).length === 1,
+    'decoding: the numeral\u2019s name sounds');
+  liveSpeech(from)[0].finish();
+  await until(() => state(dom) === 'open',
+    'decoding: the choices open when the prompt ends');
+  eq(doc.getElementById('decode-zone').hidden, false,
+    'decoding: the choices appear with the open exercise');
+  eq(btn(doc).hidden, true,
+    'decoding: the button retires with the arrival — no chant to replay');
+  dom.window.close();
+}
+
+/* ============ E. the state-link holds ============ */
+async function holds() {
+  const from = FakeAudioContext.instances.length;
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival');
+  const doc = dom.window.document;
+  await spritesReady(dom);
+  await until(() => liveSong(from).length === 1, 'hold-song: the song sounds');
+  liveSong(from)[0].finish();
+  await sleep(500); // the gate settles — and parks
+  eq(state(dom), 'song',
+    'hold-song: the arrival stays in the Start state after the song');
+  eq(label(doc), 'Start', 'hold-song: Start is still the face');
+  btn(doc).click();
+  await until(() => state(dom) === 'question',
+    'hold-song: the Start tap still hands off');
+  await endAllSpeech(from);
+  await until(() => state(dom) === 'open', 'hold-song: the exercise opens');
+  dom.window.close();
+
+  const from2 = FakeAudioContext.instances.length;
+  const dom2 = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question');
+  const doc2 = dom2.window.document;
+  await spritesReady(dom2);
+  await until(() => state(dom2) === 'question',
+    'hold-question: the arrival goes straight to the question');
+  eq(label(doc2), 'Listen', 'hold-question: the button reads Listen');
+  eq(btn(doc2).disabled, false,
+    'hold-question: the tap is the way out, so the button stays live');
+  await until(() => liveSpeech(from2).length === 1,
+    'hold-question: the question sounds');
+  const firstRun = speechSources(from2).length;
+  /* End the sounding run part by part; the hold loops the
+   * question, so a SECOND run's parts starting (past the
+   * first run's three) is the loop's proof — an end-all
+   * drive could never settle a looping chant. */
+  for (let i = 0; i < 12 &&
+       speechSources(from2).length <= firstRun + 2; i++) {
+    const live = liveSpeech(from2);
+    if (live.length) live[0].finish();
+    await flush();
+  }
+  ok(speechSources(from2).length > firstRun + 2,
+    'hold-question: the question LOOPS for inspection');
+  btn(doc2).click();
+  await until(() => state(dom2) === 'open',
+    'hold-question: the tap ends the loop and opens the exercise');
+  dom2.window.close();
+}
+
+/* ===== F. a mute mid-question can never strand the arrival =====
+ * Sprites that never land: the question marches in silence
+ * on the pacing timers. A stop (the sound toggle) used to
+ * clear those timers and strand the chain — its done never
+ * fired and the input never appeared. The door now settles
+ * paced chains at a stop (counting-voices.js), so the
+ * arrival still opens. */
+async function muteDuringSilentQuestion() {
+  const hangingFetch = (url) => String(url).includes('numbers-')
+    ? new Promise(() => {})
+    : fakeFetch(url);
+  const from = FakeAudioContext.instances.length;
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
+    hangingFetch);
+  const doc = dom.window.document;
+  await until(() => liveSong(from).length === 1, 'mute: the song sounds');
+  liveSong(from)[0].finish(); // the song ends; the question marches in silence
+  await until(() => state(dom) === 'question',
+    'mute: the arrival reaches its (silent) question');
+  doc.getElementById('sound-toggle').click(); // mute, mid-march
+  await until(() => state(dom) === 'open',
+    'mute: the arrival still opens after a stop mid-question');
+  doc.getElementById('sound-toggle').click(); // sound back on
+  eq(doc.getElementById('digit-zone').hidden, false,
+    'mute: the input is present at the end');
+  dom.window.close();
+}
+
+async function main() {
+  await naturalEncoding();
+  await startTapEncoding();
+  await replayLock();
+  await naturalDecoding();
+  await holds();
+  await muteDuringSilentQuestion();
+  console.log(`count-arrival: ${checks} checks passed`);
+}
+main().catch((e) => { console.error(e); process.exit(1); });

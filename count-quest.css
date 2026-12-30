@@ -24,10 +24,19 @@
 
 /* Hear again: the shared speaker artwork beside two
  * early-reader words, sized the way the nav's sound pill
- * sizes its own lt icon (the word page's rule, shared). */
+ * sizes its own lt icon (the word page's rule, shared).
+ * The same button carries the arrival's states on its face
+ * (Start, then Listen, then Hear again — count-arrival.js):
+ * while the question speaks it wears the speaking cue, a
+ * gentle pulse on the speaker itself. */
 #chant-replay { display: inline-flex; align-items: center; gap: 6px; }
 #chant-replay[hidden] { display: none; }
 #chant-replay .lt-icon { width: 22px; height: 22px; }
+#chant-replay.cq-speaking .lt-icon { animation: cq-speak-pulse .9s ease-in-out infinite; }
+@keyframes cq-speak-pulse {
+  0%, 100% { transform: scale(1); opacity: .7; }
+  50% { transform: scale(1.22); opacity: 1; }
+}
 .eqbar .toggles { margin-bottom: 8px; position: relative; z-index: 2; }
 
 /* ---- the equation's number states ---- */
@@ -38,6 +47,28 @@
 /* Decoding's numeral is one group: it sits centred in the
  * bar, asking and answered alike. */
 .equation.cq-eq-centred { justify-content: center; }
+
+/* ---- the question box ----
+ * The question, boxed as a question (Matt, 2026-12-29): the
+ * prompt line over the question's content — "How many?"
+ * over encoding's cars here in the encounter; decoding's
+ * "Find this many:" over its numeral in the bar, same class,
+ * same treatment. The box wears the ten-frame's own card
+ * language (the shared line colour, a translucent ground),
+ * no new scenery. */
+.cq-question {
+  border: 2px solid var(--mh-line); border-radius: 16px;
+  background: rgba(255, 255, 255, .45);
+  padding: 10px 8px 6px; margin-top: 10px;
+}
+.cq-question[hidden] { display: none; }
+.cq-question-prompt {
+  margin: 0; text-align: center;
+  font-size: 26px; font-weight: 800; color: var(--mh-ink);
+}
+.cq-question .cq-quantity { padding-top: 4px; }
+.eqbar .cq-question-prompt { margin: 0 0 2px; }
+.eqbar .cq-question-prompt[hidden] { display: none; }
 
 /* ---- the cars ----
  * A quantity stands as individual cars, never a badge: a
@@ -137,4 +168,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cq-car { transition: none; }
+  #chant-replay.cq-speaking .lt-icon { animation: none; }
 }

@@ -20,7 +20,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-keyboard.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
+  'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
   'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']

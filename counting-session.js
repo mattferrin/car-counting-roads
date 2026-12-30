@@ -84,7 +84,14 @@
    * not a state link at all, and the page treats the arrival
    * as an ordinary one — reading-session's rule, copied
    * because the two parsers guard two pages. */
-  var SCENARIOS = ['fresh', 'decode', 'tens', 'decode-tens'];
+  /* 'arrival' / 'arrival-question' are the arrival state
+   * links (dev-config's Test links): ordinary encoding
+   * sessions whose arrival the controller parks in the
+   * Start state / loops in the question state, so those
+   * states can be dropped into directly (count-arrival.js).
+   * They seed nothing else — the session is the fresh one. */
+  var SCENARIOS = ['fresh', 'decode', 'tens', 'decode-tens',
+    'arrival', 'arrival-question'];
 
   function validPair(key, value) {
     if (key === 'v') return value === '1';

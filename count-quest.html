@@ -230,6 +230,11 @@ body.startup-blocked .page{visibility:hidden}
          equation: the numeral being built stands as digits and
          the missing digit is the equation's own dashed ? box;
          decoding's numeral stands alone, centred. -->
+    <!-- Decoding's question line, standing over its numeral
+         in the bar (encoding's stands over its cars, in the
+         question box below): one prompt treatment, the
+         content where each operation keeps it. -->
+    <p class="cq-question-prompt" id="eq-prompt" hidden>Find this many:</p>
     <div class="equation" id="count-equation" role="heading" aria-label="Number problem"></div>
     <div class="toggles">
       <button type="button" id="chant-replay" class="pill" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
@@ -244,9 +249,14 @@ body.startup-blocked .page{visibility:hidden}
          presented through the banner and the pattern strip
          above — never a section of this page. -->
     <section id="encounter" hidden>
-      <!-- Encoding's given: the quantity itself. Hidden in
-           decoding, where the quantity is the answer. -->
-      <div class="cq-quantity" id="quantity-zone"></div>
+      <!-- Encoding's question, boxed as a question: "How
+           many?" over the quantity itself — the child sees
+           what she is answering. Hidden in decoding, where
+           the numeral in the bar is the question. -->
+      <div class="cq-question" id="question-box">
+        <p class="cq-question-prompt">How many?</p>
+        <div class="cq-quantity" id="quantity-zone"></div>
+      </div>
       <!-- The board: the answer surface of the encounter. In
            encoding it is the digit pad; in decoding the
            numeral is the prompt and the car groups below it
@@ -293,6 +303,7 @@ body.startup-blocked .page{visibility:hidden}
 <script src="word-quest-celebration.js" defer></script>
 <script src="solve-sound.js" defer></script>
 <script src="solve-party.js" defer></script>
-<script src="counting-cars.js" defer></script><script src="count-pad.js" defer></script><script src="count-quest.js" defer></script>
+<script src="solve-framing.js" defer></script>
+<script src="counting-cars.js" defer></script><script src="count-pad.js" defer></script><script src="count-arrival.js" defer></script><script src="count-quest.js" defer></script>
 </body>
 </html>

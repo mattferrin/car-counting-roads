@@ -70,6 +70,7 @@
   function soundOn() { return soundToggle.on(); }
 
   var chantToken = 0;
+  var deferQuestion = false; // the arrival turn's question is the arrival module's to run
   var lastChant = ''; // the last chant's string, as DATA (spoken, never shown)
   function stopSpeech() {
     chantToken++;
@@ -98,6 +99,7 @@
    * alone now — a wrong name is feedback, not a result
    * to sit through.) */
   var resultLock = null; // { digit } on the pad, { chipEl } in decoding
+  var replayLock = false; // Hear again's own lock, for its replay's lifetime
   function beginResult(mark) {
     resultLock = mark;
     syncResultLock();
@@ -119,7 +121,7 @@
       buildPad();
     }
     var replay = $('chant-replay');
-    if (replay) replay.disabled = !!resultLock;
+    if (replay) replay.disabled = !!(resultLock || replayLock);
   }
 
   /* ---------- wrong-pick feedback ----------
@@ -196,6 +198,37 @@
     }
   }) : null;
 
+  /* ---------- the session arrival (count-arrival.js) ----------
+   * The first turn's framing: song, then question, then input,
+   * through the shared framing gate; later turns never see it. */
+  var arrivalDone = false;
+  var arrival = window.CountArrival ? window.CountArrival.create({
+    $: $, party: party,
+    hold: spec.scenario === 'arrival' ? 'song'
+      : spec.scenario === 'arrival-question' ? 'question' : null,
+    mode: function () { return MODE; },
+    openingId: function () { return 'cq-arrival-' + (cur ? cur.id : '0'); },
+    runQuestion: function (done) { runArrivalQuestion(done); },
+    setInput: function (open) { setArrivalInput(open); },
+    stopSpeech: stopSpeech
+  }) : null;
+  /* The arrival's question: the encounter's own opening
+   * utterance (see count-arrival.js for the sequence). */
+  function runArrivalQuestion(done) {
+    if (!cur) { done(); return; }
+    if (MODE === 'decoding') {
+      if (cur.stage <= 2) speakDigitName(cur.value, done);
+      else done();
+      return;
+    }
+    if (cur.stage <= 3) playChant(done);
+    else { lastChant = ''; done(); }
+  }
+  function setArrivalInput(open) {
+    var zone = MODE === 'decoding' ? 'decode-zone' : 'digit-zone';
+    $(zone).hidden = !open;
+  }
+
   /* The chant's voices alternate per encounter, the word
    * chant's discipline: this encounter's whole number speaks
    * in voice A, its counted steps in voice B. */
@@ -228,6 +261,8 @@
     lines.push('last played: ' + (rotation.lastPlayed || '—'));
     return lines.join('\n');
   };
+  window.CountingQuest.arrivalState = function () {
+    return arrival ? arrival.state() : 'none'; };
   window.CountingQuest.patternText = function () {
     var state = patternHost ? patternHost.sessionState() : null;
     var a = PP.analyze(state && state.patternPlay
@@ -325,6 +360,8 @@
     $('decode-zone').hidden = true;
     $('digit-zone').hidden = false;
     $('quantity-zone').hidden = false;
+    $('question-box').hidden = false;
+    $('eq-prompt').hidden = true;
     var qz = $('quantity-zone');
     qz.textContent = '';
     var group = carGroup(value, entry.stage <= 2, false,
@@ -338,28 +375,39 @@
     /* The pattern being built rides this exercise at the
      * top, as it does a Solve exercise. */
     if (patternHost) patternHost.presentExercise();
-    if (entry.stage <= 3) playChant();
+    if (entry.stage <= 3) { if (!deferQuestion) playChant(); }
     else lastChant = '';
   }
 
-  function playChant() {
+  function playChant(done) {
     lastChant = Bank.chantText(cur.value);
     unlightCars();
-    runChant(++chantToken);
+    runChant(++chantToken, done);
   }
-  function runChant(token) {
-    chantWith(token, cur.value, function () {}, function () {
+  function runChant(token, done) {
+    chantWith(token, cur.value, done || function () {}, function () {
       party.fadeMusic();
     });
   }
 
   /* Hear again is AUDIO ONLY (the word page's rule): it
-   * replays the chant and touches nothing else. */
+   * replays the chant and touches nothing else. During the
+   * arrival the button is the arrival module's (Start /
+   * Listen); after it, the replay LOCKS for its own lifetime
+   * (Word Solve's rule, Matt, 2026-12-29): a mash press
+   * inside it is ignored whole, and the chain's own done,
+   * played out or cut, frees it. */
   $('chant-replay').addEventListener('click', function () {
-    if (!cur || MODE !== 'encoding' || resultLock) return;
+    if (arrival && arrival.press()) return;
+    if (!cur || MODE !== 'encoding' || resultLock || replayLock) return;
     lastChant = Bank.chantText(cur.value);
     unlightCars();
-    runChant(++chantToken);
+    replayLock = true;
+    syncResultLock();
+    runChant(++chantToken, function () {
+      replayLock = false;
+      syncResultLock();
+    });
   });
 
   function renderEquation(revealed) {
@@ -436,6 +484,7 @@
           value * 8 + (cur ? cur.stage : 1));
       },
       show: show, hideCelebration: hideCelebration,
+      questionDeferred: function () { return deferQuestion; },
       noteChant: function (text) { lastChant = text; },
       speakPromptName: function (value) {
         if (voices && voices.speakName) {
@@ -523,8 +572,15 @@
     session.firstPick = null;
     if (!pick) return;
     if (pick.via === 'forced') rotation.forcePlay(pick.id);
+    encountersStarted++;
+    /* The session's first turn is the ARRIVAL: its question
+     * is deferred to the arrival module, behind the opening
+     * song. Later turns ask at once and attempt no song. */
+    var isArrival = !!arrival && !arrivalDone;
+    deferQuestion = isArrival;
     startEncounter(pick.id);
-    party.playOpening('cq-' + (++encountersStarted) + '-' + pick.id);
+    deferQuestion = false;
+    if (isArrival) { arrivalDone = true; arrival.begin(); }
   }
 
   function releaseGate() {

@@ -257,6 +257,10 @@
       if (!transport || !transport.findOutWhyAttempt) return null;
       return transport.findOutWhyAttempt();
     }
+    function openingPlaying() {
+      if (!transport || !transport.findOutWhyPlaying) return false;
+      return transport.findOutWhyPlaying();
+    }
     /* Narration has begun: EVERY song yields — the
      * transport's own rule (in Solve, new narration fades
      * the jingles wholesale). This page's port once faded
@@ -278,7 +282,7 @@
 
     return { present: present, cancel: cancel, cancelAudio: cancelAudio,
       playOpening: playOpening, openingAttempt: openingAttempt,
-      fadeMusic: fadeMusic, warmJingles: warmJingles };
+      openingPlaying: openingPlaying, fadeMusic: fadeMusic, warmJingles: warmJingles };
   }
 
   window.WordQuestCelebration = { create: create };

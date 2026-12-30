@@ -133,6 +133,13 @@ async function until(fn, what) {
   }
   throw new Error('timed out waiting for: ' + what);
 }
+/* The arrival's Start handoff: the tap fades the song and
+ * the exercise's question sounds (count-arrival.js). */
+async function startHandoff(doc, from) {
+  doc.getElementById('chant-replay').click();
+  await until(() => liveSpeech(from).length === 1,
+    'arrival: the question sounds after the Start handoff');
+}
 /* End live speech sources one at a time, letting each
  * chain step start the next, until the door is quiet. */
 async function endAllSpeech(from) {
@@ -157,7 +164,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-pad.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-pad.js', 'count-arrival.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url) {
@@ -251,9 +258,15 @@ async function encodingSection() {
     await until(() => dom.window.CountingQuest.chantVoices &&
       dom.window.CountingQuest.chantVoices.sprites === 'ready',
       'encoding: sprites ready');
-    // The opening chant paced out in silence at boot (the
-    // sprites were still loading); let its march finish.
-    await sleep(2200);
+    // The arrival owns the first exercise (count-arrival.js):
+    // the Start tap hands off to the chant; ending it opens.
+    eq(dom.window.CountingQuest.arrivalState(), 'song',
+      'arrival: the session opens in the song state');
+    await startHandoff(doc, from);
+    await endAllSpeech(from);
+    await flush();
+    eq(dom.window.CountingQuest.arrivalState(), 'open',
+      'arrival: the exercise opens when its question ends');
 
     // A wrong small key: its name sounds, UNLOCKED.
     key(doc, '7').click();
@@ -363,6 +376,12 @@ async function decodingSection() {
     await until(() => dom.window.CountingQuest.chantVoices &&
       dom.window.CountingQuest.chantVoices.sprites === 'ready',
       'decoding: sprites ready');
+    // The arrival, decoding side: Start hands off to the prompt.
+    await startHandoff(doc, from);
+    liveSpeech(from)[0].finish();
+    await flush();
+    eq(dom.window.CountingQuest.arrivalState(), 'open',
+      'decoding arrival: the choices open when the prompt ends');
     const chips = [...doc.querySelectorAll('.cq-chip')];
     const rival = chips.find((c) => c.dataset.role === 'rival');
     const other = chips.find((c) => c.dataset.role === 'other');

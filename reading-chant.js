@@ -57,16 +57,18 @@
 
     /* The framing gate (arrival and rescue alike): the chant
      * waits for the song to start or the attempt to settle,
-     * bounded by the defer window plus a cold-load allowance. */
+     * bounded by the defer window plus a cold-load allowance.
+     * The gate is the Solve pages' ONE shared framing gate
+     * (solve-framing.js), armed here at its 'attempt' settle. */
+    var framingGate = window.SolveFraming
+      ? window.SolveFraming.gate() : null;
     function framedChant(tok, opening, armWatchdog) {
       var begin = function () {
         if (tok === token()) runChant(tok, armWatchdog);
       };
-      if (opening && opening.promise) {
-        var gone = false;
-        var go = function () { if (!gone) { gone = true; begin(); } };
-        opening.promise.then(go, go);
-        setTimeout(go, 3500);
+      if (opening && opening.promise && framingGate) {
+        framingGate.arm({ attempt: opening, settle: 'attempt',
+          boundMs: 3500, run: begin });
       } else begin();
     }
 
