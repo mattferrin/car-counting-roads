@@ -151,6 +151,7 @@ const AREAS = {
       'quest-prediction.test.cjs', 'quest-progression.test.cjs',
       'quest-completion.test.cjs', 'quest-review.test.cjs',
       'quest-preview.test.cjs', 'quest-preview-pattern.test.cjs',
+      'quest-preview-catalog.test.cjs',
       'parent-config.test.cjs', 'level-picker.test.cjs',
       'release-check.test.cjs',
       'quest-celebration.test.cjs', 'quest-super-mystery.test.cjs',
@@ -407,12 +408,12 @@ const PER_FILE_EXCEPTIONS = [
   },
   {
     file: 'preview-catalog.json',
-    suites: ['quest-preview.test.cjs', 'quest-preview-pattern.test.cjs'],
+    suites: ['quest-preview.test.cjs', 'quest-preview-pattern.test.cjs', 'quest-preview-catalog.test.cjs'],
     reason: 'the preview scenario catalog data; the preview suites verify its goldens and the index page against it',
   },
   {
     file: 'preview-scenario-drive.cjs',
-    suites: ['quest-preview.test.cjs', 'quest-preview-pattern.test.cjs'],
+    suites: ['quest-preview.test.cjs', 'quest-preview-pattern.test.cjs', 'quest-preview-catalog.test.cjs'],
     reason: 'the preview catalog driver shared by the preview suites and the regeneration script; no prefix claims the preview- root files',
   },
 ];
@@ -487,6 +488,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'quest-preview-early.js', reason: 'quest silo subject at the root: the preview fragment parser, split from quest-preview.js so both Solve pages can load it ahead of adult-nav.js, beside every other quest-* module' },
   { file: 'quest-preview.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject' },
   { file: 'quest-preview-pattern.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the preview kind=pattern state links, split from quest-preview.test.cjs at the size cap)' },
+  { file: 'quest-preview-catalog.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the preview catalog and the generated dev-config index block, split from quest-preview.test.cjs at the size cap)' },
   { file: 'power-song.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subjects (the Power lesson and the shared song transport)' },
   { file: 'power-song-dominance.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson song\'s dominance over the move lifecycle, split from power-song.test.cjs at the size cap)' },
   { file: 'power-song-story.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson song\'s settled state after the story-layer step back — the stray-dancer fix and the green fix pinned, split from power-song.test.cjs at the size cap)' },
