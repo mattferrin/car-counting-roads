@@ -73,6 +73,7 @@ function wiringTenOnlyHold() {
      pot.includes('releaseTenEmphasis();'),
     'while the song\'s ten emphasis holds it is the ONLY emphasis: the settled answer box is held hidden (the final-box sync honours the flag) and stopSongDance releases the hold');
   ok(pot.includes('function drawCompletionTenBox()') &&
+     pot.includes('drawSongTenBox(anchor, finalCars)') &&
      (pot.match(/drawCompletionTenBox\(\);/g) || []).length === 2,
     'the main exercise\'s settled completion draws the ten\'s outline beside the answer box at both settle points — arriving at the answer never retires the ten (Matt, 2026-12-30)');
 }
@@ -293,6 +294,8 @@ async function driveSpeakFinalTen(page, op, problem) {
     ok(!!t.d.querySelector('.power-ten-tenbox:not(.power-ten-finalbox)') &&
        !!t.d.querySelector('.power-ten-finalbox'),
       op + ': at the settled completion the ten keeps its green outline beside the answer\'s blue one');
+    /* Subtraction's wide outer ring needs real geometry to trigger (jsdom
+     * clusters the whole ten into one group): wiring-pinned, browser-proven. */
     speak.click();
     /* The song's final ten: the derived cue list runs on
      * the operation's own part — addition 8.72s in,
