@@ -3602,9 +3602,9 @@
           playCue: function (kind) { return questAudio.playPowerCue ? questAudio.playPowerCue(kind, 'addition') : null; },
           cues: function (kind) { return questAudio.powerCues ? questAudio.powerCues(kind, 'addition') : null; },
           warm: function () { if (questAudio.warmPowerCue) questAudio.warmPowerCue('question1', 'addition'); },
-          playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong() : null; },
-          playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying() : false; },
-          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; },
+          playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong('addition') : null; },
+          playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying('addition') : false; },
+          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong('addition') : null; },
           sounding: function () { return questAudio.powerSounding ? questAudio.powerSounding() : false; }
         },
         anchors: function (spec) {

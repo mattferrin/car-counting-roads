@@ -108,12 +108,12 @@ async function transportDominanceStops() {
   const s = freshAudio();
   try {
     s.audio.setJingleExercise('ex1');
-    const hs = s.audio.playPowerSong();
+    const hs = s.audio.playPowerSong('addition');
     ok(!!hs && await hs.promise === true, 'the full song starts');
     const songSrc = s.log.starts[0];
     s.audio.stopSpeech(); s.audio.beginMove();
     s.audio.closeSongWindows(); s.audio.interruptSongWindows();
-    ok(s.audio.powerSongPlaying() === true &&
+    ok(s.audio.powerSongPlaying('addition') === true &&
        !s.log.stops.some((x) => x.src === songSrc),
       'the move lifecycle leaves the full song playing too');
     songSrc.onended();

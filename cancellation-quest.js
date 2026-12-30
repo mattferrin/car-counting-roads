@@ -3538,9 +3538,9 @@
           playCue: function (kind) { return questAudio.playPowerCue ? questAudio.playPowerCue(kind, 'cancellation') : null; },
           cues: function (kind) { return questAudio.powerCues ? questAudio.powerCues(kind, 'cancellation') : null; },
           warm: function () { if (questAudio.warmPowerCue) questAudio.warmPowerCue('question1', 'cancellation'); },
-          playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong() : null; },
-          playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying() : false; },
-          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong() : null; },
+          playSong: function () { return questAudio.playPowerSong ? questAudio.playPowerSong('cancellation') : null; },
+          playingSong: function () { return questAudio.powerSongPlaying ? questAudio.powerSongPlaying('cancellation') : false; },
+          fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong('cancellation') : null; },
           sounding: function () { return questAudio.powerSounding ? questAudio.powerSounding() : false; }
         },
         anchors: function (spec) {

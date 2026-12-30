@@ -207,21 +207,21 @@ async function assertSongFinalTen(t, op, tenCars) {
     op + ': on Speak the answer digit is dimmed while the ten holds');
 }
 
-/* Walk the song cue by cue (absolute slice times):
- * every board cue must dance the SAME elements its piece
- * danced — split the part that split, part the part that
- * moved, rest the remainder side — never a group
- * re-resolved from the finished board. */
+/* Walk the song cue by cue (times relative to the
+ * operation's own part — the replay sings only that part,
+ * so both operations walk the same clock): every board
+ * cue must dance the SAME elements its piece danced —
+ * split the part that split, part the part that moved,
+ * rest the remainder side — never a group re-resolved
+ * from the finished board. */
 async function walkSongReplay(t, op, sets) {
-  const walk = op === 'addition'
-    ? [[1800, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [900, sets.tenCars, 'first ten'], [1600, sets.restSet, 'rest']]
-    : [[11900, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [900, sets.tenCars, 'first ten'], [2000, sets.restSet, 'rest']];
+  const walk = [[1800, sets.splitSet, 'split'], [1300, sets.partSet, 'part'], [900, sets.tenCars, 'first ten'], [1600, sets.restSet, 'rest']];
   for (const [ms, set, name] of walk) {
     await tick(t, ms);
     ok(sameSet(boardDancerSet(t), set),
       op + ': on Speak the ' + name + ' cue dances exactly the elements its piece danced');
   }
-  await tick(t, op === 'addition' ? 5400 : 4900);
+  await tick(t, 5400);
 }
 
 /* From the song's first note the ten is already the only
@@ -281,9 +281,9 @@ async function driveSpeakFinalTen(page, op, problem) {
     await settle(t, seen, () => panelOf(t).classList.contains('power-ten-complete') &&
         speak && !speak.hidden, op + ': the completed lesson offers its speak button');
     speak.click();
-    /* The song's final ten: the derived cue list keeps
-     * absolute recording times — addition 9.16s in,
-     * cancellation 19.68s in. Sampling late is safe here:
+    /* The song's final ten: the derived cue list runs on
+     * the operation's own part — addition 8.72s in,
+     * cancellation 9.16s in. Sampling late is safe here:
      * the song's emphasis persists (next assertions), so
      * overshoot cannot miss it. */
     await tick(t, 300);
