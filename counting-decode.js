@@ -47,9 +47,16 @@
     S.$('chant-replay').hidden = true; // no chant exists to replay yet
     S.$('digit-zone').hidden = true;
     S.$('quantity-zone').hidden = true;
+    S.$('question-box').hidden = true; // encoding's box; decoding's question is the numeral
     S.noteChant(''); // no chant exists before the answer
     /* The numeral is one group, not a left-reading problem:
-     * it sits centred in the bar, asking and answered alike. */
+     * it sits centred in the bar, asking and answered alike.
+     * Its question line stands directly over it in the bar —
+     * "Find this many:" — the parallel of encoding's boxed
+     * "How many?": prompt line and question content in one
+     * visual region, the content where this operation keeps
+     * it. */
+    S.$('eq-prompt').hidden = false;
     var host = S.$('count-equation');
     host.classList.add('cq-eq-centred');
     host.textContent = '';
@@ -57,8 +64,10 @@
     host.setAttribute('aria-label', 'Number: ' + value + ' — find this many');
     buildDecodeChoices();
     /* The spoken name, at the scaffolded stages only: the
-     * question said aloud, never counted out. */
-    if (entry.stage <= 2) S.speakPromptName(value);
+     * question said aloud, never counted out. On the arrival
+     * turn it is deferred: the arrival module runs it behind
+     * the opening song, through the shared framing gate. */
+    if (entry.stage <= 2 && !S.questionDeferred()) S.speakPromptName(value);
   }
 
   function buildDecodeChoices() {

@@ -150,19 +150,32 @@
     }
 
     function later(fn, ms) {
-      var id = setTimeout(function () {
-        timers = timers.filter(function (t) { return t !== id; });
+      var entry = { id: null, fn: fn };
+      entry.id = setTimeout(function () {
+        timers = timers.filter(function (t) { return t !== entry; });
         fn();
       }, ms);
-      timers.push(id);
-      return id;
+      timers.push(entry);
+      return entry.id;
     }
 
+    /* Stop everything sounding — and SETTLE everything
+     * paced: a silent chain waits on a later() step, and
+     * clearing its timer outright would strand the chain
+     * mid-march, its done never firing (anything gated on
+     * that done — the tap-result lock's release, the
+     * arrival's input reveal — would wait forever). The
+     * pending steps therefore run now, at the stop: each
+     * chain reaches its next boundary immediately, where a
+     * superseded chain's done fires and a merely-muted one
+     * marches on in silence, exactly as it would have. */
     function stop() {
       sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
       sources = [];
-      timers.forEach(function (t) { clearTimeout(t); });
+      var pending = timers;
       timers = [];
+      pending.forEach(function (t) { clearTimeout(t.id); });
+      pending.forEach(function (t) { t.fn(); });
     }
 
     /* Play one buffer for a token; resolves when it ends, or

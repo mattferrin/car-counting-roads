@@ -123,6 +123,10 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=tens' },
   { id: 'counting-decode-tens', label: 'Count Solve — decoding by tens, find 34 cars (the link sets the range 11–40)',
     link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens' },
+  { id: 'counting-arrival', label: 'Count Solve — the arrival, parked in the Start state (the opening-song state: Start button up, input away; tap Start to hand off)',
+    link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival' },
+  { id: 'counting-arrival-question', label: 'Count Solve — the arrival\u2019s question state (the question loops with its speaking cue up; tap Listen to open the exercise)',
+    link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question' },
   { id: 'counting-settings', label: 'Count Solve — Parental Settings, Numbers: Cars → Number (encoding) and Number → Cars (decoding)',
     link: 'https://mathachoo.com/test/index.html#countQuest=session' },
 ];

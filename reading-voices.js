@@ -67,7 +67,7 @@
  * second clip increment covered the whole bank): Matt judged
  * the device voices on his phone and rejected them, so a word
  * with no verified clips chants VISUALLY — canonical-or-
- * silent, no speechSynthesis path in this module at all.
+ * silent, no device-speech path in this module at all.
  * The mode a chant used is reported through deps.report
  * (window.ReadingQuest.chantVoices): 'clips', 'clips-silent'.
  *

@@ -53,62 +53,11 @@ const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 /* ---------- fake audio ----------
- * A running context. decodeAudioData hands back a
- * 400-second fake at 100 samples/second (the real sprite
- * manifest's offsets run to ~305s), tagged with its file
- * so the suite can tell the voices context (the one that
- * decoded a numbers- sprite) from the celebration
- * transport's. Sources end only when the suite ends them,
- * or when stop() ends them — WebAudio's ended-on-stop,
- * which is what resolves the transport's play promises. */
-const CHANNEL = new Float32Array(40000);
-class FakeSource {
-  constructor() {
-    this.buffer = null; this.onended = null;
-    this.started = false; this.stopped = false;
-    this.ended = false; this.live = false;
-  }
-  connect() {}
-  disconnect() {}
-  start() { this.started = true; this.live = true; }
-  stop() { this.stopped = true; this.finish(); }
-  finish() {
-    if (this.ended) return;
-    this.ended = true; this.live = false;
-    if (this.onended) this.onended();
-  }
-}
-class FakeAudioContext {
-  constructor() {
-    this.state = 'running'; this.destination = {};
-    this.sources = []; this.voicesCtx = false;
-    FakeAudioContext.instances.push(this);
-  }
-  resume() { this.state = 'running'; return Promise.resolve(); }
-  decodeAudioData(bytes) {
-    const file = (bytes && bytes.file) || '';
-    if (file.includes('numbers-')) this.voicesCtx = true;
-    return Promise.resolve({ __file: file, sampleRate: 100,
-      length: 40000, numberOfChannels: 1, duration: 400,
-      getChannelData: () => CHANNEL });
-  }
-  createBuffer(ch, len, rate) {
-    return { __slice: true, numberOfChannels: ch, sampleRate: rate,
-      length: len, duration: len / rate, copyToChannel() {},
-      getChannelData: () => new Float32Array(len) };
-  }
-  createBufferSource() {
-    const s = new FakeSource();
-    this.sources.push(s);
-    return s;
-  }
-}
-FakeAudioContext.instances = [];
-
-function fakeFetch(url) {
-  return Promise.resolve({ ok: true,
-    arrayBuffer: () => Promise.resolve({ file: String(url) }) });
-}
+ * The Count suites' one shared harness
+ * (test-helpers/count-fake-audio.cjs): a running context
+ * whose sources end only when the suite ends them. */
+const { FakeAudioContext, fakeFetch, flush, until,
+  makeEndAllSpeech } = require('./test-helpers/count-fake-audio.cjs');
 /* The page's speech sources: everything the voices
  * context started (its slices and its praise phrases —
  * both are made on that one context). */
@@ -122,29 +71,14 @@ function speechSources(fromInstance) {
 }
 const liveSpeech = (from) => speechSources(from).filter((s) => s.live);
 
-const flush = async () => {
-  for (let i = 0; i < 12; i++) await new Promise(setImmediate);
-};
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, what) {
-  for (let i = 0; i < 300; i++) {
-    if (fn()) return;
-    await sleep(10);
-  }
-  throw new Error('timed out waiting for: ' + what);
+const endAllSpeech = makeEndAllSpeech(liveSpeech);
+/* The arrival's Start handoff: the tap fades the song and
+ * the exercise's question sounds (count-arrival.js). */
+async function startHandoff(doc, from) {
+  doc.getElementById('chant-replay').click();
+  await until(() => liveSpeech(from).length === 1,
+    'arrival: the question sounds after the Start handoff');
 }
-/* End live speech sources one at a time, letting each
- * chain step start the next, until the door is quiet. */
-async function endAllSpeech(from) {
-  for (let i = 0; i < 40; i++) {
-    await flush();
-    const live = liveSpeech(from);
-    if (!live.length) return;
-    live[0].finish();
-  }
-  throw new Error('speech never settled');
-}
-
 /* ---------- the page boot (count-quest.test.cjs's own
  * script list, with the fake audio installed) ---------- */
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
@@ -157,7 +91,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-pad.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-pad.js', 'count-arrival.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url) {
@@ -251,9 +185,15 @@ async function encodingSection() {
     await until(() => dom.window.CountingQuest.chantVoices &&
       dom.window.CountingQuest.chantVoices.sprites === 'ready',
       'encoding: sprites ready');
-    // The opening chant paced out in silence at boot (the
-    // sprites were still loading); let its march finish.
-    await sleep(2200);
+    // The arrival owns the first exercise (count-arrival.js):
+    // the Start tap hands off to the chant; ending it opens.
+    eq(dom.window.CountingQuest.arrivalState(), 'song',
+      'arrival: the session opens in the song state');
+    await startHandoff(doc, from);
+    await endAllSpeech(from);
+    await flush();
+    eq(dom.window.CountingQuest.arrivalState(), 'open',
+      'arrival: the exercise opens when its question ends');
 
     // A wrong small key: its name sounds, UNLOCKED.
     key(doc, '7').click();
@@ -363,6 +303,12 @@ async function decodingSection() {
     await until(() => dom.window.CountingQuest.chantVoices &&
       dom.window.CountingQuest.chantVoices.sprites === 'ready',
       'decoding: sprites ready');
+    // The arrival, decoding side: Start hands off to the prompt.
+    await startHandoff(doc, from);
+    liveSpeech(from)[0].finish();
+    await flush();
+    eq(dom.window.CountingQuest.arrivalState(), 'open',
+      'decoding arrival: the choices open when the prompt ends');
     const chips = [...doc.querySelectorAll('.cq-chip')];
     const rival = chips.find((c) => c.dataset.role === 'rival');
     const other = chips.find((c) => c.dataset.role === 'other');
