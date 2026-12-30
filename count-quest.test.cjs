@@ -346,8 +346,9 @@ function key(doc, d) {
   ok(card.querySelector('.wq-exp-tag'),
     'card: the card carries the EXPERIMENTAL tag');
   eq(card.querySelector('a.choose-world').getAttribute('href'),
-    'count-quest.html#v=1&kind=counting&scenario=fresh',
-    'card: Play opens encoding\u2019s fresh state link');
+    'count-quest.html?theme=cars#v=1&kind=counting&scenario=fresh',
+    'card: Play opens encoding\u2019s fresh state link, carrying the ' +
+    'page\u2019s world (cars here) as the entry choice');
   const order = [...dom.window.document.querySelectorAll('article.choose-game')]
     .map((c) => c.dataset.card);
   ok(order.indexOf('count-quest') > order.indexOf('cancellation-quest') &&
@@ -360,7 +361,7 @@ function key(doc, d) {
   dom = bootGames('https://mathachoo.com/test/games.html',
     { seedSettings: decOnly });
   eq(dom.window.document.querySelector('[data-card="count-quest"] a.choose-world')
-    .getAttribute('href'), 'count-quest.html#v=1&kind=counting&scenario=decode',
+    .getAttribute('href'), 'count-quest.html?theme=cars#v=1&kind=counting&scenario=decode',
     'card: encoding off, the card opens decoding');
   dom.window.close();
 

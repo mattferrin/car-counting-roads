@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
 <link rel="manifest" href="./site.webmanifest?v=2">
 <meta name="apple-mobile-web-app-title" content="Mathachoo!">
-<meta name="description" content="A counting game for kids: count the cars, then find the number — or read the number and find the cars.">
+<meta name="description" content="A counting game for kids: count the cars or mermaids, then find the number — or read the number and find that many.">
 <!-- Asset cache-busting: the assembler (scripts/assemble-pages.cjs)
      rewrites every local CSS/JS URL below to ?h=<hash of that file's
      bytes> at deploy time. Audio files are intentionally
@@ -137,7 +137,7 @@ body.startup-blocked .page{visibility:hidden}
 <link rel="stylesheet" href="mathachoo-harmony.css"><link rel="stylesheet" href="adult-nav.css">
 </head>
 <body data-theme="cars" class="quest-initializing">
-<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html#countQuest=session" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
+<nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html#countQuest=session" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span><span class="themed-back-art" aria-hidden="true"><svg class="art-cars" viewBox="0 0 44 26"><use href="#car-gold"/></svg><img class="art-mermaids" src="art/classic-e-mermaid.png" alt=""></span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
 <!-- Startup recovery surface: static markup, outside the gameplay
      region, shown only by the head's startup guard when startup is
      confirmed failed or unusually slow. -->
@@ -166,7 +166,11 @@ body.startup-blocked .page{visibility:hidden}
   <!-- First-paint profile/theme/environment, plus state-link
        entry: the tiny inline script (no dependencies) the quest
        pages carry, resolving theme before the initial gate can
-       release. A validated /test/ state link is direct entry —
+       release. Theme is the picker's ?theme= entry choice when
+       it is valid; otherwise the parent configuration's world —
+       the quest-config:<env>:default record, read directly here
+       because no script may load this early — and cars only when
+       neither speaks. A validated /test/ state link is direct entry —
        the picker is a post-Play page — so a state-link arrival
        records entry for this session exactly as the gate's Play
        forward does (the registered mathachoo:entered:<env>
@@ -178,7 +182,15 @@ body.startup-blocked .page{visibility:hidden}
     var _p = 'default';
     window.__questProfile = _p;
     var _t = new URLSearchParams(location.search).get('theme');
-    if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('aq-theme'); } catch (e) { _t = null; } }
+    if (_t !== 'cars' && _t !== 'mermaids') {
+      try {
+        var _env = location.pathname.indexOf('/test/') !== -1 ? '/test/' : '/';
+        var _cfg = JSON.parse(localStorage.getItem(
+          'quest-config:' + _env + ':' + _p) || 'null');
+        _t = _cfg && (_cfg.theme === 'cars' || _cfg.theme === 'mermaids')
+          ? _cfg.theme : null;
+      } catch (e) { _t = null; }
+    }
     if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
     document.body.dataset.theme = _t;
     if (/^\/test\//.test(location.pathname || '') &&
