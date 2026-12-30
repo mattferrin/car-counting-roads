@@ -105,6 +105,20 @@
     pushSoundMiddle = PLANS.pushSoundMiddle,
     pushNameLead = PLANS.pushNameLead, buildPlan = PLANS.buildPlan,
     rivalPlan = PLANS.rivalPlan, correctPlan = PLANS.correctPlan;
+  /* One settle in this channel must NOT claim the chant
+   * began: the reacquire-exhausted settle in awaitClips,
+   * where the clips never landed (on iOS a decode issued on
+   * a locked context can stay pending past every bound —
+   * the load timed out, it did not answer). Firing begin
+   * there told the chant's owner the chant had started, and
+   * its finish then cleared the first-tap rescue's pending
+   * mark — the encounter stood dealt and permanently
+   * silent, and no tap could ever replay it (Matt,
+   * 2026-12-30: a Word exercise handed off from a sounding
+   * Count exercise was silent from its start, taps
+   * included). That settle passes skipBegin; the owner's
+   * finish keeps the rescue armed and the first tap
+   * replays the chant on a live context. */
   function createClipChannel(deps) {
     var audioCtx = null;
     var clipBuffers = {};  // "girl:cat:whole" -> AudioBuffer (or false)
@@ -247,10 +261,10 @@
         new Promise(function (res) { setTimeout(res, ms); })
       ]);
     }
-    /* The visual-only settle: report silent, fire begin, finish. */
-    function settleSilent(my, onstart) {
+    /* The visual-only settle (skipBegin: the channel note). */
+    function settleSilent(my, onstart, skipBegin) {
       deps.report({ mode: 'clips-silent', girl: null, guy: null });
-      if (onstart) onstart();
+      if (onstart && !skipBegin) onstart();
       my.finish();
     }
     /* Hold for the rescue's adoption; a closed context settles. */
@@ -267,7 +281,7 @@
       if (!audioCtx || audioCtx.state !== 'running') {
         holdUnlessClosed(my, onstart); return;
       }
-      if (my.reacquired) { settleSilent(my, onstart); return; }
+      if (my.reacquired) { settleSilent(my, onstart, true); return; }
       my.reacquired = true;
       var prep = planLoads(plan);
       my.needed = prep.needed;
