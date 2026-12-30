@@ -115,7 +115,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url, rngValue, spoken) {
@@ -207,22 +207,37 @@ function start(dom) {
   const other = chips.find((b) => b.dataset.role === 'other');
   other.click();
   eq(other.disabled, false,
-    'decode: a plain-wrong picture is NOT accepted — it stays live (Power of Ten rules)');
+    'decode: a plain-wrong picture tap is only a hearing — it stays live');
   ok(!other.classList.contains('locked'), 'decode: a wrong picture never greys or locks');
+  ok(other.classList.contains('wq-chip-preview'),
+    'decode: the tapped picture stands as the preview (dashed, not chosen)');
   eq(doc.getElementById('captions').textContent, '',
     'decode: a wrong picture shows no line');
+  eq(doc.getElementById('submit-row').hidden, false,
+    'decode: the ✓ shows while a preview stands');
+  doc.getElementById('wq-submit').click();
+  eq(other.disabled, false,
+    'decode: a plain-wrong SUBMIT is NOT accepted either — it stays live (Power of Ten rules)');
+  ok(!other.classList.contains('wq-chip-preview'),
+    'decode: the unaccepted submit clears the preview');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'decode: an unaccepted submit completes nothing');
   kite.click();
+  ok(kite.classList.contains('wq-chip-preview'),
+    'decode: the rival tap previews the rival');
+  doc.getElementById('wq-submit').click();
   eq(kite.disabled, false,
-    'decode: the rival is NOT accepted either — it stays live');
+    'decode: the rival submit is not accepted as the answer — it stays live');
   ok(!kite.classList.contains('rival-party'),
-    'decode: the rival earns no celebration from a wrong tap');
+    'decode: the rival earns no celebration from its submit');
   eq(doc.getElementById('captions').textContent, '',
-    'decode: the rival tap shows no line — its answer is spoken clips, never text');
-  eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: wrong taps do not complete the word');
+    'decode: the rival shows no line — its answer is spoken clips, never text');
+  eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: wrong submits do not complete the word');
   chips.find((b) => b.dataset.word === 'cat').click();
-  eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target picture completes, in place');
-  ok(dom.window.ReadingQuest.statText().includes('First-tap completions: 1'),
-    'decode: the wrong taps left the encounter untouched — the completion counts as first-tap');
+  doc.getElementById('wq-submit').click();
+  eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target submit completes, in place');
+  ok(dom.window.ReadingQuest.statText().includes('First-submit completions: 1'),
+    'decode: the wrong taps and submits left the encounter untouched — the completion counts as first-submit');
   eq(doc.getElementById('pic-zone').hidden, false,
     'decode: the picture ARRIVES as the reward');
   ok(dom.window.ReadingQuest.chantText().includes('CAT'),
@@ -232,18 +247,20 @@ function start(dom) {
   eq(doc.getElementById('cheer').hidden, true,
     'decode: the cheer stays empty and hidden, exactly as on the Solve pages');
   ok(!doc.getElementById('cheer').textContent.includes('Kite'),
-    'decode: the completion party never mentions the rival — its moment was the tap');
+    'decode: the completion party never mentions the rival — its moment was the submit');
   dom.window.close();
 }
 {
   /* The correct pick is obvious in the very frame it lands
-   * (Matt, 2026-12-29): before this, the tap changed nothing
-   * she could see — the praise and the sequence played over
-   * a static screen. These assertions run synchronously in
-   * the click's own frame (this harness settles the sequence
-   * at once, so anything visible here was set by the tap
-   * itself, not by the party that follows). Wrong and rival
-   * taps mark nothing. */
+   * (Matt, 2026-12-29): before this, the pick changed
+   * nothing she could see — the praise and the sequence
+   * played over a static screen. These assertions run
+   * synchronously in the submit's own frame (this harness
+   * settles the sequence at once, so anything visible here
+   * was set by the submit itself, not by the party that
+   * follows). Wrong and rival taps mark nothing but the
+   * preview; the target tap marks nothing at all — the
+   * marks belong to the correct SUBMIT alone. */
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = start(dom);
   const chips = [...doc.querySelectorAll('.wq-chip')];
@@ -251,19 +268,25 @@ function start(dom) {
   chips.find((b) => b.dataset.role === 'rival').click();
   ok(chips.every((b) => !b.classList.contains('wq-chip-correct') &&
       !b.classList.contains('wq-chip-hero') && !b.classList.contains('wq-chip-recede')),
-    'decode: wrong and rival taps mark nothing — the marks belong to the correct pick alone');
+    'decode: wrong and rival taps mark nothing — the marks belong to the correct submit alone');
   ok(!doc.getElementById('word-equation').classList.contains('wq-eq-won'),
-    'decode: the word wears no won state before the correct tap');
+    'decode: the word wears no won state before the correct submit');
   const target = chips.find((b) => b.dataset.role === 'target');
   target.click();
+  ok(target.classList.contains('wq-chip-preview') &&
+     !target.classList.contains('wq-chip-correct'),
+    'decode: the target tap only previews — dashed, not yet chosen');
+  doc.getElementById('wq-submit').click();
   ok(target.classList.contains('wq-chip-correct'),
-    'decode: the chosen picture wears the green ring in the tap\u2019s own frame');
+    'decode: the chosen picture wears the green ring in the submit\u2019s own frame');
   ok(target.classList.contains('wq-chip-hero'),
     'decode: the chosen picture lifts into its hero place in the same frame');
+  ok(!target.classList.contains('wq-chip-preview'),
+    'decode: the submit consumes the preview — no dashed outline over the ring');
   ok(chips.every((b) => b === target || b.classList.contains('wq-chip-recede')),
     'decode: the pictures not chosen recede in the same frame — the choice reads as made');
   ok(doc.getElementById('word-equation').classList.contains('wq-eq-won'),
-    'decode: the word reacts in the tap\u2019s own frame (its won state)');
+    'decode: the word reacts in the submit\u2019s own frame (its won state)');
   ok(doc.getElementById('pic-zone').classList.contains('wq-scaffold'),
     'decode: the reward picture fades in (the scaffold fade), not a silent pop');
   dom.window.close();
@@ -348,15 +371,20 @@ const pending = [];
     'decode (heard): wrong taps show no line');
   ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')),
     'decode (heard): every choice stays live after wrong taps');
+  doc.getElementById('wq-submit').click(); // the rival's submit
+  eq(spoken.length, 0, 'decode (heard): the rival submit answers in canonical clips too — never the device voice');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'decode (heard): the rival submit completes nothing');
   chips.find((b) => b.dataset.role === 'target').click();
+  doc.getElementById('wq-submit').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
-    'decode (heard): the target still completes after wrong taps');
+    'decode (heard): the target submit still completes after wrong taps');
   ok(!spoken.some((t) => t.includes('Kite')),
-    'decode (heard): the completion never mentions the rival — its moment was the tap');
+    'decode (heard): the completion never mentions the rival — its moment was the submit');
   eq(doc.getElementById('cheer').textContent, '',
     'decode (heard): the completion carries no prose at all');
-  ok(dom.window.ReadingQuest.statText().includes('First-tap completions: 1'),
-    'decode (heard): the completion counts as first-tap — the state was untouched');
+  ok(dom.window.ReadingQuest.statText().includes('First-submit completions: 1'),
+    'decode (heard): the completion counts as first-submit — the state was untouched');
   deep(spoken, [],
     'decode (heard): the completion speaks nothing on the device voice — its chant is the target\'s canonical clips or silence, and the rival is never mentioned');
   dom.window.close();

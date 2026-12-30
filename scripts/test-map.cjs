@@ -113,7 +113,7 @@ const AREAS = {
       'reading-rotation.js', 'reading-session.js',
       'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
       'reading-glyph-centre.js',
-      'reading-keyboard.js', 'reading-chant.js',
+      'reading-keyboard.js', 'reading-chant.js', 'reading-submit.js',
       'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'reading-word-clips.js',
       'reading-letter-clips.js',
       // Count Solve (2026-12-29): the fourth Solve page — the
@@ -540,6 +540,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'reading-glyph-centre.js', reason: 'quest silo subject at the root: the Word Solve glyph centring (boxed letters centred on their measured ink, one treatment for the .q boxes and the decoding lit highlight), loaded by word-quest.html at the slice root path' },
   { file: 'reading-keyboard.js', reason: 'quest silo subject at the root: the Word Solve keyboard surface and case machine (the board renders as a pure reflection of encounter state), loaded by word-quest.html at the slice root path' },
   { file: 'reading-chant.js', reason: 'quest silo subject at the root: the Word Solve chant — its dispatch, session framing gate, first-tap rescue and Hear again replay (split from word-quest.js at the size cap), loaded by word-quest.html at the slice root path' },
+  { file: 'reading-submit.js', reason: 'quest silo subject at the root: the Word Solve separate submit — the hear/preview half of both operations and the check button that answers (taps only hear; the submit is the answer, 2026-12-30), loaded by word-quest.html at the slice root path' },
   { file: 'reading-voices.js', reason: 'quest silo subject at the root: the Word Solve chant voices (the word bank\u2019s canonical clips, alternating girl/guy), loaded by word-quest.html at the slice root path' },
   { file: 'reading-voice-warm.js', reason: 'quest silo subject at the root: the Word Solve chant channel\u2019s warming half (split from reading-voices.js at the size cap), loaded by word-quest.html at the slice root path' },
   { file: 'reading-letter-channel.js', reason: 'quest silo subject at the root: the Word Solve chant channel\u2019s letter-clip half (split from reading-voices.js at the size cap), loaded by word-quest.html at the slice root path' },
@@ -715,7 +716,7 @@ const PAGE_LOADS = {
   'word-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-chant.js', 'reading-decode.js', 'reading-glyph-centre.js', 'reading-keyboard.js', 'reading-letter-channel.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-plans.js', 'reading-rotation.js', 'reading-session.js', 'reading-voice-warm.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-pattern.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-chant.js', 'reading-decode.js', 'reading-glyph-centre.js', 'reading-keyboard.js', 'reading-letter-channel.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-plans.js', 'reading-rotation.js', 'reading-session.js', 'reading-submit.js', 'reading-voice-warm.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-pattern.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
   },
   'count-quest.html': {
     bootArea: 'quest',

@@ -10,8 +10,31 @@
   var S = null; // the controller's shared context, set by start()
 
   var listenerBound = false;
+  var submitter = null;
+  /* Decoding's commit, built once (reading-submit.js owns the model). */
+  function ensureSubmitter() {
+    if (submitter || !window.ReadingSubmit) return;
+    submitter = window.ReadingSubmit.createDecodeSubmit({
+      cur: function () { return S.cur(); },
+      previewItem: function () {
+        var c = S.cur();
+        if (!c || !c.trio || !c.preview) return null;
+        return c.trio.items.find(function (it) {
+          return it.id === c.preview.id;
+        }) || null;
+      },
+      clearPreview: clearDecodePreview,
+      finishDecode: finishDecode,
+      playRivalResponse: function (id, line) {
+        S.playRivalResponse(id, line);
+      },
+      syncSubmit: function () { S.syncSubmit(); }
+    });
+  }
+
   function start(shared, entry) {
     S = shared;
+    ensureSubmitter();
     if (!listenerBound) {
       listenerBound = true;
       /* A tap on the keyboard while the trace is still drawing
@@ -27,23 +50,23 @@
   }
 
 /* ---------- decoding encounter (Letters → Sounds) ----------
- * The exact inverse of the encoding encounter above, on the
- * same screen, keyboard, rotation and streak engines:
+ * The exact inverse of the encoding encounter, on the same
+ * screen, keyboard, rotation and streak engines:
  * - The whole word is GIVEN, fully spelled — no picture and
- *   no chant before the answer; both arrive only as the reward.
- * - The keyboard is the PROMPT, not the choices: the word's
+ *   no chant before the answer; both arrive only as the reward. * - The keyboard is the PROMPT, not the choices: the word's
  *   keys are enlarged in their true places (minor-key skin —
  *   size only, never the answer's button language), the
  *   stage's letter is lit in the word, and a glowing dot
  *   draws the spelling path across the keys (see drawTrace);
- *   the drawn arrows stay up for the whole encounter.
- *   Tapping any key plays that letter's SOUND — free
- *   exploration, never an answer, never counted, never locked.
+ *   the drawn arrows stay up for the whole encounter. Tapping
+ *   any key plays that letter's SOUND — free exploration,
+ *   never an answer, never counted, never locked.
  * - The ANSWER is a sound, carried by a picture (stages 1–3),
- *   or the key-by-key blend itself (stage 4). The question is
- *   always the whole word — the rival picture (KITE for CAT)
- *   answers the single-sound question correctly too, and only
- *   the whole word breaks the tie.
+ *   or the key-by-key blend itself (stage 4). A picture tap
+ *   only hears its word and previews it; the ✓ submit is the
+ *   choosing (the separate-submit model, reading-submit.js).
+ *   The question is always the whole word — the rival picture *   (KITE for CAT) answers the single-sound question
+ *   correctly too, and only the whole word breaks the tie.
  * Stages ("the light grows"): 1 first letter lit, 2 last,
  * 3 middle, 4 the whole word tapped in order and blended,
  * 5 naked (the shared naked screen). */
@@ -54,6 +77,7 @@ function startDecodeEncounter(entry) {
   S.setCur(window.ReadingSession.encounterState(entry.id, entry.stage, word, {
     pos: entry.stage === 4 ? 0 : S.targetPos(entry),
     seq: 0, decoding: true }));
+  S.syncSubmit(); // the new encounter's preview is null: submit hidden
   S.show('encounter');
   S.$('chant-replay').hidden = true; // no chant exists to replay yet
   S.hideCelebration();
@@ -64,9 +88,7 @@ function startDecodeEncounter(entry) {
   S.$('pic-use').setAttribute('href', '#' + word.pic);
   S.$('captions').textContent = '';
   /* Decoding asks for the whole word: the word group sits
-   * centred in the equation bar, asking and answered alike
-   * (encoding's problems read from the left; a word is a
-   * single group, and the bar centres it). */
+   * centred in the equation bar, asking and answered alike. */
   S.$('word-equation').classList.add('wq-eq-centred');
   renderDecodeSlots();
   buildDecodeKeyboard();
@@ -108,10 +130,9 @@ function renderDecodeSlots() {
  * raised is the app's language for a tappable answer and
  * here the keys are the prompt, never the choices. No key
  * wears a filled "current" treatment either — the pointing
- * is carried by the trace resting on the stage's key and by
- * the lit letter in the word. Shift/Caps keep their real
- * places, free to press; case play changes only how the
- * labels look, never a sound. */
+ * is carried by the trace and the lit letter in the word.
+ * Shift/Caps keep their real places, free to press; case
+ * play changes only how the labels look, never a sound. */
 function buildDecodeKeyboard() {
   var kb = S.$('keyboard');
   kb.appendChild(S.$('caps-btn'));
@@ -157,8 +178,7 @@ function onDecodeKey(letter) {
   var unit = null;
   S.cur().word.units.forEach(function (u) { if (u.g === letter && !unit) unit = u; });
   /* The key's sound, from the canonical letter clips — or
-   * silence when the gate did not vouch for that sound.
-   * Never the device voice. */
+   * silence when the gate did not vouch for it. */
   S.speakSound(unit ? unit.sound : S.W.letterSound(letter));
   if (S.cur().stage !== 4 || S.cur().seq >= S.cur().word.units.length) return;
   if (letter === S.cur().word.units[S.cur().seq].g) {
@@ -168,8 +188,7 @@ function onDecodeKey(letter) {
     S.syncMods();
     if (S.cur().seq >= S.cur().word.units.length) {
       // The blend: her taps, joined — then the whole word,
-      // sounded from the letter clips (each unit's sound clip
-      // in turn, then the whole-word clip); the caption below
+      // sounded from the letter clips; the caption below
       // still carries the written blend for a sound-off room.
       S.speakBlend(S.cur().word);
       S.$('captions').textContent = S.W.blendText(S.cur().word);
@@ -188,33 +207,28 @@ function onDecodeKey(letter) {
  * encounter — through the answer and the completion moment,
  * matching the key highlights; the next encounter's draw
  * replaces them.
- *
  * Every hop carries its OWN arrowhead (Matt, 2026-12-29):
  * a single arrowhead at the very end left each hop's
- * direction to guesswork wherever the path doubles back
- * on itself (c→a runs left, a→t runs right again), so each
- * hop is drawn as its own path element and its arrowhead
- * lands the moment that hop's draw completes. The hops
- * draw with staggered starts — the next hop begins half
- * a hop after the previous one started: sequential enough
- * that the order reads at a glance, never a dead wait for
- * a full hop to finish first.
- *
+ * direction to guesswork wherever the path doubles back on
+ * itself (c→a runs left, a→t runs right again), so each hop
+ * is its own path element and its arrowhead lands the
+ * moment that hop's draw completes. The hops draw with
+ * staggered starts — the next hop begins half a hop after
+ * the previous one started: sequential enough that the
+ * order reads at a glance, never a dead wait.
  * Geometry never covers a letter (Matt, 2026-12-28): each
  * key's glyph is measured in its own span, and every hop
  * runs from the EDGE of one glyph's box to the EDGE of the
  * next — the pen lifts across each letter's ink (a moveto,
- * not a stroke), so the line connects the letters without
- * painting over any of them. The dot is only the drawing
- * cursor: it rides the head of the hop currently drawing
- * and is removed the moment the draw finishes, so nothing
- * sits on the last letter hiding it or its arrowhead —
- * each arrowhead ends a few px short of the glyph it
- * points to, fully visible. Geometry is measured from the
- * real keys (the
- * inverse-arrow rule: anchor to the live layout, never to a
- * guessed grid). Where measurement is impossible the trace
- * is skipped and the choices simply appear. The choices wait
+ * not a stroke). The dot is only the drawing cursor: it
+ * rides the head of the hop currently drawing and is
+ * removed the moment the draw finishes, so nothing sits on
+ * the last letter hiding it or its arrowhead — each
+ * arrowhead ends a few px short of the glyph it points to.
+ * Geometry is measured from the real keys (the inverse-
+ * arrow rule: anchor to the live layout, never a guessed
+ * grid). Where measurement is impossible the trace is
+ * skipped and the choices simply appear. The choices wait
  * for the trace; a tap on the keyboard finishes the drawing
  * early (the arrows themselves remain). */
 var TRACE_GAP = 6; // px of clear air kept between ink and stroke
@@ -267,10 +281,9 @@ function traceAnchors(pts) {
  * lift across each letter — AND each hop on its own (its
  * own path string, its own sampled polyline with cumulative
  * lengths), because every hop is drawn as its own path
- * element: it carries its own arrowhead and draws on its
- * own staggered start (see drawTrace). The sampling drives
- * the draw and the dot riding its head from this geometry
- * itself, not from SVG measurement APIs. */
+ * element with its own arrowhead and staggered start (see
+ * drawTrace). The sampling drives the draw and the dot
+ * riding its head from this geometry itself. */
 function tracePath(exits, entries) {
   var hops = [];
   for (var j = 1; j < entries.length; j++) {
@@ -366,10 +379,7 @@ function drawTrace() {
     // a bowed stroke from one glyph's edge to the next, with
     // a pen lift across each letter — ink is never stroked.
     // One path element PER HOP, so each hop carries its own
-    // arrowhead: the head is set only when that hop's draw
-    // completes, so a hop still drawing — or not yet begun —
-    // shows no arrowhead, and the finished trace keeps them
-    // all, one at the end of every hop.
+    // arrowhead, set only when that hop's draw completes.
     var anchors = traceAnchors(m.pts);
     var tp = tracePath(anchors.exits, anchors.entries);
     var hopEls = tp.hops.map(function (h) {
@@ -393,9 +403,8 @@ function drawTrace() {
     var HOP_MS = 420; // ms per hop, at production durations
     /* Staggered starts (Matt, 2026-12-29): hop i+1 begins
      * STAGGER_MS after hop i began — half a hop in, so the
-     * sequence of hops reads unmistakably (the first hop is
-     * visibly under way before the second starts) without
-     * the dead wait of a strictly sequential draw. */
+     * sequence of hops reads unmistakably without the dead
+     * wait of a strictly sequential draw. */
     var STAGGER_MS = 210;
     var drawMs = HOP_MS + (tp.hops.length - 1) * STAGGER_MS;
     var t0 = null;
@@ -412,9 +421,7 @@ function drawTrace() {
         if (f >= 1 && !hopEls[hi].hasAttribute('marker-end')) {
           hopEls[hi].setAttribute('marker-end', 'url(#wq-arrowhead)');
         }
-        /* The dot leads the earliest hop still drawing: it
-         * rides that hop home — its arrowhead lands under
-         * the dot — then moves on to the next hop's head. */
+        /* The dot leads the earliest hop still drawing. */
         if (dotPt == null && f < 1) dotPt = tracePointAt(h, h.len * e);
       });
       if (art.dot && dotPt) {
@@ -439,8 +446,7 @@ function drawTrace() {
 }
 
 /* The dot was only the drawing cursor: once the stroke is
- * fully drawn it comes off, so the finished trace is the
- * arrows alone — nothing parked on the last letter. */
+ * fully drawn it comes off — nothing parked on a letter. */
 function dropTraceDot() {
   if (traceArt && traceArt.dot) {
     traceArt.dot.remove();
@@ -461,9 +467,8 @@ function clearTrace() {
 /* Snap a still-drawing trace to its finished state — every
  * hop fully drawn, each with its arrowhead, the cursor dot
  * off — without removing the arrows: they stay up for the
- * rest of the encounter.
- * Used by the keyboard tap that hurries the draw and by
- * the completion moment itself. */
+ * rest of the encounter. Used by the keyboard tap that
+ * hurries the draw and by the completion moment itself. */
 function finishTraceNow() {
   if (!traceArt) return;
   traceArt.done = true;
@@ -497,31 +502,35 @@ function revealDecodeChoices() {
     use.setAttribute('href', '#' + item.pic);
     svg.appendChild(use);
     b.appendChild(svg);
-    b.addEventListener('click', function () { onDecodePick(b, item); });
+    b.addEventListener('click', function () { onDecodePreview(b, item); });
     host.appendChild(b);
   });
   S.$('decode-zone').hidden = false;
 }
 
-function onDecodePick(btn, item) {
+/* A picture's tap (Matt, 2026-12-30 — the separate-submit
+ * model): the tap only HEARS. The picture's word sounds
+ * (its whole-word clip, or silence) and the picture stands
+ * as the preview — the dashed outline, the not-yet-real
+ * language — while the ✓ button appears below. Nothing is
+ * recorded, no response fires, nothing greys or locks;
+ * tapping another picture swaps the preview, re-tapping
+ * this one hears the word again. The submit is the answer. */
+function onDecodePreview(btn, item) {
   if (btn.disabled || S.cur().done) return;
-  if (item.role === 'target') { finishDecode(); return; }
-  if (item.role === 'rival') {
-    /* The rival's moment is the tap itself (Matt, 2026-12-28): the
-     * almost line in the rival word's own form — "Almost! Kite —
-     * K says ka too." — then the rival word's own chant, affirming
-     * the true fact she just used (K does say kuh, in KITE). No
-     * praise sounds here (Matt, 2026-12-29: praise is the correct
-     * answer's alone). Otherwise the tap is exactly a wrong tap:
-     * no completion, no lock, no grey, no state change; the choice
-     * stays live, and the party never mentions the rival again. */
-    S.playRivalResponse(item.id, window.ReadingPlans.almostWordLineFor(item.id));
-    return;
-  }
-  /* A plain-wrong picture is simply NOT ACCEPTED, the Power
-   * of Ten rule: nothing is said, nothing is shown, nothing
-   * greys or locks, and the encounter state is untouched;
-   * the choice stays live and she chooses again. */
+  S.speakWord(item.id);
+  S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
+    chip.classList.toggle('wq-chip-preview', chip === btn);
+  });
+  S.cur().preview = { id: item.id };
+  S.syncSubmit();
+}
+
+/* The preview's removal: state and outline clear together. */
+function clearDecodePreview() {
+  if (S.cur()) S.cur().preview = null;
+  S.$('decode-choices').querySelectorAll('.wq-chip-preview')
+    .forEach(function (chip) { chip.classList.remove('wq-chip-preview'); });
 }
 
 /* The reward, in place: the picture and the correct
@@ -531,21 +540,15 @@ function onDecodePick(btn, item) {
  * ("Good job! You're right."), then the target word's
  * sequence (whole / the sound repeated / whole, from its
  * verified clips), and only when the sequence ends does
- * the party present, so the success jingle — the shared
- * celebration song, the same one mathematics sings —
- * follows the sequence, never under it. */
+ * the party present, so the success jingle follows the
+ * sequence, never under it. */
 /* The correct pick, made obvious in the very frame it lands
- * (Matt, 2026-12-29): before this, the tap changed nothing
- * she could see — the reward picture appeared silently at
- * the top while the praise and the sequence played over a
- * static screen for seconds, which reads as "nothing
- * happened" to a four-year-old. Now the tap itself speaks:
- * the chosen picture takes the app's correct language (the
- * green ring Pattern rings a right pick with) and lifts
- * into its hero place, the pictures she did not choose
- * recede — the choice is made — the reward picture fades in
- * above, and the word pops at its lit letter. All of it is
- * state on the elements, set synchronously in the tap. */
+ * (Matt, 2026-12-29): the submit itself speaks — the chosen
+ * picture takes the app's correct language (the green ring
+ * Pattern rings a right pick with) and lifts into its hero
+ * place, the pictures she did not choose recede, the reward
+ * picture fades in above, and the word pops at its lit
+ * letter. All state on the elements, set synchronously. */
 function markCorrectPick() {
   S.$('pic-zone').classList.add('wq-scaffold');
   S.$('word-equation').classList.add('wq-eq-won');
@@ -560,12 +563,10 @@ function markCorrectPick() {
 
 /* Sight bound to sound: each time the correct sequence
  * repeats the anchor sound, the anchor letter in the word
- * pops in sync. The pulses are driven by the sequence's own
- * step events — the voices module reports every clip as it
- * starts — never by a timer of this module's, so the sight
- * cannot drift from the sound. Only the sound-repeat steps
- * pulse; the praise and the whole-word steps are the word's
- * own moments (the tap already popped the letter for them). */
+ * pops in sync — driven by the sequence's own step events
+ * (the voices module reports every clip as it starts),
+ * never by a timer of this module's, so the sight cannot
+ * drift from the sound. Only the sound-repeat steps pulse. */
 function pulseAnchorOnStep(part) {
   if (!part || part[2] !== 'phrase' ||
       String(part[1]).indexOf('letter-sound-') !== 0) return;
@@ -581,17 +582,18 @@ function finishDecode() {
   S.cur().done = true;
   finishTraceNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
-  markCorrectPick(); // the tap is obvious in its own frame
+  markCorrectPick(); // the submit is obvious in its own frame
   // The reward sequence is recorded as data and spoken by
   // playCorrectFor, never displayed (no text surface).
   S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
-  var firstTap = S.cur().clean;
-  var events = S.recordCompletion(S.cur().id, { firstTap: firstTap, naked: false });
+  var firstSubmit = S.cur().clean;
+  var events = S.recordCompletion(S.cur().id, { firstSubmit: firstSubmit, naked: false });
   S.playCorrectFor(S.cur().word, S.cur().pos, function (interrupted) {
-    S.showParty(S.cur().word, firstTap, events, false, interrupted);
+    S.showParty(S.cur().word, firstSubmit, events, false, interrupted);
   }, pulseAnchorOnStep);
 }
 
   window.ReadingDecode = { start: start, drawTrace: drawTrace,
-    clearTrace: clearTrace };
+    clearTrace: clearTrace,
+    submit: function () { if (submitter) submitter.submit(); } };
 })();

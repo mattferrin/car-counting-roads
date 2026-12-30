@@ -14,7 +14,7 @@
  * agrees): Shift arms a one-shot; a second Shift tap inside
  * the double-tap window locks Caps, a later one disarms; the
  * Caps key locks Caps from any state and releases it; Shift
- * while Caps is locked returns to lowercase; a pick consumes
+ * while Caps is locked returns to lowercase; a tap consumes
  * only the one-shot, never Caps.
  * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
@@ -32,10 +32,11 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 const kbSrc = fs.readFileSync(path.join(__dirname, 'reading-keyboard.js'), 'utf8');
+const submitSrc = fs.readFileSync(path.join(__dirname, 'reading-submit.js'), 'utf8');
 const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
 
 function boot(url, plain) {
@@ -108,25 +109,27 @@ function keyByLetter(doc, letter) {
     'the page loads the keyboard module before the controller');
   ok(!controllerSrc.includes('shiftArmed') && !controllerSrc.includes('capsOn'),
     'the two independent case booleans are gone: one case state machine');
-  ok(controllerSrc.includes('cur.locked[letter] = true'),
-    'a wrong pick records the lock in encounter state, not just on the node');
+  ok(submitSrc.includes('cur.locked[letter] = true'),
+    'a wrong submit records the lock in encounter state, not just on the node');
   ok(controllerSrc.includes('cur.complete = true'),
     'completion is encounter state, set at the party choke point');
   ok(kbSrc.includes('wq-board-done'),
     'the keyboard module derives the completion look from that state');
   ok(wqCss.includes('.wq-keyboard.wq-board-done'),
     'the completed board wears its muted treatment in the page sheet');
-  /* The uniform key-tap rule (Matt, 2026-12-29): every
-   * encoding key tap speaks its letter's NAME — the wiring
-   * that carries it, pinned at the source; the sounding
-   * itself is pinned in the clip blocks at the foot. */
-  ok(controllerSrc.includes('completeEncounter(false, letter)'),
-    'uniform taps: the completing pick hands its letter to the completion');
-  ok(controllerSrc.includes('playChant(false, letter)'),
-    'uniform taps: a stage-4 advance hands its letter to the next chant');
+  /* The uniform submit rule (Matt, 2026-12-29, carried
+   * into the separate-submit model 2026-12-30): a correct
+   * SUBMIT speaks its letter's NAME as its plan's lead — the
+   * wiring that carries it lives in the submit door, pinned
+   * at the source; the sounding itself is pinned in the
+   * clip blocks at the foot. */
+  ok(submitSrc.includes('completeEncounter(letter)'),
+    'uniform submits: the completing submit hands its letter to the completion');
+  ok(submitSrc.includes('playChant(false, letter)'),
+    'uniform submits: a stage-4 advance hands its letter to the next chant');
   const plansSrc = fs.readFileSync(path.join(__dirname, 'reading-plans.js'), 'utf8');
   ok(plansSrc.includes('pushNameLead'),
-    'uniform taps: the name lead is composed in the plan builders');
+    'uniform submits: the name lead is composed in the plan builders');
 }
 
 /* ---- Hear again loses nothing (encoding, CAT with its rival) ---- */
@@ -135,9 +138,18 @@ function keyByLetter(doc, letter) {
   const doc = start(dom);
   eq(doc.getElementById('trio-zone').hidden, false, 'rival: the board is up');
   const kBtn = keyByLetter(doc, 'k');
-  kBtn.click(); // the rival tap: locks like a wrong tap
-  eq(kBtn.disabled, true, 'the rival tap locks k');
+  kBtn.click(); // the rival TAP: hears kuh and previews k — nothing locks
+  eq(kBtn.disabled, false, 'the rival tap does not lock k');
+  ok(!kBtn.classList.contains('locked'), 'the rival tap leaves no locked class');
+  eq(doc.querySelector('.wq-preview-letter').textContent, 'k',
+    'the rival tap stands k in the blank as the preview');
+  eq(doc.getElementById('submit-row').hidden, false,
+    'a preview stands: the ✓ shows');
+  doc.getElementById('wq-submit').click(); // the rival SUBMIT: Almost + the lock
+  eq(kBtn.disabled, true, 'the rival submit locks k');
   ok(kBtn.classList.contains('locked'), 'the locked key wears the locked class');
+  eq(doc.getElementById('submit-row').hidden, true,
+    'the submit consumed the preview: the ✓ hides');
   const liveBefore = liveLetters(doc);
   // Case state is the encounter's too: arm Caps, then listen again.
   doc.getElementById('caps-btn').click();
@@ -156,7 +168,8 @@ function keyByLetter(doc, letter) {
 
   /* ---- completion: the board is obviously off, Next is the action ---- */
   keyByLetter(doc, 'c').click();
-  eq(doc.getElementById('celebrate-banner').hidden, false, 'the right tap completes');
+  doc.getElementById('wq-submit').click();
+  eq(doc.getElementById('celebrate-banner').hidden, false, 'the right submit completes');
   const kbEl = doc.getElementById('keyboard');
   ok(kbEl.classList.contains('wq-board-done'),
     'completion: the board wears the done state');
@@ -180,7 +193,8 @@ function keyByLetter(doc, letter) {
 {
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4');
   const doc = start(dom);
-  keyByLetter(doc, 'p').click(); // PIG, letter by letter: p lands
+  keyByLetter(doc, 'p').click(); // PIG, letter by letter: p previews
+  doc.getElementById('wq-submit').click(); // and the submit lands it
   eq(doc.querySelectorAll('#word-equation > span')[0].textContent, 'p',
     'stage 4: the first letter is filled');
   const liveBefore = liveLetters(doc);
@@ -217,7 +231,7 @@ function keyByLetter(doc, letter) {
   shift.click();
   expect('true/true/C', 'machine: a double-tap of Shift locks Caps');
   keyByLetter(doc, liveLetters(doc).split('').find((l) => l !== 'c')).click();
-  expect('true/true/C', 'machine: a pick never consumes Caps');
+  expect('true/true/C', 'machine: a tap never consumes Caps');
   shift.click();
   expect('false/false/c', 'machine: Caps + Shift returns to lowercase');
   caps.click();
@@ -231,9 +245,9 @@ function keyByLetter(doc, letter) {
   shift.click();
   expect('false/false/c', 'machine: and Caps + Shift releases to lowercase again');
   shift.click();
-  keyByLetter(doc, 'c').click(); // the right pick, one-shot armed
+  keyByLetter(doc, 'c').click(); // the right letter's tap, one-shot armed
   eq(shift.getAttribute('aria-pressed'), 'false',
-    'machine: a pick consumes the one-shot');
+    'machine: a tap consumes the one-shot');
   dom.window.Date.now = realNow;
   dom.window.close();
 }
@@ -247,8 +261,14 @@ function keyByLetter(doc, letter) {
   const doc = start(dom);
   const chips = [...doc.querySelectorAll('#decode-choices button')];
   ok(chips.length === 3, 'decode: the three picture choices are up');
-  chips.find((b) => b.dataset.role === 'target').click();
-  eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target completes');
+  const targetChip = chips.find((b) => b.dataset.role === 'target');
+  targetChip.click();
+  ok(targetChip.classList.contains('wq-chip-preview'),
+    'decode: the tap previews the target picture');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'decode: a tap alone completes nothing');
+  doc.getElementById('wq-submit').click();
+  eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the submit completes');
   ok(doc.getElementById('keyboard').classList.contains('wq-board-done'),
     'decode completion: the board wears the done state');
   ok([...doc.querySelectorAll('#keyboard [data-letter]')].every((b) => b.disabled),
@@ -263,23 +283,27 @@ function keyByLetter(doc, letter) {
   dom.window.close();
 }
 
-/* ---- uniform key-tap feedback (Matt, 2026-12-29) ----
- * NO silent taps in encoding: every key tap speaks the
- * letter's NAME. A tap that sets a plan off — the completing
- * pick, a stage-4 unit advance — carries its name as that
- * plan's lead; a tap nothing follows (a half-spelled
- * grapheme, a wrong pick, an exploration key) speaks its
- * name on its own. The letter SOUND is never a tap's
- * feedback: it stays in the chant, the sequences and
- * decoding's free exploration. Driven on the clip harness:
- * the exact clips, in order. */
+/* ---- uniform key feedback (Matt, 2026-12-29; the
+ * separate-submit model, 2026-12-30) ----
+ * A key TAP speaks the letter's SOUND — the sound it stands
+ * for in this question — and stands the letter as the
+ * preview; nothing else happens. A SUBMIT speaks the
+ * letter's NAME: a submit that sets a plan off — the
+ * completing submit, a stage-4 unit advance — carries its
+ * name as that plan's lead; a submit nothing follows (a
+ * half-spelled grapheme, a wrong submit) speaks its name on
+ * its own. No silent submits; a tap is silent only where
+ * the gate vouches no sound at all (ih — canonical or
+ * silent). Driven on the clip harness: the exact clips, in
+ * order. */
 const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 pending.push((async () => {
   // CAKE at its middle (Matt's own report: the far key said
   // nothing, another said something — the correct key was
-  // the silent one). A wrong neighbour speaks its name as it
-  // greys; the correct A speaks its name as it lands,
-  // leading the completion sequence.
+  // the silent one). A wrong neighbour's tap speaks its
+  // sound and previews it; its SUBMIT speaks its name as it
+  // greys. The correct A's tap speaks ay; its submit speaks
+  // its name, leading the completion sequence.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=cake-middle');
   const doc = start(dom);
@@ -293,36 +317,51 @@ pending.push((async () => {
     .find((b) => b.dataset.letter !== 'a');
   const base = played.length;
   wrong.click();
-  await until(() => played.length > base, 'the wrong pick sounds');
+  await until(() => played.length > base, 'the wrong tap sounds');
   /* One alternation state for the whole page (2026-12-29):
    * the chant's lead flip carries into the taps — the wrong
-   * pick is boy-led because the girl led the chant. (Two
+   * tap is boy-led because the girl led the chant. (Two
    * flip-flops once made this tap girl-led regardless.) */
-  eq(played[base], 'audio/boy/letter-name-' + wrong.dataset.letter + '.mp3',
-    'uniform taps: a wrong pick speaks its letter\u2019s name');
-  eq(wrong.disabled, true, 'uniform taps: the wrong pick still greys and locks');
-  ok(wrong.classList.contains('locked'), 'uniform taps: the locked class stands');
+  eq(played[base], 'audio/boy/letter-sound-sss.mp3',
+    'uniform taps: a wrong tap speaks the letter\u2019s sound');
+  eq(wrong.disabled, false, 'uniform taps: the wrong tap locks nothing');
+  eq(doc.querySelector('.wq-preview-letter').textContent, wrong.dataset.letter,
+    'uniform taps: the wrong tap stands as the preview');
+  const baseW = played.length;
+  doc.getElementById('wq-submit').click();
+  await until(() => played.length > baseW, 'the wrong submit sounds');
+  eq(played[baseW], 'audio/girl/letter-name-' + wrong.dataset.letter + '.mp3',
+    'uniform submits: a wrong submit speaks its letter\u2019s name');
+  eq(wrong.disabled, true, 'uniform submits: the wrong submit greys and locks');
+  ok(wrong.classList.contains('locked'), 'uniform submits: the locked class stands');
   const base2 = played.length;
   keyByLetter(doc, 'a').click();
-  await until(() => played.length >= base2 + 8, 'the correct response plays');
-  deep(played.slice(base2), ['audio/girl/letter-name-a.mp3',
+  await until(() => played.length > base2, 'the A tap sounds');
+  eq(played[base2], 'audio/boy/letter-sound-ay.mp3',
+    'uniform taps: the correct A tap speaks the unit\u2019s sound, ay');
+  const base3 = played.length;
+  doc.getElementById('wq-submit').click();
+  await until(() => played.length >= base3 + 8, 'the correct response plays');
+  deep(played.slice(base3), ['audio/girl/letter-name-a.mp3',
       'audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3',
       'audio/boy/word-cake.mp3',
       'audio/boy/letter-sound-ay.mp3', 'audio/boy/letter-sound-ay.mp3',
       'audio/boy/letter-sound-ay.mp3', 'audio/boy/word-cake.mp3'],
-    'uniform taps: the correct A speaks its name first, then the praise and CAKE\u2019s sequence');
+    'uniform submits: the correct A speaks its name first, then the praise and CAKE\u2019s sequence');
   eq(doc.getElementById('celebrate-banner').hidden, false,
-    'uniform taps: the party still presents when the sequence ends');
+    'uniform submits: the party still presents when the sequence ends');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'uniform taps: no device speech sounds');
   dom.window.close();
 })());
 pending.push((async () => {
   // PIG at its middle: the I's SOUND (ih) is the gate's
-  // silent one — the chant is whole / whole — but the
-  // correct tap still speaks the letter's NAME. The
-  // no-silent-tap rule is uniform; the sound itself stays
-  // silent, per canonical-or-silent.
+  // silent one — the chant is whole / whole — so the
+  // correct tap sounds NOTHING (a tap speaks the sound, and
+  // ih has none: canonical or silent); the preview still
+  // stands. The SUBMIT speaks the letter's NAME, leading
+  // the completion — no silent submits, and the name is
+  // never the sound.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=pig-middle');
   const doc = start(dom);
@@ -332,19 +371,25 @@ pending.push((async () => {
     'uniform taps: PIG chants whole / whole — the ih middle stays silent');
   const base = played.length;
   keyByLetter(doc, 'i').click();
+  await new Promise((r) => setTimeout(r, 150));
+  eq(played.length, base, 'uniform taps: the ih tap is silent — ih has no clip');
+  eq(doc.querySelector('.wq-preview-letter').textContent, 'i',
+    'uniform taps: the silent tap still stands as the preview');
+  doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 5, 'the correct response plays');
   deep(played.slice(base), ['audio/boy/letter-name-i.mp3',
       'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
       'audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
-    'uniform taps: the correct I speaks its NAME, leading the praise and the wholes');
+    'uniform submits: the correct I speaks its NAME, leading the praise and the wholes');
   ok(!played.some((p) => p.includes('letter-sound-ih')),
     'uniform taps: no ih sound sounds anywhere — the name is not the sound');
   dom.window.close();
 })());
 pending.push((async () => {
-  // Stage 4, PIG letter by letter: each landed letter's
-  // name leads the next unit's chant, and the final letter's
-  // name leads the completion sequence.
+  // Stage 4, PIG letter by letter: each tap speaks its
+  // letter's sound (the I tap is silent — ih); each landed
+  // letter's name leads the next unit's chant, and the final
+  // letter's name leads the completion sequence.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4');
   const doc = start(dom);
@@ -352,33 +397,47 @@ pending.push((async () => {
     played.length >= 4, 'the stage-4 opening chant completes');
   let base = played.length;
   keyByLetter(doc, 'p').click();
+  await until(() => played.length > base, 'the p tap sounds');
+  eq(played[base], 'audio/boy/letter-sound-puh.mp3',
+    'uniform taps: the P tap speaks its sound');
+  base = played.length;
+  doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 3, 'the advance chant plays');
-  deep(played.slice(base), ['audio/boy/letter-name-p.mp3',
-      'audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
-    'uniform taps: P lands speaking its name, leading the I unit\u2019s chant (whole / whole)');
+  deep(played.slice(base), ['audio/girl/letter-name-p.mp3',
+      'audio/boy/word-pig.mp3', 'audio/girl/word-pig.mp3'],
+    'uniform submits: P lands speaking its name, leading the I unit\u2019s chant (whole / whole)');
   base = played.length;
   keyByLetter(doc, 'i').click();
+  await new Promise((r) => setTimeout(r, 150));
+  eq(played.length, base, 'uniform taps: the stage-4 I tap is silent — ih again');
+  doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 5, 'the advance chant plays');
-  deep(played.slice(base), ['audio/girl/letter-name-i.mp3',
-      'audio/boy/word-pig.mp3', 'audio/girl/letter-sound-guh.mp3',
-      'audio/boy/letter-sound-guh.mp3', 'audio/girl/word-pig.mp3'],
-    'uniform taps: I lands speaking its name, leading the G unit\u2019s chant');
+  deep(played.slice(base), ['audio/boy/letter-name-i.mp3',
+      'audio/girl/word-pig.mp3', 'audio/boy/letter-sound-guh.mp3',
+      'audio/girl/letter-sound-guh.mp3', 'audio/boy/word-pig.mp3'],
+    'uniform submits: I lands speaking its name, leading the G unit\u2019s chant');
   base = played.length;
   keyByLetter(doc, 'g').click();
+  await until(() => played.length > base, 'the g tap sounds');
+  eq(played[base], 'audio/girl/letter-sound-guh.mp3',
+    'uniform taps: the G tap speaks its sound');
+  base = played.length;
+  doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 7, 'the correct response plays');
   deep(played.slice(base), ['audio/boy/letter-name-g.mp3',
       'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
       'audio/girl/word-pig.mp3', 'audio/boy/letter-sound-guh.mp3',
       'audio/girl/letter-sound-guh.mp3', 'audio/boy/word-pig.mp3'],
-    'uniform taps: G lands speaking its name, leading the completion sequence');
+    'uniform submits: G lands speaking its name, leading the completion sequence');
   dom.window.close();
 })());
 pending.push((async () => {
   // A digraph's first letter (FISH's S in sh): the tap
-  // completes nothing, and still speaks its name — the one
-  // correct-tap class that was silent beside the completing
-  // one. The H that finishes the grapheme leads the
-  // completion with its name.
+  // speaks the letter's own sound (sss — the key is the
+  // letter S, not the unit sh) and completes nothing; its
+  // submit speaks its name alone — the one correct-submit
+  // class beside the completing one. The H that finishes
+  // the grapheme leads the completion with its name.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph');
   const doc = start(dom);
@@ -393,23 +452,31 @@ pending.push((async () => {
     .find((b) => b.dataset.letter === g);
   let base = played.length;
   live('s').click();
-  await until(() => played.length > base, 'the s name sounds');
-  eq(played[base], 'audio/girl/letter-name-s.mp3',
-    'uniform taps: half a grapheme still speaks its name');
+  await until(() => played.length > base, 'the s sound sounds');
+  eq(played[base], 'audio/girl/letter-sound-sss.mp3',
+    'uniform taps: half a grapheme\u2019s key speaks its own sound');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'uniform taps: half a grapheme is not a completion');
   base = played.length;
+  doc.getElementById('wq-submit').click();
+  await until(() => played.length > base, 'the s submit sounds');
+  eq(played[base], 'audio/boy/letter-name-s.mp3',
+    'uniform submits: half a grapheme still speaks its name');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'uniform submits: half a grapheme is not a completion');
+  base = played.length;
   live('h').click();
+  await until(() => played.length > base, 'the h sound sounds');
+  eq(played[base], 'audio/girl/letter-sound-huh.mp3',
+    'uniform taps: the finishing key speaks its own sound');
+  base = played.length;
+  doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 7, 'the correct response plays');
-  /* The S tap drew the shared lead (girl), so the completion
-   * is boy-led under the one alternation state (2026-12-29);
-   * with two flip-flops the letter tap left the plan's lead
-   * untouched and this sequence was girl-led. */
   deep(played.slice(base), ['audio/boy/letter-name-h.mp3',
       'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
       'audio/girl/word-fish.mp3', 'audio/boy/letter-sound-shh.mp3',
       'audio/girl/letter-sound-shh.mp3', 'audio/boy/word-fish.mp3'],
-    'uniform taps: the finishing H speaks its name, leading FISH\u2019s sequence');
+    'uniform submits: the finishing H speaks its name, leading FISH\u2019s sequence');
   dom.window.close();
 })());
 

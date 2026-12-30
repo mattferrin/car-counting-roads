@@ -34,7 +34,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 // The stub keyboard's glyph boxes (the letter span inside each
@@ -208,8 +208,11 @@ function clearsInk(p, m) {
   const target2 = [...doc2.querySelectorAll('.wq-chip')]
     .find((b) => b.dataset.role === 'target');
   target2.click();
+  eq(doc2.getElementById('celebrate-banner').hidden, true,
+    'trace: the target tap only previews — nothing completes yet');
+  doc2.getElementById('wq-submit').click();
   eq(doc2.getElementById('celebrate-banner').hidden, false,
-    'trace: the target picture completes the word');
+    'trace: the target submit completes the word');
   ok(doc2.getElementById('trace-svg'),
     'trace: the arrows remain through the completion moment');
   eq(doc2.getElementById('cheer').hidden, true,

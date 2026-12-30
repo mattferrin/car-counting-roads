@@ -54,7 +54,7 @@
 
     /* The board as a pure reflection of the encounter state:
      * a key is disabled exactly when the encounter says so —
-     * locked by a wrong pick, or the whole board settled by
+     * locked by a wrong submit, or the whole board settled by
      * the completion — and the completion's muted, flat look
      * rides on the board element (the wq-board-done state in
      * word-quest.css; the flat face itself is the shared
@@ -107,7 +107,7 @@
           b.dataset.row = rowStr;
           b.dataset.col = String(col);
           if (isLive) {
-            b.addEventListener('click', function () { deps.onPick(b, g); });
+            b.addEventListener('click', function () { deps.onHear(b, g); });
           } else {
             // Exploration only: say its name; never a pick or a lock.
             b.addEventListener('click', function () { deps.speakName(g); });

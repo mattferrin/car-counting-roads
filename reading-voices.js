@@ -400,8 +400,7 @@
         runClipPlan(my, plan, prep.needed, token, onstart);
       });
     }
-    /* The chant calls are their own factory over this channel's
-     * plan machinery, below; the plan builders stay here. */
+    /* The chant calls are their own factory over this channel's plan machinery, below. */
     function chantPlanFor(wordObj, pos, nameKey) { return clipPlan(wordObj, pos, nameKey); }
     function rivalPlanFor(rivalId, lineId) {
       return rivalPlan(registry(), rivalId, takeLead(), lineId);
@@ -421,6 +420,7 @@
       speakRivalResponse: chants.speakRivalResponse,
       speakCorrectResponse: chants.speakCorrectResponse,
       speakLetter: letters.speakLetter, speakBlend: letters.speakBlend,
+      speakWord: letters.speakWord,
       warm: warm, stop: stop };
   }
 

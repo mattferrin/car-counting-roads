@@ -50,6 +50,26 @@
       shared.startClipChant(token,
         [[v, 'letter-' + kind + '-' + key, 'phrase']], onend, onstart);
     }
+    /* A whole word, as a one-clip plan (decoding's picture
+     * taps: tapping a choice picture HEARS its word — the
+     * preview's sound, never an answer). The word manifest
+     * is the only authority, read through the plan builders'
+     * own entry resolver — a bank word's entry, or the
+     * rivals section for a non-bank rival (KITE, CITY: a
+     * rival picture's tap must hear its word too) — and a
+     * word without a verified entry is silent, device
+     * speech never substituted. */
+    function speakWord(token, wordId, onend, onstart) {
+      var P = plans();
+      var entry = P ? P.rivalEntry(shared.registry(), wordId) : null;
+      if (!entry || !canPlay()) {
+        shared.visualChant(onend, onstart); // unvouched: silent
+        return;
+      }
+      var v = shared.takeLead() ? 'girl' : 'boy';
+      shared.startClipChant(token, [[v, wordId, 'whole']],
+        onend, onstart);
+    }
     /* The stage-4 blend, as clips: each unit's sound clip in
      * turn (an unvouched sound earns no part — pushSoundMiddle
      * applies the gate), then the whole word, all through the
@@ -73,7 +93,8 @@
       });
       shared.startClipChant(token, plan, onend, onstart);
     }
-    return { speakLetter: speakLetter, speakBlend: speakBlend };
+    return { speakLetter: speakLetter, speakBlend: speakBlend,
+      speakWord: speakWord };
   }
 
   window.ReadingLetterChannel = { create: createLetterChannel };

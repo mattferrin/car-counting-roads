@@ -27,7 +27,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js',
   'word-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 
@@ -119,19 +119,32 @@ function start(dom) {
   eq(smalls.length, 23, 'fresh: the other 23 letters stay small');
   eq(doc.getElementById('caps-btn').closest('.wq-krow').dataset.row, 'asdfghjkl', 'fresh: Caps is a key at the left of the home row');
   eq(doc.getElementById('shift-btn').closest('.wq-krow').dataset.row, 'zxcvbnm', 'fresh: Shift is a key at the left of the bottom row');
-  // A small key is exploration only: never a pick, never locks.
+  // A small key is exploration only: never a pick, never a
+  // preview, never locks.
   const q = smalls.find((b) => b.dataset.letter === 'q');
   q.click();
   eq(q.disabled, false, 'a small key never locks');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'a small key is never a pick');
-  // The rival tap locks like a wrong tap; the round continues.
+  eq(doc.querySelector('.wq-preview-letter'), null, 'a small key never previews');
+  // A tap only hears and previews (the separate-submit
+  // model): the rival TAP locks nothing; the rival SUBMIT
+  // locks like a wrong submit, and the round continues.
   kBtn.click();
-  eq(kBtn.disabled, true, 'the rival tap locks that letter');
+  eq(kBtn.disabled, false, 'the rival tap locks nothing');
+  eq(doc.querySelector('.wq-preview-letter').textContent, 'k',
+    'the rival tap stands k as the preview');
+  eq(doc.getElementById('submit-row').hidden, false, 'the ✓ shows while a preview stands');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'the rival tap does not complete the round');
+  doc.getElementById('wq-submit').click();
+  eq(kBtn.disabled, true, 'the rival submit locks that letter');
+  eq(doc.getElementById('submit-row').hidden, true, 'the ✓ hides once the preview is answered');
   third.click();
-  eq(third.disabled, true, 'a wrong neighbour tap locks too');
-  // The right tap completes IN PLACE: same screen, banner over it.
+  eq(third.disabled, false, 'a wrong neighbour tap locks nothing either');
+  doc.getElementById('wq-submit').click();
+  eq(third.disabled, true, 'a wrong neighbour submit locks too');
+  // The right submit completes IN PLACE: same screen, banner over it.
   cBtn.click();
+  doc.getElementById('wq-submit').click();
   eq(doc.getElementById('encounter').hidden, false, 'completion stays on the encounter screen (no cut away)');
   eq(doc.getElementById('celebrate-banner').hidden, false, 'the celebration banner shows in context');
   ok(doc.getElementById('celebrate-banner').classList.contains('show'),
@@ -181,7 +194,7 @@ function start(dom) {
   ok([...doc.querySelectorAll('.wq-key-small')].every((b) => b.textContent === b.dataset.letter.toUpperCase()),
     'shift link: every small key flips case too (iOS-style)');
   opts.find((b) => b.dataset.letter !== 'c').click();
-  eq(doc.getElementById('shift-btn').getAttribute('aria-pressed'), 'false', 'any pick consumes Shift');
+  eq(doc.getElementById('shift-btn').getAttribute('aria-pressed'), 'false', 'any tap consumes Shift');
   dom.window.close();
 }
 {
@@ -190,6 +203,7 @@ function start(dom) {
   eq(doc.getElementById('caps-btn').getAttribute('aria-pressed'), 'true', 'caps link: Caps is on');
   const opts = [...doc.querySelectorAll('.wq-key-live')];
   opts.find((b) => b.dataset.letter === 'c').click();
+  doc.getElementById('wq-submit').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'caps link: a capital C still completes CAT (case never affects correctness)');
   dom.window.close();
 }
@@ -364,6 +378,7 @@ function bootWithSettings(url, record) {
   eq(shift.getAttribute('aria-pressed'), 'true', 'free keys: the next press still arms Shift');
   [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c').click();
+  doc.getElementById('wq-submit').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'free keys: the word completes');
   doc.getElementById('new-mystery').click();
   // Pattern in the mix: the pattern step follows the counted

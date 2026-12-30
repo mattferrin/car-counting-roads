@@ -133,6 +133,7 @@ pending.push(async () => {
   const cKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c');
   cKey.click();
+  doc.getElementById('wq-submit').click();
   await until(() => !doc.getElementById('celebrate-banner').hidden &&
       sounded.includes(SONG_CLOSE),
     'the completion presents and the celebration song sounds', 15000);
@@ -143,7 +144,13 @@ pending.push(async () => {
   doc.getElementById('chant-replay').click();
   await until(() => clipsOf(sounded).length >= clipsBefore + 4,
     'the replayed chant plays');
-  deep(clipsOf(sounded).slice(-4), CAT_CHANT,
+  /* Boy-led, not the arrival's girl: the completing tap's
+   * hearing and the correct plan each drew the shared lead
+   * on the way (one alternation state — Drive I spells the
+   * arithmetic out). */
+  deep(clipsOf(sounded).slice(-4), ['audio/boy/word-cat.mp3',
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/word-cat.mp3'],
     'interrupt: Hear again replays the chant — whole / kuh / kuh / whole');
   eq(closeSrc.stopped, true,
     'interrupt: the celebration song stopped for the replay');
@@ -176,6 +183,7 @@ pending.push(async () => {
   const cKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c');
   cKey.click();
+  doc.getElementById('wq-submit').click();
   await until(() => !doc.getElementById('celebrate-banner').hidden,
     'the completion presents (its song still decoding)', 15000);
   eq(sounded.includes(SONG_CLOSE), false,
@@ -212,6 +220,7 @@ pending.push(async () => {
   const cKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c');
   cKey.click();
+  doc.getElementById('wq-submit').click();
   await until(() => !doc.getElementById('celebrate-banner').hidden &&
       sounded.includes(SONG_CLOSE),
     'the completion presents and the celebration song sounds', 15000);
@@ -265,6 +274,7 @@ pending.push(async () => {
   const cKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c');
   cKey.click();
+  doc.getElementById('wq-submit').click();
   await until(() => sounded.some((u) => /praise-good/.test(u)),
     'the correct sequence begins (praise heard)');
   const clipsAtPress = clipsOf(sounded).length;
@@ -273,8 +283,10 @@ pending.push(async () => {
     'the replayed chant plays out', 15000);
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'interrupt mid-sequence: the completion still lands — the party presents');
-  deep(clipsOf(sounded).slice(-4), CAT_CHANT,
-    'interrupt mid-sequence: the replay is the whole chant, in the clear');
+  deep(clipsOf(sounded).slice(-4), ['audio/boy/word-cat.mp3',
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/word-cat.mp3'],
+    'interrupt mid-sequence: the replay is the whole chant, in the clear (boy-led — the tap\u2019s hearing drew a lead, as in Drive B)');
   await sleep(1200);
   eq(sounded.includes(SONG_CLOSE), false,
     'interrupt mid-sequence: the celebration song NEVER starts over the replay');
@@ -295,8 +307,9 @@ pending.push(async () => {
   const kKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'k');
   kKey.click();
+  doc.getElementById('wq-submit').click();
   await until(() => sounded.some((u) => /almost-k-ka/.test(u)),
-    'the rival response begins (the almost line heard)');
+    'the rival response begins at the submit (the almost line heard)');
   /* Any minor key — the trio's neighbour is random. */
   const xKey = doc.querySelector('.wq-key-small');
   const xName = 'letter-name-' + xKey.dataset.letter;
@@ -324,8 +337,9 @@ pending.push(async () => {
     'the decode choices appear');
   const target = doc.querySelector('.wq-chip[data-role="target"]');
   target.click();
+  doc.getElementById('wq-submit').click();
   await until(() => sounded.some((u) => /praise-good/.test(u)),
-    'the correct sequence begins (praise heard)');
+    'the correct sequence begins at the submit (praise heard)');
   const dKey = [...doc.querySelectorAll('.wq-key-small')]
     .find((b) => b.dataset.letter === 'd');
   dKey.click();
@@ -449,6 +463,7 @@ pending.push(async () => {
   const cKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c');
   cKey.click();
+  doc.getElementById('wq-submit').click();
   await until(() => !doc.getElementById('celebrate-banner').hidden &&
       sounded.includes(SONG_CLOSE),
     'the completion presents and the celebration song sounds', 15000);
