@@ -47,7 +47,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-pad.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 const boot = suiteHelpers.makeBoot(html, scripts, { pretendToBeVisual: true });
@@ -67,6 +67,10 @@ function completeCurrentCount(dom) {
     ok(!!key, 'the digit ' + d + ' is tappable for ' + value);
     key.click();
   }
+  /* A multi-digit value stages its entry: the composition
+   * completes only at the check key. */
+  const okKey = doc.querySelector('#digit-pad [data-action="ok"]:not(:disabled)');
+  if (okKey) okKey.click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'the completion presents its party (' + value + ')');
   return value;
@@ -103,12 +107,19 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
   /* Number entry (Matt, 2026-12-29): one layout everywhere —
    * standalone digits use the numpad grid in calculator
    * order with a wide zero; no format toggle on the page or
-   * in settings; no Enter key (a tap commits the digit). */
-  ok(controllerSrc.includes("['789', '456', '123', '0']"),
+   * in settings. The entry MODE is the answer's shape: one
+   * digit commits per tap and the pad carries no action
+   * keys at all; a multi-digit answer stages (backspace +
+   * check, built only in staged mode — count-staged-entry
+   * pins that pad). This suite boots a one-digit exercise:
+   * the direct pad. */
+  const padSrc = fs.readFileSync(path.join(__dirname, 'count-pad.js'), 'utf8');
+  ok(padSrc.includes("['789', '456', '123']"),
     'pad: the digit pad is built in calculator order, wide-zero row last');
-  ok(!/data-digit="(ok|enter|confirm)"/.test(html) &&
-    !controllerSrc.includes("data-digit = 'ok'"),
-    'pad: no Enter/confirm key exists in Count number entry');
+  ok(padSrc.includes('buildStagedPad') &&
+    padSrc.includes("dataset.action = action") &&
+    controllerSrc.includes('CountPad.create'),
+    'pad: the staged pad (backspace + check) is built only for multi-digit answers, by the page\u2019s pad module');
   ok(!/(pad|layout|format)-?(toggle|switch|select)/i.test(html + controllerSrc),
     'pad: no number-format toggle exists on the page');
   ok(!!fs.existsSync(path.join(__dirname, 'solve-pattern-host.js')),
@@ -143,8 +154,9 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
    * key's width, exactly the standard key height — every
    * other property a normal key's (Matt, 2026-12-29). */
   const padCss = fs.readFileSync(path.join(__dirname, 'count-quest.css'), 'utf8');
+  const npCss = fs.readFileSync(path.join(__dirname, 'number-pad.css'), 'utf8');
   const liveRule = /\.cq-key-live \{([^}]*)\}/.exec(padCss)[1];
-  const wideRule = /\.cq-key-wide \{([^}]*)\}/.exec(padCss)[1];
+  const wideRule = /\.cq-key-wide \{([^}]*)\}/.exec(npCss)[1];
   const keyW = Number(/width: (\d+)px/.exec(liveRule)[1]);
   const keyH = Number(/height: (\d+)px/.exec(liveRule)[1]);
   const wideCalc = /width: calc\((\d+)px \* ([\d.]+)\)/.exec(wideRule);
@@ -152,8 +164,13 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     'pad geometry: the zero is 1.5x a single key\u2019s width, no more');
   eq(Number(/height: (\d+)px/.exec(wideRule)[1]), keyH,
     'pad geometry: the zero stands at exactly the standard key height');
-  ok(wideRule.includes('grid-column: 1') && wideRule.includes('justify-self: start'),
-    'pad geometry: the zero is seated in the bottom-left corner');
+  /* The corner seat is the bottom row's first template
+   * column — the same 1.5 units, in the shared sheet. */
+  const bottomRule = /\.cq-drow-bottom \{([^}]*)\}/.exec(npCss)[1];
+  ok(bottomRule.includes('calc(' + keyW + 'px * 1.5)'),
+    'pad geometry: the zero is seated in the bottom-left corner (the bottom row\u2019s first, wide column)');
+  eq(doc.querySelector('#digit-pad [data-action]'), null,
+    'pad: this one-digit exercise is direct — no backspace/check keys are rendered');
   const rows = doc.querySelectorAll('#digit-pad .cq-drow');
   eq(rows[rows.length - 1].firstElementChild, zeroKey,
     'pad geometry: the zero leads its (bottom) row — the corner seat in the DOM');

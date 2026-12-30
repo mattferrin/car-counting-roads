@@ -65,22 +65,20 @@
 /* ---- the digit pad ----
  * The numpad grid in calculator order (7-8-9 on top, wide
  * zero at the bottom) — the one layout for standalone
- * number entry everywhere, matching the answer keypad's
- * silhouette; no format toggle exists. The rows are true
- * three-column grids (one column per key slot, each as
- * wide as a live key), so the wide zero below spans real
- * columns. The live choices blow up in place to full size;
- * every other digit stays small and tappable for
- * exploration only. EVERY key's face is the app's standard
- * button — Button Whites with the raised ledge, via the
- * harmony sheet: live and small alike speak the one
- * button language. */
+ * number entry everywhere, now literally the arithmetic
+ * keypad's layout too; its geometry is single-source in
+ * number-pad.css and no format toggle exists. The live
+ * choices blow up in place to full size; every other
+ * digit stays small and tappable for exploration only.
+ * EVERY key's face is the app's standard button — Button
+ * Whites with the raised ledge, via the harmony sheet:
+ * live and small alike speak the one button language. */
 .cq-board { margin-top: 12px; }
 .cq-digit-pad { display: flex; flex-direction: column; gap: 6px; }
-.cq-drow {
-  display: grid; grid-template-columns: repeat(3, 86px);
-  justify-content: center; align-items: center; gap: 4px;
-}
+/* The rows' geometry (templates, the bottom row's seats)
+ * is the shared keypad language's — number-pad.css, linked
+ * after this sheet. Only the keys' faces and sizes live
+ * here. */
 .cq-key-live {
   font: inherit; cursor: pointer; width: 86px; height: 96px;
   color: var(--mh-ink);
@@ -96,24 +94,13 @@
   display: flex; align-items: center; justify-content: center;
   font-size: 17px; font-weight: 600; padding: 0;
 }
-/* The wide zero (Matt, 2026-12-29, final proportions): a
- * real numpad's zero is wider than a key, but only a
- * little — 1.5× a single key's width (129px against the
- * live keys' 86px), NOT the full two-column span an
- * earlier cut shipped. It sits in the bottom-left corner
- * where a numpad's wide zero lives, and in every other
- * way it is a normal key: the standard key height (the
- * live keys' 96px) in both its states and the same face —
- * its row is a full row of the grid, not a flat strip
- * under it. The small state's glyph grows with the key;
- * its muted face still says exploration, not a live
- * choice. */
-.cq-key-wide {
-  grid-column: 1 / span 2; justify-self: start;
-  width: calc(86px * 1.5); height: 96px;
-}
-.cq-key-live.cq-key-wide { width: calc(86px * 1.5); }
-.cq-key-small.cq-key-wide { max-width: none; width: calc(86px * 1.5); font-size: 40px; }
+/* The wide zero's proportions (1.5× a key's width, the
+ * standard key height, the bottom-left corner seat) are
+ * the shared keypad language's — number-pad.css. What
+ * stays here is the small state's face: uncapped width
+ * and a glyph grown with the key; its muted face still
+ * says exploration, not a live choice. */
+.cq-key-small.cq-key-wide { max-width: none; font-size: 40px; }
 /* The tapped key (or chip) while its spoken result
  * plays: the exercise's inputs are locked for exactly
  * that long (the controller derives the disabled state),

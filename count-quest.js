@@ -303,6 +303,20 @@
     var value = Number(id);
     cur = { id: id, value: value, stage: entry.stage,
       digits: Bank.digitsOf(value), pos: 0, filled: '',
+      /* The entry mode is the answer's own shape (Matt,
+       * 2026-12-29): a one-digit answer takes direct
+       * tap-commit, exactly as it always has; a multi-digit
+       * answer takes STAGED entry — the digits compose in
+       * the equation, a backspace edits, a check submits —
+       * because per-digit commit judges each digit the
+       * moment it lands and retires a "wrong" digit for the
+       * whole exercise, so a digit the answer still needs
+       * at a later position (the 0 of 60, after any earlier
+       * tap on 0) was permanently refused and the exercise
+       * could not be completed at all. The mode is declared
+       * by the answer's digit count — never a toggle, never
+       * a setting. */
+      staged: Bank.digitsOf(value).length > 1, entry: '',
       clean: true, locked: {}, complete: false,
       rival: Bank.rivalFor(value, session.span, Math.random),
       carEls: [] };
@@ -355,6 +369,16 @@
     if (!cur) return;
     if (revealed) {
       host.appendChild(el('span', 'q revealed', String(cur.value)));
+    } else if (cur.staged) {
+      /* Staged entry's display: the composed digits stand
+       * where they were typed, the places still to come
+       * stay question marks — the same spans the per-digit
+       * board showed, filled by composition instead. */
+      cur.digits.forEach(function (d, i) {
+        if (i < cur.entry.length) {
+          host.appendChild(el('span', null, cur.entry.charAt(i)));
+        } else host.appendChild(el('span', 'q', '?'));
+      });
     } else {
       cur.digits.forEach(function (d, i) {
         if (i < cur.pos) host.appendChild(el('span', null, d));
@@ -365,111 +389,31 @@
       (revealed ? '' : ' — find the missing digit'));
   }
 
-  /* The digit pad: the numpad grid built by buildPad below.
-   * The live choices blow up in place — the target digit at
-   * this position, the rival's digit there when the rival
-   * path is still open, and one near digit — and every other
-   * digit stays small and tappable for exploration, the
-   * keyboard's own grammar carried to digits. */
-  function liveSet() {
-    if (cur.complete || cur.pos >= cur.digits.length) return {};
-    var target = cur.digits[cur.pos];
-    var set = {};
-    set[target] = true;
-    if (rivalDigit() != null) set[rivalDigit()] = true;
-    var td = Number(target);
-    var others = [(td + 2) % 10, (td + 8) % 10, (td + 1) % 10, (td + 9) % 10];
-    for (var i = 0; i < others.length; i++) {
-      if (!set[String(others[i])]) { set[String(others[i])] = true; break; }
-    }
-    return set;
-  }
-  /* The rival's digit at this position, when the entered
-   * prefix still matches the rival's own: the rival path is
-   * open only while both numbers share the digits so far. */
-  function rivalDigit() {
-    if (cur.rival == null) return null;
-    var rd = Bank.digitsOf(cur.rival);
-    if (rd.length !== cur.digits.length) return null;
-    if (rd.slice(0, cur.pos).join('') !== cur.filled) return null;
-    if (rd[cur.pos] === cur.digits[cur.pos]) return null;
-    return rd[cur.pos];
-  }
-
-  function buildPad() {
-    var pad = $('digit-pad');
-    pad.textContent = '';
-    pad.classList.toggle('cq-board-done', !!cur.complete);
-    var live = liveSet();
-    /* One number-entry layout everywhere (Matt, 2026-12-29):
-     * standalone digits — no letters beside them — use the
-     * numpad grid in calculator order (7-8-9 on top), wide
-     * zero at the bottom, the app's answer-keypad silhouette.
-     * No format toggle exists, on the page or in settings,
-     * and there is no Enter key: a tap commits the digit at
-     * once, exactly as a letter tap commits in Word Solve. */
-    ['789', '456', '123', '0'].forEach(function (rowStr) {
-      var rowEl = el('div', 'cq-drow');
-      rowStr.split('').forEach(function (d) {
-        var isLive = !!live[d];
-        var b = el('button', isLive ? 'cq-key-live' : 'cq-key-small');
-        if (d === '0') b.classList.add('cq-key-wide');
-        b.type = 'button';
-        b.dataset.digit = d;
-        b.textContent = d;
-        if (resultLock && resultLock.digit === d) {
-          b.classList.add('cq-result');
-        }
-        if (cur.locked[d] || cur.complete || resultLock) {
-          b.disabled = true;
-          if (cur.locked[d]) b.classList.add('locked');
-        }
-        b.addEventListener('click', function () { onDigit(b, d); });
-        rowEl.appendChild(b);
-      });
-      pad.appendChild(rowEl);
-    });
-  }
-
-  function onDigit(btn, d) {
-    if (btn.disabled || cur.complete || resultLock) return;
-    /* A tap that starts no utterance of its own still
-     * cuts a wrong pick's sounding name at the door;
-     * speaking taps supersede it there by construction. */
-    cutFeedback();
-    if (d === cur.digits[cur.pos]) {
-      cur.filled += d;
-      cur.pos++;
-      if (cur.pos >= cur.digits.length) {
-        renderEquation(true);
-        completeEncounter();
-      } else {
-        renderEquation(false);
-        buildPad();
-      }
-    } else {
-      /* A wrong pick — the rival's digit included — earns
-       * NO ceremony (Matt's near-miss correction,
-       * 2026-12-29): no "Almost!", no fact, no chant of
-       * its own, and no lock. The picked digit speaks its
-       * own name once, unlocked, and the key alone retires
-       * (the ordinary wrong-tap rule). Word Solve's rival
-       * letter really makes its sound — true partial
-       * knowledge; a digit either is the count or isn't. */
-      cur.clean = false;
-      cur.locked[d] = true;
-      buildPad();
-      speakWrongName(Number(d));
-    }
-  }
+  /* ---------- the digit pad (count-pad.js) ----------
+   * The pad's construction and tap handling are the
+   * CountPad factory's: both entry modes (direct commit
+   * for one-digit answers, staged composition for
+   * multi-digit ones) over this controller's live state. */
+  var countPad = window.CountPad.create({
+    $: $, el: el, Bank: Bank,
+    getCur: function () { return cur; },
+    getResultLock: function () { return resultLock; },
+    cutFeedback: cutFeedback,
+    speakWrongName: speakWrongName,
+    renderEquation: function (revealed) { renderEquation(revealed); },
+    completeEncounter: function () { completeEncounter(); }
+  });
+  var buildPad = countPad.buildPad;
 
   function completeEncounter() {
     if (cur.complete) return;
     cur.complete = true;
     /* The one result the tap-result lock holds for: the
      * correct answer's sequence — the final digit wears
-     * the emphasis, releasing at the sequence's done. */
-    beginResult({ digit: cur.digits[cur.digits.length - 1] });
+     * the emphasis in direct mode, the check key in staged
+     * mode, releasing at the sequence's done. */
+    beginResult(cur.staged ? { ok: true }
+      : { digit: cur.digits[cur.digits.length - 1] });
     buildPad(); // the finished board goes inert under its party
     var firstTap = cur.clean;
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });

@@ -144,7 +144,7 @@ body.startup-blocked .page{visibility:hidden}
 })();
 </script>
 <link rel="stylesheet" href="counting-base.css">
-  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="cancellation-quest.css?v=33"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="keypad-modal.css"><link rel="stylesheet" href="little-treasures.css">
+  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="cancellation-quest.css?v=33"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="number-pad.css"><link rel="stylesheet" href="keypad-modal.css"><link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="brand-footer.css">
 <link rel="stylesheet" href="quantity-annotations.css">
 <link rel="stylesheet" href="counting-presentation.css">
@@ -331,7 +331,8 @@ body.startup-blocked .page{visibility:hidden}
        outside .page: showModal() puts it in the top layer,
        centred in the safe viewport above navigation,
        branding and holiday decorations, which the backdrop
-       covers opaquely and makes inert. Layout: keypad-modal.css. -->
+       covers opaquely and makes inert. Layout: keypad-modal.css;
+       key geometry: number-pad.css (the one keypad language). -->
   <!-- Super Mystery promise: a Super exercise opens on this
        full-screen promise before its keypad — the hide-eyes
        character in a badge fused with its speech bubble
@@ -357,17 +358,17 @@ body.startup-blocked .page{visibility:hidden}
       <div class="attempt-treasures" id="attempt-treasures" role="img" aria-label="3 tries left"></div>
       <p class="keypad-feedback" id="keypad-feedback" aria-live="polite"></p>
       <div class="keypad-grid" id="keypad-grid">
-        <button type="button" class="keypad-key" data-digit="1">1</button>
-        <button type="button" class="keypad-key" data-digit="2">2</button>
-        <button type="button" class="keypad-key" data-digit="3">3</button>
-        <button type="button" class="keypad-key" data-digit="4">4</button>
-        <button type="button" class="keypad-key" data-digit="5">5</button>
-        <button type="button" class="keypad-key" data-digit="6">6</button>
         <button type="button" class="keypad-key" data-digit="7">7</button>
         <button type="button" class="keypad-key" data-digit="8">8</button>
         <button type="button" class="keypad-key" data-digit="9">9</button>
-        <button type="button" class="keypad-key" data-digit="back" aria-label="Delete last digit"><svg class="lt-icon keypad-delete-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-delete"></use></svg></button>
-        <button type="button" class="keypad-key" data-digit="0">0</button>
+        <button type="button" class="keypad-key" data-digit="4">4</button>
+        <button type="button" class="keypad-key" data-digit="5">5</button>
+        <button type="button" class="keypad-key" data-digit="6">6</button>
+        <button type="button" class="keypad-key" data-digit="1">1</button>
+        <button type="button" class="keypad-key" data-digit="2">2</button>
+        <button type="button" class="keypad-key" data-digit="3">3</button>
+        <button type="button" class="keypad-key keypad-zero" data-digit="0">0</button>
+        <button type="button" class="keypad-key keypad-back" data-digit="back" aria-label="Delete last digit"><svg class="lt-icon keypad-delete-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-delete"></use></svg></button>
         <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer"><svg class="lt-icon keypad-check-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
       </div>
     </div>

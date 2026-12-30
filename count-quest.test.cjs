@@ -34,7 +34,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'counting-cars.js', 'count-pad.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 
@@ -229,18 +229,38 @@ function key(doc, d) {
     'tens: the ones are blue');
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
     ['?', '?'], 'tens: two missing digits, place by place');
-  deep(liveDigits(doc).sort(), ['3', '5'],
-    'tens: at the tens digit the rival 35 shares it, so no rival key — target and one near');
+  /* A two-digit answer takes STAGED entry (Matt, 2026-12-29):
+   * the digits compose, backspace edits, the check submits —
+   * nothing is judged per digit. Every digit stands full-size
+   * (any may be composed), and the check waits for a number. */
+  const act = (a) => doc.querySelector(`#digit-pad [data-action="${a}"]`);
+  deep([...doc.querySelectorAll('#digit-pad [data-digit]')]
+    .map((b) => b.dataset.digit).join(''), '7894561230',
+    'tens: the staged pad is the same calculator-order grid');
+  ok(act('back') && act('ok'),
+    'tens: staged entry carries backspace and the check');
+  eq(act('ok').disabled, true,
+    'tens: the check is disabled while nothing is composed');
   key(doc, '3').click();
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
-    ['3', '?'], 'tens: the tens digit fills and stays');
-  deep(liveDigits(doc).sort(), ['4', '5', '6'],
-    'tens: at the ones digit the rival\u2019s 5 is live beside the target 4');
+    ['3', '?'], 'tens: the composed digit fills its place and stays');
+  eq(act('ok').disabled, false,
+    'tens: the check lights once a number stands composed');
   key(doc, '5').click();
-  eq(key(doc, '5').disabled, true, 'tens: the rival digit locks');
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    ['3', '5'], 'tens: the composition stands whole, unjudged');
+  act('ok').click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'tens: 35 is not 34 — no completion');
+    'tens: 35 is not 34 — the wrong submission does not complete');
+  eq(key(doc, '5').disabled, false,
+    'tens: a wrong submission locks nothing — the digit stays live');
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    ['3', '5'], 'tens: the wrong composition stands, ready to edit');
+  act('back').click();
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    ['3', '?'], 'tens: backspace takes the last digit back');
   key(doc, '4').click();
+  act('ok').click();
   eq(doc.getElementById('count-equation').textContent, '34',
     'tens: the numeral stands revealed whole');
   eq(chipLabel(doc), '1 victories this session',

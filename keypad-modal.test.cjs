@@ -52,6 +52,25 @@ for (const { html, css, js } of pages) {
   /* Every control survives the move. */
   for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'ok'])
     ok(page.includes(`data-digit="${digit}"`), `${html}: key ${digit} present`);
+  /* One keypad language (Matt, 2026-12-29): the arithmetic
+   * keypad speaks the same layout as Count Solve's pad —
+   * calculator order, DOM order = layout order, the wide
+   * zero leading the bottom row, then backspace, then the
+   * check. Phone order is retired. */
+  const gridAt = page.indexOf('id="keypad-grid"');
+  const order = [...page.slice(gridAt)
+    .matchAll(/data-digit="([a-z0-9]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order,
+    ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', 'back', 'ok'],
+    `${html}: keypad DOM order is calculator order, zero/back/check last`);
+  checks++;
+  ok(page.includes('class="keypad-key keypad-zero" data-digit="0"'),
+     `${html}: the zero carries its wide seat class`);
+  ok(page.includes('class="keypad-key keypad-back" data-digit="back"'),
+     `${html}: backspace carries its seat class`);
+  ok(page.indexOf('href="number-pad.css"') !== -1 &&
+     page.indexOf('href="number-pad.css"') < modalLink,
+     `${html}: number-pad.css (the shared keypad geometry) linked before the modal sheet`);
   ok(page.includes('id="keypad-close"') && page.includes('aria-label="Back to the objects"'),
      `${html}: return-to-objects control present`);
   /* Back pattern (Matt, 2026-12-25): like every other modal,
