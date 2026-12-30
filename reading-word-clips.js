@@ -118,6 +118,7 @@
           }
     },
     phrases: {
+          "almost": true,
           "almost-c-ka": true,
           "almost-c-ss": true,
           "almost-city": true,
@@ -126,7 +127,12 @@
           "praise-almost": true,
           "praise-good": true,
           "praise-great": true,
-          "praise-right": true
+          "praise-right": true,
+          "rel-one-less": true,
+          "rel-one-more": true,
+          "rel-swap": true,
+          "rel-ten-less": true,
+          "rel-ten-more": true
     },
     silent: [] };
 })(typeof self !== 'undefined' ? self : this);

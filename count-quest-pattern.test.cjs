@@ -137,6 +137,26 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     'pad: the zero is the wide bottom key');
   eq(doc.querySelectorAll('#digit-pad button').length, 10,
     'pad: exactly the ten digits — no Enter, no toggle, no extra keys');
+  /* The wide zero's geometry, pinned on the sheet (jsdom
+   * lays nothing out; the real-browser drive measures the
+   * same numbers): bottom-left corner seat, ~1.5× a single
+   * key's width, exactly the standard key height — every
+   * other property a normal key's (Matt, 2026-12-29). */
+  const padCss = fs.readFileSync(path.join(__dirname, 'count-quest.css'), 'utf8');
+  const liveRule = /\.cq-key-live \{([^}]*)\}/.exec(padCss)[1];
+  const wideRule = /\.cq-key-wide \{([^}]*)\}/.exec(padCss)[1];
+  const keyW = Number(/width: (\d+)px/.exec(liveRule)[1]);
+  const keyH = Number(/height: (\d+)px/.exec(liveRule)[1]);
+  const wideCalc = /width: calc\((\d+)px \* ([\d.]+)\)/.exec(wideRule);
+  ok(!!wideCalc && Number(wideCalc[1]) === keyW && Number(wideCalc[2]) === 1.5,
+    'pad geometry: the zero is 1.5x a single key\u2019s width, no more');
+  eq(Number(/height: (\d+)px/.exec(wideRule)[1]), keyH,
+    'pad geometry: the zero stands at exactly the standard key height');
+  ok(wideRule.includes('grid-column: 1') && wideRule.includes('justify-self: start'),
+    'pad geometry: the zero is seated in the bottom-left corner');
+  const rows = doc.querySelectorAll('#digit-pad .cq-drow');
+  eq(rows[rows.length - 1].firstElementChild, zeroKey,
+    'pad geometry: the zero leads its (bottom) row — the corner seat in the DOM');
   eq(ledgerTotal(dom), 0, 'counter: the shared ledger starts empty');
   ok(!!doc.getElementById('quest-pattern-strip'),
     'the page carries the shared pattern strip element');

@@ -79,7 +79,7 @@
 
   /* ---------- the tap-result lock ----------
    * While a tap's spoken result is playing — a wrong
-   * digit's name, the rival's praise and chant — the
+   * digit's name, the rival's almost line and chant — the
    * exercise's inputs are disabled and the tapped key or
    * chip wears the result emphasis, so she hears the whole
    * result of the last tap before another tap can land
@@ -240,8 +240,11 @@
   }
   function playRivalResponse(rivalValue, done) {
     if (voices && voices.speakRivalResponse) {
+      /* The target rides along: the rival's answer speaks
+       * the true fact about the pick, and the fact names
+       * both numbers (the rebalance in counting-voices.js). */
       voices.speakRivalResponse(chantToken, rivalValue, voiceA(), voiceB(),
-        { done: done });
+        { done: done }, cur ? cur.value : null);
     } else if (done) done();
   }
   function speakDigitName(d, done) {
@@ -421,7 +424,9 @@
       }
     } else if (rivalDigit() === d) {
       /* A wrong pick that still teaches a true fact: the
-       * rival's moment is this tap (praise + its own chant).
+       * rival's moment is this tap ("Almost!" + the true
+       * fact, then its own chant — no praise; the rebalance
+       * in counting-voices.js).
        * The pad locks for the whole response — the tap's
        * result — and this key wears the emphasis until the
        * door says it has ended. */

@@ -317,7 +317,7 @@ pending.push((async () => {
   eq(clips.phrases['almost-c-ka'], true, 'rival (encoding): the C-on-/k/ almost line is vouched');
   eq(clips.phrases['almost-c-ss'], true, 'rival (encoding): the C-on-/s/ almost line is vouched');
   ok(clips.phrases['praise-almost'] && clips.phrases['praise-great'],
-    'manifest: the old ladder stays vouched — Count Solve still speaks both phrases');
+    'manifest: the old ladder stays vouched — as the slices\u2019 sources (no response in either subject speaks them whole since Count\u2019s rebalance)');
   ok(clips.rivals.city && clips.rivals.city.whole,
     'rival (decode): CITY — a non-bank rival word — has vouched clips');
   ok(Object.values(clips.clips).every((e) => e.whole && !('seg' in e)) &&
