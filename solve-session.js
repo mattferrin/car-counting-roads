@@ -89,12 +89,18 @@
    * Shapes renders in the settings Subjects row by this entry
    * alone, and a game gains it by naming 'shapes' in its own
    * declaration — no settings-side edit. `glyphs` is the
-   * subject's pair medallion text, where one exists. */
+   * subject's pair medallion text, where one exists. `noun`
+   * is the subject's plain name in a running sentence — the
+   * picker subtitle's word for it: Arithmetic's noun is
+   * "numbers", the word the rest of the parent copy uses for
+   * what that subject practises; the others are their titles
+   * in sentence case. Declared here, with the titles, so the
+   * subtitle and the settings labels can never drift apart. */
   var SUBJECT_META = [
-    { id: 'arithmetic', title: 'Arithmetic', glyphs: '2 3' },
-    { id: 'counting', title: 'Counting', glyphs: '• ••' },
-    { id: 'words', title: 'Words', glyphs: 'a c' },
-    { id: 'shapes', title: 'Shapes', glyphs: null }
+    { id: 'arithmetic', title: 'Arithmetic', noun: 'numbers', glyphs: '2 3' },
+    { id: 'counting', title: 'Counting', noun: 'counting', glyphs: '• ••' },
+    { id: 'words', title: 'Words', noun: 'words', glyphs: 'a c' },
+    { id: 'shapes', title: 'Shapes', noun: 'shapes', glyphs: null }
   ];
   var GAMES = [
     { id: 'solve', title: 'Solve', mode: 'guided',
@@ -104,9 +110,24 @@
 
   function subjectMeta() {
     return SUBJECT_META.map(function (m) {
-      return { id: m.id, title: m.title, glyphs: m.glyphs };
+      return { id: m.id, title: m.title, noun: m.noun, glyphs: m.glyphs };
     });
   }
+
+  /* The enabled subjects' declarations, in registry order —
+   * THE derivation every derived subject label builds from:
+   * the settings Games list's Solve description (parent-
+   * games.js) reads its titles from here, and the picker
+   * card's subtitle (games.js, via solveSubtitle below) reads
+   * its nouns from here, so both surfaces name exactly the
+   * subjects the same `enabled` record turns on, in the same
+   * order, from this one filter. */
+  function enabledSubjectMeta(enabled) {
+    return subjectMeta().filter(function (m) {
+      return !!(enabled && enabled[m.id]);
+    });
+  }
+
   function subjectTitle(id) {
     for (var i = 0; i < SUBJECT_META.length; i++) {
       if (SUBJECT_META[i].id === id) return SUBJECT_META[i].title;
@@ -241,6 +262,38 @@
     if (items.length === 1) return items[0];
     return items.slice(0, -1).join(', ') + ' ' + conj + ' ' +
       items[items.length - 1];
+  }
+
+  /* The picker subtitle's list format: the same list idea as
+   * joinList, with the Oxford comma the subtitle's grammar
+   * was adopted with (Matt, 2026-12-30) — one item plain, two
+   * joined by "and", three or more comma-joined with ", and"
+   * before the last, so removing any item from the list can
+   * never break the sentence. Kept separate from joinList
+   * because the settings labels that share joinList keep
+   * their own settled no-Oxford format. */
+  function joinOxford(items) {
+    if (!items.length) return '';
+    if (items.length === 1) return items[0];
+    if (items.length === 2) return items[0] + ' and ' + items[1];
+    return items.slice(0, -1).join(', ') + ', and ' +
+      items[items.length - 1];
+  }
+
+  /* The Solve card's subtitle on the picker, composed from
+   * the enabled subjects alone (Matt, 2026-12-30): "Puzzles
+   * with {list}." over the enabled subjects' nouns, from the
+   * one enabledSubjectMeta derivation above — the frame's
+   * "with" governs every subject equally, so any subset,
+   * down to one subject, still reads as a whole sentence.
+   * No subject enabled reads as no subtitle at all (the card
+   * itself is hidden then, by the visibility derivation). */
+  function solveSubtitle(enabled) {
+    var nouns = enabledSubjectMeta(enabled).map(function (m) {
+      return m.noun;
+    });
+    if (!nouns.length) return '';
+    return 'Puzzles with ' + joinOxford(nouns) + '.';
   }
 
   /* ---------- the session plan ---------- */
@@ -478,6 +531,8 @@
     SUBJECTS: SUBJECTS,
     GAMES: GAMES,
     subjectMeta: subjectMeta,
+    enabledSubjectMeta: enabledSubjectMeta,
+    solveSubtitle: solveSubtitle,
     subjectTitle: subjectTitle,
     togglesFromModes: togglesFromModes,
     visibleGames: visibleGames,
