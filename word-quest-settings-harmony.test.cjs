@@ -44,7 +44,7 @@ const { boot, card, solveDesc, CONFIG, WORDS_ON_RECORD,
   eq(numbers.querySelector('[data-cat-toggle]').checked, true,
     'fresh session: Arithmetic starts on — Solve presents as numbers only');
   eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
-    'fresh session: the Solve description is the numbers-only line');
+    'fresh session: the Solve description names the number subjects');
   words.querySelector('[data-cat-toggle]').click();
   eq(words.querySelector('[data-cat-toggle]').checked, true,
     'deliberate turn-on: the Words master flips on');

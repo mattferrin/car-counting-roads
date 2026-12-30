@@ -55,27 +55,37 @@
   if (fStrong) fStrong.appendChild(badgeEl('numbers'));
   var independentWrap = panel.querySelector('.parent-independent');
 
-  var SOLVE_TEXT = {
-    both: 'Numbers and Words, mixed in one game. Every tap helps reach the answer.',
-    numbers: 'Every move helps solve the problem.',
-    words: 'Words in one game. Every tap helps reach the answer.' };
-
   function renderSolveDescription(cats) {
     if (!solveDesc) return;
-    /* "Numbers" in this prose is the number subjects together
-     * (Arithmetic, Counting) — the description speaks of the
-     * mix, the chips and cards carry the subjects' own names. */
+    /* The description is DERIVED from the registry, like
+     * every other label on this surface: the titles of the
+     * subjects whose masters are on, in registry order,
+     * joined by the registry's own list format — one subject
+     * reads "<Title> in one game.", a mix reads "<Titles>,
+     * mixed in one game.", and no subject on hides the line.
+     * (The hand-written table it replaces named the mix
+     * "Numbers and Words" — a stale name once Counting became
+     * a subject of its own and joined the plan; the derived
+     * line names whichever subjects are actually on.) */
+    var SS = root.SolveSession;
+    var titles = (SS && SS.subjectMeta ? SS.subjectMeta() : [])
+      .filter(function (m) { return !!cats[m.id]; })
+      .map(function (m) { return m.title; });
     var numbery = !!(cats.arithmetic || cats.counting);
-    solveDesc.hidden = !numbery && !cats.words;
+    solveDesc.hidden = !titles.length;
     if (solveBadge) {
-      solveBadge.hidden = solveDesc.hidden;
+      /* The badge kinds are the number/word artwork only; a
+       * mix with no number or word subject has no badge. */
+      solveBadge.hidden = solveDesc.hidden || (!numbery && !cats.words);
       if (!solveBadge.hidden && root.SubjectBadges) solveBadge.innerHTML =
         root.SubjectBadges.svg(numbery
           ? (cats.words ? 'mixed' : 'numbers') : 'letters', false);
     }
     if (solveDesc.hidden) return;
-    solveDesc.textContent = numbery
-      ? (cats.words ? SOLVE_TEXT.both : SOLVE_TEXT.numbers) : SOLVE_TEXT.words;
+    solveDesc.textContent = titles.length === 1
+      ? titles[0] + ' in one game. Every tap helps reach the answer.'
+      : SS.joinList(titles, 'and') +
+        ', mixed in one game. Every tap helps reach the answer.';
   }
 
   /* The game toggles: the config's modes are the parents'
