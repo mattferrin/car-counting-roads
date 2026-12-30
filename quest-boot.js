@@ -37,7 +37,11 @@
  *
  * Behaviour is the verbatim pre-extraction behaviour: same
  * theme-only URL choice, same gate release discipline, same
- * preload honesty rules. A change here lands in both quests
+ * preload honesty rules. One declared change since (2026-12-29,
+ * theme alignment): parseParams, when the URL carries no valid
+ * theme and the quest has no stored session theme, now falls
+ * back to the parent configuration's world — a fresh direct
+ * arrival on a Mermaids profile no longer lands in Cars. A change here lands in both quests
  * at once; the twin-parity registry declares these functions
  * shared (hash-pinned in quest-boot.js) and its suite fails
  * if a controller re-introduces a private copy of any of them.
@@ -62,7 +66,29 @@
        * level/a/b/powerProblem and any other URL values are ignored. */
       var q = new URLSearchParams(location.search);
       var t = q.get('theme');
-      if (deps.themes[t]) deps.setTheme(t); else deps.setTheme(deps.read('theme', 'cars'));
+      if (deps.themes[t]) deps.setTheme(t);
+      else {
+        /* No valid entry choice: the quest's stored session
+         * theme (this journey's world, written by setTheme)
+         * stands first; behind it, the parent configuration's
+         * world — the same record the first-paint script read —
+         * themes a fresh arrival that has no session yet, so a
+         * direct landing on a Mermaids profile no longer falls
+         * back to Cars. */
+        var stored = deps.read('theme', null);
+        if (deps.themes[stored]) deps.setTheme(stored);
+        else {
+          var cfgTheme = null;
+          try {
+            var loaded = window.QuestProfiles && window.QuestProfiles.loadConfig
+              ? window.QuestProfiles.loadConfig(location.pathname) : null;
+            if (loaded && loaded.config && deps.themes[loaded.config.theme]) {
+              cfgTheme = loaded.config.theme;
+            }
+          } catch (e) {}
+          deps.setTheme(cfgTheme || 'cars');
+        }
+      }
       if (!deps.themes[deps.getTheme()]) deps.setTheme('cars');
       return null;
     }

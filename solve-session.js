@@ -335,6 +335,16 @@
    * leaves; wordOps + wordMode (the operations in force, the
    * operation just played) work out the next word turn's
    * operation below. */
+  /* The word page's entry URL for a plan: the session's world
+   * rides the entry choice, as it does for the math page —
+   * the word page's first paint otherwise resolves the parent
+   * configuration's world, which is not necessarily this
+   * session's (both worlds stay tappable on the game list). */
+  function wordPageFor(plan) {
+    return 'word-quest.html' + (plan && plan.theme
+      ? '?theme=' + plan.theme : '');
+  }
+
   function advanceFrom(subject, info) {
     info = info || {};
     var plan = read();
@@ -359,7 +369,7 @@
     if (next === 'words') {
       plan.pendingWord = true;
       save(plan);
-      navigate('word-quest.html');
+      navigate(wordPageFor(plan));
     } else {
       save(plan);
       navigate(plan.mathPage + '?theme=' + plan.theme);

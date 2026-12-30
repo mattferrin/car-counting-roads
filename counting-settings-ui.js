@@ -12,11 +12,29 @@
  * them their off-state lines and their at-least-one guard.
  * The store record (word-quest-settings.js) owns the
  * counting fields; this module owns only their presentation
- * and wiring. Its placement link carries its own fragment
+ * and wiring. Its placement link carries its own fragment (Theme alignment: the family's chosen world reaches every page (Aliya's report))
  * (#countQuest=session), opening the panel exactly as the
  * Words one does. */
 (function (root) {
   'use strict';
+
+  /* The family's world, from the parent configuration — the
+   * source of truth — with the page's painted theme (the body
+   * dataset the gate/list set from that same config) as the
+   * fallback. The counting pair is named for this world. */
+  function familyWorld() {
+    try {
+      var QP = root.QuestProfiles;
+      var loaded = QP && QP.loadConfig
+        ? QP.loadConfig(root.location.pathname) : null;
+      if (loaded && loaded.config && loaded.config.theme === 'mermaids') {
+        return 'mermaids';
+      }
+    } catch (e) {}
+    return root.document && root.document.body &&
+      root.document.body.dataset.theme === 'mermaids'
+      ? 'mermaids' : 'cars';
+  }
 
   function create(deps) {
     var el = deps.el;
@@ -28,6 +46,12 @@
     var read = deps.read;
     var write = deps.write;
 
+    /* The pair's names follow the family's world: under
+     * Mermaids the rows read Mermaids → Number / Number →
+     * Mermaids — a settings panel that names cars to a
+     * mermaids family was part of the 2026-12-29 theme leak. */
+    var world = familyWorld();
+
     function sessionOverride() {
       if (!/^\/test\//.test(root.location.pathname || '')) return false;
       var hash = root.location.hash || '';
@@ -36,7 +60,9 @@
       catch (e) { return false; }
     }
     /* ----- Counting: the pair inside Numbers -----
-     * Cars → Number (encoding) and Number → Cars (decoding),
+     * The world's objects → Number (encoding) and Number →
+     * the world's objects (decoding), named for the world at
+     * render time (Cars → Number in the Cars world),
      * each with the Numbers range grammar (the Addition
      * fieldset cloned and re-keyed, exactly like Subtraction's)
      * and a sync bridge between them, the category's own
@@ -145,11 +171,12 @@
     wireCountRange('countenc', countEncClone, 'encoding');
     wireCountRange('countdec', countDecClone, 'decoding');
     var nodes = [
-      countSection('Cars → Number', '(encoding)', 'encoding', countEncClone),
+      countSection(world === 'mermaids' ? 'Mermaids → Number' : 'Cars → Number', '(encoding)', 'encoding', countEncClone),
       syncBridge('counting'),
-      countSection('Number → Cars', '(decoding)', 'decoding', countDecClone),
+      countSection(world === 'mermaids' ? 'Number → Mermaids' : 'Number → Cars', '(decoding)', 'decoding', countDecClone),
       el('p', 'parent-wq-note',
-        'Numbers in this range take turns. The game counts the cars.')
+        'Numbers in this range take turns. The game counts the ' +
+        (world === 'mermaids' ? 'mermaids.' : 'cars.'))
     ];
     return { nodes: nodes, sessionOverride: sessionOverride(),
       syncNow: syncNow, renderExamples: renderCountExamples,

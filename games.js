@@ -220,7 +220,10 @@
         var theme = link.classList.contains('mermaids') ? 'mermaids' : 'cars';
         link.setAttribute('href', enabled.arithmetic
           ? mathPage + '?theme=' + theme
-          : enabled.words ? wordLink : 'games.html');
+          : enabled.words
+            ? wordLink.replace('word-quest.html',
+                'word-quest.html?theme=' + theme)
+            : 'games.html');
         link.addEventListener('click', function () {
           if (!SS) return;
           SS.begin({
