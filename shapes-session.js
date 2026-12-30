@@ -64,6 +64,16 @@
       rotation.resting.forEach(function (w) { seen[w.id] = true; });
       (rotation.retired || []).forEach(function (id) { seen[id] = true; });
       (rotation.parked || []).forEach(function (id) { seen[id] = true; });
+      /* The gate's stamps are the session's other record of
+       * introduction — and for a state-link seed they are the
+       * ONLY complete one: rotation.seed keeps just the
+       * first three shapes active, while seedSession stamps
+       * every shape up to the link's target as introduced
+       * (its declared model). Without this union a link past
+       * the third shape dealt trios whose true rival was
+       * "not introduced" — Star's link omitted Heart, its
+       * rival (found by the trio-integrity suite, 2026-12-30). */
+      Object.keys(gate.introducedAt).forEach(function (id) { seen[id] = true; });
       return Bank.ids().filter(function (id) { return seen[id]; });
     }
     function noteIntroduced() {

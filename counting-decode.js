@@ -41,7 +41,7 @@
 (function () {
   'use strict';
   var S = null; // the controller's shared context, set by start()
-  var submitBound = false; // the static ✓ binds once; S is read live
+  var submitBound = false; // the static check binds once; S is read live
 
   function start(shared, entry) {
     S = shared;

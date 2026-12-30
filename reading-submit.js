@@ -31,14 +31,34 @@
   /* The ✓ button: binds the page's static button and derives
    * its row's visibility from the encounter state alone — a
    * preview stands and the encounter is not complete — so no
-   * caller can strand it shown or hidden. Presses hand off to
-   * the owner's dispatch (the controller routes by mode). */
+   * caller can strand it shown or hidden. The same derivation
+   * raises the button's ready face (the wq-submit-ready
+   * class: the filled confirm green with its invitation
+   * pulse, declared in the harmony sheet with the other
+   * background-changing Word states and pinned as a
+   * pressable-registry variant) — the button is only ever
+   * visible in that state, and Matt's device read of the
+   * white face (2026-12-30) was that it looked inactive, so
+   * visible IS ready, by the same one derivation. Presses
+   * hand off to the owner's dispatch (the controller routes
+   * by mode).
+   * This factory is the ONE ✓-button door for every subject
+   * on the separate-submit model: Word binds its static
+   * #submit-row / #wq-submit by id (the defaults below);
+   * another subject page (Shape Solve, 2026-12-30) passes
+   * its own row/button elements through deps.row / deps.btn
+   * and its own dispatch — the visibility rule, the ready
+   * face and the press hand-off are the shared mechanism,
+   * not a copy (Shape Solve's ready face is the same class,
+   * declared for its board in the harmony sheet). */
   function createButton(deps) {
-    var row = deps.$('submit-row');
-    var btn = deps.$('wq-submit');
+    var row = deps.row ? deps.row() : deps.$('submit-row');
+    var btn = deps.btn ? deps.btn() : deps.$('wq-submit');
     function sync() {
       var c = deps.cur();
-      row.hidden = !(c && !c.complete && !c.done && c.preview);
+      var live = !!(c && !c.complete && !c.done && c.preview);
+      row.hidden = !live;
+      btn.classList.toggle('wq-submit-ready', live);
     }
     btn.addEventListener('click', function () { deps.submit(); });
     return { sync: sync };

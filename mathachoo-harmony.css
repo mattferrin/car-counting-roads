@@ -376,6 +376,7 @@ body:has(> .page .cq-board) #celebrate-banner .new-mystery,
 body:has(> .page .sq-board) #celebrate-banner .new-mystery,
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
 body:has(> .page .sq-board) #chant-replay,
+body:has(> .page .sq-board) #sq-submit,
 body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token,
 body:has(> .page .sq-board) .pattern-active.eraser-armed .pattern-token,
 body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token {
@@ -471,6 +472,7 @@ body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.co
 body:has(> .page .wq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) #chant-replay {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) #wq-submit {border:2px solid #17643F;color:#17643F;}
+body:has(> .page .sq-board) #sq-submit {border:2px solid #17643F;color:#17643F;}
 body:has(> .page .cq-board) :is(.top-home,.pill.sound),
 body:has(> .page .sq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
@@ -571,6 +573,7 @@ body:has(> .page .cq-board) #celebrate-banner .new-mystery:active:not(:disabled)
 body:has(> .page .sq-board) #celebrate-banner .new-mystery:active:not(:disabled),
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay):active:not(:disabled),
 body:has(> .page .sq-board) #chant-replay:active:not(:disabled),
+body:has(> .page .sq-board) #sq-submit:active:not(:disabled),
 body:has(> .page .stacked-garages) .play-road button:active:not(:disabled),
 body:has(> .page .stacked-garages) #operation-switch:active,
 body:has(> .page .stacked-garages) .play-wheel:not(.is-fixed):not([aria-disabled="true"]):active {box-shadow:var(--pc-pressed)!important;}
@@ -668,7 +671,8 @@ body:has(> .page .sq-board) .pattern-eraser:not(.armed),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery,
 body:has(> .page .sq-board) #celebrate-banner .new-mystery,
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
-body:has(> .page .sq-board) #chant-replay {background:#fff;}
+body:has(> .page .sq-board) #chant-replay,
+body:has(> .page .sq-board) #sq-submit {background:#fff;}
 /* Word Solve's BACKGROUND-changing states live AFTER the
  * whites list on purpose: at equal specificity the later rule
  * wins, and these are the only wq states that repaint the face
@@ -698,4 +702,55 @@ body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed {
 }
 @media (prefers-reduced-motion: reduce) {
   body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed {animation:none;}
+}
+/* The ✓ submit's ready face (Matt, 2026-12-30: the white
+ * face "needs to look active, or selected, so they can
+ * submit it"): the button stands only while a preview waits
+ * to be committed — reading-submit.js raises wq-submit-ready
+ * from the same derivation that unhides its row — and in
+ * that state it wears math's confirm treatment filled in:
+ * the confirm green (#17643F) as the face itself, the check
+ * turned white (the icon recoloured by filter: its artwork
+ * carries its own teal paints, so the silhouette is the
+ * white check), the border already green from its rule
+ * above. A slow, soft invitation pulse in the banner-pulse
+ * family breathes a green ambient around the ledge — the
+ * ledge rides as the keyframes' first shadow, as every glow
+ * pulse in the app keeps it — at a gentler cadence than the
+ * banner's (2.2s, the gate Start's breathing rate), because
+ * this button waits beside the word, not after a win. The
+ * press still wins over the pulse: the shared :active
+ * rule's pressed ledge is !important, and the submit
+ * consumes the preview (and hides the button) in the same
+ * press, so the pulse never outlives the decision it
+ * invites. Reduced motion keeps the filled face, still. */
+body:has(> .page .wq-board) #wq-submit.wq-submit-ready {
+  background:#17643F;color:#fff;
+  animation:wq-submit-pulse 2.2s ease-in-out infinite;
+}
+body:has(> .page .wq-board) #wq-submit.wq-submit-ready .wq-submit-icon {
+  filter:brightness(0) invert(1);
+}
+@keyframes wq-submit-pulse {
+  0%, 100% { box-shadow: var(--tap-edge), 0 6px 18px rgba(23,100,63,.35); }
+  50% { box-shadow: var(--tap-edge), 0 6px 28px rgba(23,100,63,.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(> .page .wq-board) #wq-submit.wq-submit-ready { animation: none; }
+}
+/* Shape Solve's ✓ submit wears the same ready face, from
+ * the same shared derivation (reading-submit.js raises the
+ * same class on this page's button): filled confirm green,
+ * white check, the same invitation pulse keyframes. Declared
+ * for the shapes board beside Word's, so the gesture reads
+ * identically in both games. */
+body:has(> .page .sq-board) #sq-submit.wq-submit-ready {
+  background:#17643F;color:#fff;
+  animation:wq-submit-pulse 2.2s ease-in-out infinite;
+}
+body:has(> .page .sq-board) #sq-submit.wq-submit-ready .sq-submit-icon {
+  filter:brightness(0) invert(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(> .page .sq-board) #sq-submit.wq-submit-ready { animation: none; }
 }
