@@ -60,6 +60,14 @@ const EXEMPTIONS = [
       'vocabulary — the same directional label family as its ' +
       'encoding inverse, punctuation not icon' }
 ,
+  { file: 'shapes-settings-ui.js', hex: '2192', markers: ['Shape →'],
+    reason: 'adult settings heading typography: the Shapes ' +
+      'Shape → Name (find-name) label — the same directional ' +
+      'label family as its find-shape inverse, punctuation not icon' },
+  { file: 'shapes-settings-ui.js', hex: '2192', markers: ['Name →'],
+    reason: 'adult settings heading typography: the Shapes ' +
+      'Name → Shape (find-shape) label — the same directional ' +
+      'label family as the Words pair, punctuation not icon' },
   { file: 'counting-settings-ui.js', hex: '2192', markers: [' → Number'],
     reason: 'adult settings heading typography: the approved ' +
       '<World> → Number (encoding) label, built from the theme ' +

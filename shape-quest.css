@@ -1,0 +1,107 @@
+/* Shape Solve — the Shapes subject page's own sheet.
+ * Chrome, banner, pattern strip, celebration and every
+ * pressable FACE come from the shared sheets (counting-base,
+ * quest-shared, quest-celebration, power-of-ten,
+ * solve-clarity, and the harmony sheet's Button Whites rules,
+ * which scope this page by its .sq-board marker exactly as
+ * they scope Count Solve by .cq-board). What is this page's
+ * own is layout: the shape display, the two answer surfaces,
+ * and the outline trace the chant runs. */
+
+.sq-question-prompt {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink-muted, #5b7186);
+  text-align: center;
+}
+#shape-prompt {
+  text-align: center;
+  font-size: clamp(30px, 9vw, 44px);
+  font-weight: 800;
+  color: var(--ink, #23405c);
+  min-height: 1.2em;
+}
+
+.sq-display {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 2px;
+}
+.sq-display[hidden] { display: none !important; }
+.sq-display-art {
+  width: min(52vw, 220px);
+  aspect-ratio: 1;
+}
+.sq-display-art svg { width: 100%; height: 100%; display: block; }
+
+/* The silhouette: a soft filled shape under a quiet outline;
+ * a traced segment lights in the subject accent while its
+ * number sounds, and stays lit for the rest of the chant. */
+.sq-fill { fill: #ffe1a8; stroke: none; }
+.sq-seg {
+  fill: none;
+  stroke: #23405c;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  opacity: .38;
+  transition: opacity .18s ease, stroke .18s ease;
+}
+.sq-seg.lit { stroke: #e07b00; opacity: 1; stroke-width: 5; }
+.sq-point { fill: #23405c; opacity: .38; transition: opacity .18s ease, fill .18s ease; }
+.sq-point.lit { fill: #e07b00; opacity: 1; }
+
+.sq-board { margin-top: 12px; padding: 12px 10px 4px; }
+.sq-choices {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.sq-choice {
+  font: inherit; cursor: pointer;
+  color: var(--mh-ink);
+  border: 2px solid var(--pc-rim); border-radius: 20px;
+  padding: 10px;
+  width: min(28vw, 128px);
+  aspect-ratio: 1;
+}
+.sq-choice svg { width: 100%; height: 100%; display: block; }
+.sq-choice:disabled { opacity: .55; }
+
+.sq-chips {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.sq-chips[hidden] { display: none !important; }
+.sq-chip {
+  font: inherit; cursor: pointer;
+  color: var(--mh-ink);
+  border: 2px solid var(--pc-rim); border-radius: 999px;
+  padding: 12px 22px;
+  min-height: 52px;
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+.sq-chip:disabled { opacity: .55; }
+
+/* The selected name chip (an exploration tap's selection,
+ * not yet a committed pick) and the correct pick while its
+ * result plays: an outline in the focus colour, the cq-result
+ * treatment — the face itself never repaints. */
+.sq-chip[aria-pressed="true"] {
+  outline: 3px solid var(--mh-focus, #315f88);
+  outline-offset: 2px;
+}
+.sq-choice.sq-result, .sq-chip.sq-result {
+  transform: scale(1.07);
+  outline: 3px solid var(--mh-focus, #315f88);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sq-seg, .sq-point { transition: none; }
+}

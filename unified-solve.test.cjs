@@ -398,8 +398,7 @@ const shapeMarks = (doc) =>
   deep(glyphs(doc), ['2', '••', 'c'], 'both on: digit, dots and letter');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   link.click();
-  const plan = JSON.parse(dom.window.sessionStorage
-    .getItem('solve-session:/test/'));
+  const plan = JSON.parse(dom.window.sessionStorage.getItem('solve-session:/test/'));
   deep(plan.subjects, ['numbers', 'counting', 'words'],
     'both on: the plan covers every enabled subject');
   eq(plan.turn, 0, 'both on: the plan starts at turn 0');
@@ -419,17 +418,14 @@ const shapeMarks = (doc) =>
   ok(link.getAttribute('href').startsWith('word-quest.html'),
     'words only: Play enters the word page');
   link.click();
-  const plan = JSON.parse(dom.window.sessionStorage
-    .getItem('solve-session:/test/'));
+  const plan = JSON.parse(dom.window.sessionStorage.getItem('solve-session:/test/'));
   deep(plan.subjects, ['words'], 'words only: the plan is words alone');
   eq(plan.pendingWord, true, 'words only: the first turn is the word turn');
   eq(emptyState(doc).hidden, true, 'words only: the empty line stays hidden');
   dom.window.close();
 }
 
-/* Shapes only: Solve shows, Explore does not, the art is
- * the shape pair. Play has no Shapes page yet, so it stays
- * on the picker rather than entering a subject that is off. */
+/* Shapes only: Solve shows, Explore does not, the art is the drawn shape pair. Play enters the Shapes page (Stage 1) and writes a shapes-only plan whose first turn is the shapes turn. */
 {
   const dom = boot({ cats: { arithmetic: false, counting: false, words: false, shapes: true } });
   const doc = dom.window.document;
@@ -437,9 +433,13 @@ const shapeMarks = (doc) =>
   deep(glyphs(doc), [], 'shapes only: no text glyphs in the art');
   deep(shapeMarks(doc), ['triangle', 'square'], 'shapes only: shape pair');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
-  eq(link.getAttribute('href'), 'games.html',
-    'shapes only: Play stays on the picker — no Shapes page yet');
-  eq(emptyState(doc).hidden, true, 'shapes only: the empty line hides');
+  eq(link.getAttribute('href'), 'shape-quest.html?theme=cars',
+    'shapes only: Play enters the Shapes page');
+  link.click();
+  const plan = JSON.parse(dom.window.sessionStorage.getItem('solve-session:/test/'));
+  deep(plan.subjects, ['shapes'], 'shapes only: the plan is shapes alone');
+  eq(plan.pendingShapes, true, 'shapes only: the first turn is the shapes turn');
+  eq(emptyState(doc).hidden, true, 'shapes only: a game is visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
@@ -479,8 +479,7 @@ const shapeMarks = (doc) =>
   eq(link.getAttribute('href'), 'count-quest.html?theme=cars',
     'counting only: Play enters the count page, no fragment');
   link.click();
-  const plan = JSON.parse(dom.window.sessionStorage
-    .getItem('solve-session:/test/'));
+  const plan = JSON.parse(dom.window.sessionStorage.getItem('solve-session:/test/'));
   deep(plan.subjects, ['counting'], 'counting only: the plan is counting');
   eq(plan.pendingCount, true, 'counting only: the first turn is counting');
   eq(doc.querySelector('[data-card="count-quest"]'), null,

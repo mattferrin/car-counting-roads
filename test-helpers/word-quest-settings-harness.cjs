@@ -17,6 +17,7 @@ const FILES = ['theme-switch.js', 'profiles.js',
   'quest-range.js', 'dual-range.js', 'parent-settings.js',
   'subject-badges.js', 'reading-words.js', 'counting-bank.js',
   'settings-ui-kit.js', 'theme-vocab.js', 'counting-settings-ui.js',
+  'settings-op-sections.js', 'shapes-settings-ui.js',
   'solve-session.js', 'parent-games.js', 'word-quest-settings.js'];
 
 function boot(url, opts) {
@@ -65,7 +66,8 @@ const FULL_DEFAULTS = {
   numbersRanges: null,
   counting: { encoding: { lower: 0, upper: 10 },
     decoding: { lower: 0, upper: 10 } },
-  countOperations: { encoding: false, decoding: false }
+  countOperations: { encoding: false, decoding: false },
+  shapesOperations: { 'find-shape': true, 'find-name': true }
 };
 /* A complete valid record with Words deliberately ON — the
  * parent's state the panel blocks exercise (Words defaults OFF

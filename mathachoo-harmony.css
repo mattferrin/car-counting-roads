@@ -3,7 +3,7 @@
  * geometry, controller, or configuration changes. Legacy routes
  * untouched. Direction B: Cars blue / Mermaids berry world actions,
  * with semantic place-value and operation colours kept distinct. */
-body:has(> :is(#gate,#games,#install), > .page .stacked-garages, > .page .wq-board, > .page .cq-board) {
+body:has(> :is(#gate,#games,#install), > .page .stacked-garages, > .page .wq-board, > .page .cq-board, > .page .sq-board) {
   --mh-paper: #FDF8EC;
   --mh-ink: #294B58;
   --mh-secondary: #455D68;
@@ -371,9 +371,13 @@ body:has(> .page .wq-board) #celebrate-banner .new-mystery,
 body:has(> .page .wq-board) #chant-replay,
 body:has(> .page .wq-board) #wq-submit,
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser),
+body:has(> .page .sq-board) :is(.top-home,.pill.sound,.sq-choice,.sq-chip,.pattern-eraser),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery,
+body:has(> .page .sq-board) #celebrate-banner .new-mystery,
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
+body:has(> .page .sq-board) #chant-replay,
 body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token,
+body:has(> .page .sq-board) .pattern-active.eraser-armed .pattern-token,
 body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token {
   --tap-edge: 0 5px 0 var(--pc-ledge);
   --tap-lift: 0 7px 10px rgba(35,63,84,.12);
@@ -467,8 +471,10 @@ body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.co
 body:has(> .page .wq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) #chant-replay {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) #wq-submit {border:2px solid #17643F;color:#17643F;}
-body:has(> .page .cq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
-body:has(> .page .cq-board) :is(#chant-replay, #entry-replay) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
+body:has(> .page .cq-board) :is(.top-home,.pill.sound),
+body:has(> .page .sq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
+body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
+body:has(> .page .sq-board) #chant-replay {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .stacked-garages) .top-home-badge {box-shadow:none;}
 body:has(> .page .stacked-garages) .keypad-close, body:has(> .page .stacked-garages) .keypad-peek {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
 body:has(> .page .stacked-garages) .keypad-key.confirm {border-color:#17643F;color:#17643F;}
@@ -495,7 +501,8 @@ body:has(> .page .wq-board) #celebrate-banner .new-mystery {
   box-sizing:border-box;padding-top:7px;padding-bottom:7px;
 }
 /* Count Solve's banner Next wears the identical treatment. */
-body:has(> .page .cq-board) #celebrate-banner .new-mystery {
+body:has(> .page .cq-board) #celebrate-banner .new-mystery,
+body:has(> .page .sq-board) #celebrate-banner .new-mystery {
   border:3px solid var(--mh-action);color:var(--mh-action);box-shadow:var(--pc-raised);
   box-sizing:border-box;padding-top:7px;padding-bottom:7px;
 }
@@ -521,8 +528,10 @@ body:has(> .page .stacked-garages) .pattern-eraser.armed {box-shadow:var(--pc-pr
 body:has(> .page .stacked-garages) .pattern-token:not(.erasable) {box-shadow:none;}
 body:has(> .page .wq-board) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
 body:has(> .page .wq-board) .pattern-token:not(.erasable) {box-shadow:none;}
-body:has(> .page .cq-board) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
-body:has(> .page .cq-board) .pattern-token:not(.erasable) {box-shadow:none;}
+body:has(> .page .cq-board) .pattern-eraser.armed,
+body:has(> .page .sq-board) .pattern-eraser.armed {box-shadow:var(--pc-pressed);}
+body:has(> .page .cq-board) .pattern-token:not(.erasable),
+body:has(> .page .sq-board) .pattern-token:not(.erasable) {box-shadow:none;}
 body:has(> .page .stacked-garages) .qc-down-cue {border:2px solid var(--mh-control-line);color:var(--mh-control-ink);}
 /* Install is an adult utility; brand teal lives in text/border on the
  * same white face as every other pressable (Button Whites A). */
@@ -539,7 +548,9 @@ body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-my
 body:has(> .page .wq-board) :is(.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pill.sound,.pattern-eraser):disabled,
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:disabled,
 body:has(> .page .cq-board) :is(.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser,.pill.sound):disabled,
-body:has(> .page .cq-board) #celebrate-banner .new-mystery:disabled {box-shadow:none!important;}
+body:has(> .page .sq-board) :is(.sq-choice,.sq-chip,.pattern-eraser,.pill.sound):disabled,
+body:has(> .page .cq-board) #celebrate-banner .new-mystery:disabled,
+body:has(> .page .sq-board) #celebrate-banner .new-mystery:disabled {box-shadow:none!important;}
 /* Install busy is flat too: install.css's own :disabled rule
  * loses to the #install ownership rule above on specificity
  * (#install :is(...) beats .install-primary:disabled), so the
@@ -555,8 +566,11 @@ body:has(> .page .wq-board) #celebrate-banner .new-mystery:active:not(:disabled)
 body:has(> .page .wq-board) #chant-replay:active:not(:disabled),
 body:has(> .page .wq-board) #wq-submit:active:not(:disabled),
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser):active:not(:disabled),
+body:has(> .page .sq-board) :is(.top-home,.pill.sound,.sq-choice,.sq-chip,.pattern-eraser):active:not(:disabled),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery:active:not(:disabled),
+body:has(> .page .sq-board) #celebrate-banner .new-mystery:active:not(:disabled),
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay):active:not(:disabled),
+body:has(> .page .sq-board) #chant-replay:active:not(:disabled),
 body:has(> .page .stacked-garages) .play-road button:active:not(:disabled),
 body:has(> .page .stacked-garages) #operation-switch:active,
 body:has(> .page .stacked-garages) .play-wheel:not(.is-fixed):not([aria-disabled="true"]):active {box-shadow:var(--pc-pressed)!important;}
@@ -591,7 +605,8 @@ body:has(> .page .stacked-garages) .pattern-active.eraser-armed .pattern-token.f
 body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token.fusion-next {
   box-shadow:var(--pc-raised),0 2.5px 0 4px rgba(123,47,190,.45);
 }
-body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token.fusion-next {
+body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token.fusion-next,
+body:has(> .page .sq-board) .pattern-active.eraser-armed .pattern-token.fusion-next {
   box-shadow:var(--pc-raised),0 2.5px 0 4px rgba(123,47,190,.45);
 }
 /* Review Next is the ordinary continuation, not a pattern peer: it
@@ -647,9 +662,13 @@ body:has(> .page .wq-board) #celebrate-banner .new-mystery,
 body:has(> .page .wq-board) #chant-replay,
 body:has(> .page .wq-board) #wq-submit,
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip),
+body:has(> .page .sq-board) :is(.top-home,.pill.sound,.sq-choice,.sq-chip),
 body:has(> .page .cq-board) .pattern-eraser:not(.armed),
+body:has(> .page .sq-board) .pattern-eraser:not(.armed),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery,
-body:has(> .page .cq-board) :is(#chant-replay, #entry-replay) {background:#fff;}
+body:has(> .page .sq-board) #celebrate-banner .new-mystery,
+body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
+body:has(> .page .sq-board) #chant-replay {background:#fff;}
 /* Word Solve's BACKGROUND-changing states live AFTER the
  * whites list on purpose: at equal specificity the later rule
  * wins, and these are the only wq states that repaint the face

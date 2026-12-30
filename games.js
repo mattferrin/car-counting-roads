@@ -71,8 +71,7 @@
    * Parental Settings category masters, narrowed by what each
    * subject actually has switched on — Arithmetic needs an
    * operation, Counting a counting operation, Words an
-   * operation of its own; Shapes has no
-   * operations yet, so its category alone speaks for it.
+   * operation of its own, Shapes a shapes direction.
    * Defaults (no Words section ever written): Arithmetic on,
    * Words off, Shapes off. The second input is the parents'
    * per-game toggles, the config's modes by the registry's
@@ -82,12 +81,13 @@
   var cats = wq ? wq.categories : { arithmetic: true, words: false };
   var wordOps = wq ? wq.operations : { decoding: true, encoding: true };
   var countOps = wq ? wq.countOperations : { decoding: false, encoding: false };
+  var shapeOps = wq ? wq.shapesOperations : { 'find-shape': true, 'find-name': true };
   var questOps = QP.enabledOperations(config);
   var enabled = {
     arithmetic: !!(cats.arithmetic && questOps.length),
     counting: !!(cats.counting && (countOps.decoding || countOps.encoding)),
     words: !!(cats.words && (wordOps.decoding || wordOps.encoding)),
-    shapes: !!cats.shapes
+    shapes: !!(cats.shapes && (shapeOps['find-shape'] || shapeOps['find-name']))
   };
 
   var SS = root.SolveSession;
@@ -223,12 +223,9 @@
     });
     /* One Play per world, both entering the SAME unified
      * session: the link target is the first turn's page — the
-     * plan's subject order (Arithmetic, Counting, Words) read
-     * as entry pages — and the click first writes the plan
-     * that mixes the rest. Shapes has no page yet (its session
-     * is a separate build), so a Play with only Shapes on
-     * stays on the picker rather than entering a subject that
-     * is off; begin() likewise writes no plan for it. */
+     * plan's subject order (Arithmetic, Counting, Words,
+     * Shapes) read as entry pages — and the click first
+     * writes the plan that mixes the rest. */
     Array.prototype.slice.call(solve.querySelectorAll('.choose-world'))
       .forEach(function (link) {
         var theme = link.classList.contains('mermaids') ? 'mermaids' : 'cars';
@@ -239,7 +236,9 @@
             : enabled.words
               ? wordLink.replace('word-quest.html',
                   'word-quest.html?theme=' + theme)
-              : 'games.html');
+              : enabled.shapes
+                ? 'shape-quest.html?theme=' + theme
+                : 'games.html');
         link.addEventListener('click', function () {
           if (!SS) return;
           SS.begin({

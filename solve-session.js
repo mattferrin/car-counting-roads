@@ -67,20 +67,23 @@
    * pages' names: 'numbers' is the plan's name for the
    * Arithmetic subject's turns (the math pages call
    * advanceFrom('numbers') and that scheduling is a separate
-   * build's settled behaviour). Counting joined the plan with
-   * the one-Solve build (Matt, 2026-12-30: the picker showed
-   * TWO Solve cards while Counting kept its own): 'counting'
-   * is both the registry id and the plan name, its page is
-   * count-quest.html, and its turns carry the counting
+   * build's settled behaviour). Counting joined the plan
+   * with the one-Solve build (Matt, 2026-12-30: the picker
+   * showed TWO Solve cards while Counting kept its own):
+   * 'counting' is both the registry id and the plan name, its
+   * page is count-quest.html, and its turns carry the counting
    * rotation's snapshot and the operation (countMode) across
-   * the page change exactly as word turns carry theirs. The
-   * Shapes page is still a separate build. begin() translates
-   * registry subjects to plan subjects through PLAN_FOR, the
-   * one seam between the two namings; everything else —
-   * visibility, status, guards — reads the registry ids
-   * only. */
-  var SUBJECTS = ['numbers', 'counting', 'words'];
-  var PLAN_FOR = { arithmetic: 'numbers', counting: 'counting', words: 'words' };
+   * the page change exactly as word turns carry theirs.
+   * Shapes joined the plan with its Stage 1 build: 'shapes'
+   * is both the registry id and the plan name, its page is
+   * shape-quest.html, and its turns carry the shapes
+   * rotation's snapshot across the page change the same way.
+   * begin() translates registry subjects to plan subjects
+   * through PLAN_FOR, the one seam between the two namings;
+   * everything else — visibility, status, guards — reads the
+   * registry ids only. */
+  var SUBJECTS = ['numbers', 'counting', 'words', 'shapes'];
+  var PLAN_FOR = { arithmetic: 'numbers', counting: 'counting', words: 'words', shapes: 'shapes' };
   /* Every subject the app knows, in display order, with the
    * label settings and labels use — declared once, here.
    * Shapes renders in the settings Subjects row by this entry
@@ -286,9 +289,8 @@
     opts = opts || {};
     var wanted = opts.subjects || {};
     /* Registry subjects in, plan subjects out (PLAN_FOR, the
-     * one seam): a registry subject with no plan entry —
-     * Shapes — writes no turn, exactly as Shapes alone wrote
-     * none before the split. */
+     * one seam): every registry subject has a plan entry now —
+     * all four write turns. */
     var subjects = SUBJECTS.filter(function (s) {
       return Object.keys(PLAN_FOR).some(function (id) {
         return PLAN_FOR[id] === s && wanted[id];
@@ -306,10 +308,13 @@
       pendingWord: false,
       countMode: opts.countMode === 'decoding' ? 'decoding' : 'encoding',
       countSnapshot: null,
-      pendingCount: false
+      pendingCount: false,
+      shapesSnapshot: null,
+      pendingShapes: false
     };
     plan.pendingWord = subjectForTurn(plan, 0) === 'words';
     plan.pendingCount = subjectForTurn(plan, 0) === 'counting';
+    plan.pendingShapes = subjectForTurn(plan, 0) === 'shapes';
     return save(plan);
   }
 
@@ -326,6 +331,19 @@
     plan.pendingWord = false;
     save(plan);
     return { mode: plan.wordMode, snapshot: plan.wordSnapshot || null };
+  }
+
+  /* The shapes page's arrival door, the word door's twin: a
+   * plan-driven arrival is marked pendingShapes exactly
+   * once; consuming it here clears the mark, so an ordinary
+   * arrival — a state link, a bookmark, Back-and-return —
+   * never mistakes itself for a plan turn. */
+  function shapesArrival() {
+    var plan = read();
+    if (!plan || !plan.pendingShapes) return null;
+    plan.pendingShapes = false;
+    save(plan);
+    return { snapshot: plan.shapesSnapshot || null };
   }
 
   /* The count page's arrival door, the word door's twin: a
@@ -474,6 +492,7 @@
     subjectForTurn: subjectForTurn,
     wordArrival: wordArrival,
     countArrival: countArrival,
+    shapesArrival: shapesArrival,
     advanceFrom: advanceFrom
   };
   root.SolveSession = api;
