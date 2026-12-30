@@ -67,6 +67,8 @@
   function soundOn() { return soundToggle.on(); }
 
   var chantToken = 0;
+  /* The praise chain declared to the shared commit contract (solve-party.js). */
+  function praiseChain(word, pos, onstep, picked) { return function (done) { correctWith(++chantToken, word, pos, done, function () { party.fadeMusic(); }, onstep, picked); }; }
   /* The last chant's string, kept as DATA only (spoken, never
    * shown — Matt, 2026-12-28): how the suites observe it. */
   var lastChant = '';
@@ -417,9 +419,8 @@
      * And the ending still reports a cut: if a press cut
      * this sequence, the party it lands is the interrupted,
      * songless kind. */
-    correctWith(++chantToken, cur.word, cur.pos, function (interrupted) {
-      showParty(cur.word, firstTap, events, nakedConverted, interrupted);
-    }, function () { party.fadeMusic(); }, null, pickedLetter);
+    solveParty.celebrateCommitted({ exerciseId: 'wq-' + cur.id, praise: praiseChain(cur.word, cur.pos, null, pickedLetter),
+      present: function (interrupted) { showParty(cur.word, firstTap, events, nakedConverted, interrupted); } });
   }
 
   /* The decoding module's window into this controller: the
@@ -433,8 +434,8 @@
       playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
       playCorrectFor: function (word, pos, done, onstep) {
-        correctWith(++chantToken, word, pos, done,
-          function () { party.fadeMusic(); }, onstep);
+        solveParty.celebrateCommitted({ exerciseId: 'wq-' + word.id, praise: praiseChain(word, pos, onstep),
+          present: function (interrupted) { if (done) done(interrupted); } });
       },
       displayCase: function (g) { return kb.displayCase(g); },
       showParty: showParty,
@@ -451,7 +452,7 @@
     return { W: W, $: $, show: show,
       noteChant: function (text) { lastChant = text; },
       renderEquation: renderEquation, playChant: playChant,
-      showParty: showParty, hideCelebration: hideCelebration,
+      showParty: showParty, hideCelebration: hideCelebration, celebrateCommitted: solveParty.celebrateCommitted,
       recordCompletion: recordCompletion,
       cur: function () { return cur; },
       setCur: function (v) { cur = v; } };

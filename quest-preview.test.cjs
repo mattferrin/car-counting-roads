@@ -544,6 +544,7 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question',
+      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
       'https://mathachoo.com/test/index.html#countQuest=session'],
       'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the Count Solve links)');
   }

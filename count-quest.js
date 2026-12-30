@@ -462,10 +462,9 @@
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
     stats.encounters++;
     if (firstTap) stats.firstTaps++;
-    correctWith(++chantToken, cur.value, function () {
-      endResult();
-      showParty(firstTap, events);
-    }, function () { party.fadeMusic(); });
+    /* The committed answer, through the shared commit contract (solve-party.js). */
+    solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + cur.id, praise: function (done) { correctWith(++chantToken, cur.value, function () { done(false); }, function () { party.fadeMusic(); }); },
+      present: function () { endResult(); showParty(firstTap, events); } });
   }
 
   /* ---------- the decoding module's window into this
@@ -491,8 +490,8 @@
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },
       playCorrectFor: function (value, done) {
-        correctWith(++chantToken, value, done,
-          function () { party.fadeMusic(); });
+        solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + value,
+          praise: function (d) { correctWith(++chantToken, value, function () { d(false); }, function () { party.fadeMusic(); }); }, present: function () { if (done) done(); } });
       },
       showParty: showParty,
       rotation: rotation, stats: stats,

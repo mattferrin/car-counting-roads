@@ -56,6 +56,18 @@
 (function () {
   'use strict';
 
+  /* Point the transport's once-per-exercise jingle claim
+   * at an exercise scope. (Count Solve once scoped only
+   * its arrival, through the opening song, so every later
+   * exercise's celebration attempt read the arrival
+   * exercise's spent claim and was refused in silence —
+   * the missing celebration song of Matt's 2026-12-30
+   * report; the commit contract now scopes at every
+   * committed answer, on both Solve pages.) */
+  function scopeJingle(transport, id) {
+    if (transport && id) transport.setJingleExercise(id);
+  }
+
   /* The shared transport, when quest-audio.js is loaded:
    * created with only the page's sound state — every other
    * transport callback is optional and guarded inside the
@@ -206,6 +218,8 @@
       }
     }
 
+    function scopeExercise(id) { scopeJingle(transport, id); }
+
     /* The two songs this page can start, faded through
      * the transport's exported per-song surfaces. */
     function fadeSongs() {
@@ -280,7 +294,7 @@
       transport.warmLookAgain();
     }
 
-    return { present: present, cancel: cancel, cancelAudio: cancelAudio,
+    return { present: present, cancel: cancel, cancelAudio: cancelAudio, scopeExercise: scopeExercise,
       playOpening: playOpening, openingAttempt: openingAttempt,
       openingPlaying: openingPlaying, fadeMusic: fadeMusic, warmJingles: warmJingles };
   }

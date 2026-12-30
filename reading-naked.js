@@ -36,9 +36,18 @@
   }
 
   function nakedSuccess() {
+    var word = S.cur().word;
     var events = S.recordCompletion(S.cur().id, { firstTap: true, naked: true });
     S.renderEquation(true);
-    S.showParty(S.cur().word, true, events, true);
+    /* The capstone's committed answer, reported through
+     * the shared commit contract (solve-party.js): it
+     * has no praise chain (the child read the word aloud
+     * herself), so the commit declares no praise and
+     * presents at once — with its celebration song
+     * scoped to its own encounter, like every commit's. */
+    if (window.SolveParty) S.celebrateCommitted({ exerciseId: 'wq-' + word.id, praise: null,
+      present: function () { S.showParty(word, true, events, true); } });
+    else S.showParty(word, true, events, true);
   }
 
   function onNotYet() {
