@@ -1,0 +1,204 @@
+/* Word Solve — the SEPARATE SUBMIT (Matt, 2026-12-30, from
+ * Aliya's play: she taps everything repeatedly just to HEAR
+ * it — repetition is listening, so no tap can be an answer).
+ *
+ * The model, both operations: a tap on a live key (encoding)
+ * or a choice picture (decoding) only HEARS — it plays the
+ * letter's sound / the picture's word, freely and repeatedly,
+ * and stands the tapped letter or picture in the answer
+ * place as a PREVIEW (faint in the blank, dashed on the
+ * picture: the game's not-yet-real language). Nothing is
+ * recorded, nothing greys, nothing locks, no response fires.
+ * Tapping a different choice swaps the preview; re-tapping
+ * the previewed one just hears it again.
+ *
+ * The ✓ button is the answer — the game's existing submit
+ * gesture (math's ✓ family), shown only while a preview
+ * stands (hide, don't disable). Only a submit can be right
+ * or wrong, and only a submit is scored: the rotation's
+ * signal is the first SUBMIT, never a tap (the controllers
+ * compute it; this module performs the commits).
+ *
+ * This module is the one door for the button and both
+ * commits, in the deps-factory shape of reading-chant.js /
+ * reading-keyboard.js: the button derives its visibility
+ * from the encounter state (cur.preview), and each operation
+ * declares its commit over its own internals. Loaded before
+ * the controller, like the other reading modules. */
+(function () {
+  'use strict';
+
+  /* The ✓ button: binds the page's static button and derives
+   * its row's visibility from the encounter state alone — a
+   * preview stands and the encounter is not complete — so no
+   * caller can strand it shown or hidden. Presses hand off to
+   * the owner's dispatch (the controller routes by mode). */
+  function createButton(deps) {
+    var row = deps.$('submit-row');
+    var btn = deps.$('wq-submit');
+    function sync() {
+      var c = deps.cur();
+      row.hidden = !(c && !c.complete && !c.done && c.preview);
+    }
+    btn.addEventListener('click', function () { deps.submit(); });
+    return { sync: sync };
+  }
+
+  /* Encoding's commit: the previewed letter is locked in as
+   * the answer to the current letter position — the exact
+   * three ways a pick used to land, moved from the tap to
+   * the submit (a grapheme's next letter, a stage-4 advance
+   * into the next unit's chant, the word's completion), and
+   * the exact two ways a wrong pick used to answer (the
+   * rival's Almost line, or the letter's name alone). A wrong
+   * submit marks the key tried (locked, as a wrong pick did)
+   * and costs the encounter its clean first-submit; the
+   * preview is consumed either way. */
+  function createEncodingSubmit(deps) {
+    function submit() {
+      var cur = deps.cur();
+      if (!cur || cur.complete || !cur.preview) return;
+      var letter = cur.preview.letter;
+      var upper = cur.preview.upper;
+      cur.preview = null;
+      if (letter === deps.currentTarget()) {
+        cur['filled' + cur.pos] = (cur['filled' + cur.pos] || '') +
+          (upper ? letter.toUpperCase() : letter);
+        if (cur['filled' + cur.pos].length <
+            cur.word.units[cur.pos].g.length) {
+          cur.letterIdx++;
+          /* No silent submits (Matt, 2026-12-29): the landed
+           * letter speaks its NAME — the name never gives the
+           * sound away, so first-submit credit still measures
+           * knowledge. Nothing follows this submit, so the
+           * name sounds on its own, like a wrong submit's. */
+          deps.speakName(letter);
+          deps.renderEquation(false);
+          deps.reveal();
+        } else if (cur.stage === 4 &&
+            cur.pos < cur.word.units.length - 1) {
+          cur.pos++; cur.letterIdx = 0;
+          deps.renderEquation(false);
+          /* The name leads the next unit's chant (the chant
+           * module threads it into the plan), as a stage-4
+           * pick's did. */
+          deps.playChant(false, letter);
+        } else {
+          deps.renderEquation(true); // the finished word, revealed
+          deps.completeEncounter(letter);
+        }
+      } else {
+        cur.clean = false;
+        cur.locked[letter] = true; // tried: re-renders keep it locked
+        /* The preview letter leaves the box: it was never
+         * the answer, and the blank asks again. (A correct
+         * submit's branches all re-render as they land; a
+         * wrong one must too, or the heard letter would
+         * stand in the box as if it had filled it.) */
+        deps.renderEquation(false);
+        if (cur.rival && letter === cur.rival.rivalLetter) {
+          // A wrong answer that still teaches a true fact:
+          // the rival's moment is this submit (the almost
+          // line naming this letter and the sound it shares,
+          // + its chant).
+          deps.playRivalResponse(cur.rival.rivalId,
+            window.ReadingPlans.almostLineFor(cur.rival.rivalLetter,
+              cur.word.units[cur.word.rival.pos].sound));
+        } else {
+          deps.speakName(letter); // minimal feedback: the name, softly
+        }
+      }
+      deps.syncKeyboard();
+      deps.syncSubmit();
+    }
+    return { submit: submit };
+  }
+
+  /* Decoding's commit: the previewed picture is chosen. The
+   * target completes the encounter (deps.finishDecode — the
+   * reward, the correct response and the party, exactly as a
+   * correct tap used to bring them); the rival gets its
+   * Almost moment (the line in the rival word's own form,
+   * then its chant — no praise: praise is the correct
+   * answer's alone); any other picture is simply NOT
+   * ACCEPTED, the Power of Ten rule a wrong tap always
+   * lived by — nothing is said, nothing greys or locks, and
+   * the encounter state is untouched beyond the preview
+   * clearing. A decoding picture submit never touches the
+   * clean flag: the operation's scored signal was always the
+   * stage-4 blend's straightness, and it still is. */
+  function createDecodeSubmit(deps) {
+    function submit() {
+      var cur = deps.cur();
+      if (!cur || cur.done || !cur.preview) return;
+      var item = deps.previewItem();
+      deps.clearPreview();
+      if (!item) { deps.syncSubmit(); return; }
+      if (item.role === 'target') { deps.finishDecode(); return; }
+      if (item.role === 'rival') {
+        deps.playRivalResponse(item.id,
+          window.ReadingPlans.almostWordLineFor(item.id));
+      }
+      deps.syncSubmit();
+    }
+    return { submit: submit };
+  }
+
+  /* Encoding's hear: a live key's tap. It plays the sound
+   * the key stands for in this question and stands the
+   * letter in the blank as the preview. The sound: at a
+   * unit's first letter, the target key speaks the unit's
+   * own sound and the rival key speaks the sound it shares
+   * (the fact its Almost line teaches); any other live key
+   * speaks its letter's default sound (reading-words.js
+   * vouches). The case one-shot is consumed by the tap that
+   * sets or changes the preview, as a pick consumed it; an
+   * armed re-tap raises the standing preview's case instead.
+   * A locked key (tried by a wrong submit) is disabled by
+   * the board's own state sync, so it neither previews nor
+   * sounds — the guard here is the same backstop. */
+  function createEncodingHear(deps) {
+    function hear(btn, letter) {
+      var cur = deps.cur();
+      if (btn.disabled || !cur || cur.complete) return;
+      var upper = deps.takeUpper();
+      if (!cur.preview || cur.preview.letter !== letter) {
+        cur.preview = { letter: letter, upper: upper };
+      } else if (upper) {
+        cur.preview.upper = true;
+      }
+      var unit = cur.word.units[cur.pos];
+      var sound = (cur.letterIdx === 0 &&
+          (letter === unit.g ||
+            (cur.rival && letter === cur.rival.rivalLetter)))
+        ? unit.sound : deps.letterSound(letter);
+      deps.speakSound(sound);
+      deps.renderEquation(false);
+      deps.syncSubmit();
+      deps.syncMods();
+    }
+    return { hear: hear };
+  }
+
+  /* The standing preview, painted into the asking box: the
+   * filled letters at full strength, the previewed letter
+   * faint (its own span — word-quest.css fades only it),
+   * then the ?s still to come. The box itself never moves,
+   * and the glyph centring still measures the box's whole
+   * ink, preview included. */
+  function paintPreview(el, span, preview, filled, unit) {
+    var glyph = span.querySelector('.wq-glyph') || span;
+    glyph.textContent = '';
+    glyph.appendChild(document.createTextNode(filled));
+    glyph.appendChild(el('span', 'wq-preview-letter',
+      preview.upper ? preview.letter.toUpperCase() : preview.letter));
+    glyph.appendChild(document.createTextNode(
+      '?'.repeat(unit.g.length - filled.length - 1)));
+  }
+
+  window.ReadingSubmit = { createButton: createButton,
+    createEncodingSubmit: createEncodingSubmit,
+    createDecodeSubmit: createDecodeSubmit,
+    createEncodingHear: createEncodingHear,
+    paintPreview: paintPreview };
+})();

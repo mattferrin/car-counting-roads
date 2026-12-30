@@ -52,7 +52,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js',
   'word-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 const boot = suiteHelpers.makeBoot(html, scripts);
@@ -67,8 +67,9 @@ function currentWordId(dom) {
   }
   return null;
 }
-/* Complete the current stage-1 encounter with a first tap on
- * its target key (the fresh rotation deals stage 1 first). */
+/* Complete the current stage-1 encounter with a first
+ * submit of its target key (the fresh rotation deals
+ * stage 1 first): the tap previews, the ✓ answers. */
 function completeCurrentWord(dom) {
   const w = dom.window;
   const doc = w.document;
@@ -78,6 +79,7 @@ function completeCurrentWord(dom) {
     .find((b) => b.dataset.letter === letter);
   ok(!!key, 'the target key is live for ' + word.id);
   key.click();
+  doc.getElementById('wq-submit').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'the completion presents its party (' + word.id + ')');
   return word.id;
@@ -316,10 +318,10 @@ function nextBtn(dom) {
     return rngState / 2147483648;
   };
   /* Brute-force completion: stages advance as words
-   * repeat, so tap live keys (skipping ones already tried
-   * at the current equation) until the party shows. Wrong
-   * taps cost first-tap credit only — wins are what this
-   * block counts. */
+   * repeat, so submit live keys (skipping ones already
+   * tried at the current equation) until the party shows.
+   * Wrong submits cost first-submit credit only — wins are
+   * what this block counts. */
   const completeAnyWord = () => {
     const tried = {};
     for (let step = 0; step < 60; step++) {
@@ -332,6 +334,7 @@ function nextBtn(dom) {
       ok(!!key, 'cap drive: a live key remains to try');
       tried[sig][key.dataset.letter] = true;
       key.click();
+      doc.getElementById('wq-submit').click();
     }
     throw new Error('cap drive: the party never showed');
   };
@@ -380,6 +383,7 @@ function nextBtn(dom) {
     .find((b) => b.dataset.role === 'target');
   ok(!!target, 'decode: the target choice is up');
   target.click();
+  doc.getElementById('wq-submit').click();
   eq(ledgerTotal(dom), 1, 'decode: the decoding win counts identically');
   nextBtn(dom).click();
   ok(doc.body.classList.contains('pattern-entry'),

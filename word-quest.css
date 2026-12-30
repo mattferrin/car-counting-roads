@@ -303,6 +303,43 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   100% { transform: scale(1); }
 }
 
+/* The previewed picture (the separate-submit model,
+ * 2026-12-30): a dashed outline — Pattern's dashed language
+ * for a thing that is present but not yet real — in the
+ * board's neutral control line, never the green ring (that
+ * is the correct answer's alone, and it is solid). The chip
+ * keeps its registered Button Whites face; the outline is
+ * the only paint. */
+.wq-chip.wq-chip-preview { outline: 3px dashed var(--mh-control-line); outline-offset: 2px; }
+
+/* The previewed letter in the blank: the letter stands in
+ * the .q box faint and muted — visibly there, visibly not
+ * yet the answer (the landed letters stand at full strength
+ * beside it). Only the preview glyph fades; the box and the
+ * filled letters keep their faces. */
+.equation .q .wq-preview-letter { color: var(--mh-muted); opacity: .55; }
+
+/* ---- the ✓ submit row ----
+ * The button's face and ledge are Button Whites via the
+ * harmony sheet (registered in pressable-registry.cjs);
+ * only its geometry lives here. The row centres the button
+ * under the board for either operation, and the hidden
+ * attribute is the whole visibility rule (hide, don't
+ * disable): reading-submit.js derives it from the standing
+ * preview. */
+.wq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
+.wq-submit-row[hidden] { display: none; }
+.wq-submit {
+  font: inherit; cursor: pointer; width: 84px; height: 64px;
+  border-radius: 16px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+/* (Its border and ink — math's confirm green, #17643F, the
+ * ✓ family's own colour — are declared in the harmony sheet
+ * beside Hear again's, where this page's one-off button
+ * faces live.) */
+.wq-submit-icon { width: 36px; height: 36px; }
+
 /* ---- the big word buttons ---- */
 .wq-big-btn {
   font: inherit; font-size: 20px; font-weight: 800; cursor: pointer;

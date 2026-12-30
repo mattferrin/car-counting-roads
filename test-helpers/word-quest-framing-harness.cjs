@@ -20,7 +20,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js', 'word-quest-celebration.js',
-  'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js']
   .map(read);
 
 const SONG_OPEN = 'audio/lets-find-out-why-a-major.mp3';

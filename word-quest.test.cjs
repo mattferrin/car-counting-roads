@@ -359,7 +359,9 @@ function mulberry(seed) {
     'one builder: the blend is built by the shared plan builder, gates and lead included');
   ok(voicesSrc.includes('takeLead: takeLead'),
     'one alternation: the channel hands its lead state to the letter half');
-  ok(decodeSrc.includes('almostWordLineFor') && !decodeSrc.includes("'almost-' +"),
+  const submitSrc = read('reading-submit.js');
+  ok(submitSrc.includes('almostWordLineFor') && !decodeSrc.includes("'almost-' +") &&
+     !submitSrc.includes("'almost-' +"),
     'one line source: decoding names its rival line through the plan builders');
 }
 {
@@ -463,7 +465,7 @@ function mulberry(seed) {
   const base = plain(RS.encounterState('cat', 2, { id: 'cat' }));
   deep(base, { id: 'cat', stage: 2, word: { id: 'cat' }, pos: 0,
     clean: true, wrong: {}, locked: {}, complete: false,
-    choicesShown: false, liveFor: null, liveSet: null },
+    choicesShown: false, liveFor: null, liveSet: null, preview: null },
     'one encounter state: the factory builds the full common shape');
   const taken = plain(RS.encounterState('cat', 4, { id: 'cat' },
     { letterIdx: 0, clean: false }));

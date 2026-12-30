@@ -93,7 +93,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url, rngValue) {
@@ -187,11 +187,18 @@ function activeIds(doc) {
     .find((b) => b.dataset.letter === letter);
   ok(live('s'), 'digraph: s is a live choice for the first letter of sh');
   live('s').click();
-  eq(slots()[2].textContent, 's?', 'digraph: the s fills in, the h still blank');
+  eq(slots()[2].textContent, 's?', 'digraph: the tapped s stands in the slot, the h still blank');
+  ok(slots()[2].querySelector('.wq-preview-letter'),
+    'digraph: the standing s is the preview — faint, not yet filled');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'digraph: half a grapheme is not a completion');
+  doc.getElementById('wq-submit').click();
+  eq(slots()[2].textContent, 's?', 'digraph: the submitted s fills in, the h still blank');
+  ok(!slots()[2].querySelector('.wq-preview-letter'),
+    'digraph: the filled s stands solid — no preview remains');
   ok(live('h'), 'digraph: h is a live choice for the second letter of sh');
   live('h').click();
+  doc.getElementById('wq-submit').click();
   eq(slots()[2].textContent, 'sh', 'digraph: the grapheme is spelled');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'digraph: completing the grapheme completes the word, in place');
@@ -247,7 +254,10 @@ function activeIds(doc) {
     const wrong = [...doc.querySelectorAll('.wq-key-live')].find((b) =>
       !b.disabled && b.dataset.letter !== unit.charAt(0) &&
       b.dataset.letter !== unit.charAt(1));
-    if (wrong) wrong.click(); // unclean: no first-tap, ever
+    if (wrong) { // unclean: no first-submit, ever
+      wrong.click();
+      doc.getElementById('wq-submit').click();
+    }
     for (let guard = 0; guard < 24; guard++) {
       if (!doc.getElementById('celebrate-banner').hidden) break;
       const els = [...doc.querySelectorAll('#word-equation > span')];
@@ -258,6 +268,7 @@ function activeIds(doc) {
         .find((b) => b.dataset.letter === letter && !b.disabled);
       ok(btn, `wide span: the right key (${letter}) is live`);
       btn.click();
+      doc.getElementById('wq-submit').click();
     }
     eq(doc.getElementById('celebrate-banner').hidden, false,
       'wide span: the encounter completes');

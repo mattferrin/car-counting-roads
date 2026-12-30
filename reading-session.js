@@ -240,7 +240,13 @@ function parseScenario(hash, pathname) {
 function encounterState(id, stage, word, extras) {
   var cur = { id: id, stage: stage, word: word, pos: 0,
     clean: true, wrong: {}, locked: {}, complete: false,
-    choicesShown: false, liveFor: null, liveSet: null };
+    choicesShown: false, liveFor: null, liveSet: null,
+    /* The standing preview (the separate-submit model,
+     * 2026-12-30): the letter or picture a tap has stood in
+     * the answer place to be heard — encoding's {letter,
+     * upper}, decoding's {id} — or null. A preview is not an
+     * answer: only the ✓ submit consumes it. */
+    preview: null };
   if (extras) {
     Object.keys(extras).forEach(function (k) { cur[k] = extras[k]; });
   }
@@ -259,9 +265,16 @@ function encounterState(id, stage, word, extras) {
  * returns the rotation's events for the party. */
 function createRecorder(rotation, stats) {
   return function recordCompletion(id, outcome) {
-    var events = rotation.record(id, outcome);
+    /* The scored signal is the first SUBMIT (2026-12-30):
+     * taps only hear, so a completion is clean when no wrong
+     * submit preceded it. The rotation engine's field keeps
+     * its name — Count Solve rides the same engine and its
+     * answers still are taps — so the translation lives at
+     * this door, the word game's own boundary with it. */
+    var events = rotation.record(id, {
+      firstTap: outcome.firstSubmit, naked: outcome.naked });
     stats.encounters++;
-    if (outcome.firstTap) stats.firstTaps++;
+    if (outcome.firstSubmit) stats.firstSubmits++;
     if (outcome.naked) stats.nakedReads++;
     return events;
   };
@@ -272,14 +285,14 @@ function stateText(ctx) {
     return 'Mode: ' + ctx.mode +
       ' · Scenario: ' + ctx.scenario +
       ' · Encounters completed: ' + ctx.stats.encounters +
-      ' · First-tap completions: ' + ctx.stats.firstTaps +
+      ' · First-submit completions: ' + ctx.stats.firstSubmits +
       ' · Naked reads: ' + ctx.stats.nakedReads;
   }
   function rotationText() {
     var rotation = ctx.rotation;
     var lines = rotation.active.map(function (w) {
       return w.id + ' · stage ' + w.stage + ' · streak ' + w.streak +
-        ' · encounters ' + w.encounters + ' · first-taps ' + w.firstTaps +
+        ' · encounters ' + w.encounters + ' · first-submits ' + w.firstTaps +
         ' · counter ' + rotation.counters[w.id];
     });
     lines.push('retired: ' + (rotation.retired.join(', ') || '—'));
