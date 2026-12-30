@@ -96,9 +96,8 @@
        * their number first, ahead of the opening deal's own
        * order (which deals zero last). */
       var firstId = deal[0];
-      if (spec.scenario === 'zero' || spec.scenario === 'decode-zero' ||
-          spec.scenario === 'ribbon-zero' ||
-          spec.scenario === 'preview-zero') firstId = '0';
+      if (['zero', 'decode-zero', 'ribbon-zero', 'preview-zero']
+          .indexOf(spec.scenario) !== -1) firstId = '0';
       if (spec.scenario === 'decode-ribbon') firstId = '7';
       if (firstId !== deal[0]) {
         deal = [firstId].concat(deal.filter(function (id) {
@@ -118,8 +117,8 @@
      * nothing committed (the seed deals it through the tap
      * door); the question chant does not precede a state
      * the link exists to show. */
-    if (spec.scenario === 'preview' || spec.scenario === 'preview-zero' ||
-        spec.scenario === 'decode-preview') {
+    if (['preview', 'preview-zero', 'decode-preview']
+        .indexOf(spec.scenario) !== -1) {
       out.startPreview = true;
       out.skipChant = true;
     }

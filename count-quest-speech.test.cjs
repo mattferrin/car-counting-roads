@@ -316,8 +316,7 @@ async function decodingSection() {
     await startHandoff(doc, from);
     liveSpeech(from)[0].finish();
     await flush();
-    eq(dom.window.CountingQuest.arrivalState(), 'open',
-      'decoding arrival: the choices open when the prompt ends');
+    eq(dom.window.CountingQuest.arrivalState(), 'open', 'decoding arrival: the choices open when the prompt ends');
     const chips = [...doc.querySelectorAll('.cq-chip')];
     const rival = chips.find((c) => c.dataset.role === 'rival');
     const other = chips.find((c) => c.dataset.role === 'other');
@@ -325,8 +324,7 @@ async function decodingSection() {
 
     // A wrong quantity: its name alone, UNLOCKED.
     rival.click();
-    await until(() => liveSpeech(from).length === 1,
-      'decoding: the rival\u2019s name sounds');
+    await until(() => liveSpeech(from).length === 1, 'decoding: the rival\u2019s name sounds');
     const rivalName = liveSpeech(from)[0];
     ok(!rivalName.buffer || !rivalName.buffer.__file,
       'decoding: the one sound is a number name, not a phrase clip');
@@ -336,16 +334,13 @@ async function decodingSection() {
       'decoding unlocked: no chip wears the emphasis for a wrong pick');
     rivalName.finish();
     await flush();
-    eq(rival.disabled, false,
-      'decoding unlocked: the rival choice is live again after its name');
+    eq(rival.disabled, false, 'decoding unlocked: the rival choice is live again after its name');
 
-    // The other wrong quantity behaves identically — and
-    // the target tap lands DURING its name, cuts it at the
-    // door, and moves the preview. The ✓ press takes the
-    // lock, for the correct sequence alone.
+    // The other wrong quantity behaves identically — and the target
+    // tap lands DURING its name, cuts it, and moves the preview.
+    // The ✓ press takes the lock, for the correct sequence alone.
     other.click();
-    await until(() => liveSpeech(from).length === 1,
-      'decoding: the other name sounds');
+    await until(() => liveSpeech(from).length === 1, 'decoding: the other name sounds');
     const otherName = liveSpeech(from)[0];
     target.click();
     await flush();
@@ -363,12 +358,9 @@ async function decodingSection() {
       'decoding lock: the target chip wears the emphasis');
     await endAllSpeech(from);
     await flush();
-    eq(doc.getElementById('celebrate-banner').hidden, false,
-      'decoding: the party presents after the correct sequence');
-    eq(rival.disabled, false,
-      'decoding lock: the lock released with the sequence');
-    eq(doc.querySelectorAll('.cq-result').length, 0,
-      'decoding lock: the emphasis is gone with the sequence');
+    eq(doc.getElementById('celebrate-banner').hidden, false, 'decoding: the party presents after the correct sequence');
+    eq(rival.disabled, false, 'decoding lock: the lock released with the sequence');
+    eq(doc.querySelectorAll('.cq-result').length, 0, 'decoding lock: the emphasis is gone with the sequence');
     dom.window.close();
 }
 
