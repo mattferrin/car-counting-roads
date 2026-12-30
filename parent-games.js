@@ -1,21 +1,29 @@
-/* The settings Games list (gate only): derived status, never
- * toggles. Each game's row state is a pure function of the
+/* The settings Games list (gate only): the parents' own
+ * per-game toggles, over the derived eligibility. Parents
+ * choose subjects AND games (Matt, 2026-12-29, restoring the
+ * toggles an earlier simplification removed): each game has a
+ * stored on/off toggle — the config's modes, guided = Solve
+ * and free = Explore, written here and nowhere else in the
+ * settings surface — while ELIGIBILITY stays derived from the
  * picker capability registry ∩ the enabled subjects, computed
- * by solve-session.js (gameStatus): a game is "On" when any
- * subject it supports is enabled; otherwise its row dulls and
- * names what it needs ("Needs Numbers"), the missing subjects
- * generated from the same registry — no per-game exceptions,
- * no stored per-game state that could contradict the subjects.
- * The child picker derives the same way and hides an off game
- * entirely; settings keeps the row visible so a parent can see
- * why a game is not in play and what would bring it back.
+ * by solve-session.js (gameStatus). A game whose subjects are
+ * all off is unavailable: its row dulls, names what it needs
+ * ("Needs Numbers", generated from the same registry), and its
+ * toggle is disabled — the stored toggle is a curtain, not a
+ * reset, and returns as the parent left it when the subjects
+ * come back. Two guards share the subjects' at-the-toggle
+ * refusal pattern: the last on-and-available game cannot be
+ * turned off ("One game stays on."), and a subject change that
+ * would leave no game on is refused at the subject toggle by
+ * word-quest-settings.js through this module's emptiesPlay.
+ * The child picker derives from the same two inputs and hides
+ * an off game entirely; settings keeps the row visible so a
+ * parent can see why a game is not in play and what would
+ * bring it back.
  *
  * This module also owns the Subjects row chips and the one
  * canonical Solve description (its text follows the category
- * masters live), and persists the derived modes mirror
- * (modes.guided = Solve on, modes.free = Explore on) into the
- * parent configuration: the gameplay pages still read modes,
- * and this is their one writer now that the toggles are gone. */
+ * masters live). */
 (function (root) {
   'use strict';
   var doc = root.document;
@@ -66,25 +74,99 @@
       ? (cats.words ? SOLVE_TEXT.both : SOLVE_TEXT.numbers) : SOLVE_TEXT.words;
   }
 
-  /* The derived modes mirror: the config's modes follow the
-   * subjects, written here and nowhere else. */
-  function persistDerivedModes(status) {
+  /* The game toggles: the config's modes are the parents'
+   * stored per-game choice (each game's registry declaration
+   * names its mode key), read fresh on every render and
+   * written only by a toggle's own change below — never
+   * derived from the subjects, never rewritten by a render. */
+  function gameToggles() {
+    var SS = root.SolveSession;
+    if (!SS || !SS.togglesFromModes) return {};
+    try {
+      var QP = root.QuestProfiles;
+      var loaded = QP.loadConfig(root.location.pathname);
+      return SS.togglesFromModes(loaded.config.modes);
+    } catch (e) { return SS.togglesFromModes(null); }
+  }
+  function writeGameToggle(id, on) {
+    var SS = root.SolveSession;
     var QP = root.QuestProfiles;
-    if (!QP || !status) return;
-    var derived = {};
-    status.forEach(function (g) {
-      if (g.id === 'solve') derived.guided = g.on;
-      if (g.id === 'explore') derived.free = g.on;
-    });
-    if (derived.guided == null || derived.free == null) return;
+    if (!SS || !QP) return;
+    var game = null;
+    SS.GAMES.forEach(function (g) { if (g.id === id) game = g; });
+    if (!game || !game.mode) return;
     try {
       var loaded = QP.loadConfig(root.location.pathname);
-      if (loaded.config.modes.guided !== derived.guided ||
-          loaded.config.modes.free !== derived.free) {
-        loaded.config.modes = derived;
-        QP.saveConfig(root.location.pathname, loaded.profileName, loaded.config);
-      }
-    } catch (e) { /* the rows still render; the mirror heals next render */ }
+      loaded.config.modes[game.mode] = on;
+      QP.saveConfig(root.location.pathname, loaded.profileName, loaded.config);
+    } catch (e) { /* the row re-renders from the record, as saved */ }
+  }
+
+  /* One switch per game row — the panel's one switch control
+   * (.parent-switch-input, the category masters' own) — plus
+   * the last-game refusal note under it, inside the row: the
+   * note sits at the toggle that was touched, and showing it
+   * is the only thing a refusal changes. The rows are static
+   * markup; the controls are built here, from the registry,
+   * so a game added to the registry gains its toggle with its
+   * row and no second wiring. */
+  var gameNotes = {};
+  function buildGameControls() {
+    if (!root.SolveSession) return;
+    root.SolveSession.GAMES.forEach(function (game) {
+      var r = row(game.id);
+      if (!r) return;
+      var input = el('input', 'parent-switch-input');
+      input.type = 'checkbox';
+      input.setAttribute('data-game-toggle', game.id);
+      input.setAttribute('aria-label', game.title + ' on or off');
+      input.addEventListener('change', function () {
+        onGameToggle(game.id, input);
+      });
+      r.appendChild(input);
+      var note = el('p', 'parent-game-note', 'One game stays on.');
+      note.setAttribute('data-game-note', game.id);
+      note.hidden = true;
+      r.appendChild(note);
+      gameNotes[game.id] = note;
+    });
+  }
+  function onGameToggle(id, input) {
+    var SS = root.SolveSession;
+    if (!SS) return;
+    var cats = lastCategories || readCategories();
+    var toggles = gameToggles();
+    var status = SS.gameStatus(cats, toggles);
+    var mine = null;
+    status.forEach(function (g) { if (g.id === id) mine = g; });
+    if (!mine) return;
+    if (input.checked && !mine.available) {
+      /* An unavailable game cannot be turned on; its switch
+       * is disabled in that state, so this is only the
+       * belt-and-braces path — the stored toggle stands. */
+      input.checked = mine.gameOn;
+      return;
+    }
+    if (!input.checked && !SS.canTurnGameOff(cats, toggles, id)) {
+      /* The last on-and-available game stays on, refused at
+       * its own toggle with the reason beside it. */
+      input.checked = true;
+      refuseAt(gameNotes[id]);
+      return;
+    }
+    writeGameToggle(id, input.checked);
+    render(cats);
+    /* The range floor reads the modes (parent-settings.js's
+     * solveOn); a game flip changes them under its draft, so
+     * it re-reads the record, exactly as a subject flip asks. */
+    if (root.ParentSettings && root.ParentSettings.refresh) {
+      root.ParentSettings.refresh();
+    }
+  }
+  function readCategories() {
+    var store = root.WordQuestSettings;
+    return (store && store.read) ? store.read().categories
+      : { numbers: true, words: false };
   }
 
   /* The Subjects row: one chip per subject the registry
@@ -138,24 +220,37 @@
       });
   }
 
-  /* Render every game's derived status from the categories in
-   * force. Called by word-quest-settings.js on boot and on
-   * every category change — the categories' one render path. */
+  /* Render every game's row from the two inputs in force:
+   * the categories (eligibility) and the stored toggles. A row
+   * reads On when the game will actually show in play; Off
+   * when the parent turned it off though it could show; and
+   * "Needs …" when its subjects are off, whatever its toggle
+   * says. Called by word-quest-settings.js on boot and on
+   * every category change — the categories' one render path —
+   * and by the game toggles' own changes above. */
+  var lastCategories = null;
   function render(categories) {
     if (!root.SolveSession) return;
-    var status = root.SolveSession.gameStatus(categories);
+    lastCategories = categories;
+    var toggles = gameToggles();
+    var status = root.SolveSession.gameStatus(categories, toggles);
     status.forEach(function (g) {
       var r = row(g.id);
       if (!r) return;
       var state = r.querySelector('[data-game-state]');
-      if (state) state.textContent = g.on ? 'On'
-        : 'Needs ' + root.SolveSession.joinList(g.missing, 'or');
+      if (state) state.textContent = g.on ? 'On' : !g.available
+        ? 'Needs ' + root.SolveSession.joinList(g.missing, 'or') : 'Off';
       r.classList.toggle('parent-game-off', !g.on);
+      var input = r.querySelector('[data-game-toggle]');
+      if (input) {
+        input.checked = g.gameOn;
+        input.disabled = !g.available;
+      }
       if (g.id === 'solve' && independentWrap) independentWrap.hidden = !g.on;
     });
     renderSolveDescription(categories);
-    persistDerivedModes(status);
   }
+  buildGameControls();
 
   /* At least one subject stays on (Matt, 2026-12-29): turning
    * off the last enabled subject is refused at the toggle that
@@ -164,24 +259,36 @@
    * record never changes. The rule itself is
    * the registry's (SolveSession.isLastEnabled), counting the
    * declared subjects, however many there are. */
-  function refuseAt(note) {
+  function refuseAt(note, text) {
     if (!note) return;
+    if (text) note.textContent = text;
     note.hidden = false;
     if (note._refuseTimer) clearTimeout(note._refuseTimer);
     note._refuseTimer = setTimeout(function () { note.hidden = true; }, 5000);
   }
   function hideRefusals(scope) {
     Array.prototype.slice.call(scope.querySelectorAll(
-      '[data-chip-note], [data-cat-note]')).forEach(function (n) {
-        n.hidden = true;
-      });
+      '[data-chip-note], [data-cat-note], [data-game-note]'))
+      .forEach(function (n) { n.hidden = true; });
   }
   function isLast(cats, id) {
     return !!(root.SolveSession && root.SolveSession.isLastEnabled &&
       root.SolveSession.isLastEnabled(cats, id));
   }
+  /* The cross-layer guard, asked by word-quest-settings.js
+   * before it writes a subject change: would turning this
+   * subject off leave no game on, given the parents' game
+   * toggles as they stand? The registry rule itself is
+   * SolveSession.subjectOffLeavesNoGame; this is its
+   * settings-side asking, with the toggles read from the
+   * record. */
+  function emptiesPlay(cats, id) {
+    return !!(root.SolveSession && root.SolveSession.subjectOffLeavesNoGame &&
+      root.SolveSession.subjectOffLeavesNoGame(cats, gameToggles(), id));
+  }
 
   root.ParentGames = { render: render, buildChips: buildChips,
     renderChips: renderChips, refuseAt: refuseAt,
-    hideRefusals: hideRefusals, isLast: isLast };
+    hideRefusals: hideRefusals, isLast: isLast,
+    gameToggles: gameToggles, emptiesPlay: emptiesPlay };
 })(typeof window === 'undefined' ? globalThis : window);

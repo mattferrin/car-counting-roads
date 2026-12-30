@@ -198,6 +198,18 @@ body[data-theme="mermaids"] .parent-subject-chip[aria-pressed="true"]{background
 .parent-cat-note{margin:8px 2px 0;font-size:13px;font-weight:700;color:var(--mh-reward-ink)}
 .parent-game-state{margin-left:auto;font-size:13px;font-weight:700;color:var(--mh-muted);white-space:nowrap}
 .parent-game-off{opacity:.55}
+/* The game rows carry the parents' own toggle (the one switch
+ * control) and its last-game refusal note: the note wraps onto
+ * its own line inside the row, at the toggle that was touched,
+ * so showing it never moves the switch. An unavailable game's
+ * switch is disabled — its stored state is a curtain, kept
+ * under the dull. */
+.parent-choice[data-game-row]{flex-wrap:wrap}
+.parent-choice[data-game-row] .parent-choice-copy{flex:1 1 0;min-width:0}
+.parent-choice[data-game-row] .parent-switch-input{width:46px;height:28px;margin:0}
+.parent-choice[data-game-row] .parent-switch-input:disabled{opacity:.45;cursor:default}
+.parent-game-note{flex:1 1 100%;order:4;margin:0;font-size:13px;font-weight:700;color:var(--mh-reward-ink)}
+.parent-game-note[hidden]{display:none}
 .parent-cat-body{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .parent-cat-body[hidden]{display:none}
 .parent-cat-off{font-size:13.5px;line-height:1.45;font-weight:600;color:#3a565e;margin:12px 0 2px}

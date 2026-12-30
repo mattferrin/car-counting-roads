@@ -491,10 +491,25 @@
   var chipsRow = root.ParentGames ? root.ParentGames.buildChips(subjectMetas,
     function (id) {
       var r = read();
-      if (r.categories[id] && root.ParentGames.isLast(r.categories, id)) {
-        root.ParentGames.refuseAt(
-          fieldset.querySelector('[data-chip-note]'));
-        return;
+      if (r.categories[id]) {
+        /* Turning a subject OFF is refused at the chip, with
+         * the reason beside it, when either guard holds: it is
+         * the last subject on, or — the cross-layer guard —
+         * it is the subject keeping the only on game in play
+         * (the games' own toggles are the parents'; a subject
+         * change never silently empties play over them). */
+        if (root.ParentGames.isLast(r.categories, id)) {
+          root.ParentGames.refuseAt(
+            fieldset.querySelector('[data-chip-note]'),
+            'One subject stays on.');
+          return;
+        }
+        if (root.ParentGames.emptiesPlay(r.categories, id)) {
+          root.ParentGames.refuseAt(
+            fieldset.querySelector('[data-chip-note]'),
+            'One game stays on.');
+          return;
+        }
       }
       r.categories[id] = !r.categories[id];
       write(r); applyCategories();
@@ -527,10 +542,13 @@
     });
     if (root.ParentGames) root.ParentGames.renderChips(r.categories);
     bothOff.hidden = r.categories.numbers || r.categories.words;
-    if (!bothOff.hidden && root.SolveSession) bothOff.textContent = root.SolveSession.pickerSummary(r.categories);
+    if (!bothOff.hidden && root.SolveSession) bothOff.textContent =
+      root.SolveSession.pickerSummary(r.categories,
+        root.ParentGames ? root.ParentGames.gameToggles() : null);
     if (root.ParentGames) root.ParentGames.render(r.categories);
     /* Refresh the parent-settings draft too: its range floor
-     * reads the derived modes a subject flip just changed. */
+     * reads Solve's effective on-ness, which a subject flip
+     * can change. */
     if (root.ParentSettings && root.ParentSettings.refresh) root.ParentSettings.refresh();
   }
 
@@ -546,7 +564,18 @@
         root.ParentGames.isLast(r.categories, cat)) {
       input.checked = true;
       root.ParentGames.refuseAt(
-        fieldset.querySelector('[data-cat-note="' + cat + '"]'));
+        fieldset.querySelector('[data-cat-note="' + cat + '"]'),
+        'One subject stays on.');
+      return;
+    }
+    if (!input.checked && root.ParentGames &&
+        root.ParentGames.emptiesPlay(r.categories, cat)) {
+      /* The cross-layer guard, at the card master as at the
+       * chip: this subject keeps the only on game in play. */
+      input.checked = true;
+      root.ParentGames.refuseAt(
+        fieldset.querySelector('[data-cat-note="' + cat + '"]'),
+        'One game stays on.');
       return;
     }
     r.categories[cat] = input.checked;

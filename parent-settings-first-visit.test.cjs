@@ -79,8 +79,9 @@ const installHtml = read('install.html');
   ok(modes.indexOf('data-game-row="solve"') < modes.indexOf('data-independent-answers') &&
      modes.indexOf('data-independent-answers') < modes.indexOf('data-game-row="explore"'),
     'games: independent answers stay nested between Solve and Explore');
-  ok(!modes.includes('data-mode='),
-    'games: no per-game toggles — the rows are derived status');
+  ok(read('parent-games.js').includes("setAttribute('data-game-toggle', game.id)"),
+    'games: the per-game toggles are back (built by parent-games.js into the rows) ' +
+    '— parents choose games as well as subjects');
 
   /* The copy fix: no extra-rewards claim for independent answers
    * anywhere user-facing. The description itself was generalised
