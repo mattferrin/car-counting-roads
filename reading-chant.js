@@ -122,11 +122,10 @@
     }
     /* The rival tap's answer, both operations: the voices
      * module's canonical rival response (the almost line the
-     * caller names, then the rival word's own chant) —
-     * clips or silence. It takes its OWN token, like every
-     * speech start: riding the live token let a stepping
-     * same-token chain (a mid-word chant) swallow the rival's
-     * answer whole. */
+     * caller names, then the rival word's own chant) — clips
+     * or silence. It takes its OWN token, like every speech
+     * start: riding the live token let a stepping same-token
+     * chain (a mid-word chant) swallow the rival's answer. */
     function playRivalResponse(rivalId, lineId) {
       if (voices && voices.speakRivalResponse) {
         voices.speakRivalResponse(deps.bumpToken(), rivalId, null, null, lineId);

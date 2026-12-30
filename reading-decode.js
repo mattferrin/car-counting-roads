@@ -507,16 +507,14 @@ function onDecodePick(btn, item) {
   if (btn.disabled || S.cur().done) return;
   if (item.role === 'target') { finishDecode(); return; }
   if (item.role === 'rival') {
-    /* The rival's moment is the tap itself (Matt, 2026-12-28):
-     * the almost line in the rival word's own form — "Almost!
-     * Kite — K says ka too." — then the rival word's own
-     * chant, affirming the true fact she just used (K does
-     * say kuh, in KITE). No praise sounds here: praise is
-     * the correct answer's alone (Matt, 2026-12-29).
-     * Otherwise the tap is exactly a wrong tap: no
-     * completion, no lock, no grey, no state change; the
-     * choice stays live. And the completion party never
-     * mentions the rival again — its moment was here. */
+    /* The rival's moment is the tap itself (Matt, 2026-12-28): the
+     * almost line in the rival word's own form — "Almost! Kite —
+     * K says ka too." — then the rival word's own chant, affirming
+     * the true fact she just used (K does say kuh, in KITE). No
+     * praise sounds here (Matt, 2026-12-29: praise is the correct
+     * answer's alone). Otherwise the tap is exactly a wrong tap:
+     * no completion, no lock, no grey, no state change; the choice
+     * stays live, and the party never mentions the rival again. */
     S.playRivalResponse(item.id, 'almost-' + item.id);
     return;
   }
