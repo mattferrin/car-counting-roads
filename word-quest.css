@@ -229,18 +229,26 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 }
 
 /* The home row carries one more permanent resident than the
- * other rows: the ✓ submit at the Enter seat (below). Its
- * width is funded by the row's blown-up keys themselves —
- * in the home row alone they may give back a little of
- * their 86px (flex-shrink from that basis) when the row is
- * crowded, so the Enter key keeps a real key's size and the
- * row never overflows. In every state with room they stand
- * at the full 86px, exactly as the other rows' keys do, and
- * a preview standing or clearing never changes any key's
- * geometry — the live set, not the preview, decides it. */
+ * other rows: the ✓ submit at the Enter seat (below), and
+ * the Enter is a full live-sized key (Matt, 2026-12-30: at
+ * least as big as the blown-up letters, maybe a bit bigger).
+ * Its size is funded by the row's minor keys and the row's
+ * own span — the home row's gaps tighten to 2px and the
+ * small keys' flex share absorbs what is left — never by
+ * the blown-up keys below the size the crowded row landed
+ * on in #321: in the home row alone they may give back a
+ * little of their 86px (flex-shrink from that basis) when
+ * the row is crowded, down to a structural 66px floor (the
+ * min-width below), so the Enter key keeps a live key's
+ * size and the row never overflows. In every state with
+ * room they stand at the full 86px, exactly as the other
+ * rows' keys do, and a preview standing or clearing never
+ * changes any key's geometry — the live set, not the
+ * preview, decides it. */
+.wq-krow[data-row="asdfghjkl"] { gap: 2px; }
 .wq-krow[data-row="asdfghjkl"] .wq-key-live,
 .wq-krow[data-row="asdfghjkl"] .wq-key-small.wq-key-word {
-  flex: 0 1 86px;
+  flex: 0 1 86px; min-width: 66px;
 }
 
 .wq-mod {
@@ -368,16 +376,23 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * takes its ledge; the muted face is the rule below) — and
  * the moment a preview stands, reading-submit.js enables
  * it and raises its ready face. Only its geometry lives
- * here: a wide key's flex share of the home row (a small
- * key's share is 1), floored at a modifier key's width,
- * at the modifiers' height. Its face and ledge are Button
- * Whites via the harmony sheet (registered in
- * pressable-registry.cjs), and its ready face — the white
- * face kept, the confirm-green ring, the soft green glow —
- * lives there too. */
+ * here, and the geometry is a live key's (Matt, 2026-12-30:
+ * at least as big as the other letters, maybe a bit
+ * bigger): the live keys' own height (96px, so the home
+ * row stands at their height in every state), a flex basis
+ * wider than a live key's 86px, and — in the crowded home
+ * row, where it gives back only after the blown-up keys
+ * reach their 66px floor (see the home-row rule above) —
+ * a 72px floor that keeps it the wider key there too. The
+ * funding comes from the minor keys and the row's tighter
+ * gaps, never from the blown-up keys below their floor.
+ * Its face and ledge are Button Whites via the harmony
+ * sheet (registered in pressable-registry.cjs), and its
+ * ready face — the white face kept, the confirm-green
+ * ring, the soft green glow — lives there too. */
 .wq-submit {
-  font: inherit; cursor: pointer; flex: 2.5 1 0; min-width: 52px; height: 54px;
-  border-radius: 12px; padding: 0;
+  font: inherit; cursor: pointer; flex: 0 1 118px; min-width: 72px; height: 96px;
+  border-radius: 18px; padding: 0;
   display: flex; align-items: center; justify-content: center;
 }
 .wq-submit:disabled { cursor: default; opacity: .45; }
@@ -385,7 +400,7 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * ✓ family's own colour — are declared in the harmony sheet
  * beside Hear again's, where this page's one-off button
  * faces live.) */
-.wq-submit-icon { width: 30px; height: 30px; }
+.wq-submit-icon { width: 40px; height: 40px; }
 
 /* ---- the big word buttons ---- */
 .wq-big-btn {
