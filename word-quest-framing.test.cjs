@@ -549,8 +549,8 @@ pending.push(async () => {
     'wiring: the replay chain\u2019s own finish releases the lock, and the button\u2019s disabled state derives from the one lock slot');
   ok(chant.includes('function createArrival') &&
      chant.includes("settle: 'finished'") &&
-     chant.includes("label.textContent = 'Start'"),
-    'wiring: the arrival is the chant module\u2019s own factory, arming the shared gate at its finished settle behind a Start face');
+     chant.includes('SolveFraming.arrivalControls'),
+    'wiring: the arrival is the chant module\u2019s own factory, arming the shared gate at its finished settle its seat rendered by the ONE shared arrival-controls pattern (solve-framing.js owns the Start face now)');
   ok(chant.includes('if (env.arrivalPress && env.arrivalPress()) return;') &&
      chant.indexOf('if (env.arrivalPress && env.arrivalPress()) return;') <
        chant.indexOf("env.mode() !== 'encoding'"),

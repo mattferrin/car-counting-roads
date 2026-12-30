@@ -237,7 +237,12 @@ body.startup-blocked .page{visibility:hidden}
     <p class="sq-question-prompt" id="eq-prompt">Find this shape:</p>
     <div class="equation" id="shape-prompt" role="heading" aria-label="Shape question"></div>
     <div class="toggles">
-      <button type="button" id="chant-replay" class="pill" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+      <button type="button" id="chant-replay" class="pill" data-seat="lower" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+      <!-- The muted rendering's passive note (the shared
+           arrival-controls pattern, solve-framing.js): not
+           a button, shown only while effectiveMuted holds,
+           in the seat the Hear again button vacates. -->
+      <span id="sq-muted-note" class="sq-muted-note" hidden>Sound off</span>
     </div>
   </header>
   <!-- The chant is SPOKEN ONLY: its text is never displayed

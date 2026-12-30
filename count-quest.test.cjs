@@ -216,18 +216,22 @@ function answerEncoding(doc, digits) {
   const rival = chips.find((c) => c.dataset.role === 'rival');
   const other = chips.find((c) => c.dataset.role === 'other');
   const target = chips.find((c) => c.dataset.role === 'target');
-  const submitRow = doc.getElementById('decode-submit-row');
+  const submitHome = doc.getElementById('cq-submit-home');
   const submit = doc.getElementById('cq-submit');
-  eq(submitRow.hidden, true,
-    'decode: no ✓ exists while no preview stands');
+  eq(submitHome.hidden, true,
+    'decode: the ✓ home is hidden while no preview stands');
+  ok(submitHome.contains(submit),
+    'decode: no ✓ stands under any chip while no preview stands');
   rival.click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'decode: the rival tap is a preview, never a completion');
   eq(rival.disabled, false, 'decode: the rival choice stays live');
   ok(rival.classList.contains('cq-preview'),
     'decode: the tapped chip stands ringed as the preview');
-  eq(submitRow.hidden, false,
-    'decode: the ✓ stands while a preview stands');
+  ok(rival.closest('.cq-chip-col').contains(submit),
+    'decode: the ✓ stands under the PREVIEWED chip (the co-location rule)');
+  ok(!submitHome.contains(submit),
+    'decode: and it has left its parked home');
   eq(chipLabel(doc), '0 victories this session',
     'decode: nothing counted yet');
   // A wrong SUBMIT: the name sounds, the preview stands,
@@ -242,6 +246,9 @@ function answerEncoding(doc, digits) {
   ok(other.classList.contains('cq-preview') &&
     !rival.classList.contains('cq-preview'),
     'decode: tapping another chip moves the preview');
+  ok(other.closest('.cq-chip-col').contains(submit) &&
+    !rival.closest('.cq-chip-col').contains(submit),
+    'decode: and the ✓ moves with it, under the newly previewed chip');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'decode: a plain-wrong tap is only a preview too');
   target.click();

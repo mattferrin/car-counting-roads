@@ -237,7 +237,7 @@ body.startup-blocked .page{visibility:hidden}
     <p class="cq-question-prompt" id="eq-prompt" hidden>Find this many:</p>
     <div class="equation" id="count-equation" role="heading" aria-label="Number problem"></div>
     <div class="toggles">
-      <button type="button" id="chant-replay" class="pill" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+      <button type="button" id="chant-replay" class="pill" data-seat="top" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
     </div>
   </header>
   <!-- The chant is SPOKEN ONLY: its text is never displayed
@@ -283,7 +283,13 @@ body.startup-blocked .page{visibility:hidden}
           <div class="cq-calculator" id="calculator-box">
             <div class="cq-entry-strip">
               <div class="cq-entry-slots equation" id="entry-slots" aria-hidden="true"></div>
-              <button type="button" id="entry-replay" class="pill"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+              <button type="button" id="entry-replay" class="pill" data-seat="lower"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+              <!-- The muted rendering's passive note (the
+                   shared arrival-controls pattern,
+                   solve-framing.js): not a button, shown only
+                   while effectiveMuted holds, in the seat the
+                   Hear again button vacates. -->
+              <span id="entry-muted-note" class="cq-muted-note" hidden>Sound off</span>
             </div>
             <div class="cq-digit-pad" id="digit-pad"></div>
           </div>
@@ -294,16 +300,30 @@ body.startup-blocked .page{visibility:hidden}
              the choices; this zone is where a decoding
              answer is tapped. Hidden in encoding. -->
         <div class="cq-decode-zone" id="decode-zone" hidden>
+          <!-- Decoding's own Hear again seat (the shared
+               arrival-controls pattern, solve-framing.js):
+               the lower seat for this operation, repeating
+               the spoken numeral at the scaffolded stages —
+               and its passive sound-off note under
+               effectiveMuted. -->
+          <div class="cq-decode-seat">
+            <button type="button" id="decode-replay" class="pill" data-seat="lower" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+            <span id="decode-muted-note" class="cq-muted-note" hidden>Sound off</span>
+          </div>
           <div class="cq-chips" id="decode-choices"></div>
           <!-- The ✓ submit (the separate-submit model,
-               2026-12-30): one row, one button, for decoding —
-               hidden until a chip stands as the preview
-               (hide, don't disable), and counting-decode.js
-               owns its behaviour. Encoding's ✓ is the pad's
-               own check key; the gesture is one. -->
-          <div class="cq-submit-row" id="decode-submit-row" hidden>
+               2026-12-30): the button lives under the
+               PREVIEWED chip and moves with it (the
+               co-location rule for non-keyboard choice rows,
+               Matt, 2026-12-30) — counting-decode.js seats it
+               in the previewed chip's own submit slot at
+               every sync, and parks it here, hidden, while
+               no preview stands (hide, don't disable).
+               Encoding's ✓ is the pad's own check key; the
+               gesture is one. -->
+          <span id="cq-submit-home" hidden>
             <button type="button" id="cq-submit" class="cq-submit" aria-label="Check"><svg class="cq-submit-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
-          </div>
+          </span>
         </div>
       </div>
     </section>

@@ -79,7 +79,7 @@ function startDecodeEncounter(entry) {
     seq: 0, decoding: true }));
   S.syncSubmit(); // the new encounter's preview is null: submit hidden
   S.show('encounter');
-  S.$('chant-replay').hidden = true; // no chant exists to replay yet
+  /* No seat write here: the shared arrival controls render it. */
   S.hideCelebration();
   S.$('pic-zone').hidden = true;   // the picture is the reward
   S.$('pic-zone').classList.remove('wq-scaffold');

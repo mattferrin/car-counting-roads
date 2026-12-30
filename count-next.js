@@ -24,8 +24,7 @@
      * as on every Solve page. The pattern step is the Next
      * handler's, below. */
     function showParty(firstTap, events) {
-      $('cheer').textContent = '';
-      $('cheer').hidden = true;
+      $('cheer').textContent = ''; $('cheer').hidden = true;
       var cur = deps.cur();
       if (cur) cur.complete = true;
       if (deps.mode() === 'encoding') deps.buildPad();
@@ -82,7 +81,7 @@
        * steps aside. */
       if (patternHost && patternHost.presentVisit()) {
         $('encounter').hidden = true;
-        $('chant-replay').hidden = true;
+        if (deps.suspendSeats) deps.suspendSeats(); // the seats step aside, via the controls' suspension
         return;
       }
       if (patternHost) patternHost.clearDue();

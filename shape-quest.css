@@ -8,6 +8,13 @@
  * own is layout: the shape display, the two answer surfaces,
  * and the outline trace the chant runs. */
 
+/* The muted rendering's passive note (the shared
+ * arrival-controls pattern, solve-framing.js): small and
+ * quiet, never a button, standing in the vacated seat
+ * while effectiveMuted holds. */
+.sq-muted-note { font-size: 13px; font-weight: 700; color: var(--ink-muted, #5b7186); align-self: center; white-space: nowrap; }
+.sq-muted-note[hidden] { display: none; }
+
 .sq-question-prompt {
   margin: 0;
   font-size: 15px;

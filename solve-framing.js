@@ -116,5 +116,182 @@
       isArmed: isArmed };
   }
 
-  root.SolveFraming = { gate: gate };
+  /* ============ the arrival controls: one pattern, one
+   * phase state ============
+   * The seats a Solve page's arrival renders into, driven
+   * by ONE phase state here — never by per-page coordination
+   * code (Matt, 2026-12-30, from the device defect his play
+   * found: TWO Hear again buttons on screen at once, the
+   * upper dead, the lower working, in a no-song arrival.
+   * The code said why: Count's page carried two separately
+   * rendered seats — the eqbar's chant-replay, whose face
+   * and visibility the arrival module drove, and the
+   * calculator strip's entry-replay, a second element no
+   * arrival code drove at all, whose visibility was an
+   * accident of the input zone's writes and whose shared
+   * press handler only intercepted the song phase, so in
+   * the question phase the lower seat fell through and
+   * replayed while the upper stood disabled. Two seats,
+   * two writers, one handler: the lockstep was a hope, not
+   * a structure.)
+   *
+   * The pattern, for every Solve page:
+   *   - The TOP seat (the eqbar's button, where a page has
+   *     one) renders START, in the song phase only. It can
+   *     never render Hear again, in any phase.
+   *   - The LOWER seat (the exercise/entry area: Count's
+   *     calculator strip for encoding, Count's decode zone
+   *     for decoding, the question card's own button on the
+   *     single-seat pages) renders HEAR AGAIN, post-arrival
+   *     only — disabled while the question speaks, live
+   *     after, under the page's own locks.
+   *   - A page with only one seat (Word, Shapes) declares
+   *     it the lower seat: at arrival that seat carries
+   *     Start (the exercise is not dealt yet, so the seat
+   *     IS the arrival seat), and from the deal on it is
+   *     Hear again. The invariant is the same: one control,
+   *     one phase state, never two faces at once.
+   *   - The phase state has exactly three exits from the
+   *     song phase, and the gate above is their mechanism:
+   *     the song ends, Start is tapped (release), or the
+   *     song failed / the bounded wait expired (the gate
+   *     fires at its bound). No phase waits on a Hear again
+   *     tap to reveal input — the model cannot express it:
+   *     input opens from the question's own done, which the
+   *     speech door always delivers (canonical clips, or
+   *     silence that settles at once).
+   *   - MUTED RENDERING: when the shared derived state
+   *     effectiveMuted (solve-sound.js: the user muted, OR
+   *     the shared audio layer has marked the current
+   *     exercise's sound failed/unavailable) holds, NEITHER
+   *     button renders in any seat — both are sound
+   *     controls — and the lower seat shows a small passive
+   *     "sound off" note instead (deps.note, never a
+   *     button). A muted arrival never arms the gate: the
+   *     page deals and opens at once (see each arrival's
+   *     begin), so a muted child can never be stranded
+   *     behind a silent song.
+   *
+   * deps: { top, lower, note } elements (top/note may be
+   * null), muted() → effectiveMuted, applies() → whether
+   * the lower seat belongs to the current exercise at all
+   * (Count encoding vs decoding pick their own lower seat
+   * element instead; Shapes' seat applies only to
+   * find-shape), locked() → the page's replay/result locks
+   * (optional; when absent the open phase leaves the lower
+   * seat's disabled state to the page's own lock code, as
+   * Word's replay lock has always owned it),
+   * questionLive() → the ONE declared variant of the
+   * question phase: Count's dev-only question hold, where
+   * the lower seat's tap is the way out of the inspection
+   * loop, so the seat stays live while the question
+   * sounds. It cannot occur in an ordinary session.
+   * speakingClass (optional) toggled on the lower seat
+   * while the question speaks.
+   *
+   * assertSeatInvariant(rootEl) is the build-time guard's
+   * teeth, run by arrival-controls.test.cjs over the real
+   * pages and over doctored fixtures: it throws when more
+   * than one visible Hear again exists under the root, or
+   * a visible top seat (data-seat="top") reads anything
+   * but Start. */
+  function seatFace(btn, text) {
+    if (!btn) return;
+    var label = btn.querySelector('span');
+    if (label) label.textContent = text;
+    btn.setAttribute('aria-label', text);
+  }
+  function arrivalControls(deps) {
+    var phase = 'none'; // song | question | open | none
+    var suspended = false;
+    function mutedNow() {
+      try { return !!(deps.muted && deps.muted()); }
+      catch (e) { return false; }
+    }
+    function hide(btn) { if (btn) btn.hidden = true; }
+    /* The render as a PLAN first — which seat stands, with
+     * which face, live or inert — then one uniform apply.
+     * The plan is a pure function of the phase, the mute
+     * state and the page's declared deps, so the seat
+     * states can be reasoned about (and pinned) as data. */
+    function plan(top, lower, isMuted) {
+      var p = { top: null, lower: null };
+      if (isMuted || suspended) return p;
+      if (phase === 'song') {
+        var start = { face: 'Start', disabled: false };
+        if (top) p.top = start; else p.lower = start;
+      } else if (phase === 'question') {
+        p.lower = { face: 'Hear again',
+          disabled: !(deps.questionLive && deps.questionLive()) };
+      } else { // open | none: the steady post-arrival state
+        var applies = !deps.applies || deps.applies();
+        if (lower && applies) {
+          p.lower = { face: 'Hear again',
+            disabled: deps.locked ? !!deps.locked() : null };
+        }
+      }
+      return p;
+    }
+    function applySeat(btn, seatPlan) {
+      if (!btn) return;
+      if (!seatPlan) { btn.hidden = true; return; }
+      btn.hidden = false;
+      seatFace(btn, seatPlan.face);
+      if (seatPlan.disabled !== null) btn.disabled = seatPlan.disabled;
+    }
+    function render() {
+      var top = deps.top || null;
+      var lower = deps.lower || null;
+      var note = deps.note || null;
+      var isMuted = mutedNow();
+      if (note) note.hidden = !isMuted;
+      if (deps.speakingClass && lower) {
+        lower.classList.toggle(deps.speakingClass,
+          !isMuted && phase === 'question');
+      }
+      var p = plan(top, lower, isMuted);
+      applySeat(top, p.top);
+      applySeat(lower, p.lower);
+    }
+    return {
+      render: render,
+      setPhase: function (next) { phase = next; render(); },
+      phase: function () { return phase; },
+      setSuspended: function (on) { suspended = !!on; render(); },
+      suspended: function () { return suspended; }
+    };
+  }
+
+  function visible(el) {
+    if (!el || el.hidden) return false;
+    var node = el;
+    while (node && node !== el.ownerDocument) {
+      if (node.hidden) return false;
+      node = node.parentNode;
+    }
+    return true;
+  }
+  function assertSeatInvariant(rootEl) {
+    var buttons = rootEl.querySelectorAll('button');
+    var hearAgains = 0;
+    Array.prototype.forEach.call(buttons, function (btn) {
+      if (!visible(btn)) return;
+      var label = (btn.textContent || '').trim();
+      if (label === 'Hear again') hearAgains++;
+      if (btn.getAttribute('data-seat') === 'top' &&
+          label !== 'Start') {
+        throw new Error('arrival seats: the top seat renders "' +
+          label + '" — it may only ever render Start');
+      }
+    });
+    if (hearAgains > 1) {
+      throw new Error('arrival seats: ' + hearAgains +
+        ' visible Hear again controls at once — the pattern allows one');
+    }
+    return true;
+  }
+
+  root.SolveFraming = { gate: gate,
+    arrivalControls: arrivalControls,
+    assertSeatInvariant: assertSeatInvariant };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -2,20 +2,24 @@
 /* Count Solve — the session ARRIVAL (Matt, 2026-12-29):
  * the opening song plays first and finishes, THEN the
  * first question speaks, and only when the question
- * finishes does the exercise's input appear. The page's
- * one question button carries the arrival on its face —
- * Start while the song sounds (a tap hands off at once:
- * the song fades through the door, the question plays),
- * shown exactly once in the session's whole life; from
- * the moment the first question begins the button IS Hear
- * again — under its speaking cue and inert while the
- * question sounds (a replay never talks over its
- * question), live once the exercise is open (with the
- * replay lock Word Solve's rule gives it) — and Start
- * never returns, on any later exercise or state (Matt,
- * 2026-12-30: one button, one seat, two faces that never
- * overlap). The song is an arrival event only: later
- * turns attempt none.
+ * finishes does the exercise's input appear. The seats
+ * are the shared arrival-controls pattern's
+ * (solve-framing.js, 2026-12-30): the TOP seat
+ * (chant-replay) carries Start while the song sounds (a
+ * tap hands off at once: the song fades through the door,
+ * the question plays), shown exactly once in the
+ * session's whole life, and never renders anything else;
+ * from the moment the first question begins, the LOWER
+ * seat (entry-replay for encoding, decode-replay for
+ * decoding) IS Hear again — under its speaking cue and
+ * inert while the question sounds (a replay never talks
+ * over its question), live once the exercise is open
+ * (with the replay lock Word Solve's rule gives it) —
+ * and Start never returns, on any later exercise or
+ * state. Two Hear agains can never stand at once: that
+ * invariant's guard lives in arrival-controls.test.cjs.
+ * The song is an arrival event only: later turns attempt
+ * none.
  *
  * Driven on the speech suite's fake-audio harness: a
  * running context whose sources end only when the suite
@@ -81,6 +85,12 @@ function boot(url, fetchImpl) {
 const state = (dom) => dom.window.CountingQuest.arrivalState();
 const btn = (doc) => doc.getElementById('chant-replay');
 const label = (doc) => btn(doc).querySelector('span').textContent;
+/* The lower seats: the strip's replay for encoding, the
+ * decode zone's own replay for decoding. */
+const entryBtn = (doc) => doc.getElementById('entry-replay');
+const decodeBtn = (doc) => doc.getElementById('decode-replay');
+const entryLabel = (doc) => entryBtn(doc).querySelector('span').textContent;
+const decodeLabel = (doc) => decodeBtn(doc).querySelector('span').textContent;
 async function spritesReady(dom) {
   await until(() => dom.window.CountingQuest.chantVoices &&
     dom.window.CountingQuest.chantVoices.sprites === 'ready',
@@ -110,14 +120,15 @@ async function naturalEncoding() {
   liveSong(from)[0].finish(); // the song ends, on its own
   await until(() => state(dom) === 'question',
     'natural: the question follows the finished song');
-  eq(label(doc), 'Hear again',
-    'natural: the button is already Hear again while the question speaks — Start never returns');
-  eq(btn(doc).getAttribute('aria-label'),
-    'Hear again — the question is playing',
-    'natural: the aria name follows the one-button lifecycle');
-  eq(btn(doc).disabled, true, 'natural: the button is inert during the question');
-  ok(btn(doc).classList.contains('cq-speaking'),
-    'natural: the speaking cue is on the button');
+  eq(btn(doc).hidden, true,
+    'natural: the top seat is gone once the question begins — Start never returns');
+  eq(entryLabel(doc), 'Hear again',
+    'natural: the lower seat is already Hear again while the question speaks');
+  eq(entryBtn(doc).getAttribute('aria-label'), 'Hear again',
+    'natural: the aria name follows the seat');
+  eq(entryBtn(doc).disabled, true, 'natural: the lower seat is inert during the question');
+  ok(entryBtn(doc).classList.contains('cq-speaking'),
+    'natural: the speaking cue is on the lower seat');
   eq(doc.getElementById('digit-zone').hidden, true,
     'natural: the input is still absent while the question speaks');
   await until(() => liveSpeech(from).length === 1, 'natural: the chant sounds');
@@ -126,10 +137,11 @@ async function naturalEncoding() {
     'natural: the exercise opens when the question ends');
   eq(doc.getElementById('digit-zone').hidden, false,
     'natural: the input appears with the open exercise');
-  eq(label(doc), 'Hear again', 'natural: the button becomes Hear again');
-  eq(btn(doc).disabled, false, 'natural: Hear again is live');
-  ok(!btn(doc).classList.contains('cq-speaking'),
+  eq(entryLabel(doc), 'Hear again', 'natural: the lower seat is Hear again');
+  eq(entryBtn(doc).disabled, false, 'natural: Hear again is live');
+  ok(!entryBtn(doc).classList.contains('cq-speaking'),
     'natural: the speaking cue is gone');
+  eq(btn(doc).hidden, true, 'natural: the top seat stays away');
   dom.window.close();
 }
 
@@ -164,18 +176,18 @@ async function replayLock() {
   btn(doc).click(); // Start: hand off at once
   await endAllSpeech(from);
   await until(() => state(dom) === 'open', 'replay: the exercise is open');
-  btn(doc).click(); // Hear again
+  entryBtn(doc).click(); // Hear again, on the lower seat
   await until(() => liveSpeech(from).length === 1, 'replay: the chant replays');
-  eq(btn(doc).disabled, true,
+  eq(entryBtn(doc).disabled, true,
     'replay lock: Hear again is inert while its own audio plays');
   const started = speechSources(from).length;
-  btn(doc).click(); // a mash press inside the replay
+  entryBtn(doc).click(); // a mash press inside the replay
   await flush();
   eq(speechSources(from).length, started,
     'replay lock: the mash press starts nothing — no restart, no overlap');
   await endAllSpeech(from);
   await flush();
-  eq(btn(doc).disabled, false,
+  eq(entryBtn(doc).disabled, false,
     'replay lock: the chain\u2019s own finish frees the button');
   dom.window.close();
 }
@@ -203,10 +215,12 @@ async function naturalDecoding() {
   liveSong(from)[0].finish();
   await until(() => state(dom) === 'question',
     'decoding: the prompt follows the finished song');
-  eq(label(doc), 'Hear again',
-    'decoding: the button is Hear again while the prompt speaks — no second face');
-  ok(btn(doc).classList.contains('cq-speaking'),
-    'decoding: the speaking cue rides on Hear again');
+  eq(btn(doc).hidden, true,
+    'decoding: the top seat is gone once the prompt begins');
+  eq(decodeLabel(doc), 'Hear again',
+    'decoding: the decode seat is Hear again while the prompt speaks — no second face');
+  ok(decodeBtn(doc).classList.contains('cq-speaking'),
+    'decoding: the speaking cue rides on the decode seat');
   await until(() => liveSpeech(from).length === 1,
     'decoding: the numeral\u2019s name sounds');
   liveSpeech(from)[0].finish();
@@ -215,7 +229,11 @@ async function naturalDecoding() {
   eq(doc.getElementById('decode-zone').hidden, false,
     'decoding: the choices appear with the open exercise');
   eq(btn(doc).hidden, true,
-    'decoding: the button retires with the arrival — no chant to replay');
+    'decoding: the top seat retires with the arrival');
+  eq(decodeBtn(doc).hidden, false,
+    'decoding: the decode seat stands as this operation’s Hear again');
+  eq(decodeLabel(doc), 'Hear again',
+    'decoding: and it reads Hear again — the spoken numeral can be repeated');
   dom.window.close();
 }
 
@@ -244,10 +262,12 @@ async function holds() {
   await spritesReady(dom2);
   await until(() => state(dom2) === 'question',
     'hold-question: the arrival goes straight to the question');
-  eq(label(doc2), 'Hear again',
-    'hold-question: the button reads Hear again — the speaking state has no other face');
-  eq(btn(doc2).disabled, false,
-    'hold-question: the tap is the way out, so the button stays live');
+  eq(entryLabel(doc2), 'Hear again',
+    'hold-question: the lower seat reads Hear again — the speaking state has no other face');
+  eq(entryBtn(doc2).disabled, false,
+    'hold-question: the tap is the way out, so the seat stays live');
+  eq(btn(doc2).hidden, true,
+    'hold-question: the top seat is away in the question state');
   await until(() => liveSpeech(from2).length === 1,
     'hold-question: the question sounds');
   const firstRun = speechSources(from2).length;
@@ -263,7 +283,7 @@ async function holds() {
   }
   ok(speechSources(from2).length > firstRun + 2,
     'hold-question: the question LOOPS for inspection');
-  btn(doc2).click();
+  entryBtn(doc2).click();
   await until(() => state(dom2) === 'open',
     'hold-question: the tap ends the loop and opens the exercise');
   dom2.window.close();
@@ -297,33 +317,39 @@ async function muteDuringSilentQuestion() {
   dom.window.close();
 }
 
-/* ============ G. one button, whole session: Start exactly once ============
+/* ============ G. one face at a time, whole session: Start exactly once ============
  * The full lifecycle across three exercises: Start at the
  * arrival and nowhere else — every later state of the page,
- * including the next exercises' openings, wears Hear again. */
+ * including the next exercises' openings, wears Hear again
+ * (on the lower seat; the top seat is simply away). */
 async function oneButtonSession() {
   const from = FakeAudioContext.instances.length;
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh');
   const doc = dom.window.document;
   await spritesReady(dom);
   const seen = [];
-  const sample = () => { const face = label(doc); seen.push(face); return face; };
+  /* The standing face: whichever seat is up — the top at
+   * the arrival, the lower ever after. */
+  const sample = () => {
+    const face = btn(doc).hidden ? entryLabel(doc) : label(doc);
+    seen.push(face); return face;
+  };
   eq(sample(), 'Start', 'session: the session opens on Start');
   btn(doc).click(); // Start: hand off at once
   await until(() => state(dom) === 'question',
     'session: the question follows the Start tap');
   eq(sample(), 'Hear again',
     'session: the question state already wears Hear again');
-  eq(btn(doc).disabled, true,
+  eq(entryBtn(doc).disabled, true,
     'session: Hear again is inert under the question');
-  ok(btn(doc).classList.contains('cq-speaking'),
+  ok(entryBtn(doc).classList.contains('cq-speaking'),
     'session: the speaking cue rides on Hear again');
   await endAllSpeech(from);
   await until(() => state(dom) === 'open', 'session: the first exercise opens');
   const key = (d) => doc.querySelector('#digit-pad [data-digit="' + d + '"]');
   for (let n = 1; n <= 3; n++) {
     eq(sample(), 'Hear again', 'session: exercise ' + n + ' opens on Hear again');
-    eq(btn(doc).disabled, false,
+    eq(entryBtn(doc).disabled, false,
       'session: Hear again is live on exercise ' + n);
     const value = doc.querySelectorAll('#quantity-zone .cq-car').length;
     const digits = String(value).split('');

@@ -31,6 +31,9 @@
     }
     var arrival = window.ReadingChant.createArrival({
       button: $('chant-replay'),
+      note: $('wq-muted-note'),
+      muted: function () { return deps.soundToggle.effectiveMuted(); },
+      seatApplies: deps.seatApplies,
       hold: session.holdStart ? 'song' : null,
       playOpening: function () {
         return deps.party.playOpening('wq-1-' +
@@ -59,11 +62,17 @@
         }
       }
     }
+    /* A mute change re-renders the seat from the same
+     * phase state (the muted rendering is the controls'). */
+    if (deps.soundToggle) {
+      deps.soundToggle.subscribe(function () { arrival.render(); });
+    }
     function start() {
       cover(true);
       arrival.start();
     }
     return { start: start,
+      renderSeats: function () { arrival.render(); },
       press: function () { return arrival.press(); } };
   }
 

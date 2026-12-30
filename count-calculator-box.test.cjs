@@ -302,8 +302,8 @@ async function replaySection() {
     'replay: the strip seat replays the question through the speech door');
   eq(stripBtn.disabled, true,
     'replay: the strip seat locks for its own replay (the one replay lock)');
-  eq(mainBtn.disabled, true,
-    'replay: the main seat locks with it — one control, one lock, two seats');
+  eq(mainBtn.hidden, true,
+    'replay: the top seat is simply away — the Start seat never carries the replay');
   const started = speechSources(from).length;
   stripBtn.click(); // disabled: a mash press starts nothing
   await flush();
@@ -312,7 +312,7 @@ async function replaySection() {
   await endAllSpeech(from);
   await flush();
   eq(stripBtn.disabled, false, 'replay: the strip seat frees with the replay');
-  eq(mainBtn.disabled, false, 'replay: the main seat frees with it');
+  eq(mainBtn.hidden, true, 'replay: the top seat stays away');
 
   /* Exploratory taps stay free beside the box: a digit's
    * name sounds, nothing locks, nothing is emphasised,

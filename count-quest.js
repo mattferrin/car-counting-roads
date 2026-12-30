@@ -122,13 +122,9 @@
     } else if (cur) {
       buildPad();
     }
-    var replay = $('chant-replay');
-    if (replay) replay.disabled = !!(resultLock || replayLock);
-    /* The entry strip's second seat of the same control
-     * (count-quest.html's calculator box) disables in
-     * lockstep — one control, two seats, one state. */
-    var stripReplay = $('entry-replay');
-    if (stripReplay) stripReplay.disabled = !!(resultLock || replayLock);
+    /* The seats' disabled state is the arrival controls'
+     * render (solve-framing.js) — never a per-seat write. */
+    if (arrival) arrival.render();
   }
 
   /* ---------- wrong-pick feedback ----------
@@ -206,7 +202,9 @@
     },
     onReturnVisit: function () {
       $('encounter').hidden = true;
-      $('chant-replay').hidden = true;
+      /* The seats step aside with the encounter, through
+       * the controls' suspension (show() lifts it). */
+      if (arrival) arrival.setSuspended(true);
     }
   }) : null;
 
@@ -215,10 +213,12 @@
    * through the shared framing gate; later turns never see it. */
   var arrivalDone = false;
   var arrival = window.CountArrival ? window.CountArrival.create({
-    $: $, party: party,
+    $: $, party: party, soundToggle: soundToggle,
     hold: spec.scenario === 'arrival' ? 'song'
       : spec.scenario === 'arrival-question' ? 'question' : null,
     mode: function () { return MODE; },
+    cur: function () { return cur; },
+    locked: function () { return !!(resultLock || replayLock); },
     openingId: function () { return 'cq-arrival-' + (cur ? cur.id : '0'); },
     runQuestion: function (done) { runArrivalQuestion(done); },
     setInput: function (open) { setArrivalInput(open); },
@@ -288,8 +288,11 @@
   /* ---------- views ---------- */
   function show(section) {
     $('encounter').hidden = section !== 'encounter';
-    $('chant-replay').hidden = !(section === 'encounter' &&
-      MODE === 'encoding' && !!cur);
+    /* The seats render from the arrival controls' one phase
+     * state; showing the encounter ends their suspension. */
+    if (arrival) {
+      if (section === 'encounter') arrival.setSuspended(false);
+      arrival.render(); }
   }
 
   /* ---------- encounter state ---------- */
@@ -410,10 +413,10 @@
    * (Word Solve's rule, Matt, 2026-12-29): a mash press
    * inside it is ignored whole, and the chain's own done,
    * played out or cut, frees it. */
-  /* One replay handler for both seats of the control:
-   * the eqbar's Hear again and the calculator box's entry
-   * strip repeat (Matt, 2026-12-30) — the same press, the
-   * same lock, the same chant through the same door. */
+  /* One replay handler for the pressable seats: the top
+   * seat's Start (the arrival intercepts it) and the
+   * encoding lower seat's Hear again. Decoding's lower seat
+   * binds its own press in counting-decode.js. */
   function onReplayPress() {
     if (arrival && arrival.press()) return;
     if (!cur || MODE !== 'encoding' || resultLock || replayLock) return;
@@ -500,6 +503,7 @@
           value * 8 + (cur ? cur.stage : 1));
       },
       show: show, hideCelebration: hideCelebration,
+      arrivalPress: function () { return arrival ? arrival.press() : false; },
       questionDeferred: function () { return deferQuestion; },
       skipPrompt: function () { return !!session.skipChant; },
       noteChant: function (text) { lastChant = text; },
@@ -535,6 +539,7 @@
     patternHost: function () { return patternHost; },
     rotation: rotation, countOpsInForce: countOpsInForce,
     hideCelebration: hideCelebration, show: show, beginTurn: beginTurn,
+    suspendSeats: function () { if (arrival) arrival.setSuspended(true); },
     bumpExercisesDone: function () { exercisesDone++; } }) : null;
   function showParty(firstTap, events) {
     if (countNext) countNext.showParty(firstTap, events);

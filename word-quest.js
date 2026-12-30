@@ -252,8 +252,7 @@
   function show(section) {
     ['encounter', 'naked'].forEach(function (id) { $(id).hidden = id !== section; });
     document.body.classList.toggle('wq-naked', section === 'naked');
-    $('chant-replay').hidden =
-      !(section === 'encounter' && MODE === 'encoding' && !!cur);
+    if (arrival) arrival.renderSeats(); // the seat, from the shared arrival controls
   }
 
   /* ---------- session state, as data ----------
@@ -584,6 +583,7 @@
 
   var arrival = window.WordArrival ? window.WordArrival.create({
     $: $, session: session, party: party, nextTurn: nextTurn,
+    soundToggle: soundToggle, seatApplies: function () { return !$('encounter').hidden && MODE === 'encoding' && !!cur; },
     current: function () { return cur; }, mode: function () { return MODE; },
     renderEquation: renderEquation,
     completeEncounter: function (naked, letter) { completeEncounter(naked, letter); }

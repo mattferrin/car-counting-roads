@@ -27,9 +27,10 @@
  *   ringed as the preview; tapping another chip moves the
  *   preview. Nothing is scored, nothing locks, no choice
  *   retires, and the target tap completes nothing. The ✓
- *   under the choices is the answer: it exists only while
- *   a preview stands (hidden, never disabled), armed green
- *   like encoding's check. Only a submit can be right or
+ *   under the PREVIEWED choice is the answer (it moves
+ *   with the preview — the co-location rule): it exists
+ *   only while a preview stands (hidden, never disabled),
+ *   armed green like encoding's check. Only a submit can be right or
  *   wrong, and scoring keys off the first submit: a wrong
  *   submit — the rival included — earns the picked
  *   quantity's name once and nothing else (Matt's near-miss
@@ -48,19 +49,44 @@
     if (!submitBound) {
       submitBound = true;
       S.$('cq-submit').addEventListener('click', onDecodeSubmit);
+      /* The decode zone's own Hear again seat (the shared
+       * arrival-controls pattern's lower seat for this
+       * operation): the arrival intercepts its press while
+       * it owns the seats; after that, the press repeats
+       * the spoken numeral — the scaffolded stages' question
+       * — and nothing else. */
+      S.$('decode-replay').addEventListener('click', function () {
+        if (S.arrivalPress && S.arrivalPress()) return;
+        var cur = S.cur();
+        if (!cur || cur.done || cur.stage > 2 || S.resultLocked()) return;
+        S.speakPromptName(cur.value);
+      });
     }
     startDecodeEncounter(entry);
   }
 
-  /* The ✓ row under the choices: visible exactly while a
-   * preview stands on an unfinished encounter — derived
+  /* The ✓ submit: it stands in the PREVIEWED chip's own
+   * submit slot, directly underneath that chip, and moves
+   * with the preview (the co-location rule for
+   * non-keyboard choice rows, Matt, 2026-12-30) — derived
    * from the encounter state at every sync, so no caller
-   * can strand it shown or hidden (reading-submit.js's
-   * rule for Word Solve's button, the same mechanism). */
+   * can strand it shown, hidden, or under the wrong chip
+   * (reading-submit.js's rule for Word Solve's button, the
+   * same mechanism). While no preview stands on an
+   * unfinished encounter, the button parks in its hidden
+   * home (hide, don't disable). */
   function syncSubmit() {
     var cur = S.cur();
-    S.$('decode-submit-row').hidden =
-      !(cur && !cur.done && cur.preview);
+    var btn = S.$('cq-submit');
+    var slot = (cur && !cur.done && cur.preview && cur.previewEl)
+      ? cur.previewEl.parentNode.querySelector('.cq-submit-slot') : null;
+    if (slot) {
+      slot.appendChild(btn);
+      S.$('cq-submit-home').hidden = true;
+    } else {
+      S.$('cq-submit-home').appendChild(btn);
+      S.$('cq-submit-home').hidden = true;
+    }
   }
 
   function startDecodeEncounter(entry) {
@@ -70,7 +96,10 @@
       preview: null, previewEl: null });
     S.show('encounter');
     S.hideCelebration();
-    S.$('chant-replay').hidden = true; // no chant exists to replay yet
+    /* The top seat is the arrival controls' to render
+     * (solve-framing.js) — no direct seat write here; the
+     * render show() just ran already stands it correctly
+     * for the phase (Start at arrival, gone after). */
     S.$('digit-zone').hidden = true;
     S.$('quantity-zone').hidden = true;
     S.$('question-box').hidden = true; // encoding's box; decoding's question is the numeral
@@ -113,6 +142,10 @@
     var host = S.$('decode-choices');
     host.textContent = '';
     items.forEach(function (item) {
+      /* Each chip stands in its own column over an empty
+       * submit slot: the ✓ seats itself in the previewed
+       * chip's slot (syncSubmit), directly underneath it. */
+      var col = S.el('div', 'cq-chip-col');
       var b = S.el('button', 'cq-chip');
       b.type = 'button';
       b.dataset.value = String(item.value);
@@ -121,7 +154,9 @@
         (S.theme && S.theme() === 'mermaids' ? 'mermaids' : 'cars'));
       b.appendChild(S.carGroup(item.value, cur.stage <= 2, 'mini'));
       b.addEventListener('click', function () { onDecodePick(b, item); });
-      host.appendChild(b);
+      col.appendChild(b);
+      col.appendChild(S.el('div', 'cq-submit-slot'));
+      host.appendChild(col);
     });
     S.$('decode-zone').hidden = false;
     syncSubmit(); // the new encounter's preview is null: submit hidden
