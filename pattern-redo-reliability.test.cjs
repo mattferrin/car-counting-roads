@@ -18,14 +18,24 @@
  * state, on both twin quests, including the repeat
  * offer after an empty return — the return is never
  * rationed: the pick/undo/redo loop is exploration and
- * self-limiting (Matt, 2026-12-30).
+ * self-limiting (Matt, 2026-12-30). The last block pins
+ * the window's other edge (Matt, 2026-12-30, build
+ * 603475c): the return closes at COMPLETION — a slot
+ * settled by a win, pick or no pick, earns neither face
+ * in the celebration, because the shared gates' journey
+ * branch once kept it live on a subject page and the
+ * return-resume soft-locked a completed exercise.
  * Run: NODE_PATH=<jsdom> node pattern-redo-reliability.test.cjs */
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
 const PP = require('./pattern-play.js');
 const { RANGES, startSession, boot, bootEntry, toEntryScreen,
   sessionOf, solveByGuess, toPatternScreen, pickIcon,
   clickNext, slotCount, waitFor } =
   require('./test-helpers/pattern-rework-helpers.cjs');
+const hostHelpers = require('./test-helpers/solve-pattern-suite-helpers.cjs');
 
 const OCTOPUS = 'worlds/octopus', HEART = 'celebrations/heart',
   FLAME = 'worlds/flame', STAR = 'celebrations/star';
@@ -47,6 +57,89 @@ function stripUndo(game) {
 function activeOf(game) {
   const journey = sessionOf(game).journey;
   return journey && journey.active;
+}
+
+/* ---- the completed-slot block's Count drive ----
+ * The Count page booted over a MIXED Solve session: an
+ * arithmetic exercise stands active in the shared
+ * journey (left standing when the player moved to
+ * Counting), a pattern proposal waiting. The seed lands
+ * in sessionStorage after profiles.js (for the storage
+ * key) and before every other script, exactly where a
+ * real mixed session's record would sit. */
+const countHtml = fs.readFileSync(
+  path.join(__dirname, 'count-quest.html'), 'utf8');
+const countScripts = ['profiles.js', 'word-quest-settings.js',
+  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
+  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'pattern-victories.js', 'pattern-units.js', 'pattern-state.js',
+  'pattern-play.js', 'little-treasures-registry.js',
+  'little-treasures-controls.js', 'little-treasures-quest.js',
+  'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
+  'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
+  'quest-pattern-entry.js', 'solve-pattern-host.js',
+  'count-quest-pattern.js', 'word-quest-celebration.js',
+  'solve-sound.js', 'solve-party.js', 'solve-framing.js',
+  'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js',
+  'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js',
+  'solve-session.js', 'count-quest.js']
+  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
+function bootMixedCount() {
+  const dom = new JSDOM(countHtml, {
+    url: 'https://mathachoo.com/test/count-quest.html' +
+      '#v=1&kind=counting&scenario=fresh',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  dom.window.scrollTo = () => {};
+  let seed = 987654321;
+  dom.window.Math.random = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const w = dom.window;
+  w.eval(countScripts[0]);
+  const key = 'counting-worlds:' +
+    w.QuestProfiles.storageKeyFor(w.location.pathname) + ':default';
+  const play = PP.createState();
+  play.proposal = { core: [OCTOPUS, HEART], source: 'generated' };
+  play.proposalCount = 1;
+  w.sessionStorage.setItem(key, JSON.stringify({
+    wins: 1, collection: [], patternPlay: play,
+    journey: { sessionId: 'seed-session', nextId: 3,
+      active: { id: 'seed-session:2', kind: 'ordinary',
+        operation: 'addition', a: 5, b: 5 },
+      obligation: null, reservation: null, presentation: null,
+      reservationOperation: null } }));
+  for (const src of countScripts.slice(1)) w.eval(src);
+  return dom;
+}
+function countValue(dom) {
+  const lines = dom.window.CountingQuest.rotationText().split('\n');
+  const last = lines.find((l) => l.startsWith('last played: '));
+  return last ? last.split(': ')[1] : null;
+}
+function completeCount(dom) {
+  const doc = dom.window.document;
+  const value = countValue(dom);
+  assert(value && value !== '—', 'completed slot: an encounter is in play');
+  for (const d of String(value)) {
+    doc.querySelector('#digit-pad [data-digit="' + d + '"]:not(:disabled)')
+      .click();
+  }
+  const okKey = doc.querySelector('#digit-pad [data-action="ok"]:not(:disabled)');
+  if (okKey) okKey.click();
+  assert.equal(doc.getElementById('celebrate-banner').hidden, false,
+    'completed slot: the completion presents its party (' + value + ')');
+}
+function pickCountExpected(dom) {
+  const doc = dom.window.document;
+  const icon = dom.window.PatternPlay.analyze(
+    hostHelpers.sessionState(dom).patternPlay).expectedNext;
+  const btn = [...doc.querySelectorAll('.pattern-play-choice')]
+    .find((b) => b.dataset.icon === icon);
+  assert(btn, 'completed slot: the palette offers the continuation');
+  btn.click();
+  return icon;
 }
 
 (async () => {
@@ -262,6 +355,81 @@ function activeOf(game) {
       assert(undoNow && undoNow.dataset.mode === 'undo',
         'with the pick restored, the seat carries the Undo face');
     } finally { game.close(); }
+  }
+
+  /* The completed slot (Matt, 2026-12-30, build
+   * 603475c, screenshot-confirmed): on a subject page in
+   * a MIXED Solve session — an arithmetic exercise left
+   * standing in the shared journey — a Count exercise
+   * completed and celebrated with its slot EMPTY, and
+   * the strip still offered Redo beside Continue: the
+   * gates' journey branch passed on the arithmetic
+   * state, which says nothing about this page's own
+   * exercise, so neither the host's completion nor the
+   * settled slot closed the window. Taking it resumed
+   * the completed exercise with no Continue anywhere
+   * and the pad greyed on its submitted answer — a
+   * soft-lock. The window now closes at completion
+   * inside the shared gates (patternSlotSettled), on
+   * every page: this block drives the reported sequence
+   * and pins both faces absent at the party, Continue
+   * unaffected, and the pre-completion contract intact
+   * on the same drive. */
+  {
+    const dom = bootMixedCount();
+    const doc = dom.window.document;
+    const next = doc.getElementById('new-mystery');
+    const stripReturn = () =>
+      doc.querySelector('.pattern-play-undo[data-surface="strip"]');
+    completeCount(dom);
+    assert.equal(hostHelpers.ledgerTotal(dom), 1,
+      'completed slot: win 1 counts');
+    assert.equal(stripReturn(), null,
+      'completed slot: no return stands in win 1\u2019s celebration ' +
+      'for the settled slot — neither face');
+    assert(!next.hidden && !next.disabled,
+      'completed slot: Continue stands at the party, unaffected');
+    next.click();
+    assert(doc.body.classList.contains('pattern-entry'),
+      'completed slot: the pattern step still follows the win');
+    next.click();
+    assert(!doc.body.classList.contains('pattern-entry'),
+      'completed slot: the visit is left behind, unpicked');
+    const redoUp = stripReturn();
+    assert(redoUp && redoUp.dataset.mode === 'redo',
+      'pre-completion: the empty slot still earns its Redo — ' +
+      'the reliability contract is untouched');
+    completeCount(dom);
+    assert.equal(hostHelpers.ledgerTotal(dom), 2,
+      'completed slot: win 2 counts');
+    assert.equal(stripReturn(), null,
+      'completed slot: the Redo is gone at win 2\u2019s party — ' +
+      'the slot settled empty (the reported state)');
+    assert(!next.hidden && !next.disabled,
+      'completed slot: Continue still stands');
+    /* Play continues normally: the next visit's pick
+     * lands at its win. */
+    next.click();
+    pickCountExpected(dom);
+    next.click();
+    completeCount(dom);
+    assert.equal(hostHelpers.sessionState(dom).patternPlay.icons.length, 1,
+      'completed slot: the next exercise\u2019s pick lands at its win');
+    assert.equal(stripReturn(), null,
+      'completed slot: no return at win 3\u2019s party either');
+    /* The Undo face closes too: a standing pick's
+     * exercise completes, and its party offers no Undo. */
+    next.click();
+    pickCountExpected(dom);
+    next.click();
+    const undoUp = stripReturn();
+    assert(undoUp && undoUp.dataset.mode === 'undo',
+      'pre-completion: the standing pick earns its Undo');
+    completeCount(dom);
+    assert.equal(stripReturn(), null,
+      'completed slot: the Undo is gone at the party — ' +
+      'both faces close at completion');
+    dom.window.close();
   }
 
   console.log('pattern-redo-reliability.test.cjs: all scenarios passed');
