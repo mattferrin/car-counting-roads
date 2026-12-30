@@ -34,7 +34,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'solve-session.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 
@@ -290,11 +290,105 @@ function key(doc, d) {
   dom.window.close();
 }
 
-/* ---- the game-list card (games.html) ---- */
+/* ---- the unified plan: arrival, restore, handoff ---- */
+{
+  const { sessionState } = require('./test-helpers/solve-pattern-suite-helpers.cjs');
+  function bootWithPlan(url, plan) {
+    const dom = new JSDOM(html, { url, runScripts: 'dangerously',
+      pretendToBeVisual: true });
+    if (plan) {
+      dom.window.sessionStorage.setItem('solve-session:/test/',
+        JSON.stringify(plan));
+    }
+    for (const src of scripts) dom.window.eval(src);
+    return dom;
+  }
+  const storedPlan = (dom) => JSON.parse(
+    dom.window.sessionStorage.getItem('solve-session:/test/'));
+  const SNAP = { active: [
+      { id: '1', stage: 3, streak: 1, encounters: 2, firstTaps: 1,
+        read: false, tenure: 1 },
+      { id: '2', stage: 1, streak: 0, encounters: 0, firstTaps: 0,
+        read: false, tenure: 0 },
+      { id: '3', stage: 1, streak: 0, encounters: 0, firstTaps: 0,
+        read: false, tenure: 0 }],
+    counters: { '1': 0, '2': 1, '3': 2 }, retired: [], resting: [],
+    parked: [], lastPlayed: '3', debutId: null, log: [] };
+  const PLAN = { v: 1, subjects: ['numbers', 'counting'], turn: 1,
+    mathPage: 'addition-quest.html', theme: 'cars',
+    wordMode: 'encoding', wordSnapshot: null, pendingWord: false,
+    countMode: 'decoding', countSnapshot: SNAP, pendingCount: true };
+
+  // A plan-driven arrival (no fragment): the plan's operation
+  // plays, the pending mark is consumed, and the rotation
+  // resumes from the snapshot the plan carried.
+  {
+    const dom = bootWithPlan('https://mathachoo.com/test/count-quest.html',
+      JSON.parse(JSON.stringify(PLAN)));
+    const stat = dom.window.CountingQuest.statText();
+    ok(stat.includes('Mode: decoding') && stat.includes('Scenario: decode'),
+      'plan arrival: the plan\u2019s operation names the session');
+    eq(storedPlan(dom).pendingCount, false,
+      'plan arrival: the pending counting turn is consumed, once');
+    ok(dom.window.CountingQuest.rotationText().includes('1 \u00b7 stage 3'),
+      'plan arrival: the rotation resumes from the carried snapshot');
+    dom.window.close();
+  }
+
+  // A valid state link always wins: the link's session plays
+  // and the plan is left exactly as it stood.
+  {
+    const dom = bootWithPlan(
+      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
+      JSON.parse(JSON.stringify(PLAN)));
+    const stat = dom.window.CountingQuest.statText();
+    ok(stat.includes('Mode: encoding') && stat.includes('Scenario: fresh'),
+      'state link: the link wins over a pending plan turn');
+    eq(storedPlan(dom).pendingCount, true,
+      'state link: the plan is untouched \u2014 its turn is still pending');
+    dom.window.close();
+  }
+
+  // The handoff at the Next boundary: complete the counting
+  // exercise, take the pattern step the win planned, and
+  // leaving the visit hands the session to the math turn —
+  // the page does not deal another counting exercise.
+  {
+    const plan = { v: 1, subjects: ['counting', 'numbers'], turn: 0,
+      mathPage: 'addition-quest.html', theme: 'cars',
+      wordMode: 'encoding', wordSnapshot: null, pendingWord: false,
+      countMode: 'encoding', countSnapshot: null, pendingCount: true };
+    const dom = bootWithPlan('https://mathachoo.com/test/count-quest.html', plan);
+    const doc = dom.window.document;
+    eq(storedPlan(dom).pendingCount, false,
+      'handoff: the arrival consumed the counting turn');
+    key(doc, '1').click();
+    eq(doc.getElementById('celebrate-banner').hidden, false,
+      'handoff: the counting exercise completes in place');
+    doc.getElementById('new-mystery').click();
+    ok(doc.body.classList.contains('pattern-entry'),
+      'handoff: the pattern step still follows the counted win');
+    const icon = dom.window.PatternPlay
+      .analyze(sessionState(dom).patternPlay).expectedNext;
+    const btn = [...doc.querySelectorAll('.pattern-play-choice')]
+      .find((b) => b.dataset.icon === icon);
+    ok(!!btn, 'handoff: the palette offers the continuation');
+    btn.click();
+    doc.getElementById('new-mystery').click();
+    eq(dom.window.__solveForward, 'addition-quest.html?theme=cars',
+      'handoff: leaving the visit forwards to the math page');
+    eq(storedPlan(dom).turn, 1, 'handoff: the plan turn advanced');
+    ok(storedPlan(dom).countSnapshot,
+      'handoff: the counting rotation snapshot is stored for the return');
+    dom.window.close();
+  }
+}
+
+/* ---- the game list: one Solve, no Count card (games.html) ---- */
 {
   const gamesHtml = fs.readFileSync(path.join(__dirname, 'games.html'), 'utf8');
-  const cardScripts = ['profiles.js', 'games.js', 'word-quest-settings.js',
-    'count-quest-card.js']
+  const cardScripts = ['profiles.js', 'word-quest-settings.js',
+    'solve-session.js', 'games.js']
     .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
   const SETTINGS = { minSounds: 3, maxSounds: 3,
     decoding: { minSounds: 3, maxSounds: 4 },
@@ -322,6 +416,10 @@ function key(doc, d) {
   }
   ok(!gamesHtml.includes('data-card="count-quest"'),
     'games.html source carries no Count Solve card markup');
+  ok(!gamesHtml.includes('count-quest-card.js'),
+    'games.html no longer loads the retired count-card script');
+  eq(fs.existsSync(path.join(__dirname, 'count-quest-card.js')), false,
+    'the count-card script is deleted, not bypassed');
 
   // Untouched defaults: both counting operations off, no card —
   // the list is exactly as it ships.
@@ -330,8 +428,9 @@ function key(doc, d) {
     'card: defaults (operations off), no card');
   dom.window.close();
 
-  // The fragment alone changes nothing about the card; its one
-  // effect is the direct-entry marker.
+  // The fragment alone changes nothing about the list; its one
+  // effect is the direct-entry marker (games.js records it now,
+  // as it does for the word fragment).
   dom = bootGames('https://mathachoo.com/test/games.html#countQuest=session');
   eq(dom.window.document.querySelector('[data-card="count-quest"]'), null,
     'card: the placement fragment alone shows no card');
@@ -339,30 +438,39 @@ function key(doc, d) {
     'card: the fragment arrival records the direct-entry marker');
   dom.window.close();
 
+  // Counting operations on: still NO second card — the one
+  // Solve card stands, and its Play writes a plan that deals
+  // counting turns (the fold this build makes).
   dom = bootGames('https://mathachoo.com/test/games.html',
     { seedSettings: SETTINGS });
-  const card = dom.window.document.querySelector('[data-card="count-quest"]');
-  ok(card, 'card: a counting operation on, the card stands');
-  ok(card.querySelector('.wq-exp-tag'),
-    'card: the card carries the EXPERIMENTAL tag');
-  eq(card.querySelector('a.choose-world').getAttribute('href'),
-    'count-quest.html?theme=cars#v=1&kind=counting&scenario=fresh',
-    'card: Play opens encoding\u2019s fresh state link, carrying the ' +
-    'page\u2019s world (cars here) as the entry choice');
+  eq(dom.window.document.querySelector('[data-card="count-quest"]'), null,
+    'card: a counting operation on, no Count card is injected');
+  eq(dom.window.document.querySelectorAll('.wq-exp-tag').length, 0,
+    'card: no EXPERIMENTAL tag anywhere on the picker');
+  const solve = dom.window.document.querySelector('[data-card="solve"]');
+  ok(solve && !solve.hidden, 'card: the one Solve card stands');
   const order = [...dom.window.document.querySelectorAll('article.choose-game')]
     .map((c) => c.dataset.card);
-  ok(order.indexOf('count-quest') > order.indexOf('cancellation-quest') &&
-     order.indexOf('count-quest') < order.indexOf('free-play'),
-    'card: inside the Solve group, before Explore');
+  deep(order, ['solve', 'free-play'],
+    'card: the list is Solve and Explore, nothing between');
+  solve.querySelector('a.choose-world.cars').click();
+  const plan = JSON.parse(dom.window.sessionStorage
+    .getItem('solve-session:/test/'));
+  deep(plan.subjects, ['numbers', 'counting'],
+    'card: Play writes a plan dealing counting turns');
   dom.window.close();
 
-  const decOnly = JSON.parse(JSON.stringify(SETTINGS));
-  decOnly.countOperations = { encoding: false, decoding: true };
+  // Counting only: the one Solve card's Play enters the count
+  // page directly, fragment-free (the plan door marks it).
+  const countOnly = JSON.parse(JSON.stringify(SETTINGS));
+  countOnly.categories = { arithmetic: false, counting: true, words: false };
   dom = bootGames('https://mathachoo.com/test/games.html',
-    { seedSettings: decOnly });
-  eq(dom.window.document.querySelector('[data-card="count-quest"] a.choose-world')
-    .getAttribute('href'), 'count-quest.html?theme=cars#v=1&kind=counting&scenario=decode',
-    'card: encoding off, the card opens decoding');
+    { seedSettings: countOnly });
+  eq(dom.window.document.querySelector('[data-card="count-quest"]'), null,
+    'card: counting only, still no Count card');
+  eq(dom.window.document.querySelector('[data-card="solve"] a.choose-world.cars')
+    .getAttribute('href'), 'count-quest.html?theme=cars',
+    'card: counting only, Solve Play enters the count page');
   dom.window.close();
 
   const numbersOff = JSON.parse(JSON.stringify(SETTINGS));
@@ -370,7 +478,7 @@ function key(doc, d) {
   dom = bootGames('https://mathachoo.com/test/games.html',
     { seedSettings: numbersOff });
   eq(dom.window.document.querySelector('[data-card="count-quest"]'), null,
-    'card: Numbers off, the card is absent — never greyed');
+    'card: Numbers off, no card — as ever, absent rather than greyed');
   dom.window.close();
 }
 

@@ -2,33 +2,28 @@
  *
  * A first-class Solve page: numbers as the subject, declared
  * to the shared machinery the way Word Solve declares words.
- * The page wears the app's own chrome, presents its question
- * in the shared equation bar and celebrates through the shared
- * QuestCelebration system (word-quest-celebration.js, the one
- * binding) with the app's own opening and closing songs —
- * nothing here has a song, a celebration or a speech channel
- * of its own. The chant speaks from the canonical number
- * recordings (counting-voices.js: the Quests' whole-number
- * sprites, canonical-or-silent — no device voice exists on
- * this page); it is spoken only, never displayed.
+ * It wears the app's own chrome, presents its question in
+ * the shared equation bar and celebrates through the shared
+ * QuestCelebration binding, with the app's own songs —
+ * nothing here has a song, celebration or speech channel of
+ * its own. The chant speaks from the canonical number
+ * recordings (counting-voices.js, canonical-or-silent — no
+ * device voice exists on this page); spoken only, never shown.
  *
  * The session's shape is Solve's own: the exercise, then —
  * after every counted win — the shared session's pattern
  * step, hosted exactly as Word Solve hosts it
- * (count-quest-pattern.js over solve-pattern-host.js: the
- * same PowerTen instance over the same shared session, the
- * same pattern entry, the same victory ledger and counter).
- * This page carries no pattern presentation of its own: its
- * former forked strip/palette/Undo-Redo over the pure model
- * was removed on Matt's 2026-12-29 device verdict (not
- * unified enough — undo in the wrong place, a different
- * forward button, no undo-back in the build, pattern elements
- * mid-page and leaking over other states).
+ * (count-quest-pattern.js over solve-pattern-host.js). This
+ * page carries no pattern presentation of its own: its
+ * former fork was removed on Matt's 2026-12-29 verdict.
  *
  * The entry model is Word Solve's: the page boots on any
  * arrival — a well-formed /test/ state link seeds its
- * session; anything else plays the ordinary session the
- * Parental Settings describe. There is no flag.
+ * session; a plan-driven arrival (the one unified Solve
+ * session, solve-session.js) names its own operation and
+ * carries the counting rotation across the page change;
+ * anything else plays the ordinary session the Parental
+ * Settings describe. There is no flag.
  */
 (function () {
   'use strict';
@@ -48,18 +43,30 @@
     return n;
   }
 
-  /* Entry: a validated /test/ state link seeds the session;
-   * every other arrival plays the ordinary session — the
-   * operation the parent left on (decoding when encoding is
-   * off and decoding on; encoding otherwise). */
-  function ordinarySpec() {
+  /* Entry: a validated /test/ state link seeds the session
+   * and always wins — it never touches the plan. A plan
+   * arrival (the picker's Play, or another Solve page's
+   * handoff) carries no fragment, and the plan door names
+   * its operation instead. Every other arrival plays the
+   * ordinary session (below). */
+  function countOpsInForce() {
     var settings = (window.WordQuestSettings && window.WordQuestSettings.read)
       ? window.WordQuestSettings.read() : null;
-    var ops = settings && settings.countOperations;
+    return settings && settings.countOperations;
+  }
+  function ordinarySpec() {
+    var ops = countOpsInForce();
     return { scenario: (ops && !ops.encoding && ops.decoding) ? 'decode' : 'fresh' };
   }
-  var spec = parseScenario(window.location.hash || '',
-    window.location.pathname || '') || ordinarySpec();
+  var rawHash = window.location.hash || '';
+  var parsedSpec = parseScenario(rawHash,
+    window.location.pathname || '');
+  var hasStateLink = !!(rawHash && rawHash !== '#' && parsedSpec);
+  var planArrival = (!hasStateLink && window.SolveSession)
+    ? window.SolveSession.countArrival() : null;
+  var spec = hasStateLink ? parsedSpec : planArrival
+    ? { scenario: planArrival.mode === 'decoding' ? 'decode' : 'fresh' }
+    : parsedSpec || ordinarySpec();
 
   /* ---------- sound (session only, the shared toggle) ---------- */
   var soundToggle = window.SolveSound.create({
@@ -92,12 +99,7 @@
    * A WRONG pick never takes it (Matt's near-miss
    * correction, 2026-12-29): its whole feedback is the
    * picked number's name, spoken unlocked through
-   * speakWrongName below — every input stays live, and
-   * the next tap cuts it at the door and lands. (Round
-   * one held the pad for wrong results too, the pile-up
-   * fix; that protection is the correct sequence's
-   * alone now — a wrong name is feedback, not a result
-   * to sit through.) */
+   * speakWrongName below — every input stays live. */
   var resultLock = null; // { digit } on the pad, { chipEl } in decoding
   var replayLock = false; // Hear again's own lock, for its replay's lifetime
   function beginResult(mark) {
@@ -169,6 +171,11 @@
   /* ---------- session, voices, pattern ---------- */
   var session = window.CountingSession.create(spec, MODE);
   var rotation = session.rotation;
+  /* A returning counting turn resumes the rotation it left
+   * with (the word page's restore, verbatim). */
+  if (planArrival && planArrival.snapshot) {
+    rotation.restore(planArrival.snapshot);
+  }
   var voices = window.CountingVoices ? window.CountingVoices.create({
     soundOn: soundOn,
     chantToken: function () { return chantToken; },
@@ -345,17 +352,11 @@
       digits: Bank.digitsOf(value), pos: 0, filled: '',
       /* The entry mode is the answer's own shape (Matt,
        * 2026-12-29): a one-digit answer takes direct
-       * tap-commit, exactly as it always has; a multi-digit
-       * answer takes STAGED entry — the digits compose in
-       * the equation, a backspace edits, a check submits —
-       * because per-digit commit judges each digit the
-       * moment it lands and retires a "wrong" digit for the
-       * whole exercise, so a digit the answer still needs
-       * at a later position (the 0 of 60, after any earlier
-       * tap on 0) was permanently refused and the exercise
-       * could not be completed at all. The mode is declared
-       * by the answer's digit count — never a toggle, never
-       * a setting. */
+       * tap-commit; a multi-digit answer takes STAGED entry
+       * — digits compose, a backspace edits, a check submits
+       * — because per-digit commit would retire a "wrong"
+       * digit the answer still needs later (the 0 of 60).
+       * Declared by the digit count — never a setting. */
       staged: Bank.digitsOf(value).length > 1, entry: '',
       clean: true, locked: {}, complete: false,
       rival: Bank.rivalFor(value, session.span, Math.random),
@@ -500,15 +501,12 @@
   }
 
   /* ---------- the party (full, every time, IN CONTEXT) ----------
-   * The win settles into the shared Solve session first —
-   * the shared ledger counts it, the standing pattern stash
-   * lands on it, a completing landing makes this party the
-   * pattern celebration (the binding in
-   * count-quest-pattern.js does the settling) — then the
+   * The win settles into the shared Solve session first
+   * (count-quest-pattern.js does the settling), then the
    * shared party presents on this same screen. No visible
    * celebratory words: the cheer stays empty and hidden, as
-   * on every Solve page. The pattern step that follows the
-   * win is owed to the Next handler. */
+   * on every Solve page. The pattern step is the Next
+   * handler's, below. */
   function showParty(firstTap, events) {
     $('cheer').textContent = '';
     $('cheer').hidden = true;
@@ -518,6 +516,14 @@
     exercisesDone++;
     party.fadeMusic();
     party.present(patternCompletion);
+  }
+
+  /* The unified handoff, one door for both Next paths below
+   * (the word page's trySolveHandoff, twin for twin). */
+  function tryCountHandoff() {
+    return !!(window.SolveSession && SolveSession.advanceFrom('counting', {
+      theme: currentTheme, snapshot: rotation.snapshot(),
+      countOps: countOpsInForce(), countMode: MODE }));
   }
 
   $('new-mystery').addEventListener('click', function () {
@@ -531,6 +537,9 @@
       var wasReturn = patternHost.leaveVisit() === 'return';
       hideCelebration();
       if (wasReturn) { show('encounter'); return; }
+      /* The visit was this turn's pattern step, so the turn
+       * is complete: the handoff gets its chance first. */
+      if (tryCountHandoff()) return;
       beginTurn();
       return;
     }
@@ -546,6 +555,8 @@
       return;
     }
     if (patternHost) patternHost.clearDue();
+    /* The same handoff at the plain boundary. */
+    if (tryCountHandoff()) return;
     beginTurn();
   });
 
@@ -556,11 +567,7 @@
     /* The transition stop: every exercise change funnels
      * through here, and whatever the outgoing exercise was
      * still saying ends before the next one is dealt — no
-     * sound crosses the transition (the shared exit duties
-     * in solve-party.js do the same at the page boundary,
-     * and the speech door's supersede covers an incoming
-     * exercise whose first sound would otherwise have had
-     * to wait for the old one to finish). */
+     * sound crosses the transition. */
     stopSpeech();
     var pick = session.firstPick || rotation.next();
     session.firstPick = null;

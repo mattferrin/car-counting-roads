@@ -44,18 +44,23 @@
   }
 
   /* Direct entry (moved here from the retired word-card script
-   * when the cards unified): a state-link arrival carrying the
-   * legacy #wordQuest=session fragment — the word page's Back
-   * chip target, and the placement state link — is direct
+   * when the cards unified; the count fragment joined it when
+   * the count card retired the same way): a state-link arrival
+   * carrying the legacy #wordQuest=session fragment — the word
+   * page's Back chip target, and the placement state link — or
+   * its counting twin #countQuest=session — the count page's
+   * Back chip target, and its placement state link — is direct
    * entry, so it records the entered marker for this session
-   * exactly as the gate's Play forward does. The fragment
-   * switches nothing on; ordinary arrivals never set it. */
+   * exactly as the gate's Play forward does. The fragments
+   * switch nothing on; ordinary arrivals never set it. */
   (function () {
     var hash = root.location.hash || '';
     if (hash.charAt(0) !== '#') return;
     var isSession = false;
     try {
-      isSession = new URLSearchParams(hash.slice(1)).get('wordQuest') === 'session';
+      var params = new URLSearchParams(hash.slice(1));
+      isSession = params.get('wordQuest') === 'session' ||
+        params.get('countQuest') === 'session';
     } catch (e) {}
     if (!isSession) return;
     var env = /^\/test\//.test(root.location.pathname || '') ? '/test/' : '/';
@@ -103,6 +108,15 @@
   var firstWordMode = wordOps.encoding ? 'encoding' : 'decoding';
   var wordLink = 'word-quest.html#v=1&kind=reading&scenario=' +
     (firstWordMode === 'decoding' ? 'decode' : 'fresh');
+  /* The counting entry, the word entry's twin in the plan's
+   * own terms: the first counting turn's operation (encoding
+   * unless encoding is off and decoding on — the count page
+   * alternates operations across a mixed session's counting
+   * turns from whichever starts), and a link with NO fragment:
+   * the plan door (solve-session.js countArrival) marks the
+   * arrival, where the word entry's fragment is a state
+   * link's. */
+  var firstCountMode = countOps.encoding ? 'encoding' : 'decoding';
 
   /* Circle glyphs: ONE treatment for the Solve card — the
    * enabled subjects' glyphs in the two circles, same circles,
@@ -208,30 +222,31 @@
       });
     });
     /* One Play per world, both entering the SAME unified
-     * session: the link target is the first turn's page, and
-     * the click first writes the plan that mixes the rest.
-     * Counting's session is entered from its own card, so a
-     * Play with only Counting on stays on the picker rather
-     * than entering a subject that is off; begin() likewise
-     * writes no plan for it. */
+     * session: the link target is the first turn's page — the
+     * plan's subject order (Arithmetic, Counting, Words,
+     * Shapes) read as entry pages — and the click first
+     * writes the plan that mixes the rest. */
     Array.prototype.slice.call(solve.querySelectorAll('.choose-world'))
       .forEach(function (link) {
         var theme = link.classList.contains('mermaids') ? 'mermaids' : 'cars';
         link.setAttribute('href', enabled.arithmetic
           ? mathPage + '?theme=' + theme
-          : enabled.words
-            ? wordLink.replace('word-quest.html',
-                'word-quest.html?theme=' + theme)
-            : enabled.shapes
-              ? 'shape-quest.html?theme=' + theme
-              : 'games.html');
+          : enabled.counting
+            ? 'count-quest.html?theme=' + theme
+            : enabled.words
+              ? wordLink.replace('word-quest.html',
+                  'word-quest.html?theme=' + theme)
+              : enabled.shapes
+                ? 'shape-quest.html?theme=' + theme
+                : 'games.html');
         link.addEventListener('click', function () {
           if (!SS) return;
           SS.begin({
             subjects: enabled,
             mathPage: mathPage,
             theme: theme,
-            wordMode: firstWordMode
+            wordMode: firstWordMode,
+            countMode: firstCountMode
           });
         });
       });

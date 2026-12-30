@@ -128,7 +128,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   eq(doc.querySelector('.parent-modes-framing'), null,
     'defaults: no second Solve description in Games that are on');
   eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
-    'defaults: Words off — the Solve description is the Numbers line');
+    'defaults: Words off — the Solve description names the number subjects');
   eq(solveDesc(doc).hidden, false, 'defaults: the description shows');
   const solveBadge = doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
   eq(solveBadge.textContent, '3',
@@ -332,8 +332,8 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   eq(words.querySelector('[data-cat-state]').textContent, 'Off',
     'curtain: the header state reads Off');
   eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
-    'description: Words off — the line reads as Numbers alone ' +
-    '(the restored pre-Words text), live on the flip');
+    'description: Words off — the line names the number subjects ' +
+    'alone, live on the flip');
   words.querySelector('[data-cat-toggle]').click();
   eq(words.querySelector('[data-cat-body]').hidden, false,
     'curtain: back on restores the body');
