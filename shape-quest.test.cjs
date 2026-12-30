@@ -4,8 +4,16 @@
  * (find-shape): the name is shown and spoken, three shapes
  * stand as choices (target + true rival + one other,
  * introduced only). Direction B (find-name): the shape is
- * shown, three name chips speak on exploration taps and
- * commit on a second tap. A wrong pick speaks the picked
+ * shown, three NAME chips (name text only, no artwork) stand
+ * as choices, and NO tap answers: taps hear + preview, the
+ * shared ✓ alone submits (the separate-submit model, Word
+ * Solve #312's, applied 2026-12-30) — the first
+ * shipped build's speak-and-select / second-tap model, its
+ * shape zone left populated under a [hidden] state the sheet
+ * defeated, and the previous exercise's banner surviving the
+ * pattern-visit leave were Matt's 2026-12-30 device verdict
+ * ("all messed up"); the pins below are that verdict's.
+ * A wrong pick speaks the picked
  * shape's name once and nothing else (the shared Count rule);
  * the correct answer takes the praise + chant sequence under
  * the tap-result lock, then the shared party. Pattern is the
@@ -21,6 +29,14 @@ const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'shape-quest.html'), 'utf8');
+const css = fs.readFileSync(path.join(__dirname, 'shape-quest.css'), 'utf8');
+const NAMES = { circle: 'Circle', square: 'Square', triangle: 'Triangle',
+  rectangle: 'Rectangle', oval: 'Oval', diamond: 'Diamond', heart: 'Heart',
+  star: 'Star', pentagon: 'Pentagon' };
+const RIVALS = { circle: 'oval', square: 'rectangle', triangle: 'square',
+  rectangle: 'square', oval: 'circle', diamond: 'square', heart: 'star',
+  star: 'heart', pentagon: 'square' };
+const ORDER = Object.keys(NAMES);
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
   'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
@@ -31,7 +47,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js',
-  'solve-framing.js', 'solve-session.js', 'counting-voices.js', 'shape-quest.js']
+  'solve-framing.js', 'solve-session.js', 'counting-voices.js', 'reading-submit.js', 'shape-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 const voicesSrc = scripts[7]; // shapes-voices.js, in the list's order
@@ -53,6 +69,18 @@ function choices(doc) {
 function chips(doc) {
   return [...doc.querySelectorAll('.sq-chip')];
 }
+function stat(dom) { return dom.window.ShapeQuest.statText(); }
+function done(dom, n) { return stat(dom).includes('Encounters completed: ' + n); }
+/* The arrival-state pins, shared by every arrival below:
+ * no banner, no result mark, nothing pressed or previewed,
+ * the ✓ hidden (no preview stands). */
+function noStale(doc, label) {
+  eq(doc.getElementById('celebrate-banner').hidden, true, label + ': no banner stands');
+  ok(!doc.querySelector('.sq-result'), label + ': no result mark stands');
+  ok(!doc.querySelector('#board [aria-pressed="true"]'), label + ': nothing is pressed');
+  ok(!doc.querySelector('.sq-preview'), label + ': no preview stands');
+  eq(doc.getElementById('submit-row').hidden, true, label + ': the ✓ is hidden');
+}
 
 function contracts() {
   /* ---- static contracts ---- */
@@ -68,6 +96,29 @@ function contracts() {
       'the arrival runs through the shared framing gate');
     ok(!html.includes('car-group') && !controllerSrc.includes('CountingCars'),
       'no car machinery on the shapes page: shapes are the content in every theme');
+    /* The hidden-zone guard (Matt, 2026-12-30): both answer
+     * zones carry a [hidden] rule that beats the sheets'
+     * display:flex — without it the zone not in play stays
+     * visible in a real browser. And name chips carry no
+     * pressed-state rule at all: a tap answers, never selects. */
+    ok(css.includes('.sq-choices[hidden]'),
+      'the shape zone has a [hidden] rule defeating its display:flex');
+    ok(css.includes('.sq-chips[hidden]'),
+      'the chip zone keeps its [hidden] rule');
+    ok(!css.includes('aria-pressed'),
+      'no pressed-state styling for name chips: taps answer, not select');
+    ok(!controllerSrc.includes('aria-pressed'),
+      'the controller sets no pressed state on any choice');
+    /* The separate-submit model (shared with Word Solve):
+     * the ✓ door is reading-submit.js's button factory, the
+     * page loads it, and the preview paint is the dashed
+     * not-yet-real outline. */
+    ok(html.includes('reading-submit.js') && html.includes('id="sq-submit"'),
+      'the page loads the shared submit door and carries its ✓ button');
+    ok(controllerSrc.includes('ReadingSubmit.createButton'),
+      'the ✓ button is the shared ReadingSubmit factory, not a page copy');
+    ok(css.includes('.sq-preview') && css.includes('dashed'),
+      'the preview wears the dashed outline in the page sheet');
   }
 
   /* ---- state-link parsing ---- */
@@ -96,42 +147,112 @@ async function main() {
     const dom = boot('https://mathachoo.com/test/shape-quest.html');
     const doc = dom.window.document;
     await settle();
-    eq(doc.getElementById('encounter').hidden, false,
-      'the ordinary session opens on the exercise');
-    eq(doc.getElementById('shape-prompt').textContent, 'Circle',
-      'the first shape is Circle, and find-shape shows its name');
+    eq(doc.getElementById('encounter').hidden, false, 'the ordinary session opens on the exercise');
+    eq(doc.getElementById('shape-prompt').textContent, 'Circle', 'the first shape is Circle, and find-shape shows its name');
     eq(choices(doc).length, 3, 'three shape choices stand');
-    ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'),
-      'the target is among the choices');
-    ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'),
-      'the rival Oval is absent before its introduction');
-    /* Wrong pick: the Count rule — nothing completes, every
-     * input stays live, no banner. */
+    ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
+    ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'), 'the rival Oval is absent before its introduction');
+    /* The separate-submit model: at arrival the ✓ is hidden
+     * (no preview stands). A tap only hears + previews —
+     * even the TARGET's tap answers nothing — and changing
+     * or repeating the preview is free. */
+    eq(doc.getElementById('submit-row').hidden, true, 'arrival: the ✓ is hidden until a preview stands');
     const wrong = choices(doc).find((b) => b.dataset.shapeId !== 'circle');
     wrong.click();
     await settle();
-    eq(doc.getElementById('celebrate-banner').hidden, true,
-      'a wrong pick earns no celebration');
-    ok(choices(doc).every((b) => !b.disabled),
-      'a wrong pick locks nothing: every choice stays live');
-    eq(dom.window.ShapeQuest.statText().includes('Encounters completed: 0'), true,
-      'a wrong pick completes nothing');
-    /* Correct pick: praise + chant under the lock, then the
-     * shared party; the chant is the zero chant. */
-    choices(doc).find((b) => b.dataset.shapeId === 'circle').click();
+    ok(wrong.classList.contains('sq-preview'), 'a tap stands the tapped shape as the dashed preview');
+    eq(doc.getElementById('submit-row').hidden, false, 'a standing preview shows the ✓');
+    ok(doc.getElementById('sq-submit').classList.contains('wq-submit-ready'), 'a standing preview raises the ✓\u2019s ready face (the shared #318 derivation)');
+    eq(doc.getElementById('celebrate-banner').hidden, true, 'a tap earns no celebration');
+    ok(choices(doc).every((b) => !b.disabled), 'a tap locks nothing: every choice stays live');
+    eq(dom.window.ShapeQuest.statText().includes('Encounters completed: 0'), true, 'a tap completes nothing — taps never answer');
+    const targetBtn = choices(doc).find((b) => b.dataset.shapeId === 'circle');
+    targetBtn.click();
+    await settle();
+    ok(targetBtn.classList.contains('sq-preview') &&
+        !wrong.classList.contains('sq-preview'),
+      'tapping another shape swaps the preview freely');
+    eq(dom.window.ShapeQuest.statText().includes('Encounters completed: 0'), true, 'even the target\u2019s tap answers nothing without the ✓');
+    targetBtn.click();
+    await settle();
+    eq(dom.window.ShapeQuest.statText().includes('Encounters completed: 0'), true, 'repeating the preview tap is listening, not a signal');
+    /* The ✓ submits: praise + chant under the lock, then the
+     * shared party; the chant is the zero chant, and the
+     * scored signal is this first submit (taps never dirtied
+     * it, however many landed on the wrong shape first). */
+    doc.getElementById('sq-submit').click();
     await settle(); await settle();
     eq(dom.window.ShapeQuest.chantText(),
       'Circle — zero sides, zero corners — circle!',
-      'the correct answer runs the shape\u2019s chant');
-    ok(dom.window.ShapeQuest.statText().includes('Encounters completed: 1'),
-      'the completion counts as an exercise');
+      'the correct submit runs the shape\u2019s chant');
+    ok(dom.window.ShapeQuest.statText().includes('Encounters completed: 1'), 'the completion counts as an exercise');
+    ok(dom.window.ShapeQuest.statText().includes('First-submit completions: 1'), 'scoring reads the first submit, not any tap');
     await until(() => !doc.getElementById('celebrate-banner').hidden,
       'the party presents');
-    eq(doc.getElementById('celebrate-banner').hidden, false,
-      'the shared party presents after the praise chain settles (the commit contract)');
+    eq(doc.getElementById('celebrate-banner').hidden, false, 'the shared party presents after the praise chain settles (the commit contract)');
+    await transition(dom);
     dom.window.close();
   }
+}
 
+/* ---- session transition (Matt, 2026-12-30): advance
+ * via Next — through the pattern visit when one is due —
+ * and land in the NEXT exercise (directions alternate, so
+ * find-name) with nothing stale standing: no banner, no
+ * Next, no selected/result-marked choice, no shape cards
+ * over the name chips. ---- */
+async function transition(dom) {
+    const doc = dom.window.document;
+    let arrived = false;
+    for (let i = 0; i < 4 && !arrived; i++) {
+      const next = doc.getElementById('new-mystery');
+      if (next.hidden) break;
+      next.click();
+      await settle(); await settle();
+      arrived = !doc.getElementById('encounter').hidden &&
+        doc.getElementById('eq-prompt').textContent === 'Find its name:';
+    }
+    ok(arrived, 'advancing via Next lands in the find-name exercise');
+    noStale(doc, 'transition arrival');
+    eq(doc.getElementById('new-mystery').hidden, true,
+      'transition arrival: no Next button stands');
+    eq(doc.getElementById('new-mystery').disabled, true,
+      'transition arrival: the Next button is disabled');
+    eq(choices(doc).length, 0,
+      'transition arrival: the shape zone is emptied — no stale cards');
+    eq(chips(doc).length, 3, 'transition arrival: three name chips stand');
+    eq(doc.getElementById('display-zone').hidden, false,
+      'transition arrival: the target shape is shown once, in the display');
+    const shown = doc.querySelector('#display-art svg')
+      .getAttribute('aria-label').toLowerCase();
+    eq(chips(doc).filter((b) => b.dataset.shapeId === shown).length, 1,
+      'transition arrival: exactly one chip names the shown shape');
+    ok(chips(doc).every((b) => b.textContent === b.dataset.shapeId &&
+        !b.querySelector('svg, img')),
+      'transition arrival: chips are name text only, labels agreeing with ids');
+    /* The new exercise runs the submit model too: a wrong
+     * chip tapped then submitted spends the clean first
+     * submit and completes nothing; the target chip tapped
+     * (still nothing) then submitted completes it. */
+    const wrongChip = chips(doc).find((b) => b.dataset.shapeId !== shown);
+    wrongChip.click();
+    await settle();
+    eq(done(dom, 1), true, 'a chip tap alone completes nothing after the transition');
+    doc.getElementById('sq-submit').click();
+    await settle();
+    eq(done(dom, 1), true, 'a wrong submit completes nothing');
+    ok(!doc.querySelector('.sq-preview') &&
+        doc.getElementById('submit-row').hidden,
+      'a wrong submit consumes the preview and hides the ✓');
+    chips(doc).find((b) => b.dataset.shapeId === shown).click();
+    await settle();
+    eq(done(dom, 1), true, 'the target chip\u2019s tap alone still completes nothing');
+    doc.getElementById('sq-submit').click();
+    await settle(); await settle();
+    ok(stat(dom).includes('Encounters completed: 2'),
+      'the transitioned find-name exercise completes on its ✓ submit');
+    ok(stat(dom).includes('First-submit completions: 1'),
+      'the wrong submit spent this exercise\u2019s first-submit credit');
 }
 
 async function main2() {
@@ -141,48 +262,58 @@ async function main2() {
       '#v=1&kind=shapes&shape=pentagon&dir=find-name');
     const doc = dom.window.document;
     await settle();
-    eq(doc.getElementById('display-zone').hidden, false,
-      'find-name shows the shape itself');
-    eq(doc.querySelectorAll('#display-art .sq-seg').length, 5,
-      'the displayed pentagon carries five traceable sides');
+    eq(doc.getElementById('display-zone').hidden, false, 'find-name shows the shape itself');
+    eq(doc.querySelectorAll('#display-art .sq-seg').length, 5, 'the displayed pentagon carries five traceable sides');
     eq(chips(doc).length, 3, 'three name chips stand');
-    ok(chips(doc).some((b) => b.dataset.shapeId === 'pentagon'),
-      'the target name is among the chips');
-    /* Exploration: a tap speaks and selects — it is never a
-     * pick. */
+    ok(chips(doc).some((b) => b.dataset.shapeId === 'pentagon'), 'the target name is among the chips');
+    /* Arrival state (Matt, 2026-12-30): the shape zone is
+     * emptied AND hidden — no stale shape cards over the
+     * chips — and nothing anywhere is selected, pressed or
+     * result-marked, and no banner or Next stands. */
+    eq(choices(doc).length, 0, 'find-name arrival: the shape zone is emptied, no stale cards');
+    eq(doc.getElementById('shape-choices').hidden, true, 'find-name arrival: the shape zone is hidden');
+    noStale(doc, 'find-name arrival');
+    ok(chips(doc).every((b) => !b.querySelector('svg, img') &&
+        b.textContent === b.dataset.shapeId),
+      'name chips are name text only, and each label agrees with its id');
+    /* A tap only hears + previews: a wrong chip tapped
+     * completes nothing, locks nothing; submitted, it runs
+     * the shared wrong response once, consumes the preview
+     * and spends the clean first submit. */
     const other = chips(doc).find((b) => b.dataset.shapeId !== 'pentagon');
     other.click();
     await settle();
-    eq(other.getAttribute('aria-pressed'), 'true',
-      'an exploration tap selects the chip');
-    eq(dom.window.ShapeQuest.statText().includes('Encounters completed: 0'), true,
-      'an exploration tap answers nothing');
-    /* A second tap on the selected chip commits it — wrong
-     * here: it deselects and completes nothing. */
-    other.click();
+    ok(other.classList.contains('sq-preview'), 'a chip tap stands the chip as the dashed preview');
+    eq(done(dom, 0), true, 'a chip tap alone completes nothing — taps never answer');
+    ok(chips(doc).every((b) => !b.disabled), 'a chip tap locks nothing');
+    eq(doc.getElementById('celebrate-banner').hidden, true, 'a chip tap earns no celebration');
+    doc.getElementById('sq-submit').click();
     await settle();
-    eq(other.getAttribute('aria-pressed'), 'false',
-      'a wrong commit deselects the chip');
-    eq(dom.window.ShapeQuest.statText().includes('Encounters completed: 0'), true,
-      'a wrong commit completes nothing');
-    ok(chips(doc).every((b) => !b.disabled),
-      'a wrong commit locks nothing');
-    /* Select then commit the target. */
+    eq(done(dom, 0), true, 'a wrong submit completes nothing');
+    ok(!doc.querySelector('.sq-preview') &&
+        doc.getElementById('submit-row').hidden &&
+        !doc.getElementById('sq-submit').classList.contains('wq-submit-ready'),
+      'a wrong submit consumes the preview, hides the ✓ and drops its ready face');
+    ok(chips(doc).every((b) => !b.disabled), 'a wrong submit locks nothing: the exercise stays live');
+    /* The target chip tapped is still not an answer; its
+     * ✓ submit completes the encounter. */
     const target = chips(doc).find((b) => b.dataset.shapeId === 'pentagon');
     target.click();
     await settle();
-    target.click();
+    eq(done(dom, 0), true, 'the target chip\u2019s tap alone completes nothing');
+    doc.getElementById('sq-submit').click();
     await settle(); await settle();
     eq(dom.window.ShapeQuest.chantText(),
       'Pentagon — one, two, three, four, five sides — pentagon!',
       'the committed correct name runs the pentagon chant');
-    ok(dom.window.ShapeQuest.statText().includes('Encounters completed: 1'),
-      'the find-name completion counts as an exercise');
+    ok(done(dom, 1), 'the find-name completion counts as an exercise');
+    ok(stat(dom).includes('First-submit completions: 0'), 'the earlier wrong submit spent the first-submit credit');
     dom.window.close();
   }
+}
 
-  /* ---- production arrival: the fragment seeds nothing ---- */
-  {
+/* ---- production arrival: the fragment seeds nothing ---- */
+async function prodArrival() {
     const dom = boot('https://mathachoo.com/shape-quest.html' +
       '#v=1&kind=shapes&shape=pentagon&dir=find-name');
     const doc = dom.window.document;
@@ -190,9 +321,54 @@ async function main2() {
     eq(doc.getElementById('shape-prompt').textContent, 'Circle',
       'production plays the ordinary session from Circle');
     dom.window.close();
-  }
-
-  console.log(`shape-quest.test.cjs: ${checks} checks passed`);
 }
 
-(async () => { await main(); await main2(); })().catch((e) => { console.error(e); process.exit(1); });
+async function main3() {
+  /* ---- trio integrity, every shape × both directions ----
+   * One trio list per exercise: each choice's label, data
+   * id, spoken name and (Direction A) artwork all name the
+   * SAME shape; Direction B chips carry no artwork at all. */
+  for (const id of ORDER) {
+    for (const dir of ['find-shape', 'find-name']) {
+      const dom = boot('https://mathachoo.com/test/shape-quest.html' +
+        '#v=1&kind=shapes&shape=' + id + '&dir=' + dir);
+      const doc = dom.window.document;
+      await settle();
+      const rivalIn = ORDER.indexOf(RIVALS[id]) <= ORDER.indexOf(id);
+      if (dir === 'find-shape') {
+        eq(doc.getElementById('shape-prompt').textContent, NAMES[id],
+          id + ' find-shape: the prompt names the target');
+        eq(choices(doc).length, 3, id + ' find-shape: three choices');
+        ok(choices(doc).every((b) => {
+          const svg = b.querySelector('svg');
+          return svg && svg.getAttribute('aria-label') === NAMES[b.dataset.shapeId] &&
+            b.textContent.trim() === '';
+        }), id + ' find-shape: every choice\u2019s artwork agrees with its id');
+        eq(chips(doc).length, 0, id + ' find-shape: the chip zone is emptied');
+      } else {
+        eq(doc.querySelector('#display-art svg').getAttribute('aria-label'), NAMES[id],
+          id + ' find-name: the display shows the target, unnamed in the prompt');
+        eq(doc.getElementById('shape-prompt').textContent, '?',
+          id + ' find-name: the prompt gives no name away');
+        eq(chips(doc).length, 3, id + ' find-name: three chips');
+        ok(chips(doc).every((b) => b.textContent === b.dataset.shapeId &&
+            b.getAttribute('aria-label') === NAMES[b.dataset.shapeId] &&
+            !b.querySelector('svg, img')),
+          id + ' find-name: every chip\u2019s label and id agree, with no artwork');
+        eq(choices(doc).length, 0, id + ' find-name: the shape zone is emptied');
+      }
+      const stood = (dir === 'find-shape' ? choices(doc) : chips(doc))
+        .map((b) => b.dataset.shapeId);
+      ok(stood.includes(id), id + ' ' + dir + ': the target stands');
+      eq(stood.includes(RIVALS[id]), rivalIn,
+        id + ' ' + dir + ': the true rival stands exactly when introduced');
+      eq(new Set(stood).size, 3, id + ' ' + dir + ': the trio is three distinct shapes');
+      noStale(doc, id + ' ' + dir + ' arrival');
+      dom.window.close();
+    }
+  }
+}
+
+(async () => { await main(); await main2(); await prodArrival(); await main3();
+  console.log(`shape-quest.test.cjs: ${checks} checks passed`);
+})().catch((e) => { console.error(e); process.exit(1); });

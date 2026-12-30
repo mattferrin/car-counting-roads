@@ -1365,6 +1365,38 @@ const ENTRIES = [
     claims: ['.sq-chip'],
     anchors: ['sq-chip'],
   },
+  {
+    id: 'sq-submit', kind: 'pressable', pages: ['shape-quest'],
+    element: { tag: 'button', id: 'sq-submit', classes: ['sq-submit'] },
+    ancestors: [{ id: 'board' }],
+    // The ✓ submit (the separate-submit model, shared with
+    // Word Solve, 2026-12-30): Button Whites face and raised
+    // ledge like every other pressable, wearing math's
+    // confirm green (#17643F — the keypad ✓ family's own
+    // border and ink, green being the app's correct/go
+    // colour) so the answer button reads as the same gesture
+    // in both games. It is hidden whenever no preview stands,
+    // never disabled, so no disabled face is declared. Its
+    // one visible state is the ready variant below — the
+    // shared factory raises the same wq-submit-ready class
+    // here, and the harmony sheet declares the same filled
+    // face for this board.
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: '#17643F', borderWidth: '2px', borderStyle: 'solid', borderColor: '#17643F', shadow: RAISED },
+      active: { shadow: PRESSED },
+    },
+    variants: [
+      { name: 'ready', addClasses: ['wq-submit-ready'],
+        expect: { rest: { background: '#17643F', color: '#ffffff' } } },
+    ],
+    claims: [
+      'body:has(> .page .sq-board) #sq-submit',
+      'body:has(> .page .sq-board) #sq-submit:active:not(:disabled)',
+      'body:has(> .page .sq-board) #sq-submit.wq-submit-ready',
+    ],
+    anchors: ['id="sq-submit"'],
+  },
 
   /* ---------------- Explore (free-play.html) ---------------- */
   {

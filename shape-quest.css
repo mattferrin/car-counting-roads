@@ -58,6 +58,13 @@
   justify-content: center;
   flex-wrap: wrap;
 }
+/* The zone not in play is hidden AND emptied (the controller
+ * empties it); this rule is what makes the hidden half true
+ * in a real browser — the author display:flex above defeats
+ * the UA [hidden] rule, and without this line the previous
+ * exercise's shape cards stood over the name chips on device
+ * (2026-12-30). .sq-chips below carries the same guard. */
+.sq-choices[hidden] { display: none !important; }
 .sq-choice {
   font: inherit; cursor: pointer;
   color: var(--mh-ink);
@@ -88,14 +95,39 @@
 }
 .sq-chip:disabled { opacity: .55; }
 
-/* The selected name chip (an exploration tap's selection,
- * not yet a committed pick) and the correct pick while its
- * result plays: an outline in the focus colour, the cq-result
- * treatment — the face itself never repaints. */
-.sq-chip[aria-pressed="true"] {
-  outline: 3px solid var(--mh-focus, #315f88);
+/* The previewed choice (the separate-submit model, shared
+ * with Word Solve, 2026-12-30): a dashed outline — Pattern's
+ * dashed language for a thing that is present but not yet
+ * real — in the board's neutral control line, never the
+ * green ring (that is the correct answer's alone, and it is
+ * solid). The choice keeps its registered Button Whites
+ * face; the outline is the only paint. A tap stands this
+ * preview and speaks the item; only the ✓ submits. */
+.sq-choice.sq-preview, .sq-chip.sq-preview {
+  outline: 3px dashed var(--mh-control-line);
   outline-offset: 2px;
 }
+
+/* ---- the ✓ submit row ----
+ * The button's face and ledge are Button Whites via the
+ * harmony sheet (registered in pressable-registry.cjs);
+ * only its geometry lives here, mirroring Word Solve's
+ * wq-submit. The row centres the button under the board
+ * for either direction, and the hidden attribute is the
+ * whole visibility rule (hide, don't disable):
+ * reading-submit.js derives it from the standing preview. */
+.sq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
+.sq-submit-row[hidden] { display: none; }
+.sq-submit {
+  font: inherit; cursor: pointer; width: 84px; height: 64px;
+  border-radius: 16px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.sq-submit-icon { width: 36px; height: 36px; }
+
+/* The correct submit while its result plays: an outline in
+ * the focus colour, the cq-result treatment — the face
+ * itself never repaints. */
 .sq-choice.sq-result, .sq-chip.sq-result {
   transform: scale(1.07);
   outline: 3px solid var(--mh-focus, #315f88);
