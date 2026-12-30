@@ -236,7 +236,7 @@
   function setInput(open) {
     $('shape-choices').style.visibility = open ? '' : 'hidden';
     $('name-choices').style.visibility = open ? '' : 'hidden';
-    $('submit-row').style.visibility = open ? '' : 'hidden'; // the ✓ row is input too
+    $('submit-row').style.visibility = open ? '' : 'hidden';
   }
   function arrivalBegin() {
     arrivalPhase = 'song';
