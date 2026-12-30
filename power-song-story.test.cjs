@@ -85,7 +85,8 @@ function wiringFinalTen() {
   ok(pot.includes("move === 'ten' && finalTen") &&
      pot.includes("'song-cue-ten-glow'") &&
      pot.includes('snap.anchor = A.anchorCars || [];') &&
-     pot.includes('songDanceTenBox = boxAround(anchor,') &&
+     pot.includes('drawSongTenBox(anchor)') &&
+     pot.includes('function clusterTenGroups(') &&
      pot.includes("'power-ten-tenbox'"),
     'the end-line ten re-emphasis is wired: the resolver\'s final-ten branch, the anchor snapshot, the glow class and the green tenbox');
   ok(pot.includes('songSnap1 = songDanceCars') &&
