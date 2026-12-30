@@ -34,24 +34,20 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const html = fs.readFileSync(path.join(__dirname, 'shape-quest.html'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, 'shape-quest.css'), 'utf8');
 const harmony = fs.readFileSync(path.join(__dirname, 'mathachoo-harmony.css'), 'utf8');
-const NAMES = { circle: 'Circle', square: 'Square', triangle: 'Triangle',
-  rectangle: 'Rectangle', oval: 'Oval', diamond: 'Diamond', heart: 'Heart',
-  star: 'Star', pentagon: 'Pentagon' };
-const RIVALS = { circle: 'oval', square: 'rectangle', triangle: 'square',
-  rectangle: 'square', oval: 'circle', diamond: 'square', heart: 'star',
-  star: 'heart', pentagon: 'square' };
+const NAMES = { circle: 'Circle', square: 'Square', triangle: 'Triangle', rectangle: 'Rectangle',
+  oval: 'Oval', diamond: 'Diamond', heart: 'Heart', star: 'Star', pentagon: 'Pentagon' };
+const RIVALS = { circle: 'oval', square: 'rectangle', triangle: 'square', rectangle: 'square',
+  oval: 'circle', diamond: 'square', heart: 'star', star: 'heart', pentagon: 'square' };
 const ORDER = Object.keys(NAMES);
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
+const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js', 'counting-bank.js',
+  'reading-rotation.js', 'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
-  'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
-  'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
-  'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js',
-  'solve-framing.js', 'solve-session.js', 'counting-voices.js', 'reading-submit.js', 'shape-quest.js']
+  'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js', 'quest-celebration.js',
+  'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'quest-progression.js',
+  'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
+  'solve-session.js', 'counting-voices.js', 'reading-submit.js', 'shape-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 const voicesSrc = scripts[7]; // shapes-voices.js, in the list's order
@@ -129,18 +125,13 @@ function submitFaceContracts() {
   const readyRule = harmony.slice(
     harmony.indexOf('#sq-submit.wq-submit-ready'),
     harmony.indexOf('}', harmony.indexOf('#sq-submit.wq-submit-ready')));
-  ok(readyRule.includes('animation:wq-submit-pulse') &&
-      !readyRule.includes('background'),
+  ok(readyRule.includes('animation:wq-submit-pulse') && !readyRule.includes('background'),
     'the shapes ready rule adopts Word\u2019s: glow only, no face repaint');
-  ok(!harmony.includes('background:#17643F'),
-    'no filled-green ready face remains in the harmony sheet');
-  ok(!harmony.includes('brightness(0) invert(1)'),
-    'no rule recolours the prepared check asset');
-  ok(css.includes('.sq-choice.locked') && css.includes('.sq-chip.locked') &&
-      css.includes('opacity: .35'),
+  ok(!harmony.includes('background:#17643F'), 'no filled-green ready face remains in the harmony sheet');
+  ok(!harmony.includes('brightness(0) invert(1)'), 'no rule recolours the prepared check asset');
+  ok(css.includes('.sq-choice.locked') && css.includes('.sq-chip.locked') && css.includes('opacity: .35'),
     'a tried item wears Word\u2019s locked grey (.35) in both directions');
-  ok(controllerSrc.includes('cur.tried'),
-    'the controller retires a wrong-submitted item on the encounter state');
+  ok(controllerSrc.includes('cur.tried'), 'the controller retires a wrong-submitted item on the encounter state');
 }
 
 /* A retired item's pins, shared by every wrong-submit
@@ -152,8 +143,7 @@ async function retiredCannotReturn(dom, btn, doneN, label) {
     label + ': the wrong-submitted item is retired — disabled, marked locked');
   btn.click();
   await settle();
-  ok(!doc.querySelector('.sq-preview') &&
-      doc.getElementById('submit-row').hidden,
+  ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden,
     label + ': a retired item cannot be previewed again');
   eq(done(dom, doneN), true, label + ': a retired item cannot be submitted again');
 }
@@ -161,8 +151,7 @@ async function retiredCannotReturn(dom, btn, doneN, label) {
 function contracts() {
   /* ---- static contracts ---- */
   {
-    ok(!controllerSrc.includes('speechSynthesis') &&
-       !voicesSrc.includes('speechSynthesis'),
+    ok(!controllerSrc.includes('speechSynthesis') && !voicesSrc.includes('speechSynthesis'),
       'no device voice anywhere: canonical clips or silence');
     ok(html.includes('quest-shared.css') && html.includes('mathachoo-harmony.css'),
       'the page wears the shared quest sheets and the harmony token system');
@@ -256,8 +245,7 @@ async function main() {
     const targetBtn = choices(doc).find((b) => b.dataset.shapeId === 'circle');
     targetBtn.click();
     await settle();
-    ok(targetBtn.classList.contains('sq-preview') &&
-        !wrong.classList.contains('sq-preview'),
+    ok(targetBtn.classList.contains('sq-preview') && !wrong.classList.contains('sq-preview'),
       'tapping another shape swaps the preview freely');
     eq(dom.window.ShapeQuest.statText().includes('Encounters completed: 0'), true, 'even the target\u2019s tap answers nothing without the ✓');
     targetBtn.click();
@@ -269,13 +257,11 @@ async function main() {
      * it, however many landed on the wrong shape first). */
     doc.getElementById('sq-submit').click();
     await settle(); await settle();
-    eq(dom.window.ShapeQuest.chantText(),
-      'Circle — zero sides, zero corners — circle!',
+    eq(dom.window.ShapeQuest.chantText(), 'Circle — zero sides, zero corners — circle!',
       'the correct submit runs the shape\u2019s chant');
     ok(dom.window.ShapeQuest.statText().includes('Encounters completed: 1'), 'the completion counts as an exercise');
     ok(dom.window.ShapeQuest.statText().includes('First-submit completions: 1'), 'scoring reads the first submit, not any tap');
-    await until(() => !doc.getElementById('celebrate-banner').hidden,
-      'the party presents');
+    await until(() => !doc.getElementById('celebrate-banner').hidden, 'the party presents');
     eq(doc.getElementById('celebrate-banner').hidden, false, 'the shared party presents after the praise chain settles (the commit contract)');
     await transition(dom);
     dom.window.close();
@@ -301,21 +287,14 @@ async function transition(dom) {
     }
     ok(arrived, 'advancing via Next lands in the find-name exercise');
     noStale(doc, 'transition arrival');
-    eq(doc.getElementById('new-mystery').hidden, true,
-      'transition arrival: no Next button stands');
-    eq(doc.getElementById('new-mystery').disabled, true,
-      'transition arrival: the Next button is disabled');
-    eq(choices(doc).length, 0,
-      'transition arrival: the shape zone is emptied — no stale cards');
+    eq(doc.getElementById('new-mystery').hidden, true, 'transition arrival: no Next button stands');
+    eq(doc.getElementById('new-mystery').disabled, true, 'transition arrival: the Next button is disabled');
+    eq(choices(doc).length, 0, 'transition arrival: the shape zone is emptied — no stale cards');
     eq(chips(doc).length, 3, 'transition arrival: three name chips stand');
-    eq(doc.getElementById('display-zone').hidden, false,
-      'transition arrival: the target shape is shown once, in the display');
-    const shown = doc.querySelector('#display-art svg')
-      .getAttribute('aria-label').toLowerCase();
-    eq(chips(doc).filter((b) => b.dataset.shapeId === shown).length, 1,
-      'transition arrival: exactly one chip names the shown shape');
-    ok(chips(doc).every((b) => b.textContent === b.dataset.shapeId &&
-        !b.querySelector('svg, img')),
+    eq(doc.getElementById('display-zone').hidden, false, 'transition arrival: the target shape is shown once, in the display');
+    const shown = doc.querySelector('#display-art svg').getAttribute('aria-label').toLowerCase();
+    eq(chips(doc).filter((b) => b.dataset.shapeId === shown).length, 1, 'transition arrival: exactly one chip names the shown shape');
+    ok(chips(doc).every((b) => b.textContent === b.dataset.shapeId && !b.querySelector('svg, img')),
       'transition arrival: chips are name text only, labels agreeing with ids');
     /* The new exercise runs the submit model too: a wrong
      * chip tapped then submitted spends the clean first
@@ -328,11 +307,9 @@ async function transition(dom) {
     doc.getElementById('sq-submit').click();
     await settle();
     eq(done(dom, 1), true, 'a wrong submit completes nothing');
-    ok(!doc.querySelector('.sq-preview') &&
-        doc.getElementById('submit-row').hidden,
+    ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden,
       'a wrong submit consumes the preview and hides the ✓');
-    ok(chips(doc).filter((b) => b !== wrongChip)
-          .every((b) => !b.disabled && !b.classList.contains('locked')),
+    ok(chips(doc).filter((b) => b !== wrongChip).every((b) => !b.disabled && !b.classList.contains('locked')),
       'the rest stay live when one chip retires');
     await retiredCannotReturn(dom, wrongChip, 1, 'transition');
     chips(doc).find((b) => b.dataset.shapeId === shown).click();
@@ -340,10 +317,8 @@ async function transition(dom) {
     eq(done(dom, 1), true, 'the target chip\u2019s tap alone still completes nothing');
     doc.getElementById('sq-submit').click();
     await settle(); await settle();
-    ok(stat(dom).includes('Encounters completed: 2'),
-      'the transitioned find-name exercise completes on its ✓ submit');
-    ok(stat(dom).includes('First-submit completions: 1'),
-      'the wrong submit spent this exercise\u2019s first-submit credit');
+    ok(stat(dom).includes('Encounters completed: 2'), 'the transitioned find-name exercise completes on its ✓ submit');
+    ok(stat(dom).includes('First-submit completions: 1'), 'the wrong submit spent this exercise\u2019s first-submit credit');
 }
 
 async function main2() {
@@ -364,8 +339,7 @@ async function main2() {
     eq(choices(doc).length, 0, 'find-name arrival: the shape zone is emptied, no stale cards');
     eq(doc.getElementById('shape-choices').hidden, true, 'find-name arrival: the shape zone is hidden');
     noStale(doc, 'find-name arrival');
-    ok(chips(doc).every((b) => !b.querySelector('svg, img') &&
-        b.textContent === b.dataset.shapeId),
+    ok(chips(doc).every((b) => !b.querySelector('svg, img') && b.textContent === b.dataset.shapeId),
       'name chips are name text only, and each label agrees with its id');
     await main2Finish(dom);
     dom.window.close();
@@ -396,16 +370,14 @@ async function main2Finish(dom) {
     doc.getElementById('sq-submit').click();
     await settle();
     eq(done(dom, 0), true, 'a wrong submit completes nothing');
-    ok(!doc.querySelector('.sq-preview') &&
-        doc.getElementById('submit-row').hidden &&
+    ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden &&
         !doc.getElementById('sq-submit').classList.contains('wq-submit-ready'),
       'a wrong submit consumes the preview, hides the ✓ and drops its ready face');
     /* The tried treatment (Word's tried keys, mirrored):
      * the wrong-submitted chip stops being a button for the
      * rest of the exercise, while every other chip, the
      * target included, stays live. */
-    ok(chips(doc).filter((b) => b !== other)
-        .every((b) => !b.disabled && !b.classList.contains('locked')),
+    ok(chips(doc).filter((b) => b !== other).every((b) => !b.disabled && !b.classList.contains('locked')),
       'the other chips stay live after a wrong submit');
     await retiredCannotReturn(dom, other, 0, 'find-name');
     /* The target chip tapped is still not an answer; its
@@ -416,8 +388,7 @@ async function main2Finish(dom) {
     eq(done(dom, 0), true, 'the target chip\u2019s tap alone completes nothing');
     doc.getElementById('sq-submit').click();
     await settle(); await settle();
-    eq(dom.window.ShapeQuest.chantText(),
-      'Pentagon — one, two, three, four, five sides — pentagon!',
+    eq(dom.window.ShapeQuest.chantText(), 'Pentagon — one, two, three, four, five sides — pentagon!',
       'the committed correct name runs the pentagon chant');
     ok(done(dom, 1), 'the find-name completion counts as an exercise');
     ok(stat(dom).includes('First-submit completions: 0'), 'the earlier wrong submit spent the first-submit credit');
@@ -444,8 +415,7 @@ async function mainWrongA() {
   doc.getElementById('sq-submit').click();
   await settle();
   eq(done(dom, 0), true, 'wrong-A: a wrong submit completes nothing');
-  ok(choices(doc).filter((b) => b !== wrong)
-      .every((b) => !b.disabled && !b.classList.contains('locked')),
+  ok(choices(doc).filter((b) => b !== wrong).every((b) => !b.disabled && !b.classList.contains('locked')),
     'wrong-A: the remaining cards, the target included, stay live');
   await retiredCannotReturn(dom, wrong, 0, 'wrong-A');
   const target = choices(doc).find((b) => b.dataset.shapeId === 'circle');
@@ -454,12 +424,9 @@ async function mainWrongA() {
   doc.getElementById('sq-submit').click();
   await settle(); await settle();
   ok(done(dom, 1), 'wrong-A: the correct submit after a wrong one completes normally');
-  ok(stat(dom).includes('First-submit completions: 0'),
-    'wrong-A: the wrong submit spent the first-submit credit');
-  /* Reset: advance to the next exercise and find nothing
-   * retired standing there. */
-  await until(() => !doc.getElementById('celebrate-banner').hidden,
-    'wrong-A: the party presents');
+  ok(stat(dom).includes('First-submit completions: 0'), 'wrong-A: the wrong submit spent the first-submit credit');
+  /* Reset: advance to the next exercise and find nothing retired standing there. */
+  await until(() => !doc.getElementById('celebrate-banner').hidden, 'wrong-A: the party presents');
   let fresh = false;
   for (let i = 0; i < 6 && !fresh; i++) {
     const next = doc.getElementById('new-mystery');
@@ -470,8 +437,7 @@ async function mainWrongA() {
       chips(doc).length === 3;
   }
   ok(fresh, 'wrong-A: advancing lands in the next exercise');
-  ok(chips(doc).every((b) => !b.disabled && !b.classList.contains('locked')) &&
-      !doc.querySelector('.locked'),
+  ok(chips(doc).every((b) => !b.disabled && !b.classList.contains('locked')) && !doc.querySelector('.locked'),
     'wrong-A: the new exercise resets — nothing stands retired');
   dom.window.close();
 }
@@ -482,8 +448,7 @@ async function prodArrival() {
       '#v=1&kind=shapes&shape=pentagon&dir=find-name');
     const doc = dom.window.document;
     await settle();
-    eq(doc.getElementById('shape-prompt').textContent, 'Circle',
-      'production plays the ordinary session from Circle');
+    eq(doc.getElementById('shape-prompt').textContent, 'Circle', 'production plays the ordinary session from Circle');
     dom.window.close();
 }
 
@@ -500,8 +465,7 @@ async function main3() {
       await settle();
       const rivalIn = ORDER.indexOf(RIVALS[id]) <= ORDER.indexOf(id);
       if (dir === 'find-shape') {
-        eq(doc.getElementById('shape-prompt').textContent, NAMES[id],
-          id + ' find-shape: the prompt names the target');
+        eq(doc.getElementById('shape-prompt').textContent, NAMES[id], id + ' find-shape: the prompt names the target');
         eq(choices(doc).length, 3, id + ' find-shape: three choices');
         ok(choices(doc).every((b) => {
           const svg = b.querySelector('svg');
@@ -512,8 +476,7 @@ async function main3() {
       } else {
         eq(doc.querySelector('#display-art svg').getAttribute('aria-label'), NAMES[id],
           id + ' find-name: the display shows the target, unnamed in the prompt');
-        eq(doc.getElementById('shape-prompt').textContent, '?',
-          id + ' find-name: the prompt gives no name away');
+        eq(doc.getElementById('shape-prompt').textContent, '?', id + ' find-name: the prompt gives no name away');
         eq(chips(doc).length, 3, id + ' find-name: three chips');
         ok(chips(doc).every((b) => b.textContent === b.dataset.shapeId &&
             b.getAttribute('aria-label') === NAMES[b.dataset.shapeId] &&
@@ -521,11 +484,9 @@ async function main3() {
           id + ' find-name: every chip\u2019s label and id agree, with no artwork');
         eq(choices(doc).length, 0, id + ' find-name: the shape zone is emptied');
       }
-      const stood = (dir === 'find-shape' ? choices(doc) : chips(doc))
-        .map((b) => b.dataset.shapeId);
+      const stood = (dir === 'find-shape' ? choices(doc) : chips(doc)).map((b) => b.dataset.shapeId);
       ok(stood.includes(id), id + ' ' + dir + ': the target stands');
-      eq(stood.includes(RIVALS[id]), rivalIn,
-        id + ' ' + dir + ': the true rival stands exactly when introduced');
+      eq(stood.includes(RIVALS[id]), rivalIn, id + ' ' + dir + ': the true rival stands exactly when introduced');
       eq(new Set(stood).size, 3, id + ' ' + dir + ': the trio is three distinct shapes');
       noStale(doc, id + ' ' + dir + ' arrival');
       dom.window.close();
@@ -573,6 +534,45 @@ async function deadAudio() {
     'triangle', chips, 'dead-audio find-name');
 }
 
+/* ---- the moving ✓: it stands under the PREVIEWED choice
+ * (Matt, 2026-12-30). jsdom has no layout, so the drive
+ * stubs each choice's measured geometry (cards uniform,
+ * chips uneven — the alignment must be measured, never
+ * thirds) and the button's centred rest rect, then reads
+ * the transform the controller applied. ---- */
+function stubRect(el, left, width) {
+  el.getBoundingClientRect = () => ({ left, width, right: left + width, top: 0, bottom: 64, height: 64 });
+  Object.defineProperty(el, 'offsetWidth', { value: width, configurable: true });
+}
+function submitDx(doc) {
+  const m = /translateX\((-?\d+)px\)/.exec(doc.getElementById('sq-submit').style.transform || '');
+  return m ? Number(m[1]) : 0;
+}
+async function colocationDrive(url, listFn, widths, label) {
+  const dom = boot(url);
+  const doc = dom.window.document;
+  await settle();
+  const list = listFn(doc);
+  eq(list.length, 3, label + ': three choices stand');
+  let left = 100;
+  const centres = list.map((b, i) => { stubRect(b, left, widths[i]); const c = left + widths[i] / 2; left += widths[i] + 12; return c; });
+  stubRect(doc.getElementById('sq-submit'), 262, 84); // rest centre 304, under the middle choice
+  eq(doc.getElementById('sq-submit').style.transform, '', label + ': no preview, no travel');
+  for (const i of [0, 2, 1]) {
+    list[i].click();
+    await settle();
+    ok(Math.abs(304 + submitDx(doc) - centres[i]) <= 3,
+      label + ': the ✓ centre stands under choice ' + (i + 1) + ' (dx ' + submitDx(doc) + ')');
+  }
+  dom.window.close();
+}
+async function colocation() {
+  await colocationDrive('https://mathachoo.com/test/shape-quest.html' +
+    '#v=1&kind=shapes&shape=circle&dir=find-shape', choices, [128, 128, 128], 'colocation find-shape');
+  await colocationDrive('https://mathachoo.com/test/shape-quest.html' +
+    '#v=1&kind=shapes&shape=circle&dir=find-name', chips, [90, 150, 110], 'colocation find-name');
+}
+
 /* ---- the preview state link: a correct preview stands on
  * arrival, so ONE ✓ tap reproduces the post-submit state. ---- */
 async function previewScenario() {
@@ -594,6 +594,6 @@ async function previewScenario() {
 }
 
 (async () => { await main(); await main2(); await mainWrongA(); await prodArrival(); await main3();
-  await deadAudio(); await previewScenario();
+  await deadAudio(); await previewScenario(); await colocation();
   console.log(`shape-quest.test.cjs: ${checks} checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

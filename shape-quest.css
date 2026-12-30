@@ -123,16 +123,21 @@
  * The button's face and ledge are Button Whites via the
  * harmony sheet (registered in pressable-registry.cjs);
  * only its geometry lives here, mirroring Word Solve's
- * wq-submit. The row centres the button under the board
- * for either direction, and the hidden attribute is the
- * whole visibility rule (hide, don't disable):
- * reading-submit.js derives it from the standing preview. */
+ * wq-submit. The row centres the button as its rest seat,
+ * and the controller translates it under the PREVIEWED
+ * choice (Matt, 2026-12-30: this row is no keyboard, so
+ * the ✓ travels with the preview — Word's fixed Enter
+ * seat is a keyboard's, not this row's). The hidden
+ * attribute is the whole visibility rule (hide, don't
+ * disable): reading-submit.js derives it from the
+ * standing preview. */
 .sq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
 .sq-submit-row[hidden] { display: none; }
 .sq-submit {
   font: inherit; cursor: pointer; width: 84px; height: 64px;
   border-radius: 16px; padding: 0;
   display: flex; align-items: center; justify-content: center;
+  transition: transform .18s ease;
 }
 .sq-submit-icon { width: 36px; height: 36px; }
 
@@ -146,5 +151,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sq-seg, .sq-point { transition: none; }
+  .sq-seg, .sq-point, .sq-submit { transition: none; }
 }
