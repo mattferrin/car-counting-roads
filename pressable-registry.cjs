@@ -614,9 +614,10 @@ const ENTRIES = [
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound)',
       'body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pattern-eraser):active:not(:disabled)',
-      'body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool)',
+      'body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser)',
+      'body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip)',
       'body:has(> .page .cq-board) :is(.top-home,.pill.sound)',
-      'body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool):active:not(:disabled)',
+      'body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser):active:not(:disabled)',
     ],
     anchors: ['class="top-home"'],
   },
@@ -797,7 +798,7 @@ const ENTRIES = [
     anchors: ['power-ten-choices'],
   },
   {
-    id: 'pattern-eraser', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
+    id: 'pattern-eraser', kind: 'pressable', pages: [...QUESTS, 'word-quest', 'count-quest'],
     element: { tag: 'button', classes: ['pattern-eraser', 'pattern-pickup'] },
     ancestors: [],
     exception: null,
@@ -818,11 +819,13 @@ const ENTRIES = [
       'body:has(> .page .stacked-garages) .pattern-eraser:not(.armed)',
       'body:has(> .page .wq-board) .pattern-eraser.armed',
       'body:has(> .page .wq-board) .pattern-eraser:not(.armed)',
+      'body:has(> .page .cq-board) .pattern-eraser.armed',
+      'body:has(> .page .cq-board) .pattern-eraser:not(.armed)',
     ],
     anchors: ['pattern-eraser'],
   },
   {
-    id: 'pattern-token', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
+    id: 'pattern-token', kind: 'pressable', pages: [...QUESTS, 'word-quest', 'count-quest'],
     element: { tag: 'button', classes: ['pattern-token'] },
     ancestors: [],
     exception: 'stamp-art face — a token\u2019s background is its stamp artwork, not a colour face; the contract checks only its ledge (flat until the eraser arms it, raised while erasable)',
@@ -845,6 +848,9 @@ const ENTRIES = [
       'body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token',
       'body:has(> .page .wq-board) .pattern-active.eraser-armed .pattern-token.fusion-next',
       'body:has(> .page .wq-board) .pattern-token:not(.erasable)',
+      'body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token',
+      'body:has(> .page .cq-board) .pattern-active.eraser-armed .pattern-token.fusion-next',
+      'body:has(> .page .cq-board) .pattern-token:not(.erasable)',
     ],
     anchors: ['pattern-token'],
   },
@@ -852,7 +858,7 @@ const ENTRIES = [
     /* Pattern Rework (2026-12-25): one palette button per icon in
      * the pattern tray. Flat pure white with the raised ledge,
      * like every other child-facing control. */
-    id: 'pattern-play-choice', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
+    id: 'pattern-play-choice', kind: 'pressable', pages: [...QUESTS, 'word-quest', 'count-quest'],
     element: { tag: 'button', classes: ['pattern-play-choice'] },
     ancestors: [],
     exception: null,
@@ -878,7 +884,7 @@ const ENTRIES = [
      * both modes; only the artwork and label change. No
      * confirmation exists anywhere on this control — Undo
      * itself is the safety net. */
-    id: 'pattern-play-undo', kind: 'pressable', pages: [...QUESTS, 'word-quest'],
+    id: 'pattern-play-undo', kind: 'pressable', pages: [...QUESTS, 'word-quest', 'count-quest'],
     element: { tag: 'button', classes: ['pattern-play-undo'] },
     ancestors: [],
     exception: null,
@@ -1202,7 +1208,7 @@ const ENTRIES = [
     // claimed once, here.
     claims: [
       '.cq-key-live',
-      'body:has(> .page .cq-board) :is(.cq-key-live,.cq-key-small,.cq-chip,.cq-pattern-pick,.cq-pattern-tool,.pill.sound):disabled',
+      'body:has(> .page .cq-board) :is(.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser,.pill.sound):disabled',
     ],
     anchors: ['cq-key-live'],
   },
@@ -1231,32 +1237,6 @@ const ENTRIES = [
     },
     claims: ['.cq-chip'],
     anchors: ['cq-chip'],
-  },
-  {
-    id: 'cq-pattern-pick', kind: 'pressable', pages: ['count-quest'],
-    element: { tag: 'button', classes: ['cq-pattern-pick'] },
-    ancestors: [{ id: 'pattern-palette' }],
-    exception: null,
-    expect: {
-      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
-      disabled: { shadow: 'none' },
-      active: { shadow: PRESSED },
-    },
-    claims: ['.cq-pattern-pick'],
-    anchors: ['cq-pattern-pick'],
-  },
-  {
-    id: 'cq-pattern-tool', kind: 'pressable', pages: ['count-quest'],
-    element: { tag: 'button', classes: ['cq-pattern-tool'] },
-    ancestors: [{ classes: ['cq-pattern-tools'] }],
-    exception: null,
-    expect: {
-      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
-      disabled: { shadow: 'none' },
-      active: { shadow: PRESSED },
-    },
-    claims: ['.cq-pattern-tool'],
-    anchors: ['cq-pattern-tool'],
   },
 
   /* ---------------- Explore (free-play.html) ---------------- */

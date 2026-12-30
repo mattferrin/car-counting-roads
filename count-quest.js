@@ -12,13 +12,18 @@
  * sprites, canonical-or-silent — no device voice exists on
  * this page); it is spoken only, never displayed.
  *
- * The session's shape is Solve's own: a pattern step before
- * every exercise (the pattern-play.js model, the same pure
- * model the Quests ride — the pick is stashed, rides the
- * exercise, and lands as the win's +1 face when it completes),
- * then the exercise. The top-right counter counts completed
- * exercises; a pattern pick counts only when its exercise
- * completes, exactly as in the Quests.
+ * The session's shape is Solve's own: the exercise, then —
+ * after every counted win — the shared session's pattern
+ * step, hosted exactly as Word Solve hosts it
+ * (count-quest-pattern.js over solve-pattern-host.js: the
+ * same PowerTen instance over the same shared session, the
+ * same pattern entry, the same victory ledger and counter).
+ * This page carries no pattern presentation of its own: its
+ * former forked strip/palette/Undo-Redo over the pure model
+ * was removed on Matt's 2026-12-29 device verdict (not
+ * unified enough — undo in the wrong place, a different
+ * forward button, no undo-back in the build, pattern elements
+ * mid-page and leaking over other states).
  *
  * The entry model is Word Solve's: the page boots on any
  * arrival — a well-formed /test/ state link seeds its
@@ -94,8 +99,31 @@
   if (voices && voices.warm) voices.warm();
   var stats = { encounters: 0, firstTaps: 0 };
   var exercisesDone = 0;
-  var patternState = PP.createState();
-  PP.ensureProposal(patternState, Math.random);
+
+  /* ---------- the shared Solve session: Pattern in the mix ----------
+   * The page's binding to the shared session's Pattern
+   * strand lives in count-quest-pattern.js (the host over
+   * the shared session, the win settlement, the pattern
+   * entry): counting completions settle there at the party,
+   * and the pattern step that follows a counted win is
+   * presented and left through it from the Next handler
+   * below. Absent the binding, the page plays as before. */
+  var patternHost = window.CountQuestPattern ? window.CountQuestPattern.create({
+    eqbar: document.querySelector('.eqbar'), $: $, doc: document,
+    soundOn: function () { return soundOn; },
+    reducedMotion: solveParty.reducedMotion,
+    /* The strip Undo's return visit: available while one of
+     * this page's own exercises is in progress, and the
+     * encounter steps aside for it exactly as it does for a
+     * post-win visit. Leaving it resumes this exercise. */
+    returnAvailable: function () {
+      return !!cur && !cur.complete;
+    },
+    onReturnVisit: function () {
+      $('encounter').hidden = true;
+      $('chant-replay').hidden = true;
+    }
+  }) : null;
 
   /* The chant's voices alternate per encounter, the word
    * chant's discipline: this encounter's whole number speaks
@@ -128,7 +156,9 @@
     return lines.join('\n');
   };
   window.CountingQuest.patternText = function () {
-    var a = PP.analyze(patternState);
+    var state = patternHost ? patternHost.sessionState() : null;
+    var a = PP.analyze(state && state.patternPlay
+      ? state.patternPlay : PP.createState());
     return 'icons: ' + (a.icons.join(', ') || '—') +
       ' · proposal: ' + (a.proposal ? a.proposal.core.join(', ') : '—') +
       ' · stash: ' + (a.stash || '—') +
@@ -137,103 +167,10 @@
 
   /* ---------- views ---------- */
   function show(section) {
-    ['pattern-step', 'encounter'].forEach(function (id) {
-      $(id).hidden = id !== section;
-    });
+    $('encounter').hidden = section !== 'encounter';
     $('chant-replay').hidden = !(section === 'encounter' &&
       MODE === 'encoding' && !!cur);
   }
-
-  /* ---------- the pattern step ----------
-   * Before every exercise: the strip (what she has placed,
-   * the proposal ghosted ahead, the stash dashed at the end
-   * while its exercise runs) and the palette to pick from.
-   * One pick per step; Undo and Redo edit the pattern only,
-   * never the counter — the model's own rule. */
-  var pendingPick = null;
-  var visitSeq = 0;
-
-  function iconUse(icon) {
-    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'cq-pattern-svg');
-    svg.setAttribute('aria-hidden', 'true');
-    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    use.setAttribute('href', '#lt-' + icon.replace('/', '-'));
-    svg.appendChild(use);
-    return svg;
-  }
-
-  function renderPattern() {
-    var a = PP.analyze(patternState);
-    var strip = $('pattern-strip');
-    strip.textContent = '';
-    a.icons.forEach(function (icon) {
-      var s = el('span', 'cq-pattern-icon');
-      s.appendChild(iconUse(icon));
-      strip.appendChild(s);
-    });
-    if (a.proposal) {
-      var ghosts = [];
-      if (!a.icons.length) {
-        ghosts = a.proposal.core.concat(a.proposal.core);
-      } else {
-        var run = a.runLength % a.proposal.core.length;
-        for (var i = 0; i < a.proposal.core.length; i++) {
-          ghosts.push(a.proposal.core[(run + i) % a.proposal.core.length]);
-        }
-      }
-      ghosts.forEach(function (icon) {
-        var s = el('span', 'cq-pattern-icon cq-pattern-ghost');
-        s.appendChild(iconUse(icon));
-        strip.appendChild(s);
-      });
-    }
-    if (a.stash) {
-      var st = el('span', 'cq-pattern-icon cq-pattern-stash');
-      st.appendChild(iconUse(a.stash));
-      strip.appendChild(st);
-    }
-    var palette = $('pattern-palette');
-    palette.textContent = '';
-    PP.PALETTE.forEach(function (icon) {
-      var b = el('button', 'cq-pattern-pick');
-      b.type = 'button';
-      b.dataset.icon = icon;
-      b.setAttribute('aria-label', 'Pattern: ' +
-        (PP.PALETTE_LABELS[icon] || icon));
-      b.appendChild(iconUse(icon));
-      b.addEventListener('click', function () { onPatternPick(icon); });
-      palette.appendChild(b);
-    });
-    $('pattern-undo').disabled = !(a.stash || a.icons.length || a.stashHeld);
-    $('pattern-redo').disabled = !(a.stashHeld || a.redoIcon);
-  }
-
-  function showPatternStep() {
-    show('pattern-step');
-    hideCelebration();
-    renderPattern();
-  }
-
-  function onPatternPick(icon) {
-    if (!pendingPick) return;
-    if (!PP.stashPick(patternState, icon, 'cq-visit-' + visitSeq)) return;
-    var pick = pendingPick;
-    pendingPick = null;
-    startEncounter(pick.id);
-    party.playOpening('cq-' + (++encountersStarted) + '-' + pick.id);
-  }
-
-  $('pattern-undo').addEventListener('click', function () {
-    if (patternState.stash) PP.stashUndo(patternState);
-    else if (patternState.icons.length) PP.undo(patternState);
-    renderPattern();
-  });
-  $('pattern-redo').addEventListener('click', function () {
-    if (patternState.stashHeld) PP.stashRedo(patternState);
-    else if (patternState.redoIcon) PP.redo(patternState);
-    renderPattern();
-  });
 
   /* ---------- encounter state ---------- */
   var cur = null;
@@ -290,6 +227,9 @@
     if (!entry) { beginTurn(); return; }
     if (MODE === 'decoding') {
       window.CountingDecode.start(decodeShared(), entry);
+      /* The pattern being built rides this exercise at the
+       * top, as it does a Solve exercise. */
+      if (patternHost) patternHost.presentExercise();
       return;
     }
     var value = Number(id);
@@ -313,6 +253,9 @@
     renderEquation(false);
     buildPad();
     $('captions').textContent = '';
+    /* The pattern being built rides this exercise at the
+     * top, as it does a Solve exercise. */
+    if (patternHost) patternHost.presentExercise();
     if (entry.stage <= 3) playChant();
     else lastChant = '';
   }
@@ -390,11 +333,19 @@
     pad.textContent = '';
     pad.classList.toggle('cq-board-done', !!cur.complete);
     var live = liveSet();
-    ['12345', '67890'].forEach(function (rowStr) {
+    /* One number-entry layout everywhere (Matt, 2026-12-29):
+     * standalone digits — no letters beside them — use the
+     * numpad grid in calculator order (7-8-9 on top), wide
+     * zero at the bottom, the app's answer-keypad silhouette.
+     * No format toggle exists, on the page or in settings,
+     * and there is no Enter key: a tap commits the digit at
+     * once, exactly as a letter tap commits in Word Solve. */
+    ['789', '456', '123', '0'].forEach(function (rowStr) {
       var rowEl = el('div', 'cq-drow');
       rowStr.split('').forEach(function (d) {
         var isLive = !!live[d];
         var b = el('button', isLive ? 'cq-key-live' : 'cq-key-small');
+        if (d === '0') b.classList.add('cq-key-wide');
         b.type = 'button';
         b.dataset.digit = d;
         b.textContent = d;
@@ -478,48 +429,65 @@
   }
 
   /* ---------- the party (full, every time, IN CONTEXT) ----------
-   * The win lands its pattern pick and counts its exercise
-   * first — the pick was stashed before the exercise, and a
-   * completed exercise is what a pick counts toward — then
-   * the shared party presents on this same screen. No visible
+   * The win settles into the shared Solve session first —
+   * the shared ledger counts it, the standing pattern stash
+   * lands on it, a completing landing makes this party the
+   * pattern celebration (the binding in
+   * count-quest-pattern.js does the settling) — then the
+   * shared party presents on this same screen. No visible
    * celebratory words: the cheer stays empty and hidden, as
-   * on every Solve page. */
+   * on every Solve page. The pattern step that follows the
+   * win is owed to the Next handler. */
   function showParty(firstTap, events) {
     $('cheer').textContent = '';
     $('cheer').hidden = true;
     if (cur) cur.complete = true;
     if (MODE === 'encoding') buildPad();
-    var landed = PP.landStash(patternState, Math.random);
+    var patternCompletion = patternHost ? patternHost.settle() : null;
     exercisesDone++;
-    $('exercise-count').textContent = String(exercisesDone);
-    renderPattern();
-    if (landed && landed.completion) {
-      /* A completed pattern collects and a fresh proposal is
-       * already dealt by the model; the strip the party
-       * presents over is the new cycle's. */
-      renderPattern();
-    }
     party.fadeMusic();
-    party.present();
+    party.present(patternCompletion);
   }
 
   $('new-mystery').addEventListener('click', function () {
+    if (patternHost && patternHost.inVisit()) {
+      /* Leaving the pattern screen settles the visit through
+       * the shared door the Solve pages leave it by; the
+       * counting rotation then resumes exactly where it
+       * left off — the interlude never touches it. A return
+       * visit (from the strip Undo) resumes the exercise it
+       * came from instead of dealing the next one. */
+      var wasReturn = patternHost.leaveVisit() === 'return';
+      hideCelebration();
+      if (wasReturn) { show('encounter'); return; }
+      beginTurn();
+      return;
+    }
     hideCelebration();
+    /* The pattern step follows every counted win — its
+     * cadence in Solve, unchanged: when the last completion
+     * planned a visit, Next presents it (the shared pattern
+     * entry over the same shared session) instead of the
+     * next exercise, and the encounter steps aside. */
+    if (patternHost && patternHost.presentVisit()) {
+      $('encounter').hidden = true;
+      $('chant-replay').hidden = true;
+      return;
+    }
+    if (patternHost) patternHost.clearDue();
     beginTurn();
   });
 
   /* ---------- turns ----------
-   * Every turn opens at the pattern step; the exercise it
-   * belongs to is already drawn (the scheduler serves it
-   * independently — the symbol never chooses it). */
+   * Every turn opens directly on its exercise; the pattern
+   * step belongs to the win before it, never to the turn. */
   function beginTurn() {
     var pick = session.firstPick || rotation.next();
     session.firstPick = null;
     if (!pick) return;
     if (pick.via === 'forced') rotation.forcePlay(pick.id);
-    pendingPick = pick;
-    visitSeq++;
-    showPatternStep();
+    startEncounter(pick.id);
+    party.playOpening('cq-' + (++encountersStarted) + '-' + pick.id);
   }
 
   function releaseGate() {
@@ -529,7 +497,7 @@
     if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
 
-  /* ---------- boot: straight into the pattern step ---------- */
+  /* ---------- boot: straight into the first exercise ---------- */
   soundToggle.update();
   party.warmJingles();
   beginTurn();

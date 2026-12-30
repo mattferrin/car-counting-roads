@@ -2247,15 +2247,25 @@
      * pattern step, as it did before this amendment. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
-    function patternReturnVisitAvailable() {
-      var play = patternPlayState();
-      return !!(patternPlayEnabled() && play && play.stash &&
-        !play.redoIcon &&
-        session && session.journey && session.journey.active &&
+    function patternJourneyReturnable() {
+      return !!(session && session.journey && session.journey.active &&
         !session.journey.active.inverse &&
         !(root.InverseQuest && root.InverseQuest.preview) &&
         !challenge && !session.journey.presentation &&
         !reviewPending());
+    }
+    function patternReturnVisitAvailable() {
+      var play = patternPlayState();
+      /* A subject page hosting the shared session (Solve
+       * Pattern Host) has no journey exercise to resume; it
+       * declares its own in-progress exercise through the
+       * host hook instead. The journey branch is unchanged
+       * for the Solve controllers. */
+      var hostOk = !!(hooks.hostPatternReturnAvailable &&
+        hooks.hostPatternReturnAvailable());
+      return !!(patternPlayEnabled() && play && play.stash &&
+        !play.redoIcon &&
+        (patternJourneyReturnable() || hostOk));
     }
     /* The strip Undo: the pattern step's own button face
      * (patternUndoButton, Undo mode — a standing stash is
@@ -6245,6 +6255,17 @@
         return true;
       },
       sessionState: function () { return JSON.parse(JSON.stringify(session)); },
+      /* Subject-page hosts (Solve Pattern Host) seat the
+       * shelf on the pattern strip when one of their own
+       * exercises begins — the same seat clear() gives a
+       * Solve exercise — so the pattern being built (and its
+       * strip Undo) rides the exercise at the top, never
+       * inside the banner. */
+      showPatternStrip: function () {
+        shelfToStrip();
+        renderShelf(null);
+      },
+      closePatternReturnVisit: closePatternReturnVisit,
       beginTransfer: function () { setIdentity('transfer'); },
       noteMove: function (bridging) { if (bridging) fadeEcho(); },
       assist: function (id) {

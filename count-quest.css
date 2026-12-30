@@ -13,23 +13,14 @@
  * their faces resolve there, never as one-off rules here).
  *
  * What remains here is genuinely counting's own: the cars and
- * their counting order, the digit pad, the decoding car
- * groups, the pattern strip and palette, and the exercise
- * counter. Colours are the harmony tokens (--mh-*), admitted
+ * their counting order, the digit pad and the decoding car
+ * groups. The pattern strip, palette, Undo and the counter
+ * are the shared session's (power-of-ten.css, hosted through
+ * solve-pattern-host.js) — this page styles none of them.
+ * Colours are the harmony tokens (--mh-*), admitted
  * to this page by the token scope in mathachoo-harmony.css. */
 
 #test-only { max-width: 430px; margin: 10vh auto; padding: 1rem; text-align: center; }
-
-/* ---- the exercise counter: top-right, the session's count
- * of completed exercises. A pattern pick rides its exercise
- * and counts only when the exercise completes, so this is
- * the exercise count the picks count toward. ---- */
-.cq-count {
-  flex: none; min-width: 34px; height: 34px; padding: 0 8px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 999px; background: var(--mh-tint);
-  color: var(--mh-ink); font-size: 17px; font-weight: 800;
-}
 
 /* Hear again: the shared speaker artwork beside two
  * early-reader words, sized the way the nav's sound pill
@@ -72,12 +63,17 @@
 .cq-cars-mini .cq-car-lit { transform: none; }
 
 /* ---- the digit pad ----
- * Two true rows, 1–5 over 6–0. The live choices blow up in
- * place to full size; every other digit stays small and
- * tappable for exploration only. EVERY key's face is the
- * app's standard button — Button Whites with the raised
- * ledge, via the harmony sheet: live and small alike speak
- * the one button language. */
+ * The numpad grid in calculator order (7-8-9 on top, wide
+ * zero at the bottom) — the one layout for standalone
+ * number entry everywhere, matching the answer keypad's
+ * silhouette; no format toggle exists. The live choices
+ * blow up in place to full size; every other digit stays
+ * small and tappable for exploration only. EVERY key's
+ * face is the app's standard button — Button Whites with
+ * the raised ledge, via the harmony sheet: live and small
+ * alike speak the one button language. */
+.cq-key-live.cq-key-wide { flex: 1 1 auto; width: auto; }
+.cq-key-small.cq-key-wide { max-width: none; }
 .cq-board { margin-top: 12px; }
 .cq-digit-pad { display: flex; flex-direction: column; gap: 6px; }
 .cq-drow { display: flex; gap: 4px; align-items: center; justify-content: center; }
@@ -119,38 +115,6 @@
 /* A wrong chip is never locked or dimmed: the tap is simply
  * not accepted (the Power of Ten rule) and the choice stays
  * live — see onDecodePick in counting-decode.js. */
-
-/* ---- the pattern strip and the pattern step ---- */
-.cq-pattern-stripbar { padding: 8px 10px 2px; }
-.cq-pattern-strip {
-  display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
-  min-height: 40px; padding: 6px 8px;
-  border: 2px dashed var(--mh-line); border-radius: 14px;
-  background: rgba(255, 255, 255, .35);
-}
-.cq-pattern-icon { display: inline-flex; }
-.cq-pattern-svg { width: 30px; height: 30px; display: block; }
-.cq-pattern-ghost { opacity: .38; }
-.cq-pattern-ghost .cq-pattern-svg { filter: grayscale(.4); }
-.cq-pattern-stash { opacity: .65; }
-.cq-pattern-palette {
-  display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
-  padding: 12px 8px 4px;
-}
-.cq-pattern-pick {
-  font: inherit; cursor: pointer; flex: none; width: 56px; height: 56px;
-  border: 2px solid var(--pc-rim); border-radius: 14px;
-  display: flex; align-items: center; justify-content: center; padding: 0;
-}
-.cq-pattern-pick .cq-pattern-svg { width: 38px; height: 38px; }
-.cq-pattern-tools { display: flex; gap: 10px; justify-content: center; padding-top: 10px; }
-.cq-pattern-tool {
-  font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-  color: var(--mh-ink); font-weight: 700; font-size: 15px;
-  border: 2px solid var(--pc-rim); border-radius: 999px; padding: 8px 16px;
-}
-.cq-pattern-tool .lt-icon { width: 20px; height: 20px; }
-.cq-pattern-tool:disabled { opacity: .4; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   .cq-car { transition: none; }
