@@ -204,6 +204,30 @@ function parseScenario(hash, pathname) {
   return (seen.v && seen.kind && scenario) ? { scenario: scenario } : null;
 }
 
+function stateText(ctx) {
+  function statText() {
+    return 'Mode: ' + ctx.mode +
+      ' · Scenario: ' + ctx.scenario +
+      ' · Encounters completed: ' + ctx.stats.encounters +
+      ' · First-tap completions: ' + ctx.stats.firstTaps +
+      ' · Naked reads: ' + ctx.stats.nakedReads;
+  }
+  function rotationText() {
+    var rotation = ctx.rotation;
+    var lines = rotation.active.map(function (w) {
+      return w.id + ' · stage ' + w.stage + ' · streak ' + w.streak +
+        ' · encounters ' + w.encounters + ' · first-taps ' + w.firstTaps +
+        ' · counter ' + rotation.counters[w.id];
+    });
+    lines.push('retired: ' + (rotation.retired.join(', ') || '—'));
+    lines.push('parked: ' + (rotation.parked.join(', ') || '—'));
+    lines.push('last played: ' + (rotation.lastPlayed || '—'));
+    return lines.join('\n');
+  }
+  function logText() { return ctx.rotation.log.slice(-14).join('\n'); }
+  return { statText: statText, rotationText: rotationText, logText: logText };
+}
+
   window.ReadingSession = { create: create, parseScenario: parseScenario,
-    SCENARIOS: SCENARIOS };
+    stateText: stateText, SCENARIOS: SCENARIOS };
 })();

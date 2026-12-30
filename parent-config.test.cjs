@@ -128,9 +128,12 @@ test('normalization heals invariants without inventing access', () => {
     range: { lower: 90, upper: 0 }
   }, 'default');
   assert.deepEqual(healed.operations, { addition: true, cancellation: true });
-  assert.deepEqual(healed.modes, { guided: true, free: true });
+  /* Modes no longer heal: they are a derived mirror of the
+   * subjects, and both-off is a real state (no games in play). */
+  assert.deepEqual(healed.modes, { guided: false, free: false });
   assert.ok(healed.range.lower <= healed.range.upper);
-  assert.ok(healed.range.upper >= 1);
+  /* No guided floor applies with both modes off: the range is
+   * dormant with its subjects (the {0,0} case below pins it). */
   const freeOnlyZero = QP.normalizeConfig({
     version: 2,
     operations: { addition: true, cancellation: false },

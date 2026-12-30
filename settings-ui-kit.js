@@ -45,7 +45,9 @@
       var medallion = el('span', 'parent-choice-medallion parent-cat-medallion', glyphs);
       medallion.setAttribute('aria-hidden', 'true');
       head.appendChild(medallion);
-      head.appendChild(badgeEl(cat === 'numbers' ? 'numbers' : 'letters', true));
+      /* One glyph per header (Matt, 2026-12-29): the pair
+       * medallion alone — a second single-glyph badge beside
+       * it was redundant and is not rendered. */
       if (cat === 'words') {
         /* The tag rides under the name: the header row is at capacity. */
         var nameWrap = el('span', 'parent-cat-name-wrap');
@@ -62,6 +64,12 @@
       var toggle = switchInput('data-cat-toggle', cat, read().categories[cat]);
       toggle.setAttribute('aria-label', name + ' on or off'); head.appendChild(toggle);
       card.appendChild(head);
+      /* The last-subject refusal lands at this card's toggle:
+       * a note under the header, shown only on a refusal
+       * (word-quest-settings.js owns the showing). */
+      var lastNote = el('p', 'parent-cat-note', 'One subject stays on.');
+      lastNote.setAttribute('data-cat-note', cat); lastNote.hidden = true;
+      card.appendChild(lastNote);
       var off = el('p', 'parent-cat-off', name + ' off — hidden in play. Progress kept.');
       off.setAttribute('data-cat-off', cat); off.hidden = true; card.appendChild(off);
       var body = el('div', 'parent-cat-body');

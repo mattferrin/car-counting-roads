@@ -20,9 +20,10 @@
  *    Words change in the same visit).
  *  - the flow: fresh load → Words card present (off,
  *    EXPERIMENTAL) → Words ON + Numbers OFF → the picker offers
- *    Word Solve and Explore only → a word encounter plays →
- *    reload → the settings are exactly as set. And the inverse:
- *    Words off restores the picker exactly as it ships today.
+ *    the one unified Solve only (no Explore: it supports Numbers
+ *    only) → a word encounter plays → reload → the settings are
+ *    exactly as set. And the inverse: Words off, Numbers on
+ *    restores a numbers-only Solve + Explore picker.
  * The retired session key is never written by any page.
  * Run: NODE_PATH=<jsdom> node word-quest-integration.test.cjs */
 const assert = require('node:assert/strict');
@@ -43,10 +44,11 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const GATE_FILES = ['theme-switch.js', 'profiles.js', 'quest-range.js',
   'dual-range.js', 'parent-settings.js', 'subject-badges.js',
   'reading-words.js', 'settings-ui-kit.js', 'counting-settings-ui.js',
-  'counting-bank.js', 'word-quest-settings.js'];
+  'counting-bank.js', 'solve-session.js', 'parent-games.js',
+  'word-quest-settings.js'];
 const GAMES_FILES = ['profiles.js', 'word-quest-settings.js',
-  'games.js', 'word-quest-card.js'];
-const WORD_FILES = ['profiles.js', 'word-quest-settings.js',
+  'solve-session.js', 'games.js'];
+const WORD_FILES = ['profiles.js', 'solve-session.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
@@ -150,7 +152,7 @@ const pickerCards = (doc) => [...doc.querySelectorAll('article.choose-game')]
   deep(S.read(), FULL_DEFAULTS,
     'junk section: the store falls back to the defaults');
   const next = JSON.parse(JSON.stringify(FULL_DEFAULTS));
-  next.categories = { numbers: true, words: true };
+  next.categories = { numbers: true, words: true, shapes: false };
   eq(S.write(next), true, 'junk section: a good write lands');
   deep(storedConfig(dom.window).wordQuest, next,
     'junk section: the write replaced the section wholesale');
@@ -179,7 +181,7 @@ let flowSnap;
   words.querySelector('[data-cat-toggle]').click();
   numbersCard(doc).querySelector('[data-cat-toggle]').click();
   const cfg = storedConfig(dom.window);
-  deep(cfg.wordQuest.categories, { numbers: false, words: true },
+  deep(cfg.wordQuest.categories, { numbers: false, words: true, shapes: false },
     'flow: the flips persisted into the config\u2019s wordQuest section');
   deep(cfg.operations, { addition: true, cancellation: true },
     'flow: the math operation selections are untouched by the flips');
@@ -189,15 +191,21 @@ let flowSnap;
   dom.window.close();
 }
 {
-  /* The picker offers Word Solve and Explore only. */
+  /* The picker offers the one unified Solve — and no Explore:
+   * Explore supports Numbers only, and Numbers are off. */
   const dom = bootGames(flowSnap);
   const doc = dom.window.document;
-  ok(doc.querySelector('[data-card="word-quest"]'),
-    'flow: the picker offers the Word Solve card');
-  ok(doc.querySelector('.choose-games').classList.contains('wq-numbers-off'),
-    'flow: the maths Solve cards are hidden (numbers-off class)');
-  ok(doc.querySelector('[data-card="free-play"]'),
-    'flow: Explore is still offered');
+  deep(pickerCards(doc), ['solve', 'free-play'],
+    'flow: the picker carries the unified Solve card and Explore');
+  eq(doc.querySelector('[data-card="solve"]').hidden, false,
+    'flow: the one Solve card shows (Words on)');
+  eq(doc.querySelector('[data-card="free-play"]').hidden, true,
+    'flow: Explore is hidden — Numbers are off and it serves ' +
+    'Numbers only (capability registry, solve-session.js)');
+  eq(doc.querySelector('[data-card="word-quest"]'), null,
+    'flow: there is no separate Word Solve card');
+  eq(doc.querySelectorAll('.wq-exp-tag').length, 0,
+    'flow: no EXPERIMENTAL tag anywhere on the picker');
   eq(dom.window.sessionStorage.getItem(SESSION_KEY), null,
     'flow: the picker writes no session record either');
   dom.window.close();
@@ -225,7 +233,7 @@ let flowSnap;
   eq(wordsCard(doc).querySelector('[data-dec-output="upper"]').textContent, '4',
     'reload: decoding still ends at 4 sounds');
   deep(dom.window.WordQuestSettings.read().categories,
-    { numbers: false, words: true },
+    { numbers: false, words: true, shapes: false },
     'reload: the persisted categories are exactly as set');
   dom.window.close();
 }
@@ -240,13 +248,13 @@ let flowSnap;
   const cfg = storedConfig(dom.window);
   eq(cfg.operations.addition, false,
     'clobber: the math save landed (Addition now off)');
-  deep(cfg.wordQuest.categories, { numbers: false, words: true },
+  deep(cfg.wordQuest.categories, { numbers: false, words: true, shapes: false },
     'clobber: the Words section survived the math save — ' +
     'parent-settings took it from storage, not its stale draft');
   dom.window.close();
 }
 
-/* ---- the inverse: Words off restores today's picker exactly ---- */
+/* ---- the inverse: Words off, Numbers on — Solve + Explore ---- */
 {
   const dom = bootGate(flowSnap);
   const doc = dom.window.document;
@@ -256,12 +264,14 @@ let flowSnap;
   dom.window.close();
   const games = bootGames(snap);
   const gdoc = games.window.document;
-  deep(pickerCards(gdoc), ['addition-quest', 'cancellation-quest', 'free-play'],
-    'inverse: the card set is exactly today\u2019s');
-  eq(gdoc.querySelectorAll('.card-art-glyph').length, 0,
-    'inverse: no glyph treatment is added');
-  ok(!gdoc.querySelector('.choose-games').classList.contains('wq-numbers-off'),
-    'inverse: no numbers-off class');
+  deep(pickerCards(gdoc), ['solve', 'free-play'],
+    'inverse: the card set is the unified Solve and Explore');
+  eq(gdoc.querySelector('[data-card="solve"]').hidden, false,
+    'inverse: Solve shows (Numbers on)');
+  eq(gdoc.querySelector('[data-card="free-play"]').hidden, false,
+    'inverse: Explore shows (Numbers on)');
+  eq(gdoc.querySelectorAll('.card-art-glyph').length, 2,
+    'inverse: the Solve card art carries the numbers glyphs');
   games.window.close();
 }
 
@@ -273,12 +283,14 @@ let flowSnap;
   dom.window.close();
   const games = bootGames(snap);
   const gdoc = games.window.document;
-  deep(pickerCards(gdoc),
-    ['addition-quest', 'cancellation-quest', 'word-quest', 'free-play'],
-    'both on: Solve presents the numbers operations and the words ' +
-    'operation side by side');
-  eq(gdoc.querySelectorAll('.card-art-glyph').length, 4,
-    'both on: the unified glyph treatment covers the maths cards');
+  deep(pickerCards(gdoc), ['solve', 'free-play'],
+    'both on: one Solve card and Explore — never two Solve cards');
+  eq(gdoc.querySelector('[data-card="solve"]').hidden, false,
+    'both on: Solve shows');
+  eq(gdoc.querySelector('[data-card="free-play"]').hidden, false,
+    'both on: Explore shows (Numbers on)');
+  eq(gdoc.querySelectorAll('.card-art-glyph').length, 2,
+    'both on: the Solve card art mixes a digit and a letter');
   games.window.close();
 }
 

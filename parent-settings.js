@@ -81,6 +81,20 @@
   }
   function setNote(text) { if (note) note.textContent = text || ''; }
 
+  /* Solve's on/off is no longer a setting of its own: it is
+   * DERIVED from the subjects (parent-games.js persists the
+   * derived modes mirror; the live derivation here reads the
+   * category record when the settings store is present, so
+   * this panel never works from a stale mode). */
+  function solveOn() {
+    var store = root.WordQuestSettings;
+    if (store && store.read) {
+      var cats = store.read().categories;
+      return !!(cats.numbers || cats.words);
+    }
+    return !!config.modes.guided;
+  }
+
   function render() {
     /* The world choice previews immediately on the gate (background,
    * header art, splash, Start button) and is the default world the
@@ -110,15 +124,12 @@
     });
   }
 
-  operationBoxes.forEach(function (box) {
+    operationBoxes.forEach(function (box) {
       box.checked = !!config.operations[box.dataset.operation];
-    });
-    modeBoxes.forEach(function (box) {
-      box.checked = !!config.modes[box.dataset.mode];
     });
     if (worldControl) worldControl.sync(config.theme);
     applyTheme(config.theme);
-    if (independentWrap) independentWrap.hidden = !config.modes.guided;
+    if (independentWrap) independentWrap.hidden = !solveOn();
     if (independentBox) {
       independentBox.checked = !!config.independentAnswers;
       independentBox.disabled = !profile.mentalAnswer;
@@ -131,7 +142,7 @@
     }
     if (dualRange) dualRange.sync(config.range);
     if (examples) {
-      if (!config.modes.guided) {
+      if (!solveOn()) {
         examples.textContent = 'Explore numbers: 0 to ' + config.range.upper + ' on each side.';
       } else {
         var ops = QP.enabledOperations(config);
@@ -168,12 +179,22 @@
     var stored = QP.loadConfig(root.location.pathname).config;
     if (stored.wordQuest) config.wordQuest = stored.wordQuest;
     else delete config.wordQuest;
+    /* The modes are derived from the subjects and written by
+     * parent-games.js; take them from storage too, so this
+     * panel's boot-time draft can never resurrect a stale mode. */
+    if (stored.modes) config.modes = stored.modes;
     config = QP.saveConfig(root.location.pathname, profileName, config);
     render();
   }
   function update(mutator) {
     var next = JSON.parse(JSON.stringify(config));
     mutator(next);
+    /* The modes are derived from the subjects (parent-games.js
+     * writes them); the draft's copy can predate a subject flip
+     * made moments ago, and normalizeConfig's range floor reads
+     * modes.guided — take the modes from storage, as save does. */
+    var storedNow = QP.loadConfig(root.location.pathname).config;
+    if (storedNow.modes) next.modes = storedNow.modes;
     config = QP.normalizeConfig(next, profileName);
     /* normalizeConfig preserves needsResolution from the draft, so a
      * parent can adjust every field before explicit confirmation. */
@@ -223,21 +244,6 @@
       update(function (next) { next.operations[op] = box.checked; });
     });
   });
-  modeBoxes.forEach(function (box) {
-    box.addEventListener('change', function () {
-      var mode = box.dataset.mode;
-      if (!box.checked && QP.enabledModes(config).length === 1) {
-        box.checked = true;
-        setNote('Keep at least one way to learn on.');
-        return;
-      }
-      setNote('');
-      update(function (next) {
-        next.modes[mode] = box.checked;
-        if (next.modes.guided && next.range.upper < 1) next.range.upper = 1;
-      });
-    });
-  });
   if (independentBox) {
     independentBox.addEventListener('change', function () {
       setNote('');
@@ -271,7 +277,7 @@
       line: rangeLine, fill: rangeFill, handles: handles, outputs: outputs
     }, {
       min: 0, max: 100, pageStep: 10,
-      upperFloor: function () { return config.modes.guided ? 1 : 0; },
+      upperFloor: function () { return solveOn() ? 1 : 0; },
       get: function () { return config.range; },
       onChange: function (which, value) {
         update(function (next) { next.range[which] = value; });
@@ -310,4 +316,15 @@
     settings.open = true;
   }
   render();
+  /* The subjects live in the sibling settings module; when they
+   * flip, the derived modes change under this panel's draft (the
+   * range floor reads them). That module calls refresh() after
+   * its writes so this panel re-reads the stored record and
+   * re-renders — one stored record, both panels current. */
+  root.ParentSettings = {
+    refresh: function () {
+      config = QP.loadConfig(root.location.pathname).config;
+      render();
+    }
+  };
 })(typeof window === 'undefined' ? globalThis : window);

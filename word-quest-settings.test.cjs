@@ -128,8 +128,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   eq(solveDesc(doc).textContent, SOLVE_NUMBERS,
     'defaults: Words off — the Solve description is the Numbers line');
   eq(solveDesc(doc).hidden, false, 'defaults: the description shows');
-  const solveBadge = doc.querySelector('.parent-modes [data-mode="guided"]')
-    .closest('label').querySelector('.wq-badge');
+  const solveBadge = doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
   eq(solveBadge.textContent, '3',
     'defaults: the Solve badge is the numbers badge while Words is off');
   ok(wordsCard.querySelector('[data-wq-examples]')
@@ -183,33 +182,28 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
     ok(c.querySelector(`[data-sync-for="${cat}"]`),
       `state link: ${name} (two operations) shows the sync toggle`);
   }
-  /* Subject badges: a header badge leads its name; a row badge trails. */
-  const headBadge = (cat) =>
-    card(doc, cat).querySelector('.parent-cat-head .wq-badge');
-  eq(headBadge('numbers').querySelectorAll('circle').length, 1,
-    'badges: the Numbers header badge is one circle');
-  eq(headBadge('numbers').textContent, '3',
-    'badges: the Numbers header badge carries a digit');
-  eq(headBadge('words').textContent, 'a',
-    'badges: the Words header badge carries a letter');
-  for (const cat of ['numbers', 'words']) {
+  /* One glyph per subject header (2026-12-29): the pair
+   * medallion is the header's only glyph element — the single
+   * badge that used to duplicate it is gone at the source, and
+   * this pin keeps the duplication from returning. */
+  for (const [cat, glyphs] of [['numbers', '2 3'], ['words', 'a c']]) {
     const head = card(doc, cat).querySelector('.parent-cat-head');
-    const badge = head.querySelector('.wq-badge');
-    const name = head.querySelector('.parent-cat-name');
-    ok(badge.compareDocumentPosition(name) &
-      badge.DOCUMENT_POSITION_FOLLOWING,
-      `badges: the ${cat} header badge leads the name`);
+    eq(head.querySelectorAll('.wq-badge').length, 0,
+      `one glyph: the ${cat} header carries no badge`);
+    const medallions = head.querySelectorAll('.parent-cat-medallion');
+    eq(medallions.length, 1,
+      `one glyph: the ${cat} header carries exactly one medallion`);
+    eq(medallions[0].textContent, glyphs,
+      `one glyph: the ${cat} medallion is the pair (${glyphs})`);
   }
-  const solveBadge = doc.querySelector('.parent-modes [data-mode="guided"]')
-    .closest('label').querySelector('.wq-badge');
+  const solveBadge = doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
   eq(solveBadge.querySelectorAll('circle').length, 2,
     'badges: both subjects on — the Solve badge is the two circles together');
   eq(solveBadge.textContent, '3a',
     'badges: the mixed badge is the digit and the letter, side by side');
   ok(!/[·×+−]/.test(solveBadge.innerHTML),
     'badges: no operator anywhere in the mixed badge — coexistence, not computation');
-  const exploreBadge = doc.querySelector('.parent-modes [data-mode="free"]')
-    .closest('label').querySelector('.wq-badge');
+  const exploreBadge = doc.querySelector('.parent-modes [data-game-row="explore"] .wq-badge');
   eq(exploreBadge.textContent, '3',
     'badges: Explore wears the numbers badge (it is numbers-only today)');
   /* Numbers rows: the existing selections, re-presented. */
@@ -353,14 +347,34 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   numbers.querySelector('[data-cat-toggle]').click();
   eq(solveDesc(doc).textContent, SOLVE_WORDS,
     'description: Numbers off — the line reads as Words alone, live');
+  /* Words is now the last subject on: its master refuses, so
+   * both-off is unreachable from the toggles. */
   words.querySelector('[data-cat-toggle]').click();
+  eq(solveDesc(doc).textContent, SOLVE_WORDS,
+    'description: the last subject refuses — Words alone stands');
+  eq(doc.querySelector('[data-cat-both-off]').hidden, true,
+    'both off: unreachable from the toggles, the line stays hidden');
+  dom.window.close();
+}
+
+/* An arrived both-off record: the description hides and the
+ * derived summary line covers the state. */
+{
+  const bothOffRecord = JSON.parse(JSON.stringify(FULL_DEFAULTS));
+  bothOffRecord.categories = { numbers: false, words: false, shapes: false };
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG, seedSettings: bothOffRecord });
+  const doc = dom.window.document;
   eq(solveDesc(doc).hidden, true,
     'description: both off — the line hides (Solve is not offered; ' +
-    'Only Explore will show covers the state)');
+    'the both-off line below covers the state)');
   eq(doc.querySelector('[data-cat-both-off]').hidden, false,
     'both off: the settings line shows');
   eq(doc.querySelector('[data-cat-both-off]').textContent,
-    'Only Explore will show.', 'both off: the line is exact');
+    'Nothing will show in play.',
+    'both off: the line is the registry-derived summary — no game ' +
+    'serves a disabled subject, so nothing shows (the retired ' +
+    '"Only Explore will show" was wrong: Explore serves Numbers only)');
   dom.window.close();
 }
 
@@ -480,8 +494,7 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
     { seedConfig: CONFIG, seedSettings: WORDS_ON_RECORD });
   const doc = dom.window.document;
-  const badge = () => doc.querySelector('.parent-modes [data-mode="guided"]')
-    .closest('label').querySelector('.wq-badge');
+  const badge = () => doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
   const words = card(doc, 'words');
   const decEx = words.querySelector('[data-dec-examples]');
   const encEx = words.querySelector('[data-wq-examples]');
@@ -509,7 +522,22 @@ const { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,
   eq(badge().textContent, 'a',
     'badges: Numbers off — the Solve badge is the letter alone');
   words.querySelector('[data-cat-toggle]').click();
-  eq(badge().hidden, true,
+  eq(badge().textContent, 'a',
+    'badges: the last subject refuses — the letter alone stands');
+  eq(badge().hidden, false, 'badges: the badge stays with Solve on');
+  dom.window.close();
+}
+
+/* An arrived both-off record hides the Solve badge with the
+ * description. */
+{
+  const bothOffRecord = JSON.parse(JSON.stringify(FULL_DEFAULTS));
+  bothOffRecord.categories = { numbers: false, words: false, shapes: false };
+  const dom = boot('https://mathachoo.com/test/index.html#wordQuest=session',
+    { seedConfig: CONFIG, seedSettings: bothOffRecord });
+  const doc = dom.window.document;
+  const badge = doc.querySelector('.parent-modes [data-game-row="solve"] .wq-badge');
+  eq(badge.hidden, true,
     'badges: both off — the Solve badge hides with the description');
   dom.window.close();
 }

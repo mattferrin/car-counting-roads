@@ -18,7 +18,8 @@ const {seedParentConfig}=require('./quest-test-harness.cjs');
   const dom=new JSDOM(read('games.html'),{url:'https://example.test/test/games.html',runScripts:'outside-only'});
   const w=dom.window;
   if(opts)seedParentConfig(w,{path:'/test/',...opts});
-  w.eval(read('profiles.js'));w.eval(read('games.js'));
+  w.eval(read('profiles.js'));w.eval(read('word-quest-settings.js'));
+  w.eval(read('solve-session.js'));w.eval(read('games.js'));
   const visible=[...w.document.querySelectorAll('[data-card]')]
    .filter(c=>!c.hidden).map(c=>[c.dataset.card,c.querySelector('h2').textContent]);
   return {w,d:w.document,visible,close:()=>w.close()};
@@ -26,26 +27,30 @@ const {seedParentConfig}=require('./quest-test-harness.cjs');
  const legacy={quest:{addition:true,cancellation:false},play:{addition:false,cancellation:true}};
  {
   const g=games(null);
-  assert.deepEqual(g.visible,[['addition-quest','Solve'],['free-play','Explore']],'both modes/operations: mixed Quest + Explore');
+  assert.deepEqual(g.visible,[['solve','Solve'],['free-play','Explore']],'both modes/operations: the one unified Solve + Explore');
   assert.equal(g.d.querySelector('[data-max]'),null,'no capacity picker on the game list');
   for(const link of g.d.querySelectorAll('.choose-world'))
    assert.match(link.getAttribute('href'),/^(free-play\.html|.+\.html\?theme=(cars|mermaids))$/,'theme-only or Explore link');
   g.close();
  }
+ const wqSection=(numbers,words)=>({minSounds:3,maxSounds:3,
+  decoding:{minSounds:3,maxSounds:4},categories:{numbers,words},
+  operations:{decoding:true,encoding:true},
+  sync:{numbers:false,words:false},numbersRanges:null});
  {
-  const g=games({modes:{guided:true,free:false}});
-  assert.deepEqual(g.visible,[['addition-quest','Solve']],'guided only hides Play');
+  const g=games({wordQuest:wqSection(false,true)});
+  assert.deepEqual(g.visible,[['solve','Solve']],'Words only: Solve alone — Explore needs Numbers');
   g.close();
  }
  {
-  const g=games({modes:{guided:false,free:true}});
-  assert.deepEqual(g.visible,[['free-play','Explore']],'free only hides Quest, keeps Explore');
+  const g=games({wordQuest:wqSection(false,false)});
+  assert.deepEqual(g.visible,[],'no subjects: no games show');
   g.close();
  }
  {
   const g=games({operations:{addition:false,cancellation:true}});
-  assert.deepEqual(g.visible,[['cancellation-quest','Solve'],
-   ['free-play','Explore']],'single operation shows only its Quest and Explore');
+  assert.deepEqual(g.visible,[['solve','Solve'],
+   ['free-play','Explore']],'single operation: the unified Solve (entering that operation) and Explore');
   g.close();
  }
  {
@@ -53,5 +58,5 @@ const {seedParentConfig}=require('./quest-test-harness.cjs');
   assert.equal(g.w.__gamesForward,'index.html','unresolved config forwards to the landing page');
   g.close();
  }
- console.log('Game list parent config passed: only enabled modes/operations shown, mixed Quest when both operations are on, theme-only links, no capacity picker, unresolved config forwards to the landing page.');
+ console.log('Game list parent config passed: the list derives from the enabled subjects, mixed Quest when both operations are on, theme-only links, no capacity picker, unresolved config forwards to the landing page.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

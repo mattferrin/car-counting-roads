@@ -39,6 +39,18 @@
   var ENCODING_DEFAULTS = { minSounds: 3, maxSounds: 3 };
   var DECODING_DEFAULTS = { minSounds: 3, maxSounds: 4 };
 
+  /* Category keys are the registry's declared subjects: founders
+   * keep their defaults; a later declaration joins, default off. */
+  function categoryDefaults() {
+    var d = { numbers: true, words: false };
+    if (root.SolveSession && root.SolveSession.subjectMeta) {
+      root.SolveSession.subjectMeta().forEach(function (m) {
+        if (!(m.id in d)) d[m.id] = false;
+      });
+    }
+    return d;
+  }
+
   function validSpan(value) {
     if (!value || typeof value !== 'object') return null;
     var min = value.minSounds, max = value.maxSounds;
@@ -99,7 +111,7 @@
     var out = { minSounds: enc.minSounds, maxSounds: enc.maxSounds };
     out.decoding = spanOr(value.decoding, DECODING_DEFAULTS);
     if (!out.decoding) return null;
-    out.categories = flagsOr(value.categories, { numbers: true, words: false });
+    out.categories = flagsOr(value.categories, categoryDefaults());
     out.operations = flagsOr(value.operations, { decoding: true, encoding: true });
     out.sync = flagsOr(value.sync, { numbers: false, words: false, counting: false });
     if (!out.categories || !out.operations || !out.sync) return null;
@@ -120,7 +132,7 @@
   function defaults() {
     return { minSounds: ENCODING_DEFAULTS.minSounds, maxSounds: ENCODING_DEFAULTS.maxSounds,
       decoding: { minSounds: DECODING_DEFAULTS.minSounds, maxSounds: DECODING_DEFAULTS.maxSounds },
-      categories: { numbers: true, words: false }, operations: { decoding: true, encoding: true },
+      categories: categoryDefaults(), operations: { decoding: true, encoding: true },
       sync: { numbers: false, words: false, counting: false }, numbersRanges: null,
       counting: { encoding: { lower: 0, upper: 10 }, decoding: { lower: 0, upper: 10 } },
       countOperations: { encoding: false, decoding: false } };
@@ -444,37 +456,6 @@
 
   /* ----- assembly ----- */
 
-  /* The one canonical Solve description, read live from the category
-   * masters on every flip; the row's subject badge rides the render. */
-  var modes = panel.querySelector('.parent-modes');
-  var guidedInput = modes && modes.querySelector('[data-mode="guided"]');
-  var guidedLabel = guidedInput && guidedInput.closest('label');
-  var solveDesc = guidedLabel ? guidedLabel.querySelector('small') : null;
-  var SOLVE_TEXT = {
-    both: 'Numbers and Words, mixed in one game. Every tap helps reach the answer.',
-    numbers: 'Every move helps solve the problem.',
-    words: 'Words in one game. Every tap helps reach the answer.' };
-  function renderSolveDescription() {
-    if (!solveDesc) return;
-    var cats = read().categories;
-    solveDesc.hidden = !cats.numbers && !cats.words;
-    if (solveBadge) {
-      solveBadge.hidden = solveDesc.hidden;
-      if (!solveBadge.hidden && root.SubjectBadges) solveBadge.innerHTML =
-        root.SubjectBadges.svg(cats.numbers
-          ? (cats.words ? 'mixed' : 'numbers') : 'letters', false);
-    }
-    if (solveDesc.hidden) return;
-    solveDesc.textContent = cats.numbers
-      ? (cats.words ? SOLVE_TEXT.both : SOLVE_TEXT.numbers) : SOLVE_TEXT.words;
-  }
-  var solveBadge = null;
-  var gStrong = guidedLabel && guidedLabel.querySelector('strong');
-  if (gStrong) { solveBadge = badgeEl('mixed', false); gStrong.appendChild(solveBadge); }
-  var freeInput = modes && modes.querySelector('[data-mode="free"]');
-  var fStrong = freeInput && freeInput.closest('label').querySelector('strong');
-  if (fStrong) fStrong.appendChild(badgeEl('numbers', false));
-
   fieldset.classList.add('wq-on');
   var cards = el('div', 'parent-cat-cards');
   var numbers = categoryCard('numbers', '2 3', 'Numbers');
@@ -504,8 +485,24 @@
     'Words with this many sounds take turns. The game counts the sounds.'));
   cards.appendChild(words.card);
 
-  var bothOff = el('p', 'parent-cat-both-off', 'Only Explore will show.');
+  /* Subjects row (parent-games.js): each chip writes its category. */
+  var subjectMetas = root.SolveSession && root.SolveSession.subjectMeta
+    ? root.SolveSession.subjectMeta() : [];
+  var chipsRow = root.ParentGames ? root.ParentGames.buildChips(subjectMetas,
+    function (id) {
+      var r = read();
+      if (r.categories[id] && root.ParentGames.isLast(r.categories, id)) {
+        root.ParentGames.refuseAt(
+          fieldset.querySelector('[data-chip-note="' + id + '"]'));
+        return;
+      }
+      r.categories[id] = !r.categories[id];
+      write(r); applyCategories();
+    }) : null;
+
+  var bothOff = el('p', 'parent-cat-both-off', '');
   bothOff.setAttribute('data-cat-both-off', ''); bothOff.hidden = true;
+  if (chipsRow) fieldset.appendChild(chipsRow);
   fieldset.appendChild(cards);
   fieldset.appendChild(bothOff);
   if (grid) grid.remove();
@@ -517,16 +514,24 @@
 
   function applyCategories() {
     var r = read();
+    if (root.ParentGames) root.ParentGames.hideRefusals(fieldset);
     ['numbers', 'words'].forEach(function (cat) {
       var on = r.categories[cat];
       var body = fieldset.querySelector('[data-cat-body="' + cat + '"]');
       var off = fieldset.querySelector('[data-cat-off="' + cat + '"]');
       var state = fieldset.querySelector('[data-cat-state="' + cat + '"]');
+      var toggle = fieldset.querySelector('[data-cat-toggle="' + cat + '"]');
       if (body) body.hidden = !on; if (off) off.hidden = on;
       if (state) state.textContent = on ? 'On' : 'Off';
+      if (toggle) toggle.checked = on;
     });
+    if (root.ParentGames) root.ParentGames.renderChips(r.categories);
     bothOff.hidden = r.categories.numbers || r.categories.words;
-    renderSolveDescription();
+    if (!bothOff.hidden && root.SolveSession) bothOff.textContent = root.SolveSession.pickerSummary(r.categories);
+    if (root.ParentGames) root.ParentGames.render(r.categories);
+    /* Refresh the parent-settings draft too: its range floor
+     * reads the derived modes a subject flip just changed. */
+    if (root.ParentSettings && root.ParentSettings.refresh) root.ParentSettings.refresh();
   }
 
   function bindAll(sel, fn) {
@@ -535,8 +540,16 @@
     });
   }
   bindAll('[data-cat-toggle]', function (input) {
+    var cat = input.dataset.catToggle;
     var r = read();
-    r.categories[input.dataset.catToggle] = input.checked;
+    if (!input.checked && root.ParentGames &&
+        root.ParentGames.isLast(r.categories, cat)) {
+      input.checked = true;
+      root.ParentGames.refuseAt(
+        fieldset.querySelector('[data-cat-note="' + cat + '"]'));
+      return;
+    }
+    r.categories[cat] = input.checked;
     write(r); applyCategories();
   });
   bindAll('[data-op-toggle]', function (input) {

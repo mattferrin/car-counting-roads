@@ -53,9 +53,9 @@ const installHtml = read('install.html');
     'panel: one Additional settings heading');
   const order = [
     'id="parent-start-heading"',
+    "<legend>What they'll practise</legend>",
     '<legend>Games that are on</legend>',
     "<legend>Numbers they'll see</legend>",
-    "<legend>What they'll practise</legend>",
     'id="parent-additional-heading"',
     '<legend>World</legend>',
     '<legend>Sound</legend>',
@@ -76,9 +76,11 @@ const installHtml = read('install.html');
   ok(!/guided challenges|free exploration/i.test(indexHtml),
     'games: former mode aliases stay out of page copy (terminology rule)');
   const modes = indexHtml.slice(at('parent-modes'), at('parent-range'));
-  ok(modes.indexOf('data-mode="guided"') < modes.indexOf('data-independent-answers') &&
-     modes.indexOf('data-independent-answers') < modes.indexOf('data-mode="free"'),
+  ok(modes.indexOf('data-game-row="solve"') < modes.indexOf('data-independent-answers') &&
+     modes.indexOf('data-independent-answers') < modes.indexOf('data-game-row="explore"'),
     'games: independent answers stay nested between Solve and Explore');
+  ok(!modes.includes('data-mode='),
+    'games: no per-game toggles — the rows are derived status');
 
   /* The copy fix: no extra-rewards claim for independent answers
    * anywhere user-facing. The description itself was generalised

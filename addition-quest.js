@@ -3710,6 +3710,12 @@
       }
       if (powerTen && powerTen.startChoiceForButton('new')) return;
       if (powerTen && continuationProblem()) { startRequired(); return; }
+      /* Unified Solve (solve-session.js): at this clean
+       * boundary — no choice, no continuation, a fresh ordinary
+       * draw is next — the shared session plan may hand the
+       * session to a word turn. Every other case plays on here. */
+      if (window.SolveSession && SolveSession.advanceFrom('numbers',
+        { page: 'addition-quest.html', theme: theme })) return;
       newRandomProblem();
     });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () {

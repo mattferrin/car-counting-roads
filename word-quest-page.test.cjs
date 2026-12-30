@@ -224,9 +224,8 @@ function start(dom) {
 }
 {
   // Placement: the view exists only behind its link and frames the REAL
-  // main page with the flag switched on for that session; the real
-  // games.html source carries no card and no link to the prototype (the
-  // card is built by word-quest-card.js only when the flag is on).
+  // main page; the real games.html source carries the one unified
+  // Solve card and no separate word card or link to the prototype.
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement');
   const doc = dom.window.document;
   eq(doc.getElementById('placement').hidden, false, 'placement: the view shows');

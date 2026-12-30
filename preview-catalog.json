@@ -161,107 +161,107 @@
     },
     {
       "id": "reading-fresh",
-      "label": "Word Solve — fresh start, CAT stage 1 · EXPERIMENTAL",
+      "label": "Word Solve — fresh start, CAT stage 1",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh"
     },
     {
       "id": "reading-stage4",
-      "label": "Word Solve — PIG stage 4, whole word · EXPERIMENTAL",
+      "label": "Word Solve — PIG stage 4, whole word",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4"
     },
     {
       "id": "reading-naked",
-      "label": "Word Solve — naked word, SUN mastered · EXPERIMENTAL",
+      "label": "Word Solve — naked word, SUN mastered",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=naked"
     },
     {
       "id": "reading-shift",
-      "label": "Word Solve — Shift armed · EXPERIMENTAL",
+      "label": "Word Solve — Shift armed",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=shift"
     },
     {
       "id": "reading-caps",
-      "label": "Word Solve — Caps on · EXPERIMENTAL",
+      "label": "Word Solve — Caps on",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=caps"
     },
     {
       "id": "reading-rotation",
-      "label": "Word Solve — mid-rotation, rescue due · EXPERIMENTAL",
+      "label": "Word Solve — mid-rotation, rescue due",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rotation"
     },
     {
       "id": "reading-rival",
-      "label": "Word Solve — rival trio, CAT with K blown up in place · EXPERIMENTAL",
+      "label": "Word Solve — rival trio, CAT with K blown up in place",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival"
     },
     {
       "id": "reading-sounds4",
-      "label": "Word Solve — 4-sound encounter, TACO (the link sets the range 4–4) · EXPERIMENTAL",
+      "label": "Word Solve — 4-sound encounter, TACO (the link sets the range 4–4)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds4"
     },
     {
       "id": "reading-sounds5",
-      "label": "Word Solve — 5-sound encounter, MELON (the link sets the range 5–5) · EXPERIMENTAL",
+      "label": "Word Solve — 5-sound encounter, MELON (the link sets the range 5–5)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sounds5"
     },
     {
       "id": "reading-digraph",
-      "label": "Word Solve — digraph target, FISH stage 2 (spell sh letter by letter) · EXPERIMENTAL",
+      "label": "Word Solve — digraph target, FISH stage 2 (spell sh letter by letter)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph"
     },
     {
       "id": "reading-cake-middle",
-      "label": "Word Solve — middle-sound chant, CAKE stage 3 (the ay repeats — won in the edge-case experiment) · EXPERIMENTAL",
+      "label": "Word Solve — middle-sound chant, CAKE stage 3 (the ay repeats — won in the edge-case experiment)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=cake-middle"
     },
     {
       "id": "reading-sun-middle",
-      "label": "Word Solve — middle-sound chant, SUN stage 3 (the uh repeats — won in the edge-case experiment) · EXPERIMENTAL",
+      "label": "Word Solve — middle-sound chant, SUN stage 3 (the uh repeats — won in the edge-case experiment)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=sun-middle"
     },
     {
       "id": "reading-hammer-final",
-      "label": "Word Solve — final-sound chant, HAMMER stage 2 (the er repeats — won in the edge-case experiment) · EXPERIMENTAL",
+      "label": "Word Solve — final-sound chant, HAMMER stage 2 (the er repeats — won in the edge-case experiment)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=hammer-final"
     },
     {
       "id": "reading-placement",
-      "label": "Word Solve — placement, Word Solve inside Solve on Pick a game · EXPERIMENTAL",
+      "label": "Word Solve — placement, Word Solve inside Solve on Pick a game",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=placement"
     },
     {
       "id": "reading-decode",
-      "label": "Word Solve — decoding (Letters → Sounds), fresh CAT stage 1, arrow trace over the keys · EXPERIMENTAL",
+      "label": "Word Solve — decoding (Letters → Sounds), fresh CAT stage 1, arrow trace over the keys",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode"
     },
     {
       "id": "reading-decode-rival",
-      "label": "Word Solve — decoding rival moment, CAT with KITE among the pictures · EXPERIMENTAL",
+      "label": "Word Solve — decoding rival moment, CAT with KITE among the pictures",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-rival"
     },
     {
       "id": "reading-decode-stage4",
-      "label": "Word Solve — decoding stage 4, CAT tapped out key by key and blended · EXPERIMENTAL",
+      "label": "Word Solve — decoding stage 4, CAT tapped out key by key and blended",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4"
     },
     {
       "id": "reading-decode-naked",
-      "label": "Word Solve — decoding naked word, CAT mastered, bare word to say · EXPERIMENTAL",
+      "label": "Word Solve — decoding naked word, CAT mastered, bare word to say",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-naked"
     },
     {
       "id": "reading-decode-sun",
-      "label": "Word Solve — decoding (Letters → Sounds), fresh SUN stage 1, the word on one baseline · EXPERIMENTAL",
+      "label": "Word Solve — decoding (Letters → Sounds), fresh SUN stage 1, the word on one baseline",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-sun"
     },
     {
       "id": "reading-alpha",
-      "label": "Word Solve — alpha experiment: alphabet line crossing CAT at C · EXPERIMENTAL",
+      "label": "Word Solve — alpha experiment: alphabet line crossing CAT at C",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha"
     },
     {
       "id": "reading-settings",
-      "label": "Word Solve — Parental Settings, Words: Letters → Sounds (decoding) and Sounds → Letters (encoding) · EXPERIMENTAL",
+      "label": "Word Solve — Parental Settings, Words: Letters → Sounds (decoding) and Sounds → Letters (encoding)",
       "link": "https://mathachoo.com/test/index.html#wordQuest=session"
     },
     {
@@ -306,27 +306,27 @@
     },
     {
       "id": "counting-encode",
-      "label": "Count Solve — encoding (Cars → Number), fresh start, pattern step first · EXPERIMENTAL",
+      "label": "Count Solve — encoding (Cars → Number), fresh start, pattern step first",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh"
     },
     {
       "id": "counting-decode",
-      "label": "Count Solve — decoding (Number → Cars), fresh start, pattern step first · EXPERIMENTAL",
+      "label": "Count Solve — decoding (Number → Cars), fresh start, pattern step first",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode"
     },
     {
       "id": "counting-tens",
-      "label": "Count Solve — encoding by tens, 34 counted by tens then ones (the link sets the range 11–40) · EXPERIMENTAL",
+      "label": "Count Solve — encoding by tens, 34 counted by tens then ones (the link sets the range 11–40)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=tens"
     },
     {
       "id": "counting-decode-tens",
-      "label": "Count Solve — decoding by tens, find 34 cars (the link sets the range 11–40) · EXPERIMENTAL",
+      "label": "Count Solve — decoding by tens, find 34 cars (the link sets the range 11–40)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens"
     },
     {
       "id": "counting-settings",
-      "label": "Count Solve — Parental Settings, Numbers: Cars → Number (encoding) and Number → Cars (decoding) · EXPERIMENTAL",
+      "label": "Count Solve — Parental Settings, Numbers: Cars → Number (encoding) and Number → Cars (decoding)",
       "link": "https://mathachoo.com/test/index.html#countQuest=session"
     }
   ]
