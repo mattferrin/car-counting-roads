@@ -206,6 +206,25 @@
       }
     }
 
+    /* Point every jingle's once-per-exercise claim at the
+     * exercise now in scope. The commit contract
+     * (solve-party.js, celebrateCommitted) calls this at a
+     * subject's committed-answer event: the celebration
+     * song's claim must belong to the exercise that was
+     * just committed, never to an earlier scope the page
+     * happened to leave behind. (Count Solve scoped only
+     * its arrival, through playOpening below, so every
+     * later exercise's celebration attempt read the arrival
+     * exercise's spent claim and was refused in silence —
+     * the missing celebration song of Matt's 2026-12-30
+     * report. Word Solve re-scoped per encounter through
+     * the same playOpening; the commit scope makes the
+     * discipline one rule for both, keyed to the event
+     * that earns the song.) */
+    function scopeExercise(id) {
+      if (transport && id) transport.setJingleExercise(id);
+    }
+
     /* The two songs this page can start, faded through
      * the transport's exported per-song surfaces. */
     function fadeSongs() {
@@ -281,6 +300,7 @@
     }
 
     return { present: present, cancel: cancel, cancelAudio: cancelAudio,
+      scopeExercise: scopeExercise,
       playOpening: playOpening, openingAttempt: openingAttempt,
       openingPlaying: openingPlaying, fadeMusic: fadeMusic, warmJingles: warmJingles };
   }

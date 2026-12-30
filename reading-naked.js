@@ -38,7 +38,13 @@
   function nakedSuccess() {
     var events = S.recordCompletion(S.cur().id, { firstTap: true, naked: true });
     S.renderEquation(true);
-    S.showParty(S.cur().word, true, events, true);
+    /* The capstone's committed answer, reported through
+     * the shared commit contract when the controller
+     * offers it (solve-party.js, via nakedShared): the
+     * celebration song is scoped to this encounter and
+     * the party presents as the commit's present step. */
+    if (S.commitParty) S.commitParty(S.cur().word, events);
+    else S.showParty(S.cur().word, true, events, true);
   }
 
   function onNotYet() {

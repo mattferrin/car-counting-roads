@@ -461,10 +461,23 @@
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
     stats.encounters++;
     if (firstTap) stats.firstTaps++;
-    correctWith(++chantToken, cur.value, function () {
-      endResult();
-      showParty(firstTap, events);
-    }, function () { party.fadeMusic(); });
+    /* The committed answer, reported through the shared
+     * commit contract (solve-party.js): the contract
+     * scopes the celebration song to THIS exercise, runs
+     * the praise chain, and presents the party only when
+     * the chain completes — the song follows the praise,
+     * never under it, on every exercise of the session. */
+    solveParty.celebrateCommitted({
+      exerciseId: 'cq-' + encountersStarted + '-' + cur.id,
+      praise: function (done) {
+        correctWith(++chantToken, cur.value, function () { done(false); },
+          function () { party.fadeMusic(); });
+      },
+      present: function () {
+        endResult();
+        showParty(firstTap, events);
+      }
+    });
   }
 
   /* ---------- the decoding module's window into this
@@ -490,8 +503,17 @@
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },
       playCorrectFor: function (value, done) {
-        correctWith(++chantToken, value, done,
-          function () { party.fadeMusic(); });
+        /* Decoding's commit rides the same contract as
+         * encoding's (above): the decode module's done is
+         * this commit's present step. */
+        solveParty.celebrateCommitted({
+          exerciseId: 'cq-' + encountersStarted + '-' + value,
+          praise: function (d) {
+            correctWith(++chantToken, value, function () { d(false); },
+              function () { party.fadeMusic(); });
+          },
+          present: function () { if (done) done(); }
+        });
       },
       showParty: showParty,
       rotation: rotation, stats: stats,
