@@ -250,29 +250,40 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     eq(Object.keys(cells).length, 12,
       `parity: ${name} map names twelve seats — nine digits, zero, Delete, Enter`);
   }
-  ok(/\.cq-digit-pad \{[^}]*grid-template-columns: 86px 86px 86px calc\(86px \* \.75\)/.test(np),
-    'parity: Count\u2019s pad is three 86px digit columns plus the Enter at the action keys\u2019 0.75 measure, in the shared sheet');
+  ok(/\.cq-digit-pad \{[^}]*grid-template-columns: var\(--np-key-w\) var\(--np-key-w\) var\(--np-key-w\) var\(--np-enter-w\)/.test(np),
+    'parity: Count\u2019s pad columns are the shared measures — three digit columns and the Enter column, in the shared sheet');
+  ok(/\.cq-digit-pad \{[^}]*grid-template-rows: repeat\(4, var\(--np-key-h\)\)/.test(np),
+    'parity: Count\u2019s pad rows are the one key height four times — every row the same, so no row can render taller or shorter than another');
   ok(/\.keypad-grid \{[^}]*grid-template-columns: repeat\(4, 1fr\)/.test(np),
     'parity: the keypad grid is four equal fluid columns in the shared sheet');
   ok(!/\.cq-drow|keypad-zero \{[^}]*grid-column|\.keypad-back[^{]*\{[^}]*grid-column/.test(np),
     'parity: the retired row/span geometry is gone from the shared sheet');
-  /* Heights: one key height per class, the zero included —
-   * the wide zero declares WIDTH ALONE in the shared sheet,
-   * so the live zero stands at the live key's height and
-   * the small zero at the small key's (Matt's key-state
-   * rule, 2026-12-30: the zero differs only in width —
-   * the 96px height and 40px glyph it used to leak into
-   * its small state are gone). */
-  const liveH = Number(/\.cq-key-live \{[^}]*height: (\d+)px/.exec(cq)[1]);
+  /* Uniform fill (the containment rule, 2026-12-30):
+   * no key class declares a box of its own — no width,
+   * height, cap or self-placement — so every key fills
+   * its grid area in every state, and the live/small
+   * distinction is face only. The one digit glyph size
+   * is shared: both classes declare the same font-size.
+   * The wide zero still carries no height of its own
+   * in the shared sheet — width is its only difference
+   * (Matt's key-state rule: the zero differs only in
+   * width). */
+  const liveRule = /\.cq-key-live \{([^}]*)\}/.exec(cq)[1];
+  const smallRule = /\.cq-key-small \{([^}]*)\}/.exec(cq)[1];
+  for (const [name, rule] of [['live', liveRule], ['small', smallRule]]) {
+    ok(!/(^|;)\s*(width|height|max-width|min-width|max-height|min-height|justify-self|align-self)\s*:/.test(rule),
+      'key states: the ' + name + ' key declares no box of its own — it fills its grid area');
+  }
+  eq(/font-size: (\d+)px/.exec(smallRule)[1], /font-size: (\d+)px/.exec(liveRule)[1],
+    'key states: one digit glyph size for every digit key — the small key\u2019s glyph is the pad\u2019s');
   ok(!/\.cq-key-wide\s*\{[^}]*height/.test(np),
     'parity: the wide zero carries no height of its own — width is its only difference');
-  const smallH = Number(/\.cq-key-small \{[^}]*height: (\d+)px/.exec(cq)[1]);
-  ok(liveH > 0 && smallH > 0 && liveH !== smallH,
-    'key states: each key class keeps its one height in every state');
-  ok(!/\.cq-key-small\.cq-key-wide\s*\{[^}]*font-size/.test(cq),
-    'key states: the small zero wears the small keys\u2019 glyph size — no oversized glyph');
+  ok(!/\.cq-key-small\.cq-key-wide/.test(cq),
+    'key states: the small zero needs no uncap rule — there is no cap left to escape');
   ok(/\.cq-key-small \{[^}]*border: 2px solid var\(--pc-rim\)/.test(cq),
     'key states: the small key wears its rim border — its Button Whites face has a visible boundary');
+  ok(!/\.keypad-key \{[^}]*width:/.test(modal),
+    'parity: no keypad key declares a width — the fluid grid contains every key in the card');
   ok(/\.keypad-key \{[^}]*min-height: 56px/.test(modal),
     'parity: the keypad\u2019s one key rule sets every key\u2019s height');
   ok(!/\.keypad-key\.(keypad-zero|keypad-back)[^{]*\{[^}]*height/.test(modal + np),

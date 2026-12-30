@@ -42,39 +42,75 @@
  *
  * What this sheet owns is GEOMETRY ONLY: the area map,
  * the grid templates, key spans, the zero's proportions,
- * the action keys' seats. What stays in each surface's
- * own sheet is its face and scale: Count's keys are fixed
- * 86×96 porcelain keys (count-quest.css), the modal
- * keypad's are fluid keys in a card (keypad-modal.css) —
- * different surfaces, different sizes, one layout
- * language. A layout change is made HERE, once, and both
- * pads move together.
+ * the action keys' seats — and, for Count's pad, the
+ * measures themselves (the --np-* variables on the
+ * calculator box rule below), because the box and the
+ * grid must be one arithmetic. What stays in each
+ * surface's own sheet is its face: Count's key classes
+ * (count-quest.css) declare faces and the one glyph
+ * size, never a box; the modal keypad's keys are fluid
+ * in their card (keypad-modal.css). Different surfaces,
+ * one layout language. A layout change is made HERE,
+ * once, and both pads move together.
  *
  * The proportions agree on both pads: the digit columns
  * are equal within each pad; the zero spans two columns;
  * Delete takes one; Enter takes one column and two rows.
  * The side column's own measure is each surface's scale
- * choice, like the key sizes themselves: on Count's
- * fixed porcelain pad the Enter keeps the action keys'
- * historic measure (0.75 of a digit key — only its seat
- * and tall shape change), which also keeps the framed
- * pad inside phone widths at full key scale; in the
- * modal keypad's fluid card it takes a full fourth
- * column, about the width its face has always had. */
+ * choice, like the key sizes themselves: in the modal
+ * keypad's fluid card it takes a full fourth column,
+ * about the width its face has always had; on Count's
+ * fixed porcelain pad it takes the narrower measure the
+ * containment arithmetic below allows.
+ *
+ * CONTAINMENT (Matt's device verdict, 2026-12-30,
+ * superseding the #328 fit claim): the first numpad
+ * build let the keys carry fixed sizes of their own
+ * inside the grid — the live key's 86px width in the
+ * Enter column's narrower track burst the grid's right
+ * edge, the small keys sat capped at 64×40 inside their
+ * cells so the rows rendered lopsided, and the box,
+ * sized by the tracks alone, neither contained the
+ * rendered keys nor centred them on the page. Now the
+ * grid governs: every key FILLS its area (no key class
+ * declares a width, height or cap of its own — live and
+ * small are faces, never sizes, glyph included), the
+ * pad's tracks are declared from the --np-* measures on
+ * the calculator box, and the box's width is the SAME
+ * arithmetic (grid + its padding + its borders), so
+ * the keyboard is inside the box and the box is
+ * centred on the page by construction at every phone
+ * width in the design range (360–430px), not by one
+ * lucky width. The measures were chosen so the
+ * arithmetic holds at the range's floor: 3×86 + 58 +
+ * 3×2 of grid, 2×5 of padding and 2×1 of border make a
+ * 334px box against the page column's 336px at 360px.
+ * The digit keys keep their full 86×96 scale
+ * throughout — gaps, padding and the Enter measure are
+ * what gave. count-calculator-box.test.cjs recomputes
+ * this arithmetic from the declared values and fails
+ * if it ever stops holding. */
 
 /* ---- the shared area map, named once per surface ----
  * Both grids below declare the SAME grid-template-areas
  * value; the parity suite (count-staged-entry) pins the
- * two maps identical, so the pads cannot drift apart. */
+ * two maps identical, so the pads cannot drift apart.
+ * Count's tracks are the --np-* measures declared on
+ * the calculator box (below): fixed columns AND rows,
+ * so every key's area is exact and the key fills it —
+ * no key sizes itself. The modal grid's tracks are
+ * fluid (1fr columns, rows under its keys' min-height),
+ * which contains by construction inside its card. */
 .cq-digit-pad {
   display: grid;
-  grid-template-columns: 86px 86px 86px calc(86px * .75);
+  grid-template-columns: var(--np-key-w) var(--np-key-w) var(--np-key-w) var(--np-enter-w);
+  grid-template-rows: repeat(4, var(--np-key-h));
   grid-template-areas:
     "k7 k8 k9 ."
     "k4 k5 k6 ."
     "k1 k2 k3 enter"
     "zero zero del enter";
-  justify-content: center; align-items: center; gap: 6px 4px;
+  justify-content: center; gap: var(--np-gap-y) var(--np-gap-x);
 }
 .cq-digit-pad [data-digit="7"] { grid-area: k7; }
 .cq-digit-pad [data-digit="8"] { grid-area: k8; }
@@ -88,22 +124,21 @@
 .cq-digit-pad [data-digit="0"] { grid-area: zero; }
 .cq-digit-pad [data-action="back"] { grid-area: del; }
 /* The tall Enter: seated in the side column across the
- * bottom two rows, its height is the two rows it spans —
- * the seat rule releases the key class's fixed height,
- * and height is the ONLY key property declared here (a
- * face never lives in the geometry sheet). */
+ * bottom two rows. Like every key it fills its area —
+ * the stretch is stated here because this is the one
+ * key whose area spans two rows, so its fill is the
+ * two rows' height plus the gap between them. (A face
+ * never lives in the geometry sheet.) */
 .cq-digit-pad [data-action="ok"] {
   grid-area: enter; height: auto; align-self: stretch;
 }
 /* The wide zero: it fills its two-column seat and in
- * every other way is a normal key of ITS OWN class — the
- * class's standard key height (the live key's 96px, the
- * small key's 40px — count-quest.css) and the class's
- * glyph, in both its states and the same face. The zero
- * differs only in width (Matt's key-state rule,
- * 2026-12-30): this rule declares the width alone, so
- * no height can leak from the live class into the
- * small zero again. */
+ * every other way is a normal key of ITS OWN class —
+ * the row's height, the pad's one digit glyph, the
+ * class's face, in both its states. The zero differs
+ * only in width (Matt's key-state rule, 2026-12-30):
+ * this rule declares the width alone, so no size can
+ * leak into it again. */
 .cq-key-wide { width: 100%; }
 /* The action keys' glyphs ride the button font size
  * (the lt-icon is 1.15em). */
@@ -121,15 +156,32 @@
  * is sized BY the pad — the keys keep their full
  * kids-game scale (86×96 porcelain, the zero spanning
  * its two columns) and the box grows to fit them, never
- * the other way round. At the top of the box, the entry
+ * the other way round: the box's width below is the
+ * pad's own arithmetic, computed from the --np-*
+ * measures on its rule, so the frame contains the
+ * keyboard by construction. At the top of the box, the entry
  * strip repeats the equation's entry slots (rendered from
  * the same encounter state by the same render) with the
  * question's Hear again in the seat beside them. */
 .cq-calculator {
+  /* The pad's measures, single-source: the pad's grid
+   * (the box's child) is declared from these, and the
+   * box's width below is the same numbers, so grid and
+   * box can never disagree about how wide the keyboard
+   * is. */
+  --np-key-w: 86px; --np-key-h: 96px; --np-enter-w: 58px;
+  --np-gap-x: 2px; --np-gap-y: 6px; --np-pad-x: 5px;
   background: #fff; border: 1px solid rgba(35, 63, 84, .28);
   border-radius: 22px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
-  width: fit-content; max-width: 100%; margin: 0 auto;
-  padding: 12px 10px 14px; box-sizing: border-box;
+  /* The border-box width IS the containment arithmetic:
+   * the grid (three digit columns + the Enter column +
+   * the three column gaps) + the horizontal padding +
+   * the box's own two 1px borders. The keyboard sits
+   * inside with the padding visible on both sides, and
+   * margin auto centres the box in the page column. */
+  width: calc(3 * var(--np-key-w) + var(--np-enter-w) + 3 * var(--np-gap-x) + 2 * var(--np-pad-x) + 2px);
+  max-width: 100%; margin: 0 auto;
+  padding: 12px var(--np-pad-x) 14px; box-sizing: border-box;
 }
 .cq-entry-strip {
   display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
