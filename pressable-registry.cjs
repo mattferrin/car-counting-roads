@@ -1051,6 +1051,29 @@ const ENTRIES = [
     anchors: ['id="chant-replay"'],
   },
   {
+    id: 'wq-submit', kind: 'pressable', pages: ['word-quest'],
+    element: { tag: 'button', id: 'wq-submit', classes: ['wq-submit'] },
+    ancestors: [{ id: 'board' }],
+    // The ✓ submit (the separate-submit model, 2026-12-30):
+    // Button Whites face and raised ledge like every other
+    // pressable, wearing math's confirm green (#17643F — the
+    // keypad ✓ family's own border and ink, green being the
+    // app's correct/go colour) so the answer button reads as
+    // the same gesture in both games. It is hidden whenever
+    // no preview stands, never disabled, so no disabled face
+    // is declared.
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: '#17643F', borderWidth: '2px', borderStyle: 'solid', borderColor: '#17643F', shadow: RAISED },
+      active: { shadow: PRESSED },
+    },
+    claims: [
+      'body:has(> .page .wq-board) #wq-submit',
+      'body:has(> .page .wq-board) #wq-submit:active:not(:disabled)',
+    ],
+    anchors: ['id="wq-submit"'],
+  },
+  {
     id: 'wq-key-live', kind: 'pressable', pages: ['word-quest'],
     element: { tag: 'button', classes: ['wq-key-live'] },
     ancestors: [{ id: 'keyboard' }],

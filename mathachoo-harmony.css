@@ -369,6 +369,7 @@ body:has(> .page .stacked-garages) :is(.play-wheel,.play-road button),
 body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pattern-eraser),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery,
 body:has(> .page .wq-board) #chant-replay,
+body:has(> .page .wq-board) #wq-submit,
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser),
 body:has(> .page .sq-board) :is(.top-home,.pill.sound,.sq-choice,.sq-chip,.pattern-eraser),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery,
@@ -469,6 +470,7 @@ body:has(> .page .stacked-garages) .play-road button[data-action^="leave"].is-ex
 body:has(> .page .stacked-garages) :is(.top-home,.pill.sound,.keypad-key:not(.confirm)) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .wq-board) #chant-replay {border:2px solid var(--pc-rim);color:var(--mh-ink);}
+body:has(> .page .wq-board) #wq-submit {border:2px solid #17643F;color:#17643F;}
 body:has(> .page .cq-board) :is(.top-home,.pill.sound),
 body:has(> .page .sq-board) :is(.top-home,.pill.sound) {border:2px solid var(--pc-rim);color:var(--mh-ink);}
 body:has(> .page .cq-board) :is(#chant-replay, #entry-replay),
@@ -562,6 +564,7 @@ body:has(> .page .stacked-garages) #celebrate-banner :is(.new-mystery,.normal-my
 body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small,.wq-mod,.wq-chip,.wq-big-btn,.wq-mic,.pattern-eraser):active:not(:disabled),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery:active:not(:disabled),
 body:has(> .page .wq-board) #chant-replay:active:not(:disabled),
+body:has(> .page .wq-board) #wq-submit:active:not(:disabled),
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip,.pattern-eraser):active:not(:disabled),
 body:has(> .page .sq-board) :is(.top-home,.pill.sound,.sq-choice,.sq-chip,.pattern-eraser):active:not(:disabled),
 body:has(> .page .cq-board) #celebrate-banner .new-mystery:active:not(:disabled),
@@ -657,6 +660,7 @@ body:has(> .page .wq-board) :is(.top-home,.pill.sound,.wq-key-live,.wq-key-small
 body:has(> .page .wq-board) .pattern-eraser:not(.armed),
 body:has(> .page .wq-board) #celebrate-banner .new-mystery,
 body:has(> .page .wq-board) #chant-replay,
+body:has(> .page .wq-board) #wq-submit,
 body:has(> .page .cq-board) :is(.top-home,.pill.sound,.cq-key-live,.cq-key-small,.cq-chip),
 body:has(> .page .sq-board) :is(.top-home,.pill.sound,.sq-choice,.sq-chip),
 body:has(> .page .cq-board) .pattern-eraser:not(.armed),

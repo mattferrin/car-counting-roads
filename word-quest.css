@@ -73,15 +73,21 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * Part of the game (promoted from the scenario=alpha
  * experiment, 2026-12-28): the line belongs to the completion
  * moment only — when the word is completed and stays in
- * place, a faint a–z line fades in diagonally through the
- * equation, crossing at the letter just answered. The word
- * stays the main thing — the line is small and faint, its
- * target letter stands at full strength, its two alphabet
- * neighbours a step behind the rest. The strip's geometry
- * (each glyph's place along the line, the tilt, the fitted
- * pitch — all measured from the real revealed box and the
- * real card) is set by reading-alpha.js; only the look
- * lives here. */
+ * place, the alphabet fades in across it as a stream of
+ * little boxes on one flowing curve through the answered
+ * letter's box. The look is the one Matt iterated to
+ * approval in mock-ups (2026-12-30): the stream's boxes wear
+ * the answered box's rounded-square style, subdued — varying
+ * pale greys and off-whites, quiet letters, faint borders —
+ * its two neighbours the most present of the greys and a
+ * touch larger, letters far from the answered one fading
+ * further, a whisper-faint path under the boxes. The word
+ * stays the main thing. The stream's geometry (each box's
+ * place and turn along the curve, the glyph-clearance
+ * nudges — all measured from the real revealed box and
+ * scaled from it) is set by reading-alpha.js; only the look
+ * lives here. Sizes ride the --wq-alpha-u scale the module
+ * sets on the wrap. */
 /* The word is centred as a whole in its card, in the question
  * state and the completed state alike (Matt, 2026-12-28): the
  * shared sheets centre the equation only while no celebration
@@ -98,25 +104,50 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * revealed box grows — the word's other letters keep their
  * size, and the shared .q face itself is untouched. */
 .equation .q.revealed { font-size: 1.8em; }
-/* The line runs BEHIND the word's letters: the strip sits at
+/* The line runs BEHIND the word's letters: the stream sits at
  * the equation's floor and every letter span paints above it
- * (the revealed box's solid face occludes the strip's own
- * target glyph — the box's letter IS the station). */
+ * (the answered letter has no stream box — its yellow box IS
+ * the station, and the layout in reading-alpha.js guarantees
+ * no stream glyph is ever covered by it). */
 .equation > span { position: relative; z-index: 1; }
-.wq-alpha { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: wq-fade 700ms ease both, wq-alpha-drift 9s ease-in-out 800ms infinite alternate; }
-/* A slow, subtle drift along the line's own axis. */
-@keyframes wq-alpha-drift { from { transform: translate(0, 0); } to { transform: translate(9px, -3px); } }
-.wq-alpha-strip { position: absolute; left: 0; top: 0; height: 20px; }
-.wq-alpha-strip span {
-  position: absolute; top: 50%; transform: translateY(-50%);
-  width: 16px; text-align: center;
-  font-size: 13px; font-weight: 700; line-height: 1;
-  color: var(--mh-muted); opacity: .38;
+.wq-alpha { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: wq-fade 700ms ease both; }
+/* The whisper-faint path under the boxes, joining their
+ * centres across the whole card. */
+.wq-alpha-path { position: absolute; overflow: visible; }
+.wq-alpha-path path {
+  fill: none; stroke: rgba(122, 110, 85, .07);
+  stroke-width: calc(13px * var(--wq-alpha-u, 1));
+  stroke-linejoin: round; stroke-linecap: round;
 }
-.wq-alpha-strip span.wq-alpha-near { opacity: .72; }
-.wq-alpha-strip span.wq-alpha-target {
-  color: var(--mh-ink); opacity: 1; font-size: 17px; font-weight: 800;
+/* A stream box: the answered box's rounded square, subdued.
+ * Its centre and turn are set inline by reading-alpha.js
+ * (translate(-50%, -50%) rotate(…)); size, face and letter
+ * live here, scaled by the module's --wq-alpha-u. */
+.wq-alpha-cell {
+  position: absolute; display: flex; align-items: center; justify-content: center;
+  width: calc(23px * var(--wq-alpha-u, 1)); height: calc(23px * var(--wq-alpha-u, 1));
+  border-radius: calc(6px * var(--wq-alpha-u, 1));
+  border: 1px solid rgba(120, 112, 95, .12);
+  box-shadow: 0 1px 2px rgba(90, 75, 40, .12);
+  font-size: calc(11.5px * var(--wq-alpha-u, 1)); font-weight: 800; line-height: 1;
+  color: #a39d8e; background: #eceade;
 }
+/* The varying pale fills, assigned per letter by the module. */
+.wq-alpha-g0 { background: #f0ede1; }
+.wq-alpha-g1 { background: #eae7d9; }
+.wq-alpha-g2 { background: #f4f1e7; }
+.wq-alpha-g3 { background: #e5e1d1; }
+.wq-alpha-g4 { background: #edeade; }
+.wq-alpha-g5 { background: #e9e5d6; }
+/* The answered letter's two neighbours: the most present of
+ * the greys, a touch larger. */
+.wq-alpha-cell.wq-alpha-near {
+  width: calc(26px * var(--wq-alpha-u, 1)); height: calc(26px * var(--wq-alpha-u, 1));
+  font-size: calc(13.5px * var(--wq-alpha-u, 1));
+  background: #d9d4c2; color: #6f6a5d; border-color: rgba(110, 100, 80, .25);
+}
+/* Letters far from the answered one recede further. */
+.wq-alpha-cell.wq-alpha-far { opacity: .55; }
 
 /* ---- the keyboard ----
  * One QWERTY surface in its true layout. Rows keep their
@@ -271,6 +302,43 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   45% { transform: scale(1.4); }
   100% { transform: scale(1); }
 }
+
+/* The previewed picture (the separate-submit model,
+ * 2026-12-30): a dashed outline — Pattern's dashed language
+ * for a thing that is present but not yet real — in the
+ * board's neutral control line, never the green ring (that
+ * is the correct answer's alone, and it is solid). The chip
+ * keeps its registered Button Whites face; the outline is
+ * the only paint. */
+.wq-chip.wq-chip-preview { outline: 3px dashed var(--mh-control-line); outline-offset: 2px; }
+
+/* The previewed letter in the blank: the letter stands in
+ * the .q box faint and muted — visibly there, visibly not
+ * yet the answer (the landed letters stand at full strength
+ * beside it). Only the preview glyph fades; the box and the
+ * filled letters keep their faces. */
+.equation .q .wq-preview-letter { color: var(--mh-muted); opacity: .55; }
+
+/* ---- the ✓ submit row ----
+ * The button's face and ledge are Button Whites via the
+ * harmony sheet (registered in pressable-registry.cjs);
+ * only its geometry lives here. The row centres the button
+ * under the board for either operation, and the hidden
+ * attribute is the whole visibility rule (hide, don't
+ * disable): reading-submit.js derives it from the standing
+ * preview. */
+.wq-submit-row { display: flex; justify-content: center; margin-top: 14px; }
+.wq-submit-row[hidden] { display: none; }
+.wq-submit {
+  font: inherit; cursor: pointer; width: 84px; height: 64px;
+  border-radius: 16px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+/* (Its border and ink — math's confirm green, #17643F, the
+ * ✓ family's own colour — are declared in the harmony sheet
+ * beside Hear again's, where this page's one-off button
+ * faces live.) */
+.wq-submit-icon { width: 36px; height: 36px; }
 
 /* ---- the big word buttons ---- */
 .wq-big-btn {

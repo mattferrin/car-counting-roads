@@ -16,14 +16,11 @@ const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-glyph-centre.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
+const scripts = ['profiles.js', 'word-quest-settings.js', 'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'reading-glyph-centre.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
-  'celebration-fallback.js',
-  'quest-celebration.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'word-quest.js']
+  'celebration-fallback.js', 'quest-celebration.js',
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 /* Async blocks (the canonical clip chant settles in promise
@@ -71,27 +68,20 @@ function bootVoices(url, voices, settings) {
 {
   ok(html.includes('id="icon-caps"'), 'icons: the page sprite carries a caps symbol');
   const capsSym = /<symbol id="icon-caps"[\s\S]*?<\/symbol>/.exec(html)[0];
-  eq((capsSym.match(/<path/g) || []).length, 2,
-    'icons: caps is the arrow over a base bar (two strokes, one symbol)');
+  eq((capsSym.match(/<path/g) || []).length, 2, 'icons: caps is the arrow over a base bar (two strokes, one symbol)');
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
   const doc = start(dom);
   const caps = doc.getElementById('caps-btn');
   const shift = doc.getElementById('shift-btn');
-  eq(caps.querySelector('use').getAttribute('href'), '#icon-caps',
-    'icons: Caps wears the caps mark');
-  eq(shift.querySelector('use').getAttribute('href'), '#icon-shift',
-    'icons: Shift wears the up-arrow');
+  eq(caps.querySelector('use').getAttribute('href'), '#icon-caps', 'icons: Caps wears the caps mark');
+  eq(shift.querySelector('use').getAttribute('href'), '#icon-shift', 'icons: Shift wears the up-arrow');
   eq(caps.textContent.trim(), '', 'icons: no text label rides the Caps key');
   eq(shift.textContent.trim(), '', 'icons: no text label rides the Shift key');
-  eq(caps.getAttribute('aria-label'), 'Caps lock',
-    'icons: Caps keeps its name for assistive tech');
-  eq(shift.getAttribute('aria-label'), 'Shift',
-    'icons: Shift keeps its name for assistive tech');
+  eq(caps.getAttribute('aria-label'), 'Caps lock', 'icons: Caps keeps its name for assistive tech');
+  eq(shift.getAttribute('aria-label'), 'Shift', 'icons: Shift keeps its name for assistive tech');
   const replay = doc.getElementById('chant-replay');
-  eq(replay.textContent.trim(), 'Hear again',
-    'hear again: the label is two early-reader words');
-  eq(replay.querySelector('use').getAttribute('href'), '#lt-controls-speak',
-    'hear again: the shared speaker artwork, one source');
+  eq(replay.textContent.trim(), 'Hear again', 'hear again: the label is two early-reader words');
+  eq(replay.querySelector('use').getAttribute('href'), '#lt-controls-speak', 'hear again: the shared speaker artwork, one source');
   dom.window.close();
 }
 
@@ -110,12 +100,9 @@ function bootVoices(url, voices, settings) {
     { minSounds: 4, maxSounds: 5 });
   const doc = start(dom);
   const w = dom.window;
-  deep(heard.map((u) => u.text), [],
-    'no device channel: TACO never falls back to device speech');
-  eq(w.ReadingQuest.chantVoices.mode, 'clips-silent',
-    'no device channel: the report names the visual-only chant');
-  eq(doc.getElementById('trio-zone').hidden, false,
-    'no device channel: the visual chant completes and the choices appear');
+  deep(heard.map((u) => u.text), [], 'no device channel: TACO never falls back to device speech');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips-silent', 'no device channel: the report names the visual-only chant');
+  eq(doc.getElementById('trio-zone').hidden, false, 'no device channel: the visual chant completes and the choices appear');
   dom.window.close();
 }
 
@@ -180,15 +167,11 @@ pending.push((async () => {
   const doc = start(dom);
   const w = dom.window;
   await flush();
-  deep(played, ['audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3',
-      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-cat.mp3'],
+  deep(played, ['audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-cat.mp3'],
     'clips: CAT chants whole (girl) / kuh (boy) / kuh (girl) / whole (boy) — the sound repeated, no fragments');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'clips: no device speech sounds for a bank word');
-  eq(w.ReadingQuest.chantVoices.mode, 'clips',
-    'clips: the chant reports the canonical-clip mode it used');
-  eq(doc.getElementById('trio-zone').hidden, false,
-    'clips: the clip chant completes and the choices appear');
+  ok(!played.some((p) => p.indexOf('device:') === 0), 'clips: no device speech sounds for a bank word');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips', 'clips: the chant reports the canonical-clip mode it used');
+  eq(doc.getElementById('trio-zone').hidden, false, 'clips: the clip chant completes and the choices appear');
   // Warming fetched exactly the active words' clips (cat,
   // dog and sun at the 3-to-3 span — sun ships since the
   // homophone amendment: its boy whole-word take says the
@@ -196,18 +179,13 @@ pending.push((async () => {
   // homophone): each word's whole clip in both voices, plus
   // the letter clips of its units' sounds in both voices
   // (cat kuh/ah/tuh, dog duh/aw/guh, sun sss/uh/nnn — uh won by the edge-case experiment; fetched now).
-  eq(fetched.length, 24,
-    'clips: warming fetched the active words only (3 whole x 2 voices + 9 vouched sounds x 2 voices)');
+  eq(fetched.length, 24, 'clips: warming fetched the active words only (3 whole x 2 voices + 9 vouched sounds x 2 voices)');
   ok(fetched.includes('audio/girl/word-cat.mp3') &&
-     fetched.includes('audio/boy/letter-sound-kuh.mp3'),
-    'clips: the first word\u2019s whole and sound clips were warmed');
+     fetched.includes('audio/boy/letter-sound-kuh.mp3'), 'clips: the first word\u2019s whole and sound clips were warmed');
   ok(fetched.includes('audio/boy/word-sun.mp3') &&
-     fetched.includes('audio/girl/letter-sound-sss.mp3'),
-    'clips: sun clips were warmed — it is silent no longer');
-  ok(!fetched.some((u) => /-seg\.mp3/.test(u)),
-    'clips: no segmented fragment clip is ever fetched — the form is retired');
-  ok(!fetched.some((u) => /word-(cake|kite|taco)/.test(u)),
-    'clips: no bulk download — inactive and out-of-bank words stay unfetched');
+     fetched.includes('audio/girl/letter-sound-sss.mp3'), 'clips: sun clips were warmed — it is silent no longer');
+  ok(!fetched.some((u) => /-seg\.mp3/.test(u)), 'clips: no segmented fragment clip is ever fetched — the form is retired');
+  ok(!fetched.some((u) => /word-(cake|kite|taco)/.test(u)), 'clips: no bulk download — inactive and out-of-bank words stay unfetched');
   dom.window.close();
 })());
 pending.push((async () => {
@@ -227,13 +205,10 @@ pending.push((async () => {
   await flush();
   doc.getElementById('chant-replay').click();
   await flush();
-  deep(played, ['audio/girl/word-taco.mp3', 'audio/boy/letter-sound-tuh.mp3',
-      'audio/girl/letter-sound-tuh.mp3', 'audio/boy/word-taco.mp3'],
+  deep(played, ['audio/girl/word-taco.mp3', 'audio/boy/letter-sound-tuh.mp3', 'audio/girl/letter-sound-tuh.mp3', 'audio/boy/word-taco.mp3'],
     'clips: TACO chants whole (girl) / tuh (boy) / tuh (girl) / whole (boy) from the canonical clips');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'clips: no device speech sounds for a 4-sound word');
-  eq(w.ReadingQuest.chantVoices.mode, 'clips',
-    'clips: TACO reports the canonical-clip mode');
+  ok(!played.some((p) => p.indexOf('device:') === 0), 'clips: no device speech sounds for a 4-sound word');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips', 'clips: TACO reports the canonical-clip mode');
   dom.window.close();
 })());
 {
@@ -246,12 +221,9 @@ pending.push((async () => {
     [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
   const doc = start(dom);
   const w = dom.window;
-  deep(heard.map((u) => u.text), [],
-    'clips-silent: CAT never falls back to the device voice');
-  eq(w.ReadingQuest.chantVoices.mode, 'clips-silent',
-    'clips-silent: the report names the visual-only chant');
-  eq(doc.getElementById('trio-zone').hidden, false,
-    'clips-silent: the visual chant completes and the choices appear');
+  deep(heard.map((u) => u.text), [], 'clips-silent: CAT never falls back to the device voice');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips-silent', 'clips-silent: the report names the visual-only chant');
+  eq(doc.getElementById('trio-zone').hidden, false, 'clips-silent: the visual chant completes and the choices appear');
   dom.window.close();
 }
 
@@ -274,20 +246,16 @@ pending.push((async () => {
     deep(played.slice(at, at + want.length), want, label);
   };
   await chant('taco', 2,
-    ['audio/girl/word-taco.mp3', 'audio/boy/letter-sound-kuh.mp3',
-     'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-taco.mp3'],
+    ['audio/girl/word-taco.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-taco.mp3'],
     'medial: TACO at its middle C chants whole / kuh x3 / whole');
   await chant('sun', 1,
-    ['audio/boy/word-sun.mp3', 'audio/girl/letter-sound-uh.mp3',
-     'audio/boy/letter-sound-uh.mp3', 'audio/girl/letter-sound-uh.mp3', 'audio/boy/word-sun.mp3'],
+    ['audio/boy/word-sun.mp3', 'audio/girl/letter-sound-uh.mp3', 'audio/boy/letter-sound-uh.mp3', 'audio/girl/letter-sound-uh.mp3', 'audio/boy/word-sun.mp3'],
     'upgraded anchor: SUN at its middle U chants whole / uh x3 / whole');
-  await chant('pig', 1, ['audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
-    'silent anchor: PIG at its middle I chants whole / whole — no middle');
+  await chant('pig', 1, ['audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'], 'silent anchor: PIG at its middle I chants whole / whole — no middle');
   await chant('cake', 1, ['audio/boy/word-cake.mp3', 'audio/boy/letter-sound-ay.mp3',
      'audio/boy/letter-sound-ay.mp3', 'audio/boy/letter-sound-ay.mp3', 'audio/boy/word-cake.mp3'],
     'boy-only anchor: CAKE at its middle A chants whole / ay x3 (the boy clip in both slots) / whole');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'silent anchor: no device speech sounds for a silent sound');
+  ok(!played.some((p) => p.indexOf('device:') === 0), 'silent anchor: no device speech sounds for a silent sound');
   dom.window.close();
 })());
 
@@ -305,8 +273,7 @@ pending.push((async () => {
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = start(dom);
   const w = dom.window;
-  await until(() => doc.querySelectorAll('.wq-chip').length === 3,
-    'the decode trio reveals');
+  await until(() => doc.querySelectorAll('.wq-chip').length === 3, 'the decode trio reveals');
   deep(played, [], 'rival (decode): the encounter opens silent — no chant before the answer');
   const clips = w.ReadingWordClips;
   eq(clips.phrases['praise-good'], true, 'correct: "Good job!" is vouched in the manifest');
@@ -318,32 +285,36 @@ pending.push((async () => {
   eq(clips.phrases['almost-c-ss'], true, 'rival (encoding): the C-on-/s/ almost line is vouched');
   ok(clips.phrases['praise-almost'] && clips.phrases['praise-great'],
     'manifest: the old ladder stays vouched — as the slices\u2019 sources (no response in either subject speaks them whole since Count\u2019s rebalance)');
-  ok(clips.rivals.city && clips.rivals.city.whole,
-    'rival (decode): CITY — a non-bank rival word — has vouched clips');
+  ok(clips.rivals.city && clips.rivals.city.whole, 'rival (decode): CITY — a non-bank rival word — has vouched clips');
   ok(Object.values(clips.clips).every((e) => e.whole && !('seg' in e)) &&
-     Object.values(clips.rivals).every((e) => e.whole && !('seg' in e)),
-    'manifest: no segmented entry survives anywhere — fragments are retired');
+     Object.values(clips.rivals).every((e) => e.whole && !('seg' in e)), 'manifest: no segmented entry survives anywhere — fragments are retired');
   const chips = [...doc.querySelectorAll('.wq-chip')];
   eq(chips.length, 3, 'rival (decode): the trio is up');
   chips.find((b) => b.dataset.role === 'rival').click();
-  await until(() => played.length === 5, 'the rival response plays');
-  deep(played, ['audio/girl/almost-kite.mp3', 'audio/boy/word-kite.mp3', 'audio/girl/letter-sound-kuh.mp3',
-      'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-kite.mp3'],
-    'rival (decode): the almost line (girl), then KITE whole (boy) / kuh (girl) / kuh (boy) / whole (girl)');
+  await until(() => played.length === 1, 'the rival tap hears its word');
+  deep(played, ['audio/girl/word-kite.mp3'], 'rival (decode): the tap hears the rival\u2019s word only — no response fires');
+  doc.getElementById('wq-submit').click();
+  await until(() => played.length === 6, 'the rival response plays');
+  deep(played.slice(1), ['audio/boy/almost-kite.mp3', 'audio/girl/word-kite.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-kite.mp3'],
+    'rival (decode): the SUBMIT fires the almost line (boy — the tap\u2019s hearing took the girl lead), then KITE whole (girl) / kuh (boy) / kuh (girl) / whole (boy)');
   ok(!played.some((p) => p.includes('praise-')), 'rival (decode): NO praise in the rival response');
-  eq(doc.getElementById('celebrate-banner').hidden, true, 'rival (decode): the tap does not complete the word');
+  eq(doc.getElementById('celebrate-banner').hidden, true, 'rival (decode): the submit does not complete the word');
   ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')), 'rival (decode): every choice stays live');
   ok(w.ReadingQuest.statText().includes('Encounters completed: 0'), 'rival (decode): the encounter state is untouched');
   const targetChip = chips.find((b) => b.dataset.role === 'target');
   targetChip.click();
+  ok(!targetChip.classList.contains('wq-chip-correct'), 'correct (decode): the target tap alone marks nothing — it hears and previews');
+  await until(() => played.length === 7, 'the target tap hears its word');
+  eq(played[6], 'audio/girl/word-cat.mp3', 'correct (decode): the target tap hears CAT\u2019s whole word');
+  doc.getElementById('wq-submit').click();
   ok(targetChip.classList.contains('wq-chip-correct') &&
-     targetChip.classList.contains('wq-chip-hero'),
-    'correct (decode): the chosen picture takes the green ring and the hero lift in the tap\u2019s own frame');
+     targetChip.classList.contains('wq-chip-hero'), 'correct (decode): the chosen picture takes the green ring and the hero lift in the submit\u2019s own frame');
   ok(chips.every((b) => b === targetChip || b.classList.contains('wq-chip-recede')),
     'correct (decode): the pictures not chosen recede in the same frame — the choice reads as made');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'correct (decode): the party waits for the sequence');
-  await until(() => played.length === 11, 'the correct response plays');
-  deep(played.slice(5), ['audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3', 'audio/boy/word-cat.mp3',
+  await until(() => played.length === 13, 'the correct response plays');
+  deep(played.slice(7), ['audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3', 'audio/boy/word-cat.mp3',
       'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-cat.mp3'],
     'correct (decode): the praise — "Good job!" (boy), "You\'re right." (girl) — then CAT whole / kuh / kuh / whole, then the party');
   ok(!played.some((p) => p.includes('praise-great')), 'correct (decode): the retired "Great job" never sounds');
@@ -362,49 +333,48 @@ pending.push((async () => {
   const key = (g) => [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === g);
   key('k').click();
-  eq(key('k').disabled, true,
-    'rival (encoding): the tap still locks the rival key — its settled behaviour');
-  await until(() => played.length === 5, 'the rival response plays');
-  deep(played, ['audio/girl/almost-k-ka.mp3', 'audio/boy/word-kite.mp3', 'audio/girl/letter-sound-kuh.mp3',
-      'audio/boy/letter-sound-kuh.mp3', 'audio/girl/word-kite.mp3'],
-    'rival (encoding): the almost line (girl — "Almost! Letter K says ka too."), then KITE\'s chant in the new form');
+  eq(key('k').disabled, false, 'rival (encoding): the tap locks nothing — it hears and previews');
+  await until(() => played.length === 1, 'the rival tap sounds');
+  eq(played[0], 'audio/girl/letter-sound-kuh.mp3', 'rival (encoding): the rival tap speaks the sound it shares, kuh');
+  doc.getElementById('wq-submit').click();
+  eq(key('k').disabled, true, 'rival (encoding): the SUBMIT locks the rival key — its settled behaviour');
+  await until(() => played.length === 6, 'the rival response plays');
+  deep(played.slice(1), ['audio/boy/almost-k-ka.mp3', 'audio/girl/word-kite.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-kite.mp3'],
+    'rival (encoding): the almost line (boy — "Almost! Letter K says ka too."; the tap\u2019s hearing took the girl lead), then KITE\'s chant in the new form');
   ok(!played.some((p) => p.includes('praise-')), 'rival (encoding): NO praise in the rival response');
   const cKey = key('c');
   cKey.click();
-  eq(cKey.disabled, true,
-    'correct (encoding): the finished board is inert under its spoken sequence');
-  eq(doc.getElementById('celebrate-banner').hidden, true,
-    'correct (encoding): the party waits for the praise and the sequence');
-  await until(() => played.length === 12, 'the correct response plays');
-  deep(played.slice(5), ['audio/boy/letter-name-c.mp3', 'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
-      'audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3',
-      'audio/boy/word-cat.mp3'],
-    'correct (encoding): the tapped letter\u2019s NAME leads (boy), then the praise — "Good job!" (girl), "You\'re right." (boy) — then CAT whole / kuh / kuh / whole, then the party');
-  ok(!played.slice(5).some((p) => p.includes('praise-great')), 'correct (encoding): the retired "Great job" never sounds');
-  eq(doc.getElementById('celebrate-banner').hidden, false,
-    'correct (encoding): the party presents when the sequence ends');
-  ok(!/K says|CAT takes C/.test(doc.getElementById('cheer').textContent),
-    'rival (encoding): the party never mentions the rival');
-  ok(!played.slice(5).some((p) => p.includes('kite')),
-    'correct (encoding): the completion sequence is the target\'s, never the rival\'s');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'rival (encoding): no device speech anywhere in the flow');
+  await until(() => played.length === 7, 'the target tap sounds');
+  eq(played[6], 'audio/girl/letter-sound-kuh.mp3', 'correct (encoding): the target tap speaks the unit\u2019s sound');
+  eq(cKey.disabled, false, 'correct (encoding): the tap leaves the board live — nothing has landed');
+  doc.getElementById('wq-submit').click();
+  eq(cKey.disabled, true, 'correct (encoding): the finished board is inert under its spoken sequence');
+  eq(doc.getElementById('celebrate-banner').hidden, true, 'correct (encoding): the party waits for the praise and the sequence');
+  await until(() => played.length === 14, 'the correct response plays');
+  deep(played.slice(7), ['audio/boy/letter-name-c.mp3', 'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
+      'audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-cat.mp3'],
+    'correct (encoding): the submitted letter\u2019s NAME leads (boy), then the praise — "Good job!" (girl), "You\'re right." (boy) — then CAT whole / kuh / kuh / whole, then the party');
+  ok(!played.slice(7).some((p) => p.includes('praise-great')), 'correct (encoding): the retired "Great job" never sounds');
+  eq(doc.getElementById('celebrate-banner').hidden, false, 'correct (encoding): the party presents when the sequence ends');
+  ok(!/K says|CAT takes C/.test(doc.getElementById('cheer').textContent), 'rival (encoding): the party never mentions the rival');
+  ok(!played.slice(7).some((p) => p.includes('kite')), 'correct (encoding): the completion sequence is the target\'s, never the rival\'s');
+  ok(!played.some((p) => p.indexOf('device:') === 0), 'rival (encoding): no device speech anywhere in the flow');
   dom.window.close();
 })());
 
 /* ---- the alphabet line (Matt, 2026-12-28): post-answer ----
- * Never there while the question is open; when the word is
- * completed the faint alphabet fades in across it, crossing
- * at the letter just answered. The alpha link completes its
- * seeded CAT on arrival, landing on that moment (Matt's
- * 2026-12-30 screenshot showed no alphabet at all: the old
- * fixed pitch hid both neighbours behind the station box
- * and the fixed tilt left the card's clip — the layout is
- * measured from the real box and card now; the pins below
- * pin its structure in this layout-less world). */
+ * Never there while the question is open; when the word is completed
+ * the alphabet fades in as a stream of little boxes on one flowing curve through the answered letter's
+ * box — the mock-approved look (2026-12-30), detailed in
+ * reading-alpha.js. The alpha link completes its CAT on
+ * arrival; the layout scales from the real box, which
+ * measures zero here, so the scale floors at the mock's own
+ * (u = 1) and the pins pin structure at mock scale. */
 function pickLive(doc, letter) {
   [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === letter).click();
+  doc.getElementById('wq-submit').click();
 }
 {
   const { dom } = bootVoices(
@@ -412,34 +382,37 @@ function pickLive(doc, letter) {
     [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
   const doc = start(dom);
   const w = dom.window;
-  eq(w.ReadingSession.parseScenario('#v=1&kind=reading&scenario=alpha',
-    '/test/word-quest.html').scenario, 'alpha', 'alpha: the link parses');
+  eq(w.ReadingSession.parseScenario('#v=1&kind=reading&scenario=alpha', '/test/word-quest.html').scenario, 'alpha', 'alpha: the link parses');
   ok(w.ReadingSession.SCENARIOS.includes('alpha'), 'alpha: scenario registered');
   eq(doc.getElementById('trio-zone').hidden, false, 'alpha: lands on the encounter');
   eq(doc.querySelector('.q.revealed').textContent, 'c', 'alpha: lands completed, c revealed');
   eq(doc.getElementById('celebrate-banner').hidden, false, 'alpha: completed on arrival');
   const line = doc.querySelector('.wq-alpha');
   ok(line, 'alpha: the alphabet line is already across the completed word');
-  const spans = [...line.querySelectorAll('.wq-alpha-strip span')];
-  eq(spans.length, 26, 'alpha: the line is the whole alphabet');
-  eq(spans.map((s) => s.textContent).join(''), 'abcdefghijklmnopqrstuvwxyz', 'alpha: a to z, in order');
-  eq(spans[2].className, 'wq-alpha-target', 'alpha: c at full strength');
-  eq(spans[1].className, 'wq-alpha-near', 'alpha: b neighbours c');
-  eq(spans[3].className, 'wq-alpha-near', 'alpha: d neighbours c');
-  eq(spans[0].className, '', 'alpha: the rest of the line stays faint');
+  eq(line.style.getPropertyValue('--wq-alpha-u'), '1', 'alpha: scale from the box (mock floor here)');
+  const spans = [...line.querySelectorAll('.wq-alpha-cell')];
+  ok(spans.length === 25 && spans.map((s) => s.textContent).join('') === 'abdefghijklmnopqrstuvwxyz',
+    'alpha: a to z in order, c missing — its yellow box is the station');
+  eq(spans[1].className, 'wq-alpha-cell wq-alpha-g1 wq-alpha-near', 'alpha: b neighbours c');
+  eq(spans[2].className, 'wq-alpha-cell wq-alpha-g3 wq-alpha-near', 'alpha: d neighbours c');
+  ok(spans[0].className === 'wq-alpha-cell wq-alpha-g0' && spans.some((s) => s.className.includes('wq-alpha-g5')),
+    'alpha: the pale fills vary by letter');
+  ok(!spans[10].className.includes('wq-alpha-far') && spans[11].className.includes('wq-alpha-far') && spans[24].className.includes('wq-alpha-far'),
+    'alpha: the fade starts past 9 away (l full, m and z faded)');
   const lefts = spans.map((s) => parseFloat(s.style.left));
-  ok(lefts.every((v, i) => i === 0 || v > lefts[i - 1]), 'alpha: glyphs stream in order');
-  eq(lefts[2] - lefts[1], 20, 'alpha: b one station gap from c');
-  eq(lefts[3] - lefts[2], 20, 'alpha: d one station gap from c');
-  eq(lefts[1] - lefts[0], 8, 'alpha: the pitch past the neighbours (down)');
-  eq(lefts[4] - lefts[3], 8, 'alpha: the pitch past the neighbours (up)');
-  eq(line.querySelector('.wq-alpha-strip').style.transformOrigin,
-    (lefts[2] + 8) + 'px 50%', 'alpha: the strip turns about c');
+  ok(lefts.every((v, i) => i === 0 || v > lefts[i - 1]), 'alpha: boxes stream in order');
+  ok(lefts[1] - lefts[0] === 23.5 && lefts[2] - lefts[1] === 47 && lefts[3] - lefts[2] === 23.5, 'alpha: the pitch, snug either side');
+  const tops = spans.map((s) => parseFloat(s.style.top));
+  ok(tops[1] < 0 && Math.abs(tops[2] - 14.22) < 0.05, 'alpha: the curve dives through the station');
+  const tilt = (s) => parseFloat(s.style.transform.match(/rotate\((-?[\d.]+)deg\)/)[1]);
+  ok(spans.every((s) => Math.abs(tilt(s)) <= 32) && tilt(spans[1]) === tilt(spans[2]),
+    'alpha: boxes turn with the curve, clamped, symmetric about the station');
+  const dAttr = (line.querySelector('.wq-alpha-path path') || { getAttribute: () => '' }).getAttribute('d');
+  ok(dAttr.split(' L').length === 26, 'alpha: the soft path joins all 26 centres, the station included');
   dom.window.close();
 }
 {
-  // The line is the game's, not the link's: an ordinary
-  // encounter earns it too, and Next leaves it behind.
+  // The line is the game's, not the link's: an ordinary encounter earns it too, and Next leaves it behind.
   const { dom } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
@@ -449,41 +422,37 @@ function pickLive(doc, letter) {
   ok(doc.querySelector('.wq-alpha'), 'alpha: the ordinary completion earns the line');
   doc.getElementById('new-mystery').click();
   eq(doc.getElementById('celebrate-banner').hidden, true, 'alpha: Next moves on');
-  eq(doc.querySelector('.wq-alpha'), null,
-    'alpha: the next question opens without the line');
+  eq(doc.querySelector('.wq-alpha'), null, 'alpha: the next question opens without the line');
   dom.window.close();
 }
 
 /* ---- the letter clips (Matt, 2026-12-28) ----
- * No device voice speaks for a KEY: decoding's free key taps
- * play the letter's SOUND clip, encoding's minor-key taps
- * and wrong-pick feedback play the letter's NAME clip — the
- * canonical letter clips (reading-letter-clips.js), voices
- * alternating across taps; a letter the gate did not vouch
- * for would be silent. The clips sound through the same
- * harness as the chant above. */
+ * No device voice speaks for a KEY: key taps play the
+ * letter's SOUND clip (decoding's free taps, encoding's
+ * live taps under the separate-submit model), encoding's
+ * minor-key taps play the letter's NAME clip, and a wrong
+ * submit's feedback plays the NAME — the canonical letter
+ * clips (reading-letter-clips.js), voices alternating
+ * across taps; a letter the gate did not vouch for would
+ * be silent. The clips sound through the same harness as
+ * the chant above. */
 pending.push((async () => {
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = start(dom);
-  await until(() => !doc.getElementById('decode-zone').hidden,
-    'the decode choices appear');
+  await until(() => !doc.getElementById('decode-zone').hidden, 'the decode choices appear');
   const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
   const base = played.length;
   key('c').click();
   await until(() => played.length > base, 'the c key sounds');
-  eq(played[base], 'audio/girl/letter-sound-kuh.mp3',
-    'letter clips: a decode key tap plays the letter\'s SOUND clip (the girl leads)');
+  eq(played[base], 'audio/girl/letter-sound-kuh.mp3', 'letter clips: a decode key tap plays the letter\'s SOUND clip (the girl leads)');
   key('a').click();
   await until(() => played.length > base + 1, 'the a key sounds');
-  eq(played[base + 1], 'audio/boy/letter-sound-ah.mp3',
-    'letter clips: the next tap alternates to the boy');
+  eq(played[base + 1], 'audio/boy/letter-sound-ah.mp3', 'letter clips: the next tap alternates to the boy');
   key('t').click();
   await until(() => played.length > base + 2, 'the t key sounds');
-  eq(played[base + 2], 'audio/girl/letter-sound-tuh.mp3',
-    'letter clips: the taps keep alternating across the word');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'letter clips: no device speech sounds for a key tap');
+  eq(played[base + 2], 'audio/girl/letter-sound-tuh.mp3', 'letter clips: the taps keep alternating across the word');
+  ok(!played.some((p) => p.indexOf('device:') === 0), 'letter clips: no device speech sounds for a key tap');
   dom.window.close();
 })());
 pending.push((async () => {
@@ -491,22 +460,23 @@ pending.push((async () => {
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh');
   const doc = start(dom);
   await flush();
-  eq(doc.getElementById('trio-zone').hidden, false,
-    'letter clips: the chant completes and the keys are up');
+  eq(doc.getElementById('trio-zone').hidden, false, 'letter clips: the chant completes and the keys are up');
   const base = played.length;
   doc.querySelector('.wq-key-small[data-letter="w"]').click();
   await until(() => played.length > base, 'the minor key sounds its name');
-  eq(played[base], 'audio/boy/letter-name-w.mp3',
-    'letter clips: a minor-key tap plays the letter\'s NAME clip');
+  eq(played[base], 'audio/boy/letter-name-w.mp3', 'letter clips: a minor-key tap plays the letter\'s NAME clip');
   const wrong = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => !['c', 'k'].includes(b.dataset.letter));
   wrong.click();
-  await until(() => played.length > base + 1, 'the wrong pick sounds its name');
-  eq(played[base + 1],
-    'audio/girl/letter-name-' + wrong.dataset.letter + '.mp3',
-    'letter clips: a wrong pick answers with its NAME clip, the other voice');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'letter clips: no device speech sounds for a name tap');
+  await until(() => played.length > base + 1, 'the wrong tap sounds its sound');
+  eq(played[base + 1], 'audio/girl/letter-sound-' + ({ x: 'ks', v: 'vvv' })[wrong.dataset.letter] + '.mp3',
+    'letter clips: a wrong tap speaks its SOUND clip, the other voice');
+  const base2 = played.length;
+  doc.getElementById('wq-submit').click();
+  await until(() => played.length > base2, 'the wrong submit sounds its name');
+  eq(played[base2], 'audio/boy/letter-name-' + wrong.dataset.letter + '.mp3',
+    'letter clips: a wrong SUBMIT answers with its NAME clip');
+  ok(!played.some((p) => p.indexOf('device:') === 0), 'letter clips: no device speech sounds for a name tap');
   dom.window.close();
 })());
 pending.push((async () => {
@@ -521,17 +491,13 @@ pending.push((async () => {
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
   const doc = start(dom);
-  await until(() => !doc.getElementById('decode-zone').hidden,
-    'the decode choices appear');
+  await until(() => !doc.getElementById('decode-zone').hidden, 'the decode choices appear');
   const base = played.length;
   doc.querySelector('[data-letter="c"]').click();
   await until(() => played.slice(base)
-      .includes('audio/girl/letter-sound-kuh.mp3'),
-    'the key tap still sounds');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'click-fade: speech (the letter clips) is not music — a tap never fades it');
-  eq(doc.getElementById('decode-zone').hidden, false,
-    'click-fade: the encounter stays live after the tap');
+      .includes('audio/girl/letter-sound-kuh.mp3'), 'the key tap still sounds');
+  ok(!played.some((p) => p.indexOf('device:') === 0), 'click-fade: speech (the letter clips) is not music — a tap never fades it');
+  eq(doc.getElementById('decode-zone').hidden, false, 'click-fade: the encounter stays live after the tap');
   dom.window.close();
 })());
 
@@ -551,44 +517,36 @@ pending.push((async () => {
   const binding = read('word-quest-celebration.js');
   const testMapSrc = read('scripts/test-map.cjs');
   ok(!/speechSynthesis|SpeechSynthesisUtterance/.test(controller) &&
-     !/\.speak\(/.test(controller),
-    'no-device: the controller carries no device-speech machinery');
-  ok(!/SpeechSynthesisUtterance|getVoices/.test(voicesSrc),
-    'no-device: the voices module has no device channel');
+     !/\.speak\(/.test(controller), 'no-device: the controller carries no device-speech machinery');
+  ok(!/SpeechSynthesisUtterance|getVoices/.test(voicesSrc), 'no-device: the voices module has no device channel');
   ok(!/speechSynthesis|\.speak\(/.test(decodeSrc) &&
      decodeSrc.includes('S.speakSound') &&
-     decodeSrc.includes('S.speakBlend'),
-    'no-device: decode speaks only through the clip doors');
-  ok(!controller.includes('Have a great rest of your day'),
-    'no-device: the party farewell line is retired');
+     decodeSrc.includes('S.speakBlend') &&
+     decodeSrc.includes('S.speakWord'), 'no-device: decode speaks only through the clip doors');
+  ok(!controller.includes('Have a great rest of your day'), 'no-device: the party farewell line is retired');
   ok(letterSrc.includes('speakLetter') && letterSrc.includes('soundVouched') &&
-     voicesSrc.includes('ReadingLetterChannel.create'),
-    'letter-clips: the letter channel rides the clip machinery');
+     voicesSrc.includes('ReadingLetterChannel.create'), 'letter-clips: the letter channel rides the clip machinery');
   ok(html.includes('reading-letter-clips.js') &&
      html.indexOf('reading-letter-clips.js') <
-       html.indexOf('reading-voices.js'),
-    'letter-clips: the page loads the letter manifest first');
+       html.indexOf('reading-voices.js'), 'letter-clips: the page loads the letter manifest first');
   ok(testMapSrc.includes("'reading-letter-clips.js',") &&
-     testMapSrc.includes("file: 'reading-letter-clips.js'"),
-    'letter-clips: the manifest is mapped and top-level-allowed');
+     testMapSrc.includes("file: 'reading-letter-clips.js'"), 'letter-clips: the manifest is mapped and top-level-allowed');
   ok(binding.includes("addEventListener('click'") &&
      binding.includes('fadeFindOutWhy()') &&
-     binding.includes('findOutWhySounding'),
-    'tap-to-end: the binding fades via the shared transport surface');
+     binding.includes('findOutWhySounding'), 'tap-to-end: the binding fades via the shared transport surface');
 }
 pending.push((async () => {
   const { dom, heard } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
   const doc = start(dom);
-  await until(() => !!doc.querySelector('.wq-key-live'),
-    'heard: encoding keys appear');
+  await until(() => !!doc.querySelector('.wq-key-live'), 'heard: encoding keys appear');
   doc.querySelector('.wq-key-small[data-letter="w"]').click();
   const wrong = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => !['c', 'k'].includes(b.dataset.letter));
   wrong.click();
-  eq(heard.length, 0,
-    'no-device: minor-key tap and wrong pick record no utterance');
+  doc.getElementById('wq-submit').click();
+  eq(heard.length, 0, 'no-device: minor-key tap, wrong tap and wrong submit record no utterance');
   dom.window.close();
 })());
 
