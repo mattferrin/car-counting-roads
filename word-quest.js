@@ -77,10 +77,14 @@
    * canonical letter clips through the voices module, or
    * silence. A correct tap that sets a plan off (a
    * completion, a stage-4 advance) speaks its name as that
-   * plan's lead instead — see onPick. */
+   * plan's lead instead — see onPick. And every door here
+   * takes its OWN token (++), like every speech start:
+   * riding the live chant token made the tap share whatever
+   * was stepping, and the channel's same-token guard
+   * swallowed it whole (device, 2026-12-29). */
   function speakLetter(kind, key) {
     if (voices && voices.speakLetter) {
-      voices.speakLetter(chantToken, kind, key, null, null, null);
+      voices.speakLetter(++chantToken, kind, key, null, null, null);
     }
   }
   function speakName(letter) { speakLetter('name', letter); }
@@ -112,8 +116,9 @@
   var party = solveParty.party;
   var reducedMotion = solveParty.reducedMotion;
   function hideCelebration() { solveParty.hideCelebration(); }
-  function presentCelebration(patternCompletion) {
-    party.present(patternCompletion);
+  function presentCelebration(patternCompletion, quietSong) {
+    party.present(patternCompletion,
+      quietSong ? { quietSong: true } : null);
   }
   /* The advance stop (Matt, 2026-12-29, generalised from his
    * Hear again → Next case): advancing cancels WHATEVER audio
@@ -378,9 +383,12 @@
      * (no silent taps, Matt, 2026-12-29): composed into the
      * plan itself, so it sounds first and the praise follows
      * it — a name spoken beside the plan would be cut by the
-     * plan's own chain replacement before it could sound. */
-    correctWith(++chantToken, cur.word, cur.pos, function () {
-      showParty(cur.word, firstTap, events, nakedConverted);
+     * plan's own chain replacement before it could sound.
+     * And the ending still reports a cut: if a press cut
+     * this sequence, the party it lands is the interrupted,
+     * songless kind. */
+    correctWith(++chantToken, cur.word, cur.pos, function (interrupted) {
+      showParty(cur.word, firstTap, events, nakedConverted, interrupted);
     }, function () { party.fadeMusic(); }, null, pickedLetter);
   }
 
@@ -426,7 +434,7 @@
    * words at all — the cheer stays empty and hidden, as on the
    * Solve pages — and no spoken line either: the party's
    * sound is the shared celebration song, via the hook. */
-  function showParty(word, firstTap, events, nakedRead) {
+  function showParty(word, firstTap, events, nakedRead, interrupted) {
     $('cheer').textContent = '';
     $('cheer').hidden = true;
     /* Pattern in the mix: this completion is a counted win in
@@ -452,7 +460,7 @@
       kb.syncState();
     }
     party.fadeMusic();
-    presentCelebration(patternCompletion);
+    presentCelebration(patternCompletion, !!interrupted);
   }
 
   /* The unified handoff, one door for both Next paths below:
