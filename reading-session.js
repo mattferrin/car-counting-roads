@@ -234,6 +234,8 @@ function stateText(ctx) {
         ' · counter ' + rotation.counters[w.id];
     });
     lines.push('retired: ' + (rotation.retired.join(', ') || '—'));
+    lines.push('resting: ' + (rotation.resting.map(function (w) {
+      return w.id; }).join(', ') || '—'));
     lines.push('parked: ' + (rotation.parked.join(', ') || '—'));
     lines.push('last played: ' + (rotation.lastPlayed || '—'));
     return lines.join('\n');
