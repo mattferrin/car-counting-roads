@@ -64,14 +64,10 @@
   }
 
   function create(deps) {
-    var el = deps.el;
-    var opRow = deps.opRow;
-    var opSection = deps.opSection;
-    var switchInput = deps.switchInput;
-    var syncBridge = deps.syncBridge;
-    var rangeFieldset = deps.rangeFieldset;
-    var read = deps.read;
-    var write = deps.write;
+    var el = deps.el, opRow = deps.opRow, opSection = deps.opSection,
+      switchInput = deps.switchInput, syncBridge = deps.syncBridge,
+      rangeFieldset = deps.rangeFieldset, read = deps.read,
+      write = deps.write;
 
     /* The pair's names follow the family's world, in the
      * world's own words: the nouns come from the theme

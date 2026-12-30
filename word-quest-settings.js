@@ -38,8 +38,8 @@
 
   /* Category keys are the registry's declared subjects: founders
    * keep their defaults; a later declaration joins, default off.
-   * Counting defaults ON, like the Numbers category it split
-   * from — its operations still default off, exactly as before. */
+   * Counting defaults ON, like the Numbers category it split from —
+   * its operations still default off, exactly as before. */
   function categoryDefaults() {
     var d = { arithmetic: true, counting: true, words: false };
     if (root.SolveSession && root.SolveSession.subjectMeta) {
@@ -100,9 +100,9 @@
     return { lower: lo, upper: hi };
   }
 
-  /* Count Solve's spans: a number range like the operations'
-   * own, defaulting to 0–10. A pre-counting record carries no
-   * counting fields — absence is the default, never invalid. */
+  /* Count Solve's spans: a number range like the operations' own,
+   * defaulting to 0–10. A pre-counting record carries no counting
+   * fields — absence is the default, never invalid. */
   var COUNT_SPAN_DEFAULT = { lower: 0, upper: 10 };
   function rangeOr(value, fallback) {
     if (value == null) return { lower: fallback.lower, upper: fallback.upper };
@@ -192,8 +192,8 @@
     catch (e) { return false; }
   })();
 
-  /* The panel's shared pieces live in the UI kit
-   * (settings-ui-kit.js): one switch, one slider grammar, one card grammar. */
+  /* The panel's shared pieces live in the UI kit (settings-ui-kit.js):
+   * one switch, one slider grammar, one card grammar. */
   var uiKit = window.SettingsUIKit.create({ document: doc, read: read });
   var el = uiKit.el;
   var switchInput = uiKit.switchInput;
@@ -396,8 +396,8 @@
    * QuestProfiles, as the game toggles write the modes);
    * Words' items live in this store. Counting's group is
    * declared in counting-settings-ui.js, in its own card. */
-  /* The panel's live config (resolution draft included);
-   * writes go through its update path — no early save. */
+  /* The panel's live config (resolution draft included); writes
+   * go through its update path — no early save. */
   function questOperations() {
     try {
       if (root.ParentSettings && root.ParentSettings.config) {
@@ -549,6 +549,7 @@
     if (root.ParentGames) root.ParentGames.render(r.categories);
     /* Refresh the parent-settings draft too: its range floor reads
      * Solve's effective on-ness, which a subject flip can change. */
+
     if (root.ParentSettings && root.ParentSettings.refresh) root.ParentSettings.refresh();
   }
 
