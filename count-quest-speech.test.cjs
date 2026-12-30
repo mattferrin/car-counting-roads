@@ -217,8 +217,8 @@ async function doorSupersedeSection(voices, from, token) {
   voices.speakRivalResponse(token, 2, 'boy', 'girl',
     { done: () => { rivalDone = true; } });
   await until(() => liveSpeech(from).length === 1,
-    'door: the rival praise is sounding');
-  liveSpeech(from)[0].finish(); // the praise ends; the rival chant begins
+    'door: the rival opening is sounding');
+  liveSpeech(from)[0].finish(); // the opening ends; the rival chant begins
   await until(() => liveSpeech(from).length === 1,
     'door: the rival chant is sounding');
   const rivalSrc = liveSpeech(from)[0];
@@ -284,12 +284,13 @@ async function encodingSection() {
     return { dom, doc, from };
 }
 
-/* The rival key: praise + the rival's whole chant, the
- * pad held for all of it — the correct tap cannot land
- * mid-response, and the pad is live again at its end. */
+/* The rival key: "Almost!" + the true fact + the rival's
+ * whole chant, the pad held for all of it — the correct
+ * tap cannot land mid-response, and the pad is live again
+ * at its end. */
 async function encodingRivalSection(doc, from) {
   key(doc, '2').click();
-  await until(() => liveSpeech(from).length === 1, 'rival: the praise sounds');
+  await until(() => liveSpeech(from).length === 1, 'rival: the opening sounds');
   ok(allKeysDisabled(doc), 'rival: the pad is held for the response');
   ok(key(doc, '2').classList.contains('cq-result'),
     'rival: the rival key wears the emphasis');
@@ -343,7 +344,7 @@ async function decodingSection() {
     const rival = chips.find((c) => c.dataset.role === 'rival');
     const target = chips.find((c) => c.dataset.role === 'target');
     rival.click();
-    await until(() => liveSpeech(from).length === 1, 'decoding: the praise sounds');
+    await until(() => liveSpeech(from).length === 1, 'decoding: the opening sounds');
     ok(chips.every((c) => c.disabled),
       'decoding lock: every choice is disabled during the response');
     ok(rival.classList.contains('cq-result'),

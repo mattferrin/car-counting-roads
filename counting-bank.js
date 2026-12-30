@@ -119,6 +119,46 @@
     return null;
   }
 
+  /* The true relation of a landed number to the target it
+   * was picked for — the fact the rival response speaks
+   * (Matt, 2026-12-29, the praise rebalance): off by one,
+   * off by a ten, or the digit swap. rivalFor only ever
+   * deals these relations, so a rival pick always has one;
+   * anything else earns null and no fact is composed — a
+   * false or generic line is never spoken. The checks are
+   * disjoint by construction (a digit swap differs from its
+   * target by a multiple of nine, never by one or a ten). */
+  function relationFor(landed, target) {
+    if (landed === target + 1) return 'one-more';
+    if (landed === target - 1) return 'one-less';
+    if (landed === target + 10) return 'ten-more';
+    if (landed === target - 10) return 'ten-less';
+    if (swapDigits(target) === landed) return 'swap';
+    return null;
+  }
+
+  /* The rival response's opening, as data: "Almost!" — the
+   * tail of the vouched praise-almost take, sliced by the
+   * clip generator, never regenerated — then the true fact,
+   * composed from vouched units: the landed number's own
+   * name (its sprite slice), the relation phrase ("is one
+   * more than" and its kin, gated phrase clips), and the
+   * target's name. NO praise sounds in a rival response,
+   * ever: praise is the correct answer's alone (the
+   * rebalance in counting-voices.js). A landed number with
+   * no true relation earns the "Almost!" alone — the
+   * rival's chant that follows still names and counts it. */
+  function rivalOpeningPlan(landed, target) {
+    var plan = [{ phrase: 'almost' }];
+    var relation = relationFor(landed, target);
+    if (relation) {
+      plan.push({ value: landed });
+      plan.push({ phrase: 'rel-' + relation });
+      plan.push({ value: target });
+    }
+    return plan;
+  }
+
   /* Decoding's three quantities: the target, its rival, and
    * one other real quantity — distinct, in the span where the
    * span allows, widened only as far as the trio needs (a
@@ -166,6 +206,7 @@
   var api = { MAX_NUMBER: MAX_NUMBER, numberName: numberName,
     countSteps: countSteps, chantText: chantText, chantPlan: chantPlan,
     digitsOf: digitsOf, swapDigits: swapDigits, rivalFor: rivalFor,
+    relationFor: relationFor, rivalOpeningPlan: rivalOpeningPlan,
     trioFor: trioFor, examplesLine: examplesLine };
   root.CountingBank = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

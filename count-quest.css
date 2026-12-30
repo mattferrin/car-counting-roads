@@ -96,20 +96,24 @@
   display: flex; align-items: center; justify-content: center;
   font-size: 17px; font-weight: 600; padding: 0;
 }
-/* The wide zero, a real numpad's proportions (Matt,
- * 2026-12-29, correcting the first cut twice over): it
- * spans the first TWO of the pad's three columns — never
- * the full row — and it stands at the standard key height
- * (the live keys' 96px) in both its states, so its row is
- * a full row of the grid, not a flat strip under it. The
- * small state's glyph grows with the key it now fills;
+/* The wide zero (Matt, 2026-12-29, final proportions): a
+ * real numpad's zero is wider than a key, but only a
+ * little — 1.5× a single key's width (129px against the
+ * live keys' 86px), NOT the full two-column span an
+ * earlier cut shipped. It sits in the bottom-left corner
+ * where a numpad's wide zero lives, and in every other
+ * way it is a normal key: the standard key height (the
+ * live keys' 96px) in both its states and the same face —
+ * its row is a full row of the grid, not a flat strip
+ * under it. The small state's glyph grows with the key;
  * its muted face still says exploration, not a live
  * choice. */
 .cq-key-wide {
-  grid-column: 1 / span 2; justify-self: stretch; height: 96px;
+  grid-column: 1 / span 2; justify-self: start;
+  width: calc(86px * 1.5); height: 96px;
 }
-.cq-key-live.cq-key-wide { width: auto; }
-.cq-key-small.cq-key-wide { max-width: none; width: auto; font-size: 40px; }
+.cq-key-live.cq-key-wide { width: calc(86px * 1.5); }
+.cq-key-small.cq-key-wide { max-width: none; width: calc(86px * 1.5); font-size: 40px; }
 /* The tapped key (or chip) while its spoken result
  * plays: the exercise's inputs are locked for exactly
  * that long (the controller derives the disabled state),

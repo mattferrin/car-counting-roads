@@ -18,8 +18,9 @@
  *   ten), and one other. The groups sit in counting order at
  *   stages 1–2 and scattered from stage 3, the same stage
  *   ladder encoding climbs.
- * - A rival tap is answered at the tap (praise, then the
- *   rival's own chant) and the choice stays live; a plain
+ * - A rival tap is answered at the tap ("Almost!" and the
+ *   true fact, then the rival's own chant) and the choice
+ *   stays live; a plain
  *   wrong tap is simply not accepted — nothing said, nothing
  *   locked, the Power of Ten rule, as in Word Solve decoding.
  */
@@ -84,9 +85,10 @@
     if (btn.disabled || S.cur().done || S.resultLocked()) return;
     if (item.role === 'target') { finishDecode(); return; }
     if (item.role === 'rival') {
-      /* The rival's moment is the tap itself: praise, then
-       * the rival number's own chant, affirming the true
-       * count she just made. No completion, no permanent
+      /* The rival's moment is the tap itself: "Almost!",
+       * the true fact, then the rival number's own chant,
+       * affirming the true count she just made. No
+       * completion, no permanent
        * lock, no state change beyond the streak's
        * cleanliness — but the choices DO lock for the
        * response's own lifetime (the controller's tap-result
@@ -103,10 +105,10 @@
   }
 
   /* The reward, in place: the correct answer's response
-   * arrives — the greater praise, then the number's own
-   * counted sequence — and only when it ends does the shared
-   * party present, so the celebration song follows the
-   * sequence, never under it (the praise ladder, both
+   * arrives — "Good job! You're right.", then the number's
+   * own counted sequence — and only when it ends does the
+   * shared party present, so the celebration song follows
+   * the sequence, never under it (the praise ladder, both
    * operations, one shape). */
   function finishDecode() {
     if (S.cur().done) return;

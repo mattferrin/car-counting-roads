@@ -82,11 +82,22 @@ to the correct answer alone:
     then the rival's chant, unchanged. The line validates
     the child's ear (the rival really does make that
     sound) while "Almost!" marks the outcome first.
-praise-almost and praise-great stay in PHRASES: Count
-Solve's ladder still speaks them (its correct and rival
-responses use the same two recordings), so the clips stay
-generated and vouched; Word Solve's plans simply no longer
-reference them.
+praise-almost and praise-great stay in PHRASES as the
+slices' vouched sources; no response in either subject
+speaks them whole any more.
+
+COUNT SOLVE'S REBALANCE (Matt, 2026-12-29, the same
+observation, closed the same day): Count's responses still
+spoke the old fused ladder after Word's shipped, so its
+correct answer now speaks the very same praise-good /
+praise-right slices, and its rival answers "Almost!" —
+praise-almost's tail, sliced — plus the true fact in
+Count's own vocabulary: the landed number's sprite name, a
+rel-* phrase ("is one more than", "is one less than",
+"is ten more than", "is ten less than", "swaps the digits
+of") and the target's sprite name, then the rival's chant.
+Only the rel-* glue is newly synthesized; every other unit
+is an existing vouched recording.
 
 The run is RESUMABLE: transcripts are checkpointed to
 <work>/transcripts.jsonl and judgments to
@@ -160,15 +171,26 @@ EXTRA_WORDS = [
 # "you're" is expected as you + re.
 #   praise-almost / praise-great — the original ladder
 #     ("Good job — almost!" / "Great job. You're right."):
-#     Count Solve still speaks both; Word Solve's plans no
-#     longer reference them (the rebalance, in the header).
-#   praise-good / praise-right — Word Solve's correct
-#     answer: "Good job!" + "You're right.", SLICED from
+#     neither response speaks them any more — Word's plans
+#     dropped them in the rebalance and Count Solve's
+#     responses followed (below) — but both stays generated
+#     and vouched: they are the SLICE SOURCES the shipped
+#     lines are cut from.
+#   praise-good / praise-right — the correct answer in BOTH
+#     subjects: "Good job!" + "You're right.", SLICED from
 #     the two takes above (PHRASE_SLICES), never synthesized.
 #   almost-* — Word Solve's rival teaching lines: the
 #     letter forms (encoding) name the rival letter and the
 #     sound it shares; the word forms (decoding) name the
 #     rival word, its letter and the shared sound.
+#   almost — Count Solve's rival opener: the bare "Almost!",
+#     SLICED from praise-almost's tail (PHRASE_SLICES) — the
+#     same vouched delivery, with the praise cut away.
+#   rel-* — Count Solve's rival fact phrases, the glue of
+#     "<landed> is one more than <target>": the number names
+#     around them are the counting sprites' own slices, so
+#     only the relation itself is a phrase clip. rel-swap's
+#     line reads "<landed> swaps the digits of <target>".
 # Two heard-spelling notes, both measured, not assumed:
 #   * after "Letter C says", Whisper spells the /ka/ sound
 #     "cah" in every take (6 of 6, both voices, three
@@ -192,6 +214,12 @@ PHRASES = [
     ("almost-c-ss", ["almost", "letter", "c", "says", "sss", "too"]),
     ("almost-kite", ["almost", "kite", "k", "says", "ka", "too"]),
     ("almost-city", ["almost", "city", "c", "says", "sss", "too"]),
+    ("almost", ["almost"]),
+    ("rel-one-more", ["is", "one", "more", "than"]),
+    ("rel-one-less", ["is", "one", "less", "than"]),
+    ("rel-ten-more", ["is", "ten", "more", "than"]),
+    ("rel-ten-less", ["is", "ten", "less", "than"]),
+    ("rel-swap", ["swaps", "the", "digits", "of"]),
 ]
 
 # Phrases that are CUTS of another phrase's vouched take,
@@ -208,6 +236,7 @@ PHRASES = [
 PHRASE_SLICES = {
     "praise-good": ("praise-almost", "head"),
     "praise-right": ("praise-great", "tail"),
+    "almost": ("praise-almost", "tail"),
 }
 
 # Plausible-duration windows per phrase (seconds): the
@@ -217,6 +246,12 @@ PHRASE_SLICES = {
 PHRASE_WINDOWS = {
     "praise-good": (0.3, 1.6),
     "praise-right": (0.3, 1.6),
+    "almost": (0.3, 1.6),
+    "rel-one-more": (0.4, 2.5),
+    "rel-one-less": (0.4, 2.5),
+    "rel-ten-more": (0.4, 2.5),
+    "rel-ten-less": (0.4, 2.5),
+    "rel-swap": (0.4, 2.5),
     "almost-k-ka": (1.5, 4.5),
     "almost-c-ka": (1.5, 4.5),
     "almost-c-ss": (1.5, 4.5),
@@ -387,6 +422,15 @@ def transcribe(path):
 
 def norm_tokens(text):
     text = text.lower().replace("-", " ")
+    # Whisper spells the word "ten" as the numeral "10" when
+    # it feels like it (measured, 2026-12-29: girl rel-ten-less
+    # 3 of 3 takes, boy rel-ten-less 2 of 3) — the clip says
+    # the right SOUND; the numeral is the same word written
+    # in digits, the HOMOPHONES reasoning one level down.
+    # Only "10" is mapped: it is the one numeral Whisper
+    # produced for a word in this inventory, and no gated
+    # text in the script means anything else by it.
+    text = re.sub(r"\b10\b", " ten ", text)
     text = re.sub(r"[^a-z ]", " ", text)
     return [t for t in text.split() if t]
 
@@ -469,6 +513,16 @@ def phrase_attempts(pid):
         return [("Almost! City — C says sss too.", 100),
                 ("Almost! City. C says sss too.", 100),
                 ("Almost! City — C says sss, too!", 108)]
+    if pid.startswith("rel-"):
+        # A relation fragment, fed as the fragment it is: in
+        # play it sits between two sprite number names, so
+        # the takes are the bare glue at three speeds.
+        text = {"rel-one-more": "is one more than",
+                "rel-one-less": "is one less than",
+                "rel-ten-more": "is ten more than",
+                "rel-ten-less": "is ten less than",
+                "rel-swap": "swaps the digits of"}[pid]
+        return [(text, 100), (text, 95), (text, 108)]
     return []
 
 
@@ -661,6 +715,10 @@ def main():
     for stale in glob.glob(os.path.join(REPO, "audio", "*", "praise-*.mp3")):
         os.remove(stale)
     for stale in glob.glob(os.path.join(REPO, "audio", "*", "almost-*.mp3")):
+        os.remove(stale)
+    for stale in glob.glob(os.path.join(REPO, "audio", "*", "almost.mp3")):
+        os.remove(stale)
+    for stale in glob.glob(os.path.join(REPO, "audio", "*", "rel-*.mp3")):
         os.remove(stale)
     manifest = {}
     flagged = []
