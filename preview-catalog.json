@@ -343,6 +343,96 @@
       "id": "counting-settings",
       "label": "Count Solve — Parental Settings, Numbers: Cars → Number (encoding) and Number → Cars (decoding)",
       "link": "https://mathachoo.com/test/index.html#countQuest=session"
+    },
+    {
+      "id": "shapes-circle-find-shape",
+      "label": "Shape Solve — Circle, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape"
+    },
+    {
+      "id": "shapes-circle-find-name",
+      "label": "Shape Solve — Circle, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-name"
+    },
+    {
+      "id": "shapes-square-find-shape",
+      "label": "Shape Solve — Square, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=square&dir=find-shape"
+    },
+    {
+      "id": "shapes-square-find-name",
+      "label": "Shape Solve — Square, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=square&dir=find-name"
+    },
+    {
+      "id": "shapes-triangle-find-shape",
+      "label": "Shape Solve — Triangle, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=triangle&dir=find-shape"
+    },
+    {
+      "id": "shapes-triangle-find-name",
+      "label": "Shape Solve — Triangle, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=triangle&dir=find-name"
+    },
+    {
+      "id": "shapes-rectangle-find-shape",
+      "label": "Shape Solve — Rectangle, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=rectangle&dir=find-shape"
+    },
+    {
+      "id": "shapes-rectangle-find-name",
+      "label": "Shape Solve — Rectangle, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=rectangle&dir=find-name"
+    },
+    {
+      "id": "shapes-oval-find-shape",
+      "label": "Shape Solve — Oval, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=oval&dir=find-shape"
+    },
+    {
+      "id": "shapes-oval-find-name",
+      "label": "Shape Solve — Oval, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=oval&dir=find-name"
+    },
+    {
+      "id": "shapes-diamond-find-shape",
+      "label": "Shape Solve — Diamond, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=diamond&dir=find-shape"
+    },
+    {
+      "id": "shapes-diamond-find-name",
+      "label": "Shape Solve — Diamond, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=diamond&dir=find-name"
+    },
+    {
+      "id": "shapes-heart-find-shape",
+      "label": "Shape Solve — Heart, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=heart&dir=find-shape"
+    },
+    {
+      "id": "shapes-heart-find-name",
+      "label": "Shape Solve — Heart, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=heart&dir=find-name"
+    },
+    {
+      "id": "shapes-star-find-shape",
+      "label": "Shape Solve — Star, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=star&dir=find-shape"
+    },
+    {
+      "id": "shapes-star-find-name",
+      "label": "Shape Solve — Star, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=star&dir=find-name"
+    },
+    {
+      "id": "shapes-pentagon-find-shape",
+      "label": "Shape Solve — Pentagon, find the shape (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-shape"
+    },
+    {
+      "id": "shapes-pentagon-find-name",
+      "label": "Shape Solve — Pentagon, find the name (first encounter)",
+      "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=pentagon&dir=find-name"
     }
   ]
 }

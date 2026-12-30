@@ -9,17 +9,17 @@
  * part of the app — no flag, no gate: a /test/ state link
  * seeds the session it names (a test affordance), and every
  * other arrival plays the ordinary session. The chant speaks
- * from canonical recordings for the whole bank
- * (reading-voices.js: verified clips, canonical-or-silent —
- * the chant has no device-voice channel); it is spoken only,
- * never displayed; the shared jingles play through the
- * shared QuestAudio transport (word-quest-celebration.js).
+ * from canonical
+ * recordings for the whole bank (reading-voices.js: verified
+ * clips, canonical-or-silent — the chant has no device-voice
+ * channel); it is spoken only, never displayed; the shared
+ * jingles play through the shared QuestAudio transport
+ * (word-quest-celebration.js).
  *
  * No device voice speaks for a KEY either: the key taps
- * (letter sounds in both operations — a tap only hears,
- * under the separate-submit model; the names are the minor
- * keys' and the submits') and the stage-4 blend run on the
- * canonical letter clips (reading-voices.js vouches) — an
+ * (decoding's letter sounds, encoding's letter names) and
+ * the stage-4 blend run on the canonical letter clips
+ * (reading-voices.js; reading-letter-clips.js vouches) — an
  * unvouched letter is silent, the party speaks nothing, and
  * this controller initiates no device speech of any kind. */
 (function () {
@@ -67,24 +67,21 @@
   function soundOn() { return soundToggle.on(); }
 
   var chantToken = 0;
-  /* The praise chain declared to the shared commit contract (solve-party.js). */
-  function praiseChain(word, pos, onstep, picked) { return function (done) { correctWith(++chantToken, word, pos, done, function () { party.fadeMusic(); }, onstep, picked); }; }
   /* The last chant's string, kept as DATA only (spoken, never
    * shown — Matt, 2026-12-28): how the suites observe it. */
   var lastChant = '';
-  /* The per-key speech doors: letter NAMES (the minor
-   * keys' taps, a wrong submit's feedback and the correct
-   * submits nothing follows), letter SOUNDS (both
-   * operations' key taps: a tap only hears), whole WORDS
-   * (decoding's picture taps) and the stage-4 blend —
-   * canonical clips through the voices module, or silence.
-   * A correct submit that sets a plan off speaks its name
-   * as that plan's lead instead — see reading-submit.js.
-   * And every door here takes its OWN token (++), like
-   * every speech start: riding the live chant token made
-   * the tap share whatever was stepping, and the channel's
-   * same-token guard swallowed it whole (device,
-   * 2026-12-29). */
+  /* The per-key speech doors: letter NAMES (encoding's
+   * minor-key taps, wrong-pick feedback and the correct
+   * taps nothing follows — a half-spelled grapheme), letter
+   * SOUNDS (decoding's key taps) and the stage-4 blend —
+   * canonical letter clips through the voices module, or
+   * silence. A correct tap that sets a plan off (a
+   * completion, a stage-4 advance) speaks its name as that
+   * plan's lead instead — see onPick. And every door here
+   * takes its OWN token (++), like every speech start:
+   * riding the live chant token made the tap share whatever
+   * was stepping, and the channel's same-token guard
+   * swallowed it whole (device, 2026-12-29). */
   function speakLetter(kind, key) {
     if (voices && voices.speakLetter) {
       voices.speakLetter(++chantToken, kind, key, null, null, null);
@@ -92,12 +89,6 @@
   }
   function speakName(letter) { speakLetter('name', letter); }
   function speakSound(sound) { speakLetter('sound', sound); }
-  /* A decoding picture tap hears its word (its own token). */
-  function speakWordClip(id) {
-    if (voices && voices.speakWord) {
-      voices.speakWord(++chantToken, id, null, null);
-    }
-  }
   function speakBlend(wordObj) {
     if (voices && voices.speakBlend) {
       voices.speakBlend(++chantToken, wordObj, null, null);
@@ -224,7 +215,7 @@
   if (voices && voices.warm) {
     voices.warm(rotation.active.map(function (w) { return w.id; }));
   }
-  var stats = { encounters: 0, firstSubmits: 0, nakedReads: 0 };
+  var stats = { encounters: 0, firstTaps: 0, nakedReads: 0 };
   /* The one completion door (reading-session.js): finishes record through it alone. */
   var recordCompletion = window.ReadingSession.createRecorder(rotation, stats);
 
@@ -238,7 +229,7 @@
     $: $, el: el, W: W,
     cur: function () { return cur; },
     currentTarget: function () { return currentTarget(); },
-    onHear: function (btn, g) { encHear.hear(btn, g); },
+    onPick: function (btn, g) { onPick(btn, g); },
     speakName: speakName
   });
 
@@ -281,7 +272,6 @@
       var span;
       if (i === target && !revealed) {
         span = boxedSpan('q', filled + '?'.repeat(u.g.length - filled.length));
-        if (cur.preview) window.ReadingSubmit.paintPreview(el, span, cur.preview, filled, u);
       } else if (i === target && revealed) {
         span = boxedSpan('q revealed', filled || u.g);
       } else if (cur.stage === 4 && i > cur.pos) {
@@ -304,7 +294,6 @@
     if (!entry) { nextTurn(); return; }
     if (entry.stage === 5) {
       window.ReadingNaked.start(nakedShared(), id);
-      submitButton.sync(); // a fresh encounter never inherits a preview
       /* The pattern seat (shared host): presented now the
        * encounter stands, so the strip's Undo gate reads
        * this encounter, not the last one. */
@@ -327,7 +316,6 @@
     $('pic-use').setAttribute('href', '#' + word.pic);
     $('captions').textContent = '';
     renderEquation(false);
-    submitButton.sync(); // the new encounter's preview is null: submit hidden
     /* The pattern seat, as Count seats it: after the
      * encounter stands, before its chant. */
     if (patternHost) patternHost.presentExercise();
@@ -356,87 +344,97 @@
   var correctWith = chant.correctWith;
   var playRivalResponse = chant.playRivalResponse;
 
-  /* The separate submit (reading-submit.js owns the model):
-   * the ✓ button and encoding's commit; the button's press
-   * routes by mode — decoding's commit is its module's. */
-  var encSubmit = window.ReadingSubmit.createEncodingSubmit({
-    cur: function () { return cur; },
-    currentTarget: function () { return currentTarget(); },
-    speakName: speakName,
-    renderEquation: function (revealed) { renderEquation(revealed); },
-    reveal: function () { kb.reveal(); },
-    playChant: function (frame, nameKey) { playChant(frame, nameKey); },
-    completeEncounter: function (letter) { completeEncounter(false, letter); },
-    playRivalResponse: playRivalResponse,
-    syncKeyboard: function () { kb.syncMods(); kb.syncState(); },
-    syncSubmit: function () { submitButton.sync(); }
-  });
-  var submitButton = window.ReadingSubmit.createButton({
-    $: $, cur: function () { return cur; },
-    submit: function () {
-      if (MODE === 'decoding') { window.ReadingDecode.submit(); return; }
-      encSubmit.submit();
+  function onPick(btn, letter) {
+    if (btn.disabled) return;
+    var wasUpper = kb.takeUpper(); // a pick consumes the one-shot, never Caps
+    if (letter === currentTarget()) {
+      cur['filled' + cur.pos] = (cur['filled' + cur.pos] || '') +
+        (wasUpper ? letter.toUpperCase() : letter);
+      if (cur['filled' + cur.pos].length < cur.word.units[cur.pos].g.length) {
+        cur.letterIdx++;
+        /* No silent taps (Matt, 2026-12-29): the landed
+         * letter speaks its NAME — the name never gives the
+         * sound away, so first-tap credit still measures
+         * knowledge. Nothing follows this tap, so the name
+         * sounds on its own, like a wrong pick's. */
+        speakName(letter);
+        renderEquation(false);
+        kb.reveal();
+      } else if (cur.stage === 4 && cur.pos < cur.word.units.length - 1) {
+        cur.pos++; cur.letterIdx = 0;
+        renderEquation(false);
+        /* The name leads the next unit's chant (the chant
+         * module threads it into the plan): composed into
+         * the follow-on plan, the tap is never silent and
+         * the name never competes with what it precedes. */
+        playChant(false, letter);
+      } else {
+        renderEquation(true); // the finished word, revealed in its box
+        completeEncounter(false, letter);
+      }
+    } else {
+      cur.clean = false;
+      cur.locked[letter] = true; // state: any re-render keeps this key locked
+      if (cur.rival && letter === cur.rival.rivalLetter) {
+        // A wrong pick that still teaches a true fact: the
+        // rival's moment is this tap (the almost line naming
+        // this letter and the sound it shares, + its chant).
+        playRivalResponse(cur.rival.rivalId,
+          window.ReadingPlans.almostLineFor(cur.rival.rivalLetter,
+            cur.word.units[cur.word.rival.pos].sound));
+      } else {
+        speakName(letter); // minimal feedback: the letter's name, softly
+      }
     }
-  });
-
-  /* A live key's tap only HEARS (the separate-submit
-   * model): reading-submit.js owns the hear, the preview's
-   * painting, the ✓ button and both commits; the keyboard
-   * module owns the board's mechanics. */
-  var encHear = window.ReadingSubmit.createEncodingHear({
-    cur: function () { return cur; },
-    takeUpper: function () { return kb.takeUpper(); },
-    letterSound: function (letter) { return W.letterSound(letter); },
-    speakSound: speakSound,
-    renderEquation: function (revealed) { renderEquation(revealed); },
-    syncSubmit: function () { submitButton.sync(); },
-    syncMods: function () { kb.syncMods(); }
-  });
+    kb.syncMods();
+    kb.syncState();
+  }
 
   function completeEncounter(nakedConverted, pickedLetter) {
     if (cur.complete) return; // one completion per encounter
-    var firstSubmit = cur.clean;
-    var events = recordCompletion(cur.id, { firstSubmit: firstSubmit, naked: false });
+    var firstTap = cur.clean;
+    var events = recordCompletion(cur.id, { firstTap: firstTap, naked: false });
     /* The board settles NOW, not when the party presents:
      * the praise and the sequence take seconds, and the
      * finished board is inert under them (cur.complete is
      * encounter state; the keyboard module derives the
-     * muted, disabled look from it) — no submit can land
-     * twice while the word is being celebrated. */
+     * muted, disabled look from it) — no pick can land
+     * twice, or at all, while the word is being celebrated. */
     cur.complete = true;
     kb.syncState();
     /* The correct answer's spoken moment (Matt, 2026-12-29):
-     * the praise, then the word's own sequence, and only
-     * when it ends does the party present — the celebration
-     * follows the sequence, never under it. (Encoding's
-     * chant sounds before the answer, so this completion
-     * sequence is the symmetric half of decoding's reward.)
-     * The completing submit's letter NAME leads the sequence
-     * (no silent submits): composed into the plan itself, so
-     * it sounds first and the praise follows it — a name
-     * spoken beside the plan would be cut by the plan's own
-     * chain replacement before it could sound. And the
-     * ending still reports a cut: if a press cut this
-     * sequence, the party it lands is the interrupted,
+     * the praise, then the word's own sequence, and
+     * only when it ends does the party present — the
+     * celebration follows the sequence, never under it.
+     * (Encoding's chant sounds before the answer, so this
+     * completion sequence is new here: the symmetric half
+     * of decoding's reward, one shape for both operations.)
+     * The completing tap's letter NAME leads the sequence
+     * (no silent taps, Matt, 2026-12-29): composed into the
+     * plan itself, so it sounds first and the praise follows
+     * it — a name spoken beside the plan would be cut by the
+     * plan's own chain replacement before it could sound.
+     * And the ending still reports a cut: if a press cut
+     * this sequence, the party it lands is the interrupted,
      * songless kind. */
-    solveParty.celebrateCommitted({ exerciseId: 'wq-' + cur.id, praise: praiseChain(cur.word, cur.pos, null, pickedLetter),
-      present: function (interrupted) { showParty(cur.word, firstSubmit, events, nakedConverted, interrupted); } });
+    correctWith(++chantToken, cur.word, cur.pos, function (interrupted) {
+      showParty(cur.word, firstTap, events, nakedConverted, interrupted);
+    }, function () { party.fadeMusic(); }, null, pickedLetter);
   }
 
   /* The decoding module's window into this controller: the
-   * shared machinery both operations run on (one source). */
+   * shared machinery both operations run on (one source),
+   * handed over at the start of every decode encounter. */
   function decodeShared() {
     return { W: W, $: $, el: el, mode: MODE, targetPos: targetPos,
-      speakSound: speakSound, speakBlend: speakBlend, speakWord: speakWordClip,
-      show: show,
+      speakSound: speakSound, speakBlend: speakBlend, show: show,
       syncMods: function () { kb.syncMods(); },
       syncKeyboardState: function () { kb.syncState(); },
-      syncSubmit: function () { submitButton.sync(); },
       playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
       playCorrectFor: function (word, pos, done, onstep) {
-        solveParty.celebrateCommitted({ exerciseId: 'wq-' + word.id, praise: praiseChain(word, pos, onstep),
-          present: function (interrupted) { if (done) done(interrupted); } });
+        correctWith(++chantToken, word, pos, done,
+          function () { party.fadeMusic(); }, onstep);
       },
       displayCase: function (g) { return kb.displayCase(g); },
       showParty: showParty,
@@ -453,7 +451,7 @@
     return { W: W, $: $, show: show,
       noteChant: function (text) { lastChant = text; },
       renderEquation: renderEquation, playChant: playChant,
-      showParty: showParty, hideCelebration: hideCelebration, celebrateCommitted: solveParty.celebrateCommitted,
+      showParty: showParty, hideCelebration: hideCelebration,
       recordCompletion: recordCompletion,
       cur: function () { return cur; },
       setCur: function (v) { cur = v; } };
@@ -466,7 +464,7 @@
    * words at all — the cheer stays empty and hidden, as on the
    * Solve pages — and no spoken line either: the party's
    * sound is the shared celebration song, via the hook. */
-  function showParty(word, firstSubmit, events, nakedRead, interrupted) {
+  function showParty(word, firstTap, events, nakedRead, interrupted) {
     $('cheer').textContent = '';
     $('cheer').hidden = true;
     /* Pattern in the mix: this completion is a counted win in
@@ -580,8 +578,7 @@
   }
 
   /* ---------- boot: straight into the first exercise ----------
-   * No start gate: entering lands directly on the first
-   * exercise; the scenario's seeded state applies as it opens. */
+   * No start gate: the scenario's seeded state applies as it opens. */
   if (alpha) window.addEventListener('resize', alpha.renderLine);
   soundToggle.update();
   party.warmJingles();
