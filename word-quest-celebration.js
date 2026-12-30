@@ -173,14 +173,24 @@
      * the pattern celebration — the same opts shape the
      * Solve win path presents (patternPlay rides the
      * ordinary presentation). Ordinary completions pass
-     * null and present exactly as they always have. */
-    function present(patternCompletion) {
+     * null and present exactly as they always have.
+     * opts.quietSong (an interrupted presentation): the
+     * completion landed because a press cut its spoken
+     * sequence — Hear again, a key tap, a mute — and that
+     * press's own sound owns the air, so the presentation
+     * is staged with its song already interrupted: the
+     * latch below is set, not cleared, and the song trigger
+     * is never pulled, so no attempt (and no controller
+     * retry of one) can start the song over the speech
+     * that replaced the sequence. */
+    function present(patternCompletion, opts) {
       songInterrupted = false; // a new presentation re-arms its song
       showBanner();
       if (celebration) {
         celebration.present({ kind: 'ordinary', theme: deps.theme(),
           finalCelebration: true, ready: Promise.resolve(),
           patternPlay: patternCompletion || null });
+        if (opts && opts.quietSong) { songInterrupted = true; return; }
         /* Look Again, the celebration song: the controller's
          * one shared trigger, called once for this completion
          * immediately after the presentation is staged —

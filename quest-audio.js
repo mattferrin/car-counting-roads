@@ -612,6 +612,15 @@ function create(options){
    * own counting tail is still sounding (see createJingle.play). */
   var JINGLE_DEFER_MS = 2500;
   var JINGLE_POLL_MS = 100;
+  /* A song load that never settles — on iOS a decode issued
+   * on a locked context can stay pending until a gesture,
+   * in the worst case indefinitely — must not wedge the
+   * song for the page's life: the load is bounded, and a
+   * load that outlasts the bound resolves as a failure,
+   * which the load discipline already treats as retryable
+   * (never latched, slot unclaimed), so the next trigger
+   * acquires afresh on a live context. */
+  var SONG_LOAD_TIMEOUT_MS = 10000;
 
   /* The song floor (Matt, 2026-12-26): a priority song's
    * sequence is never disrupted by another song — any other
@@ -942,7 +951,10 @@ function create(options){
       } else {
         return Promise.resolve(null);
       }
-      var thisLoad = acquired.then(function (decoded) {
+      var bounded = Promise.race([acquired, new Promise(function (res) {
+        setTimeout(function () { res(null); }, SONG_LOAD_TIMEOUT_MS);
+      })]);
+      var thisLoad = bounded.then(function (decoded) {
           if (load === thisLoad) { buffer = decoded; load = null; }
           return decoded;
         }, function () {

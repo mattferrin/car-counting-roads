@@ -19,7 +19,7 @@
        * The finished arrows stay up; only the drawing is hurried. */
       S.$('keyboard').addEventListener('pointerdown', function () {
         if (!S || S.mode !== 'decoding' || !S.cur() || !S.cur().decoding) return;
-        if (S.cur().stage === 4) return;
+        if (S.cur().stage === 4 || S.cur().done) return;
         if (S.$('decode-zone').hidden) { traceToken++; finishTraceNow(); revealDecodeChoices(); }
       });
     }
@@ -481,7 +481,8 @@ function finishTraceNow() {
 
 
 function revealDecodeChoices() {
-  if (!S.cur() || !S.cur().decoding || S.cur().stage === 4) return;
+  if (!S.cur() || !S.cur().decoding || S.cur().stage === 4 ||
+      S.cur().done) return;
   var trio = S.W.decodeTrio(S.cur().word, S.cur().pos, Math.random);
   S.cur().trio = trio;
   var host = S.$('decode-choices');
@@ -589,8 +590,8 @@ function finishDecode() {
   var events = S.rotation.record(S.cur().id, { firstTap: firstTap, naked: false });
   S.stats.encounters++;
   if (firstTap) S.stats.firstTaps++;
-  S.playCorrectFor(S.cur().word, S.cur().pos, function () {
-    S.showParty(S.cur().word, firstTap, events, false);
+  S.playCorrectFor(S.cur().word, S.cur().pos, function (interrupted) {
+    S.showParty(S.cur().word, firstTap, events, false, interrupted);
   }, pulseAnchorOnStep);
 }
 

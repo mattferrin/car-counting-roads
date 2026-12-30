@@ -74,6 +74,7 @@
    * a clip chant still acquiring when the watchdog looks has
    * already settled one way or the other. */
   var CLIP_GRACE_MS = 1100;
+  var CLIP_LOAD_TIMEOUT_MS = 4000;
   var WATCHDOG_MARGIN_MS = 750;
 
   function create(deps) {
@@ -263,21 +264,32 @@
       if (!ctx || typeof fetch !== 'function') {
         return Promise.resolve(null);
       }
-      var p = Promise.resolve()
+      var raw = Promise.resolve()
         .then(function () { return fetch(clipUrl(voice, id, kind)); })
         .then(function (r) {
           if (!r.ok) throw new Error('clip fetch ' + r.status + ' ' + key);
           return r.arrayBuffer();
         })
-        .then(function (buf) { return ctx.decodeAudioData(buf); })
-        .then(function (decoded) {
-          delete clipPromises[key];
-          clipBuffers[key] = decoded;
-          return decoded;
+        .then(function (buf) { return ctx.decodeAudioData(buf); });
+      /* The decode is raced against a bound. On iOS a decode
+       * issued while the context is locked can stay pending
+       * far beyond any fetch — in the worst case until the
+       * first gesture — and an unbounded pending promise
+       * cached here would be returned to every later chant,
+       * wedging the clip (and every chant needing it) for
+       * the page's life. The race loser is dropped and the
+       * cache entry clears, so the next acquire retries the
+       * decode — by then, on a running context, it lands. */
+      var p = Promise.race([raw, new Promise(function (res) {
+        setTimeout(function () { res(null); }, CLIP_LOAD_TIMEOUT_MS);
+      })]).then(function (decoded) {
+          if (clipPromises[key] === p) delete clipPromises[key];
+          if (decoded) clipBuffers[key] = decoded;
+          return decoded || null;
         }, function () {
           /* A failed load is not latched as missing: the entry
            * clears, so the next chant or warm retries. */
-          delete clipPromises[key];
+          if (clipPromises[key] === p) delete clipPromises[key];
           return null;
         });
       clipPromises[key] = p;
@@ -291,7 +303,7 @@
         try { s.stop(); } catch (e) {}
       });
       liveSources = [];
-      if (chain && !chain.done) chain.finish();
+      if (chain && !chain.done) chain.finish(true);
     }
     /* One clip, in its voice. The buffer must already be in
      * hand — the preflight decides canonical-or-silent, so a
@@ -350,10 +362,52 @@
      * or settle visual-only if the clips are not all in hand. */
     function runClipPlan(my, plan, needed, token, onstart) {
       if (my.done || my.stepping) return;
+      if (token !== deps.chantToken()) {
+        settleSilent(my, onstart);
+        return;
+      }
       var buffersReady = needed.every(function (key) {
         return !!clipBuffers[key];
       });
-      if (!buffersReady || token !== deps.chantToken()) {
+      if (!buffersReady) {
+        if (!audioCtx || audioCtx.state !== 'running') {
+          /* HELD, not settled — the acquire is gated on the
+           * same unlock as playback: on iOS a decode issued
+           * on a locked context can stay pending until the
+           * first gesture, so "not ready" inside the grace
+           * says nothing about the clips while the context
+           * is locked. Settling here spent the arrival chant
+           * on silence and left Hear again as the only
+           * ignition (device, 2026-12-29 — the framing fix's
+           * held branch covered only clips already decoded;
+           * on this entry path the decode itself is the
+           * gated step). The rescue's adoption re-acquires
+           * on the live context (below). A context that is
+           * closed, not merely locked, settles as before. */
+          if (audioCtx && audioCtx.state !== 'closed') {
+            my.held = true;
+            heldChain = my;
+            return;
+          }
+          settleSilent(my, onstart);
+          return;
+        }
+        if (!my.reacquired) {
+          /* The context is live and the clips are still not
+           * in hand — they may be landing from the unlock
+           * this instant (the rescue's adoption): re-issue
+           * the acquire once, on the running context, with
+           * the same bounded grace. A load still short after
+           * that is a genuinely failed frame and settles
+           * silent — the standing policy, unchanged. */
+          my.reacquired = true;
+          var prep = planLoads(plan);
+          my.needed = prep.needed;
+          boundedWait(prep.loads, CLIP_GRACE_MS).then(function () {
+            runClipPlan(my, plan, prep.needed, token, onstart);
+          });
+          return;
+        }
         settleSilent(my, onstart);
         return;
       }
@@ -389,9 +443,11 @@
       };
       (function step(i) {
         if (my.done) return;
-        if (i >= plan.length ||
-            token !== deps.chantToken() || !deps.soundOn()) {
-          my.finish();
+        if (i >= plan.length) { my.finish(); return; }
+        if (token !== deps.chantToken() || !deps.soundOn()) {
+          /* Superseded or muted between parts: the plan did
+           * not play out — an interruption, not an ending. */
+          my.finish(true);
           return;
         }
         // The step observer hears each part as it STARTS, so a
@@ -460,18 +516,30 @@
          * its original callbacks still own its ending. */
         if (chain.held && chain.token === token) { retryHeld(); return; }
         if (chain.stepping && chain.token === token) return;
-        chain.finish();
+        chain.finish(true);
       }
       var my = { done: false, held: false, stepping: false, token: token,
-        plan: plan, needed: null, onstart: onstart,
+        plan: plan, needed: null, onstart: onstart, reacquired: false,
         cancelClip: null, onClipStart: null, onStep: onstep || null };
-      my.finish = function () {
+      /* finish(interrupted): the chain's one ending, in two
+       * kinds. A plan that played to its end (or settled
+       * silent by design) ends plainly; a chain CUT — by
+       * stop(), by a newer chain superseding it, by the step
+       * guard finding its token stale — ends interrupted,
+       * and says so: the correct answer's callback presents
+       * the party, and a cut sequence must present it as an
+       * interrupted presentation (its song suppressed), never
+       * as a played-out one — a plain ending there started
+       * the celebration song under whatever cut the sequence
+       * (device, 2026-12-29: Hear again mid-sequence duetted
+       * the replayed chant with Look Again). */
+      my.finish = function (interrupted) {
         if (my.done) return;
         my.done = true;
         if (chain === my) chain = null;
         if (heldChain === my) heldChain = null;
         if (my.cancelClip) my.cancelClip();
-        if (onend) onend();
+        if (onend) onend(interrupted === true);
       };
       chain = my;
       if (!deps.soundOn()) { settleSilent(my, onstart); return; }

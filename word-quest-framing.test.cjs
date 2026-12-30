@@ -34,6 +34,19 @@
  *     already used — whose guard also keeps the stopped song
  *     from restarting over the replay (the celebration
  *     controller retries a failed song attempt once).
+ *  3. THE SILENT ARRIVAL, AGAIN (same day, the real entry on
+ *     iOS — Drive H). The held branch covered a chant whose
+ *     clips were decoded but whose context had not started;
+ *     on the settings → picker entry the child's first page
+ *     gesture is still ahead of her, and on iOS the DECODE
+ *     itself is gated on the lock: the acquire grace expired
+ *     with the clips still pending, the chant settled
+ *     visual-only, and Hear again was the only ignition.
+ *     "Not ready" while the context is locked now concludes
+ *     nothing — the chant holds, and the rescue's adoption
+ *     re-acquires on the live context; clip and song loads
+ *     are bounded, so a wedged decode resolves as a
+ *     retryable failure instead of a life sentence.
  *
  * The drives below boot the REAL page stack (transport
  * included) on an AudioContext stub whose resume lands only
@@ -114,6 +127,17 @@ function bootFraming(url, startState, opts) {
       if (opts && opts.slowCloseMs && /look-again/.test(u)) {
         return new Promise((res) => setTimeout(() => res(buf),
           opts.slowCloseMs));
+      }
+      /* Drive H's device condition (iOS): a decode issued
+       * while the context is locked stays pending until the
+       * unlock — it does not fail, it waits. */
+      if (opts && opts.gateDecode) {
+        return new Promise((res) => {
+          const poll = () => {
+            if (kit.unlocked) res(buf); else setTimeout(poll, 25);
+          };
+          poll();
+        });
       }
       return Promise.resolve(buf);
     }
@@ -395,6 +419,160 @@ pending.push(async () => {
   dom.window.close();
 });
 
+/* ---- Drive E: Hear again DURING the correct sequence
+ * (Matt, 2026-12-29, the overlap itself) ----------------------
+ * The correct sequence is still stepping — praise heard, the
+ * word's own sequence under way — and the child presses Hear
+ * again. The replay's chain supersedes the sequence's, and
+ * the sequence chain's ending used to fire its completion
+ * callback as if it had played out: the party presented on
+ * the spot and its celebration song started — while the
+ * replayed chant was stepping on the other channel, the two
+ * duetting (the fade is an event, not a state: it had fired
+ * before the song attempt existed). Now a cut chain ends
+ * INTERRUPTED: the completion still lands — the party
+ * presents — but as an interrupted presentation, its song
+ * suppressed, so the replay owns the air alone. */
+pending.push(async () => {
+  const { dom, doc, sounded } =
+    bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
+  await until(() => clipsOf(sounded).length >= 4, 'the arrival chant plays');
+  await until(() => doc.getElementById('trio-zone').hidden === false,
+    'the choices reveal when the arrival chant ends');
+  const cKey = [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => b.dataset.letter === 'c');
+  cKey.click();
+  await until(() => sounded.some((u) => /praise-great/.test(u)),
+    'the correct sequence begins (praise heard)');
+  const clipsAtPress = clipsOf(sounded).length;
+  doc.getElementById('chant-replay').click();
+  await until(() => clipsOf(sounded).length >= clipsAtPress + 4,
+    'the replayed chant plays out', 15000);
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    'interrupt mid-sequence: the completion still lands — the party presents');
+  deep(clipsOf(sounded).slice(-4), CAT_CHANT,
+    'interrupt mid-sequence: the replay is the whole chant, in the clear');
+  await sleep(1200);
+  eq(sounded.includes(SONG_CLOSE), false,
+    'interrupt mid-sequence: the celebration song NEVER starts over the replay');
+  dom.window.close();
+});
+
+/* ---- Drive F: a minor key DURING the rival response
+ * (Matt, 2026-12-29: "ignore button presses and keep
+ * playing") ---------------------------------------------------
+ * The rival response is stepping and the child taps an
+ * exploring key. The key's speech door used to pass the
+ * LIVE chant token — the rival chain's own — and the
+ * channel's same-token guard swallowed the tap whole: no
+ * letter name, and the rival played on. Key speech now
+ * takes its own token, like every speech start: the tap
+ * is heard, and what was playing stops. */
+pending.push(async () => {
+  const { dom, doc, sounded } =
+    bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
+  await until(() => clipsOf(sounded).length >= 4, 'the arrival chant plays');
+  await until(() => doc.getElementById('trio-zone').hidden === false,
+    'the choices reveal when the arrival chant ends');
+  const kKey = [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => b.dataset.letter === 'k');
+  kKey.click();
+  await until(() => sounded.some((u) => /praise-almost/.test(u)),
+    'the rival response begins (praise heard)');
+  /* Any minor key will do — the trio's third member is a
+   * random neighbour, so the drive takes whichever key the
+   * board itself left minor. */
+  const xKey = doc.querySelector('.wq-key-small');
+  const xName = 'letter-name-' + xKey.dataset.letter;
+  xKey.click();
+  await sleep(2500);
+  const clips = clipsOf(sounded);
+  ok(clips.some((u) => u.includes(xName)),
+    'ignored press: the minor key\u2019s letter name IS heard during the rival response');
+  eq(clips.slice(clips.findIndex((u) => u.includes(xName)) + 1)
+      .filter((u) => /word-kite|letter-sound-kuh/.test(u)).length, 0,
+    'ignored press: the rival response stops at the tap — none of it sounds after');
+  dom.window.close();
+});
+
+/* ---- Drive G: a key tap DURING decoding's correct
+ * sequence ---------------------------------------------------
+ * The same swallow, on the inverse operation, with the
+ * completion behind it: a key tap while the reward sequence
+ * steps was dropped by the shared token, and the sequence
+ * played out into a full-song party the tap never touched.
+ * Now the tap pre-empts: its letter sound is heard, the
+ * sequence is cut, and the party that lands is the
+ * interrupted, songless kind. */
+pending.push(async () => {
+  const { dom, doc, sounded } = bootFraming(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode',
+    'running');
+  await until(() => doc.getElementById('decode-zone').hidden === false,
+    'the decode choices appear');
+  const target = doc.querySelector('.wq-chip[data-role="target"]');
+  target.click();
+  await until(() => sounded.some((u) => /praise-great/.test(u)),
+    'the correct sequence begins (praise heard)');
+  const dKey = [...doc.querySelectorAll('.wq-key-small')]
+    .find((b) => b.dataset.letter === 'd');
+  dKey.click();
+  await sleep(3000);
+  ok(clipsOf(sounded).some((u) => /letter-sound-duh/.test(u)),
+    'decode interrupt: the tapped key\u2019s sound IS heard during the sequence');
+  eq(doc.getElementById('celebrate-banner').hidden, false,
+    'decode interrupt: the completion still lands — the party presents');
+  eq(sounded.includes(SONG_CLOSE), false,
+    'decode interrupt: the celebration song never starts over the tap');
+  dom.window.close();
+});
+
+/* ---- Drive H: the locked entry, decodes gated on the
+ * unlock (Matt, 2026-12-29 — the silent arrival recurs) -----
+ * The real settings → picker entry on iOS: no gesture has
+ * happened on THIS page, so its contexts are locked — and
+ * on iOS a decode issued on a locked context can stay
+ * pending until the first gesture. The framing fix held a
+ * chant whose clips were decoded but whose context had not
+ * started; on this path the DECODE is the gated step, and
+ * the acquire grace expired with the clips still pending:
+ * the chant settled VISUAL-ONLY (choices revealed, rescue
+ * never armed) and only Hear again — pressed after the
+ * unlock, its decodes landing at once — ever sounded. Now
+ * "not ready" while the context is locked concludes
+ * nothing: the chant holds, the first tap's rescue
+ * re-acquires on the live context, and the arrival plays
+ * whole — opening song, then the chant, then the choices. */
+pending.push(async () => {
+  const { dom, w, doc, sounded, sources, kit } =
+    bootFraming('https://mathachoo.com/test/word-quest.html', 'suspended',
+      { gateDecode: true });
+  // Past the framing bound (3.5s) and the acquire grace:
+  // every pre-fix path has settled or died by now.
+  await sleep(5500);
+  deep(sounded, [], 'locked entry: nothing sounds before the first tap');
+  eq(doc.getElementById('trio-zone').hidden, true,
+    'locked entry: the chant is HELD, not settled — no silent reveal of the choices');
+  eq(w.ReadingQuest.chantVoices, undefined,
+    'locked entry: the chant has not reported a silent settle');
+  kit.unlocked = true;
+  doc.body.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+  await until(() => clipsOf(sounded).length >= 4,
+    'the rescued chant plays', 20000);
+  deep(clipsOf(sounded), CAT_CHANT,
+    'locked entry: the first tap plays the chant — whole / kuh / kuh / whole');
+  ok(sounded.includes(SONG_OPEN),
+    'locked entry: the opening song sounded at the same tap (its attempt survived the lock)');
+  ok(sounded.indexOf(SONG_OPEN) < sounded.indexOf(CAT_CHANT[0]),
+    'locked entry: the song leads, the chant follows — the session\u2019s order');
+  eq(songSrc(sources, SONG_OPEN).stopped, true,
+    'locked entry: the chant\u2019s begin faded the song — it yields, never duets');
+  await until(() => doc.getElementById('trio-zone').hidden === false,
+    'the choices reveal when the rescued chant ends');
+  ok(true, 'locked entry: the choices reveal when the rescued chant ends');
+  dom.window.close();
+});
+
 /* ---- the wiring, pinned statically --------------------------
  * The contracts above are only as strong as their call sites:
  * the unlock duty, the full-sweep fade, the interrupt call,
@@ -434,7 +612,24 @@ pending.push(async () => {
   ok(fireAt !== -1 &&
      controller.slice(fireAt, fireAt + 200).includes('if (songRetired) return;'),
     'wiring: no song attempt or retry fires for a retired presentation');
+  ok(voices.includes('onend(interrupted === true)') &&
+     voices.includes('chain.finish(true)'),
+    'wiring: a cut clip chain ends interrupted — its completion callback hears the cut');
+  ok(voices.includes('CLIP_LOAD_TIMEOUT_MS') &&
+     voices.includes('my.reacquired = true'),
+    'wiring: clip loads are bounded (a locked decode cannot wedge a clip) and a held chant re-acquires on the live context');
+  const transportSrc = read('quest-audio.js');
+  ok(transportSrc.includes('SONG_LOAD_TIMEOUT_MS'),
+    'wiring: song loads are bounded too — a wedged decode resolves as a retryable failure, never a silent life sentence');
+  ok(binding.includes('opts.quietSong') &&
+     binding.includes('songInterrupted = true; return;'),
+    'wiring: an interrupted presentation is staged with its song suppressed');
+  ok(chant.includes('speakRivalResponse(deps.bumpToken(), rivalId') &&
+     chant.includes('activeChantTok === tok'),
+    'wiring: the rival answer takes its own token; a chant\u2019s finish settles its own encounter');
   const page = read('word-quest.js');
+  ok(page.includes('voices.speakLetter(++chantToken, kind, key'),
+    'wiring: key speech takes its own token — a tap pre-empts, never rides the chant\u2019s');
   const nextAt = page.indexOf("$('new-mystery').addEventListener");
   ok(nextAt !== -1 &&
      page.slice(nextAt, nextAt + 1400).includes('stopForAdvance()'),

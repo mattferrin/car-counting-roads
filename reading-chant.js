@@ -57,6 +57,12 @@
     }
 
     function playChant(frame) {
+      // A new encounter's framing supersedes any chant still
+      // pending from an earlier one (a held scaffold chant
+      // whose encounter was settled by a button, say): the
+      // stale entry must never block this chant's own
+      // watchdog from arming the first-tap rescue.
+      pendingChant = null;
       // Spoken only: the chant's text is data, never rendered.
       deps.noteChant(W.chantDisplay(cur().word, cur().pos));
       deps.el('trio-zone').hidden = true;
@@ -113,23 +119,40 @@
     }
     /* The rival tap's answer, both operations: the voices
      * module's canonical rival response (praise, then the
-     * rival word's own chant) — clips or silence. */
+     * rival word's own chant) — clips or silence. It takes
+     * its OWN token, like every speech start: riding the
+     * live token let a stepping same-token chain (a mid-word
+     * chant) swallow the rival's answer whole. */
     function playRivalResponse(rivalId) {
       if (voices && voices.speakRivalResponse) {
-        voices.speakRivalResponse(token(), rivalId, null, null);
+        voices.speakRivalResponse(deps.bumpToken(), rivalId, null, null);
       }
     }
     var lastBegan = 0; // the last chant token that began sounding
+    /* The latest chant run's token. A chant's finish settles
+     * its encounter's board only while it is still the
+     * encounter's chant: a replay supersedes by taking this
+     * slot (its own finish settles the board at its end),
+     * while a letter tap or rival answer that cut the chant
+     * short never takes it — the cut chant's finish then
+     * reveals the choices itself, so pre-empting the chant
+     * can never strand the encounter without them. The
+     * encounter identity is the guard's other half: a chant
+     * from a previous encounter settles nothing here. */
+    var activeChantTok = 0;
     function runChant(tok, armWatchdog, keepBoard) {
+      var enc = cur();
+      activeChantTok = tok;
       var started = false, done = false;
       var finish = function () {
         done = true;
-        if (tok !== token()) return;
-        pendingChant = null;
+        if (cur() !== enc) return;
+        if (pendingChant && pendingChant.token === tok) pendingChant = null;
         // A replay's finish leaves the board exactly as it
         // stands; only a chant whose choices never appeared
         // reveals them.
-        if (!keepBoard || !cur().choicesShown) kb.reveal();
+        if (activeChantTok === tok &&
+            (!keepBoard || !enc.choicesShown)) kb.reveal();
       };
       var begin = function () {
         started = true;
