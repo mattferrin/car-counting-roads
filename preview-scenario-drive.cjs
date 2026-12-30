@@ -125,7 +125,7 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens' },
   { id: 'counting-arrival', label: 'Count Solve — the arrival, parked in the Start state (the opening-song state: Start button up, input away; tap Start to hand off)',
     link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival' },
-  { id: 'counting-arrival-question', label: 'Count Solve — the arrival\u2019s question state (the question loops with its speaking cue up; tap Listen to open the exercise)',
+  { id: 'counting-arrival-question', label: 'Count Solve — the arrival\u2019s question state (the question loops with Hear again up under its speaking cue; tap Hear again to open the exercise)',
     link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question' },
   { id: 'counting-celebration-sequence', label: 'Count Solve — the celebration sequence proof: complete the encoding exercise and listen — the praise and the chant finish first, THEN the celebration song plays; complete a second and a third exercise the same way — each one sings',
     link: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh' },

@@ -129,13 +129,6 @@ const AREAS = {
       'solve-framing.js',
       'counting-bank.js', 'counting-session.js',
       'counting-decode.js', 'counting-voices.js', 'counting-cars.js',
-      // Shape Solve (Shapes Stage 1): the fifth Solve page —
-      // the shapes subject variant of the same shared
-      // machinery, at the root beside the pages it shares
-      // it with.
-      'shape-quest.html', 'shape-quest.css', 'shape-quest.js',
-      'shape-quest-pattern.js',
-      'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
       // The Solve subject pages' shared sound toggle and
       // celebration/exit-duties module (Word Solve + Count
       // Solve controllers both create them).
@@ -582,15 +575,6 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'solve-party.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared celebration binding + exit stop-duties (pagehide/visibilitychange), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'solve-pattern-host.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared Pattern host binding (the PowerTen host over the shared session + the shared pattern entry), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'count-quest-pattern.js', reason: 'quest silo subject at the root: Count Solve\u2019s thin naming wrapper over solve-pattern-host.js, loaded by count-quest.html at the slice root path' },
-  { file: 'shape-quest.html', reason: 'pin-blocked: page URL — the Shape Solve page, reached on the test slice by its state links; the pinned assembler enumerates root pages and requires it at the slice root' },
-  { file: 'shape-quest.css', reason: 'quest silo subject at the root: the Shape Solve page sheet, loaded by shape-quest.html at the slice root path, beside every other quest sheet' },
-  { file: 'shape-quest.js', reason: 'quest silo subject at the root: the Shape Solve page controller, loaded by shape-quest.html at the slice root path, beside every other quest module' },
-  { file: 'shape-quest-pattern.js', reason: 'quest silo subject at the root: Shape Solve\u2019s thin naming wrapper over solve-pattern-host.js, loaded by shape-quest.html at the slice root path' },
-  { file: 'shapes-bank.js', reason: 'quest silo subject at the root: the Shapes bank (the nine Stage 1 shapes as data: silhouettes, countable attributes, rivals, the chant as data), loaded by shape-quest.html at the slice root path' },
-  { file: 'shapes-session.js', reason: 'quest silo subject at the root: the Shapes session setup and state-link parser, loaded by shape-quest.html at the slice root path' },
-  { file: 'shapes-voices.js', reason: 'quest silo subject at the root: the Shapes chant voices (canonical shape-name clips or silence, the counted middle on the canonical number sprites), loaded by shape-quest.html at the slice root path' },
-  { file: 'shapes-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Shapes bank)' },
-  { file: 'shape-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Shape Solve page)' },
   { file: 'count-quest-pattern.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Pattern woven into Count Solve sessions: the shared strand, counter and celebration, state-by-state against Numbers)' },
   { file: 'count-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve page, its unified-plan arrival/handoff, and the one-Solve game list)' },
   { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
@@ -598,7 +582,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'count-staged-entry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Count Solve staged big-number entry, serving legality against the configured span, and the one keypad language shared with the arithmetic keypad)' },
   { file: 'count-calculator-box.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve calculator box: the boxed pad, the entry strip repeating the equation\u2019s slots from the same state, the strip\u2019s Hear again seat on the one replay, the keys\u2019 unshrunk scale, exploratory taps staying free)' },
   { file: 'solve-framing.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared framing gate (song\u2192question arbitration: arm, settle, bound, release), loaded by word-quest.html and count-quest.html at the slice root path' },
-  { file: 'count-arrival.js', reason: 'quest silo subject at the root: Count Solve\u2019s session arrival (the opening song, then the question, then the input \u2014 Start / Listen / Hear again on the one question button), loaded by count-quest.html at the slice root path' },
+  { file: 'count-arrival.js', reason: 'quest silo subject at the root: Count Solve\u2019s session arrival (the opening song, then the question, then the input \u2014 Start once, then Hear again on the one question button), loaded by count-quest.html at the slice root path' },
   { file: 'count-arrival.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve arrival drives: song\u2192question ordering on the sources, the Start handoff, the speaking cue, the input reveal, the replay lock, the state-link holds)' },
   { file: 'audio-arbitration.test.cjs', reason: 'truly shared: whole-tree audio arbitration guard \u2014 scans every shipped root source for playback primitives and fails on any outside its registered doors, no single silo owns it' },
   { file: 'celebration-sequence.test.cjs', reason: 'truly shared: the celebration-sequence guard \u2014 praise before the celebration song on every Solve page and every exercise, keyed off the commit contract (solve-party celebrateCommitted), driven on the Count and Word pages\u2019 real audio sources' },

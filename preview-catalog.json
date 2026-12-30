@@ -261,7 +261,7 @@
     },
     {
       "id": "reading-alpha",
-      "label": "Word Solve — CAT completed on arrival: the alphabet line across the finished word",
+      "label": "Word Solve — alpha experiment: alphabet line crossing CAT at C",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha"
     },
     {
@@ -336,7 +336,7 @@
     },
     {
       "id": "counting-arrival-question",
-      "label": "Count Solve — the arrival’s question state (the question loops with its speaking cue up; tap Listen to open the exercise)",
+      "label": "Count Solve — the arrival’s question state (the question loops with Hear again up under its speaking cue; tap Hear again to open the exercise)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question"
     },
     {
