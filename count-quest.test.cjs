@@ -65,6 +65,11 @@ function key(doc, d) {
     'the page carries no test-only notice: every arrival plays');
   ok(html.includes('quest-shared.css') && html.includes('mathachoo-harmony.css'),
     'the page wears the shared quest sheets and the harmony token system');
+  ok(html.includes('little-treasures.css'),
+    'the page links the icon sheet: its banner Next carries the shared ' +
+    'sparkles lt-icon, whose size rule (.lt-icon, 1.15em) lives only in ' +
+    'little-treasures.css — unlinked, the icon rendered at its intrinsic ' +
+    'size and the Next button stood ~3x too tall (Matt, 2026-12-29)');
   ok(html.includes('quest-celebration.js') && html.includes('word-quest-celebration.js'),
     'celebrations run on the shared QuestCelebration system via the page binding');
   ok(!controllerSrc.includes('speechSynthesis'),
