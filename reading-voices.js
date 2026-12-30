@@ -79,10 +79,10 @@
 (function () {
   'use strict';
 
-  /* Just under the controller's 1200 ms held-chant watchdog, so
-   * a clip chant still acquiring when the watchdog looks has
-   * already settled one way or the other. */
+  /* Just under the controller's 1200 ms held-chant watchdog,
+   * so a chant still acquiring then has already settled. */
   var CLIP_GRACE_MS = 1100;
+  var CLIP_LOAD_TIMEOUT_MS = 4000;
   var WATCHDOG_MARGIN_MS = 750;
 
   function create(deps) {
@@ -130,8 +130,7 @@
         runClipPlan(my, my.plan, my.needed, my.token, my.onstart);
       }
     }
-    /* (Re)create the context when missing or closed; resume
-     * whenever it is not running. Only playback needs it. */
+    /* (Re)create the context when missing or closed; resume it. */
     function ensureCtx() {
       try {
         var Ctor = window.AudioContext || window.webkitAudioContext;
@@ -146,8 +145,7 @@
         return audioCtx;
       } catch (e) { return null; }
     }
-    /* The first tap anywhere is the game's audio unlock: keep
-     * the context warm from then on. */
+    /* The first tap anywhere is the game's audio unlock. */
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('pointerdown', function () {
         if (deps.soundOn()) ensureCtx();
@@ -163,35 +161,42 @@
       if (!ctx || typeof fetch !== 'function') {
         return Promise.resolve(null);
       }
-      var p = Promise.resolve()
+      var raw = Promise.resolve()
         .then(function () { return fetch(clipUrl(voice, id, kind)); })
         .then(function (r) {
           if (!r.ok) throw new Error('clip fetch ' + r.status + ' ' + key);
           return r.arrayBuffer();
         })
-        .then(function (buf) { return ctx.decodeAudioData(buf); })
-        .then(function (decoded) {
-          delete clipPromises[key];
-          clipBuffers[key] = decoded;
-          return decoded;
+        .then(function (buf) { return ctx.decodeAudioData(buf); });
+      /* The decode is raced against a bound: on iOS a decode
+       * issued on a locked context can stay pending until
+       * the first gesture, and an unbounded pending promise
+       * cached here would wedge the clip for the page's
+       * life. The loser is dropped, the entry clears, and
+       * the next acquire retries on a running context. */
+      var p = Promise.race([raw, new Promise(function (res) {
+        setTimeout(function () { res(null); }, CLIP_LOAD_TIMEOUT_MS);
+      })]).then(function (decoded) {
+          if (clipPromises[key] === p) delete clipPromises[key];
+          if (decoded) clipBuffers[key] = decoded;
+          return decoded || null;
         }, function () {
           /* A failed load is not latched as missing: the entry
            * clears, so the next chant or warm retries. */
-          delete clipPromises[key];
+          if (clipPromises[key] === p) delete clipPromises[key];
           return null;
         });
       clipPromises[key] = p;
       return p;
     }
-    /* Warming is its own factory over this channel's loader
-     * (reading-voice-warm.js): clips fetched ahead of play. */
+    /* Warming: its own factory over this channel's loader. */
     var warm = window.ReadingVoiceWarm.create(loadClip, registry, soundVouched, soundClipVoice);
     function stop() {
       liveSources.forEach(function (s) {
         try { s.stop(); } catch (e) {}
       });
       liveSources = [];
-      if (chain && !chain.done) chain.finish();
+      if (chain && !chain.done) chain.finish(true);
     }
     /* One clip, in its voice. The buffer must already be in
      * hand — the preflight decides canonical-or-silent, so a
@@ -239,43 +244,47 @@
         new Promise(function (res) { setTimeout(res, ms); })
       ]);
     }
-    /* The visual-only settle, one source for every path that
-     * reaches it: report the silent mode, fire begin, finish. */
+    /* The visual-only settle: report silent, fire begin, finish. */
     function settleSilent(my, onstart) {
       deps.report({ mode: 'clips-silent', girl: null, guy: null });
       if (onstart) onstart();
       my.finish();
     }
-    /* The clip chant's second half: play the plan in order —
-     * or settle visual-only if the clips are not all in hand. */
+    /* Hold for the rescue's adoption; a closed context settles. */
+    function holdUnlessClosed(my, onstart) {
+      if (audioCtx && audioCtx.state !== 'closed') {
+        my.held = true; heldChain = my; return;
+      }
+      settleSilent(my, onstart);
+    }
+    /* The clips are not all in hand. While the context is
+     * locked nothing can be concluded — on iOS the decode
+     * itself is gated on the lock (device, 2026-12-29). */
+    function awaitClips(my, plan, token, onstart) {
+      if (!audioCtx || audioCtx.state !== 'running') {
+        holdUnlessClosed(my, onstart); return;
+      }
+      if (my.reacquired) { settleSilent(my, onstart); return; }
+      my.reacquired = true;
+      var prep = planLoads(plan);
+      my.needed = prep.needed;
+      boundedWait(prep.loads, CLIP_GRACE_MS).then(function () {
+        runClipPlan(my, plan, prep.needed, token, onstart);
+      });
+    }
+    /* The clip chant's second half: play the plan in order. */
     function runClipPlan(my, plan, needed, token, onstart) {
       if (my.done || my.stepping) return;
-      var buffersReady = needed.every(function (key) {
-        return !!clipBuffers[key];
-      });
-      if (!buffersReady || token !== deps.chantToken()) {
+      if (token !== deps.chantToken()) {
         settleSilent(my, onstart);
         return;
       }
+      var buffersReady = needed.every(function (key) {
+        return !!clipBuffers[key];
+      });
+      if (!buffersReady) { awaitClips(my, plan, token, onstart); return; }
       if (!audioCtx || audioCtx.state !== 'running') {
-        /* HELD, not settled: the clips are in hand and the only
-         * blocker is a context that has not started — a fresh
-         * page before its first tap. Settling here (the old
-         * behaviour) spent the encounter's one announcement on
-         * silence and left Hear again as the only way to hear
-         * it; the transport's songs are never dropped for this,
-         * and now the chant is not either. begin never fires
-         * while held, so the controller's watchdog arms its
-         * first-tap rescue, whose adopting re-entry starts
-         * the chant once the context returns. Every exit
-         * still settles it — stop() and the token guard. */
-        if (audioCtx && audioCtx.state !== 'closed') {
-          my.held = true;
-          heldChain = my;
-          return;
-        }
-        settleSilent(my, onstart);
-        return;
+        holdUnlessClosed(my, onstart); return;
       }
       my.stepping = true;
       deps.report({ mode: 'clips',
@@ -289,9 +298,9 @@
       };
       (function step(i) {
         if (my.done) return;
-        if (i >= plan.length ||
-            token !== deps.chantToken() || !deps.soundOn()) {
-          my.finish();
+        if (i >= plan.length) { my.finish(); return; }
+        if (token !== deps.chantToken() || !deps.soundOn()) {
+          my.finish(true); // superseded or muted mid-plan: a cut
           return;
         }
         // The step observer hears each part as it STARTS, so a
@@ -350,30 +359,34 @@
       return { needed: needed, loads: loads };
     }
     /* The clip chant's first half: own the chain, then hand
-     * the settled acquire to runClipPlan within the grace.
-     * Letter parts are voice-resolved on entry (above). */
+     * the settled acquire to runClipPlan within the grace. */
     function startClipChant(token, plan, onend, onstart, onstep) {
       plan = resolvePlanVoices(plan);
       if (chain && !chain.done) {
-        /* A held chant re-entered under its own token — the
-         * controller's first-tap rescue replaying the pending
-         * chant — is ADOPTED, never finished and replaced: the
-         * rescue exists to play this chant. Its retry is kicked;
-         * its original callbacks still own its ending. */
+        /* A held chant re-entered under its own token (the
+         * first-tap rescue) is ADOPTED, never replaced: its
+         * retry is kicked; its callbacks still own its ending. */
         if (chain.held && chain.token === token) { retryHeld(); return; }
         if (chain.stepping && chain.token === token) return;
-        chain.finish();
+        chain.finish(true);
       }
       var my = { done: false, held: false, stepping: false, token: token,
-        plan: plan, needed: null, onstart: onstart,
+        plan: plan, needed: null, onstart: onstart, reacquired: false,
         cancelClip: null, onClipStart: null, onStep: onstep || null };
-      my.finish = function () {
+      /* finish(interrupted): a plan that played out (or
+       * settled silent by design) ends plainly; a chain CUT
+       * — stop(), supersession, a stale token at the step
+       * guard — ends interrupted and says so, so the party
+       * it triggers presents with its song suppressed
+       * (device, 2026-12-29: a plain ending there duetted
+       * the celebration song with the interrupting sound). */
+      my.finish = function (interrupted) {
         if (my.done) return;
         my.done = true;
         if (chain === my) chain = null;
         if (heldChain === my) heldChain = null;
         if (my.cancelClip) my.cancelClip();
-        if (onend) onend();
+        if (onend) onend(interrupted === true);
       };
       chain = my;
       if (!deps.soundOn()) { settleSilent(my, onstart); return; }

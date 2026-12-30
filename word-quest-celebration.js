@@ -169,18 +169,19 @@
       nextBtn.classList.add('show');
     }
 
-    /* A completion whose landing completed the pattern is
-     * the pattern celebration — the same opts shape the
-     * Solve win path presents (patternPlay rides the
-     * ordinary presentation). Ordinary completions pass
-     * null and present exactly as they always have. */
-    function present(patternCompletion) {
+    /* patternCompletion: the pattern celebration rides the
+     * ordinary presentation; ordinary completions pass null.
+     * opts.quietSong — an interrupted presentation (a press
+     * cut the sequence; its sound owns the air): the song
+     * latch is set, never cleared; the trigger never pulled. */
+    function present(patternCompletion, opts) {
       songInterrupted = false; // a new presentation re-arms its song
       showBanner();
       if (celebration) {
         celebration.present({ kind: 'ordinary', theme: deps.theme(),
           finalCelebration: true, ready: Promise.resolve(),
           patternPlay: patternCompletion || null });
+        if (opts && opts.quietSong) { songInterrupted = true; return; }
         /* Look Again, the celebration song: the controller's
          * one shared trigger, called once for this completion
          * immediately after the presentation is staged —

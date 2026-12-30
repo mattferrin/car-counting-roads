@@ -48,9 +48,7 @@
      * first-tap rescue: the chant waits until the song has
      * started (its begin then fades the song) or the attempt
      * has settled, bounded by the transport's defer window
-     * (2500 ms) plus a cold load's fetch+decode allowance —
-     * a slower load is a failed frame, and the chant
-     * proceeds alone. No live attempt: it begins at once. */
+     * plus a cold load's allowance. No live attempt: at once. */
     function framedChant(tok, opening, armWatchdog) {
       var begin = function () {
         if (tok === token()) runChant(tok, armWatchdog);
@@ -64,6 +62,10 @@
     }
 
     function playChant(frame, nameKey) {
+      // A new encounter's framing supersedes any chant still
+      // pending from an earlier one: the stale entry must
+      // never block this chant's watchdog from arming.
+      pendingChant = null;
       // Spoken only: the chant's text is data, never rendered.
       deps.noteChant(W.chantDisplay(cur().word, cur().pos));
       deps.el('trio-zone').hidden = true;
@@ -120,23 +122,36 @@
     }
     /* The rival tap's answer, both operations: the voices
      * module's canonical rival response (praise, then the
-     * rival word's own chant) — clips or silence. */
+     * rival word's own chant) — clips or silence. It takes
+     * its OWN token, like every speech start: riding the
+     * live token let a stepping same-token chain (a mid-word
+     * chant) swallow the rival's answer whole. */
     function playRivalResponse(rivalId) {
       if (voices && voices.speakRivalResponse) {
-        voices.speakRivalResponse(token(), rivalId, null, null);
+        voices.speakRivalResponse(deps.bumpToken(), rivalId, null, null);
       }
     }
     var lastBegan = 0; // the last chant token that began sounding
     function runChant(tok, armWatchdog, keepBoard, nameKey) {
+      var enc = cur();
+      /* The encounter's chant slot (a property of this
+       * function — one runner per session): a replay takes
+       * it and its own finish settles the board; a letter
+       * tap or rival answer that cut this chant never does,
+       * so the cut chant's finish below still reveals the
+       * choices — a pre-emption cannot strand the encounter.
+       * The encounter identity is the guard's other half. */
+      runChant.activeTok = tok;
       var started = false, done = false;
       var finish = function () {
         done = true;
-        if (tok !== token()) return;
-        pendingChant = null;
+        if (cur() !== enc) return;
+        if (pendingChant && pendingChant.token === tok) pendingChant = null;
         // A replay's finish leaves the board exactly as it
         // stands; only a chant whose choices never appeared
         // reveals them.
-        if (!keepBoard || !cur().choicesShown) kb.reveal();
+        if (runChant.activeTok === tok &&
+            (!keepBoard || !enc.choicesShown)) kb.reveal();
       };
       var begin = function () {
         started = true;
