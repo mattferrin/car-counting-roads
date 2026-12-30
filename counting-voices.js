@@ -305,17 +305,14 @@
       runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB, cbs);
     }
 
-    /* One whole number, in one voice (a digit key's name, a
-     * decoding stage's spoken prompt, a wrong pick's whole
-     * feedback). Silent when the sprite is not in hand — a
-     * name is feedback, never a wait. The done fires when
-     * the name has sounded — or at once when it cannot
-     * sound, and at once when a newer utterance cuts it
-     * (the transport stop ends its source, which resolves
-     * the play). No caller holds an input lock on a name:
-     * a wrong pick's name sounds UNLOCKED, and the next
-     * tap — above all the correct one — cuts it at this
-     * door and lands (Matt's correction, 2026-12-29). */
+    /* One whole number, in one voice (a digit key's name,
+     * a decoding prompt, a wrong pick's whole feedback).
+     * Silent when the sprite is not in hand — a name is
+     * feedback, never a wait. The done fires when the name
+     * has sounded, at once when it cannot sound, and at
+     * once when a newer utterance cuts it. No caller holds
+     * an input lock on a name: it sounds UNLOCKED, and the
+     * next tap cuts it at this door (Matt, 2026-12-29). */
     function speakName(token, value, voice, done) {
       beginUtterance();
       var finish = done || function () {};

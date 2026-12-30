@@ -79,29 +79,24 @@
 
   /* ---------- the tap-result lock ----------
    * The lock holds for ONE result only: the correct
-   * answer's own sequence. While "Good job! You're
-   * right." and the number's chant play, the exercise's
-   * inputs are disabled and the tapped key or chip wears
-   * the result emphasis, so the celebration is heard
-   * whole. The lock is the sequence's own lifetime, never
-   * a fixed delay: it releases from the speech door's
-   * done, which fires when the sequence ends or is cut.
-   * The pad derives its disabled state and the emphasis
-   * from this one state on every render, the board-done
-   * derivation's own pattern; the decoding chips, which
-   * are built once, are synced in place.
-   *
-   * A WRONG pick never takes this lock (Matt's near-miss
-   * correction, 2026-12-29, refining the lock's first
-   * round): its whole feedback is the picked number's
-   * name, spoken unlocked through speakWrongName below —
-   * every input stays live while it sounds, and the next
-   * tap cuts it at the door and lands. The first round
-   * held the pad for a wrong tap's result so she would
-   * hear it whole (the pile-up fix); that protection now
-   * belongs to the correct sequence alone, because a
-   * wrong tap's name is feedback, not a result to sit
-   * through. */
+   * answer's sequence ("Good job! You're right." + the
+   * number's chant). While it plays, the inputs are
+   * disabled and the tapped key or chip wears the result
+   * emphasis, so the celebration is heard whole; the
+   * lock is the sequence's own lifetime, never a fixed
+   * delay — it releases from the speech door's done.
+   * The pad derives disabled state and emphasis from
+   * this one state on every render (the board-done
+   * pattern); the decoding chips are synced in place.
+   * A WRONG pick never takes it (Matt's near-miss
+   * correction, 2026-12-29): its whole feedback is the
+   * picked number's name, spoken unlocked through
+   * speakWrongName below — every input stays live, and
+   * the next tap cuts it at the door and lands. (Round
+   * one held the pad for wrong results too, the pile-up
+   * fix; that protection is the correct sequence's
+   * alone now — a wrong name is feedback, not a result
+   * to sit through.) */
   var resultLock = null; // { digit } on the pad, { chipEl } in decoding
   function beginResult(mark) {
     resultLock = mark;
@@ -128,15 +123,14 @@
   }
 
   /* ---------- wrong-pick feedback ----------
-   * A wrong pick's name, tracked only so a later tap that
-   * starts no utterance of its own (an intermediate
+   * A wrong pick's name, tracked only so a later tap
+   * that starts no utterance of its own (an intermediate
    * correct digit) can still cut it at the door: every
-   * speaking tap supersedes it there by construction, so
-   * this flag is the silent tap's cut, nothing more. The
-   * generation guards the race where a superseded name's
-   * done lands after its replacement has started. No
-   * input is ever disabled by this — the name is
-   * interruptible feedback, not a result. */
+   * speaking tap supersedes it there by construction,
+   * so this flag is the silent tap's cut, nothing more.
+   * The generation guards the race where a superseded
+   * name's done lands after its replacement started.
+   * No input is ever disabled by this. */
   var feedbackGen = 0;
   var feedbackSounding = false;
   function speakWrongName(value) {
@@ -459,10 +453,9 @@
        * 2026-12-29): no "Almost!", no fact, no chant of
        * its own, and no lock. The picked digit speaks its
        * own name once, unlocked, and the key alone retires
-       * (the ordinary wrong-tap rule: a ruled-out digit
-       * stays ruled out). Word Solve's rival letter really
-       * makes its sound — true partial knowledge; a digit
-       * either is the count or it isn't. */
+       * (the ordinary wrong-tap rule). Word Solve's rival
+       * letter really makes its sound — true partial
+       * knowledge; a digit either is the count or isn't. */
       cur.clean = false;
       cur.locked[d] = true;
       buildPad();
@@ -474,10 +467,8 @@
     if (cur.complete) return;
     cur.complete = true;
     /* The one result the tap-result lock holds for: the
-     * correct answer's own sequence. The final digit
-     * wears the emphasis while "Good job! You're right."
-     * and the chant play, and the lock releases from the
-     * sequence's own done, ahead of the party. */
+     * correct answer's sequence — the final digit wears
+     * the emphasis, releasing at the sequence's done. */
     beginResult({ digit: cur.digits[cur.digits.length - 1] });
     buildPad(); // the finished board goes inert under its party
     var firstTap = cur.clean;
