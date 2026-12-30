@@ -24,6 +24,17 @@
  * chant she asked for, not the chant under the song. The
  * celebration's visuals and Next are untouched.
  *
+ * And the replay LOCKS while it sounds (Matt, 2026-12-29,
+ * from Aliya's play: she mashes Hear again, and every press
+ * restarted the chant): the accepted press disables the
+ * button for the replay's own lifetime — presses landing
+ * inside it are ignored whole, no restart, no queue, no
+ * overlap — and the replay chain's own finish frees it,
+ * played out or cut, so the button never sits locked over
+ * silence. The lock is the speech's own lifetime, the
+ * shape Count's tap-result lock and the keypad speaker
+ * already keep on their pages.
+ *
  * The controller owns the chant token and the chant's text
  * (shared with the letter speech and the decode/naked
  * windows); this module works through the deps accessors.
@@ -44,11 +55,9 @@
     function token() { return deps.token(); }
     function cur() { return deps.current(); }
 
-    /* The framing gate, shared by the arrival and the
-     * first-tap rescue: the chant waits until the song has
-     * started (its begin then fades the song) or the attempt
-     * has settled, bounded by the transport's defer window
-     * plus a cold load's allowance. No live attempt: at once. */
+    /* The framing gate (arrival and rescue alike): the chant
+     * waits for the song to start or the attempt to settle,
+     * bounded by the defer window plus a cold-load allowance. */
     function framedChant(tok, opening, armWatchdog) {
       var begin = function () {
         if (tok === token()) runChant(tok, armWatchdog);
@@ -95,37 +104,30 @@
      * begins stays pending, and the FIRST TAP ANYWHERE plays
      * it (below) — no "tap to start" element, ever. */
     var pendingChant = null;
-    /* The opening chant's token, waiting for its
-     * encounter's opening-song handle: playChant registers
-     * it, openEncounter runs it through the gate — after
-     * startEncounter, whose open cleanup cancels (a song
-     * attempted before it would be cancelled unheard). */
+    /* The opening chant's token, awaiting its opening-song
+     * handle: playChant registers it, openEncounter runs it
+     * through the gate, after startEncounter's open cleanup. */
     var awaitingFrame = null;
-    /* The one chant dispatch: the voices module's clip chant —
-     * canonical clips, or a visual-only settle when the module
-     * is absent or the word has no verified clips. The chant
+    /* The one chant dispatch: the voices module's clip chant
+     * (canonical clips, or a visual-only settle). The chant
      * has no device-speech path (retired 2026-12-28). */
     function chantWith(tok, word, pos, done, begin, nameKey) {
       if (voices && voices.speakChantFor) {
         voices.speakChantFor(tok, word, pos, done, begin, nameKey);
       } else { begin(); done(); }
     }
-    /* The correct answer's dispatch, the chant dispatch's
-     * sibling: the voices module's correct response (the
-     * praise, then the word's own sequence) — clips,
-     * or a visual-only settle when the module is absent or
-     * the word has no verified clips. */
+    /* The correct answer's dispatch, the chant's sibling:
+     * the voices module's correct response (the praise, then
+     * the word's own sequence), or a visual-only settle. */
     function correctWith(tok, word, pos, done, begin, onstep, nameKey) {
       if (voices && voices.speakCorrectResponse) {
         voices.speakCorrectResponse(tok, word, pos, done, begin, onstep, nameKey);
       } else { begin(); done(); }
     }
     /* The rival tap's answer, both operations: the voices
-     * module's canonical rival response (the almost line the
-     * caller names, then the rival word's own chant) — clips
-     * or silence. It takes its OWN token, like every speech
-     * start: riding the live token let a stepping same-token
-     * chain (a mid-word chant) swallow the rival's answer. */
+     * module's rival response (the almost line, then the
+     * rival word's own chant), or silence. It takes its OWN
+     * token — riding the live one let a chain swallow it. */
     function playRivalResponse(rivalId, lineId) {
       if (voices && voices.speakRivalResponse) {
         voices.speakRivalResponse(deps.bumpToken(), rivalId, null, null, lineId);
@@ -145,6 +147,13 @@
       var started = false, done = false;
       var finish = function () {
         done = true;
+        /* The replay lock's release rides every ending of
+         * the replay's own chain — played out or cut — and
+         * stands ahead of the encounter guard below: an
+         * advance that cuts the replay and moves the
+         * encounter on in the same press must still free
+         * the button it leaves behind. */
+        replay.releaseFor(tok);
         if (cur() !== enc) return;
         if (pendingChant && pendingChant.token === tok) pendingChant = null;
         // A replay's finish leaves the board exactly as it
@@ -169,10 +178,8 @@
       }, 1200);
     }
     /* Every encounter opens with the app's opening song,
-     * attempted through the shared transport the way Solve's
-     * startExerciseSong attempts it: scoped to this turn's
-     * exercise id, so the song sounds once per encounter.
-     * The id is kept: the rescue re-attempts the song. */
+     * scoped to this turn's exercise id (once per encounter);
+     * the id is kept — the rescue re-attempts the song. */
     var turnSeq = 0;
     var openingId = null;
     function openEncounter(id) {
@@ -213,18 +220,69 @@
      * button skips, and Next belongs to the completed word; the
      * sound toggle covers the rest. The watchdog and first-tap
      * replay above are rescues, not controls, and stay. */
-    deps.el('chant-replay').addEventListener('click', onHearAgain);
-    function onHearAgain() {
-      if (!cur() || deps.mode() !== 'encoding') return;
-      party.cancelAudio();
+    /* The replay and its lock are their own factory (below),
+     * over this module's live state: it binds the button,
+     * and runChant's finish releases it through releaseFor. */
+    function noteChant() {
       deps.noteChant(W.chantDisplay(cur().word, cur().pos));
-      runChant(deps.bumpToken(), true, true);
     }
+    var replay = createReplay({
+      el: deps.el, mode: deps.mode, current: deps.current,
+      party: party, bumpToken: deps.bumpToken,
+      noteChant: noteChant, runChant: runChant });
 
     return { playChant: playChant, runChant: runChant,
       chantWith: chantWith, correctWith: correctWith,
       playRivalResponse: playRivalResponse,
       openEncounter: openEncounter };
+  }
+
+  /* ============ the replay: Hear again and its lock ============
+   * Its own factory over the chant's live state (the
+   * createChantCalls pattern in reading-voices.js). The
+   * lock's state is the one slot below: the in-flight
+   * replay's token, or null — the button's disabled state
+   * derives from it (the board-done derivation's pattern:
+   * engage and release write the slot, the DOM follows),
+   * and the replay chain's own finish, reported by the
+   * chant's runChant through releaseFor, is the only
+   * release. */
+  function createReplay(env) {
+    var replayToken = null;
+    function syncReplayLock() {
+      env.el('chant-replay').disabled = replayToken !== null;
+    }
+    function releaseReplay() {
+      if (replayToken === null) return;
+      replayToken = null;
+      syncReplayLock();
+    }
+    /* Every ending of the replay's own chain — played out
+     * or cut — frees the button; another chain's ending
+     * leaves the lock exactly as it stands. */
+    function releaseFor(tok) {
+      if (replayToken === tok) releaseReplay();
+    }
+    function onHearAgain() {
+      if (!env.current() || env.mode() !== 'encoding') return;
+      /* Locked — a replay is already sounding: the press is
+       * ignored whole. The disabled button swallows real
+       * presses before they arrive; this guard is the same
+       * answer for any press that still reaches the handler. */
+      if (replayToken !== null) return;
+      env.party.cancelAudio();
+      env.noteChant();
+      /* The lock engages with the accepted press, ahead of
+       * the chain's start: a press landing while the replay
+       * is still acquiring is already too late to restart
+       * it. The token names the replay, so its own finish —
+       * and only its finish — frees the button. */
+      replayToken = env.bumpToken();
+      syncReplayLock();
+      env.runChant(replayToken, true, true);
+    }
+    env.el('chant-replay').addEventListener('click', onHearAgain);
+    return { releaseFor: releaseFor };
   }
   window.ReadingChant = { create: create };
 })();
