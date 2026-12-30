@@ -485,7 +485,7 @@
    * controller: the shared machinery both operations run
    * on, handed over at the start of every decode encounter. */
   function decodeShared() {
-    return { Bank: Bank, $: $, el: el, mode: MODE,
+    return { Bank: Bank, $: $, el: el, mode: MODE, theme: currentTheme,
       span: function () { return session.span; },
       carGroup: function (value, arranged, mini) {
         return carGroup(value, arranged, mini === 'mini',

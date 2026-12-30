@@ -965,8 +965,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-boot.js",
-  "sharedHash": "7104d8f6aa1b3a1a",
-  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): parseParams was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value, and theme is written only through its set accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "4842e0a2eb49a8f2",
+  "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): parseParams was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value, and theme is written only through its set accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-29 (theme alignment): with no valid ?theme= entry choice and no stored session theme, parseParams now falls back to the parent configuration's world (QuestProfiles.loadConfig), so a fresh direct arrival on a Mermaids profile no longer lands in Cars; the stored session theme still stands ahead of the config, as the first-paint script now orders it too."
  },
  {
   "name": "persistAttemptState",

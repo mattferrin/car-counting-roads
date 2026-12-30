@@ -1,5 +1,6 @@
-/* Count Solve — DECODING encounters (Number → Cars), the
- * exact inverse of the encoding encounter in count-quest.js.
+/* Count Solve — DECODING encounters (Number → the world's
+ * objects), the exact inverse of the encoding encounter in
+ * count-quest.js.
  * The two operations share one page, one rotation and one
  * streak engine: the controller (count-quest.js) owns the
  * shared machinery and hands this module a context object (S)
@@ -12,7 +13,8 @@
  *   numeral's NAME is spoken once (she may not read digits
  *   yet, and the name is the question, not the answer); from
  *   stage 3 she reads the numeral herself.
- * - The ANSWER is a quantity, carried by a group of cars:
+ * - The ANSWER is a quantity, carried by a group of the
+ *   world's objects (cars, or mermaids under that theme):
  *   three groups — the target, its true rival (a real number
  *   she plausibly means: off by one, a digit swap, off by a
  *   ten), and one other. The groups sit in counting order at
@@ -76,7 +78,8 @@
       b.type = 'button';
       b.dataset.value = String(item.value);
       b.dataset.role = item.role;
-      b.setAttribute('aria-label', item.value + ' cars');
+      b.setAttribute('aria-label', item.value + ' ' +
+        (S.theme && S.theme() === 'mermaids' ? 'mermaids' : 'cars'));
       b.appendChild(S.carGroup(item.value, cur.stage <= 2, 'mini'));
       b.addEventListener('click', function () { onDecodePick(b, item); });
       host.appendChild(b);
