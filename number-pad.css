@@ -3,48 +3,100 @@
  * Every standalone number-entry surface in the app — Count
  * Solve's digit pad and the arithmetic quests' answer
  * keypad — lays its keys out by the rules in this sheet and
- * no other: the numpad grid in calculator order (7-8-9 on
- * top), the zero at 1.5× a key's width in the bottom-left
- * corner at the standard key height, and the bottom row
- * completed by backspace and the check in that order.
- * Phone order is retired (Matt, 2026-12-29: one keypad
- * language for number entry across counting-encoding and
- * arithmetic — the earlier split, Count calculator-order
- * vs arithmetic phone-order, is closed in favour of this
- * one layout everywhere).
+ * no other: a real numpad's layout in calculator order
+ * (7-8-9 on top), drawn on one shared area map:
  *
- * What this sheet owns is GEOMETRY ONLY: row templates,
- * key spans, the zero's proportions, the action keys'
- * seats. What stays in each surface's own sheet is its
- * face and scale: Count's keys are fixed 86×96 porcelain
- * keys (count-quest.css), the modal keypad's are fluid
- * keys in a card (keypad-modal.css) — different surfaces,
- * different sizes, one layout language. A layout change
- * is made HERE, once, and both pads move together.
+ *     7  8  9  ·
+ *     4  5  6  ·
+ *     1  2  3  Enter
+ *     0  0  Del Enter
  *
- * The proportions are the same fractions on both pads:
- * a digit key is one unit; the zero is 1.5 units; each
- * action key is 0.75 units; every row spans exactly
- * 3 units plus its gaps, so the rows' edges align. */
+ * The submit/check is the Enter key: a TALL key in the
+ * right-hand column spanning the 1-2-3 row and the bottom
+ * row. The side column starts at the 1-2-3 row — no key is
+ * invented above it to fill the top rows; that lower start
+ * is itself the numpad's distinctive shape. The zero is a
+ * WIDE key on the bottom row, spanning the 1 and 2
+ * columns, and Delete sits in the bottom row's third
+ * column, directly under the 3, between the wide zero and
+ * the tall Enter. Exact ratios need not match a physical
+ * keyboard (Matt, 2026-12-30, with his Lenovo numpad as
+ * the reference): the distinctive oddities — tall Enter,
+ * wide bottom zero, Delete under the 3 — are what must
+ * read. Phone order is retired, and so are the earlier
+ * seats this layout supersedes: the Dec 29 "no Enter key"
+ * ruling, the backspace + check bottom-row seats of #298,
+ * and the zero's 1.5× width (now the full two-column span).
+ * One keypad language for number entry across
+ * counting-encoding and arithmetic (Matt, 2026-12-29).
+ *
+ * The Enter seat is ALWAYS occupied (the owning chat's
+ * call, 2026-12-30): a keyboard with a hole where Enter
+ * belongs breaks the resemblance, so the key stands in
+ * its seat from the start — plain-faced and inert while
+ * there is nothing to submit, wearing the shared submit
+ * treatment (white face, confirm-green ring and glow)
+ * once an entry stands to submit. "Hide, don't disable"
+ * governs standalone check buttons, not a key in a
+ * keyboard.
+ *
+ * What this sheet owns is GEOMETRY ONLY: the area map,
+ * the grid templates, key spans, the zero's proportions,
+ * the action keys' seats. What stays in each surface's
+ * own sheet is its face and scale: Count's keys are fixed
+ * 86×96 porcelain keys (count-quest.css), the modal
+ * keypad's are fluid keys in a card (keypad-modal.css) —
+ * different surfaces, different sizes, one layout
+ * language. A layout change is made HERE, once, and both
+ * pads move together.
+ *
+ * The proportions agree on both pads: the digit columns
+ * are equal within each pad; the zero spans two columns;
+ * Delete takes one; Enter takes one column and two rows.
+ * The side column's own measure is each surface's scale
+ * choice, like the key sizes themselves: on Count's
+ * fixed porcelain pad the Enter keeps the action keys'
+ * historic measure (0.75 of a digit key — only its seat
+ * and tall shape change), which also keeps the framed
+ * pad inside phone widths at full key scale; in the
+ * modal keypad's fluid card it takes a full fourth
+ * column, about the width its face has always had. */
 
-/* ---- Count Solve's digit pad (rows of fixed keys) ---- */
-.cq-drow {
-  display: grid; grid-template-columns: repeat(3, 86px);
-  justify-content: center; align-items: center; gap: 4px;
+/* ---- the shared area map, named once per surface ----
+ * Both grids below declare the SAME grid-template-areas
+ * value; the parity suite (count-staged-entry) pins the
+ * two maps identical, so the pads cannot drift apart. */
+.cq-digit-pad {
+  display: grid;
+  grid-template-columns: 86px 86px 86px calc(86px * .75);
+  grid-template-areas:
+    "k7 k8 k9 ."
+    "k4 k5 k6 ."
+    "k1 k2 k3 enter"
+    "zero zero del enter";
+  justify-content: center; align-items: center; gap: 6px 4px;
 }
-/* The bottom row: zero (1.5 units) in the corner, then —
- * in staged entry — backspace and the check (0.75 units
- * each). In direct entry the row holds the zero alone,
- * in the same first seat at the same width. */
-.cq-drow-bottom {
-  grid-template-columns:
-    calc(86px * 1.5) calc(86px * .75) calc(86px * .75);
+.cq-digit-pad [data-digit="7"] { grid-area: k7; }
+.cq-digit-pad [data-digit="8"] { grid-area: k8; }
+.cq-digit-pad [data-digit="9"] { grid-area: k9; }
+.cq-digit-pad [data-digit="4"] { grid-area: k4; }
+.cq-digit-pad [data-digit="5"] { grid-area: k5; }
+.cq-digit-pad [data-digit="6"] { grid-area: k6; }
+.cq-digit-pad [data-digit="1"] { grid-area: k1; }
+.cq-digit-pad [data-digit="2"] { grid-area: k2; }
+.cq-digit-pad [data-digit="3"] { grid-area: k3; }
+.cq-digit-pad [data-digit="0"] { grid-area: zero; }
+.cq-digit-pad [data-action="back"] { grid-area: del; }
+/* The tall Enter: seated in the side column across the
+ * bottom two rows, its height is the two rows it spans —
+ * the seat rule releases the key class's fixed height,
+ * and height is the ONLY key property declared here (a
+ * face never lives in the geometry sheet). */
+.cq-digit-pad [data-action="ok"] {
+  grid-area: enter; height: auto; align-self: stretch;
 }
-/* The wide zero (Matt, 2026-12-29, final proportions): a
- * real numpad's zero is wider than a key, but only a
- * little — 1.5× a single key's width, NOT the full
- * two-column span an earlier cut shipped — and in every
- * other way it is a normal key of ITS OWN class: the
+/* The wide zero: it fills its two-column seat and in
+ * every other way is a normal key of ITS OWN class — the
  * class's standard key height (the live key's 96px, the
  * small key's 40px — count-quest.css) and the class's
  * glyph, in both its states and the same face. The zero
@@ -52,10 +104,9 @@
  * 2026-12-30): this rule declares the width alone, so
  * no height can leak from the live class into the
  * small zero again. */
-.cq-key-wide { width: calc(86px * 1.5); }
-/* The staged action keys fill their seats; their glyphs
- * ride the button font size (the lt-icon is 1.15em). */
-.cq-drow-bottom .cq-key-act { width: 100%; }
+.cq-key-wide { width: 100%; }
+/* The action keys' glyphs ride the button font size
+ * (the lt-icon is 1.15em). */
 .cq-key-act { font-size: 34px; }
 
 /* ---- Count's calculator box (Matt, 2026-12-30) ----
@@ -68,11 +119,11 @@
  * surfaces link. The page stays a page (no modal, no
  * backdrop): the box is a frame around the pad, and it
  * is sized BY the pad — the keys keep their full
- * kids-game scale (86×96 porcelain, the wide zero at
- * 1.5×) and the box grows to fit them, never the other
- * way round. At the top of the box, the entry strip
- * repeats the equation's entry slots (rendered from the
- * same encounter state by the same render) with the
+ * kids-game scale (86×96 porcelain, the zero spanning
+ * its two columns) and the box grows to fit them, never
+ * the other way round. At the top of the box, the entry
+ * strip repeats the equation's entry slots (rendered from
+ * the same encounter state by the same render) with the
  * question's Hear again in the seat beside them. */
 .cq-calculator {
   background: #fff; border: 1px solid rgba(35, 63, 84, .28);
@@ -90,16 +141,29 @@
 .cq-entry-slots { flex: 1 1 auto; justify-content: center; margin: 0; }
 
 /* ---- the arithmetic answer keypad (one fluid grid) ----
- * The grid is twelve units wide: a digit key spans 4
- * (three per row), the zero spans 6 (1.5× a digit key),
- * backspace and the check span 3 each (0.75×) — the
- * Count pad's fractions exactly, in the modal's fluid
- * scale. DOM order is the layout order: 7 8 9 / 4 5 6 /
- * 1 2 3 / zero, backspace, check. */
+ * The same area map as Count's pad, in the modal's fluid
+ * scale: four equal columns, the zero spanning the
+ * bottom row's first two, Delete under the 3, the check
+ * standing tall as Enter at the right. DOM order stays
+ * the reading order (7 8 9 / 4 5 6 / 1 2 3 / 0, back,
+ * check); the areas, not the order, do the seating. */
 .keypad-grid {
-  display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  grid-template-areas:
+    "k7 k8 k9 ."
+    "k4 k5 k6 ."
+    "k1 k2 k3 enter"
+    "zero zero del enter";
 }
-.keypad-grid .keypad-key { grid-column: span 4; }
-.keypad-grid .keypad-key.keypad-zero { grid-column: span 6; }
-.keypad-grid .keypad-key.keypad-back,
-.keypad-grid .keypad-key.confirm { grid-column: span 3; }
+.keypad-grid [data-digit="7"] { grid-area: k7; }
+.keypad-grid [data-digit="8"] { grid-area: k8; }
+.keypad-grid [data-digit="9"] { grid-area: k9; }
+.keypad-grid [data-digit="4"] { grid-area: k4; }
+.keypad-grid [data-digit="5"] { grid-area: k5; }
+.keypad-grid [data-digit="6"] { grid-area: k6; }
+.keypad-grid [data-digit="1"] { grid-area: k1; }
+.keypad-grid [data-digit="2"] { grid-area: k2; }
+.keypad-grid [data-digit="3"] { grid-area: k3; }
+.keypad-grid [data-digit="0"] { grid-area: zero; }
+.keypad-grid [data-digit="back"] { grid-area: del; }
+.keypad-grid [data-digit="ok"] { grid-area: enter; }

@@ -1275,16 +1275,19 @@ const ENTRIES = [
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
-    // The pad's check key, armed (the separate-submit
-    // model, 2026-12-30): it exists only while armed, so
-    // the variant IS its rest state. Its face ADOPTS the
-    // ✓ submit's ready treatment (Matt, 2026-12-30, after
-    // Word #321 and Shapes #322): the #320 green fill is
-    // deleted — the face stays Button Whites, ready reads
-    // from the confirm-green ring (#17643F) and the shared
-    // glow pulse (shadow only, inside its keyframes, so
-    // the armed rule's claim below covers its ring and
-    // ink declarations, not a face repaint).
+    // The pad's Enter check key, armed (the separate-
+    // submit model, 2026-12-30): the key is always seated
+    // (the numpad layout — its seat is a key's seat, not a
+    // control that comes and goes); unarmed it is this
+    // entry's plain rest face, and this variant is its
+    // armed state while a preview stands. Its face ADOPTS
+    // the ✓ submit's ready treatment (Matt, 2026-12-30,
+    // after Word #321 and Shapes #322): the #320 green
+    // fill is deleted — the face stays Button Whites,
+    // ready reads from the confirm-green ring (#17643F)
+    // and the shared glow pulse (shadow only, inside its
+    // keyframes, so the armed rule's claim below covers
+    // its ring and ink declarations, not a face repaint).
     variants: [
       { name: 'check-armed', addClasses: ['cq-key-act', 'cq-armed'],
         expect: { rest: { background: '#ffffff', color: '#17643F', borderColor: '#17643F', shadow: RAISED } } },

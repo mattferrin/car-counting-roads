@@ -18,8 +18,9 @@
  *
  * Two of his constraints ride along, pinned here:
  *  - the box is a FRAME, not a shrink: the keys keep
- *    their kids-game scale (86×96, the zero at 1.5×) and
- *    the box grows to fit them;
+ *    their kids-game scale (86×96, the zero spanning
+ *    its two bottom columns, the check tall as Enter)
+ *    and the box grows to fit them;
  *  - exploratory taps stay free: a digit tap speaks its
  *    name and previews it — no penalty, no lock, no
  *    emphasis — the #294 wrong-pick behaviour, generalised
@@ -179,11 +180,11 @@ function advance(dom) {
     ok(cardRule[1].includes(decl), 'box: the keypad card itself carries ' + decl + ' (the same family, checked both ways)');
   }
   /* The frame never shrinks the keys: the pad's geometry
-   * is exactly what #298 shipped — 86px units, 96px key
-   * height, the wide zero — and no rule inside the box
-   * restyles a key. */
-  ok(/\.cq-drow \{[^}]*grid-template-columns: repeat\(3, 86px\)/.test(np),
-    'keys: the digit rows are still three 86px units');
+   * is the shared numpad's — 86px units, 96px key height,
+   * the wide zero, the tall Enter — and no rule inside
+   * the box restyles a key. */
+  ok(/\.cq-digit-pad \{[^}]*grid-template-columns: 86px 86px 86px calc\(86px \* \.75\)/.test(np),
+    'keys: the pad is one grid — three 86px digit columns and the Enter column');
   const live = /\.cq-key-live \{([^}]*)\}/.exec(cq)[1];
   ok(live.includes('width: 86px') && live.includes('height: 96px'),
     'keys: the live key is still 86×96 — the box did not shrink it');

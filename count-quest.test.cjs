@@ -280,14 +280,18 @@ function answerEncoding(doc, digits) {
   /* A two-digit answer takes STAGED entry (Matt, 2026-12-29):
    * the digits compose, backspace edits, the check submits —
    * nothing is judged per digit. Every digit stands full-size
-   * (any may be composed), and the check waits for a number. */
+   * (any may be composed), and the Enter check waits in its
+   * seat, unarmed, for a number. */
   const act = (a) => doc.querySelector(`#digit-pad [data-action="${a}"]`);
   deep([...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join(''), '7894561230',
     'tens: the staged pad is the same calculator-order grid');
   ok(act('back'), 'tens: staged entry carries the backspace');
-  eq(act('ok'), null,
-    'tens: the check does not exist while nothing is composed — hidden, never a dead control');
+  ok(act('ok') && !act('ok').classList.contains('cq-armed') && !act('ok').disabled,
+    'tens: the Enter check stands in its seat while nothing is composed — plain and unarmed, never hidden');
+  act('ok').click();
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    ['?', '?'], 'tens: pressing the unarmed Enter submits nothing');
   key(doc, '3').click();
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
     ['3', '?'], 'tens: the composed digit fills its place and stays');

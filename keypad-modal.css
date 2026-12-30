@@ -130,11 +130,12 @@
 .keypad-answer-speaker:disabled .lt-icon { opacity: .55; }
 .keypad-answer-speaker .lt-icon { width: 30px; height: 30px; margin: 0; vertical-align: middle; }
 .keypad-answer-speaker-empty { display: none; }
-/* The grid's geometry (twelve-unit template, key spans,
- * the wide zero, the action keys' seats) is the shared
- * keypad language's — number-pad.css, linked before this
- * sheet; the compact tiers below still tighten its gap on
- * short viewports, which is modal chrome, not layout. */
+/* The grid's geometry (the shared numpad area map: the
+ * tall Enter check, the wide zero, Delete under the 3)
+ * is the shared keypad language's — number-pad.css,
+ * linked before this sheet; the compact tiers below
+ * still tighten its gap on short viewports, which is
+ * modal chrome, not layout. */
 .keypad-key {
   min-height: 56px; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;
   border: 2px solid #d7e3ef; background: #f2f7fc; color: var(--ink);
