@@ -2449,8 +2449,21 @@
         if (patternPlayEnabled()) {
           var landedPlay = null;
           patternPlayMutate(function (play) {
+            /* The veto below is "nothing stood to land",
+             * never the landing's report: landStash consumes
+             * a standing stash even when the placement is
+             * refused (a full row), and returning its null
+             * report would roll the consumption back — the
+             * stash would stand at every later visit, the
+             * palette (which renders only while choosing)
+             * would never return, and the pattern step would
+             * freeze with a selection already made. A merely
+             * held (cancelled) stash is not consumed here:
+             * with nothing standing, the null stands and the
+             * held redo persists, as it should. */
+            var stood = !!play.stash;
             landedPlay = PP.landStash(play, Math.random);
-            return landedPlay;
+            return stood ? true : landedPlay;
           });
           if (landedPlay && landedPlay.completion) {
             completion = {
@@ -2478,6 +2491,11 @@
           planPatternVisit({ id: rec.eventId }, follows);
         }
       }
+      /* The shelf comes home to the banner for the party,
+       * exactly as presentWin seats it for an arithmetic
+       * win: the celebration presents the pattern in the
+       * banner, not in the strip the exercise left it in. */
+      shelfToBanner();
       renderShelf(null);
       var totals = PV ? PV.totals(session.pattern) : null;
       return { total: totals ? totals.total : (rec ? rec.after.total : 0),
@@ -5881,8 +5899,15 @@
       var landedPlay = null;
       if (patternPlayEnabled() && rewardPath && !win.repair) {
         patternPlayMutate(function (play) {
+          /* Same veto rule as settleSharedWin's landing:
+           * "nothing stood to land" — a standing stash's
+           * consumption always commits, even when the
+           * placement is refused (a full row), or the
+           * consumption would roll back and the stash
+           * would stand frozen at every later visit. */
+          var stood = !!play.stash;
           landedPlay = PP.landStash(play, Math.random);
-          return landedPlay;
+          return stood ? true : landedPlay;
         });
         if (landedPlay) {
           landedStashIcon = landedPlay.icon;
@@ -6264,6 +6289,11 @@
       showPatternStrip: function () {
         shelfToStrip();
         renderShelf(null);
+        /* The visit's prompt line settles with the seat, as
+         * it does when a Solve exercise is drawn (the fork's
+         * hide settles it there): the question belongs to
+         * the pattern step, never to the exercise under it. */
+        renderPatternPrompt();
       },
       closePatternReturnVisit: closePatternReturnVisit,
       beginTransfer: function () { setIdentity('transfer'); },

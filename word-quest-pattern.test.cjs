@@ -205,6 +205,171 @@ function nextBtn(dom) {
   dom.window.close();
 }
 
+/* ---- the strip above the encounter, and its Undo: the
+ * return visit round trip (Matt, 2026-12-29: in Word Solve
+ * the pattern must ride above the exercise as in Numbers,
+ * with the Undo Numbers has on the page after the pattern
+ * step) ---- */
+{
+  const dom = boot(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival');
+  const w = dom.window;
+  const doc = w.document;
+
+  completeCurrentWord(dom);
+  nextBtn(dom).click();
+  ok(doc.body.classList.contains('pattern-entry'),
+    'strip: the pattern step follows the first win');
+  const pick = pickExpected(dom);
+  nextBtn(dom).click();
+  ok(!doc.body.classList.contains('pattern-entry'),
+    'strip: the visit is left for the second word');
+
+  /* The pattern rides the encounter at the top: the strip
+   * is up, the shelf sits in it, the standing stash is the
+   * pick in its circle, and the strip Undo stands beside it
+   * — the Solve pages' exercise state, on this page. */
+  const strip = doc.getElementById('quest-pattern-strip');
+  eq(strip.hidden, false, 'strip: the strip is presented above the encounter');
+  ok(strip.querySelector('.victory-shelf'),
+    'strip: the shelf sits in the strip during the encounter');
+  const stripArea = strip.querySelector('.pattern-active');
+  ok(!!stripArea, 'strip: the pattern area renders in the strip');
+  eq(stripArea.dataset.stash, pick,
+    'strip: the standing stash in its circle is the pick');
+  const stripUndo = strip.querySelector('.pattern-play-undo');
+  ok(!!stripUndo, 'strip Undo: the button Numbers has is on this page');
+  eq(stripUndo.dataset.surface, 'strip',
+    'strip Undo: it is the strip-surface button');
+  eq(stripUndo.dataset.mode, 'undo', 'strip Undo: it stands in Undo mode');
+
+  /* The tap opens the return visit: the stash is held on
+   * the visit button's Redo face, the encounter steps aside
+   * exactly as it stood, and the rotation does not move. */
+  const wordAtStrip = currentWordId(dom);
+  const rotationAtStrip = w.ReadingQuest.rotationText();
+  stripUndo.click();
+  ok(doc.body.classList.contains('pattern-entry'),
+    'return visit: the tap re-opens the pattern step');
+  const visitBtn = doc.querySelector('#celebrate-banner .pattern-play-undo');
+  ok(!!visitBtn, 'return visit: the visit button is up');
+  eq(visitBtn.dataset.mode, 'redo',
+    'return visit: the held stash rides the Redo face');
+  eq(sessionState(dom).patternPlay.stashHeld, pick,
+    'return visit: the stash is held, not landed, not lost');
+  eq(doc.getElementById('encounter').hidden, true,
+    'return visit: the encounter stepped aside');
+  eq(w.ReadingQuest.rotationText(), rotationAtStrip,
+    'return visit: the rotation is untouched by the interlude');
+
+  /* Redo, then Next: the SAME encounter resumes — banner
+   * closed, sections restored, strip and stash and Undo
+   * back above it — and the rotation never advanced. */
+  visitBtn.click();
+  eq(sessionState(dom).patternPlay.stash, pick,
+    'redo: the pick is put back as the standing stash');
+  nextBtn(dom).click();
+  ok(!doc.body.classList.contains('pattern-entry'),
+    'resume: the visit is left behind');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'resume: the banner closes over the encounter');
+  eq(doc.getElementById('encounter').hidden, false,
+    'resume: the encounter is back up');
+  eq(currentWordId(dom), wordAtStrip,
+    'resume: the same word resumes (' + wordAtStrip + ')');
+  eq(w.ReadingQuest.rotationText(), rotationAtStrip,
+    'resume: the rotation is byte-identical after the round trip');
+  const stripUndoBack = strip.querySelector('.pattern-play-undo');
+  ok(!!stripUndoBack && stripUndoBack.dataset.mode === 'undo',
+    'resume: the strip Undo is offered again above the resumed word');
+
+  /* The resumed encounter's win lands the pick, once. */
+  completeCurrentWord(dom);
+  eq(sessionState(dom).patternPlay.icons.length, 1,
+    'resume: the pick lands on the resumed encounter\u2019s win');
+  eq(sessionState(dom).patternPlay.icons[0], pick,
+    'resume: the landed icon is the pick');
+  eq(sessionState(dom).patternPlay.stash, null,
+    'resume: the stash is spent by the landing');
+  dom.window.close();
+}
+
+/* ---- the full row: a refused landing still consumes the
+ * stash (the frozen-visit defect, 2026-12-29) ----
+ * Imperfect play (random picks) fills the row to its cap
+ * on the exploring path, where no unit ever completes it.
+ * At the cap the placement is refused — but the standing
+ * stash must still be consumed by the win, or it stands at
+ * every later visit and the palette (which renders only
+ * while choosing) never returns: the pattern step freezes
+ * with a selection already made and no way to choose.
+ * The landing's transaction veto is "nothing stood to
+ * land", never the landing's null report. */
+{
+  const dom = boot(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival');
+  const w = dom.window;
+  const doc = w.document;
+  let rngState = 777;
+  const rnd = () => {
+    rngState = (rngState * 1103515245 + 12345) % 2147483648;
+    return rngState / 2147483648;
+  };
+  /* Brute-force completion: stages advance as words
+   * repeat, so tap live keys (skipping ones already tried
+   * at the current equation) until the party shows. Wrong
+   * taps cost first-tap credit only — wins are what this
+   * block counts. */
+  const completeAnyWord = () => {
+    const tried = {};
+    for (let step = 0; step < 60; step++) {
+      if (!doc.getElementById('celebrate-banner').hidden) return;
+      const eq = doc.querySelector('.equation');
+      const sig = eq ? eq.textContent : '';
+      tried[sig] = tried[sig] || {};
+      const key = [...doc.querySelectorAll('.wq-key-live')]
+        .find((b) => !b.disabled && !tried[sig][b.dataset.letter]);
+      ok(!!key, 'cap drive: a live key remains to try');
+      tried[sig][key.dataset.letter] = true;
+      key.click();
+    }
+    throw new Error('cap drive: the party never showed');
+  };
+  const play = () => sessionState(dom).patternPlay;
+
+  /* Drive imperfect play until a visit arrives with the
+   * row full (18 icons): pick there, so a stash stands for
+   * the exercise whose win is the one the full row will
+   * refuse to land. */
+  let full = false;
+  for (let cycle = 0; cycle < 40 && !full; cycle++) {
+    completeAnyWord();
+    nextBtn(dom).click();
+    ok(doc.body.classList.contains('pattern-entry'),
+      'cap drive: the pattern step follows the win');
+    const btns = [...doc.querySelectorAll('.pattern-play-choice')];
+    if (btns.length) btns[Math.floor(rnd() * btns.length)].click();
+    if (play().icons.length === 18 && play().stash) full = true;
+    nextBtn(dom).click();
+  }
+  ok(full, 'cap drive: the full-row state was reached');
+
+  /* The win whose landing the full row refuses: the stash
+   * is consumed anyway — it does not stand at the next
+   * visit, and the step is choosing again. */
+  completeAnyWord();
+  eq(play().stash, null,
+    'full row: the refused landing still consumed the stash');
+  nextBtn(dom).click();
+  ok(doc.body.classList.contains('pattern-entry'),
+    'full row: the pattern step still follows the win');
+  ok(doc.querySelectorAll('.pattern-play-choice').length > 0,
+    'full row: the palette is back — the step is choosing again');
+  eq(play().icons.length, 18,
+    'full row: the row itself is untouched by the refused landing');
+  dom.window.close();
+}
+
 /* ---- decoding counts and visits the same way ---- */
 {
   const dom = boot(
