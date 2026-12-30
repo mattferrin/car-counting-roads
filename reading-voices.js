@@ -103,7 +103,7 @@
     resolvePlanVoices = PLANS.resolvePlanVoices,
     soundReps = PLANS.soundReps,
     pushSoundMiddle = PLANS.pushSoundMiddle,
-    pushNameLead = PLANS.pushNameLead,
+    pushNameLead = PLANS.pushNameLead, buildPlan = PLANS.buildPlan,
     rivalPlan = PLANS.rivalPlan, correctPlan = PLANS.correctPlan;
   function createClipChannel(deps) {
     var audioCtx = null;
@@ -320,28 +320,29 @@
       if (onstart) onstart();
       if (onend) onend();
     }
+    /* The channel's ONE voice-alternation state: every plan it
+     * plays draws its lead here and flips it (the letter half too). */
+    function takeLead() {
+      var lead = leadGirl;
+      leadGirl = !leadGirl;
+      return lead;
+    }
     /* The parts for one encounter: whole word, the target
      * sound's clip repeated (soundReps; omitted when that
      * sound is silent), whole word again — voices alternating,
      * the lead flipping per chant. A stage-4 advance's landed
      * letter leads with its name (pushNameLead). */
     function clipPlan(wordObj, pos, nameKey) {
-      var lead = leadGirl ? 'girl' : 'boy';
-      leadGirl = !leadGirl;
-      var other = lead === 'girl' ? 'boy' : 'girl';
-      var plan = [];
-      function push(id, kind) {
-        plan.push([plan.length % 2 === 0 ? lead : other, id, kind]);
-      }
-      pushNameLead(push, nameKey);
-      push(wordObj.id, 'whole');
-      var units = wordObj.units || [];
-      var anchor = units[pos];
-      if (anchor) {
-        pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
-      }
-      push(wordObj.id, 'whole');
-      return plan;
+      return buildPlan(takeLead(), function (push) {
+        pushNameLead(push, nameKey);
+        push(wordObj.id, 'whole');
+        var units = wordObj.units || [];
+        var anchor = units[pos];
+        if (anchor) {
+          pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
+        }
+        push(wordObj.id, 'whole');
+      });
     }
     /* Start loading every distinct clip the plan needs (plus a
      * context resume); returns the keys and the promises. */
@@ -403,14 +404,10 @@
      * plan machinery, below; the plan builders stay here. */
     function chantPlanFor(wordObj, pos, nameKey) { return clipPlan(wordObj, pos, nameKey); }
     function rivalPlanFor(rivalId, lineId) {
-      var plan = rivalPlan(registry(), rivalId, leadGirl, lineId);
-      leadGirl = !leadGirl;
-      return plan;
+      return rivalPlan(registry(), rivalId, takeLead(), lineId);
     }
     function correctPlanFor(wordObj, pos, nameKey) {
-      var plan = correctPlan(registry(), wordObj, pos, leadGirl, nameKey);
-      leadGirl = !leadGirl;
-      return plan;
+      return correctPlan(registry(), wordObj, pos, takeLead(), nameKey);
     }
     var chants = createChantCalls({
       startClipChant: startClipChant, visualChant: visualChant,
@@ -419,7 +416,7 @@
     /* The letter clips: their own factory (reading-letter-channel.js). */
     var letters = window.ReadingLetterChannel.create({
       startClipChant: startClipChant, visualChant: visualChant,
-      registry: registry });
+      registry: registry, takeLead: takeLead });
     return { speakChantFor: chants.speakChantFor,
       speakRivalResponse: chants.speakRivalResponse,
       speakCorrectResponse: chants.speakCorrectResponse,

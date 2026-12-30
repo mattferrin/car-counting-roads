@@ -333,4 +333,76 @@ function mulberry(seed) {
     'token discipline: the chant module dispatches only on bumped tokens');
 }
 
+/* ---- one plan builder, one alternation state ----
+ * Every plan the clip channel plays — chant, correct,
+ * rival, letter, blend — is composed through the plan
+ * builders' ONE alternating builder (buildPlan), its parts
+ * gated by the builders' own vouched gates, and every lead
+ * is drawn from the channel's ONE alternation state
+ * (takeLead). The letter half once kept all three a second
+ * time: its own flip-flop (so which voice led a tap depended
+ * on which factory spoke last), its own read of the letter
+ * manifest, and a hand-rolled blend whose whole word was
+ * pushed in a fixed voice — on even-unit words it repeated
+ * the previous part's voice instead of alternating. */
+{
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const letterSrc = read('reading-letter-channel.js');
+  const voicesSrc = read('reading-voices.js');
+  const decodeSrc = read('reading-decode.js');
+  ok(!/letterLeadGirl/.test(letterSrc) && !/letterLeadGirl/.test(voicesSrc),
+    'one alternation: no second lead flip-flop in either channel half');
+  ok(!/ReadingLetterClips/.test(letterSrc),
+    'one gate source: the letter half reads no manifest except through the plan builders');
+  ok(letterSrc.includes('buildPlan') && letterSrc.includes('pushSoundMiddle') &&
+     letterSrc.includes('takeLead'),
+    'one builder: the blend is built by the shared plan builder, gates and lead included');
+  ok(voicesSrc.includes('takeLead: takeLead'),
+    'one alternation: the channel hands its lead state to the letter half');
+  ok(decodeSrc.includes('almostWordLineFor') && !decodeSrc.includes("'almost-' +"),
+    'one line source: decoding names its rival line through the plan builders');
+}
+{
+  /* The blend, driven against a capturing channel: HAMMER
+   * has four units, so the old hand-derived whole-word
+   * voice repeats the last sound's; through the one builder
+   * the voices strictly alternate, whole word included, and
+   * the next plan draws the next lead from the same state. */
+  const dom = new JSDOM('', { runScripts: 'outside-only' });
+  const w = dom.window;
+  w.fetch = () => {};
+  w.AudioContext = function () {};
+  w.ReadingLetterClips = { sounds: { huh: true, ah: true, mmm: true,
+      er: true, kuh: true, tuh: true }, names: { c: true } };
+  const load = (f) => w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+  load('reading-words.js'); load('reading-plans.js');
+  load('reading-letter-channel.js');
+  const captured = [];
+  let leadCalls = 0;
+  const letters = w.ReadingLetterChannel.create({
+    registry: () => ({ clips: { hammer: {}, cat: {} } }),
+    takeLead: () => { leadCalls++; return leadCalls % 2 === 1; },
+    visualChant: () => { captured.push('visual'); },
+    startClipChant: (token, plan) => { captured.push(plan); }
+  });
+  letters.speakBlend(1, w.ReadingWords.wordById('hammer'), null, null);
+  deep(Array.from(captured[0], (p) => p[0]), ['girl', 'boy', 'girl', 'boy', 'girl'],
+    'blend: voices strictly alternate across an even-unit word, whole word included');
+  deep(Array.from(captured[0], (p) => p[1]),
+    ['letter-sound-huh', 'letter-sound-ah', 'letter-sound-mmm',
+     'letter-sound-er', 'hammer'],
+    'blend: the units in order, then the whole word');
+  captured.length = 0;
+  letters.speakBlend(2, w.ReadingWords.wordById('cat'), null, null);
+  deep(Array.from(captured[0], (p) => p[0]), ['boy', 'girl', 'boy', 'girl'],
+    'blend: the next plan draws the next lead from the same state');
+  captured.length = 0;
+  letters.speakLetter(3, 'sound', 'zzz', null, null, null);
+  deep(captured, ['visual'], 'blend gates: an unvouched letter sound is silent');
+  letters.speakLetter(4, 'sound', 'kuh', null, null, null);
+  eq(captured[1][0][1], 'letter-sound-kuh',
+    'blend gates: a vouched letter sound speaks its clip');
+  dom.window.close();
+}
+
 console.log(`word-quest: ${checks} checks passed`);

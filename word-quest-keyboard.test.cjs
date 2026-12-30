@@ -294,18 +294,22 @@ pending.push((async () => {
   const base = played.length;
   wrong.click();
   await until(() => played.length > base, 'the wrong pick sounds');
-  eq(played[base], 'audio/girl/letter-name-' + wrong.dataset.letter + '.mp3',
+  /* One alternation state for the whole page (2026-12-29):
+   * the chant's lead flip carries into the taps — the wrong
+   * pick is boy-led because the girl led the chant. (Two
+   * flip-flops once made this tap girl-led regardless.) */
+  eq(played[base], 'audio/boy/letter-name-' + wrong.dataset.letter + '.mp3',
     'uniform taps: a wrong pick speaks its letter\u2019s name');
   eq(wrong.disabled, true, 'uniform taps: the wrong pick still greys and locks');
   ok(wrong.classList.contains('locked'), 'uniform taps: the locked class stands');
   const base2 = played.length;
   keyByLetter(doc, 'a').click();
   await until(() => played.length >= base2 + 8, 'the correct response plays');
-  deep(played.slice(base2), ['audio/boy/letter-name-a.mp3',
-      'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
-      'audio/girl/word-cake.mp3',
+  deep(played.slice(base2), ['audio/girl/letter-name-a.mp3',
+      'audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3',
+      'audio/boy/word-cake.mp3',
       'audio/boy/letter-sound-ay.mp3', 'audio/boy/letter-sound-ay.mp3',
-      'audio/boy/letter-sound-ay.mp3', 'audio/girl/word-cake.mp3'],
+      'audio/boy/letter-sound-ay.mp3', 'audio/boy/word-cake.mp3'],
     'uniform taps: the correct A speaks its name first, then the praise and CAKE\u2019s sequence');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'uniform taps: the party still presents when the sequence ends');
@@ -397,10 +401,14 @@ pending.push((async () => {
   base = played.length;
   live('h').click();
   await until(() => played.length >= base + 7, 'the correct response plays');
-  deep(played.slice(base), ['audio/girl/letter-name-h.mp3',
-      'audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3',
-      'audio/boy/word-fish.mp3', 'audio/girl/letter-sound-shh.mp3',
-      'audio/boy/letter-sound-shh.mp3', 'audio/girl/word-fish.mp3'],
+  /* The S tap drew the shared lead (girl), so the completion
+   * is boy-led under the one alternation state (2026-12-29);
+   * with two flip-flops the letter tap left the plan's lead
+   * untouched and this sequence was girl-led. */
+  deep(played.slice(base), ['audio/boy/letter-name-h.mp3',
+      'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
+      'audio/girl/word-fish.mp3', 'audio/boy/letter-sound-shh.mp3',
+      'audio/girl/letter-sound-shh.mp3', 'audio/boy/word-fish.mp3'],
     'uniform taps: the finishing H speaks its name, leading FISH\u2019s sequence');
   dom.window.close();
 })());
