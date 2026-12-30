@@ -113,9 +113,11 @@ const { boot, card, solveDesc, CONFIG, WORDS_ON_RECORD,
     'harmony: the cards tray is removed — cards sit on the panel paper');
   ok(rule('.parent-cat-card{').includes('border:2px solid var(--mh-line)'),
     'harmony: the category card edge is the line token');
-  ok(rule('.parent-op-section{').includes('background:var(--mh-op-tint)')
+  ok(rule('.parent-op-section{').includes('background:var(--mh-tint)')
     && rule('.parent-op-section{').includes('border:1px solid var(--mh-line)'),
-    'harmony: op sections are the op-tint + line tokens');
+    'harmony: op sections are the theme tint + line tokens');
+  ok(!rule('.parent-op-section{').includes('--mh-op-tint'),
+    'harmony: op sections no longer paint the fixed operation tan');
   ok(rule('.parent-wq-sub').includes('color:var(--mh-muted)'),
     'harmony: the operation sub-label is the muted token (brown gone)');
   ok(rule('.parent-switch-input{appearance:none')

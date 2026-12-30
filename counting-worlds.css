@@ -166,7 +166,7 @@ body[data-theme="mermaids"] .parent-choice:has(input:checked){background:#e2f4f1
  * header band's own tint token) carrying the medallion, the
  * name, the state and the master switch; inside the card's
  * frame, each operation is its own boxed section — the
- * operation tint token, its own border and rounded corners —
+ * theme tint token, its own border and rounded corners —
  * so containment alone says the band's switch governs both
  * sections; on the seam between the sections sits the sync
  * bridge — a centred pill (small switch, link icon, label)
@@ -227,7 +227,17 @@ body[data-theme="mermaids"] .parent-subject-chip[aria-pressed="true"]{background
 .parent-cat-body[hidden]{display:none}
 .parent-cat-off{font-size:13.5px;line-height:1.45;font-weight:600;color:#3a565e;margin:12px 0 2px}
 .parent-cat-both-off{font-size:13.5px;line-height:1.45;font-weight:600;color:#3a565e;margin:12px 0 0}
-.parent-op-section{background:var(--mh-op-tint);border:1px solid var(--mh-line);border-radius:13px;padding:12px 14px 14px;display:grid;gap:10px;min-width:0}
+/* The range box's fill is the panel's theme tint, not the
+ * operation tint (Matt, 2026-12-30): --mh-op-tint's fixed tan
+ * sat in neither world, while --mh-tint is already declared
+ * per theme in the harmony sheet (Cars blue / Mermaids
+ * berry), so every subject's range box — Arithmetic,
+ * Counting and Words alike, all built as .parent-op-section
+ * by the one kit — follows the world with the rest of the
+ * panel. The operation tint keeps its own job: the neutral
+ * identity of the operation switch, medallions and badges,
+ * where a world colour would say the wrong thing. */
+.parent-op-section{background:var(--mh-tint);border:1px solid var(--mh-line);border-radius:13px;padding:12px 14px 14px;display:grid;gap:10px;min-width:0}
 .parent-op-row{display:flex;align-items:center;gap:10px}
 .parent-op-name{font-size:16px;font-weight:800;color:var(--mh-ink);white-space:nowrap}
 .parent-op-row .parent-switch-input{margin-left:auto;order:2}
