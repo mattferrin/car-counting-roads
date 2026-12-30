@@ -393,15 +393,13 @@ pending.push((async () => {
 })());
 
 /* ---- the alphabet line (Matt, 2026-12-28): post-answer ----
- * Never there while the question is open; when the word is
- * completed the faint alphabet fades in across it, crossing
- * at the letter just answered. The alpha link completes its
- * seeded CAT on arrival, landing on that moment (Matt's
- * 2026-12-30 screenshot showed no alphabet at all: the old
- * fixed pitch hid both neighbours behind the station box
- * and the fixed tilt left the card's clip — the layout is
- * measured from the real box and card now; the pins below
- * pin its structure in this layout-less world). */
+ * Never there while the question is open; when the word is completed
+ * the alphabet fades in as a stream of little boxes on one flowing curve through the answered letter's
+ * box — the mock-approved look (2026-12-30), detailed in
+ * reading-alpha.js. The alpha link completes its CAT on
+ * arrival; the layout scales from the real box, which
+ * measures zero here, so the scale floors at the mock's own
+ * (u = 1) and the pins pin structure at mock scale. */
 function pickLive(doc, letter) {
   [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === letter).click();
@@ -420,26 +418,30 @@ function pickLive(doc, letter) {
   eq(doc.getElementById('celebrate-banner').hidden, false, 'alpha: completed on arrival');
   const line = doc.querySelector('.wq-alpha');
   ok(line, 'alpha: the alphabet line is already across the completed word');
-  const spans = [...line.querySelectorAll('.wq-alpha-strip span')];
-  eq(spans.length, 26, 'alpha: the line is the whole alphabet');
-  eq(spans.map((s) => s.textContent).join(''), 'abcdefghijklmnopqrstuvwxyz', 'alpha: a to z, in order');
-  eq(spans[2].className, 'wq-alpha-target', 'alpha: c at full strength');
-  eq(spans[1].className, 'wq-alpha-near', 'alpha: b neighbours c');
-  eq(spans[3].className, 'wq-alpha-near', 'alpha: d neighbours c');
-  eq(spans[0].className, '', 'alpha: the rest of the line stays faint');
+  eq(line.style.getPropertyValue('--wq-alpha-u'), '1', 'alpha: scale from the box (mock floor here)');
+  const spans = [...line.querySelectorAll('.wq-alpha-cell')];
+  ok(spans.length === 25 && spans.map((s) => s.textContent).join('') === 'abdefghijklmnopqrstuvwxyz',
+    'alpha: a to z in order, c missing — its yellow box is the station');
+  eq(spans[1].className, 'wq-alpha-cell wq-alpha-g1 wq-alpha-near', 'alpha: b neighbours c');
+  eq(spans[2].className, 'wq-alpha-cell wq-alpha-g3 wq-alpha-near', 'alpha: d neighbours c');
+  ok(spans[0].className === 'wq-alpha-cell wq-alpha-g0' && spans.some((s) => s.className.includes('wq-alpha-g5')),
+    'alpha: the pale fills vary by letter');
+  ok(!spans[10].className.includes('wq-alpha-far') && spans[11].className.includes('wq-alpha-far') && spans[24].className.includes('wq-alpha-far'),
+    'alpha: the fade starts past 9 away (l full, m and z faded)');
   const lefts = spans.map((s) => parseFloat(s.style.left));
-  ok(lefts.every((v, i) => i === 0 || v > lefts[i - 1]), 'alpha: glyphs stream in order');
-  eq(lefts[2] - lefts[1], 20, 'alpha: b one station gap from c');
-  eq(lefts[3] - lefts[2], 20, 'alpha: d one station gap from c');
-  eq(lefts[1] - lefts[0], 8, 'alpha: the pitch past the neighbours (down)');
-  eq(lefts[4] - lefts[3], 8, 'alpha: the pitch past the neighbours (up)');
-  eq(line.querySelector('.wq-alpha-strip').style.transformOrigin,
-    (lefts[2] + 8) + 'px 50%', 'alpha: the strip turns about c');
+  ok(lefts.every((v, i) => i === 0 || v > lefts[i - 1]), 'alpha: boxes stream in order');
+  ok(lefts[1] - lefts[0] === 23.5 && lefts[2] - lefts[1] === 47 && lefts[3] - lefts[2] === 23.5, 'alpha: the pitch, snug either side');
+  const tops = spans.map((s) => parseFloat(s.style.top));
+  ok(tops[1] < 0 && Math.abs(tops[2] - 14.22) < 0.05, 'alpha: the curve dives through the station');
+  const tilt = (s) => parseFloat(s.style.transform.match(/rotate\((-?[\d.]+)deg\)/)[1]);
+  ok(spans.every((s) => Math.abs(tilt(s)) <= 32) && tilt(spans[1]) === tilt(spans[2]),
+    'alpha: boxes turn with the curve, clamped, symmetric about the station');
+  const dAttr = (line.querySelector('.wq-alpha-path path') || { getAttribute: () => '' }).getAttribute('d');
+  ok(dAttr.split(' L').length === 26, 'alpha: the soft path joins all 26 centres, the station included');
   dom.window.close();
 }
 {
-  // The line is the game's, not the link's: an ordinary
-  // encounter earns it too, and Next leaves it behind.
+  // The line is the game's, not the link's: an ordinary encounter earns it too, and Next leaves it behind.
   const { dom } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
