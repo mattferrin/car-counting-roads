@@ -89,7 +89,7 @@ function bootDead(url) {
   dom.window.fetch = () => new Promise(() => {});
   for (const src of scripts) dom.window.eval(src);
   dom.window.SolveParty.COMMIT_BOUND_MS = 900;
-  if (dom.window.CountingVoices) dom.window.CountingVoices.LOAD_BOUND_MS = 600;
+  /* (The loader bound is #326's, fixed; the party bound above is the seam.) */
   return dom;
 }
 function settle() { return new Promise((r) => setTimeout(r, 30)); }
