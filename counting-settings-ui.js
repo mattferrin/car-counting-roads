@@ -1,8 +1,9 @@
 /* Counting settings UI — the Counting category's pair in
  * Parental Settings, as a factory over the panel's shared
  * pieces (settings-ui-kit.js) and the settings store, the
- * QuestDom pattern: Cars -> Number (encoding) and Number ->
- * Cars (decoding), each with the Numbers range grammar and a
+ * QuestDom pattern: the world's objects -> Number (encoding)
+ * and Number -> the world's objects (decoding), each with
+ * the Numbers range grammar and a
  * sync bridge between them. Counting is a subject of its own
  * (Matt, 2026-12-29, the early-education call: quantity
  * recognition is a distinct developmental strand from
@@ -56,11 +57,41 @@
     var read = deps.read;
     var write = deps.write;
 
-    /* The pair's names follow the family's world: under
-     * Mermaids the rows read Mermaids → Number / Number →
-     * Mermaids — a settings panel that names cars to a
-     * mermaids family was part of the 2026-12-29 theme leak. */
-    var world = familyWorld();
+    /* The pair's names follow the family's world, in the
+     * world's own words: the nouns come from the theme
+     * vocabulary (theme-vocab.js), the one declaration —
+     * never a string of this module's. A settings panel that
+     * names one world's objects to a family in the other was
+     * part of the 2026-12-29 theme leak; applyWorld() below
+     * re-reads the vocabulary when the family toggles the
+     * world in this same panel, so the names can never go
+     * stale behind the toggle. */
+    var worldNow = familyWorld();
+    function nameFor(op, theme) {
+      var v = root.ThemeVocab.forTheme(theme);
+      return op === 'encoding'
+        ? v.thingsTitle + ' → Number'
+        : 'Number → ' + v.thingsTitle;
+    }
+    function noteFor(theme) {
+      var v = root.ThemeVocab.forTheme(theme);
+      return 'Numbers in this range take turns. The game counts the ' +
+        v.things + '.';
+    }
+    var themedRows = {};
+    var noteEl = null;
+    function applyWorld(theme) {
+      worldNow = theme === 'mermaids' ? 'mermaids' : 'cars';
+      ['encoding', 'decoding'].forEach(function (op) {
+        var rec = themedRows[op];
+        if (!rec) return;
+        var name = nameFor(op, worldNow);
+        rec.nameNode.textContent = name + ' ';
+        rec.input.setAttribute('aria-label', name + ' on or off');
+        group.setLabel(rec.item, name);
+      });
+      if (noteEl) noteEl.textContent = noteFor(worldNow);
+    }
 
     function sessionOverride() {
       if (!/^\/test\//.test(root.location.pathname || '')) return false;
@@ -71,8 +102,8 @@
     }
     /* ----- Counting: the pair inside Numbers -----
      * The world's objects → Number (encoding) and Number →
-     * the world's objects (decoding), named for the world at
-     * render time (Cars → Number in the Cars world),
+     * the world's objects (decoding), named from the theme
+     * vocabulary for the family's world,
      * each with the Numbers range grammar (the Addition
      * fieldset cloned and re-keyed, exactly like Subtraction's)
      * and a sync bridge between them, the category's own
@@ -149,6 +180,13 @@
         } });
       group.bind(input, item);
       row.appendChild(input);
+      /* The themed surfaces of this row, for applyWorld():
+       * the name's text node (the sub-label span rides
+       * after it, untouched), the switch's aria-label and
+       * the group item's label (its off line follows). */
+      var nameSpan = row.querySelector('.parent-op-name');
+      themedRows[op] = { nameNode: nameSpan && nameSpan.firstChild,
+        input: input, item: item };
       return { row: row, item: item };
     }
     function countSection(name, sub, op, clone) {
@@ -171,17 +209,16 @@
     var countDecClone = buildCountRange('countdec');
     wireCountRange('countenc', countEncClone, 'encoding');
     wireCountRange('countdec', countDecClone, 'decoding');
+    noteEl = el('p', 'parent-wq-note', noteFor(worldNow));
     var nodes = [
-      countSection(world === 'mermaids' ? 'Mermaids → Number' : 'Cars → Number', '(encoding)', 'encoding', countEncClone),
+      countSection(nameFor('encoding', worldNow), '(encoding)', 'encoding', countEncClone),
       syncBridge('counting'),
-      countSection(world === 'mermaids' ? 'Number → Mermaids' : 'Number → Cars', '(decoding)', 'decoding', countDecClone),
-      el('p', 'parent-wq-note',
-        'Numbers in this range take turns. The game counts the ' +
-        (world === 'mermaids' ? 'mermaids.' : 'cars.'))
+      countSection(nameFor('decoding', worldNow), '(decoding)', 'decoding', countDecClone),
+      noteEl
     ];
     return { nodes: nodes, sessionOverride: sessionOverride(),
       syncNow: syncNow, renderExamples: renderCountExamples,
-      renderOps: group.render };
+      renderOps: group.render, applyWorld: applyWorld };
   }
 
   root.CountingSettingsUI = { create: create };

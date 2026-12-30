@@ -473,6 +473,13 @@
     rangeFieldset: rangeFieldset, read: read, write: write });
   countUI.nodes.forEach(function (n) { countingCard.body.appendChild(n); });
   cards.appendChild(countingCard.card);
+  /* The counting pair is named for the family's world in the
+   * theme vocabulary's words; the gate's render path calls
+   * here when the world toggles, so the names follow the
+   * toggle in the same paint (parent-settings.js). */
+  root.WordQuestSettings.applyWorld = function (theme) {
+    countUI.applyWorld(theme);
+  };
 
   var words = categoryCard('words', 'a c', 'Words');
   words.card.setAttribute('data-word-quest-settings', '');

@@ -94,10 +94,6 @@ const AREAS = {
       'depth.css',
       'solve-clarity.css', 'quantity-annotations.css',
       'quantity-annotations.js', 'keypad-modal.css', 'win-sequence.js',
-      // number-pad.css: the ONE keypad language's geometry,
-      // single-source — linked by both quest pages (their
-      // answer keypad) and by Count Solve (its digit pad).
-      'number-pad.css',
       'prediction-engine.js', 'grouping.js', 'celebration-fallback.js',
       'road-controls.js', 'road-motion.js', 'road-transit.js',
       'road-scene.css', 'pattern-victories.js', 'pattern-units.js',
@@ -122,7 +118,6 @@ const AREAS = {
       // counting-* modules also match the legacy counting area's
       // prefix; they are filed here, with their subject.)
       'count-quest.html', 'count-quest.css', 'count-quest.js',
-      'count-pad.js',
       'counting-bank.js', 'counting-session.js',
       'counting-decode.js', 'counting-voices.js', 'counting-cars.js',
       // The Solve subject pages' shared sound toggle and
@@ -191,7 +186,6 @@ const AREAS = {
       'count-quest.test.cjs', 'counting-bank.test.cjs',
       'theme-leak-guard.test.cjs',
       'count-quest-pattern.test.cjs', 'count-quest-speech.test.cjs',
-      'count-staged-entry.test.cjs',
       'counting-praise.test.cjs',
     ],
     // integration suites (boot one or both quest pages): quest-prediction,
@@ -265,7 +259,7 @@ const AREAS = {
       'parent-settings.js', 'dual-range.js', 'adult-nav.css', 'adult-nav.js',
       'brand-footer.css', 'brand-footer.js', 'install.css',
       'install.html', 'install.js', 'privacy.html', 'no-zoom.js',
-      'theme-switch.js', 'play-controls.js', 'counting-worlds.css',
+      'theme-switch.js', 'theme-vocab.js', 'play-controls.js', 'counting-worlds.css',
       'mathachoo-harmony.css', 'storybook.css', 'telemetry.js',
       'telemetry-ui.js', 'telemetry-registry.js', 'release-check.js',
       'app-icon-192.png', 'app-icon-512.png',
@@ -296,7 +290,7 @@ const AREAS = {
       'word-quest-settings.test.cjs', 'word-quest-settings-harmony.test.cjs',
       'word-quest-settings-games.test.cjs', 'settings-groups.test.cjs',
       'word-quest-integration.test.cjs', 'counting-settings.test.cjs',
-      'dual-range.test.cjs',
+      'theme-nouns.test.cjs', 'dual-range.test.cjs',
     ],
     gates: ['telemetry'],
     // integration suites: navigation-terminology, visual-harmony,
@@ -560,6 +554,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'counting-cars.js', reason: 'quest silo subject at the root: the Count Solve car-group builder (one quantity of cars for the encoding given and decoding choices, hue by place value), loaded by count-quest.html at the slice root path' },
   { file: 'settings-ui-kit.js', reason: 'site silo subject at the root: the Parental Settings panel\u2019s shared UI pieces (element builder, switch, badge, category card, operation row/section, sync bridge) as one factory, loaded by index.html and games.html at the slice root path' },
   { file: 'counting-settings-ui.js', reason: 'site silo subject at the root: Count Solve\u2019s Parental Settings sections (the counting pair inside Numbers) as one factory over the settings UI kit, loaded by index.html and games.html at the slice root path' },
+  { file: 'theme-vocab.js', reason: 'site silo subject at the root: the themes\u2019 own vocabulary (each world\u2019s countable-object nouns — thing/things/thingsTitle) as one declaration, read by the Parental Settings copy that names the world\u2019s objects, loaded by index.html and games.html at the slice root path' },
   { file: 'solve-party.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared celebration binding + exit stop-duties (pagehide/visibilitychange), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'solve-pattern-host.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared Pattern host binding (the PowerTen host over the shared session + the shared pattern entry), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'count-quest-pattern.js', reason: 'quest silo subject at the root: Count Solve\u2019s thin naming wrapper over solve-pattern-host.js, loaded by count-quest.html at the slice root path' },
@@ -567,13 +562,11 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'count-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve page and its game-list card)' },
   { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
   { file: 'count-quest-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve speech door: one utterance at a time, the tap-result lock and the transition stop)' },
-  { file: 'count-staged-entry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Count Solve staged big-number entry, serving legality against the configured span, and the one keypad language shared with the arithmetic keypad)' },
-  { file: 'number-pad.css', reason: 'quest silo subject at the root: the ONE keypad language\u2019s geometry (calculator order, the 1.5x corner zero, backspace/check seats), single-source for Count Solve\u2019s digit pad and both arithmetic quests\u2019 answer keypad, loaded by all three pages at the slice root path' },
-  { file: 'count-pad.js', reason: 'quest silo subject at the root: the Count Solve encoding digit pad (both entry modes: direct commit and staged composition) as a factory over the page controller\u2019s live state, loaded by count-quest.html at the slice root path' },
   { file: 'counting-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve bank)' },
   { file: 'counting-praise.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve praise rebalance: praise exclusive to the correct answer, a wrong pick\u2019s name the whole of its feedback, the vouched slices pinned byte-for-byte)' },
   { file: 'count-quest-card.js', reason: 'site silo subject (the game list\u2019s Count Solve card, added when a counting operation is on in Parental Settings, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
   { file: 'counting-settings.test.cjs', reason: 'site silo suite (the counting pair inside the Parental Settings Numbers category + its persisted spans and switches): root until the dedicated site silo move, with every other site suite' },
+  { file: 'theme-nouns.test.cjs', reason: 'site silo suite (the theme-noun guard: settings copy reads the world\u2019s nouns from theme-vocab.js and follows the world toggle live): root until the dedicated site silo move, with every other site suite' },
   { file: 'solve-session.js', reason: 'site silo subject (the picker capability registry and the unified Solve session plan, loaded by the game list, the gate, and the Solve pages at the slice root): root until the dedicated site silo move' },
   { file: 'parent-games.js', reason: 'site silo subject (the Parental Settings Games list (per-game toggles over derived eligibility), Subjects row chips and Solve description — gate only, driven by word-quest-settings.js at the slice root beside it): root until the dedicated site silo move' },
   { file: 'unified-solve.test.cjs', reason: 'site silo suite (the unified Solve picker: the capability-registry truth table, the one Solve card and its art, and the session plan dealing): root until the dedicated site silo move, with every other site suite' },
@@ -675,12 +668,12 @@ const PAGE_LOADS = {
   'addition-quest.html': {
     bootArea: 'quest',
     bootSuites: QUEST_BOOT_EXTRAS,
-    loads: ['addition-engine.js', 'addition-layout.js', 'addition-moves.js', 'addition-quest.css', 'addition-quest.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'number-pad.css', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-session.js', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
+    loads: ['addition-engine.js', 'addition-layout.js', 'addition-moves.js', 'addition-quest.css', 'addition-quest.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-session.js', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
   },
   'cancellation-quest.html': {
     bootArea: 'quest',
     bootSuites: QUEST_BOOT_EXTRAS,
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-engine.js', 'cancellation-layout.js', 'cancellation-quest.css', 'cancellation-quest.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'number-pad.css', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-session.js', 'storybook.css', 'strategic-moves.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-engine.js', 'cancellation-layout.js', 'cancellation-quest.css', 'cancellation-quest.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-session.js', 'storybook.css', 'strategic-moves.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
   },
   'free-play.html': {
     bootArea: 'explore',
@@ -705,7 +698,7 @@ const PAGE_LOADS = {
   'count-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-party.js', 'solve-pattern-host.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-quest-pattern.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-party.js', 'solve-pattern-host.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
   },
 };
 

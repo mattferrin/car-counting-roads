@@ -130,6 +130,15 @@
     });
     if (worldControl) worldControl.sync(config.theme);
     applyTheme(config.theme);
+    /* The settings copy that names the world's objects (the
+     * counting pair) follows the world in the same render —
+     * no reload, no stale noun left behind the toggle. The
+     * Words settings module owns that copy; it loads after
+     * this panel, so the first render is guarded and its own
+     * build reads the stored world directly. */
+    if (root.WordQuestSettings && root.WordQuestSettings.applyWorld) {
+      root.WordQuestSettings.applyWorld(config.theme);
+    }
     if (independentWrap) independentWrap.hidden = !solveOn();
     if (independentBox) {
       independentBox.checked = !!config.independentAnswers;

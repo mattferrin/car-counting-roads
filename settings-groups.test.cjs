@@ -141,10 +141,12 @@ const SS = require('./solve-session.js');
 {
   const harmony = read('mathachoo-harmony.css');
   const worlds = read('counting-worlds.css');
-  ok(harmony.includes('--mh-notice-ink: #79500B'),
+  ok(harmony.includes('--mh-notice-ink: #855C00'),
     'notice: the token is declared in the theme (both token blocks)');
-  eq((harmony.match(/--mh-notice-ink:/g) || []).length, 2,
-    'notice: one token, declared once per theme block');
+  eq((harmony.match(/--mh-notice-ink:/g) || []).length, 3,
+    'notice: one token, a value per theme — the two base blocks ' +
+    'carry the Cars amber, the Mermaids block the berry ink ' +
+    '(theme-nouns.test.cjs pins the values themselves)');
   ok(worlds.includes(':is(#gate,#games) .parent-settings .parent-group-note{' +
     'font-size:13px;font-weight:700;color:var(--mh-notice-ink)}'),
     'notice: the shared note class paints from the token');
