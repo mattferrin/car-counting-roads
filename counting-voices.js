@@ -9,10 +9,13 @@
  * rebalance, Matt, 2026-12-29, in makeResponses below):
  * praise belongs to the correct answer alone ("Good job!" +
  * "You're right.", the vouched slices praise-good /
- * praise-right), and the rival's answer opens with "Almost!"
- * (the vouched slice of praise-almost's tail) and the true
- * fact, composed from the landed number's name, a relation
- * phrase (rel-*) and the target's name.
+ * praise-right). A wrong pick has NO response at all: the
+ * picked number speaks its own name once, through speakName
+ * below — no "Almost!", no fact sentence, no chant of its
+ * own (Matt's correction, 2026-12-29: a digit either is the
+ * count or it isn't, so there is no partial knowledge for a
+ * ceremony to honour, the way a rival letter really does
+ * make its sound in Word Solve).
  *
  * Canonical-or-silent, the Quests' own policy: a chant voices
  * only when both sprites are decoded and the context is
@@ -24,9 +27,7 @@
  * The chant plan (counting-bank.js) alternates voices the way
  * the word chant does: the whole number in one voice, the
  * counted steps in the other, the whole again in the first.
- * The rival's response is led by the OTHER voice (the
- * almost line and the true fact, then the rival's own
- * chant), the correct response by the encounter's own
+ * The correct response is led by the encounter's own voice
  * ("Good job! You're right.", then the number's own
  * sequence) — one response shape for both operations.
  */
@@ -53,7 +54,7 @@
     var phraseLoads = {};
     var sources = [];   // live BufferSources, for stop()
     var timers = [];    // silent-pacing timers, for stop()
-    var info = { sprites: 'idle', lastPlan: null, lastOpening: null };
+    var info = { sprites: 'idle', lastPlan: null };
     function note() { report({ sprites: info.sprites, lastPlan: info.lastPlan }); }
 
     function capable() {
@@ -207,10 +208,6 @@
     }
 
     function notePlan(values) { info.lastPlan = values; note(); }
-    /* The rival opening's units, noted as they are composed
-     * (phrase ids and number values, in speaking order) —
-     * the same observability lastPlan gives the chants. */
-    function noteOpening(units) { info.lastOpening = units; note(); }
     function spriteReady(voice) { return !!sprites[voice]; }
     function manifestMs(voice, value) {
       var entry = Manifest && Manifest[voice] && Manifest[voice][value];
@@ -220,14 +217,14 @@
     return { capable: capable, ensureCtx: ensureCtx, warm: warm,
       stop: stop, slice: slice, playBuffer: playBuffer,
       loadPhrase: loadPhrase, later: later, chantReady: chantReady,
-      notePlan: notePlan, noteOpening: noteOpening,
+      notePlan: notePlan,
       spriteReady: spriteReady,
       manifestMs: manifestMs,
       spritesReady: function () { return !!(sprites.boy && sprites.girl); },
       info: function () { return info; } };
   }
 
-  /* The speech policy: chant runs and the two responses,
+  /* The speech policy: chant runs and the one response,
    * composed over one transport instance. */
   function create(deps) {
     deps = deps || {};
@@ -249,8 +246,8 @@
      * superseded chain can never start another buffer
      * beside the new utterance. (The controller's token
      * alone could not promise this: a tap result reuses the
-     * chant's token, so a rival response and the chant it
-     * interrupted shared a token and sounded together —
+     * chant's token, so a tap's spoken name and the chant
+     * it interrupted shared a token and sounded together —
      * the pile-up of Matt's 2026-12-29 device play.) An
      * exercise transition's first sound therefore silences
      * the outgoing exercise at the door, and the stop at
@@ -309,13 +306,16 @@
     }
 
     /* One whole number, in one voice (a digit key's name, a
-     * decoding stage's spoken prompt). Silent when the sprite
-     * is not in hand — a name is feedback, never a wait. The
-     * done fires when the name has sounded — or at once when
-     * it cannot sound, and at once when a newer utterance
-     * cuts it (the transport stop ends its source, which
-     * resolves the play), so a caller holding an input lock
-     * on the name always gets it back. */
+     * decoding stage's spoken prompt, a wrong pick's whole
+     * feedback). Silent when the sprite is not in hand — a
+     * name is feedback, never a wait. The done fires when
+     * the name has sounded — or at once when it cannot
+     * sound, and at once when a newer utterance cuts it
+     * (the transport stop ends its source, which resolves
+     * the play). No caller holds an input lock on a name:
+     * a wrong pick's name sounds UNLOCKED, and the next
+     * tap — above all the correct one — cuts it at this
+     * door and lands (Matt's correction, 2026-12-29). */
     function speakName(token, value, voice, done) {
       beginUtterance();
       var finish = done || function () {};
@@ -331,14 +331,13 @@
     return { create: null, capable: capable, warm: warm,
       speakChantFor: speakChantFor, speakName: speakName,
       speakCorrectResponse: responses.speakCorrectResponse,
-      speakRivalResponse: responses.speakRivalResponse,
       stop: transport.stop,
       spritesReady: transport.spritesReady,
       info: transport.info };
   }
 
-  /* The two responses, composed over the policy's session
-   * machinery (passed in as env): each begins by superseding
+  /* The one response, composed over the policy's session
+   * machinery (passed in as env): it begins by superseding
    * whatever is sounding, then chains its opening into the
    * number's own chant plan.
    *
@@ -353,18 +352,31 @@
    * correct response: "Good job!" + "You're right." — the
    * exact vouched slices Word speaks (praise-good, cut from
    * the praise-almost take; praise-right, from praise-great;
-   * the generator's PHRASE_SLICES), never regenerated. The
-   * rival's answer carries NO praise: "Almost!" and the true
-   * fact (counting-bank.js's rivalOpeningPlan), then the
-   * rival's chant as before. praise-almost / praise-great
-   * themselves are never spoken by either response — they
-   * survive only as the slices' vouched sources. */
+   * the generator's PHRASE_SLICES), never regenerated.
+   * praise-almost / praise-great themselves are never spoken
+   * by any response — they survive only as the slices'
+   * vouched sources.
+   *
+   * THE NEAR-MISS CORRECTION (Matt, 2026-12-29, later the
+   * same day): the rebalance's first Count draft answered a
+   * rival pick with "Almost!" and a true fact ("Six is one
+   * more than five."), then the rival's chant. Matt
+   * reconsidered: in Word Solve the rival letter really
+   * makes the sound it was picked for — true partial
+   * knowledge, worth a line — but a digit either is the
+   * count or it isn't; there is no partial knowledge to
+   * honour, and the ceremony gave the wrong tap a
+   * spotlight. So there is NO rival response in this
+   * module at all: a wrong pick, near miss included, is
+   * answered by speakName alone — the picked number's own
+   * name, once — and this function is deleted rather than
+   * emptied, so the ceremony cannot be re-wired by
+   * accident. Word Solve's rival response is a different
+   * module's (reading-voices.js) and is untouched. */
   function makeResponses(env) {
     var transport = env.transport;
     var loadPhrase = transport.loadPhrase;
     var playBuffer = transport.playBuffer;
-    var chantReady = transport.chantReady;
-    var slice = transport.slice;
 
     /* A phrase, when its recording is in hand; the response
      * simply continues without it when it is not — the
@@ -377,23 +389,6 @@
         if (!env.alive(s, token)) return null;
         return playBuffer(token, buffer, null);
       });
-    }
-
-    /* The rival opening's units, in one voice: phrase clips
-     * by name, number names from the sprites. A unit whose
-     * recording is not in hand drops out and the opening
-     * continues — the fact is a rung, not a gate. */
-    function playOpening(s, token, units, voice) {
-      transport.noteOpening(units);
-      var chain = Promise.resolve();
-      units.forEach(function (unit) {
-        chain = chain.then(function () {
-          if (!env.alive(s, token)) return null;
-          if (unit.phrase) return playPhrase(s, token, voice, unit.phrase);
-          return playBuffer(token, slice(voice, unit.value), null);
-        });
-      });
-      return chain;
     }
 
     /* The correct answer's response: "Good job! You're
@@ -414,48 +409,7 @@
       });
     }
 
-    /* The rival tap's answer: "Almost!" and the true fact,
-     * then the rival number's own chant, led by the other
-     * voice. The caller's done is the lockout's release, so
-     * it tracks the AUDIBLE result: it fires when the voiced
-     * response ends (or is cut — a supersede or a stop ends
-     * the chain and the chain's own done answers), and, when
-     * the response cannot voice at all (sprites not in hand),
-     * as soon as the opening has had its silent moment — an
-     * inaudible march never holds the caller's input. The
-     * silent march itself still runs for any onStep
-     * consumer, exactly as before. */
-    function speakRivalResponse(token, rival, voiceA, voiceB, cbs, target) {
-      var s = env.beginUtterance();
-      cbs = cbs || {};
-      var doneFired = false;
-      function fireDone() {
-        if (doneFired) return;
-        doneFired = true;
-        if (cbs.done) cbs.done();
-      }
-      /* No audio capability at all settles at once — the
-       * controller's own module-absent convention for the
-       * chant and the correct response: there is no response
-       * to hear, so nothing may hold the caller's lock. */
-      if (!transport.capable()) { fireDone(); return; }
-      if (!Bank) { fireDone(); return; }
-      var plan = Bank.chantPlan(rival);
-      playOpening(s, token, Bank.rivalOpeningPlan(rival, target), voiceB)
-        .then(function () {
-          if (!env.alive(s, token)) { fireDone(); return; }
-          /* Readiness is sampled here, after the opening —
-           * the original ladder's ordering: sprites landing
-           * while the opening sounded still voice the chant. */
-          var voiced = chantReady(plan, voiceB, voiceA);
-          env.runPlan(s, token, plan, voiceB, voiceA,
-            { onStep: cbs.onStep, done: fireDone });
-          if (!voiced) fireDone();
-        });
-    }
-
-    return { speakCorrectResponse: speakCorrectResponse,
-      speakRivalResponse: speakRivalResponse };
+    return { speakCorrectResponse: speakCorrectResponse };
   }
 
   root.CountingVoices = { create: create };

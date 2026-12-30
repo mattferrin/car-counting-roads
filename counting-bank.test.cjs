@@ -108,45 +108,21 @@ const zero = () => 0;
   }
 }
 
-/* ---- the rival fact: relation and opening plan ----
- * The praise rebalance (Matt, 2026-12-29): the rival's
- * answer is "Almost!" + the TRUE fact, composed of vouched
- * units — never praise, never a generic line. Every rival
- * rivalFor can deal has a relation; anything else earns
- * no fact at all. */
+/* ---- no rival fact exists to compose ----
+ * The near-miss correction (Matt, 2026-12-29): the
+ * rebalance's first draft composed a true fact for a
+ * rival pick ("Six is one more than five.") from a
+ * relation table and an opening plan in this bank. Matt
+ * reconsidered — a digit either is the count or it isn't,
+ * so the fact machinery is GONE from the bank, not merely
+ * unspoken: a wrong pick's only feedback is its own
+ * number name, which needs no data beyond the sprites.
+ * These pins keep the ceremony from being re-wired. */
 {
-  eq(B.relationFor(6, 5), 'one-more', 'fact: one more');
-  eq(B.relationFor(4, 5), 'one-less', 'fact: one less');
-  eq(B.relationFor(15, 5), 'ten-more', 'fact: ten more');
-  eq(B.relationFor(24, 34), 'ten-less', 'fact: ten less');
-  eq(B.relationFor(43, 34), 'swap', 'fact: the digit swap');
-  eq(B.relationFor(5, 5), null, 'fact: the target itself has none');
-  eq(B.relationFor(7, 5), null, 'fact: off by two is no rival relation');
-  eq(B.relationFor(10, 1), null, 'fact: 10 is not 1\u2019s swap (a trailing zero)');
-  for (const span of [{ lower: 0, upper: 10 }, { lower: 0, upper: 100 },
-      { lower: 11, upper: 40 }, { lower: 5, upper: 7 }]) {
-    for (let t = span.lower; t <= span.upper; t++) {
-      const r = B.rivalFor(t, span, zero);
-      if (r !== null) {
-        ok(B.relationFor(r, t) !== null,
-          `fact: every dealt rival has one (rival ${r} of ${t})`);
-      }
-    }
-  }
-  deep(B.rivalOpeningPlan(6, 5),
-    [{ phrase: 'almost' }, { value: 6 },
-     { phrase: 'rel-one-more' }, { value: 5 }],
-    'opening: "Almost! Six is one more than five." as units');
-  deep(B.rivalOpeningPlan(43, 34),
-    [{ phrase: 'almost' }, { value: 43 },
-     { phrase: 'rel-swap' }, { value: 34 }],
-    'opening: the swap fact names both numbers');
-  deep(B.rivalOpeningPlan(7, 5), [{ phrase: 'almost' }],
-    'opening: no relation, no fact — "Almost!" alone, never filler');
-  const spoken = JSON.stringify(B.rivalOpeningPlan(6, 5)) +
-    JSON.stringify(B.rivalOpeningPlan(43, 34));
-  ok(!/praise|good|great/.test(spoken),
-    'opening: no praise unit can appear in a rival response');
+  eq(typeof B.relationFor, 'undefined',
+    'no fact: the bank carries no relation table');
+  eq(typeof B.rivalOpeningPlan, 'undefined',
+    'no fact: the bank composes no rival opening');
 }
 
 /* ---- the settings example line ---- */
