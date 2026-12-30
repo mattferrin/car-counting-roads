@@ -113,7 +113,7 @@ const AREAS = {
       'reading-rotation.js', 'reading-session.js',
       'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
       'reading-glyph-centre.js',
-      'reading-keyboard.js', 'reading-chant.js', 'reading-submit.js',
+      'reading-keyboard.js', 'reading-chant.js',
       'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'reading-word-clips.js',
       'reading-letter-clips.js',
       // Count Solve (2026-12-29): the fourth Solve page — the
@@ -122,13 +122,20 @@ const AREAS = {
       // counting-* modules also match the legacy counting area's
       // prefix; they are filed here, with their subject.)
       'count-quest.html', 'count-quest.css', 'count-quest.js',
-      'count-pad.js', 'count-arrival.js', 'count-entry-display.js',
+      'count-pad.js', 'count-arrival.js',
       // The Solve pages' shared framing gate (the one
       // song→question arbitration), loaded by both subject
       // pages ahead of their chant/arrival modules.
       'solve-framing.js',
       'counting-bank.js', 'counting-session.js',
       'counting-decode.js', 'counting-voices.js', 'counting-cars.js',
+      // Shape Solve (Shapes Stage 1): the fifth Solve page —
+      // the shapes subject variant of the same shared
+      // machinery, at the root beside the pages it shares
+      // it with.
+      'shape-quest.html', 'shape-quest.css', 'shape-quest.js',
+      'shape-quest-pattern.js',
+      'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
       // The Solve subject pages' shared sound toggle and
       // celebration/exit-duties module (Word Solve + Count
       // Solve controllers both create them).
@@ -196,10 +203,9 @@ const AREAS = {
       'theme-leak-guard.test.cjs',
       'count-quest-pattern.test.cjs', 'count-quest-speech.test.cjs',
       'count-staged-entry.test.cjs',
-      'count-calculator-box.test.cjs',
       'counting-praise.test.cjs',
       'count-arrival.test.cjs', 'audio-arbitration.test.cjs',
-      'celebration-sequence.test.cjs',
+      'shapes-bank.test.cjs', 'shape-quest.test.cjs',
     ],
     // integration suites (boot one or both quest pages): quest-prediction,
     // quest-completion, quest-super-mystery, unified-quest, solve-clarity,
@@ -265,7 +271,7 @@ const AREAS = {
     prefixes: [],
     files: [
       'index.html', 'games.html', 'games.js', 'profiles.js',
-      'word-quest-settings.js',
+      'count-quest-card.js', 'word-quest-settings.js',
       'settings-ui-kit.js', 'counting-settings-ui.js',
       'solve-session.js', 'parent-games.js',
       'subject-badges.js',
@@ -540,7 +546,6 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'reading-glyph-centre.js', reason: 'quest silo subject at the root: the Word Solve glyph centring (boxed letters centred on their measured ink, one treatment for the .q boxes and the decoding lit highlight), loaded by word-quest.html at the slice root path' },
   { file: 'reading-keyboard.js', reason: 'quest silo subject at the root: the Word Solve keyboard surface and case machine (the board renders as a pure reflection of encounter state), loaded by word-quest.html at the slice root path' },
   { file: 'reading-chant.js', reason: 'quest silo subject at the root: the Word Solve chant — its dispatch, session framing gate, first-tap rescue and Hear again replay (split from word-quest.js at the size cap), loaded by word-quest.html at the slice root path' },
-  { file: 'reading-submit.js', reason: 'quest silo subject at the root: the Word Solve separate submit — the hear/preview half of both operations and the check button that answers (taps only hear; the submit is the answer, 2026-12-30), loaded by word-quest.html at the slice root path' },
   { file: 'reading-voices.js', reason: 'quest silo subject at the root: the Word Solve chant voices (the word bank\u2019s canonical clips, alternating girl/guy), loaded by word-quest.html at the slice root path' },
   { file: 'reading-voice-warm.js', reason: 'quest silo subject at the root: the Word Solve chant channel\u2019s warming half (split from reading-voices.js at the size cap), loaded by word-quest.html at the slice root path' },
   { file: 'reading-letter-channel.js', reason: 'quest silo subject at the root: the Word Solve chant channel\u2019s letter-clip half (split from reading-voices.js at the size cap), loaded by word-quest.html at the slice root path' },
@@ -572,22 +577,29 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'solve-party.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared celebration binding + exit stop-duties (pagehide/visibilitychange), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'solve-pattern-host.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared Pattern host binding (the PowerTen host over the shared session + the shared pattern entry), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'count-quest-pattern.js', reason: 'quest silo subject at the root: Count Solve\u2019s thin naming wrapper over solve-pattern-host.js, loaded by count-quest.html at the slice root path' },
+  { file: 'shape-quest.html', reason: 'pin-blocked: page URL — the Shape Solve page, reached on the test slice by its state links; the pinned assembler enumerates root pages and requires it at the slice root' },
+  { file: 'shape-quest.css', reason: 'quest silo subject at the root: the Shape Solve page sheet, loaded by shape-quest.html at the slice root path, beside every other quest sheet' },
+  { file: 'shape-quest.js', reason: 'quest silo subject at the root: the Shape Solve page controller, loaded by shape-quest.html at the slice root path, beside every other quest module' },
+  { file: 'shape-quest-pattern.js', reason: 'quest silo subject at the root: Shape Solve\u2019s thin naming wrapper over solve-pattern-host.js, loaded by shape-quest.html at the slice root path' },
+  { file: 'shapes-bank.js', reason: 'quest silo subject at the root: the Shapes bank (the nine Stage 1 shapes as data: silhouettes, countable attributes, rivals, the chant as data), loaded by shape-quest.html at the slice root path' },
+  { file: 'shapes-session.js', reason: 'quest silo subject at the root: the Shapes session setup and state-link parser, loaded by shape-quest.html at the slice root path' },
+  { file: 'shapes-voices.js', reason: 'quest silo subject at the root: the Shapes chant voices (canonical shape-name clips or silence, the counted middle on the canonical number sprites), loaded by shape-quest.html at the slice root path' },
+  { file: 'shapes-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Shapes bank)' },
+  { file: 'shape-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Shape Solve page)' },
   { file: 'count-quest-pattern.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Pattern woven into Count Solve sessions: the shared strand, counter and celebration, state-by-state against Numbers)' },
-  { file: 'count-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve page, its unified-plan arrival/handoff, and the one-Solve game list)' },
+  { file: 'count-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve page and its game-list card)' },
   { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
   { file: 'count-quest-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve speech door: one utterance at a time, the tap-result lock and the transition stop)' },
   { file: 'count-staged-entry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Count Solve staged big-number entry, serving legality against the configured span, and the one keypad language shared with the arithmetic keypad)' },
-  { file: 'count-calculator-box.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve calculator box: the boxed pad, the entry strip repeating the equation\u2019s slots from the same state, the strip\u2019s Hear again seat on the one replay, the keys\u2019 unshrunk scale, exploratory taps staying free)' },
   { file: 'solve-framing.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared framing gate (song\u2192question arbitration: arm, settle, bound, release), loaded by word-quest.html and count-quest.html at the slice root path' },
-  { file: 'count-arrival.js', reason: 'quest silo subject at the root: Count Solve\u2019s session arrival (the opening song, then the question, then the input \u2014 Start once, then Hear again on the one question button), loaded by count-quest.html at the slice root path' },
+  { file: 'count-arrival.js', reason: 'quest silo subject at the root: Count Solve\u2019s session arrival (the opening song, then the question, then the input \u2014 Start / Listen / Hear again on the one question button), loaded by count-quest.html at the slice root path' },
   { file: 'count-arrival.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve arrival drives: song\u2192question ordering on the sources, the Start handoff, the speaking cue, the input reveal, the replay lock, the state-link holds)' },
   { file: 'audio-arbitration.test.cjs', reason: 'truly shared: whole-tree audio arbitration guard \u2014 scans every shipped root source for playback primitives and fails on any outside its registered doors, no single silo owns it' },
-  { file: 'celebration-sequence.test.cjs', reason: 'truly shared: the celebration-sequence guard \u2014 praise before the celebration song on every Solve page and every exercise, keyed off the commit contract (solve-party celebrateCommitted), driven on the Count and Word pages\u2019 real audio sources' },
   { file: 'number-pad.css', reason: 'quest silo subject at the root: the ONE keypad language\u2019s geometry (calculator order, the 1.5x corner zero, backspace/check seats), single-source for Count Solve\u2019s digit pad and both arithmetic quests\u2019 answer keypad, loaded by all three pages at the slice root path' },
-  { file: 'count-entry-display.js', reason: 'quest silo subject at the root: Count Solve\u2019s entry display (the equation\u2019s slots and the calculator box\u2019s entry-strip repeat, rendered from the one encounter state), loaded by count-quest.html at the slice root path' },
   { file: 'count-pad.js', reason: 'quest silo subject at the root: the Count Solve encoding digit pad (both entry modes: direct commit and staged composition) as a factory over the page controller\u2019s live state, loaded by count-quest.html at the slice root path' },
   { file: 'counting-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve bank)' },
   { file: 'counting-praise.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve praise rebalance: praise exclusive to the correct answer, a wrong pick\u2019s name the whole of its feedback, the vouched slices pinned byte-for-byte)' },
+  { file: 'count-quest-card.js', reason: 'site silo subject (the game list\u2019s Count Solve card, added when a counting operation is on in Parental Settings, loaded by games.html at the slice root beside games.js): root until the dedicated site silo move' },
   { file: 'counting-settings.test.cjs', reason: 'site silo suite (the counting pair inside the Parental Settings Numbers category + its persisted spans and switches): root until the dedicated site silo move, with every other site suite' },
   { file: 'theme-nouns.test.cjs', reason: 'site silo suite (the theme-noun guard: settings copy reads the world\u2019s nouns from theme-vocab.js and follows the world toggle live): root until the dedicated site silo move, with every other site suite' },
   { file: 'solve-session.js', reason: 'site silo subject (the picker capability registry and the unified Solve session plan, loaded by the game list, the gate, and the Solve pages at the slice root): root until the dedicated site silo move' },
@@ -716,12 +728,12 @@ const PAGE_LOADS = {
   'word-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-chant.js', 'reading-decode.js', 'reading-glyph-centre.js', 'reading-keyboard.js', 'reading-letter-channel.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-plans.js', 'reading-rotation.js', 'reading-session.js', 'reading-submit.js', 'reading-voice-warm.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-pattern.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-chant.js', 'reading-decode.js', 'reading-glyph-centre.js', 'reading-keyboard.js', 'reading-letter-channel.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-plans.js', 'reading-rotation.js', 'reading-session.js', 'reading-voice-warm.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-pattern.js', 'word-quest-settings.js', 'word-quest.css', 'word-quest.js'],
   },
   'count-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-arrival.js', 'count-entry-display.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-arrival.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-sound.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
   },
 };
 

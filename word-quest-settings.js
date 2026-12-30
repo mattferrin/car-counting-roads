@@ -142,6 +142,14 @@
     if (!out.counting) return null;
     out.countOperations = flagsOr(value.countOperations, { encoding: false, decoding: false });
     if (!out.countOperations) return null;
+    /* Shapes' two directions (the Shapes subject's operations,
+     * both on by default — Shapes itself defaults OFF at the
+     * category master, so the directions a parent finds when
+     * they first turn Shapes on are both on). A pre-Shapes
+     * record carries no field: absence is the default. */
+    out.shapesOperations = flagsOr(value.shapesOperations,
+      { 'find-shape': true, 'find-name': true });
+    if (!out.shapesOperations) return null;
     return out;
   }
 
@@ -151,7 +159,8 @@
       categories: categoryDefaults(), operations: { decoding: true, encoding: true },
       sync: { arithmetic: false, words: false, counting: false }, numbersRanges: null,
       counting: { encoding: { lower: 0, upper: 10 }, decoding: { lower: 0, upper: 10 } },
-      countOperations: { encoding: false, decoding: false } };
+      countOperations: { encoding: false, decoding: false },
+      shapesOperations: { 'find-shape': true, 'find-name': true } };
   }
 
   function read() {
@@ -483,6 +492,37 @@
   words.body.appendChild(el('p', 'parent-wq-note',
     'Words with this many sounds take turns. The game counts the sounds.'));
   cards.appendChild(words.card);
+
+  /* ----- Shapes: find the shape, then find the name -----
+   * The Shapes subject's two directions, as items of the
+   * kit's one toggle-group contract — the guard, the off
+   * lines and the refusal note are the mechanism's, as for
+   * every other subject. Shapes has no range: its span is
+   * the Stage 1 bank itself, introduced in order, so the
+   * card carries the two direction sections and the one
+   * explanatory note, nothing else. */
+  var shapesGroup = uiKit.createToggleGroup({ noteText: 'One part stays on.' });
+  function shapesOpSection(name, sub, op) {
+    var row = opRow(name, sub);
+    var input = switchInput('data-shape-op-toggle', op, read().shapesOperations[op]);
+    input.setAttribute('aria-label', name + ' on or off');
+    var item = shapesGroup.addItem({ id: op, label: name,
+      isOn: function () { return !!read().shapesOperations[op]; },
+      setOn: function (on) {
+        var r = read(); r.shapesOperations[op] = on; write(r);
+      } });
+    shapesGroup.bind(input, item);
+    row.appendChild(input);
+    var section = opSection(row, null);
+    shapesGroup.chrome(item, section, row);
+    return section;
+  }
+  var shapes = categoryCard('shapes', null, 'Shapes');
+  shapes.body.appendChild(shapesOpSection('Name \u2192 Shape', '(find the shape)', 'find-shape'));
+  shapes.body.appendChild(shapesOpSection('Shape \u2192 Name', '(find the name)', 'find-name'));
+  shapes.body.appendChild(el('p', 'parent-wq-note',
+    'Nine shapes take turns, in order. The game counts their sides.'));
+  cards.appendChild(shapes.card);
 
   var subjectMetas = root.SolveSession && root.SolveSession.subjectMeta
     ? root.SolveSession.subjectMeta() : [];

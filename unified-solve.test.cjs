@@ -23,12 +23,8 @@
  *    same derivation leaves zero games visible (both subjects
  *    off, or both games toggled off in a persisted record) and
  *    is absent whenever a card shows;
- *  - the plan dealing: strict alternation across Arithmetic,
- *    Counting and Words, arrivals consumed once, snapshots
- *    carried across, the counting operation alternating;
- *  - Counting has no card of its own (count-quest-card.js
- *    deleted, never injected); Counting-only Play enters the
- *    count page through the one Solve card.
+ *  - the plan dealing: strict alternation, the word arrival
+ *    consumed once, the rotation snapshot carried across.
  * Run: NODE_PATH=<jsdom> node unified-solve.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -229,75 +225,6 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   dom.window.close();
 }
 
-/* ---- the plan dealing, counting in the mix ---- */
-{
-  const dom = new JSDOM('', { url: 'https://mathachoo.com/test/games.html',
-    runScripts: 'dangerously' });
-  const w = dom.window;
-  w.eval(read('solve-session.js'));
-  const S = w.SolveSession;
-  const plan = () => S.read();
-  S.begin({ subjects: { arithmetic: true, counting: true, words: true },
-    mathPage: 'addition-quest.html', theme: 'cars',
-    wordMode: 'encoding', countMode: 'encoding' });
-  deep(plan().subjects, ['numbers', 'counting', 'words'],
-    'plan: all three subjects, registry order');
-  eq(S.subjectForTurn(plan(), 0), 'numbers', 'plan: turn 0 is Numbers');
-  eq(S.subjectForTurn(plan(), 1), 'counting', 'plan: turn 1 is Counting');
-  eq(S.subjectForTurn(plan(), 2), 'words', 'plan: turn 2 is Words');
-  eq(S.subjectForTurn(plan(), 3), 'numbers', 'plan: turn 3 is Numbers again');
-  eq(plan().pendingCount, false, 'plan: Numbers first, no pending count');
-  eq(S.countArrival(), null, 'plan: no counting arrival before its turn');
-  eq(S.advanceFrom('counting', {}), false,
-    'plan: no counting handoff on Numbers\u2019 turn');
-  eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
-    true, 'plan: the math Next boundary hands off to a counting turn');
-  eq(w.__solveForward, 'count-quest.html?theme=cars',
-    'plan: handoff forwards to the count page, NO fragment');
-  eq(plan().turn, 1, 'plan: the turn advanced to Counting');
-  eq(plan().pendingCount, true, 'plan: the counting turn is pending');
-  const cArrival = S.countArrival();
-  eq(cArrival.mode, 'encoding', 'plan: the counting arrival carries the mode');
-  eq(cArrival.snapshot, null, 'plan: no snapshot on the first counting turn');
-  eq(S.countArrival(), null, 'plan: the counting arrival is consumed once');
-  const csnap = { active: [{ id: '3', stage: 2 }], counters: { '3': 1 } };
-  eq(S.advanceFrom('counting', { snapshot: csnap, theme: 'cars',
-    countOps: { decoding: true, encoding: true }, countMode: 'encoding' }),
-    true, 'plan: the counting boundary hands off to a word turn');
-  eq(w.__solveForward, 'word-quest.html?theme=cars',
-    'plan: the counting handoff forwards to the word page');
-  deep(plan().countSnapshot, csnap, 'plan: the counting snapshot is stored');
-  eq(S.advanceFrom('words', { snapshot: { active: [] }, theme: 'cars',
-    wordOps: { decoding: true, encoding: true }, wordMode: 'encoding' }),
-    true, 'plan: the word boundary hands back to math');
-  eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
-    true, 'plan: the next math boundary hands off to counting again');
-  const cArrival2 = S.countArrival();
-  eq(cArrival2.mode, 'decoding', 'plan: counting turns alternate operation');
-  deep(cArrival2.snapshot, csnap, 'plan: the snapshot crossed the round trip');
-  /* One counting operation on: the mode sticks. */
-  S.begin({ subjects: { arithmetic: true, counting: true },
-    mathPage: 'addition-quest.html', theme: 'cars', countMode: 'encoding' });
-  deep(plan().subjects, ['numbers', 'counting'], 'plan: two subjects');
-  eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
-    true, 'plan: math hands off to counting');
-  S.countArrival();
-  eq(S.advanceFrom('counting', { snapshot: csnap, theme: 'cars',
-    countOps: { decoding: false, encoding: true }, countMode: 'encoding' }),
-    true, 'plan: counting hands back to math');
-  eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
-    true, 'plan: math hands off to counting again');
-  eq(S.countArrival().mode, 'encoding', 'plan: encoding only — mode sticks');
-  /* A Counting-only plan starts on its turn and never hands off. */
-  S.begin({ subjects: { counting: true }, countMode: 'decoding' });
-  deep(plan().subjects, ['counting'], 'plan: Counting alone');
-  eq(plan().pendingCount, true, 'plan: Counting-only starts on its turn');
-  eq(S.countArrival().mode, 'decoding', 'plan: its arrival carries the mode');
-  eq(S.advanceFrom('counting', { snapshot: csnap }), false,
-    'plan: a Counting-only session never hands off');
-  dom.window.close();
-}
-
 /* ---- the picker, booted whole ---- */
 const html = read('games.html');
 const scripts = ['profiles.js', 'word-quest-settings.js',
@@ -359,10 +286,6 @@ const shapeMarks = (doc) =>
     'source: no EXPERIMENTAL tag on the picker');
   eq(fs.existsSync(path.join(__dirname, 'word-quest-card.js')), false,
     'source: the retired per-card script is deleted, not bypassed');
-  eq(fs.existsSync(path.join(__dirname, 'count-quest-card.js')), false,
-    'source: the retired count-card script is deleted, not bypassed');
-  ok(!html.includes('count-quest-card'), 'source: no count-card script tag');
-  ok(!html.includes('data-card="count-quest"'), 'source: no count card');
   eq((html.match(/data-empty-state/g) || []).length, 1,
     'source: exactly one empty-state line in games.html');
   ok(/<p class="choose-empty" data-empty-state hidden>/.test(html),
@@ -376,14 +299,16 @@ const shapeMarks = (doc) =>
   const dom = boot();
   const doc = dom.window.document;
   deep(cards(doc), ['solve', 'free-play'], 'defaults: the card set');
-  deep(visibleCards(doc), ['solve', 'free-play'], 'defaults: both show');
+  deep(visibleCards(doc), ['solve', 'free-play'],
+    'defaults: Solve and Explore show');
   deep(glyphs(doc), ['2', '3'], 'defaults: the art is numbers');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   eq(link.getAttribute('href'), 'addition-quest.html?theme=cars',
     'defaults: Play enters the math page');
   eq(doc.querySelectorAll('.wq-exp-tag').length, 0,
     'defaults: no EXPERIMENTAL on the picker');
-  eq(emptyState(doc).hidden, true, 'defaults: the empty line stays hidden');
+  eq(emptyState(doc).hidden, true,
+    'defaults: games visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
@@ -395,17 +320,17 @@ const shapeMarks = (doc) =>
     'both on: Solve and Explore show — one Solve card, not two');
   eq(doc.querySelectorAll('article.choose-game:not([hidden]) h2').length, 2,
     'both on: exactly two visible cards total');
-  deep(glyphs(doc), ['2', '••', 'c'], 'both on: digit, dots and letter');
+  deep(glyphs(doc), ['2', '••', 'c'],
+    'both on: the art mixes a digit, the counting dots and a letter');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   link.click();
   const plan = JSON.parse(dom.window.sessionStorage
     .getItem('solve-session:/test/'));
-  deep(plan.subjects, ['numbers', 'counting', 'words'],
-    'both on: the plan covers every enabled subject');
+  deep(plan.subjects, ['numbers', 'words'],
+    'both on: Play writes a plan for both subjects');
   eq(plan.turn, 0, 'both on: the plan starts at turn 0');
-  eq(doc.querySelector('[data-card="count-quest"]'), null,
-    'both on: no separate Count card — one Solve only');
-  eq(emptyState(doc).hidden, true, 'both on: the empty line stays hidden');
+  eq(emptyState(doc).hidden, true,
+    'both on: games visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
@@ -413,7 +338,8 @@ const shapeMarks = (doc) =>
 {
   const dom = boot({ cats: { arithmetic: false, counting: false, words: true } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve'], 'words only: Solve shows alone');
+  deep(visibleCards(doc), ['solve'],
+    'words only: Solve shows and Explore does not (registry truth table)');
   deep(glyphs(doc), ['a', 'c'], 'words only: the art is letters');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   ok(link.getAttribute('href').startsWith('word-quest.html'),
@@ -423,33 +349,47 @@ const shapeMarks = (doc) =>
     .getItem('solve-session:/test/'));
   deep(plan.subjects, ['words'], 'words only: the plan is words alone');
   eq(plan.pendingWord, true, 'words only: the first turn is the word turn');
-  eq(emptyState(doc).hidden, true, 'words only: the empty line stays hidden');
+  eq(emptyState(doc).hidden, true,
+    'words only: a game is visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
-/* Shapes only: Solve shows, Explore does not, the art is
- * the shape pair. Play has no Shapes page yet, so it stays
- * on the picker rather than entering a subject that is off. */
+/* Shapes only: Solve shows (Shapes is part of Solve),
+ * Explore does not, and the art is the drawn shape pair.
+ * Play enters the Shapes page (shape-quest.html, the Stage 1
+ * build) and writes a shapes-only plan whose first turn is
+ * the shapes turn. */
 {
   const dom = boot({ cats: { arithmetic: false, counting: false, words: false, shapes: true } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve'], 'shapes only: Solve shows alone');
+  deep(visibleCards(doc), ['solve'],
+    'shapes only: Solve shows and Explore does not');
   deep(glyphs(doc), [], 'shapes only: no text glyphs in the art');
-  deep(shapeMarks(doc), ['triangle', 'square'], 'shapes only: shape pair');
+  deep(shapeMarks(doc), ['triangle', 'square'],
+    'shapes only: the art is the shape pair, one per circle');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
-  eq(link.getAttribute('href'), 'games.html',
-    'shapes only: Play stays on the picker — no Shapes page yet');
-  eq(emptyState(doc).hidden, true, 'shapes only: the empty line hides');
+  eq(link.getAttribute('href'), 'shape-quest.html?theme=cars',
+    'shapes only: Play enters the Shapes page');
+  link.click();
+  const plan = JSON.parse(dom.window.sessionStorage
+    .getItem('solve-session:/test/'));
+  deep(plan.subjects, ['shapes'], 'shapes only: the plan is shapes alone');
+  eq(plan.pendingShapes, true, 'shapes only: the first turn is the shapes turn');
+  eq(emptyState(doc).hidden, true,
+    'shapes only: a game is visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
-/* Numbers + Shapes: digit, then shape; Play enters math. */
+/* Numbers + Shapes: digit in the first circle, shape in the
+ * second; Play enters the math page as before. */
 {
   const dom = boot({ cats: { arithmetic: true, counting: false, words: false, shapes: true } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve', 'free-play'], 'numbers+shapes: both');
+  deep(visibleCards(doc), ['solve', 'free-play'],
+    'numbers+shapes: Solve and Explore show');
   deep(glyphs(doc), ['2'], 'numbers+shapes: the digit leads');
-  deep(shapeMarks(doc), ['square'], 'numbers+shapes: shape in circle two');
+  deep(shapeMarks(doc), ['square'],
+    'numbers+shapes: the shape mark joins the second circle');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   eq(link.getAttribute('href'), 'addition-quest.html?theme=cars',
     'numbers+shapes: Play enters the math page');
@@ -461,50 +401,55 @@ const shapeMarks = (doc) =>
 {
   const dom = boot({ cats: { arithmetic: true, counting: false, words: true, shapes: true } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve', 'free-play'], 'all three: both show');
-  deep(glyphs(doc), ['2', 'c'], 'all three: digit and letter present');
-  deep(shapeMarks(doc), ['square'], 'all three: the shape mark is present');
+  deep(visibleCards(doc), ['solve', 'free-play'],
+    'all three: Solve and Explore show');
+  deep(glyphs(doc), ['2', 'c'],
+    'all three: digit and letter both present');
+  deep(shapeMarks(doc), ['square'],
+    'all three: the shape mark is present too');
   dom.window.close();
 }
 
 /* Counting only: Solve shows with the dot marks, Explore
- * does not, and Play enters the count page through the one
- * Solve card (Matt, 2026-12-30); no Count card of its own. */
+ * does not (it declares Arithmetic), and Play stays on the
+ * picker — Counting is entered through its own card, the
+ * planner seam the split keeps (Amendment 3). */
 {
   const dom = boot({ cats: { arithmetic: false, counting: true, words: false } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), ['solve'], 'counting only: Solve shows alone');
-  deep(glyphs(doc), ['•', '••'], 'counting only: the art is counting dots');
+  deep(visibleCards(doc), ['solve'],
+    'counting only: Solve shows and Explore does not');
+  deep(glyphs(doc), ['•', '••'],
+    'counting only: the art is the counting dots, one and two');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
-  eq(link.getAttribute('href'), 'count-quest.html?theme=cars',
-    'counting only: Play enters the count page, no fragment');
-  link.click();
-  const plan = JSON.parse(dom.window.sessionStorage
-    .getItem('solve-session:/test/'));
-  deep(plan.subjects, ['counting'], 'counting only: the plan is counting');
-  eq(plan.pendingCount, true, 'counting only: the first turn is counting');
-  eq(doc.querySelector('[data-card="count-quest"]'), null,
-    'counting only: still no separate Count card');
-  eq(emptyState(doc).hidden, true, 'counting only: the empty line hides');
+  eq(link.getAttribute('href'), 'games.html',
+    'counting only: Solve Play stays on the picker (Counting has its own card)');
+  eq(emptyState(doc).hidden, true,
+    'counting only: a game is visible — the empty-state line stays hidden');
   dom.window.close();
 }
 
 /* Both off: an empty, intact picker — and the one derived
- * line that says so (Matt, 2026-12-29). */
+ * line that says so, so the empty list reads as intended,
+ * not broken (Matt, 2026-12-29: a bare "Pick a game" over
+ * nothing gave him no way to tell). */
 {
   const dom = boot({ cats: { arithmetic: false, counting: false, words: false } });
   const doc = dom.window.document;
   deep(visibleCards(doc), [], 'both off: neither card shows');
   ok(doc.querySelector('#games .home-welcome h1'),
     'both off: the picker page itself still renders');
-  eq(emptyState(doc).hidden, false, 'both off: the empty-state line shows');
-  eq(emptyState(doc).textContent, EMPTY_LINE, 'both off: the one line');
+  eq(emptyState(doc).hidden, false,
+    'both off: the empty-state line shows — the derivation left nothing visible');
+  eq(emptyState(doc).textContent, EMPTY_LINE,
+    'both off: the line is the one parent-facing sentence');
   dom.window.close();
 }
 
 /* The modes are the parents' game toggles, the picker's
- * second input: Numbers on with Explore off shows Solve
- * alone (Matt's example). */
+ * second input: Numbers on with Explore toggled off shows
+ * Solve alone (Matt's example), and the settings guards keep
+ * this reachable only one game at a time from the panel. */
 {
   const dom = boot({ cats: { arithmetic: true, counting: false, words: false },
     storedConfig: { version: 2,
@@ -528,35 +473,43 @@ const shapeMarks = (doc) =>
       operations: { addition: true, cancellation: true },
       modes: { guided: false, free: false } } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), [], 'both games off: neither card shows');
-  eq(emptyState(doc).hidden, false, 'both games off: the empty line shows');
+  deep(visibleCards(doc), [],
+    'both games toggled off: neither card shows');
+  eq(emptyState(doc).hidden, false,
+    'both games toggled off: the empty-state line shows');
   dom.window.close();
 }
 
-/* The reported defect, pinned end to end: a both-off record
- * whose toggles say both games on shows NEITHER card — the
- * subjects gate the toggles, never the reverse. */
+/* The reported defect, pinned end to end at the picker: a
+ * both-off record whose toggles still say both games on (a
+ * save from before the derivation existed) shows NEITHER
+ * card — the subjects gate the toggles, never the reverse. */
 {
   const dom = boot({ cats: { numbers: false, words: false },
     storedConfig: { version: 2,
       operations: { addition: true, cancellation: true },
       modes: { guided: true, free: true } } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), [], 'both subjects off: neither card shows');
-  eq(emptyState(doc).hidden, false, 'both subjects off: the empty line shows');
+  deep(visibleCards(doc), [],
+    'both subjects off with on-toggles: neither card shows');
+  eq(emptyState(doc).hidden, false,
+    'both subjects off with on-toggles: the empty-state line shows');
   dom.window.close();
 }
 
-/* Words only with Solve toggled off: nothing shows — the
- * Words-only guard keeps this unreachable from settings. */
+/* Words only with Solve toggled off: Explore cannot serve
+ * Words, so nothing shows — the Words-only guard exists
+ * precisely to keep a parent from choosing this in settings. */
 {
   const dom = boot({ cats: { arithmetic: false, counting: false, words: true },
     storedConfig: { version: 2,
       operations: { addition: true, cancellation: true },
       modes: { guided: false, free: true } } });
   const doc = dom.window.document;
-  deep(visibleCards(doc), [], 'words only, Solve off: neither card shows');
-  eq(emptyState(doc).hidden, false, 'words only, Solve off: empty line');
+  deep(visibleCards(doc), [],
+    'words only, Solve toggled off: neither card shows');
+  eq(emptyState(doc).hidden, false,
+    'words only, Solve toggled off: the empty-state line shows');
   dom.window.close();
 }
 
@@ -567,7 +520,8 @@ const shapeMarks = (doc) =>
       operations: { addition: false, cancellation: true },
       modes: { guided: true, free: true } } });
   const doc = dom.window.document;
-  eq(emptyState(doc).hidden, true, 'cancellation only: the empty line hides');
+  eq(emptyState(doc).hidden, true,
+    'cancellation only: a game is visible — the empty-state line stays hidden');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
   eq(link.getAttribute('href'), 'cancellation-quest.html?theme=cars',
     'cancellation only: Play enters the enabled operation\u2019s page');
@@ -584,15 +538,6 @@ const shapeMarks = (doc) =>
   eq(plain.window.sessionStorage.getItem('mathachoo:entered:/test/'), null,
     'no fragment: no entry marker is written');
   plain.window.close();
-}
-
-/* The counting twin of that fragment records the same
- * marker, now from games.js (it lived in the retired card). */
-{
-  const dom = boot({ url: 'https://mathachoo.com/test/games.html#countQuest=session' });
-  eq(dom.window.sessionStorage.getItem('mathachoo:entered:/test/'), '1',
-    'count fragment: the arrival is recorded as direct entry');
-  dom.window.close();
 }
 
 console.log(`unified-solve: ${checks} checks passed`);

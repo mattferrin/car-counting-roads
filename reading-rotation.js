@@ -88,13 +88,23 @@
     function drawWord() {
       var fresh = allIds.filter(function (id) {
         return !isActive(id) && retired.indexOf(id) < 0 &&
-          parked.indexOf(id) < 0 && !isResting(id);
+          parked.indexOf(id) < 0 && !isResting(id) &&
+          /* A subject may gate a fresh introduction (Shapes'
+           * Diamond spacing, shapes-session.js): a gated id
+           * is simply not fresh yet. Absent the option, every
+           * subject's draw is exactly as before. */
+          (!options.freshGate || options.freshGate(id));
       });
       var back = retired.filter(function (id) { return !isActive(id); });
       if (fresh.length && back.length) {
-        return rng() < RETIRED_DRAW_CHANCE ? pick(back) : pick(fresh);
+        return rng() < RETIRED_DRAW_CHANCE ? pick(back)
+          : (options.freshFirst ? fresh[0] : pick(fresh));
       }
-      if (fresh.length) return pick(fresh);
+      /* A subject whose bank order IS an introduction order
+       * (Shapes) may ask for fresh draws in bank order; the
+       * default remains the random draw every other subject
+       * has always had. */
+      if (fresh.length) return options.freshFirst ? fresh[0] : pick(fresh);
       if (back.length) return pick(back);
       var rest = resting.filter(function (w) { return !isActive(w.id); });
       if (rest.length) return pick(rest).id;
