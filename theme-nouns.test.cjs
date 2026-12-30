@@ -17,6 +17,9 @@
  * report): --mh-notice-ink is one token whose value each
  * theme block of the harmony sheet declares from its own
  * palette — the fixed brown #79500B is gone from the token.
+ * And (2026-12-30) the settings range box's fill: the
+ * .parent-op-section interior paints the panel's theme tint
+ * token, never the fixed operation tan.
  * Run: NODE_PATH=<jsdom> node theme-nouns.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -117,6 +120,33 @@ function expectWorld(doc, title, things, m) {
     'every notice-ink declaration is one of the two theme values');
   ok(/--mh-reward-ink:\s*#79500B/.test(css),
     'the EXPERIMENTAL tag keeps its own token (reward ink), untouched');
+}
+
+/* ---- the range-box fill: the panel's theme tint token ---- */
+{
+  const css = read('mathachoo-harmony.css');
+  const worlds = read('counting-worlds.css');
+  const rule = worlds.slice(worlds.indexOf('.parent-op-section{'),
+    worlds.indexOf('}', worlds.indexOf('.parent-op-section{')));
+  ok(rule.includes('background:var(--mh-tint)'),
+    'range box: the op-section fill is the theme tint token');
+  ok(!rule.includes('--mh-op-tint'),
+    'range box: the fixed operation tan no longer paints it');
+  ok(css.includes('--mh-tint: var(--mh-car-tint)') &&
+    css.includes('--mh-car-tint: #E3EDF5'),
+    'range box: the Cars tint is the Cars palette\u2019s own tint');
+  const merBlock = css.match(
+    /body\[data-theme="mermaids"\]:has\(> :is\(#gate,#games\)[^{]*\{[^}]*--mh-tint:\s*var\(--mh-mer-tint\)/);
+  ok(merBlock, 'range box: the Mermaids block declares its own tint');
+  ok(css.includes('--mh-mer-tint: #F4E5EC'),
+    'range box: the Mermaids tint is the berry palette\u2019s own tint');
+  eq((css.match(/--mh-op-tint:/g) || []).length, 1,
+    'operation tint: still one fixed neutral declaration — the ' +
+    'operation switch, medallions and badges keep their identity');
+  ok(/--mh-reward-paper:\s*#FFF5DC/.test(css) &&
+    !rule.includes('--mh-reward'),
+    'range box: the EXPERIMENTAL tag\u2019s reward ground is a ' +
+    'different fill and is untouched by this change');
 }
 
 console.log('theme-nouns: ' + checks + ' checks passed — settings copy ' +
