@@ -52,6 +52,37 @@
 .cq-drow-bottom .cq-key-act { width: 100%; }
 .cq-key-act { font-size: 34px; }
 
+/* ---- Count's calculator box (Matt, 2026-12-30) ----
+ * The pad sits inside a box in the arithmetic keypad
+ * card's own chrome language (.keypad-card in
+ * keypad-modal.css: white ground, the same 1px outline
+ * border, the same 22px radius, the same flat 1px shade)
+ * — one card language for number entry, declared here
+ * because this sheet is the number-entry sheet both
+ * surfaces link. The page stays a page (no modal, no
+ * backdrop): the box is a frame around the pad, and it
+ * is sized BY the pad — the keys keep their full
+ * kids-game scale (86×96 porcelain, the wide zero at
+ * 1.5×) and the box grows to fit them, never the other
+ * way round. At the top of the box, the entry strip
+ * repeats the equation's entry slots (rendered from the
+ * same encounter state by the same render) with the
+ * question's Hear again in the seat beside them. */
+.cq-calculator {
+  background: #fff; border: 1px solid rgba(35, 63, 84, .28);
+  border-radius: 22px; box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
+  width: fit-content; max-width: 100%; margin: 0 auto;
+  padding: 12px 10px 14px; box-sizing: border-box;
+}
+.cq-entry-strip {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+}
+/* The slots wear the equation's own classes (.equation
+ * .q in counting-base.css), so the repeat is the same
+ * slots, not a restyled copy; only the row's own layout
+ * (centred, no equation margin) is declared here. */
+.cq-entry-slots { flex: 1 1 auto; justify-content: center; margin: 0; }
+
 /* ---- the arithmetic answer keypad (one fluid grid) ----
  * The grid is twelve units wide: a digit key spans 4
  * (three per row), the zero spans 6 (1.5× a digit key),
