@@ -78,20 +78,25 @@
   }
 
   /* ---------- the tap-result lock ----------
-   * While a tap's spoken result is playing — a wrong
-   * digit's name, the rival's almost line and chant — the
-   * exercise's inputs are disabled and the tapped key or
-   * chip wears the result emphasis, so she hears the whole
-   * result of the last tap before another tap can land
-   * (Matt, 2026-12-29: mashing every button piled all the
-   * sounds on top of each other at once). The lock is the
-   * result's own lifetime, never a fixed delay: it releases
-   * from the speech door's done, which fires when the
-   * result ends or is cut. The pad derives its disabled
-   * state and the emphasis from this one state on every
-   * render, the board-done derivation's own pattern; the
-   * decoding chips, which are built once, are synced in
-   * place. */
+   * The lock holds for ONE result only: the correct
+   * answer's sequence ("Good job! You're right." + the
+   * number's chant). While it plays, the inputs are
+   * disabled and the tapped key or chip wears the result
+   * emphasis, so the celebration is heard whole; the
+   * lock is the sequence's own lifetime, never a fixed
+   * delay — it releases from the speech door's done.
+   * The pad derives disabled state and emphasis from
+   * this one state on every render (the board-done
+   * pattern); the decoding chips are synced in place.
+   * A WRONG pick never takes it (Matt's near-miss
+   * correction, 2026-12-29): its whole feedback is the
+   * picked number's name, spoken unlocked through
+   * speakWrongName below — every input stays live, and
+   * the next tap cuts it at the door and lands. (Round
+   * one held the pad for wrong results too, the pile-up
+   * fix; that protection is the correct sequence's
+   * alone now — a wrong name is feedback, not a result
+   * to sit through.) */
   var resultLock = null; // { digit } on the pad, { chipEl } in decoding
   function beginResult(mark) {
     resultLock = mark;
@@ -115,6 +120,31 @@
     }
     var replay = $('chant-replay');
     if (replay) replay.disabled = !!resultLock;
+  }
+
+  /* ---------- wrong-pick feedback ----------
+   * A wrong pick's name, tracked only so a later tap
+   * that starts no utterance of its own (an intermediate
+   * correct digit) can still cut it at the door: every
+   * speaking tap supersedes it there by construction,
+   * so this flag is the silent tap's cut, nothing more.
+   * The generation guards the race where a superseded
+   * name's done lands after its replacement started.
+   * No input is ever disabled by this. */
+  var feedbackGen = 0;
+  var feedbackSounding = false;
+  function speakWrongName(value) {
+    var gen = ++feedbackGen;
+    feedbackSounding = true;
+    speakDigitName(value, function () {
+      if (gen === feedbackGen) feedbackSounding = false;
+    });
+  }
+  function cutFeedback() {
+    if (!feedbackSounding) return;
+    feedbackGen++;
+    feedbackSounding = false;
+    if (voices && voices.stop) voices.stop();
   }
 
   /* ---------- the shared celebration + exit duties ---------- */
@@ -237,15 +267,6 @@
         onStep: function (v) { lightCars(v); }
       });
     } else { begin(); done(); }
-  }
-  function playRivalResponse(rivalValue, done) {
-    if (voices && voices.speakRivalResponse) {
-      /* The target rides along: the rival's answer speaks
-       * the true fact about the pick, and the fact names
-       * both numbers (the rebalance in counting-voices.js). */
-      voices.speakRivalResponse(chantToken, rivalValue, voiceA(), voiceB(),
-        { done: done }, cur ? cur.value : null);
-    } else if (done) done();
   }
   function speakDigitName(d, done) {
     if (voices && voices.speakName) {
@@ -412,6 +433,10 @@
 
   function onDigit(btn, d) {
     if (btn.disabled || cur.complete || resultLock) return;
+    /* A tap that starts no utterance of its own still
+     * cuts a wrong pick's sounding name at the door;
+     * speaking taps supersede it there by construction. */
+    cutFeedback();
     if (d === cur.digits[cur.pos]) {
       cur.filled += d;
       cur.pos++;
@@ -422,35 +447,36 @@
         renderEquation(false);
         buildPad();
       }
-    } else if (rivalDigit() === d) {
-      /* A wrong pick that still teaches a true fact: the
-       * rival's moment is this tap ("Almost!" + the true
-       * fact, then its own chant — no praise; the rebalance
-       * in counting-voices.js).
-       * The pad locks for the whole response — the tap's
-       * result — and this key wears the emphasis until the
-       * door says it has ended. */
-      cur.clean = false;
-      cur.locked[d] = true;
-      beginResult({ digit: d });
-      playRivalResponse(cur.rival, endResult);
     } else {
+      /* A wrong pick — the rival's digit included — earns
+       * NO ceremony (Matt's near-miss correction,
+       * 2026-12-29): no "Almost!", no fact, no chant of
+       * its own, and no lock. The picked digit speaks its
+       * own name once, unlocked, and the key alone retires
+       * (the ordinary wrong-tap rule). Word Solve's rival
+       * letter really makes its sound — true partial
+       * knowledge; a digit either is the count or isn't. */
       cur.clean = false;
       cur.locked[d] = true;
-      beginResult({ digit: d });
-      speakDigitName(Number(d), endResult); // the digit's name, softly
+      buildPad();
+      speakWrongName(Number(d));
     }
   }
 
   function completeEncounter() {
     if (cur.complete) return;
     cur.complete = true;
+    /* The one result the tap-result lock holds for: the
+     * correct answer's sequence — the final digit wears
+     * the emphasis, releasing at the sequence's done. */
+    beginResult({ digit: cur.digits[cur.digits.length - 1] });
     buildPad(); // the finished board goes inert under its party
     var firstTap = cur.clean;
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
     stats.encounters++;
     if (firstTap) stats.firstTaps++;
     correctWith(++chantToken, cur.value, function () {
+      endResult();
       showParty(firstTap, events);
     }, function () { party.fadeMusic(); });
   }
@@ -472,7 +498,7 @@
           voices.speakName(chantToken, value, voiceA(), null);
         }
       },
-      playRivalResponse: playRivalResponse,
+      speakWrongName: speakWrongName,
       beginResult: beginResult,
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },

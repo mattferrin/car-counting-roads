@@ -18,11 +18,14 @@
  *   ten), and one other. The groups sit in counting order at
  *   stages 1–2 and scattered from stage 3, the same stage
  *   ladder encoding climbs.
- * - A rival tap is answered at the tap ("Almost!" and the
- *   true fact, then the rival's own chant) and the choice
- *   stays live; a plain
- *   wrong tap is simply not accepted — nothing said, nothing
- *   locked, the Power of Ten rule, as in Word Solve decoding.
+ * - A wrong tap — the rival included — is answered at the
+ *   tap with the picked quantity's own number name, once,
+ *   and nothing else: no "Almost!", no fact, no chant of
+ *   its own, no lock, and the choice stays live (Matt's
+ *   near-miss correction, 2026-12-29 — a quantity either
+ *   is the count or it isn't; there is no partial
+ *   knowledge to honour the way a rival letter's sound is
+ *   honoured in Word Solve decoding).
  */
 (function () {
   'use strict';
@@ -83,25 +86,17 @@
 
   function onDecodePick(btn, item) {
     if (btn.disabled || S.cur().done || S.resultLocked()) return;
-    if (item.role === 'target') { finishDecode(); return; }
-    if (item.role === 'rival') {
-      /* The rival's moment is the tap itself: "Almost!",
-       * the true fact, then the rival number's own chant,
-       * affirming the true count she just made. No
-       * completion, no permanent
-       * lock, no state change beyond the streak's
-       * cleanliness — but the choices DO lock for the
-       * response's own lifetime (the controller's tap-result
-       * lock, released by the speech door's done), with this
-       * chip wearing the emphasis, so the response is heard
-       * whole before the next tap can land. */
-      S.cur().clean = false;
-      S.beginResult({ chipEl: btn });
-      S.playRivalResponse(item.value, S.endResult);
-      return;
-    }
-    /* A plain-wrong group is simply NOT ACCEPTED: nothing is
-     * said, nothing greys or locks, and she chooses again. */
+    if (item.role === 'target') { finishDecode(btn); return; }
+    /* A wrong quantity — the rival included — earns NO
+     * ceremony (Matt's near-miss correction, 2026-12-29):
+     * no "Almost!", no fact, no chant of its own, and no
+     * lock. The picked quantity speaks its own number
+     * name once, unlocked: every choice stays live while
+     * it sounds, and the next tap — above all the
+     * target — cuts it at the speech door and lands. No
+     * state changes beyond the streak's cleanliness. */
+    S.cur().clean = false;
+    S.speakWrongName(item.value);
   }
 
   /* The reward, in place: the correct answer's response
@@ -109,10 +104,14 @@
    * own counted sequence — and only when it ends does the
    * shared party present, so the celebration song follows
    * the sequence, never under it (the praise ladder, both
-   * operations, one shape). */
-  function finishDecode() {
+   * operations, one shape). The tap-result lock holds for
+   * this sequence alone: the choices disable and the
+   * target chip wears the emphasis until the sequence's
+   * own done releases it, ahead of the party. */
+  function finishDecode(btn) {
     if (S.cur().done) return;
     S.cur().done = true;
+    S.beginResult({ chipEl: btn });
     S.noteChant(S.Bank.chantText(S.cur().value));
     var firstTap = S.cur().clean;
     var events = S.rotation.record(S.cur().id,
@@ -120,6 +119,7 @@
     S.stats.encounters++;
     if (firstTap) S.stats.firstTaps++;
     S.playCorrectFor(S.cur().value, function () {
+      S.endResult();
       S.showParty(firstTap, events);
     });
   }
