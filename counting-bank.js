@@ -1,6 +1,8 @@
 /* Count Solve — the number bank: pure data and pure logic for
- * the counting subject (Cars → Number encoding, Number → Cars
- * decoding), the declared-data half of the subject the way
+ * the counting subject (the world's objects → Number encoding,
+ * Number → the world's objects decoding — Cars → Number and
+ * Number → Cars in the Cars world), the declared-data half of
+ * the subject the way
  * reading-words.js is Word Solve's. No DOM, no audio, no state:
  * number names, the counted sequence, the chant as data, the
  * rival and trio arithmetic, and the settings example line.

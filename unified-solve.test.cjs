@@ -194,8 +194,9 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     'plan: the word page cannot hand off on Numbers\u2019 turn');
   eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
     true, 'plan: the math Next boundary hands off to a word turn');
-  eq(w.__solveForward, 'word-quest.html',
-    'plan: the handoff forwards to the word page');
+  eq(w.__solveForward, 'word-quest.html?theme=cars',
+    'plan: the handoff forwards to the word page, carrying the ' +
+    'session\u2019s world as the entry choice');
   eq(plan().turn, 1, 'plan: the turn advanced');
   const arrival = S.wordArrival('fresh');
   eq(arrival.mode, 'encoding', 'plan: the word arrival carries the mode');

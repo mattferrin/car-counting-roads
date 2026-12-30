@@ -82,10 +82,19 @@
   }
   if (!state.counting || (!state.encoding && !state.decoding)) return;
 
+  /* The world the Grown-ups choice left on this page (games.js
+   * themes the list from the parent configuration before this
+   * script runs): the card's copy names that world, and its
+   * link carries it as the entry choice, exactly as games.js
+   * carries the theme into the Solve Play links — a Mermaids
+   * family must never tap Play and land among cars. */
+  var theme = doc.body.dataset.theme === 'mermaids' ? 'mermaids' : 'cars';
+
   /* The card opens the operation the parent left on:
    * encoding's fresh link, or decoding's when encoding is
    * off. */
-  var LINK = 'count-quest.html#v=1&kind=counting&scenario=' +
+  var LINK = 'count-quest.html?theme=' + theme +
+    '#v=1&kind=counting&scenario=' +
     (state.encoding ? 'fresh' : 'decode');
   var card = doc.createElement('article');
   card.className = 'choose-game';
@@ -106,7 +115,8 @@
     '<text x="260" y="154" font-size="128" font-weight="800" ' +
     'text-anchor="middle" fill="#e2c9b4">5</text></svg>' +
     '<h2>Solve <span class="wq-exp-tag">Experimental</span></h2>' +
-    '<p>Count the cars, then find the number.</p>' +
+    '<p>Count the ' + (theme === 'mermaids' ? 'mermaids' : 'cars') +
+    ', then find the number.</p>' +
     '<div class="choose-worlds">' +
     '<a class="choose-world cars" href="' + LINK + '">' +
     '<svg viewBox="0 0 44 26" width="46" height="28" aria-hidden="true">' +
@@ -134,7 +144,6 @@
 
   /* The Grown-ups world choice themes this card exactly as
    * games.js themes the cards it ships. */
-  var theme = doc.body.dataset.theme === 'mermaids' ? 'mermaids' : 'cars';
   Array.prototype.slice.call(card.querySelectorAll('.choose-world'))
     .forEach(function (link) {
       var chosen = link.classList.contains(theme);
