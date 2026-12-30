@@ -87,6 +87,32 @@
   var CLIP_GRACE_MS = 1100;
   var CLIP_LOAD_TIMEOUT_MS = 4000;
   var WATCHDOG_MARGIN_MS = 750;
+  /* How long a chant may sit HELD on a not-running context
+   * before it settles silent (the arming lives in
+   * holdUnlessClosed): the transport's own defer window
+   * for a song waiting on a suspended context
+   * (quest-audio.js's JINGLE_DEFER_MS) is the precedent —
+   * the same 2500 ms.
+   * The defect it closes (Matt, 2026-12-30, build
+   * 3b4662b): a hold was a wait for the first gesture with
+   * no end — a chant held on a locked context settled only
+   * when a tap re-entered it, so on a cold entry the
+   * arrival completed, the word dealt, and the KEYBOARD
+   * (which renders from the chant's finish) never appeared
+   * until the child tapped something: Hear again had
+   * become the ignition, the #279 rule broken one layer
+   * down. The bound completes the channel's own settle
+   * discipline — every sibling path already settles (the
+   * load race, the reacquire-exhausted settle, the
+   * per-clip watchdog); the hold was the one wait with no
+   * end. At the bound: a context that has started running
+   * is joined (the held retry); a still-locked one settles
+   * the chain silent WITHOUT claiming its begin — the
+   * reacquire-exhausted semantics — so the owner's finish
+   * renders the board and keeps the first-tap rescue
+   * armed: the chant is still owed, never spent, and the
+   * first tap replays it whole. */
+  var HOLD_BOUND_MS = 2500;
 
   function create(deps) {
     return createClipChannel(deps);
@@ -125,7 +151,7 @@
     var clipPromises = {}; // key -> Promise<AudioBuffer|null>
     var liveSources = [];  // sounding sources, so stop() cuts them
     var chain = null;      // the in-flight clip chant, if any
-    var heldChain = null;  // a chant held on a non-running context
+    var heldChain = null, holdTimer = null, holdTimerFor = null; // a chant held on a non-running context, and the bound armed for it
     var leadGirl = true;   // the lead voice flips per clip chant
     function registry() { return window.ReadingWordClips || null; }
     function clipKey(voice, id, kind) { return voice + ':' + id + ':' + kind; }
@@ -270,7 +296,21 @@
     /* Hold for the rescue's adoption; a closed context settles. */
     function holdUnlessClosed(my, onstart) {
       if (audioCtx && audioCtx.state !== 'closed') {
-        my.held = true; heldChain = my; return;
+        my.held = true; heldChain = my;
+        if (holdTimerFor !== my) {
+          if (holdTimer) clearTimeout(holdTimer);
+          holdTimerFor = my;
+          holdTimer = setTimeout(function () {
+            var mine = holdTimerFor;
+            holdTimer = null; holdTimerFor = null;
+            if (!mine || mine.done || heldChain !== mine) return;
+            if (audioCtx && audioCtx.state === 'running') {
+              retryHeld(); return;
+            }
+            settleSilent(mine, mine.onstart, true);
+          }, HOLD_BOUND_MS);
+        }
+        return;
       }
       settleSilent(my, onstart);
     }
