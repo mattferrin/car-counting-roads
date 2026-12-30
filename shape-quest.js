@@ -402,20 +402,24 @@
     stats.encounters++;
     if (firstTap) stats.firstTaps++;
     lastChant = Bank.chantText(cur.shape);
-    var doneOnce = false;
-    function done() {
-      if (doneOnce) return;
-      doneOnce = true;
-      endResult();
-      showParty(firstTap);
-    }
-    if (voices && voices.speakCorrectResponse) {
-      voices.speakCorrectResponse(++chantToken, cur.shape, voiceA(), voiceB(), {
-        begin: function () { if (party && party.fadeMusic) party.fadeMusic(); },
-        onStep: lightTrace,
-        done: done
-      });
-    } else done();
+    /* The committed answer, through the shared commit
+     * contract (solve-party.js): the praise chain first,
+     * the party presentation only at its completion, so
+     * the celebration song can never sound under the
+     * praise or be cut by it. */
+    solveParty.celebrateCommitted({
+      exerciseId: 'sq-' + encountersStarted + '-' + cur.id,
+      praise: function (done) {
+        if (voices && voices.speakCorrectResponse) {
+          voices.speakCorrectResponse(++chantToken, cur.shape, voiceA(), voiceB(), {
+            begin: function () { if (party && party.fadeMusic) party.fadeMusic(); },
+            onStep: lightTrace,
+            done: function () { done(false); }
+          });
+        } else done(false);
+      },
+      present: function () { endResult(); showParty(firstTap); }
+    });
   }
 
   /* ---------- the party (full, every time, IN CONTEXT) ---------- */

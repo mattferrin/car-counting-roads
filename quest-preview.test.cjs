@@ -544,6 +544,7 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-tens',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival',
       'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question',
+      'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
       'https://mathachoo.com/test/index.html#countQuest=session',
       'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape',
       'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-name',

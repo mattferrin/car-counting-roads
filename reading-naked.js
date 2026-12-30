@@ -37,7 +37,7 @@
 
   function nakedSuccess() {
     var word = S.cur().word;
-    var events = S.recordCompletion(S.cur().id, { firstSubmit: true, naked: true });
+    var events = S.recordCompletion(S.cur().id, { firstTap: true, naked: true });
     S.renderEquation(true);
     /* The capstone's committed answer, reported through
      * the shared commit contract (solve-party.js): it

@@ -221,7 +221,7 @@ const wordHtml = read('word-quest.html');
 const wordScripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-submit.js', 'reading-word-clips.js', 'reading-letter-clips.js',
+  'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js',
   'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'little-treasures-registry.js',
   'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js',
@@ -279,8 +279,7 @@ async function wordExercise(dom, from, n) {
   const keyBtn = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === letter);
   ok(!!keyBtn, 'word exercise ' + n + ': the target key is live');
-  keyBtn.click(); // a tap only hears + previews now (separate submit)
-  doc.getElementById('wq-submit').click(); // the check button answers
+  keyBtn.click();
   await drainChain(from, n - 1, 'word exercise ' + n + ' (' + id + ')');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'word exercise ' + n + ': the party presents when the plan completes');

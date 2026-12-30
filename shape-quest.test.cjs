@@ -43,6 +43,10 @@ function boot(url) {
   return dom;
 }
 function settle() { return new Promise((r) => setTimeout(r, 30)); }
+async function until(fn, label) {
+  for (let i = 0; i < 200; i++) { if (fn()) return; await settle(); }
+  throw new Error('timed out waiting: ' + label);
+}
 function choices(doc) {
   return [...doc.querySelectorAll('.sq-choice')];
 }
@@ -121,6 +125,10 @@ async function main() {
       'the correct answer runs the shape\u2019s chant');
     ok(dom.window.ShapeQuest.statText().includes('Encounters completed: 1'),
       'the completion counts as an exercise');
+    await until(() => !doc.getElementById('celebrate-banner').hidden,
+      'the party presents');
+    eq(doc.getElementById('celebrate-banner').hidden, false,
+      'the shared party presents after the praise chain settles (the commit contract)');
     dom.window.close();
   }
 
