@@ -279,7 +279,7 @@ module.exports = [
     boundary: {
       mirror: 'None — and deliberately not needed: entry after an iOS discard is re-derived from a surviving journey (live or mirrored), never from this marker alone.',
       gate: 'The gate\u2019s wholesale session clear removes any previous marker on arrival; the gate\u2019s own Play forward() then re-sets it on the way out. The marker never locks the gate itself.',
-      restore: 'Absence on a fresh navigation to a post-Play page bounces to the gate; reload, history and BFCache never bounce; storage failure fails open. Two declared direct-entry writers besides Play: word-quest-card.js, for an arrival carrying the state-link fragment #wordQuest=session (the Word Solve page\u2019s Back chip target and the placement state link), and count-quest-card.js, for an arrival carrying its own #countQuest=session (the Count Solve placement state link) — state links are direct entry, so such an arrival records the marker for its session exactly as Play does; ordinary arrivals never write it.',
+      restore: 'Absence on a fresh navigation to a post-Play page bounces to the gate; reload, history and BFCache never bounce; storage failure fails open. One declared direct-entry writer besides Play: games.js, for an arrival carrying a state-link fragment \u2014 #wordQuest=session (the Word Solve page\u2019s Back chip target and the placement state link) or #countQuest=session (the Count Solve page\u2019s Back chip target and its placement state link) — state links are direct entry, so such an arrival records the marker for its session exactly as Play does; ordinary arrivals never write it.',
       claim: 'n/a',
     },
   },

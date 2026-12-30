@@ -34,10 +34,11 @@
  * on genuinely mixes math and word exercises in one session,
  * through this shared door — never a per-page fork. With one
  * subject enabled the plan never hands off and the session is
- * purely that subject. Word turns carry the word rotation's
- * snapshot (reading-rotation.js snapshot/restore) across the
- * page change, so word progress survives the mix; the math
- * journey is already a persisted session and resumes itself.
+ * purely that subject. Word and counting turns carry their
+ * rotation's snapshot (reading-rotation.js snapshot/restore)
+ * across the page change, so their progress survives the
+ * mix; the math journey is already a persisted session and
+ * resumes itself.
  * The plan lives in session storage under a registered key
  * (storage-registry.cjs): it is one tab session's play state —
  * the landing gate's wholesale session clear ends it, exactly
@@ -66,14 +67,20 @@
    * pages' names: 'numbers' is the plan's name for the
    * Arithmetic subject's turns (the math pages call
    * advanceFrom('numbers') and that scheduling is a separate
-   * build's settled behaviour — Counting rides to its own
-   * card today and has no plan turns, and the Shapes page is
-   * still a separate build). begin() translates registry
-   * subjects to plan subjects through PLAN_FOR, the one seam
-   * between the two namings; everything else — visibility,
-   * status, guards — reads the registry ids only. */
-  var SUBJECTS = ['numbers', 'words'];
-  var PLAN_FOR = { arithmetic: 'numbers', words: 'words' };
+   * build's settled behaviour). Counting joined the plan with
+   * the one-Solve build (Matt, 2026-12-30: the picker showed
+   * TWO Solve cards while Counting kept its own): 'counting'
+   * is both the registry id and the plan name, its page is
+   * count-quest.html, and its turns carry the counting
+   * rotation's snapshot and the operation (countMode) across
+   * the page change exactly as word turns carry theirs. The
+   * Shapes page is still a separate build. begin() translates
+   * registry subjects to plan subjects through PLAN_FOR, the
+   * one seam between the two namings; everything else —
+   * visibility, status, guards — reads the registry ids
+   * only. */
+  var SUBJECTS = ['numbers', 'counting', 'words'];
+  var PLAN_FOR = { arithmetic: 'numbers', counting: 'counting', words: 'words' };
   /* Every subject the app knows, in display order, with the
    * label settings and labels use — declared once, here.
    * Shapes renders in the settings Subjects row by this entry
@@ -272,14 +279,16 @@
    * enabled subjects, in registry order. wordMode is the word
    * operation the first word turn plays (the word page
    * alternates it per word visit when both word operations
-   * are on). */
+   * are on); countMode is the counting operation the first
+   * counting turn plays (the count page alternates it per
+   * counting visit when both counting operations are on). */
   function begin(opts) {
     opts = opts || {};
     var wanted = opts.subjects || {};
     /* Registry subjects in, plan subjects out (PLAN_FOR, the
      * one seam): a registry subject with no plan entry —
-     * Counting, Shapes — writes no turn, exactly as Shapes
-     * alone wrote none before the split. */
+     * Shapes — writes no turn, exactly as Shapes alone wrote
+     * none before the split. */
     var subjects = SUBJECTS.filter(function (s) {
       return Object.keys(PLAN_FOR).some(function (id) {
         return PLAN_FOR[id] === s && wanted[id];
@@ -294,9 +303,13 @@
       theme: opts.theme === 'mermaids' ? 'mermaids' : 'cars',
       wordMode: opts.wordMode === 'decoding' ? 'decoding' : 'encoding',
       wordSnapshot: null,
-      pendingWord: false
+      pendingWord: false,
+      countMode: opts.countMode === 'decoding' ? 'decoding' : 'encoding',
+      countSnapshot: null,
+      pendingCount: false
     };
     plan.pendingWord = subjectForTurn(plan, 0) === 'words';
+    plan.pendingCount = subjectForTurn(plan, 0) === 'counting';
     return save(plan);
   }
 
@@ -315,6 +328,24 @@
     return { mode: plan.wordMode, snapshot: plan.wordSnapshot || null };
   }
 
+  /* The count page's arrival door, the word door's twin: a
+   * plan-driven arrival is marked pendingCount exactly once;
+   * consuming it here clears the mark, so an ordinary arrival
+   * never mistakes itself for a plan turn. The page gates the
+   * call itself: a valid state-link fragment always wins and
+   * never reaches this door (count-quest.js's boot), because
+   * the count page's links carry their scenario in the
+   * fragment while plan entries carry none — the one
+   * distinction the word door reads from its scenario, read
+   * here from the fragment instead. */
+  function countArrival() {
+    var plan = read();
+    if (!plan || !plan.pendingCount) return null;
+    plan.pendingCount = false;
+    save(plan);
+    return { mode: plan.countMode, snapshot: plan.countSnapshot || null };
+  }
+
   function navigate(target) {
     try { root.__solveForward = target; } catch (e) {}
     try { root.location.replace(target); } catch (e) {}
@@ -329,12 +360,13 @@
    * Every other case — no plan, one subject, next turn is this
    * same subject — returns false and play continues in place,
    * exactly as before this door existed.
-   * info: { page, theme, snapshot, wordOps, wordMode } —
-   * page/theme say where a later word turn returns to;
-   * snapshot is the word rotation's state when the word page
-   * leaves; wordOps + wordMode (the operations in force, the
-   * operation just played) work out the next word turn's
-   * operation below. */
+   * info: { page, theme, snapshot, wordOps, wordMode,
+   * countOps, countMode } — page/theme say where a later turn
+   * returns to; snapshot is the leaving page's rotation state
+   * (stored under its own subject's slot below); wordOps +
+   * wordMode (the operations in force, the operation just
+   * played) work out the next word turn's operation, and
+   * countOps + countMode do the same for counting. */
   /* The word page's entry URL for a plan: the session's world
    * rides the entry choice, as it does for the math page —
    * the word page's first paint otherwise resolves the parent
@@ -344,6 +376,58 @@
     return 'word-quest.html' + (plan && plan.theme
       ? '?theme=' + plan.theme : '');
   }
+
+  /* The count page's entry URL for a plan, the word URL's
+   * twin: the world rides the entry choice, and NO fragment —
+   * the fragment is the state links' channel, and a plan
+   * arrival is told from one by its absence (countArrival). */
+  function countPageFor(plan) {
+    return 'count-quest.html' + (plan && plan.theme
+      ? '?theme=' + plan.theme : '');
+  }
+
+  /* The shapes page's entry URL, declared with its twins so
+   * the dispatch below is complete over the plan's subjects:
+   * Shapes joins the plan with its own build (its begin()
+   * fields and PLAN_FOR entry land there), and its branch
+   * here is that build's, kept identical so the two merges
+   * meet on the same text. */
+  function shapesPageFor(plan) {
+    return 'shape-quest.html' + (plan && plan.theme
+      ? '?theme=' + plan.theme : '');
+  }
+
+  /* The leaving subject's rotation snapshot, stored under its
+   * own plan field: a returning turn resumes where it left. */
+  function storeSnapshot(plan, subject, snapshot) {
+    if (snapshot === undefined) return;
+    if (subject === 'words') plan.wordSnapshot = snapshot;
+    if (subject === 'counting') plan.countSnapshot = snapshot;
+    if (subject === 'shapes') plan.shapesSnapshot = snapshot;
+  }
+
+  function isMode(mode) {
+    return mode === 'decoding' || mode === 'encoding';
+  }
+
+  /* The next turn's operation for a subject, stored on every
+   * handoff: with both of its operations on, its turns
+   * alternate; with one on, it is always that one. One rule,
+   * word and counting turns alike. */
+  function nextMode(current, ops) {
+    return ops.decoding && ops.encoding
+      ? (current === 'encoding' ? 'decoding' : 'encoding')
+      : current;
+  }
+
+  /* Where a handoff to each subject goes: its pending mark and
+   * its page. The math turn is the remainder — the plan's own
+   * math page, no mark (it is read from the plan itself). */
+  var ARRIVALS = {
+    words: ['pendingWord', wordPageFor],
+    counting: ['pendingCount', countPageFor],
+    shapes: ['pendingShapes', shapesPageFor]
+  };
 
   function advanceFrom(subject, info) {
     info = info || {};
@@ -357,23 +441,18 @@
     if (info.theme) {
       plan.theme = info.theme === 'mermaids' ? 'mermaids' : 'cars';
     }
-    if (info.snapshot !== undefined) plan.wordSnapshot = info.snapshot;
-    /* The next word turn's operation, stored on every handoff:
-     * with both word operations on, word turns alternate; with
-     * one on, it is always that one. */
-    if (info.wordOps && (info.wordMode === 'decoding' || info.wordMode === 'encoding')) {
-      plan.wordMode = info.wordOps.decoding && info.wordOps.encoding
-        ? (info.wordMode === 'encoding' ? 'decoding' : 'encoding')
-        : info.wordMode;
+    storeSnapshot(plan, subject, info.snapshot);
+    if (info.wordOps && isMode(info.wordMode)) {
+      plan.wordMode = nextMode(info.wordMode, info.wordOps);
     }
-    if (next === 'words') {
-      plan.pendingWord = true;
-      save(plan);
-      navigate(wordPageFor(plan));
-    } else {
-      save(plan);
-      navigate(plan.mathPage + '?theme=' + plan.theme);
+    if (info.countOps && isMode(info.countMode)) {
+      plan.countMode = nextMode(info.countMode, info.countOps);
     }
+    var arrival = ARRIVALS[next];
+    if (arrival) plan[arrival[0]] = true;
+    save(plan);
+    navigate(arrival ? arrival[1](plan)
+      : plan.mathPage + '?theme=' + plan.theme);
     return true;
   }
 
@@ -394,6 +473,7 @@
     read: read,
     subjectForTurn: subjectForTurn,
     wordArrival: wordArrival,
+    countArrival: countArrival,
     advanceFrom: advanceFrom
   };
   root.SolveSession = api;

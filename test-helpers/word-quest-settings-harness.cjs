@@ -85,9 +85,13 @@ function solveDesc(doc) {
   const rowEl = doc.querySelector('.parent-modes [data-game-row="solve"]');
   return rowEl ? rowEl.querySelector('small') : null;
 }
-const SOLVE_MIXED = 'Numbers and Words, mixed in one game. ' +
+/* The Solve description is derived from the registry (the
+ * subjects whose masters are on, named and joined): the
+ * number subjects together, all three subjects, Words alone. */
+const SOLVE_MIXED = 'Arithmetic, Counting and Words, mixed in one game. ' +
   'Every tap helps reach the answer.';
-const SOLVE_NUMBERS = 'Every move helps solve the problem.';
+const SOLVE_NUMBERS = 'Arithmetic and Counting, mixed in one game. ' +
+  'Every tap helps reach the answer.';
 const SOLVE_WORDS = 'Words in one game. Every tap helps reach the answer.';
 
 module.exports = { boot, block, card, solveDesc, CONFIG, FULL_DEFAULTS,

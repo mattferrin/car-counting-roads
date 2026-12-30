@@ -150,7 +150,7 @@ const countScripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'solve-session.js', 'count-quest.js']
   .map(read);
 
 function bootCount(url, theme) {
@@ -238,11 +238,11 @@ for (const theme of ['mermaids', 'cars']) {
   }
 }
 
-/* ---- 4. the game-list card names and carries the world ---- */
+/* ---- 4. the game list carries the world, one Solve card ---- */
 {
   const gamesHtml = read('games.html');
-  const cardScripts = ['profiles.js', 'games.js', 'word-quest-settings.js',
-    'count-quest-card.js'].map(read);
+  const cardScripts = ['profiles.js', 'word-quest-settings.js',
+    'solve-session.js', 'games.js'].map(read);
   const SETTINGS = { minSounds: 3, maxSounds: 3,
     decoding: { minSounds: 3, maxSounds: 4 },
     categories: { numbers: true, words: false },
@@ -263,16 +263,16 @@ for (const theme of ['mermaids', 'cars']) {
     w.localStorage.setItem(CONFIG_KEY['/test/'], JSON.stringify(cfg));
     w.localStorage.setItem(CONFIG_KEY['/'], JSON.stringify(cfg));
     for (const src of cardScripts) w.eval(src);
-    const card = w.document.querySelector('[data-card="count-quest"]');
-    ok(card, 'card (' + theme + '): the Count Solve card stands');
-    eq(card.querySelector('p').textContent,
-      'Count the ' + theme + ', then find the number.',
-      'card (' + theme + '): the copy names the family\u2019s world');
-    const visible = [...card.querySelectorAll('a.choose-world')]
+    eq(w.document.querySelector('[data-card="count-quest"]'), null,
+      'card (' + theme + '): no separate Count card stands — one Solve only');
+    const solve = w.document.querySelector('[data-card="solve"]');
+    ok(solve && !solve.hidden, 'card (' + theme + '): the Solve card stands');
+    const visible = [...solve.querySelectorAll('a.choose-world')]
       .find((a) => !a.hidden);
-    ok(visible && visible.getAttribute('href')
-      .startsWith('count-quest.html?theme=' + theme + '#'),
-      'card (' + theme + '): Play carries the world into Count Solve');
+    ok(visible && visible.classList.contains(theme),
+      'card (' + theme + '): the world offered on Solve is the family\u2019s world');
+    eq(visible.getAttribute('href'), 'addition-quest.html?theme=' + theme,
+      'card (' + theme + '): Play carries the world as the entry choice');
     dom.window.close();
   }
 }

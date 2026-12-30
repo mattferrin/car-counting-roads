@@ -77,9 +77,11 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * equation, crossing at the letter just answered. The word
  * stays the main thing — the line is small and faint, its
  * target letter stands at full strength, its two alphabet
- * neighbours a step behind the rest. The strip's transform
- * (measured from the real revealed box) is set by
- * reading-alpha.js; only the look lives here. */
+ * neighbours a step behind the rest. The strip's geometry
+ * (each glyph's place along the line, the tilt, the fitted
+ * pitch — all measured from the real revealed box and the
+ * real card) is set by reading-alpha.js; only the look
+ * lives here. */
 /* The word is centred as a whole in its card, in the question
  * state and the completed state alike (Matt, 2026-12-28): the
  * shared sheets centre the equation only while no celebration
@@ -104,13 +106,14 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 .wq-alpha { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: wq-fade 700ms ease both, wq-alpha-drift 9s ease-in-out 800ms infinite alternate; }
 /* A slow, subtle drift along the line's own axis. */
 @keyframes wq-alpha-drift { from { transform: translate(0, 0); } to { transform: translate(9px, -3px); } }
-.wq-alpha-strip { position: absolute; left: 0; top: 0; display: flex; align-items: center; }
+.wq-alpha-strip { position: absolute; left: 0; top: 0; height: 20px; }
 .wq-alpha-strip span {
-  width: 16px; flex: none; text-align: center;
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 16px; text-align: center;
   font-size: 13px; font-weight: 700; line-height: 1;
-  color: var(--mh-muted); opacity: .28;
+  color: var(--mh-muted); opacity: .38;
 }
-.wq-alpha-strip span.wq-alpha-near { opacity: .6; }
+.wq-alpha-strip span.wq-alpha-near { opacity: .72; }
 .wq-alpha-strip span.wq-alpha-target {
   color: var(--mh-ink); opacity: 1; font-size: 17px; font-weight: 800;
 }

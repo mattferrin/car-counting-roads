@@ -393,13 +393,15 @@ pending.push((async () => {
 })());
 
 /* ---- the alphabet line (Matt, 2026-12-28): post-answer ----
- * Promoted from the scenario=alpha experiment into the game,
- * with a new placement: the line is NEVER there while the
- * question is open — when the word is completed and stays in
- * place, the faint alphabet fades in across it, crossing at
- * the letter just answered. The alpha link remains, seeding
- * CAT with its chant skipped, so the placement is one tap
- * from the link. */
+ * Never there while the question is open; when the word is
+ * completed the faint alphabet fades in across it, crossing
+ * at the letter just answered. The alpha link completes its
+ * seeded CAT on arrival, landing on that moment (Matt's
+ * 2026-12-30 screenshot showed no alphabet at all: the old
+ * fixed pitch hid both neighbours behind the station box
+ * and the fixed tilt left the card's clip — the layout is
+ * measured from the real box and card now; the pins below
+ * pin its structure in this layout-less world). */
 function pickLive(doc, letter) {
   [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === letter).click();
@@ -410,47 +412,43 @@ function pickLive(doc, letter) {
     [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
   const doc = start(dom);
   const w = dom.window;
-  eq(w.ReadingSession.parseScenario(
-    '#v=1&kind=reading&scenario=alpha', '/test/word-quest.html').scenario,
-    'alpha', 'alpha: the state link parses');
-  ok(w.ReadingSession.SCENARIOS.includes('alpha'),
-    'alpha: the scenario is registered');
-  eq(doc.getElementById('trio-zone').hidden, false,
-    'alpha: the link lands on the encounter, choices up (chant seeded past)');
-  eq(doc.querySelector('.wq-alpha'), null,
-    'alpha: no line while the question is open');
-  pickLive(doc, 'c');
-  eq(doc.getElementById('celebrate-banner').hidden, false,
-    'alpha: the tap completes the word');
+  eq(w.ReadingSession.parseScenario('#v=1&kind=reading&scenario=alpha',
+    '/test/word-quest.html').scenario, 'alpha', 'alpha: the link parses');
+  ok(w.ReadingSession.SCENARIOS.includes('alpha'), 'alpha: scenario registered');
+  eq(doc.getElementById('trio-zone').hidden, false, 'alpha: lands on the encounter');
+  eq(doc.querySelector('.q.revealed').textContent, 'c', 'alpha: lands completed, c revealed');
+  eq(doc.getElementById('celebrate-banner').hidden, false, 'alpha: completed on arrival');
   const line = doc.querySelector('.wq-alpha');
-  ok(line, 'alpha: the alphabet line fades in over the completed word');
+  ok(line, 'alpha: the alphabet line is already across the completed word');
   const spans = [...line.querySelectorAll('.wq-alpha-strip span')];
   eq(spans.length, 26, 'alpha: the line is the whole alphabet');
-  eq(spans.map((s) => s.textContent).join(''), 'abcdefghijklmnopqrstuvwxyz',
-    'alpha: a to z, in order');
-  eq(spans[2].className, 'wq-alpha-target',
-    'alpha: the answered letter (c, for CAT) stands at full strength');
-  eq(spans[1].className, 'wq-alpha-near', 'alpha: b neighbours the crossing');
-  eq(spans[3].className, 'wq-alpha-near', 'alpha: d neighbours the crossing');
+  eq(spans.map((s) => s.textContent).join(''), 'abcdefghijklmnopqrstuvwxyz', 'alpha: a to z, in order');
+  eq(spans[2].className, 'wq-alpha-target', 'alpha: c at full strength');
+  eq(spans[1].className, 'wq-alpha-near', 'alpha: b neighbours c');
+  eq(spans[3].className, 'wq-alpha-near', 'alpha: d neighbours c');
   eq(spans[0].className, '', 'alpha: the rest of the line stays faint');
+  const lefts = spans.map((s) => parseFloat(s.style.left));
+  ok(lefts.every((v, i) => i === 0 || v > lefts[i - 1]), 'alpha: glyphs stream in order');
+  eq(lefts[2] - lefts[1], 20, 'alpha: b one station gap from c');
+  eq(lefts[3] - lefts[2], 20, 'alpha: d one station gap from c');
+  eq(lefts[1] - lefts[0], 8, 'alpha: the pitch past the neighbours (down)');
+  eq(lefts[4] - lefts[3], 8, 'alpha: the pitch past the neighbours (up)');
+  eq(line.querySelector('.wq-alpha-strip').style.transformOrigin,
+    (lefts[2] + 8) + 'px 50%', 'alpha: the strip turns about c');
   dom.window.close();
 }
 {
   // The line is the game's, not the link's: an ordinary
-  // encounter earns it the same way, and Next — the game's
-  // only way on — leaves it behind with the finished word.
+  // encounter earns it too, and Next leaves it behind.
   const { dom } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
     [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
   const doc = start(dom);
-  eq(doc.querySelector('.wq-alpha'), null,
-    'alpha: the ordinary question carries no line either');
+  eq(doc.querySelector('.wq-alpha'), null, 'alpha: no line while the question is open');
   pickLive(doc, 'c');
-  ok(doc.querySelector('.wq-alpha'),
-    'alpha: the ordinary completion earns the line');
+  ok(doc.querySelector('.wq-alpha'), 'alpha: the ordinary completion earns the line');
   doc.getElementById('new-mystery').click();
-  eq(doc.getElementById('celebrate-banner').hidden, true,
-    'alpha: Next moves on from the completed word');
+  eq(doc.getElementById('celebrate-banner').hidden, true, 'alpha: Next moves on');
   eq(doc.querySelector('.wq-alpha'), null,
     'alpha: the next question opens without the line');
   dom.window.close();
