@@ -528,12 +528,15 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
   animation: power-ten-line-fade .3s ease-out;
 }
 .power-ten-groupbox.dashed { border-style: dashed; opacity: .75; }
-.power-ten-tenbox { box-shadow: 0 0 0 3px #d9ffe0, 0 0 18px #37ad7280; }
+.power-ten-tenbox { box-shadow: 0 0 0 4px #c9f7d4, 0 0 26px #2f9e63b3; }
 /* The settled final box rings the ANSWER, not a ten — its
  * glow is the base blue, never the ten's green (Matt,
  * 2026-12-28: green is left for the actual 10, so the
- * answer never reads as one). */
-.power-ten-finalbox { box-shadow: 0 0 0 4px #dceaff, 0 0 26px #1668d6aa; }
+ * answer never reads as one). When both outlines stand
+ * the answer's ring steps back behind the ten's (Matt,
+ * 2026-12-30): a slimmer halo, a softer glow — the ten's
+ * green is the more prominent of the two. */
+.power-ten-finalbox { box-shadow: 0 0 0 3px #dceaff, 0 0 16px #1668d680; }
 .power-ten-flight-num {
   position: absolute;
   z-index: 95;

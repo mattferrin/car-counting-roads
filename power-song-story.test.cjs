@@ -62,8 +62,9 @@ function wiringStepBack() {
      !/depth-weave(?!-soft)/.test(potCss),
     'the settle trim: the lesson rides the soft variant (same arc, amplitudes trimmed about a third) while the shared weave itself is byte-untouched for every other surface');
   ok(pot.includes('boxAround(A.finalCars, COLORS.base, false);') &&
-     potCss.includes('.power-ten-finalbox { box-shadow: 0 0 0 4px #dceaff'),
-    'green is left for the actual 10: the answer boxes and the settled final glow are the base blue, never the ten green');
+     potCss.includes('.power-ten-finalbox { box-shadow: 0 0 0 3px #dceaff') &&
+     potCss.includes('.power-ten-tenbox { box-shadow: 0 0 0 4px #c9f7d4'),
+    'green is left for the actual 10: the answer boxes and the settled final glow are the base blue, never the ten green — and the ten green out-grows the blue when both outlines stand (Matt, 2026-12-30)');
 }
 function wiringTenOnlyHold() {
   const pot = read('power-of-ten.js');
@@ -71,6 +72,9 @@ function wiringTenOnlyHold() {
      pot.includes("if (isFinalTen && kind === 'song') holdTenEmphasis();") &&
      pot.includes('releaseTenEmphasis();'),
     'while the song\'s ten emphasis holds it is the ONLY emphasis: the settled answer box is held hidden (the final-box sync honours the flag) and stopSongDance releases the hold');
+  ok(pot.includes('function drawCompletionTenBox()') &&
+     (pot.match(/drawCompletionTenBox\(\);/g) || []).length === 2,
+    'the main exercise\'s settled completion draws the ten\'s outline beside the answer box at both settle points — arriving at the answer never retires the ten (Matt, 2026-12-30)');
 }
 function wiringSpeakReplay() {
   const pot = read('power-of-ten.js');
@@ -167,8 +171,14 @@ async function driveFinalTen(page, op, problem) {
     ok(!!danceBox(),
       op + ': the green tenbox is around the ten at the final line');
     await tick(t, 1400);
-    ok(!danceBox() && !t.d.querySelector('.song-cue-ten-glow'),
-      op + ': the re-emphasis lifts when the line ends — box and glow gone');
+    ok(!t.d.querySelector('.song-cue-ten-glow'),
+      op + ': the re-emphasis glow lifts when the line ends');
+    /* The cue's own box lifts with the glow. A tenbox on
+     * the board from here on is the settled completion
+     * outline, which stays beside the answer's box by
+     * design (Matt, 2026-12-30: arriving at the answer
+     * never retires the ten) — its presence at the settle
+     * is asserted in the Speak drive below. */
   } finally { t.close(); }
 }
 
@@ -280,6 +290,9 @@ async function driveSpeakFinalTen(page, op, problem) {
     const speak = t.d.querySelector('.power-ten-speak');
     await settle(t, seen, () => panelOf(t).classList.contains('power-ten-complete') &&
         speak && !speak.hidden, op + ': the completed lesson offers its speak button');
+    ok(!!t.d.querySelector('.power-ten-tenbox:not(.power-ten-finalbox)') &&
+       !!t.d.querySelector('.power-ten-finalbox'),
+      op + ': at the settled completion the ten keeps its green outline beside the answer\'s blue one');
     speak.click();
     /* The song's final ten: the derived cue list runs on
      * the operation's own part — addition 8.72s in,
