@@ -316,7 +316,23 @@
     cur: function () { return cur; },
     submit: function () { submitAnswer(); }
   }) : null;
-  function syncSubmit() { if (submitButton) submitButton.sync(); }
+  function syncSubmit() { if (submitButton) { submitButton.sync(); positionSubmit(); } }
+
+  /* The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30):
+   * this row is no keyboard, so the button travels to the
+   * previewed choice's centre, measured off the choice itself. */
+  function positionSubmit() {
+    var btn = $('sq-submit');
+    if (!btn) return;
+    btn.style.transform = '';
+    if (!cur || !cur.preview || $('submit-row').hidden) return;
+    var target = choiceEl(cur.preview.id);
+    if (!target) return;
+    var dx = target.getBoundingClientRect().left + target.offsetWidth / 2 -
+      btn.getBoundingClientRect().left - btn.offsetWidth / 2;
+    if (dx) btn.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+  }
+  window.addEventListener('resize', function () { positionSubmit(); });
 
   function lightTrace(item) {
     if (!cur || !cur.displayEl) return;
@@ -330,12 +346,10 @@
     var zone = $('display-zone');
     var art = $('display-art');
     art.innerHTML = Bank.svgFor(shape);
-    zone.hidden = false;
-    cur.displayEl = art;
+    zone.hidden = false; cur.displayEl = art;
   }
   function hideDisplay() {
-    $('display-zone').hidden = true;
-    $('display-art').innerHTML = '';
+    $('display-zone').hidden = true; $('display-art').innerHTML = '';
     if (cur) cur.displayEl = null;
   }
 
@@ -352,15 +366,13 @@
     if (dir === 'find-shape') {
       $('eq-prompt').textContent = 'Find this shape:';
       $('shape-prompt').textContent = cap(shape.name);
-      $('shape-prompt').setAttribute('aria-label',
-        'Find this shape: ' + shape.name);
+      $('shape-prompt').setAttribute('aria-label', 'Find this shape: ' + shape.name);
       hideDisplay();
       buildShapeChoices(trio);
     } else {
       $('eq-prompt').textContent = 'Find its name:';
       $('shape-prompt').textContent = '?';
-      $('shape-prompt').setAttribute('aria-label',
-        'Which shape is this? Find its name.');
+      $('shape-prompt').setAttribute('aria-label', 'Which shape is this? Find its name.');
       showDisplay(shape);
       buildNameChoices(trio);
     }
@@ -381,11 +393,9 @@
   function buildShapeChoices(trio) {
     var zone = $('shape-choices');
     zone.textContent = '';
-    /* The other direction's zone is EMPTIED, not merely
-     * hidden: a hidden-but-populated zone can resurface
-     * (a display rule defeating [hidden]) with the previous
-     * exercise's live, result-marked choices standing over
-     * this exercise — the 2026-12-30 device defect. */
+    /* The other direction's zone is EMPTIED, not merely hidden:
+     * a hidden-but-populated zone can resurface with the previous
+     * exercise's live choices standing over this one (2026-12-30). */
     $('name-choices').textContent = '';
     $('name-choices').hidden = true;
     zone.hidden = false;
@@ -404,10 +414,8 @@
   function buildNameChoices(trio) {
     var zone = $('name-choices');
     zone.textContent = '';
-    /* Emptied, not merely hidden — see buildShapeChoices.
-     * At arrival no chip carries any selected/pressed state:
-     * the chips are built fresh here and nothing marks one
-     * until an answer lands. */
+    /* Emptied, not merely hidden — see buildShapeChoices. Chips
+     * are built fresh: nothing marks one until an answer lands. */
     $('shape-choices').textContent = '';
     $('shape-choices').hidden = true;
     zone.hidden = false;
@@ -426,15 +434,10 @@
   }
 
   /* A tap, either direction: HEAR + PREVIEW only. It speaks
-   * the tapped item's name and stands the item as the
-   * dashed preview; tapping another item swaps the preview,
-   * re-tapping the previewed one just hears it again.
-   * Nothing is recorded, nothing locks, no response fires —
-   * the ✓ is the only answer. */
+   * the tapped item's name and stands it as the dashed preview;
+   * tapping another swaps it. Nothing locks — the ✓ alone answers. */
   function onPreviewTap(id, btn) {
-    /* A retired item neither previews nor sounds — Word's
-     * hear guard, on the button and the state, so no path
-     * can stand it again. */
+    /* A retired item neither previews nor sounds — Word's hear guard. */
     if (btn.disabled || !cur || cur.complete || resultLock ||
         (cur.tried && cur.tried[id])) return;
     cur.preview = { id: id };
@@ -450,10 +453,8 @@
 
   function clearPreview() {
     if (cur) cur.preview = null;
-    Array.prototype.forEach.call(
-      document.querySelectorAll('.sq-preview'), function (b) {
-        b.classList.remove('sq-preview');
-      });
+    Array.prototype.forEach.call(document.querySelectorAll('.sq-preview'),
+      function (b) { b.classList.remove('sq-preview'); });
     syncSubmit();
   }
   function choiceEl(id) {
