@@ -5161,7 +5161,7 @@
       box.style.borderColor = color;
       sizeOverlay();
       overlay.appendChild(box);
-      boxSpecs.push({ target: target, el: box });
+      boxSpecs.push({ target: target, el: box, pad: p });
       return box;
     }
     /* The settled result can outlive the original board nodes and
@@ -5279,10 +5279,14 @@
       boxSpecs.forEach(function (spec) {
         var r = rectOf(spec.target);
         if (!r) return;
-        spec.el.style.left = (r.left - 5) + 'px';
-        spec.el.style.top = (r.top - 5) + 'px';
-        spec.el.style.width = (r.width + 10) + 'px';
-        spec.el.style.height = (r.height + 10) + 'px';
+        /* A box keeps the pad it was drawn with (the
+         * completion ten's wide outer ring above all): the
+         * sync repositions, it never re-pads. */
+        var p = spec.pad || 5;
+        spec.el.style.left = (r.left - p) + 'px';
+        spec.el.style.top = (r.top - p) + 'px';
+        spec.el.style.width = (r.width + 2 * p) + 'px';
+        spec.el.style.height = (r.height + 2 * p) + 'px';
       });
     }
     var redrawQueued = false;
