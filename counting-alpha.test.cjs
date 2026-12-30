@@ -8,7 +8,9 @@
  * step more present, tens deeper landmarks, boxes sized to
  * their digits, a gentle climb on a loose walk, and past
  * zero the negatives, spun a half-turn around the station
- * with their signs tucked below (the positives' above).
+ * with the minus inside the box as normal notation, turning
+ * with the glyph (no floating signs anywhere: positives
+ * plain, zero unsigned).
  * Zero serves as an answer in both operations: encoding
  * shows NOTHING under "How many?", decoding offers an
  * empty chip. Run with NODE_PATH=<jsdom>. */
@@ -55,7 +57,6 @@ function stationByLabel(doc, label, neg) {
     s.classList.contains('cq-num-neg') === !!neg);
 }
 const leftOf = (el) => parseFloat(el.style.left);
-const topOf = (el) => parseFloat(el.style.top);
 function tiltOf(el) {
   const m = /rotate\((-?[\d.]+)deg\)/.exec(el.style.transform || '');
   return m ? Number(m[1]) : null;
@@ -143,28 +144,31 @@ function tiltOf(el) {
   eq(wrap.closest('#count-equation') !== null, true,
     'ribbon: the stream lives in the equation bar, behind the number');
   deep(stations(doc).map((s) => s.textContent),
-    ['7', '6', '5', '4', '3', '2', '1', '1', '2', '3', '4', '5', '6', '7'],
+    ['-7', '-6', '-5', '-4', '-3', '-2', '-1', '1', '2', '3', '4', '5', '6', '7'],
     'ribbon-zero: the window runs -7..7, the answer itself never duplicated');
   deep(stations(doc).map((s) => s.classList.contains('cq-num-neg')),
     [true, true, true, true, true, true, true, false, false, false, false, false, false, false],
     'ribbon-zero: the negative stations are the spun ones');
   deep(stations(doc).filter((s) => s.classList.contains('cq-num-near'))
-    .map((s) => s.textContent), ['1', '1'],
+    .map((s) => s.textContent), ['-1', '1'],
     'ribbon-zero: the two neighbours of 0 are the near stations');
-  const signs = [...doc.querySelectorAll('.cq-num-sgn')];
-  deep(signs.map((s) => s.textContent),
-    ['-', '-', '-', '-', '-', '-', '-', '+', '+', '+', '+', '+', '+', '+'],
-    'ribbon-zero: a minus under every negative, a plus over every positive, none on the answer');
-  const stByLeft = new Map(stations(doc).map((s) => [leftOf(s), s]));
-  for (const sgn of signs) {
-    const st = stByLeft.get(leftOf(sgn));
-    ok(!!st, 'ribbon-zero: every sign shares its station\u2019s centre line');
-    if (sgn.textContent === '-') {
-      ok(topOf(sgn) > topOf(st), 'ribbon-zero: a minus tucks BELOW its flipped station');
-    } else {
-      ok(topOf(sgn) < topOf(st), 'ribbon-zero: a plus rides ABOVE its station');
-    }
-  }
+  /* The signs (Matt, 2026-12-30): a negative number is
+   * marked normally — the minus INSIDE its box, part of the
+   * station's own glyph, turning with the flip. No floating
+   * signs exist anywhere: no plus over a positive, no minus
+   * under a negative, nothing outside the boxes. */
+  eq(doc.querySelectorAll('.cq-num-sgn').length, 0,
+    'ribbon-zero: no floating sign elements exist');
+  ok(!css.includes('.cq-num-sgn'),
+    'ribbon-zero: the floating-sign CSS is gone with them');
+  ok(stations(doc).every((s) => !s.textContent.includes('+')),
+    'ribbon-zero: no station carries a plus — positives are plain');
+  ok(stations(doc).filter((s) => s.classList.contains('cq-num-neg'))
+    .every((s) => /^-\d+$/.test(s.textContent)),
+    'ribbon-zero: every negative glyph is its minus and digits together');
+  ok(stations(doc).filter((s) => s.classList.contains('cq-num-neg'))
+    .every((s) => tiltOf(s) > 90 && s.textContent.startsWith('-')),
+    'ribbon-zero: the minus turns WITH its station — it is the glyph, not an overlay');
   ok(stations(doc).filter((s) => s.classList.contains('cq-num-neg'))
     .every((s) => tiltOf(s) > 90),
     'ribbon-zero: a negative station turns a half-turn past its tilt');
@@ -215,11 +219,11 @@ function stubGeometry(dom, cardW, cardH, box) {
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=ribbon-zero', 0);
   const doc = stubGeometry(dom, 340, 150, { x: 120, y: 40, w: 100, h: 76 });
   const cx = 120 + 50; // the box's centre in host coordinates
-  const plus1 = stations(doc).filter((s) => s.textContent === '1')[1];
+  const plus1 = stationByLabel(doc, '1');
   const gh = 35 / 2 * 0.55 + 1.5; // the module's neighbour glyph half-extent at u=1
   ok(leftOf(plus1) - cx - gh >= 50 - 0.6,
     'overlap: the +1 glyph clears the answer box\u2019s face (nudged, never covered)');
-  const plus7 = stations(doc).filter((s) => s.textContent === '7')[1];
+  const plus7 = stationByLabel(doc, '7');
   ok(leftOf(plus7) > 340,
     'overlap: at phone width the far tail leaves the card, uncompressed');
   dom.window.close();
@@ -251,8 +255,10 @@ function stubGeometry(dom, cardW, cardH, box) {
     'ribbon: a two-digit station is the wider box');
   ok(stationByLabel(doc, '46').classList.contains('cq-num-near'),
     'ribbon: a two-digit neighbour stands a step larger');
-  eq(doc.querySelectorAll('.cq-num-sgn').length, 14,
-    'ribbon-47: every station is positive and signed above');
+  eq(doc.querySelectorAll('.cq-num-sgn').length, 0,
+    'ribbon-47: no floating signs — positives are plain');
+  ok(stations(doc).every((s) => !/[-+]/.test(s.textContent)),
+    'ribbon-47: no positive station carries a sign, in or out of its box');
   dom.window.close();
 }
 
@@ -266,12 +272,11 @@ function stubGeometry(dom, cardW, cardH, box) {
   deep(stations(doc).map((s) => s.textContent),
     ['0', '1', '2', '3', '4', '5', '6', '8', '9', '10', '11', '12', '13', '14'],
     'decode-ribbon: the window runs 0..14 around 7');
-  eq(doc.querySelectorAll('.cq-num-sgn').length, 13,
-    'decode-ribbon: zero the station carries no sign — it is unsigned');
+  eq(doc.querySelectorAll('.cq-num-sgn').length, 0,
+    'decode-ribbon: no floating signs anywhere');
   const zeroStation = stationByLabel(doc, '0');
-  ok(![...doc.querySelectorAll('.cq-num-sgn')]
-    .some((s) => leftOf(s) === leftOf(zeroStation)),
-    'decode-ribbon: no sign shares the zero station\u2019s centre line');
+  eq(zeroStation.textContent, '0',
+    'decode-ribbon: the zero station is unsigned — a plain 0');
   dom.window.close();
 }
 
@@ -293,7 +298,7 @@ function stubGeometry(dom, cardW, cardH, box) {
   eq(dom.window.CountingQuest.chantText(), 'Zero — zero.',
     'zero: its chant is the name twice — the canonical zero, spoken whole');
   ok(doc.querySelector('.cq-num'), 'zero: the completion earns the ribbon');
-  ok(stationByLabel(doc, '1', true), 'zero: the ribbon runs into the negatives');
+  ok(stationByLabel(doc, '-1', true), 'zero: the ribbon runs into the negatives');
   dom.window.close();
 }
 

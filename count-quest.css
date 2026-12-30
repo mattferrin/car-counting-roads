@@ -107,13 +107,6 @@
 .cq-num-st.cq-num-ten { background: #ddd2b2; color: #7c7260; border-color: rgba(110, 100, 80, .22); }
 /* Stations far from the answered one recede further. */
 .cq-num-st.cq-num-far { opacity: .55; }
-/* The floating signs: a plus above a positive station, a
- * minus below a negative one (positions inline; the sign
- * itself never turns). */
-.cq-num-sgn {
-  position: absolute; font-size: calc(13px * var(--cq-num-u, 1));
-  font-weight: 800; line-height: 1; color: #b0a98f;
-}
 /* Decoding's numeral is one group: it sits centred in the
  * bar, asking and answered alike. */
 .equation.cq-eq-centred { justify-content: center; }

@@ -57,11 +57,13 @@
  *   - past zero the window runs into the negatives, and a
  *     negative station is spun a half-turn around the
  *     station (the number line turned around zero: upside
- *     down and backwards), with a small minus sign tucked
- *     BELOW it; positives carry a small plus ABOVE (the
- *     signs mirror with the flip; the digits inside the
- *     boxes stay plain — the sign is background furniture,
- *     and negatives are never choices or answers).
+ *     down and backwards). Its minus rides INSIDE the box
+ *     as normal notation ("-3"), turning with the glyph it
+ *     belongs to (Matt, 2026-12-30: mark negative numbers
+ *     normally, inside the boxes — no floating signs
+ *     outside them); positives stay plain, zero stays
+ *     unsigned, and negatives are never choices or
+ *     answers.
  *
  * The ribbon belongs to the completion moment ONLY: it is
  * never present while the question is open. The controller
@@ -97,7 +99,6 @@
                         // (count-quest.css, the alphabet's
                         // own palette, pinned)
   var BASE_W = { 1: 30, 2: 42, 3: 54 };  // by digit count
-  var BASE_H = 32;
   var NEAR_UP = 1.18;   // the neighbours, a touch larger
 
   /* The curve's height at travel s from the answered
@@ -115,15 +116,14 @@
 
   function digitsOf(v) { return String(Math.abs(v)).length; }
 
-  /* A station's box at scale u: sized to its digits, the
-   * neighbours a touch larger. */
+  /* A station's box width at scale u: sized to its digits,
+   * the neighbours a touch larger. (Heights live in
+   * count-quest.css: a number box never grows taller.) */
   function stationSize(v, near, u) {
     var d = Math.min(digitsOf(v), 3);
     var w = BASE_W[d] + Math.max(0, digitsOf(v) - 3) * 12;
-    var h = BASE_H;
-    if (near) { w = Math.round(w * NEAR_UP); h = 38; }
-    return { w: Math.round(w * u), h: Math.round(h * u),
-      wClass: 'cq-num-w' + d };
+    if (near) { w = Math.round(w * NEAR_UP); }
+    return { w: Math.round(w * u), wClass: 'cq-num-w' + d };
   }
 
   /* The whole layout, pure: the window's stations (the
@@ -262,25 +262,17 @@
       wrap.style.setProperty('--cq-num-u', layout.u);
       wrap.appendChild(pathUnderlay(st, value, layout.stations));
       layout.stations.forEach(function (station) {
+        /* The glyph is the number as written: a negative
+         * station's text is "-3" — minus and digits
+         * together, turning with the station's flip, since
+         * the text rides inside the turned span. */
         var span = deps.el('span', cellClass(station),
-          String(Math.abs(station.v)));
+          String(station.v));
         span.style.left = (st.cx + station.x) + 'px';
         span.style.top = (st.cy + station.y) + 'px';
         span.style.transform = 'translate(-50%, -50%) rotate(' +
           (station.tilt + (station.neg ? 180 : 0)).toFixed(1) + 'deg)';
         wrap.appendChild(span);
-        if (station.v !== 0) {
-          /* The floating sign, mirroring the flip: a plus
-           * above a positive station, a minus below a
-           * negative one. The sign itself never turns. */
-          var below = station.neg;
-          var sgn = deps.el('span', 'cq-num-sgn', below ? '-' : '+');
-          sgn.style.left = (st.cx + station.x) + 'px';
-          sgn.style.top = (st.cy + station.y +
-            (below ? 1 : -1) * (station.size.h / 2 + 8 * layout.u)) + 'px';
-          sgn.style.transform = 'translate(-50%, -50%)';
-          wrap.appendChild(sgn);
-        }
       });
       host.appendChild(wrap);
     }
