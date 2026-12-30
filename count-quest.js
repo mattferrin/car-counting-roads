@@ -381,7 +381,7 @@
     /* The pattern being built rides this exercise at the
      * top, as it does a Solve exercise. */
     if (patternHost) patternHost.presentExercise();
-    if (entry.stage <= 3) { if (!deferQuestion) playChant(); }
+    if (entry.stage <= 3) { if (!deferQuestion && !session.skipChant) playChant(); }
     else lastChant = '';
   }
 
@@ -431,7 +431,21 @@
   var entryDisplay = window.CountEntryDisplay.create({
     $: $, el: el, getCur: function () { return cur; }
   });
-  var renderEquation = entryDisplay.renderEquation;
+
+  /* ---------- the number ribbon (counting-alpha.js) ----------
+   * The alphabet line's analogue: created for every session;
+   * it paints only over a committed number, behind the
+   * equation. The controller renders it after every equation
+   * render (the word page's discipline: its render paints
+   * only when the equation shows the committed number, and
+   * clears on any other render), at the decoding commit,
+   * and on resize. */
+  var numRibbon = window.CountingAlpha ? window.CountingAlpha.create({
+    $: $, el: el, cur: function () { return cur; } }) : null;
+  function renderEquation(revealed) {
+    entryDisplay.renderEquation(revealed);
+    if (numRibbon) numRibbon.renderLine();
+  }
 
   /* ---------- the digit pad (count-pad.js) ----------
    * The pad's construction and tap handling are the
@@ -452,6 +466,7 @@
   function completeEncounter() {
     if (cur.complete) return;
     cur.complete = true;
+    if (numRibbon) numRibbon.renderLine();
     /* The one result the tap-result lock holds for: the
      * correct answer's sequence — the final digit wears
      * the emphasis in direct mode, the check key in staged
@@ -480,6 +495,7 @@
       },
       show: show, hideCelebration: hideCelebration,
       questionDeferred: function () { return deferQuestion; },
+      skipPrompt: function () { return !!session.skipChant; },
       noteChant: function (text) { lastChant = text; },
       speakPromptName: function (value) {
         if (voices && voices.speakName) {
@@ -491,6 +507,10 @@
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },
       playCorrectFor: function (value, done) {
+        /* The decoding commit: the ribbon paints behind the
+         * numeral from this moment, as encoding's paints at
+         * its revealed render. */
+        if (numRibbon) numRibbon.renderLine();
         solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + value,
           praise: function (d) { correctWith(++chantToken, value, function () { d(false); }, function () { party.fadeMusic(); }); }, present: function () { if (done) done(); } });
       },
@@ -500,65 +520,19 @@
       setCur: function (v) { cur = v; } };
   }
 
-  /* ---------- the party (full, every time, IN CONTEXT) ----------
-   * The win settles into the shared Solve session first
-   * (count-quest-pattern.js does the settling), then the
-   * shared party presents on this same screen. No visible
-   * celebratory words: the cheer stays empty and hidden, as
-   * on every Solve page. The pattern step is the Next
-   * handler's, below. */
+  /* ---------- the party's present + the Next door (count-next.js) ---------- */
+  var countNext = window.CountNext ? window.CountNext.create({
+    $: $, party: party, theme: currentTheme,
+    mode: function () { return MODE; },
+    cur: function () { return cur; },
+    buildPad: function () { buildPad(); },
+    patternHost: function () { return patternHost; },
+    rotation: rotation, countOpsInForce: countOpsInForce,
+    hideCelebration: hideCelebration, show: show, beginTurn: beginTurn,
+    bumpExercisesDone: function () { exercisesDone++; } }) : null;
   function showParty(firstTap, events) {
-    $('cheer').textContent = '';
-    $('cheer').hidden = true;
-    if (cur) cur.complete = true;
-    if (MODE === 'encoding') buildPad();
-    var patternCompletion = patternHost ? patternHost.settle() : null;
-    exercisesDone++;
-    party.fadeMusic();
-    party.present(patternCompletion);
+    if (countNext) countNext.showParty(firstTap, events);
   }
-
-  /* The unified handoff, one door for both Next paths below
-   * (the word page's trySolveHandoff, twin for twin). */
-  function tryCountHandoff() {
-    return !!(window.SolveSession && SolveSession.advanceFrom('counting', {
-      theme: currentTheme, snapshot: rotation.snapshot(),
-      countOps: countOpsInForce(), countMode: MODE }));
-  }
-
-  $('new-mystery').addEventListener('click', function () {
-    if (patternHost && patternHost.inVisit()) {
-      /* Leaving the pattern screen settles the visit through
-       * the shared door the Solve pages leave it by; the
-       * counting rotation then resumes exactly where it
-       * left off — the interlude never touches it. A return
-       * visit (from the strip Undo) resumes the exercise it
-       * came from instead of dealing the next one. */
-      var wasReturn = patternHost.leaveVisit() === 'return';
-      hideCelebration();
-      if (wasReturn) { show('encounter'); return; }
-      /* The visit was this turn's pattern step, so the turn
-       * is complete: the handoff gets its chance first. */
-      if (tryCountHandoff()) return;
-      beginTurn();
-      return;
-    }
-    hideCelebration();
-    /* The pattern step follows every counted win — its
-     * cadence in Solve, unchanged: when the last completion
-     * planned a visit, Next presents it (the shared pattern
-     * entry over the same shared session) instead of the
-     * next exercise, and the encounter steps aside. */
-    if (patternHost && patternHost.presentVisit()) {
-      $('encounter').hidden = true;
-      $('chant-replay').hidden = true;
-      return;
-    }
-    if (patternHost) patternHost.clearDue();
-    /* The same handoff at the plain boundary. */
-    if (tryCountHandoff()) return;
-    beginTurn();
-  });
 
   /* ---------- turns ----------
    * Every turn opens directly on its exercise; the pattern
@@ -581,6 +555,10 @@
     deferQuestion = isArrival;
     startEncounter(pick.id);
     deferQuestion = false;
+    /* A fresh exercise's render clears any ribbon the last
+     * completion left (decoding renders its numeral outside
+     * the equation wrapper, so the clear rides the turn). */
+    if (numRibbon) numRibbon.renderLine();
     if (isArrival) { arrivalDone = true; arrival.begin(); }
   }
 
@@ -591,9 +569,19 @@
     if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
 
+  /* ---------- the completion seed (count-seed.js) ---------- */
+  var seed = window.CountSeed ? window.CountSeed.create({
+    $: $, session: session, mode: MODE, bank: Bank,
+    cur: function () { return cur; },
+    renderEquation: renderEquation, completeEncounter: completeEncounter,
+    beginTurn: beginTurn,
+    noteChant: function (text) { lastChant = text; },
+    markArrivalDone: function () { arrivalDone = true; } }) : null;
+
   /* ---------- boot: straight into the first exercise ---------- */
+  if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();
-  beginTurn();
+  if (seed) seed.boot(); else beginTurn();
   releaseGate();
 })();

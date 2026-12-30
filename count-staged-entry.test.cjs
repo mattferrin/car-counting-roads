@@ -167,7 +167,10 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   act(doc, 'ok').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'staged: the corrected submission completes the exercise');
-  eq(doc.getElementById('count-equation').textContent, '60',
+  /* The revealed span is the read (the word page's own for
+   * completed states): the number ribbon shares the bar
+   * behind it as aria-hidden decoration. */
+  eq(doc.querySelector('#count-equation .q.revealed').textContent, '60',
     'staged: the numeral stands revealed whole');
   eq(act(doc, 'ok').disabled, true,
     'staged: the finished board is inert under its party, check included');
