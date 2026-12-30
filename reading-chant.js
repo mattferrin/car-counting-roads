@@ -158,6 +158,19 @@
         replay.releaseFor(tok);
         if (cur() !== enc) return;
         if (pendingChant && pendingChant.token === tok) pendingChant = null;
+        /* A chain that ended WITHOUT ever beginning — the
+         * reacquire-exhausted silent settle in
+         * reading-voices.js, whose loads timed out on a
+         * locked context's hung decodes — still owes this
+         * encounter its chant: the rescue stays armed, so
+         * the first tap anywhere replays it (onFirstTap)
+         * instead of the finish above retiring the only
+         * recovery a silent-from-its-start exercise had
+         * (Matt, 2026-12-30, Count → Word handoff). A chain
+         * that began, or settled by design (muted, unvouched
+         * word, no WebAudio — those fire begin), leaves the
+         * rescue exactly as it stands. */
+        if (!started) pendingChant = { token: tok };
         // A replay's finish leaves the board exactly as it
         // stands; only a chant whose choices never appeared
         // reveals them.

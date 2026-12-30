@@ -144,10 +144,62 @@ async function driveArrivalHold(t) {
   dom.window.close();
 }
 
+/* ---- Drive L: the running context whose decodes hang
+ * until the first gesture (Matt, 2026-12-30 — the Count →
+ * Word handoff) ---------------------------------------------
+ * The transition case: the previous page sounded, this page's
+ * context reports RUNNING, but every decode issued before the
+ * first gesture on THIS page stays pending (the locked-
+ * context iOS decode, worst case). The arrival song dies in
+ * its bound, the encounter is dealt, and the chant's loads
+ * time out through the reacquire — it settles visual-only.
+ * Pre-fix that settle fired the chant's begin and its finish
+ * cleared the first-tap rescue's pending mark: the exercise
+ * stood dealt, choices up, and NO tap could ever replay the
+ * chant — silent from its start, taps included. The settle
+ * now leaves the rescue armed (reading-voices.js's
+ * skipBegin settle + reading-chant.js's finish), and the
+ * first tap anywhere replays the framing whole: the song's
+ * re-attempt, then the chant, on the live context. */
+async function driveHungDecodeHandoff(t) {
+  const { eq, deep, ok, bootFraming, sleep, until, clipsOf,
+    CAT_CHANT, SONG_OPEN } = t;
+  const { dom, w, doc, sounded, kit } =
+    bootFraming('https://mathachoo.com/test/word-quest.html', 'running',
+      { gateDecode: true });
+  await until(() => w.ReadingQuest.chantVoices &&
+      w.ReadingQuest.chantVoices.mode === 'clips-silent',
+    'the arrival chant settles visual-only under the hung decodes', 25000);
+  eq(doc.getElementById('encounter').hidden, false,
+    'handoff: the encounter is dealt despite the dead audio');
+  await until(() => doc.getElementById('trio-zone').hidden === false,
+    'the choices reveal on the silent settle', 8000);
+  ok(true, 'handoff: silent mode still reads — the choices reveal, nothing stalls');
+  deep(clipsOf(sounded), [],
+    'handoff: no chant has sounded — its loads never landed');
+  // The first tap anywhere, on the page body: the rescue.
+  kit.unlocked = true;
+  doc.body.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+  await until(() => clipsOf(sounded).length >= 4,
+    'the rescued chant plays after the first tap', 20000);
+  /* Boy-led: the silent attempt already drew the shared
+   * lead when it built its plan (the one alternation state),
+   * so the rescued chant takes the other voice — the shape
+   * is the chant's own, whole / kuh / kuh / whole. */
+  deep(clipsOf(sounded), ['audio/boy/word-cat.mp3',
+      'audio/girl/letter-sound-kuh.mp3', 'audio/boy/letter-sound-kuh.mp3',
+      'audio/girl/word-cat.mp3'],
+    'handoff: the first tap replays the chant — whole / kuh / kuh / whole');
+  eq(w.ReadingQuest.chantVoices.mode, 'clips',
+    'handoff: the chant now reports the canonical-clip mode');
+  dom.window.close();
+}
+
 function registerArrivalDrives(pending, t) {
   pending.push(() => driveColdEntry(t));
   pending.push(() => driveLockedEntry(t));
   pending.push(() => driveArrivalHold(t));
+  pending.push(() => driveHungDecodeHandoff(t));
 }
 
 module.exports = { registerArrivalDrives };

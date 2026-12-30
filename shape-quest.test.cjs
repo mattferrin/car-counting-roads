@@ -1,27 +1,22 @@
 'use strict';
-/* Shape Solve (shape-quest.html): a first-class Solve page —
- * shapes as the subject of the shared machinery. Direction A
- * (find-shape): the name is shown and spoken, three shapes
- * stand as choices (target + true rival + one other,
- * introduced only). Direction B (find-name): the shape is
- * shown, three NAME chips (name text only, no artwork) stand
- * as choices, and NO tap answers: taps hear + preview, the
- * shared ✓ alone submits (the separate-submit model, Word
- * Solve #312's, applied 2026-12-30) — the first
- * shipped build's speak-and-select / second-tap model, its
- * shape zone left populated under a [hidden] state the sheet
- * defeated, and the previous exercise's banner surviving the
- * pattern-visit leave were Matt's 2026-12-30 device verdict
- * ("all messed up"); the pins below are that verdict's.
- * A wrong submit speaks the picked
- * shape's name once and nothing else (the shared Count rule)
- * and retires that item for the exercise (Word's tried-key
- * treatment: disabled, locked/greyed, un-previewable); the
- * ✓ ready face is the shared white face with a green ring;
- * the correct answer takes the praise + chant sequence under
- * the tap-result lock, then the shared party. Pattern is the
- * shared session's strand, hosted as on every Solve page.
- * Run with NODE_PATH=<jsdom>. */
+/* Shape Solve (shape-quest.html): a first-class Solve page — shapes as
+ * the subject of the shared machinery. Direction A (find-shape): the name
+ * is shown and spoken, three shapes stand as choices (target + true rival
+ * + one other, introduced only). Direction B (find-name): the shape is
+ * shown, three NAME chips (name text only, no artwork) stand as choices,
+ * and NO tap answers: taps hear + preview, the shared ✓ alone submits
+ * (the separate-submit model, Word Solve #312's, applied 2026-12-30) —
+ * the first shipped build's speak-and-select / second-tap model, its shape
+ * zone left populated under a [hidden] state the sheet defeated, and the
+ * previous exercise's banner surviving the pattern-visit leave were
+ * Matt's 2026-12-30 device verdict ("all messed up"); the pins below are
+ * that verdict's. A wrong submit speaks the picked shape's name once and
+ * nothing else (the shared Count rule) and retires that item for the
+ * exercise (Word's tried-key treatment: disabled, locked/greyed,
+ * un-previewable); the ✓ ready face is the shared white face with a green
+ * ring; the correct answer takes the praise + chant sequence under the
+ * tap-result lock, then the shared party. Pattern is the shared session's
+ * strand, hosted as on every Solve page. Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -58,14 +53,12 @@ function boot(url) {
   for (const src of scripts) dom.window.eval(src);
   return dom;
 }
-/* Dead audio (Matt, 2026-12-30, build b048142): a context
- * that exists but never runs, and a fetch that never
- * answers — every speech await in the praise chain hangs
- * forever (the device state behind the post-submit
- * soft-lock: he submitted the correct answer and nothing
- * was clickable to go forward). The shared bounds are
- * shortened through their exposed seams so the suite can
- * assert the rescue, not wait it out at full length. */
+/* Dead audio (Matt, 2026-12-30, build b048142): a context that exists but
+ * never runs, and a fetch that never answers — every speech await in the
+ * praise chain hangs forever (the device state behind the post-submit
+ * soft-lock: he submitted the correct answer and nothing was clickable to
+ * go forward). The shared bounds are shortened through their exposed
+ * seams so the suite can assert the rescue, not wait it out in full. */
 function bootDead(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });
@@ -93,17 +86,12 @@ async function until(fn, label) {
   for (let i = 0; i < 200; i++) { if (fn()) return; await settle(); }
   throw new Error('timed out waiting: ' + label);
 }
-function choices(doc) {
-  return [...doc.querySelectorAll('.sq-choice')];
-}
-function chips(doc) {
-  return [...doc.querySelectorAll('.sq-chip')];
-}
+function choices(doc) { return [...doc.querySelectorAll('.sq-choice')]; }
+function chips(doc) { return [...doc.querySelectorAll('.sq-chip')]; }
 function stat(dom) { return dom.window.ShapeQuest.statText(); }
 function done(dom, n) { return stat(dom).includes('Encounters completed: ' + n); }
-/* The arrival-state pins, shared by every arrival below:
- * no banner, no result mark, nothing pressed or previewed,
- * the ✓ hidden (no preview stands). */
+/* The arrival-state pins, shared by every arrival below: no banner, no
+ * result mark, nothing pressed or previewed, the ✓ hidden. */
 function noStale(doc, label) {
   eq(doc.getElementById('celebrate-banner').hidden, true, label + ': no banner stands');
   ok(!doc.querySelector('.sq-result'), label + ': no result mark stands');
@@ -112,15 +100,13 @@ function noStale(doc, label) {
   eq(doc.getElementById('submit-row').hidden, true, label + ': the ✓ is hidden');
 }
 
-/* The ✓ ready face (Matt, 2026-12-30 09:00): Shapes ADOPTS
- * Word's white-face treatment from the shared source (#321)
- * — its ready rule, like Word's, declares no face at all
- * (the whites list paints it; the green ring is its border
- * rule; the glow is the shared pulse keyframes), the check
- * asset is never recoloured, and no filled-green (or
- * shapes-specific) ready variant survives. Plus the tried
- * treatment's static half: Word's `locked` class, its exact
- * grey, and the encounter-state retirement. */
+/* The ✓ ready face (Matt, 2026-12-30 09:00): Shapes ADOPTS Word's white-face
+ * treatment from the shared source (#321) — its ready rule, like Word's,
+ * declares no face at all (the whites list paints it; the green ring is its
+ * border rule; the glow is the shared pulse keyframes), the check asset is
+ * never recoloured, and no filled-green (or shapes-specific) ready variant
+ * survives. Plus the tried treatment's static half: Word's `locked` class,
+ * its exact grey, and the encounter-state retirement. */
 function submitFaceContracts() {
   const readyRule = harmony.slice(
     harmony.indexOf('#sq-submit.wq-submit-ready'),
@@ -134,9 +120,8 @@ function submitFaceContracts() {
   ok(controllerSrc.includes('cur.tried'), 'the controller retires a wrong-submitted item on the encounter state');
 }
 
-/* A retired item's pins, shared by every wrong-submit
- * drive: it is disabled and marked locked, and clicking it
- * stands no preview, shows no ✓ and completes nothing. */
+/* A retired item's pins, shared by every wrong-submit drive: disabled and
+ * marked locked, and clicking it stands no preview and completes nothing. */
 async function retiredCannotReturn(dom, btn, doneN, label) {
   const doc = dom.window.document;
   ok(btn.disabled && btn.classList.contains('locked'),
@@ -161,10 +146,9 @@ function contracts() {
       'the arrival runs through the shared framing gate');
     ok(!html.includes('car-group') && !controllerSrc.includes('CountingCars'),
       'no car machinery on the shapes page: shapes are the content in every theme');
-    /* The hidden-zone guard (Matt, 2026-12-30): both answer
-     * zones carry a [hidden] rule that beats the sheets'
-     * display:flex — without it the zone not in play stays
-     * visible in a real browser. And name chips carry no
+    /* The hidden-zone guard (Matt, 2026-12-30): both answer zones carry a
+     * [hidden] rule that beats the sheets' display:flex — without it the zone
+     * not in play stays visible in a real browser. And name chips carry no
      * pressed-state rule at all: a tap answers, never selects. */
     ok(css.includes('.sq-choices[hidden]'),
       'the shape zone has a [hidden] rule defeating its display:flex');
@@ -228,10 +212,9 @@ async function main() {
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
     ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'), 'the rival Oval is absent before its introduction');
-    /* The separate-submit model: at arrival the ✓ is hidden
-     * (no preview stands). A tap only hears + previews —
-     * even the TARGET's tap answers nothing — and changing
-     * or repeating the preview is free. */
+    /* The separate-submit model: at arrival the ✓ is hidden (no preview
+     * stands). A tap only hears + previews — even the TARGET's tap answers
+     * nothing — and changing or repeating the preview is free. */
     eq(doc.getElementById('submit-row').hidden, true, 'arrival: the ✓ is hidden until a preview stands');
     const wrong = choices(doc).find((b) => b.dataset.shapeId !== 'circle');
     wrong.click();
@@ -268,11 +251,10 @@ async function main() {
   }
 }
 
-/* ---- session transition (Matt, 2026-12-30): advance
- * via Next — through the pattern visit when one is due —
- * and land in the NEXT exercise (directions alternate, so
- * find-name) with nothing stale standing: no banner, no
- * Next, no selected/result-marked choice, no shape cards
+/* ---- session transition (Matt, 2026-12-30): advance via Next — through
+ * the pattern visit when one is due — and land in the NEXT exercise
+ * (directions alternate, so find-name) with nothing stale standing: no
+ * banner, no Next, no selected/result-marked choice, no shape cards
  * over the name chips. ---- */
 async function transition(dom) {
     const doc = dom.window.document;
@@ -332,10 +314,9 @@ async function main2() {
     eq(doc.querySelectorAll('#display-art .sq-seg').length, 5, 'the displayed pentagon carries five traceable sides');
     eq(chips(doc).length, 3, 'three name chips stand');
     ok(chips(doc).some((b) => b.dataset.shapeId === 'pentagon'), 'the target name is among the chips');
-    /* Arrival state (Matt, 2026-12-30): the shape zone is
-     * emptied AND hidden — no stale shape cards over the
-     * chips — and nothing anywhere is selected, pressed or
-     * result-marked, and no banner or Next stands. */
+    /* Arrival state (Matt, 2026-12-30): the shape zone is emptied AND
+     * hidden — no stale shape cards over the chips — and nothing anywhere
+     * is selected, pressed or result-marked, and no banner or Next stands. */
     eq(choices(doc).length, 0, 'find-name arrival: the shape zone is emptied, no stale cards');
     eq(doc.getElementById('shape-choices').hidden, true, 'find-name arrival: the shape zone is hidden');
     noStale(doc, 'find-name arrival');
@@ -373,10 +354,9 @@ async function main2Finish(dom) {
     ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden &&
         !doc.getElementById('sq-submit').classList.contains('wq-submit-ready'),
       'a wrong submit consumes the preview, hides the ✓ and drops its ready face');
-    /* The tried treatment (Word's tried keys, mirrored):
-     * the wrong-submitted chip stops being a button for the
-     * rest of the exercise, while every other chip, the
-     * target included, stays live. */
+    /* The tried treatment (Word's tried keys, mirrored): the wrong-submitted
+     * chip stops being a button for the rest of the exercise, while every
+     * other chip, the target included, stays live. */
     ok(chips(doc).filter((b) => b !== other).every((b) => !b.disabled && !b.classList.contains('locked')),
       'the other chips stay live after a wrong submit');
     await retiredCannotReturn(dom, other, 0, 'find-name');
@@ -395,12 +375,11 @@ async function main2Finish(dom) {
 }
 
 /* ---- Direction A wrong submit: the tried treatment ----
- * Preview taps are free and unlimited; a wrong ✓ submit
- * retires exactly that shape card (disabled, locked/greyed,
- * un-previewable, un-submittable) for the rest of the
- * exercise; the rest stay live, the correct submit after a
- * wrong one completes normally with its credit spent, and
- * the NEXT exercise starts with nothing retired. */
+ * Preview taps are free and unlimited; a wrong ✓ submit retires exactly
+ * that shape card (disabled, locked/greyed, un-previewable,
+ * un-submittable) for the rest of the exercise; the rest stay live, the
+ * correct submit after a wrong one completes normally with its credit
+ * spent, and the NEXT exercise starts with nothing retired. */
 async function mainWrongA() {
   const dom = boot('https://mathachoo.com/test/shape-quest.html' +
     '#v=1&kind=shapes&shape=circle&dir=find-shape');
@@ -454,9 +433,9 @@ async function prodArrival() {
 
 async function main3() {
   /* ---- trio integrity, every shape × both directions ----
-   * One trio list per exercise: each choice's label, data
-   * id, spoken name and (Direction A) artwork all name the
-   * SAME shape; Direction B chips carry no artwork at all. */
+   * One trio list per exercise: each choice's label, data id, spoken name
+   * and (Direction A) artwork all name the SAME shape; Direction B chips
+   * carry no artwork at all. */
   for (const id of ORDER) {
     for (const dir of ['find-shape', 'find-name']) {
       const dom = boot('https://mathachoo.com/test/shape-quest.html' +
@@ -495,10 +474,9 @@ async function main3() {
 }
 
 /* ---- dead audio: a correct submit can NEVER soft-lock
- * (Matt, 2026-12-30, build b048142). With every speech
- * await hanging, the celebration must still present
- * within a bounded time, Next present and enabled, and
- * Next must advance. Both directions. */
+ * (Matt, 2026-12-30, build b048142). With every speech await hanging,
+ * the celebration must still present within a bounded time, Next present
+ * and enabled, and Next must advance. Both directions. */
 async function deadDrive(url, targetId, listFn, label) {
   const dom = bootDead(url);
   const doc = dom.window.document;
@@ -536,10 +514,20 @@ async function deadAudio() {
 
 /* ---- the moving ✓: it stands under the PREVIEWED choice
  * (Matt, 2026-12-30). jsdom has no layout, so the drive
- * stubs each choice's measured geometry (cards uniform,
- * chips uneven — the alignment must be measured, never
- * thirds) and the button's centred rest rect, then reads
- * the transform the controller applied. ---- */
+ * stubs measured geometry: choices at fixed rects (cards
+ * uniform, chips uneven — alignment is measured, never
+ * thirds) and the button as a REAL browser renders it: its
+ * rect INCLUDES the translate it currently renders at, its
+ * computed transform reports that same translate (matrix
+ * form in one drive, the translateX string in the other),
+ * and the rendered translate LAGS the applied one by one settle —
+ * the .18s travel means a tap-time read sees the OLD seat. That lag
+ * is the condition the first build mis-measured: it read the raw rect
+ * and set the delta as the absolute seat, so each re-seat landed at
+ * target − previous seat (live drive of build 3fa36e7, centres
+ * 106/270/438: L→M→R→L seated 106/438/270/106, and a far previous
+ * seat walked the ✓ off screen). The seat must be computed from the
+ * UNTRANSFORMED centre, absolutely, so this sequence is exact and re-seats never drift. ---- */
 function stubRect(el, left, width) {
   el.getBoundingClientRect = () => ({ left, width, right: left + width, top: 0, bottom: 64, height: 64 });
   Object.defineProperty(el, 'offsetWidth', { value: width, configurable: true });
@@ -548,7 +536,7 @@ function submitDx(doc) {
   const m = /translateX\((-?\d+)px\)/.exec(doc.getElementById('sq-submit').style.transform || '');
   return m ? Number(m[1]) : 0;
 }
-async function colocationDrive(url, listFn, widths, label) {
+async function colocationDrive(url, listFn, widths, label, matrixForm) {
   const dom = boot(url);
   const doc = dom.window.document;
   await settle();
@@ -556,25 +544,37 @@ async function colocationDrive(url, listFn, widths, label) {
   eq(list.length, 3, label + ': three choices stand');
   let left = 100;
   const centres = list.map((b, i) => { stubRect(b, left, widths[i]); const c = left + widths[i] / 2; left += widths[i] + 12; return c; });
-  stubRect(doc.getElementById('sq-submit'), 262, 84); // rest centre 304, under the middle choice
-  eq(doc.getElementById('sq-submit').style.transform, '', label + ': no preview, no travel');
-  for (const i of [0, 2, 1]) {
+  const btn = doc.getElementById('sq-submit');
+  Object.defineProperty(btn, 'offsetWidth', { value: 84, configurable: true });
+  let rendered = 0; // the translate the button renders at NOW (lags the applied one)
+  btn.getBoundingClientRect = () => ({ left: 262 + rendered, width: 84,
+    right: 346 + rendered, top: 0, bottom: 64, height: 64 }); // rest centre 304, under the middle choice
+  const realCS = dom.window.getComputedStyle.bind(dom.window);
+  dom.window.getComputedStyle = (elm, pseudo) => (elm === btn
+    ? { transform: !rendered ? 'none' : (matrixForm
+      ? 'matrix(1, 0, 0, 1, ' + rendered + ', 0)' : 'translateX(' + rendered + 'px)') }
+    : realCS(elm, pseudo));
+  eq(btn.style.transform, '', label + ': no preview, no travel');
+  for (const i of [0, 1, 2, 0, 2, 0]) { // L→M→R→L, then R↔L alternation (the walk-off case)
     list[i].click();
     await settle();
-    ok(Math.abs(304 + submitDx(doc) - centres[i]) <= 3,
+    eq(304 + submitDx(doc), centres[i],
       label + ': the ✓ centre stands under choice ' + (i + 1) + ' (dx ' + submitDx(doc) + ')');
+    rendered = submitDx(doc); // the travel has settled by the next tap
   }
+  dom.window.dispatchEvent(new dom.window.Event('resize'));
+  dom.window.dispatchEvent(new dom.window.Event('resize'));
+  eq(submitDx(doc), rendered, label + ': repeated re-seats (resize) do not drift');
   dom.window.close();
 }
 async function colocation() {
   await colocationDrive('https://mathachoo.com/test/shape-quest.html' +
-    '#v=1&kind=shapes&shape=circle&dir=find-shape', choices, [128, 128, 128], 'colocation find-shape');
+    '#v=1&kind=shapes&shape=circle&dir=find-shape', choices, [128, 128, 128], 'colocation find-shape', true);
   await colocationDrive('https://mathachoo.com/test/shape-quest.html' +
-    '#v=1&kind=shapes&shape=circle&dir=find-name', chips, [90, 150, 110], 'colocation find-name');
+    '#v=1&kind=shapes&shape=circle&dir=find-name', chips, [90, 150, 110], 'colocation find-name', false);
 }
 
-/* ---- the preview state link: a correct preview stands on
- * arrival, so ONE ✓ tap reproduces the post-submit state. ---- */
+/* ---- the preview state link: a correct preview stands on arrival, so ONE ✓ tap reproduces the post-submit state. ---- */
 async function previewScenario() {
   const dom = boot('https://mathachoo.com/test/shape-quest.html' +
     '#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle');
