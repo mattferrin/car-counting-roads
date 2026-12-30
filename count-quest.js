@@ -381,7 +381,7 @@
     /* The pattern being built rides this exercise at the
      * top, as it does a Solve exercise. */
     if (patternHost) patternHost.presentExercise();
-    if (entry.stage <= 3) { if (!deferQuestion) playChant(); }
+    if (entry.stage <= 3) { if (!deferQuestion && !session.skipChant) playChant(); }
     else lastChant = '';
   }
 
@@ -431,7 +431,21 @@
   var entryDisplay = window.CountEntryDisplay.create({
     $: $, el: el, getCur: function () { return cur; }
   });
-  var renderEquation = entryDisplay.renderEquation;
+
+  /* ---------- the number ribbon (counting-alpha.js) ----------
+   * The alphabet line's analogue: created for every session;
+   * it paints only over a committed number, behind the
+   * equation. The controller renders it after every equation
+   * render (the word page's discipline: its render paints
+   * only when the equation shows the committed number, and
+   * clears on any other render), at the decoding commit,
+   * and on resize. */
+  var numRibbon = window.CountingAlpha ? window.CountingAlpha.create({
+    $: $, el: el, cur: function () { return cur; } }) : null;
+  function renderEquation(revealed) {
+    entryDisplay.renderEquation(revealed);
+    if (numRibbon) numRibbon.renderLine();
+  }
 
   /* ---------- the digit pad (count-pad.js) ----------
    * The pad's construction and tap handling are the
@@ -452,6 +466,7 @@
   function completeEncounter() {
     if (cur.complete) return;
     cur.complete = true;
+    if (numRibbon) numRibbon.renderLine();
     /* The one result the tap-result lock holds for: the
      * correct answer's sequence — the final digit wears
      * the emphasis in direct mode, the check key in staged
@@ -480,6 +495,7 @@
       },
       show: show, hideCelebration: hideCelebration,
       questionDeferred: function () { return deferQuestion; },
+      skipPrompt: function () { return !!session.skipChant; },
       noteChant: function (text) { lastChant = text; },
       speakPromptName: function (value) {
         if (voices && voices.speakName) {
@@ -491,6 +507,10 @@
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },
       playCorrectFor: function (value, done) {
+        /* The decoding commit: the ribbon paints behind the
+         * numeral from this moment, as encoding's paints at
+         * its revealed render. */
+        if (numRibbon) numRibbon.renderLine();
         solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + value,
           praise: function (d) { correctWith(++chantToken, value, function () { d(false); }, function () { party.fadeMusic(); }); }, present: function () { if (done) done(); } });
       },
@@ -581,6 +601,10 @@
     deferQuestion = isArrival;
     startEncounter(pick.id);
     deferQuestion = false;
+    /* A fresh exercise's render clears any ribbon the last
+     * completion left (decoding renders its numeral outside
+     * the equation wrapper, so the clear rides the turn). */
+    if (numRibbon) numRibbon.renderLine();
     if (isArrival) { arrivalDone = true; arrival.begin(); }
   }
 
@@ -592,8 +616,30 @@
   }
 
   /* ---------- boot: straight into the first exercise ---------- */
+  if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();
+  /* A completion-seeded session (the ribbon links) has no
+   * arrival: its first exercise completes at boot, below,
+   * and the opening song's turn never happens. */
+  if (session.startCompleted) arrivalDone = true;
   beginTurn();
+  /* The ribbon links land on the completion moment itself:
+   * the seeded encounter completes through the correct
+   * door — the entry's own committed state for encoding,
+   * the target chip's own click for decoding — the finished
+   * number already showing, its ribbon behind it. */
+  if (session.startCompleted && cur && !cur.complete) {
+    if (MODE === 'decoding') {
+      var targetChip = document.querySelector('.cq-chip[data-role="target"]');
+      if (targetChip) targetChip.click();
+    } else {
+      if (cur.staged) cur.entry = String(cur.value);
+      else { cur.filled = cur.digits.join(''); cur.pos = cur.digits.length; }
+      lastChant = Bank.chantText(cur.value);
+      renderEquation(true);
+      completeEncounter();
+    }
+  }
   releaseGate();
 })();

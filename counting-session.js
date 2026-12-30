@@ -61,6 +61,11 @@
     }
     var pinned = spec.scenario === 'tens' || spec.scenario === 'decode-tens';
     if (pinned) span = { lower: 11, upper: 40 }; // the link IS the range
+    /* The 47 link pins its own range the same way, so the
+     * number ribbon's window (40–54) shows both tens as
+     * landmarks around the answer. */
+    var pinned47 = spec.scenario === 'ribbon-47';
+    if (pinned47) span = { lower: 41, upper: 54 };
     var bank = bankFor(span);
     if (bank.length < 3) { span = DEFAULT_SPAN; bank = bankFor(span); }
     var rotation = R.create({ wordIds: bank, startStage: 1 });
@@ -69,11 +74,38 @@
     if (pinned) {
       rotation.seed(['34', '21', '12']);
       out.firstPick = { id: '34', via: 'forced' };
+    } else if (pinned47) {
+      rotation.seed(['47', '44', '51']);
+      out.firstPick = { id: '47', via: 'forced' };
     } else {
       var deal = dealFor(bank);
+      /* The zero links and the decoding ribbon link deal
+       * their number first, ahead of the opening deal's own
+       * order (which deals zero last) — the link IS the
+       * first exercise. */
+      var firstId = deal[0];
+      if (spec.scenario === 'zero' || spec.scenario === 'decode-zero' ||
+          spec.scenario === 'ribbon-zero') firstId = '0';
+      if (spec.scenario === 'decode-ribbon') firstId = '7';
+      if (firstId !== deal[0]) {
+        deal = [firstId].concat(deal.filter(function (id) {
+          return id !== firstId;
+        }));
+      }
       rotation.seed(deal);
-      out.firstPick = { id: deal[0], via: 'forced' };
+      out.firstPick = { id: firstId, via: 'forced' };
       if (spec.scenario === 'decode') out.skipChant = true;
+    }
+    /* The ribbon links land on the completion moment
+     * itself (the word page's alpha link, counting's turn):
+     * the controller completes the seeded encounter through
+     * the correct door at boot, the finished number already
+     * showing with its ribbon behind it. No question chant
+     * precedes a completion that has already happened. */
+    if (spec.scenario === 'ribbon-zero' || pinned47 ||
+        spec.scenario === 'decode-ribbon') {
+      out.startCompleted = true;
+      out.skipChant = true;
     }
     return out;
   }
@@ -90,8 +122,15 @@
    * Start state / loops in the question state, so those
    * states can be dropped into directly (count-arrival.js).
    * They seed nothing else — the session is the fresh one. */
+  /* 'zero' / 'decode-zero' are the zero-serving links: the
+   * session's first exercise is the empty quantity, in the
+   * operation the name declares. 'ribbon-zero',
+   * 'ribbon-47' and 'decode-ribbon' are the number
+   * ribbon's links: they land on a completion (see
+   * startCompleted in create above). */
   var SCENARIOS = ['fresh', 'decode', 'tens', 'decode-tens',
-    'arrival', 'arrival-question'];
+    'arrival', 'arrival-question', 'zero', 'decode-zero',
+    'ribbon-zero', 'ribbon-47', 'decode-ribbon'];
 
   function validPair(key, value) {
     if (key === 'v') return value === '1';

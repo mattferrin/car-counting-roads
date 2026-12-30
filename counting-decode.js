@@ -66,8 +66,12 @@
     /* The spoken name, at the scaffolded stages only: the
      * question said aloud, never counted out. On the arrival
      * turn it is deferred: the arrival module runs it behind
-     * the opening song, through the shared framing gate. */
-    if (entry.stage <= 2 && !S.questionDeferred()) S.speakPromptName(value);
+     * the opening song, through the shared framing gate. A
+     * completion-seeded arrival (the ribbon link) skips it:
+     * the exercise completes at boot, and a question spoken
+     * over a finished exercise would be noise. */
+    if (entry.stage <= 2 && !S.questionDeferred() &&
+        !(S.skipPrompt && S.skipPrompt())) S.speakPromptName(value);
   }
 
   function buildDecodeChoices() {

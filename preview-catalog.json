@@ -348,6 +348,31 @@
       "id": "counting-settings",
       "label": "Count Solve — Parental Settings, Numbers: Cars → Number (encoding) and Number → Cars (decoding)",
       "link": "https://mathachoo.com/test/index.html#countQuest=session"
+    },
+    {
+      "id": "counting-zero",
+      "label": "Count Solve — zero serves: encoding with NOTHING to count — the empty scene under “How many?”, answered 0 on the pad",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=zero"
+    },
+    {
+      "id": "counting-decode-zero",
+      "label": "Count Solve — zero serves in decoding: find 0 — the empty chip among the quantities",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-zero"
+    },
+    {
+      "id": "counting-ribbon-zero",
+      "label": "Count Solve — the number ribbon at zero: lands on the finished 0, its window running into the negatives, spun around it",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=ribbon-zero"
+    },
+    {
+      "id": "counting-ribbon-47",
+      "label": "Count Solve — the number ribbon at 47: lands on the finished 47, the tens 40 and 50 standing as landmarks in its window",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=ribbon-47"
+    },
+    {
+      "id": "counting-ribbon-decode",
+      "label": "Count Solve — the number ribbon in decoding: lands on the finished 7, its window streaming behind the numeral",
+      "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode-ribbon"
     }
   ]
 }

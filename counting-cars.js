@@ -85,13 +85,16 @@
           }
           host.appendChild(onesRow);
         }
-        if (!value) host.appendChild(el('span', 'cq-zero', '0'));
       } else {
         display.forEach(function (tens, idx) {
           host.appendChild(oneCar(tens, ranks[idx]));
         });
-        if (!value) host.appendChild(el('span', 'cq-zero', '0'));
       }
+      /* Zero is an empty group (Matt, 2026-12-30): say
+       * "zero", show NOTHING — the encoding scene stands
+       * empty under "How many?" and a decoding chip for
+       * zero is an empty chip. No glyph stands in for the
+       * absence; the absence is the quantity. */
       return host;
     }
 

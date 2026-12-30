@@ -34,7 +34,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'solve-session.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'solve-session.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 
@@ -261,7 +261,10 @@ function key(doc, d) {
     ['3', '?'], 'tens: backspace takes the last digit back');
   key(doc, '4').click();
   act('ok').click();
-  eq(doc.getElementById('count-equation').textContent, '34',
+  /* The revealed span is the read (the word page's own for
+   * completed states): the number ribbon shares the bar
+   * behind it as aria-hidden decoration. */
+  eq(doc.querySelector('#count-equation .q.revealed').textContent, '34',
     'tens: the numeral stands revealed whole');
   eq(chipLabel(doc), '1 victories this session',
     'tens: the exercise counts');
