@@ -14,39 +14,13 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM } = require('jsdom');
-const { seedParentConfig, installVirtualTime, installCanonicalAudio } =
-  require('./quest-test-harness.cjs');
+const { bootFreePlay } = require('./quest-test-harness.cjs');
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 
-const SCRIPTS = ['quest-range.js', 'profiles.js', 'theme-switch.js',
-  'quest-geometry.js', 'cancellation-board.js', 'counting-plan.js',
-  'counting-presentation.js', 'counting-numbers.js', 'quest-songs.js', 'quest-audio.js',
-  'free-play-state.js', 'road-controls.js', 'road-motion.js',
-  'road-transit.js', 'free-play-board.js', 'free-play-controller.js'];
-
-function boot(opts = {}) {
-  const dom = new JSDOM(fs.readFileSync(path.join(__dirname, 'free-play.html'), 'utf8'),
-    { url: 'https://example.org/test/free-play.html', runScripts: 'outside-only' });
-  const w = dom.window, d = w.document, pending = [];
-  Object.defineProperty(d, 'readyState', { value: 'complete', configurable: true });
-  let hidden = false;
-  Object.defineProperty(d, 'hidden', { get: () => hidden, configurable: true });
-  w.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
-  w.HTMLElement.prototype.animate = function () {
-    return { finished: Promise.resolve(), cancel() {} };
-  };
-  const vt = installVirtualTime(w);
-  installCanonicalAudio(w, pending);
-  seedParentConfig(w, { path: '/test/', range: { lower: 0, upper: 20 } });
-  if (opts.soundOff) w.localStorage.setItem('cp-sound', 'off');
-  for (const name of SCRIPTS) w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
-  return { w, d, pending, vt, close: () => dom.window.close(),
-           setHidden: v => { hidden = v; } };
-}
+const boot = (opts = {}) => bootFreePlay(__dirname, opts);
 
 function pointer(t, type, target, { id = 1, y = 0 } = {}) {
   const e = new t.w.MouseEvent(type,

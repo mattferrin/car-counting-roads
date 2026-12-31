@@ -269,5 +269,42 @@ function installCanonicalAudio(w, pending) {
     speak: (u) => { pending.push(u); if (u.onstart) u.onstart(); } };
 }
 
+/* The Explore page stack, booted whole in jsdom: the one
+ * boot every Explore page suite shares (it was copy-pasted
+ * per suite until the hygiene gate flagged the duplication,
+ * 2026-12-31). Options: range (parent-config range),
+ * soundOff (seed the muted preference), noHasOwn (delete
+ * Object.hasOwn from the window first — the old-engine
+ * shape the hasOwn hardening is pinned against). */
+const FREE_PLAY_SCRIPTS = ['quest-range.js', 'profiles.js', 'theme-switch.js',
+  'quest-geometry.js', 'cancellation-board.js', 'counting-plan.js',
+  'counting-presentation.js', 'counting-numbers.js', 'quest-songs.js', 'quest-audio.js',
+  'free-play-state.js', 'road-controls.js', 'road-motion.js',
+  'road-transit.js', 'free-play-board.js', 'free-play-controller.js'];
+function bootFreePlay(root, options = {}) {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { JSDOM } = require('jsdom');
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'free-play.html'), 'utf8'),
+    { url: 'https://example.org/test/free-play.html', runScripts: 'outside-only' });
+  const w = dom.window, d = w.document, pending = [];
+  Object.defineProperty(d, 'readyState', { value: 'complete', configurable: true });
+  let hidden = false;
+  Object.defineProperty(d, 'hidden', { get: () => hidden, configurable: true });
+  w.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
+  w.HTMLElement.prototype.animate = function () {
+    return { finished: Promise.resolve(), cancel() {} };
+  };
+  if (options.noHasOwn) delete w.Object.hasOwn;
+  const vt = installVirtualTime(w);
+  installCanonicalAudio(w, pending);
+  seedParentConfig(w, { path: '/test/', range: options.range || { lower: 0, upper: 20 } });
+  if (options.soundOff) w.localStorage.setItem('cp-sound', 'off');
+  for (const name of FREE_PLAY_SCRIPTS) w.eval(fs.readFileSync(path.join(root, name), 'utf8'));
+  return { w, d, pending, vt, close: () => dom.window.close(),
+           setHidden: (v) => { hidden = v; } };
+}
+
 module.exports = { envProfile, seedParentConfig, seedSession, seedQuest, sessionKey,
-  installVirtualTime, seedRandom, deferred, installCanonicalAudio };
+  installVirtualTime, seedRandom, deferred, installCanonicalAudio,
+  FREE_PLAY_SCRIPTS, bootFreePlay };
