@@ -367,9 +367,105 @@ async function probes() {
   dom.window.close();
 }
 
+/* The toggle tap is ATOMIC (2026-12-31, the Fire/Silk
+ * "looks muted while sound works" defect): a real tap is
+ * pointerdown THEN click. The first-tap re-judgement
+ * listens on pointerdown; the toggle's click decides on
+ * the state at click time. With the retry settling
+ * inside the tap gap (warm loads, a running clock — a
+ * mid-session latched verdict), the click read the
+ * healed 'ready' and muted: a tap on the off face became
+ * a mute, invisibly to click-only drives. Pinned here
+ * with the real event pair: the pointerdown that lands
+ * ON the toggle starts no re-judgement of its own; the
+ * click runs the failed-tap retry, once, and the
+ * preference is never touched. A pointerdown anywhere
+ * else still re-judges (Repro 10 stands). */
+function toggleTapAtomic() {
+  const dom = new JSDOM('<!DOCTYPE html><body></body>', {
+    url: 'https://mathachoo.com/test/', runScripts: 'dangerously' });
+  dom.window.eval(read('solve-sound.js'));
+  const doc = dom.window.document;
+  const btn = doc.createElement('button');
+  btn.innerHTML = '<svg><use href="#lt-controls-sound-on"></use></svg>';
+  doc.body.appendChild(btn);
+  const elsewhere = doc.createElement('div');
+  doc.body.appendChild(elsewhere);
+  let retries = 0;
+  let t;
+  t = dom.window.SolveSound.create({ button: () => btn, voices: () => null,
+    party: () => ({ cancelAudio: () => {} }),
+    /* The settling retry: the re-judgement lands READY
+     * synchronously — the tap-gap race's exact shape. */
+    retry: () => { retries++; t.setJudged('ready'); },
+    hurry: () => {} });
+  t.update();
+  t.setJudged('failed');
+  eq(t.state(), 'failed', 'atomic: the verdict stands failed');
+  btn.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
+  eq(retries, 0,
+    'atomic: a pointerdown ON the toggle starts no re-judgement');
+  eq(t.state(), 'failed',
+    'atomic: the displayed state is untouched at pointerdown');
+  btn.click();
+  eq(retries, 1, 'atomic: the click runs the failed-tap retry, once');
+  eq(t.on(), true, 'atomic: the tap never touches the preference');
+  eq(t.state(), 'ready',
+    'atomic: the settled retry restores WORKING — the tap did not mute');
+  /* Repro 10 stands for every other surface. */
+  t.setJudged('failed');
+  elsewhere.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
+  eq(retries, 2, 'atomic: a pointerdown elsewhere still re-judges');
+  dom.window.close();
+}
+
+/* The judge's clock heal (2026-12-31): demonstrated
+ * playback observed on a CLOCK — not only a clip start
+ * through the voices choke point — overturns a landed
+ * failed verdict after a gesture. A frozen clock heals
+ * nothing. Driven at the judge level with a stub clock
+ * whose probes keep failing, so only the watch can
+ * heal. */
+async function judgeClockWatch() {
+  const dom = new JSDOM('<!DOCTYPE html><body></body>', {
+    url: 'https://mathachoo.com/test/', runScripts: 'dangerously' });
+  dom.window.eval(read('solve-sound-judge.js'));
+  const Judge = dom.window.SolveSoundJudge;
+  const doc = dom.window.document;
+  const fakeToggle = () => {
+    const t = { judged: 'ready',
+      setJudged: (v) => { t.judged = v; } };
+    return t;
+  };
+  const clock = { mode: 'suspended', t0: Date.now() };
+  const voicesClock = () => clock.mode === 'running'
+    ? { state: 'running', currentTime: (Date.now() - clock.t0) / 1000 }
+    : { state: 'suspended', currentTime: 0 };
+  const t = fakeToggle();
+  let proved = false;
+  const j = Judge.create({ toggle: t, boundMs: 150,
+    sessionProven: () => false, noteProven: () => { proved = true; },
+    voicesClock: voicesClock });
+  j.judge('ex-1', [{ name: 'song', load: () => Promise.resolve(false) },
+    { name: 'voices', load: () => Promise.resolve(true) }]);
+  await until(() => t.judged === 'failed', 'clock heal: failed stands first');
+  doc.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
+  await sleep(800);
+  eq(t.judged, 'failed',
+    'clock heal: a gesture over a FROZEN clock heals nothing');
+  clock.mode = 'running'; clock.t0 = Date.now();
+  doc.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
+  await until(() => t.judged === 'ready',
+    'clock heal: a running, advancing clock after a gesture heals the verdict', 4000);
+  eq(proved, true, 'clock heal: the heal writes the session proof');
+  dom.window.close();
+}
+
 async function main() {
   stateMachine();
   unmuteFaces();
+  toggleTapAtomic();
+  await judgeClockWatch();
   await detector();
   await judgeEvidence();
   await judgeReset();

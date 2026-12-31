@@ -579,6 +579,7 @@
     lastDir: function () { return cur ? cur.dir : null; },
     soundToggle: soundToggle, party: party, soundKey: function () { return 'sq-' + encountersStarted + '-' + (cur ? cur.id : '0'); },
     loadVoices: function (isReset) { if (isReset && voices && voices.resetCtx) voices.resetCtx(); return voices && voices.loadEssential ? voices.loadEssential(cur.id, voiceA()) : Promise.resolve(false); },
+    voicesClock: function () { return voices && voices.audioClock ? voices.audioClock() : null; },
     warmVoices: function () { if (voices && voices.warm) voices.warm(); }, renderArrival: function () { arrivalRender(); },
     failedExit: function () {
       if (arrivalGate) arrivalGate.cancel();

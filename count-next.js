@@ -37,7 +37,7 @@
     }
     var stage = window.SolveStage.create({ subject: 'counting', resolve: resolveTurn, paint: paintTurn, repaint: repaintStage, releaseGate: window.SolveStage.releaseGate });
 
-    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle, onReset: function () { if (deps.party && deps.party.resetAudio) deps.party.resetAudio(); } }) : null;
+    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle, voicesClock: function () { return deps.voicesClock ? deps.voicesClock() : null; }, onReset: function () { if (deps.party && deps.party.resetAudio) deps.party.resetAudio(); } }) : null;
     function judgeSound(opening, arrival) {
       /* One detector for the page: at every deal it
        * judges the DEALT exercise's essential set (see

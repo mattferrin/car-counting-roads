@@ -214,6 +214,8 @@
       if (!ctx) return;
       blip(ctx, 520, 0.12, 0.09, 0);
       blip(ctx, 760, 0.14, 0.07, 0.09);
+      /* Demonstrated playback, reported like any clip start (2026-12-31): the pop is real sound on the shared context, but as an oscillator blip it bypassed the transport's playBuffer choke point — the judge's heal feed — so a failed verdict never learned its commonest sound was working. On a RUNNING context the blips sound by construction; a suspended context schedules silence and reports nothing. */
+      if (ctx.state === 'running' && deps.onSound) deps.onSound();
     }
 
     /* The chant (module-level chantWith, below): this
@@ -265,7 +267,7 @@
       tapPop: tapPop,
       speakChant: speakChant,
       speakCorrectResponse: speakCorrectResponse,
-      loadEssential: loadEssential,
+      loadEssential: loadEssential, audioClock: function () { return transport.audioClock(); },
       resetCtx: function () { transport.resetCtx(); },
       stop: function () { transport.stop(); },
       warm: function () { transport.warm(); },
