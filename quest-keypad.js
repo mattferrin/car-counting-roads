@@ -207,6 +207,37 @@
          attemptState.lastWrongValue != null));
     }
 
+    /* Entry-key presence — one derivation for the dialog's
+     * two action keys, called on every renderKeypad:
+     *   Submit-visibility (Matt, 2026-12-30): the confirm
+     *     exists only while a submit is possible — hidden,
+     *     never disabled, while the entry is empty or a
+     *     guess converges.
+     *   Delete-visibility (Matt, 2026-12-31): the back key
+     *     is the confirm's mirror — it exists only while
+     *     there is something to delete. Hidden while the
+     *     entry is empty, and hidden through the beats in
+     *     which keypadPress is guarded off (a guess
+     *     evaluating or converging), when a standing Delete
+     *     would be a dead control.
+     * Each key's seat in the shared area map
+     * (number-pad.css) stands empty at full size while the
+     * key is hidden, so nothing moves or resizes. */
+    function syncEntryKeys() {
+      var keypadOk = deps.getKeypadOk();
+      if (keypadOk) {
+        keypadOk.disabled = false;
+        keypadOk.hidden = !(deps.getKeypadValue() !== '' && !deps.getConvergingGuess());
+      }
+      var keypadSheetEl = deps.getKeypadSheet();
+      var keypadBack = keypadSheetEl
+        ? keypadSheetEl.querySelector('[data-digit="back"]') : null;
+      if (keypadBack) {
+        keypadBack.hidden = !(deps.getKeypadValue() !== '' &&
+          !deps.getConvergingGuess() && !deps.getEvaluatingGuess());
+      }
+    }
+
     function renderKeypad() {
       var keypadEquation = deps.getKeypadEquation();
       if (!keypadEquation) return;
@@ -257,14 +288,7 @@
           q.appendChild(speakerBtn);
         }
       }
-      /* Submit-visibility (Matt, 2026-12-30): the confirm
-       * exists only while a submit is possible — hidden, never
-       * disabled, while the entry is empty or a guess converges. */
-      var keypadOk = deps.getKeypadOk();
-      if (keypadOk) {
-        keypadOk.disabled = false;
-        keypadOk.hidden = !(deps.getKeypadValue() !== '' && !deps.getConvergingGuess());
-      }
+      syncEntryKeys();
       renderAttemptState();
     }
 

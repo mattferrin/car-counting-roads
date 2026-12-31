@@ -114,10 +114,10 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
    * the check tall as Enter; no format toggle on the page
    * or in settings. ONE pad serves every encoding
    * exercise: taps preview (single-digit answers) or
-   * compose (multi-digit), and the pad's Enter check —
-   * always seated, armed only while a preview stands —
-   * is the answer at every digit count (the
-   * separate-submit model; count-staged-entry and
+   * compose (multi-digit), and the pad's two action keys
+   * — the Enter check and the backspace, each seated
+   * only while it can act — serve every digit count
+   * (the separate-submit model; count-staged-entry and
    * count-quest pin the behaviour). */
   const padSrc = fs.readFileSync(path.join(__dirname, 'count-pad.js'), 'utf8');
   ok(padSrc.includes("'7894561230'") && !padSrc.includes('cq-drow'),
@@ -126,7 +126,7 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     padSrc.includes("dataset.action = 'ok'") &&
     padSrc.includes('pad.appendChild(checkKey());') &&
     controllerSrc.includes('CountPad.create'),
-    'pad: one pad module builds every key (wide zero, backspace, the always-seated Enter check) for every encoding exercise');
+    'pad: one pad module builds every key (wide zero, backspace, Enter check) for every encoding exercise');
   ok(!/(pad|layout|format)-?(toggle|switch|select)/i.test(html + controllerSrc),
     'pad: no number-format toggle exists on the page');
   ok(!!fs.existsSync(path.join(__dirname, 'solve-pattern-host.js')),
@@ -146,9 +146,10 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     'counter: the shared victory chip renders on this page at zero');
   /* The pad, as rendered: one flat grid, calculator order,
    * the zero wide on the bottom row, and the Enter check
-   * ABSENT until a preview stands (submit-visibility) —
-   * eleven keys at rest, its seat standing empty in the
-   * area map below. */
+   * ABSENT until a preview stands (submit-visibility),
+   * the backspace likewise ABSENT until an entry stands
+   * (delete-visibility) — ten keys at rest, both action
+   * seats standing empty in the area map below. */
   const padOrder = [...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join('');
   eq(padOrder, '7894561230',
@@ -156,8 +157,8 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
   const zeroKey = doc.querySelector('#digit-pad [data-digit="0"]');
   ok(zeroKey.classList.contains('cq-key-wide'),
     'pad: the zero is the wide bottom key');
-  eq(doc.querySelectorAll('#digit-pad button').length, 11,
-    'pad: the ten digits and the backspace — no Enter check while nothing stands to submit, no toggle, no extra keys');
+  eq(doc.querySelectorAll('#digit-pad button').length, 10,
+    'pad: the ten digits alone — no backspace while nothing stands to delete, no Enter check while nothing stands to submit, no toggle, no extra keys');
   eq(doc.querySelectorAll('#digit-pad .cq-drow').length, 0,
     'pad: one flat grid — the old row wrappers are gone');
   /* The layout itself, pinned on the shared sheet (jsdom
@@ -187,8 +188,8 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
   const enterRule = /\.cq-digit-pad \[data-action="ok"\] \{([^}]*)\}/.exec(npCss)[1];
   ok(enterRule.includes('grid-area: enter') && enterRule.includes('height: auto'),
     'pad geometry: the Enter seat releases the key height — the key is as tall as its two rows');
-  ok(doc.querySelector('#digit-pad [data-action="back"]'),
-    'pad: the backspace rides the pad in every encoding exercise');
+  eq(doc.querySelector('#digit-pad [data-action="back"]'), null,
+    'pad: no backspace stands at rest in an encoding exercise (delete-visibility) — it seats when an entry stands');
   /* The Enter check at rest (submit-visibility): it is
    * ABSENT — its seat stands empty in the area map — and
    * with nothing on the pad to press, nothing can be

@@ -42,6 +42,24 @@
  * seat in the grid breaks nothing; a standing key that
  * cannot submit would be the broken thing.
  *
+ * The Delete key is the Enter key's mirror (Matt,
+ * 2026-12-31): its seat likewise always stands, and the
+ * key itself exists only while there is something to
+ * delete — absent while the entry is empty, present
+ * while an entry stands to edit. On a settled board the
+ * committed entry still stands, so the Count pad's key
+ * stands with it in the pad's own settled treatment —
+ * the small non-choice face every digit takes — never a
+ * full-size square under a shrunken pad (Matt's second
+ * photo, same day). The dialog has no settled pad state
+ * (its sheet closes on the answer); its Delete hides
+ * through the post-answer beats with the confirm. Both
+ * pads follow the one rule, each in its own renderer's
+ * idiom (the dialog syncs the static key's hidden flag
+ * via syncEntryKeys; the Count pad builds the key only
+ * when its condition holds), pinned by
+ * delete-visibility.test.cjs.
+ *
  * What this sheet owns is GEOMETRY ONLY: the area map,
  * the grid templates, key spans, the zero's proportions,
  * the action keys' seats — and, for Count's pad, the
@@ -182,6 +200,14 @@
 /* The action keys' glyphs ride the button font size
  * (the lt-icon is 1.15em). */
 .cq-key-act { font-size: 34px; }
+/* An action key wearing the small non-choice face takes
+ * the small glyph too (the face's own font size, declared
+ * here because this sheet loads after count-quest.css and
+ * its .cq-key-act would otherwise override the small
+ * face's 17px at equal specificity): the settled board's
+ * Delete shrinks WITH the digits — box and glyph — under
+ * the one settled rule (Matt, 2026-12-31). */
+.cq-key-small.cq-key-act { font-size: 17px; }
 
 /* ---- Count's calculator box (Matt, 2026-12-30) ----
  * The pad sits inside a box in the arithmetic keypad

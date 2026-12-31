@@ -222,17 +222,43 @@
         b.addEventListener('click', function () { onDigit(d); });
         pad.appendChild(b);
       });
-      pad.appendChild(actionKey('back', '#lt-controls-delete',
-        'Delete last digit', onBack));
+      actionKeys(pad, cur, resultLock);
+    }
+
+    function actionKeys(pad, cur, resultLock) {
+      /* The pad's two action keys, each present only
+       * while it can act (number-pad.css states the rule
+       * once). Delete-visibility (Matt, 2026-12-31): the
+       * back key is the check's mirror — built only while
+       * there is something to delete, on the RAW entry
+       * (staged: the composed text; direct: the standing
+       * preview). Raw, not hasPreview: a spent value arms
+       * no submit, but a child who composed one must still
+       * be able to delete it — Delete edits, it never
+       * submits. On the settled board the committed entry
+       * still stands, so the key stands with it in the
+       * pad's small settled face (the shrink is one rule;
+       * Delete is in it, not sized apart). actionKey's
+       * disabled derivation covers settled and locked. */
+      var deletable = cur.staged ? cur.entry.length > 0 : cur.preview != null;
+      if (deletable) {
+        pad.appendChild(actionKey('back', '#lt-controls-delete',
+          'Delete last digit', onBack, !!cur.complete));
+      }
       if (hasPreview(cur) && !cur.complete && !resultLock) {
         pad.appendChild(checkKey());
       }
     }
 
-    function actionKey(action, icon, label, handler) {
+    function actionKey(action, icon, label, handler, small) {
       var cur = getCur();
       var resultLock = getResultLock();
-      var b = el('button', 'cq-key-live cq-key-act');
+      /* The one key-face derivation the digits use: live
+       * while the exercise is live, the small non-choice
+       * face when it is not (a settled board) — the back
+       * key's settled shrink rides this same class choice,
+       * never a size of its own. */
+      var b = el('button', (small ? 'cq-key-small' : 'cq-key-live') + ' cq-key-act');
       b.type = 'button';
       b.dataset.action = action;
       b.setAttribute('aria-label', label);
