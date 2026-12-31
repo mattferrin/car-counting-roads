@@ -1071,7 +1071,7 @@
       if (!songFinalSnap || !songFinalSnap.anchor.length) return;
       sweepStrayTenBoxes();
       holdTenEmphasis();
-      drawSongTenBox(songFinalSnap.anchor);
+      drawSongTenBox(focalTenCars(songFinalSnap.anchor));
     }
     function startSongBoxLoop() {
       if (songBoxFrame !== null) return;
@@ -1093,6 +1093,29 @@
      * of the ten gets its own tight box; together they say
      * "these parts are one ten". */
     var songDanceTenBoxes = [];
+    /* The focal ten (Matt, 2026-12-31): on a later-ten
+     * lesson (anchor 20, 30, 40…) the anchor group holds
+     * every ten the board had, but the split made or found
+     * exactly ONE of them — in addition the ten the loose
+     * ones and the flown-in part complete (the anchor
+     * group's last ten cars, in the quests' canonical DOM
+     * order, where the flown-in cars land last), in
+     * subtraction the ten the rest will be taken from (the
+     * anchor group's last ten cars likewise). The green
+     * ten emphasis is a quantifier: it must always contain
+     * exactly ten cars, so every ten box, dance and glow
+     * resolves through this helper. Callers pass only
+     * anchor-state lists (question 2's snapshot, the
+     * question-1 completion capture, or a fresh anchors()
+     * read while the board still sits on the anchor) —
+     * never a finished board. A list of ten or fewer IS
+     * the focal ten (the first-ten lessons, where focal
+     * and anchor coincide), so those lessons are
+     * unchanged. */
+    function focalTenCars(anchorCars) {
+      if (!anchorCars || anchorCars.length <= 10) return anchorCars || [];
+      return anchorCars.slice(-10);
+    }
     function clearSongTenBox() {
       songDanceTenBoxes.forEach(function (box) {
         var i = boxSpecs.findIndex(function (s) { return s.el === box; });
@@ -1171,8 +1194,8 @@
      * (stopSongDance, clearArt at the next challenge)
      * retires them exactly like the dance's own. */
     function drawCompletionTenBox() {
-      var anchor = (songFinalSnap && songFinalSnap.anchor.length)
-        ? songFinalSnap.anchor : completionTenAnchor;
+      var anchor = focalTenCars((songFinalSnap && songFinalSnap.anchor.length)
+        ? songFinalSnap.anchor : completionTenAnchor);
       if (!anchor || !anchor.length) return;
       var finalCars = [];
       try { finalCars = anchors().finalCars || []; } catch (e) { /* presentation only */ }
@@ -1361,10 +1384,10 @@
        * closing line celebrates. The pieces keep their own
        * snapshot's anchor. */
       if (kind === 'song' && songFinalSnap && songFinalSnap.anchor.length) {
-        return songFinalSnap.anchor;
+        return focalTenCars(songFinalSnap.anchor);
       }
-      if (cueSnap && cueSnap.anchor.length) return cueSnap.anchor;
-      return songDanceCars ? songDanceCars.anchor : [];
+      if (cueSnap && cueSnap.anchor.length) return focalTenCars(cueSnap.anchor);
+      return songDanceCars ? focalTenCars(songDanceCars.anchor) : [];
     }
     /* While the song's final emphasis holds, it is the ONLY
      * emphasis (Matt, 2026-12-29): the settled blue box
@@ -5763,10 +5786,12 @@
           if (root.QuantityAnnotations) root.QuantityAnnotations.clear(doc);
           clearCues();
           hooks.cues(challenge, stage);
-          /* E: the ten completes. Green outline on the whole
-           * anchor group, bridging subgroup still gold inside it,
-           * line to the equation result, operands dance, then
-           * the anchor celebrates. */
+          /* E: the ten completes. Green outline on the focal
+           * ten (the one this split just made or found — on a
+           * later-ten lesson the rest of the anchor group was
+           * already tens), bridging subgroup still gold inside
+           * it, line to the equation result, operands dance,
+           * then the anchor celebrates. */
           A = anchors();
           panel.dataset.stage = 'bridge';
           beat('ten', add
@@ -5776,9 +5801,9 @@
           if (!alive(t)) return;
           clearArt();
           completionTenAnchor = A.anchorCars.slice();
-          boxAround(A.anchorCars, COLORS.green, false, 'power-ten-tenbox');
+          boxAround(focalTenCars(A.anchorCars), COLORS.green, false, 'power-ten-tenbox');
           if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
-          drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: A.anchorCars, to: panel.querySelector('.power-ten-anchor'), color: COLORS.green }]);
+          drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: focalTenCars(A.anchorCars), to: panel.querySelector('.power-ten-anchor'), color: COLORS.green }]);
           await dance([panel.querySelector('.power-ten-base'), partEl(0, false)],
             panel.querySelector('.power-ten-anchor'), false, t);
           if (!alive(t)) return;
@@ -5798,9 +5823,9 @@
           if (!alive(t)) return;
           clearArt();
           boxAround(A.remainderCars, COLORS.purple, false);
-          boxAround(A.anchorCars, COLORS.green, true);
+          boxAround(focalTenCars(A.anchorCars), COLORS.green, true);
           drawLines([
-            { kind: 'group-to-tile', approach: 'side', tileText: true, from: A.anchorCars, to: panel.querySelector('.power-ten-anchor-2'), color: COLORS.green },
+            { kind: 'group-to-tile', approach: 'side', tileText: true, from: focalTenCars(A.anchorCars), to: panel.querySelector('.power-ten-anchor-2'), color: COLORS.green },
             { kind: 'group-to-tile', approach: 'bottom', from: A.remainderCars, to: partEl(1, true), color: COLORS.purple },
             { kind: 'group-to-tile', approach: 'side', from: A.remainderCars, to: partEl(1, false), color: COLORS.purple, dashed: true }
           ]);

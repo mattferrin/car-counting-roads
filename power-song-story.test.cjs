@@ -83,7 +83,7 @@ function wiringTenOnlyHold() {
 function wiringSpeakReplay() {
   const pot = read('power-of-ten.js');
   ok(pot.includes('sweepStrayTenBoxes();') &&
-     pot.includes('drawSongTenBox(songFinalSnap.anchor)') &&
+     pot.includes('drawSongTenBox(focalTenCars(songFinalSnap.anchor))') &&
      pot.includes('idx === q1Count - 1') &&
      pot.includes('songCueClaims.get(pair[0])'),
     'the whole-song hold is wired: at the song start the stray completion tenbox is swept, the ten-only hold engages, and the ten wears its cluster boxes from the first note');
@@ -183,6 +183,51 @@ async function driveFinalTen(page, op, problem) {
      * design (Matt, 2026-12-30: arriving at the answer
      * never retires the ten) — its presence at the settle
      * is asserted in the Speak drive below. */
+  } finally { t.close(); }
+}
+
+/* The focal ten (Matt, 2026-12-31): on a later-ten lesson
+ * the anchor group holds tens the split did not make —
+ * the green ten emphasis (band mark, song dance, tenbox)
+ * belongs to the ONE ten the split made or found: the
+ * anchor group's last ten cars in canonical DOM order.
+ * Driven on the two cases Matt's report reproduced live
+ * (15+6 and 25−6, both anchoring on 20). */
+async function driveFocalTen(page, op, problem) {
+  const t = bootPowerQuest(page, op, problem);
+  t.w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+  t.w.scrollTo = () => {};
+  const seen = [];
+  try {
+    await startLesson(t, seen, op);
+    const a = Number(t.d.querySelector('.power-ten-base').textContent);
+    const b = Number(t.d.querySelector('.power-ten-operand').textContent);
+    const plan = t.w.PowerOfTen.plan(op, a, b);
+    ok(plan.anchor > 10,
+      op + ': the focal-ten drive anchors past the first ten (anchor ' + plan.anchor + ')');
+    await tapAnswer(t, seen, plan.distance,
+      { slot: 'question1:' + op, reached: op + ': the first piece starts' });
+    await settle(t, seen, () => choicesOf(t).length > 0 &&
+        panelOf(t).dataset.stage === '1', op + ': the second question presents');
+    /* While the board sits on the anchor, the anchor grid
+     * is the one holding exactly the anchor's cars; the
+     * focal ten is its last ten cars. */
+    const grids = ['#left-grid', '#right-grid'].map((sel) => t.d.querySelector(sel)).filter(Boolean);
+    const anchorGrid = grids.find((g) => g.querySelectorAll('.obj').length === plan.anchor);
+    ok(!!anchorGrid, op + ': the anchor grid holds the whole anchor group at stage 1');
+    const focal = new Set([...anchorGrid.querySelectorAll('.obj')].slice(-10));
+    const marked = anchorGrid.querySelectorAll('.rowband.ten[data-power-mark="ten"]');
+    ok(marked.length === 1,
+      op + ': exactly one ten band wears the ten green at stage 1 (got ' + marked.length + ')');
+    await tapAnswer(t, seen, plan.remainder,
+      { slot: 'question2:' + op, reached: op + ': the second piece starts' });
+    await tick(t, 4100);
+    const boardDancers = [...t.d.querySelectorAll('.song-cue-dance')]
+      .filter((n) => !n.closest('.power-ten'));
+    ok(boardDancers.length === 10 && boardDancers.every((n) => focal.has(n)),
+      op + ': at the final line exactly the focal ten cars dance (got ' + boardDancers.length + ')');
+    const danceBox = () => t.d.querySelector('.power-ten-tenbox:not(.power-ten-finalbox)');
+    ok(!!danceBox(), op + ': the green tenbox is around the focal ten at the final line');
   } finally { t.close(); }
 }
 
@@ -325,5 +370,13 @@ async function driveSpeakFinalTen(page, op, problem) {
     { operation: 'addition', a: 9, b: 7 });
   await driveSpeakFinalTen('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 11, b: 7 });
+  await driveFocalTen('addition-quest.html', 'addition',
+    { operation: 'addition', a: 15, b: 6 });
+  await driveFocalTen('cancellation-quest.html', 'cancellation',
+    { operation: 'cancellation', a: 25, b: 6 });
+  await driveSpeakFinalTen('addition-quest.html', 'addition',
+    { operation: 'addition', a: 15, b: 6 });
+  await driveSpeakFinalTen('cancellation-quest.html', 'cancellation',
+    { operation: 'cancellation', a: 25, b: 6 });
   console.log('power-song-story: ' + checks + ' checks passed — the step back is pinned: story layer gone, the stray-dancer fix and the green fix kept; the end-line ten re-emphasis driven on both quests');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1891,9 +1891,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Power of Ten cue anchoring follows the board geometry: addition marks destination/source slots via display rows; cancellation marks the left/right grids directly.",
-  "addHash": "3d6a7643731689ea",
-  "canHash": "a8ad162787121e07"
+  "reason": "Power of Ten cue anchoring follows the board geometry: addition marks destination/source slots via display rows; cancellation marks the left/right grids directly. (Re-declared 2026-12-31 for the focal-ten change, Matt: at stage 1 only the focal ten band wears the ten green — addition takes the newest ten band via the mirrored-bottom-garage rule, cancellation the last ten band.)",
+  "addHash": "ece6b92e21ed289a",
+  "canHash": "c5f2b79b59f190c1"
  },
  {
   "name": "renderSide",

@@ -3415,7 +3415,15 @@
         y, spec.base % 10, 10);
       powerTen.mark($all('.obj', source), 'operand');
     } else {
-      powerTen.mark($all('.rowband.ten', destination), 'ten');
+      /* Only the focal ten wears the ten green (Matt,
+       * 2026-12-31): the ten this split just completed —
+       * the newest ten band (the first band in display
+       * order when the destination is the mirrored bottom
+       * garage, the focalBandsFor rule), never every ten
+       * the anchor group happens to hold. */
+      var tenBands = $all('.rowband.ten', destination);
+      var focalBand = destination === rightGrid ? tenBands[0] : tenBands[tenBands.length - 1];
+      powerTen.mark(focalBand ? [focalBand] : [], 'ten');
       var landed = $all('.obj', destination);
       if (stage === 1) {
         powerTen.mark(landed.slice(-spec.distance), 'reach');
