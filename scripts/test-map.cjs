@@ -291,7 +291,7 @@ const AREAS = {
     suites: [
       'power-final-box.test.cjs', 'power-flight-freeze.test.cjs',
       'power-next-iteration.test.cjs', 'power-resume.test.cjs',
-      'power-speak-scroll.test.cjs',
+      'power-speak-scroll.test.cjs', 'power-big-ten.test.cjs',
       'power-presentation-ledger.test.cjs', 'power-range.test.cjs',
       'floor-discard.test.cjs',
       'power-song.test.cjs', 'power-song-dominance.test.cjs', 'power-song-story.test.cjs',
@@ -560,6 +560,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'power-resume.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson resumed over a board restored mid-lesson — the panel starts at the question the board is on; the 2026-12-31 device freeze)' },
   { file: 'power-speak-scroll.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson\'s Speak tap frames the song\'s stage — the focal ten — when it starts the song; the 2026-12-31 tablet report)' },
   { file: 'inverse-speak-scroll.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the inverse pair\'s Speak framing — the board framed when, and only when, its replay song starts; pinned 2026-12-31 alongside the Power Speak-scroll fix)' },
+  { file: 'power-big-ten.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson\'s big-10 callout — the green 10 in the right margin bracketing the focal ten from its moment through the second question, retired at the second answer, back at the settle; 2026-12-31)' },
   { file: 'preview-scenario-drive.cjs', reason: 'truly shared: the preview catalog\u2019s shared driver — the preview suite and the regeneration script both drive the real app through it' },
   { file: 'preview-catalog.json', reason: 'truly shared: the preview scenario catalog data, read by the driver, the suite and the index-page generation at the root' },
   { file: 'twin-parity-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
