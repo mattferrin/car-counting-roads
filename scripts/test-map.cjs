@@ -283,7 +283,7 @@ const AREAS = {
     files: ['pattern-victories.js', 'quest-range.js', 'quest-progression.js'],
     suites: [
       'power-final-box.test.cjs', 'power-flight-freeze.test.cjs',
-      'power-next-iteration.test.cjs',
+      'power-next-iteration.test.cjs', 'power-resume.test.cjs',
       'power-presentation-ledger.test.cjs', 'power-range.test.cjs',
       'power-song.test.cjs', 'power-song-dominance.test.cjs', 'power-song-story.test.cjs',
       // The exhaustive range-contract property suite: quest-range.js
@@ -539,6 +539,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'power-song.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subjects (the Power lesson and the shared song transport)' },
   { file: 'power-song-dominance.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson song\'s dominance over the move lifecycle, split from power-song.test.cjs at the size cap)' },
   { file: 'power-song-story.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson song\'s settled state after the story-layer step back — the stray-dancer fix and the green fix pinned, split from power-song.test.cjs at the size cap)' },
+  { file: 'power-resume.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Power lesson resumed over a board restored mid-lesson — the panel starts at the question the board is on; the 2026-12-31 device freeze)' },
   { file: 'preview-scenario-drive.cjs', reason: 'truly shared: the preview catalog\u2019s shared driver — the preview suite and the regeneration script both drive the real app through it' },
   { file: 'preview-catalog.json', reason: 'truly shared: the preview scenario catalog data, read by the driver, the suite and the index-page generation at the root' },
   { file: 'twin-parity-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
