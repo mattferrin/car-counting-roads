@@ -123,6 +123,8 @@ function start(dom) {
   eq(submitKey.closest('.wq-krow').dataset.row, 'asdfghjkl', 'fresh: the ✓ is a key in the home row — the Enter seat');
   eq(submitKey.closest('.wq-krow').lastElementChild, submitKey, 'fresh: the ✓ sits at the right end of the home row, after L');
   eq(submitKey.disabled, true, 'fresh: no preview yet — the ✓ is inert');
+  eq(submitKey.hidden, false,
+    'fresh: encoding keeps its ✓ standing in the visible seat — the hidden-until-submittable rule is decoding-only');
   // A small key is exploration only: never a pick, never a
   // preview, never locks.
   const q = smalls.find((b) => b.dataset.letter === 'q');

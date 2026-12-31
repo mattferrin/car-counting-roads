@@ -299,7 +299,12 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 .wq-trace-dot { fill: var(--mh-reward-edge); opacity: .8; stroke: rgba(255, 255, 255, .8); stroke-width: 2; }
 
 /* ---- decoding choices: three sounds carried by pictures ---- */
-.wq-decode-zone { margin-top: 14px; }
+/* The zone stands ABOVE the keyboard in the board (Matt,
+ * 2026-12-30), so its air is wanted on both sides: above it,
+ * under the question card, and below it, over the keyboard
+ * that demonstrates the word. In encoding the zone is
+ * display:none and neither margin exists. */
+.wq-decode-zone { margin-top: 14px; margin-bottom: 14px; }
 .wq-decode-zone[hidden] { display: none; }
 .wq-chips { display: flex; gap: 10px; justify-content: center; }
 .wq-chip {
@@ -409,8 +414,11 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * keys (the shared :disabled rule in the harmony sheet
  * takes its ledge; the muted face is the rule below) — and
  * the moment a preview stands, reading-submit.js enables
- * it and raises its ready face. Only its geometry lives
- * here, and the geometry is a live key's (Matt, 2026-12-30:
+ * it and raises its ready face. On the DECODING surface
+ * the same derivation also hides it until a picture
+ * preview stands (the [hidden] rule below): the seat
+ * stands empty there, never unseated. Only its geometry
+ * lives here, and the geometry is a live key's (Matt, 2026-12-30:
  * at least as big as the other letters, maybe a bit
  * bigger): the live keys' own height (96px, so the home
  * row stands at their height in every state), a flex basis
@@ -430,6 +438,18 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   display: flex; align-items: center; justify-content: center;
 }
 .wq-submit:disabled { cursor: default; opacity: .45; }
+/* The decoding surface's hidden state (reading-submit.js
+ * derives it from the armed state): the seat stands EMPTY —
+ * visibility, never display:none. The seat is load-bearing
+ * geometry: the home row's minor keys flex around it and
+ * the decoding trace measures the word keys' true places,
+ * so a preview standing or clearing must never move a key
+ * (the home-row rule above). Visibility keeps the box and
+ * drops the paint, the hit test and the accessibility
+ * presence — the key does not appear until it is
+ * submittable, and the keyboard underneath it never
+ * notices. */
+.wq-submit[hidden] { visibility: hidden; }
 /* (Its border and ink — math's confirm green, #17643F, the
  * ✓ family's own colour — are declared in the harmony sheet
  * beside Hear again's, where this page's one-off button

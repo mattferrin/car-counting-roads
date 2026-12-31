@@ -133,7 +133,8 @@ function renderDecodeSlots() {
  * "current" treatment either — the pointing is carried by the
  * trace and the lit letter in the word. Shift/Caps keep their
  * real places, free to press; case play changes only the
- * labels, never a sound; the ✓ keeps its Enter seat too. */
+ * labels, never a sound; the ✓ keeps its Enter seat too,
+ * hidden here until a preview arms it (reading-submit.js). */
 function buildDecodeKeyboard() {
   var kb = S.$('keyboard');
   ['caps-btn', 'shift-btn', 'wq-submit'].forEach(function (id) { kb.appendChild(S.$(id)); });
