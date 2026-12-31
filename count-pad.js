@@ -222,17 +222,47 @@
         b.addEventListener('click', function () { onDigit(d); });
         pad.appendChild(b);
       });
-      pad.appendChild(actionKey('back', '#lt-controls-delete',
-        'Delete last digit', onBack));
+      /* Delete-visibility (Matt, 2026-12-31): the back key
+       * is the check's mirror — it is built only while there
+       * is something to delete, on the RAW entry (staged:
+       * the composed text; direct: the standing preview).
+       * Raw, not hasPreview: hasPreview is exclusion-aware
+       * (a spent value arms no submit), but a child who
+       * composed a spent number must still be able to
+       * delete it — Delete edits, it never submits. Its
+       * seat in the shared area map (number-pad.css) stands
+       * empty at full size while no entry stands, exactly
+       * like the check's.
+       * On the SETTLED board the committed entry still
+       * stands, so the key stands with it — wearing the
+       * pad's own settled treatment, the small non-choice
+       * face every digit key takes when the live set
+       * empties (Matt's second photo the same day: after a
+       * correct answer every key shrank except Delete,
+       * which stayed a big square under the pad — the
+       * settled shrink is one rule and the back key is in
+       * it, not a Delete-specific size). actionKey's
+       * disabled derivation already covers the settled
+       * and result-locked states. */
+      var deletable = cur.staged ? cur.entry.length > 0 : cur.preview != null;
+      if (deletable) {
+        pad.appendChild(actionKey('back', '#lt-controls-delete',
+          'Delete last digit', onBack, !!cur.complete));
+      }
       if (hasPreview(cur) && !cur.complete && !resultLock) {
         pad.appendChild(checkKey());
       }
     }
 
-    function actionKey(action, icon, label, handler) {
+    function actionKey(action, icon, label, handler, small) {
       var cur = getCur();
       var resultLock = getResultLock();
-      var b = el('button', 'cq-key-live cq-key-act');
+      /* The one key-face derivation the digits use: live
+       * while the exercise is live, the small non-choice
+       * face when it is not (a settled board) — the back
+       * key's settled shrink rides this same class choice,
+       * never a size of its own. */
+      var b = el('button', (small ? 'cq-key-small' : 'cq-key-live') + ' cq-key-act');
       b.type = 'button';
       b.dataset.action = action;
       b.setAttribute('aria-label', label);
