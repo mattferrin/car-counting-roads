@@ -116,8 +116,15 @@ function keyByLetter(doc, letter) {
     'completion is encounter state, set at the party choke point');
   ok(kbSrc.includes('wq-board-done'),
     'the keyboard module derives the completion look from that state');
-  ok(kbSrc.includes('b.disabled = done;') && !kbSrc.includes('done || locked'),
-    'a locked key is never disabled: only completion settles the board');
+  ok(!kbSrc.includes('b.disabled = done') &&
+     kbSrc.includes("caps-btn').disabled = done"),
+    'a letter key is never disabled — not by a lock, not by completion: only the case keys settle by disabling');
+  ok(kbSrc.includes("$('trio-zone').classList.toggle('wq-board-done'") &&
+     kbSrc.includes("$('decode-choices').classList.toggle('wq-board-done'"),
+    'settled board: the done state rides on the trace\u2019s host and the picture row too, from the same derivation');
+  ok(wqCss.includes('.wq-trio-zone.wq-board-done .wq-trace') &&
+     wqCss.includes('.wq-chips.wq-board-done .wq-chip'),
+    'settled board: the trace\u2019s and the picture row\u2019s mutes live in the page sheet beside the keys\u2019');
   ok(kbSrc.includes("c.preview.letter === b.dataset.letter") &&
      kbSrc.includes('wq-key-selected'),
     'selected key: the keyboard module derives the selected look from the preview');
@@ -196,17 +203,19 @@ function keyByLetter(doc, letter) {
   const kbEl = doc.getElementById('keyboard');
   ok(kbEl.classList.contains('wq-board-done'),
     'completion: the board wears the done state');
-  ok([...doc.querySelectorAll('#keyboard [data-letter]')].every((b) => b.disabled),
-    'completion: every letter key is disabled');
+  ok([...doc.querySelectorAll('#keyboard [data-letter]')].every((b) => !b.disabled),
+    'completion: every letter key stays live for hearing — the doors refuse the answers, not the disabled flag');
   eq(doc.getElementById('shift-btn').disabled, true, 'completion: Shift is disabled');
   eq(doc.getElementById('caps-btn').disabled, true, 'completion: Caps is disabled');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'completion: the Enter is absent, not merely quiet — its seat stands empty');
   eq(doc.getElementById('new-mystery').disabled, false,
     'completion: Next stays live — the one thing to tap');
   doc.getElementById('chant-replay').click();
   ok(kbEl.classList.contains('wq-board-done'),
     'Hear again at completion: the done state survives the replay');
-  ok([...doc.querySelectorAll('#keyboard [data-letter]')].every((b) => b.disabled),
-    'Hear again at completion: no key is resurrected');
+  ok([...doc.querySelectorAll('#keyboard [data-letter]')].every((b) => !b.disabled),
+    'Hear again at completion: the settled board keeps its voice — no key needed resurrecting');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'Hear again at completion: the party still stands');
   dom.window.close();
@@ -325,8 +334,14 @@ function keyByLetter(doc, letter) {
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the submit completes');
   ok(doc.getElementById('keyboard').classList.contains('wq-board-done'),
     'decode completion: the board wears the done state');
-  ok([...doc.querySelectorAll('#keyboard [data-letter]')].every((b) => b.disabled),
-    'decode completion: every key is disabled');
+  ok([...doc.querySelectorAll('#keyboard [data-letter]')].every((b) => !b.disabled),
+    'decode completion: every key stays live for hearing under the done state');
+  ok(doc.getElementById('trio-zone').classList.contains('wq-board-done'),
+    'decode completion: the trace\u2019s host wears the done state — the arrows settle with the board');
+  ok(doc.getElementById('decode-choices').classList.contains('wq-board-done'),
+    'decode completion: the picture row wears the done state');
+  ok([...doc.querySelectorAll('#decode-choices button')].every((b) => !b.disabled),
+    'decode completion: no picture is disabled — every picture keeps its voice');
   eq(doc.getElementById('new-mystery').disabled, false,
     'decode completion: Next stays live');
   doc.getElementById('new-mystery').click();
@@ -334,6 +349,9 @@ function keyByLetter(doc, letter) {
     'decode next: the next board revives Shift (state-derived, not stranded)');
   ok(!doc.getElementById('keyboard').classList.contains('wq-board-done'),
     'decode next: the done state belongs to the finished encounter only');
+  ok(!doc.getElementById('trio-zone').classList.contains('wq-board-done') &&
+     !doc.getElementById('decode-choices').classList.contains('wq-board-done'),
+    'decode next: the settled state lifts whole — no residue into live play');
   dom.window.close();
 }
 
@@ -419,6 +437,19 @@ pending.push((async () => {
     'uniform submits: the correct A speaks its name first, then the praise and CAKE\u2019s sequence');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'uniform submits: the party still presents when the sequence ends');
+  /* The settled board keeps its voice (Matt, 2026-12-30):
+   * a tap on the finished board hears the letter's sound
+   * and nothing more — no preview stands, and the Enter's
+   * seat stands empty. */
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'settled board: the Enter is absent at the completion');
+  const baseDone = played.length;
+  keyByLetter(doc, 'a').click();
+  await until(() => played.length > baseDone, 'the settled tap sounds');
+  ok(played[baseDone].endsWith('letter-sound-ah.mp3'),
+    'settled board: the finished board\u2019s key still speaks its letter\u2019s sound');
+  eq(doc.querySelector('.wq-preview-letter'), null,
+    'settled board: no preview stands on a finished board');
   ok(!played.some((p) => p.indexOf('device:') === 0),
     'uniform taps: no device speech sounds');
   dom.window.close();

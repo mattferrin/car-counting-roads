@@ -58,8 +58,11 @@
    * over the same derivation: no preview, no ✓ anywhere on
    * that surface; a preview stands, the key appears in its
    * seat wearing the ready face and the shared pulse.
-   * Encoding's seat never hides. Another
-   * subject page (Shape Solve, 2026-12-30) passes its own
+   * Encoding's seat never hides while the encounter is
+   * live; at the completion the armed state has cleared at
+   * the commit, so the seat stands empty there too, in
+   * both operations — a finished board holds no submit.
+   * Another subject page (Shape Solve, 2026-12-30) passes its own
    * row/button elements through deps.row / deps.btn and
    * keeps the row's hide-don't-disable visibility — the
    * state derivation, the ready class and the press
@@ -79,12 +82,17 @@
         btn.disabled = !live;
         /* Decoding's appearance rule, over the same armed
          * derivation: the key is present on that surface
-         * exactly while a preview stands. The seat itself
+         * exactly while a preview stands — and the
+         * completion's rule, on every surface: once the
+         * encounter is complete the seat stands empty,
+         * absent, not merely quiet, because the armed state
+         * cleared at the commit. The seat itself
          * never moves and no key's geometry changes —
          * word-quest.css renders this button's hidden state
          * as the empty seat (visibility), so the trace's
          * measured places and the home row's span stand. */
-        btn.hidden = !!(deps.mode && deps.mode() === 'decoding' && !live);
+        btn.hidden = !!(!live && ((deps.mode && deps.mode() === 'decoding') ||
+          (c && (c.complete || c.done))));
       }
       btn.classList.toggle('wq-submit-ready', live);
     }
@@ -225,12 +233,22 @@
    * the letter's NAME, repeatably, and nothing else — no
    * preview, no re-arm of the ✓, and the case one-shot is
    * not consumed, since no preview is set or changed. The
-   * board never disables it (only completion disables), so
-   * the disabled guard below is the completion backstop. */
+   * completion revokes nothing either: a tap on the
+   * finished board hears the letter's SOUND — its default
+   * sound, the one reading-words.js vouches for any key —
+   * and nothing more: no preview stands on a settled
+   * board, no case is consumed, the ✓ never arms. The
+   * board never disables a letter key, so the disabled
+   * guard below is only a backstop for the keys that do
+   * disable (the case keys at the completion). */
   function createEncodingHear(deps) {
     function hear(btn, letter) {
       var cur = deps.cur();
-      if (btn.disabled || !cur || cur.complete) return;
+      if (btn.disabled || !cur) return;
+      if (cur.complete) {
+        deps.speakSound(deps.letterSound(letter));
+        return;
+      }
       if (cur.locked && cur.locked[letter]) {
         deps.speakName(letter);
         return;
