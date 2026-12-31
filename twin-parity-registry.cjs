@@ -1050,8 +1050,19 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "win-sequence.js",
-  "sharedHash": "c7c9f460d653510d",
-  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the required-presentation path (shared celebration controller, illustrated fallback, no-code failsafe) was byte-identical in both controllers; the fallback handle is WinSequence factory instance state and the quest’s celebration/powerTen/banner/theme are read through deps accessors. Hash-pinned here; a private copy in a controller fails the suite."
+  "sharedHash": "61cc4ec973dae35c",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the required-presentation path (shared celebration controller, illustrated fallback, no-code failsafe) was byte-identical in both controllers; the fallback handle is WinSequence factory instance state and the quest’s celebration/powerTen/banner/theme are read through deps accessors. Hash-pinned here; a private copy in a controller fails the suite. Re-pinned 2026-12-30 (celebration scroll guarantee): every branch now frames the banner once per committed presentation through frameCelebration (same factory), so a celebration never begins off-screen."
+ },
+ {
+  "name": "frameCelebration",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "win-sequence.js",
+  "sharedHash": "4e19cc9ade5783f5",
+  "reason": "Single-source in win-sequence.js (2026-12-30, celebration scroll guarantee): presentRequired’s framing step — the banner framed once per committed presentation through the shared celebration module’s one helper (QuestCelebration.scrollToCelebration), so the celebration and its Next begin in view on both quests. The banner arrives through the celebrateBanner dep and the reduced-motion reader through deps, in the factory’s usual pattern. Hash-pinned here; a private copy in a controller fails the suite."
  },
  {
   "name": "push",

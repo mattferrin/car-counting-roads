@@ -712,6 +712,97 @@
       boardPartial: boardBottom > dest + vh - margin };
   }
 
+  /* ---------------- celebration scroll guarantee ----------------
+   * Matt, 2026-12-30: every time the celebration animation
+   * plays, the view scrolls so the celebration is visible
+   * and the continue button is obvious. This helper is the
+   * guarantee's one mechanism: the two commit doors call it
+   * exactly once per presentation, at the commit —
+   * SolveParty.celebrateCommitted on the Solve subject
+   * pages (Count, Word, Shapes) and WinSequence's
+   * presentRequired on the math quests (Addition,
+   * Cancellation) — with the page's banner (the
+   * celebration's home: the stage is placed inside it) and
+   * its Next button. The span framed is the union of the
+   * two boxes: on every Solve surface Next is a child of
+   * the banner, so the union is the banner's own box; the
+   * union is computed anyway, so a surface whose Next ever
+   * steps out of the banner is still framed whole.
+   *
+   * Unlike the integrated framing (frameComposition,
+   * above), this guarantee does not defer to a recent user
+   * scroll and does not aim at a wider focal composition:
+   * it fires once, at the presentation, and never again
+   * for that presentation, so it cannot fight the player's
+   * own scrolling during the celebration — it simply
+   * ensures the celebration never begins off-screen. The
+   * only no-ops are when the span is already fully in view
+   * (measured here, cheaply) and when it cannot be
+   * measured at all (a banner not laid out has no box to
+   * frame). Margins match planFraming's: 8px at the top,
+   * and the fixed bottom pills' ~76px reserved at the
+   * bottom, so Next never lands underneath them. A span
+   * taller than one viewport cannot all fit: it is
+   * bottom-aligned, so Next stands clear of the pills
+   * with the celebration stage riding directly above it.
+   * Reduced motion jumps instantly; otherwise the scroll
+   * is smooth, like every framing scroll in this module.
+   * Returns true when a scroll was issued. */
+  /* The framed span: the union of the banner's box and
+   * Next's, or null when the banner has no layout box. */
+  function celebrationSpan(banner, next) {
+    var b = banner.getBoundingClientRect();
+    if (!b.height) return null;
+    var top = b.top, bottom = b.bottom;
+    if (next && next.getBoundingClientRect) {
+      var n = next.getBoundingClientRect();
+      if (n.height) {
+        if (n.top < top) top = n.top;
+        if (n.bottom > bottom) bottom = n.bottom;
+      }
+    }
+    return { top: top, bottom: bottom };
+  }
+  function scrollToCelebration(banner, next, reducedMotion) {
+    if (!banner || !banner.getBoundingClientRect) return false;
+    var doc = banner.ownerDocument;
+    var win = doc && doc.defaultView;
+    if (!win || !win.innerHeight ||
+        typeof win.scrollTo !== 'function') return false;
+    var span = celebrationSpan(banner, next);
+    if (!span) return false;
+    var vh = win.visualViewport ? win.visualViewport.height
+      : win.innerHeight;
+    var margin = 8, pillClearance = 76;
+    if (span.top >= margin && span.bottom <= vh - pillClearance) {
+      return false;
+    }
+    var scrollY = win.scrollY || 0;
+    var spanTop = span.top + scrollY, spanBottom = span.bottom + scrollY;
+    var dest;
+    if (spanBottom - spanTop <= vh - margin - pillClearance) {
+      /* The whole span fits: move the smallest distance
+       * that brings it fully into view. */
+      var lo = spanBottom - vh + pillClearance;
+      var hi = spanTop - margin;
+      dest = Math.max(0, Math.min(Math.max(scrollY, lo),
+        Math.max(0, hi)));
+    } else {
+      dest = Math.max(0, spanBottom - vh + pillClearance);
+    }
+    dest = Math.round(dest);
+    if (Math.abs(dest - scrollY) < 1) return false;
+    var reduced = false;
+    try {
+      reduced = !!(typeof reducedMotion === 'function'
+        ? reducedMotion() : reducedMotion);
+    } catch (e) { /* the reader is a courtesy; default smooth */ }
+    try {
+      win.scrollTo({ top: dest, behavior: reduced ? 'auto' : 'smooth' });
+    } catch (e) { win.scrollTo(0, dest); }
+    return true;
+  }
+
   /* Compact truthful echo of the solved quantity, in the game's
    * established grouping vocabulary (100/50/10/5/1 tiles), for
    * viewports where the real board cannot fully fit beside the
@@ -2655,6 +2746,7 @@
     buildFallback: buildFallbackStage,
     presentFallback: presentFallbackStage,
     planFraming: planFraming,
+    scrollToCelebration: scrollToCelebration,
     mathEchoModel: mathEchoModel,
     buildMathEcho: buildMathEcho,
     buildSpeak: buildSpeak,
