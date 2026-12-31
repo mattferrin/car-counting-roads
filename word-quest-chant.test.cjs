@@ -344,22 +344,37 @@ pending.push((async () => {
       'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-kite.mp3'],
     'rival (encoding): the almost line (boy — "Almost! Letter K says ka too."; the tap\u2019s hearing took the girl lead), then KITE\'s chant in the new form');
   ok(!played.some((p) => p.includes('praise-')), 'rival (encoding): NO praise in the rival response');
+  /* The locked rival key keeps its voice (Matt, 2026-12-30:
+   * hearing is never revoked by a submit): its NAME on
+   * every tap, never a preview, never a re-armed ✓. */
+  key('k').click();
+  await until(() => played.length === 7, 'the locked rival tap sounds');
+  eq(played[6], 'audio/girl/letter-name-k.mp3',
+    'rival (encoding): the locked K speaks its name');
+  key('k').click();
+  await until(() => played.length === 8, 'the locked rival tap sounds again');
+  eq(played[7], 'audio/boy/letter-name-k.mp3',
+    'rival (encoding): the locked K speaks its name again');
+  eq(doc.querySelector('.wq-preview-letter'), null,
+    'rival (encoding): a locked key never previews');
+  eq(doc.getElementById('wq-submit').disabled, true,
+    'rival (encoding): a locked key never re-arms the ✓');
   const cKey = key('c');
   cKey.click();
-  await until(() => played.length === 7, 'the target tap sounds');
-  eq(played[6], 'audio/girl/letter-sound-kuh.mp3', 'correct (encoding): the target tap speaks the unit\u2019s sound');
+  await until(() => played.length === 9, 'the target tap sounds');
+  eq(played[8], 'audio/girl/letter-sound-kuh.mp3', 'correct (encoding): the target tap speaks the unit\u2019s sound');
   eq(cKey.disabled, false, 'correct (encoding): the tap leaves the board live — nothing has landed');
   doc.getElementById('wq-submit').click();
   eq(cKey.disabled, true, 'correct (encoding): the finished board is inert under its spoken sequence');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'correct (encoding): the party waits for the praise and the sequence');
-  await until(() => played.length === 14, 'the correct response plays');
-  deep(played.slice(7), ['audio/boy/letter-name-c.mp3', 'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
+  await until(() => played.length === 16, 'the correct response plays');
+  deep(played.slice(9), ['audio/boy/letter-name-c.mp3', 'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
       'audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3', 'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-cat.mp3'],
     'correct (encoding): the submitted letter\u2019s NAME leads (boy), then the praise — "Good job!" (girl), "You\'re right." (boy) — then CAT whole / kuh / kuh / whole, then the party');
-  ok(!played.slice(7).some((p) => p.includes('praise-great')), 'correct (encoding): the retired "Great job" never sounds');
+  ok(!played.slice(9).some((p) => p.includes('praise-great')), 'correct (encoding): the retired "Great job" never sounds');
   eq(doc.getElementById('celebrate-banner').hidden, false, 'correct (encoding): the party presents when the sequence ends');
   ok(!/K says|CAT takes C/.test(doc.getElementById('cheer').textContent), 'rival (encoding): the party never mentions the rival');
-  ok(!played.slice(7).some((p) => p.includes('kite')), 'correct (encoding): the completion sequence is the target\'s, never the rival\'s');
+  ok(!played.slice(9).some((p) => p.includes('kite')), 'correct (encoding): the completion sequence is the target\'s, never the rival\'s');
   ok(!played.some((p) => p.indexOf('device:') === 0), 'rival (encoding): no device speech anywhere in the flow');
   dom.window.close();
 })());

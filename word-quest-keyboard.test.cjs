@@ -549,56 +549,6 @@ pending.push((async () => {
   dom.window.close();
 })());
 
-pending.push((async () => {
-  // The RIVAL key after its submit (CAT's K): the Almost
-  // line and the rival chant are the submit's whole answer,
-  // untouched — and once they settle, the locked K keeps
-  // its voice like any wrong key: its NAME on every tap,
-  // never a preview, never a re-armed ✓ (Matt, 2026-12-30:
-  // hearing is never revoked by a submit).
-  const { dom, played } = bootClips(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival');
-  const doc = start(dom);
-  /* The seeded rival entry's opening chant holds behind
-   * this harness's song stub (the chant suite's harness,
-   * which carries no song transport, hears it in full);
-   * the board itself is dealt and live, which is all this
-   * block needs — it drives from the keys. */
-  await until(() => !doc.getElementById('trio-zone').hidden &&
-    keyByLetter(doc, 'k'), 'the rival board is up');
-  const settle = async () => {
-    let n = -1;
-    while (played.length !== n) {
-      n = played.length;
-      await new Promise((r) => setTimeout(r, 120));
-    }
-  };
-  const kBtn = keyByLetter(doc, 'k');
-  kBtn.click(); // the rival tap: hears kuh, previews k
-  await until(() => played.some((p) => p.includes('letter-sound-kuh')),
-    'the rival tap sounds');
-  doc.getElementById('wq-submit').click(); // the rival submit
-  await settle();
-  ok(played.some((p) => p.includes('almost-')),
-    'rival submit: the Almost line sounded');
-  ok(played.some((p) => p.includes('word-kite')),
-    'rival submit: the rival chant sounded in full');
-  eq(kBtn.disabled, false, 'rival submit: k is not disabled');
-  ok(kBtn.classList.contains('locked'), 'rival submit: the locked class stands');
-  for (let tap = 0; tap < 2; tap++) {
-    const baseR = played.length;
-    kBtn.click();
-    await until(() => played.length > baseR, 'the locked rival tap sounds');
-    ok(played[baseR].endsWith('letter-name-k.mp3'),
-      'locked rival taps: k speaks its name, repeatably');
-    eq(doc.querySelector('.wq-preview-letter'), null,
-      'locked rival taps: no preview stands for the locked key');
-    eq(doc.getElementById('wq-submit').disabled, true,
-      'locked rival taps: the ✓ never re-arms for the locked key');
-  }
-  dom.window.close();
-})());
-
 Promise.all(pending).then(() => {
   console.log(`word-quest-keyboard: ${checks} checks passed`);
 }, (err) => { console.error(err); process.exit(1); });
