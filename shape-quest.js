@@ -349,7 +349,7 @@
   }
 
   function lightTrace(item) {
-    if (!cur || !cur.displayEl) return;
+    if (!cur || !cur.displayEl || item.trace === null) return;
     var sel = cur.shape.countKind === 'points'
       ? '[data-point="' + item.trace + '"]'
       : '[data-seg="' + item.trace + '"]';
@@ -378,15 +378,15 @@
     lastChant = '';
     var trio = Bank.trioFor(id, session.introducedIds(), Math.random);
     if (dir === 'find-shape') {
-      $('eq-prompt').textContent = 'Find this shape:';
-      $('shape-prompt').textContent = cap(shape.name);
-      $('shape-prompt').setAttribute('aria-label', 'Find this shape: ' + shape.name);
+      $('eq-prompt').textContent = 'Tap';
+      $('shape-prompt').textContent = shape.name + '.';
+      $('shape-prompt').setAttribute('aria-label', 'Tap ' + shape.name + '.');
       hideDisplay();
       buildShapeChoices(trio);
     } else {
-      $('eq-prompt').textContent = 'Find its name:';
+      $('eq-prompt').textContent = 'Tap the name.';
       $('shape-prompt').textContent = '?';
-      $('shape-prompt').setAttribute('aria-label', 'Which shape is this? Find its name.');
+      $('shape-prompt').setAttribute('aria-label', 'Tap the name.');
       showDisplay(shape);
       buildNameChoices(trio);
     }

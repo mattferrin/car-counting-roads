@@ -208,7 +208,7 @@ async function main() {
     const doc = dom.window.document;
     await settle();
     eq(doc.getElementById('encounter').hidden, false, 'the ordinary session opens on the exercise');
-    eq(doc.getElementById('shape-prompt').textContent, 'Circle', 'the first shape is Circle, and find-shape shows its name');
+    eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'the first shape is Circle, and find-shape prompts Tap + its name');
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
     ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'), 'the rival Oval is absent before its introduction');
@@ -235,12 +235,12 @@ async function main() {
     await settle();
     eq(dom.window.ShapeQuest.statText().includes('Encounters completed: 0'), true, 'repeating the preview tap is listening, not a signal');
     /* The ✓ submits: praise + chant under the lock, then the
-     * shared party; the chant is the zero chant, and the
-     * scored signal is this first submit (taps never dirtied
-     * it, however many landed on the wrong shape first). */
+     * shared party; the chant is whole–whole (circle does not
+     * count); the scored signal is this first submit (taps
+     * never dirtied it, however many landed wrong first). */
     doc.getElementById('sq-submit').click();
     await settle(); await settle();
-    eq(dom.window.ShapeQuest.chantText(), 'Circle — zero sides, zero corners — circle!',
+    eq(dom.window.ShapeQuest.chantText(), 'Circle — circle!',
       'the correct submit runs the shape\u2019s chant');
     ok(dom.window.ShapeQuest.statText().includes('Encounters completed: 1'), 'the completion counts as an exercise');
     ok(dom.window.ShapeQuest.statText().includes('First-submit completions: 1'), 'scoring reads the first submit, not any tap');
@@ -265,7 +265,7 @@ async function transition(dom) {
       next.click();
       await settle(); await settle();
       arrived = !doc.getElementById('encounter').hidden &&
-        doc.getElementById('eq-prompt').textContent === 'Find its name:';
+        doc.getElementById('eq-prompt').textContent === 'Tap the name.';
     }
     ok(arrived, 'advancing via Next lands in the find-name exercise');
     noStale(doc, 'transition arrival');
@@ -368,7 +368,7 @@ async function main2Finish(dom) {
     eq(done(dom, 0), true, 'the target chip\u2019s tap alone completes nothing');
     doc.getElementById('sq-submit').click();
     await settle(); await settle();
-    eq(dom.window.ShapeQuest.chantText(), 'Pentagon — one, two, three, four, five sides — pentagon!',
+    eq(dom.window.ShapeQuest.chantText(), 'Pentagon — zero, one, two, three, four, five sides — pentagon!',
       'the committed correct name runs the pentagon chant');
     ok(done(dom, 1), 'the find-name completion counts as an exercise');
     ok(stat(dom).includes('First-submit completions: 0'), 'the earlier wrong submit spent the first-submit credit');
@@ -412,7 +412,7 @@ async function mainWrongA() {
     if (!next.hidden) next.click();
     await settle(); await settle();
     fresh = !doc.getElementById('encounter').hidden &&
-      doc.getElementById('eq-prompt').textContent === 'Find its name:' &&
+      doc.getElementById('eq-prompt').textContent === 'Tap the name.' &&
       chips(doc).length === 3;
   }
   ok(fresh, 'wrong-A: advancing lands in the next exercise');
@@ -427,7 +427,7 @@ async function prodArrival() {
       '#v=1&kind=shapes&shape=pentagon&dir=find-name');
     const doc = dom.window.document;
     await settle();
-    eq(doc.getElementById('shape-prompt').textContent, 'Circle', 'production plays the ordinary session from Circle');
+    eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'production plays the ordinary session from Circle');
     dom.window.close();
 }
 
@@ -444,7 +444,7 @@ async function main3() {
       await settle();
       const rivalIn = ORDER.indexOf(RIVALS[id]) <= ORDER.indexOf(id);
       if (dir === 'find-shape') {
-        eq(doc.getElementById('shape-prompt').textContent, NAMES[id], id + ' find-shape: the prompt names the target');
+        eq(doc.getElementById('shape-prompt').textContent, id + '.', id + ' find-shape: the prompt names the target (Tap + name)');
         eq(choices(doc).length, 3, id + ' find-shape: three choices');
         ok(choices(doc).every((b) => {
           const svg = b.querySelector('svg');
