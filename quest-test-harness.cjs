@@ -322,6 +322,42 @@ function keypadRangeFor(a, b) {
   return { lower: 0, upper: Math.max(a, b) };
 }
 
+function keypadQuestScripts(game) {
+  return ['little-treasures.js', 'profiles.js', 'quest-range.js',
+    'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
+    ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
+    'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
+    'pattern-victories.js', 'quest-progression.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.js',
+    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js',
+    'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js'];
+}
+
+/* Wrap one QuestAudio instance for the keypad suites: record
+ * every playFragment call, and put prepareFragments under the
+ * suite's audioControl (see bootKeypadQuest). */
+function wrapKeypadAudio(api, playCalls, audioControl) {
+  const origPlay = api.playFragment;
+  api.playFragment = function (p, frag, token) {
+    playCalls.push({ p, frag, token });
+    return origPlay(p, frag, token);
+  };
+  const origPrepare = api.prepareFragments;
+  api.prepareFragments = function (pairs, graceMs) {
+    audioControl.prepareCalls++;
+    if (audioControl.failPrepare) return Promise.resolve(false);
+    if (audioControl.holdPrepare) {
+      return new Promise(resolve => {
+        audioControl.releasePrepare = () => {
+          audioControl.holdPrepare = false;
+          resolve(origPrepare(pairs, graceMs));
+        };
+      });
+    }
+    return origPrepare(pairs, graceMs);
+  };
+  return api;
+}
+
 function bootKeypadQuest(root, game, theme, a, b, opts) {
   const fs = require('node:fs');
   const path = require('node:path');
@@ -355,38 +391,12 @@ function bootKeypadQuest(root, game, theme, a, b, opts) {
     w.localStorage.setItem('aq-sound', 'off');
     w.localStorage.setItem('cq-sound', 'off');
   }
-  for (const f of ['little-treasures.js', 'profiles.js', 'quest-range.js',
-    'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
-    ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
-    'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
-    'pattern-victories.js', 'quest-progression.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.js',
-    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js',
-    'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) {
+  for (const f of keypadQuestScripts(game)) {
     w.eval(read(f));
     if (f === 'quest-audio.js') {
       const origCreate = w.QuestAudio.create;
       w.QuestAudio.create = function (createOpts) {
-        const api = origCreate(createOpts);
-        const origPlay = api.playFragment;
-        api.playFragment = function (p, frag, token) {
-          playCalls.push({ p, frag, token });
-          return origPlay(p, frag, token);
-        };
-        const origPrepare = api.prepareFragments;
-        api.prepareFragments = function (pairs, graceMs) {
-          audioControl.prepareCalls++;
-          if (audioControl.failPrepare) return Promise.resolve(false);
-          if (audioControl.holdPrepare) {
-            return new Promise(resolve => {
-              audioControl.releasePrepare = () => {
-                audioControl.holdPrepare = false;
-                resolve(origPrepare(pairs, graceMs));
-              };
-            });
-          }
-          return origPrepare(pairs, graceMs);
-        };
-        return api;
+        return wrapKeypadAudio(origCreate(createOpts), playCalls, audioControl);
       };
     }
   }
