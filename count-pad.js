@@ -22,8 +22,8 @@
  *   (count-entry-display.js), the game's not-yet-real
  *   language. Choice taps change the preview freely, any
  *   number of times; nothing is scored, nothing locks,
- *   nothing retires. (A non-choice key only hears, once
- *   — the direct-mode rules below.)
+ *   nothing retires. (A non-choice key only hears — on
+ *   every tap; the direct-mode rules below.)
  *
  *   the ✓ check IS the answer. It is the pad's Enter
  *   key: its seat at the right of the bottom two rows is
@@ -46,12 +46,13 @@
  *     entry is never a trap). The live choices blow up
  *     in place — the target digit, the rival's digit
  *     while the rival path is open, and one near digit.
- *     Every other digit stays small: LISTEN-ONLY and
- *     HEAR-ONCE — a small key speaks its digit's name
- *     on its first tap in the exercise and is silent
- *     after; it composes nothing, previews nothing,
- *     and can never be submitted (the ledger,
- *     solve-submit-ledger.js).
+ *     Every other digit stays small: LISTEN-ONLY — a
+ *     small key speaks its digit's name on EVERY tap
+ *     (HEARING NEVER ENDS, Matt, 2026-12-30: a button
+ *     that sounds once and then goes quiet feels
+ *     broken; only submitting is rationed, hearing
+ *     never is); it composes nothing, previews
+ *     nothing, and can never be submitted.
  *
  *   staged (multi-digit answers) — the digits compose in
  *     the equation (the composition IS the preview), a
@@ -95,9 +96,10 @@
  *     NOT go silent (Matt's correction, 2026-12-30:
  *     submitting is once; hearing is never revoked by
  *     a submit — letters stay hearable, and so does a
- *     spent choice): as a small key it holds the
- *     small keys' one hearing, counted from its new
- *     non-choice life. In staged mode the exclusion
+ *     spent choice): as a small key it speaks on every
+ *     tap, exactly like every other small key (hearing
+ *     never ends, Matt, 2026-12-30, superseding the
+ *     same day's hear-once rationing of this branch). In staged mode the exclusion
  *     rides the composed VALUE: re-composing the same
  *     number leaves the check unarmed, and pressing
  *     it submits nothing.
@@ -199,11 +201,11 @@
         /* A spent choice (direct deals): its value was
          * wrong-submitted, so it drops out of the live
          * set — rendered small, a non-choice key in
-         * every way (tappable for its one small-role
-         * hearing, never submittable). It is NOT
-         * disabled: hearing is never revoked by a
-         * submit. Staged deals exclude composed VALUES,
-         * never digits, so no digit key is spent there. */
+         * every way (tappable to hear on every tap,
+         * never submittable). It is NOT disabled:
+         * hearing is never revoked by a submit. Staged
+         * deals exclude composed VALUES, never digits,
+         * so no digit key is spent there. */
         var spent = !cur.staged && ledger.excluded(Number(d));
         var b = digitKey(d, cur.staged ? true : (!!live[d] && !spent));
         if (resultLock && resultLock.digit === d) {
@@ -279,15 +281,17 @@
       var ledger = Ledger.forCur(cur);
       if (!liveSet()[d] || ledger.excluded(Number(d))) {
         /* A non-choice key — born small, or a spent
-         * choice shrunk to small — is LISTEN-ONLY and
-         * HEAR-ONCE: its first tap in this role speaks
-         * the digit's name (the same spoken-name door a
-         * wrong pick used); every later tap is silent.
-         * It composes nothing and never touches the
-         * preview — exploration only, never a choice,
-         * and a spent choice's hearing is counted from
-         * its non-choice life, never its choice life. */
-        if (ledger.hear(d)) speakWrongName(Number(d));
+         * choice shrunk to small — is LISTEN-ONLY: every
+         * tap speaks the digit's name (the same
+         * spoken-name door a wrong pick used), on the
+         * first tap and every tap after — HEARING NEVER
+         * ENDS (Matt, 2026-12-30, retiring the hear-once
+         * rationing #347 put on this branch: a key that
+         * sounds once and then goes quiet feels broken,
+         * and only submitting is once-only). It composes
+         * nothing and never touches the preview —
+         * exploration only, never a choice. */
+        speakWrongName(Number(d));
         return;
       }
       /* Direct, a choice key: hear and preview, without
