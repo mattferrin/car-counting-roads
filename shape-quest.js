@@ -95,7 +95,7 @@
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
     party: function () { return party; },
-    retry: function () { if (shapeStage) shapeStage.retrySound(); },
+    retry: function (reset) { if (shapeStage) shapeStage.retrySound(reset); },
     hurry: function () { if (shapeStage) shapeStage.hurrySound(); }
   });
   function soundOn() { return soundToggle.on(); }
@@ -154,7 +154,7 @@
   var voices = window.ShapesVoices ? window.ShapesVoices.create({
     soundOn: soundOn,
     chantToken: function () { return chantToken; },
-    report: function (info) { window.ShapeQuest.nameClips = info; }
+    report: function (info) { window.ShapeQuest.nameClips = info; }, onSound: function () { if (shapeStage && shapeStage.notePlayback) shapeStage.notePlayback(); } // Repro 13: heal
   }) : null;
   if (voices && voices.warm) voices.warm();
   var stats = { encounters: 0, firstSubmits: 0 };
@@ -219,10 +219,10 @@
     }
     arrivalControls.setPhase('song');
     setInput(false);
-    /* The opening's scope is the Stage's current spec (the dealt exercise). */
-    var opening = party && party.playOpening
-      ? party.playOpening('sq-arrival-' + (stage.current() ? stage.current().exerciseId : '0')) : null;
-    if (shapeStage) shapeStage.judgeSound(opening);
+    /* The opening's scope is the Stage's current spec; a fresh entry attempts fresh (playOpeningFresh — a previous document's claim must not refuse it). */
+    var openingId = 'sq-arrival-' + (stage.current() ? stage.current().exerciseId : '0');
+    var opening = party && party.playOpeningFresh ? party.playOpeningFresh(openingId) : party && party.playOpening ? party.playOpening(openingId) : null;
+    if (shapeStage) shapeStage.judgeSound(opening, true);
     if (arrivalGate) {
       arrivalGate.arm({ attempt: opening, settle: 'finished',
         isPlaying: function () {
@@ -579,7 +579,7 @@
     theme: function () { return solveParty.currentTheme(); },
     lastDir: function () { return cur ? cur.dir : null; },
     soundToggle: soundToggle, party: party, soundKey: function () { return 'sq-' + encountersStarted + '-' + (cur ? cur.id : '0'); },
-    loadVoices: function () { return voices && voices.loadEssential ? voices.loadEssential(cur.id, voiceA()) : Promise.resolve(false); },
+    loadVoices: function (isReset) { if (isReset && voices && voices.resetCtx) voices.resetCtx(); return voices && voices.loadEssential ? voices.loadEssential(cur.id, voiceA()) : Promise.resolve(false); },
     warmVoices: function () { if (voices && voices.warm) voices.warm(); }, renderArrival: function () { arrivalRender(); },
     failedExit: function () {
       if (arrivalGate) arrivalGate.cancel();

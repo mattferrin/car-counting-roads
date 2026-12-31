@@ -35,34 +35,29 @@
       var host = deps.patternHost();
       if (host) host.presentExercise();
     }
-    var stage = window.SolveStage.create({ subject: 'counting',
-      resolve: resolveTurn, paint: paintTurn, repaint: repaintStage, releaseGate: window.SolveStage.releaseGate });
+    var stage = window.SolveStage.create({ subject: 'counting', resolve: resolveTurn, paint: paintTurn, repaint: repaintStage, releaseGate: window.SolveStage.releaseGate });
 
-    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle }) : null;
-    function judgeSound(opening) {
+    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle, onReset: function () { if (deps.party && deps.party.resetAudio) deps.party.resetAudio(); } }) : null;
+    function judgeSound(opening, arrival) {
       /* One detector for the page: at every deal it
-       * judges the DEALT exercise's essential set — the
-       * opening song (the arrival's own attempt handle,
-       * watched until it is actually playing; on later
-       * turns, the song that exercise will play, judged
-       * on its load) and the encounter's voice clips,
-       * through the voices door's own bounded loader.
-       * The key is the dealt exercise's own identity
-       * (deps.soundKey), never the transport's scope. */
+       * judges the DEALT exercise's essential set (see
+       * solve-sound-judge.js for the rules, incl. the
+       * arrival null-handle rule). The key is the dealt
+       * exercise's own identity, never the scope. */
       if (!soundJudge) return;
       soundJudge.judge(deps.soundKey(), soundJudge.exerciseProbes({
-        party: deps.party, opening: opening,
+        party: deps.party, opening: opening, arrival: !!arrival,
         loadVoices: deps.loadVoices }));
     }
-    function retrySound() { if (soundJudge) soundJudge.retry(); }
+    function retrySound(reset) { if (soundJudge) soundJudge.retry(reset); }
+    /* Demonstrated playback on this page (Repro 13): heal the standing verdict. */
+    function notePlayback() { if (soundJudge) soundJudge.notePlayback(deps.soundKey()); }
     function hurrySound() {
       if (deps.warmVoices) deps.warmVoices();
       if (deps.party && deps.party.warmJingles) deps.party.warmJingles();
     }
     function resolveTurn() {
-      /* The transition stop: whatever the outgoing
-       * exercise was still saying ends before the next
-       * one is dealt — no sound crosses the transition. */
+      /* The transition stop: no sound crosses it. */
       deps.stopSpeech();
       /* The planner's shown-debt / interest pick, as on the
        * word Stage: forcePlay keeps the rotation's counters
@@ -170,7 +165,7 @@
       stage.deal();
     });
 
-    return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound };
+    return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback };
   }
 
   window.CountNext = { create: create };

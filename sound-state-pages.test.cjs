@@ -11,95 +11,26 @@
  * a mere attempt; a song that starts inside the locked
  * window and never sounds (Repro #8) judges FAILED on the
  * detector's bound instead of settling as if played.
+ * The reopened gate's drives (Repros #9/#10, 2026-12-30
+ * evening — the exact scenario links under a locked
+ * context, repeated, claimed and unclaimed, and the
+ * first-tap re-judgement) live in
+ * sound-state-repro.test.cjs, split out at the file cap.
  * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM } = require('jsdom');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
-const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, what, cap) {
-  const t0 = Date.now();
-  while (!fn()) {
-    if (Date.now() - t0 > (cap || 12000)) throw new Error('until: ' + what);
-    await sleep(20);
-  }
-}
+const { JSDOM, read, sleep, until, FakeAudioContext, fakeFetch, flush,
+  ClockCtx, LockedClockCtx, UnlockableClockCtx, songSources, notFound,
+  countHtml, countScripts, bootCount, toggle, toggleState,
+  wordHtml, wordScripts, WordCtx, bootWord, LockedCtx, UnlockableWordCtx,
+  shapeHtml, shapeScripts, bootShape } =
+  require('./test-helpers/sound-state-harness.cjs');
 
-/* ================= 4. the real pages ================= */
-const { FakeAudioContext, fakeFetch, flush } =
-  require('./test-helpers/count-fake-audio.cjs');
-
-/* The fake contexts, with a clock: currentTime advances
- * while the context runs and freezes while it does not —
- * the property the song watch reads. suspend() is the
- * suite's own hand on the context (the transport only
- * ever resumes). */
-class ClockCtx extends FakeAudioContext {
-  constructor() {
-    super();
-    this._t0 = Date.now();
-    this._frozen = 0;
-    const self = this;
-    Object.defineProperty(this, 'currentTime', {
-      get() {
-        return self.state === 'running'
-          ? (Date.now() - self._t0) / 1000 : self._frozen;
-      } });
-  }
-  suspend() {
-    this._frozen = (Date.now() - this._t0) / 1000;
-    this.state = 'suspended';
-    return Promise.resolve();
-  }
-}
-function songSources() {
-  const out = [];
-  for (const ctx of ClockCtx.instances) {
-    for (const s of ctx.sources) {
-      if (s.buffer && String(s.buffer.__file)
-          .includes('lets-find-out-why')) out.push({ ctx, s });
-    }
-  }
-  return out;
-}
-const notFound = { ok: false, status: 404,
-  arrayBuffer: () => Promise.reject(new Error('404')) };
-
-const countHtml = read('count-quest.html');
-const countScripts = ['profiles.js', 'word-quest-settings.js',
-  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
-  'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
-  'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
-  'quest-songs.js', 'quest-clip-preload.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
-  'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
-  'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-sound-judge.js',
-  'solve-party.js', 'solve-framing.js',
-  'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js',
-  'count-arrival.js', 'count-seed.js', 'solve-stage.js', 'count-next.js', 'solve-session.js', 'count-quest.js']
-  .map(read);
-function bootCount(fetchImpl) {
-  const dom = new JSDOM(countHtml, {
-    url: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
-    runScripts: 'dangerously', pretendToBeVisual: true });
-  dom.window.Math.random = () => 0;
-  dom.window.AudioContext = ClockCtx;
-  dom.window.fetch = fetchImpl || fakeFetch;
-  for (const src of countScripts) dom.window.eval(src);
-  return dom;
-}
-const toggle = (doc) => doc.getElementById('sound-toggle');
-const toggleState = (dom) => dom.window.CountingQuest.soundState();
-
-/* Healthy fresh entry: the song actually plays (a live
- * source on an advancing clock) and the state is ready. */
 async function countHealthy() {
   const dom = bootCount();
   const doc = dom.window.document;
@@ -219,97 +150,6 @@ async function countRetry() {
 }
 
 /* ---------- Word: the same state on the chant page ---------- */
-const wordHtml = read('word-quest.html');
-const wordScripts = ['profiles.js', 'word-quest-settings.js',
-  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
-  'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js',
-  'reading-word-clips.js', 'reading-letter-clips.js',
-  'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
-  'quest-songs.js', 'quest-clip-preload.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js', 'word-quest-celebration.js',
-  'solve-sound.js', 'solve-sound-judge.js', 'solve-party.js', 'reading-submit.js',
-  'solve-session.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
-  .map(read);
-/* A word-page context: running, its clock advancing with
- * real time; clips end after their duration, songs sound
- * until stopped (the framing harness's shapes). */
-class WordCtx {
-  constructor() {
-    this.state = 'running';
-    this.destination = {};
-    this._t0 = Date.now();
-    this._listeners = {};
-    const self = this;
-    Object.defineProperty(this, 'currentTime', {
-      get() { return (Date.now() - self._t0) / 1000; } });
-    WordCtx.instances.push(this);
-  }
-  addEventListener(type, fn) {
-    (this._listeners[type] = this._listeners[type] || []).push(fn);
-  }
-  removeEventListener() {}
-  resume() { this.state = 'running'; return Promise.resolve(); }
-  decodeAudioData(ab) {
-    const u = (ab && ab.__url) || '';
-    const song = /lets-find-out-why|look-again/.test(u);
-    return Promise.resolve({ duration: song ? 19 : 0.4, __url: u,
-      sampleRate: 100, length: 4000, numberOfChannels: 1,
-      getChannelData: () => new Float32Array(4000) });
-  }
-  createBuffer(ch, len, rate) {
-    return { duration: len / rate, numberOfChannels: ch,
-      sampleRate: rate, length: len,
-      getChannelData: () => new Float32Array(len), copyToChannel() {} };
-  }
-  createBufferSource() {
-    const src = { buffer: null, onended: null, stopped: false,
-      connect() {}, disconnect() {},
-      start() {
-        WordCtx.sounded.push(this.buffer.__url);
-        WordCtx.sources.push(this);
-        if (this.buffer.duration < 1) {
-          setTimeout(() => { if (this.onended) this.onended(); },
-            this.buffer.duration * 1000);
-        }
-      },
-      stop() {
-        this.stopped = true;
-        const s = this;
-        setTimeout(() => { if (s.onended) s.onended(); }, 0);
-      } };
-    return src;
-  }
-  createGain() {
-    return { gain: { value: 1, setValueAtTime() {},
-        cancelScheduledValues() {}, exponentialRampToValueAtTime() {} },
-      connect() {}, disconnect() {} };
-  }
-}
-WordCtx.instances = [];
-WordCtx.sounded = [];
-WordCtx.sources = [];
-function bootWord(failSong) {
-  WordCtx.sounded = [];
-  WordCtx.sources = [];
-  const dom = new JSDOM(wordHtml, {
-    url: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    runScripts: 'dangerously', pretendToBeVisual: true });
-  const w = dom.window;
-  w.AudioContext = WordCtx;
-  w.fetch = (url) => {
-    if (failSong && String(url).includes('lets-find-out-why')) {
-      return Promise.resolve(notFound);
-    }
-    const ab = new ArrayBuffer(16);
-    ab.__url = String(url);
-    return Promise.resolve({ ok: true,
-      arrayBuffer: () => Promise.resolve(ab) });
-  };
-  for (const src of wordScripts) w.eval(src);
-  return dom;
-}
-
 async function wordHealthy() {
   const dom = bootWord(false);
   const doc = dom.window.document;
@@ -334,14 +174,6 @@ async function wordHealthy() {
  * same window judges FAILED on the detector's bound —
  * icon off, the note standing, the encounter dealt —
  * long before the song's own duration could elapse. */
-class LockedCtx extends WordCtx {
-  constructor() {
-    super();
-    this.state = 'suspended';
-    Object.defineProperty(this, 'currentTime', { get() { return 0; } });
-  }
-  resume() { return Promise.resolve(); } // never takes: no gesture yet
-}
 async function wordLockedWindow() {
   WordCtx.sounded = [];
   WordCtx.sources = [];
@@ -375,7 +207,7 @@ async function wordLockedWindow() {
 }
 
 async function wordSongMissing() {
-  const dom = bootWord(true);
+  const dom = bootWord(true, { slowWordClip: true });
   const doc = dom.window.document;
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'word song-missing: the exercise judges failed');
@@ -385,32 +217,25 @@ async function wordSongMissing() {
     'word song-missing: the sound-off note stands');
   eq(doc.getElementById('word-equation').hidden, false,
     'word song-missing: the encounter is dealt, silently');
+  /* Repro 13 (2026-12-30): the verdict is re-derived on
+   * evidence, not latched — when the encounter's chant
+   * demonstrably plays on this page (the clips were
+   * never the problem; only the song is missing), the
+   * stale failed state clears mid-exercise with no tap:
+   * Hear again returns, the note retires. The song
+   * stays absent — nothing claims it played. */
+  await until(() => WordCtx.sources.length > 0,
+    'word song-missing: the chant demonstrably plays');
+  await until(() => dom.window.ReadingQuest.soundState() === 'ready',
+    'word song-missing: demonstrated playback heals the verdict');
+  eq(doc.getElementById('wq-muted-note').hidden, true,
+    'word song-missing: the note retires on the heal');
+  eq(doc.getElementById('chant-replay').hidden, false,
+    'word song-missing: Hear again returns on the heal');
   dom.window.close();
 }
 
 /* ---------- Shapes: the same wiring, third page ---------- */
-const shapeHtml = read('shape-quest.html');
-const shapeScripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js', 'counting-bank.js',
-  'reading-rotation.js', 'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
-  'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
-  'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
-  'quest-songs.js', 'quest-clip-preload.js', 'quest-audio.js', 'celebration-fallback.js', 'quest-celebration.js',
-  'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'quest-progression.js',
-  'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-sound-judge.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js', 'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
-  .map(read);
-function bootShape(fetchImpl) {
-  const dom = new JSDOM(shapeHtml, {
-    url: 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape',
-    runScripts: 'dangerously', pretendToBeVisual: true });
-  dom.window.Math.random = () => 0;
-  dom.window.AudioContext = ClockCtx;
-  dom.window.fetch = fetchImpl || fakeFetch;
-  for (const src of shapeScripts) dom.window.eval(src);
-  return dom;
-}
-
 async function shapeSongMissing() {
   const dom = bootShape((url) => String(url).includes('lets-find-out-why')
     ? Promise.resolve(notFound) : fakeFetch(url));

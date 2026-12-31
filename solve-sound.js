@@ -54,16 +54,56 @@
  * and failed alike (dataset.soundState keeps the two
  * distinguishable for suites and styling), on for ready
  * and loading — and aria-pressed always reports the
- * USER's setting, never the system's verdict. */
+ * USER's setting, never the system's verdict.
+ *
+ * RE-JUDGEMENT ON THE FIRST TAP (Repro 10, 2026-12-30):
+ * a failed verdict is a judgement made at deal time, on
+ * a context no gesture on this page had yet unlocked —
+ * it is not a latch for the exercise's life. The first
+ * tap anywhere on a failed exercise IS the unlock
+ * gesture the failed attempt never had, and the clips
+ * that tap sets off are the exercise's real playback
+ * test: the tap therefore re-judges the current exercise
+ * through the same retry the toggle's failed tap runs
+ * (below, in the document pointerdown listener), and
+ * the retry's song evidence now requires a running
+ * transport clock (solve-sound-judge.js), so the state
+ * can clear only when playback genuinely can happen —
+ * and must clear then: a "muted" rendering sitting over
+ * demonstrably working tap sound is the same lie as an
+ * icon-on silence, in the other direction. One mode per
+ * exercise stands (no half-on rendering); what changes
+ * is that the mode is re-derived on evidence, not held
+ * from the deal. The arrival's song itself is NOT
+ * replayed by a recovery: it is an arrival event, and
+ * once the failed exit has opened the exercise the song
+ * is spent as one — recovery restores the exercise's
+ * sound state (icon, Hear again, the note), not the
+ * moment that has passed. */
 (function (root) {
   'use strict';
+
+  /* The first-tap re-judgement (see the header): any
+   * pointerdown on a failed exercise re-runs the
+   * detector's retry — the tap is the unlock gesture,
+   * and the verdict is re-derived on the evidence it
+   * creates. beginRetry leaves 'failed' for 'pending',
+   * so a burst of taps re-judges once per failure,
+   * never per tap; a verdict that fails again earns
+   * the next tap the same offer. */
+  function armFirstTapRejudge(hooks) {
+    if (typeof document === 'undefined' ||
+        !document.addEventListener) return;
+    document.addEventListener('pointerdown', function () {
+      if (!hooks.isFailed()) return;
+      hooks.beginRetry();
+    });
+  }
 
   function create(deps) {
     var soundOn = true;
     /* The detector's verdict on the CURRENT exercise:
-     * 'pending' | 'ready' | 'failed'. Pages that wire no
-     * detector keep the standing 'ready', exactly the old
-     * boolean's behaviour. */
+     * 'pending' | 'ready' | 'failed' (standing 'ready' if unwired). */
     var judged = 'ready';
     var subscribers = [];
     function notify() {
@@ -86,12 +126,13 @@
       if (!btn) return;
       btn.hidden = !allowed();
       btn.setAttribute('aria-pressed', String(soundOn));
-      /* The icon paints the EFFECTIVE state: when the
-       * current exercise's sound has failed, the corner
-       * shows off too, though the user's own setting —
-       * aria-pressed — is untouched. */
+      /* The icon paints the EFFECTIVE state (aria-pressed
+       * — the user's own setting — is untouched), in the
+       * three faces (Repro 11): WORKING / LOADING / OFF. */
       var effective = soundOn && judged !== 'failed';
-      btn.setAttribute('aria-label', effective ? 'Sound on' : 'Sound off');
+      btn.setAttribute('aria-label',
+        soundOn && judged === 'pending' ? 'Getting sound ready'
+          : effective ? 'Sound on' : 'Sound off');
       btn.dataset.soundState = state();
       var use = btn.querySelector('use');
       if (use) use.setAttribute('href',
@@ -103,16 +144,35 @@
       update();
       notify();
     }
+    armFirstTapRejudge({
+      isFailed: function () { return state() === 'failed'; },
+      beginRetry: function () {
+        setJudged('pending');
+        if (deps.retry) deps.retry(true);
+      } });
+    /* Un-mute (Repro 11): NEVER straight to "on" — the
+     * face goes to LOADING and the exercise is re-judged
+     * on demonstrated playback; the verdict lands
+     * WORKING or falls back to OFF, never unverified on. */
+    function unmute() {
+      soundOn = true;
+      if (deps.retry && judged !== 'pending') {
+        setJudged('pending');
+        /* A RESET retry (Repros 12/16/17): the gesture
+         * discards wedged channel state first. */
+        deps.retry(true);
+      } else update();
+      notify();
+    }
     var btn = deps.button();
     if (btn) btn.addEventListener('click', function () {
       var st = state();
       if (st === 'failed') {
-        /* The retry tap: re-judge the current exercise.
-         * The verdict slot goes back to pending; the
-         * detector's re-judgement lands the new verdict.
-         * The user's preference is never touched here. */
+        /* The retry tap: a RESET re-judgement (Repros
+         * 12/14) — the tap acts on the DISPLAYED state,
+         * so a tap on the off face can never be a mute. */
         setJudged('pending');
-        if (deps.retry) deps.retry();
+        if (deps.retry) deps.retry(true);
         return;
       }
       if (st === 'loading') {
@@ -121,29 +181,22 @@
         return;
       }
       if (st === 'off') return;
-      soundOn = !soundOn;
-      if (!soundOn) {
-        var voices = deps.voices();
-        if (voices && voices.stop) voices.stop();
-        deps.party().cancelAudio(); // the jingles stop with everything else
-      }
+      if (!soundOn) { unmute(); return; }
+      soundOn = false;
+      var voices = deps.voices();
+      if (voices && voices.stop) voices.stop();
+      deps.party().cancelAudio(); // the jingles stop with everything else
       update();
       notify();
     });
     return {
-      on: function () { return soundOn; }, update: update,
-      state: state,
+      on: function () { return soundOn; }, update: update, state: state,
       /* effectiveMuted — the ONE shared derived state the
-       * arrival controls (solve-framing.js) key their
-       * muted rendering on: the user muted, OR the current
-       * exercise's sound failed/unavailable. Never the raw
-       * mute flag alone. */
+       * arrival controls key their muted rendering on. */
       effectiveMuted: function () { return !soundOn || judged === 'failed'; },
       /* The detector's one landing slot (solve-sound-
-       * judge.js): the per-exercise verdict, re-judged at
-       * every deal. setSoundFailed is the boolean face of
-       * the same slot, kept for the arrival-controls
-       * guard's derivation pins. */
+       * judge.js); setSoundFailed is its boolean face,
+       * kept for the arrival-controls guard's pins. */
       setJudged: setJudged,
       judged: function () { return judged; },
       setSoundFailed: function (on) {

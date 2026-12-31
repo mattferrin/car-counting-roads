@@ -60,7 +60,7 @@
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
     party: function () { return party; },
-    retry: function () { if (wordStage) wordStage.retrySound(); },
+    retry: function (reset) { if (wordStage) wordStage.retrySound(reset); },
     hurry: function () { if (wordStage) wordStage.hurrySound(); }
   });
   function soundOn() { return soundToggle.on(); }
@@ -166,15 +166,14 @@
   /* A returning word turn resumes the rotation it left with:
    * the plan carried its snapshot across the math visit. */
   if (planArrival && planArrival.snapshot) session.rotation.restore(planArrival.snapshot);
-  /* The chant's alternating voices (reading-voices.js) are part
-   * of the game itself: every session's chants run through them. */
+  /* The chant's alternating voices (reading-voices.js). */
   var voices = window.ReadingVoices ? window.ReadingVoices.create({
     soundOn: soundOn,
     chantToken: function () { return chantToken; },
-    report: function (info) { window.ReadingQuest.chantVoices = info; }
+    report: function (info) { window.ReadingQuest.chantVoices = info; },
+    onSound: function () { if (wordStage && wordStage.notePlayback) wordStage.notePlayback(); }
   }) : null;
-  /* The alphabet line (reading-alpha.js): created for every
-   * session; it paints only over a completed word. */
+  /* The alphabet line (reading-alpha.js). */
   var alpha = window.ReadingAlpha ? window.ReadingAlpha.create({
     $: $, el: el, cur: function () { return cur; },
     mode: function () { return MODE; } }) : null;
