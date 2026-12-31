@@ -561,7 +561,7 @@
     suspendSeats: function () { if (arrival) arrival.setSuspended(true); },
     soundToggle: soundToggle,
     soundKey: function () { return 'cq-' + encountersStarted + '-' + (cur ? cur.id : '0'); },
-    loadVoices: function (isReset) { if (isReset && voices && voices.resetCtx) voices.resetCtx(); return voices && voices.loadEssential ? voices.loadEssential(voiceA()) : Promise.resolve(false); },
+    loadVoices: function (isReset) { if (isReset && voices && voices.resetCtx) voices.resetCtx(); return voices && voices.loadEssential ? voices.loadEssential(voiceA()) : Promise.resolve(false); }, voicesClock: function () { return voices && voices.audioClock ? voices.audioClock() : null; },
     warmVoices: function () { if (voices && voices.warm) voices.warm(); },
     bumpExercisesDone: function () { exercisesDone++; } }) : null;
   /* The page's Solve Stage, built with the Next door. */

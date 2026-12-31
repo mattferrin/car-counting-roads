@@ -91,10 +91,29 @@
    * so a burst of taps re-judges once per failure,
    * never per tap; a verdict that fails again earns
    * the next tap the same offer. */
+  /* Whether a pointer event landed on the sound toggle
+   * itself (the button or anything inside it). */
+  function eventOnToggle(btn, event) {
+    return !!(btn && event && event.target &&
+      typeof btn.contains === 'function' && btn.contains(event.target));
+  }
+
   function armFirstTapRejudge(hooks) {
     if (typeof document === 'undefined' ||
         !document.addEventListener) return;
-    document.addEventListener('pointerdown', function () {
+    document.addEventListener('pointerdown', function (event) {
+      /* The toggle's own pointerdown is NOT this listener's
+       * business (2026-12-31): the toggle's click handler
+       * owns the failed-tap retry, and a real tap is
+       * pointerdown THEN click — if the re-judgement this
+       * listener starts settles inside that gap (warm
+       * loads, a running clock: exactly a mid-session
+       * latched verdict), the click reads the healed
+       * 'ready' state and MUTES, so a tap on the off face
+       * became a mute after all, invisibly to click-only
+       * test drives. The toggle tap stays atomic: one
+       * handler, decided on the displayed state. */
+      if (hooks.isToggle && hooks.isToggle(event)) return;
       if (!hooks.isFailed()) return;
       hooks.beginRetry();
     });
@@ -146,6 +165,7 @@
     }
     armFirstTapRejudge({
       isFailed: function () { return state() === 'failed'; },
+      isToggle: function (event) { return eventOnToggle(deps.button(), event); },
       beginRetry: function () {
         setJudged('pending');
         if (deps.retry) deps.retry(true);

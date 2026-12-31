@@ -272,9 +272,65 @@ function exerciseProbesShared(deps, boundMs) {
   return probes;
 }
 
+/* The clock heal (2026-12-31): a landed failed verdict
+ * is also overturned when, after a real gesture on the
+ * page, any of the page's audio clocks is observed
+ * running AND advancing across a re-sample — whatever
+ * channel made the sound. The clip-start heal
+ * (notePlayback) only hears sounds that pass the voices
+ * transport's choke point; the find-shape pop (an
+ * oscillator blip on the shared context) and any future
+ * off-transport sound were invisible to it, so on a page
+ * whose re-judgement probes kept failing (Silk, the Fire
+ * tablet: loads/timing the probes reject while the child
+ * hears sound fine) the failed face stood over working
+ * sound for the whole session. A frozen or suspended
+ * clock heals nothing: the standard is the song probe's
+ * own (running, advanced > 0.03 across >= 350ms),
+ * observed after the gesture that could have unlocked
+ * it. Its own unit, fed by hooks, so the judge's create
+ * stays one readable unit. */
+function createClockHeal(hooks) {
+  var inFlight = false;
+  function pushClock(out, fn) {
+    if (!fn) return;
+    try { out.push(fn()); } catch (e) { out.push(null); }
+  }
+  function sample() {
+    var out = [];
+    pushClock(out, hooks.sampleParty);
+    pushClock(out, hooks.sampleVoices);
+    return out;
+  }
+  function anyRunning(clocks) {
+    return clocks.some(function (c) { return c && c.state === 'running'; });
+  }
+  function anyAdvanced(first, second) {
+    for (var i = 0; i < first.length; i++) {
+      var a = first[i], b = second[i];
+      if (a && b && a.state === 'running' && b.state === 'running' &&
+          b.currentTime > a.currentTime + 0.03) return true;
+    }
+    return false;
+  }
+  function settle(key, first) {
+    inFlight = false;
+    if (hooks.armed(key) && anyAdvanced(first, sample())) hooks.heal();
+  }
+  function onGesture() {
+    var key = hooks.key();
+    if (inFlight || !hooks.armed(key)) return;
+    var first = sample();
+    if (!anyRunning(first)) return;
+    inFlight = true;
+    setTimeout(function () { settle(key, first); }, 450);
+  }
+  return { onGesture: onGesture };
+}
+
   function create(deps) {
     var toggle = deps.toggle;
-    var boundMs = deps.boundMs || JUDGE_BOUND_MS;
+    var boundMs = deps.boundMs || JUDGE_BOUND_MS; var partyClockSource = null; /* the songs transport's clock source, remembered from the last exerciseProbes declaration (the clock heal's other clock is deps.voicesClock) */
     var sessionProven = deps.sessionProven || proofRead;
     var noteProven = deps.noteProven || proofWrite;
     var currentKey = null;
@@ -408,6 +464,8 @@ function exerciseProbesShared(deps, boundMs) {
       publish();
     }
 
+    var clockHeal = createClockHeal({ key: function () { return currentKey; }, sampleParty: function () { return partyClockSource ? partyClockSource.openingClock() : null; }, sampleVoices: deps.voicesClock, armed: function (key) { return key === currentKey && landedFailed && !healed && !demoted; }, heal: function () { healed = true; noteProven(); publish(); } }); /* demonstrated playback by CLOCK (2026-12-31): createClockHeal, above */ if (typeof document !== 'undefined') document.addEventListener('pointerdown', clockHeal.onGesture);
+
     /* A real play on this page settled silent (Repro
      * 16's demotion-by-observation). */
     function noteSilent(key) {
@@ -417,7 +475,7 @@ function exerciseProbesShared(deps, boundMs) {
       publish();
     }
 
-    function exerciseProbes(deps) { return exerciseProbesShared(deps, boundMs); }
+    function exerciseProbes(probeDeps) { if (probeDeps && probeDeps.party) partyClockSource = probeDeps.party; return exerciseProbesShared(probeDeps, boundMs); }
 
     return { judge: judge, retry: retry,
       watchSong: function (handle, clock) { return watchSong(handle, clock, boundMs); },

@@ -349,10 +349,13 @@
         .then(function (r) { return !!(r[0] && r[1]); });
     }
 
+    /* The judge's clock surface (2026-12-31): the songs transport's {state, currentTime} shape, so the Solve judge's gesture watch can observe this channel too. */
+    function audioClock() { return ctx ? { state: ctx.state, currentTime: ctx.currentTime, sounding: sources.length > 0 } : { state: 'none', currentTime: 0, sounding: false }; }
+
     return { capable: capable, ensureCtx: ensureCtx, resetCtx: resetCtx, warm: warm,
       stop: stop, slice: slice, playBuffer: playBuffer, loadPhrase: loadPhrase,
       later: later, chantReady: chantReady, notePlan: notePlan, loadSprites: loadSprites,
-      spriteReady: spriteReady,
+      spriteReady: spriteReady, audioClock: audioClock,
       manifestMs: manifestMs,
       spritesReady: function () { return !!(sprites.boy && sprites.girl); }, info: function () { return info; } };
   }
@@ -487,6 +490,7 @@
       speakCorrectResponse: responses.speakCorrectResponse,
       stop: transport.stop, resetCtx: transport.resetCtx,
       spritesReady: transport.spritesReady,
+      audioClock: transport.audioClock,
       info: transport.info };
   }
 
