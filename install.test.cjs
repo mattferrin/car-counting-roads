@@ -142,12 +142,19 @@ async function main() {
     assert.match(Install.TROUBLE.iphone, /in Safari/);
     assert.match(text('mac'), /File → Add to Dock/);
     assert.match(text('silk'), /Add to Home Screen/);
-    assert.match(text('silk'), /Add to Home/);
+    assert.equal(Install.STEPS.silk[1][0], 'Tap Add to Home Screen',
+      'silk step 2 is the exact label confirmed on the Fire tablet menu');
+    assert.equal(Install.STEPS.silk[1][1], '',
+      'silk step 2 carries no alternate label (the menu offers only this one)');
+    assert.ok(!text('silk').includes('Install app'),
+      'silk steps never say Install app — Silk does not offer it');
     assert.match(Install.TROUBLE.silk, /shortcut, not an app/);
     assert.match(Install.TROUBLE.silk, /App Pinning/);
     assert.match(Install.COPY.inviteSilk.intro, /shortcut on Fire tablets/);
     assert.ok(!Install.COPY.inviteSilk.intro.includes('no browser bars'),
       'silk invite never promises no browser bars');
+    assert.ok(!/bars/.test(Install.COPY.inviteSilk.intro + Install.TROUBLE.silk),
+      'silk copy makes no claim either way about Silk’s bars');
     assert.match(text('other'), /Install app or Add to Home screen/);
     assert.match(Install.TROUBLE.other, /regular browser/);
     assert.match(Install.TROUBLE.other, /Samsung Internet: Add page to/);
