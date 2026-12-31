@@ -103,7 +103,8 @@ async function main() {
 
   /* Platform hints pick wording only: iPhone and iPad Safari are
    * separate flows (only iPad has View More), desktop-mode iPad,
-   * Mac Safari, and everything else (incl. Mac Chrome). */
+   * Mac Safari, Amazon Silk (Fire tablets), and everything else
+   * (incl. Mac Chrome). */
   {
     assert.equal(Install.platformHint({ userAgent: 'iPhone Safari' }), 'iphone');
     assert.equal(Install.platformHint({ userAgent: 'iPod touch Safari' }), 'iphone');
@@ -117,6 +118,10 @@ async function main() {
       userAgent: 'Mozilla/5.0 (Macintosh) AppleWebKit Chrome/126 Safari/537',
     }), 'other', 'Mac Chrome is not Mac Safari');
     assert.equal(Install.platformHint({ userAgent: 'Android Chrome' }), 'other');
+    assert.equal(Install.platformHint({
+      userAgent: 'Mozilla/5.0 (Linux; Android 11; KFTRWI) AppleWebKit/537.36 '
+        + '(KHTML, like Gecko) Silk/113.3.1 like Chrome/113.0.5672.76 Safari/537.36',
+    }), 'silk', 'Amazon Silk on a Fire tablet gets its own shortcut flow');
     assert.equal(Install.platformHint({}), 'other');
     assert.equal(Install.platformHint(null), 'other');
     checks++;
@@ -136,6 +141,13 @@ async function main() {
     assert.match(Install.TROUBLE.iphone, /Edit Actions/);
     assert.match(Install.TROUBLE.iphone, /in Safari/);
     assert.match(text('mac'), /File → Add to Dock/);
+    assert.match(text('silk'), /Add to Home Screen/);
+    assert.match(text('silk'), /Add to Home/);
+    assert.match(Install.TROUBLE.silk, /shortcut, not an app/);
+    assert.match(Install.TROUBLE.silk, /App Pinning/);
+    assert.match(Install.COPY.inviteSilk.intro, /shortcut on Fire tablets/);
+    assert.ok(!Install.COPY.inviteSilk.intro.includes('no browser bars'),
+      'silk invite never promises no browser bars');
     assert.match(text('other'), /Install app or Add to Home screen/);
     assert.match(Install.TROUBLE.other, /regular browser/);
     assert.match(Install.TROUBLE.other, /Samsung Internet: Add page to/);
@@ -145,6 +157,7 @@ async function main() {
     }
     assert.match(Install.COPY.invite.heading, /Home Screen/);
     assert.match(Install.COPY.inviteMac.heading, /Dock/);
+    assert.match(Install.COPY.inviteSilk.heading, /Home Screen/);
     checks++;
   }
 
@@ -225,8 +238,13 @@ async function main() {
     checks++;
   }
 
-  /* Manifest identity is untouched: installing from any slice keeps
-   * the established name, relative start URL/scope and +1s icons. */
+  /* Manifest identity is preserved: installing from any slice keeps
+   * the established name, relative start URL/scope and +1s icons.
+   * The id is now spelled out — './' resolves against the manifest
+   * URL to exactly the start_url identity the browser already used
+   * by default, so existing installs and saved settings carry over.
+   * Description, display_override and real gameplay screenshots are
+   * presentation only (Chrome's richer install dialog). */
   {
     const manifest = JSON.parse(read('site.webmanifest'));
     assert.equal(manifest.name, 'Mathachoo!');
@@ -236,7 +254,24 @@ async function main() {
     assert.equal(manifest.display, 'standalone');
     assert.deepEqual(manifest.icons.map((i) => i.src),
       ['./app-icon-192.png', './app-icon-512.png', './app-icon-maskable-512.png']);
-    ok(!('id' in manifest), 'manifest: no id override (identity preserved)');
+    assert.equal(manifest.id, './',
+      'manifest: id spells out the identity start_url already resolved to');
+    assert.deepEqual(manifest.display_override, ['standalone', 'minimal-ui'],
+      'manifest: standalone first, minimal-ui the only fallback');
+    assert.equal(manifest.description,
+      'Free math games for kids. Learn addition and subtraction by moving cars or mermaids. No ads or accounts.',
+      'manifest: description is the landing search description');
+    assert.deepEqual(manifest.screenshots.map((s) => s.form_factor).sort(),
+      ['narrow', 'wide'], 'manifest: one wide and one narrow screenshot');
+    for (const shot of manifest.screenshots) {
+      assert.equal(shot.type, 'image/png', 'manifest: screenshot is a PNG');
+      const png = fs.readFileSync(path.join(root, shot.src.replace(/^\.\//, '')));
+      assert.equal(png.subarray(1, 4).toString('latin1'), 'PNG',
+        `manifest: ${shot.src} is a real file of PNG bytes`);
+      const [w, h] = shot.sizes.split('x').map(Number);
+      assert.equal(png.readUInt32BE(16), w, `manifest: ${shot.src} width matches sizes`);
+      assert.equal(png.readUInt32BE(20), h, `manifest: ${shot.src} height matches sizes`);
+    }
     checks++;
   }
 

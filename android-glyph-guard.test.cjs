@@ -40,9 +40,10 @@ const EXEMPTIONS = [
   { file: 'counting-plan.js', hex: '2192', markers: ['Counting by '],
     reason: 'spoken-caption sentence separator: captions are sentences ' +
       '(read aloud, format pinned by counting-plan.test.cjs), not icons' },
-  { file: 'install.js', hex: '2192', markers: ['Add to Dock', 'Add page to'],
+  { file: 'install.js', hex: '2192', markers: ['Add to Dock', 'Add page to', 'App Pinning'],
     reason: 'menu-path separator in adult prose instructions ' +
-      '(File → Add to Dock), typography rather than an icon' },
+      '(File → Add to Dock; the Fire tablet Settings → App Pinning ' +
+      'path), typography rather than an icon' },
   { file: 'power-of-ten.js', hex: '2192', markers: ['equationText'],
     reason: 'incomplete-equation text fallback in the fusion equation: ' +
       'used only when the controls/arrow-right artwork is unavailable' },
