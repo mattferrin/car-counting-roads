@@ -35,15 +35,22 @@
  *   HEARING NEVER ENDS — every pad key in a choice
  *     deal, choice or non-choice (small), speaks its
  *     digit's name on EVERY tap; a small key still
- *     composes nothing and is never submittable.
- *     (#347 rationed small-key hearing to once per
- *     exercise — the ledger's hear-once book — and
- *     Matt retired the rationing the same day: a key
- *     that sounds once and then goes quiet feels
- *     broken. The book itself survives in the ledger
- *     for its one remaining consumer, Count decoding's
- *     spent chip, and its contract stays pinned at the
- *     ledger block below.)
+ *     composes nothing and is never submittable. And
+ *     decoding's spent chip likewise: in its spent,
+ *     non-choice role it speaks its number on EVERY
+ *     tap, forever, while never previewing or
+ *     submitting again. (#347 rationed small-key
+ *     hearing to once per exercise — the ledger's
+ *     hear-once book — and Matt retired the rationing
+ *     the same day: a key that sounds once and then
+ *     goes quiet feels broken. The pad stopped
+ *     consulting the book first (#353); the book's one
+ *     remaining consumer was decoding's spent chip,
+ *     and when the principle extended there too the
+ *     book had no consumers left, so it is RETIRED
+ *     from the ledger — the ledger is exclusion-only
+ *     now, and the ledger block below pins the book's
+ *     absence alongside the exclusion's contract.)
  *   DELETE — manual clearing of an unsubmitted entry
  *     works exactly as before, beside the auto-clear.
  *   SCORING — the first SUBMIT still carries the
@@ -61,10 +68,13 @@ const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 /* ---- the ledger itself: the one declaration ----
- * Both halves pinned: the exclusion, and the hear-once
- * book — which the pad no longer consults (hearing
- * never ends there) but Count decoding's spent chip
- * still spends, so its contract must not drift. */
+ * The exclusion is the ledger's WHOLE contract now.
+ * The hear-once book that shared this module is
+ * retired: its last consumer (decoding's spent chip)
+ * converted to hearing-never-ends, leaving it no
+ * callers. The absence is pinned, not just the
+ * behaviour — a hear() door reappearing here would
+ * re-ration hearing somewhere, against the principle. */
 {
   delete globalThis.SolveSubmitLedger;
   require('./solve-submit-ledger.js');
@@ -74,12 +84,11 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
   a.recordWrong(7);
   eq(a.excluded(7), true, 'ledger: a wrong-submitted value is excluded');
   eq(a.excluded(8), false, 'ledger: other values stay submittable');
-  eq(a.hear('3'), true, 'ledger: the first hearing of a key is allowed');
-  eq(a.hear('3'), false, 'ledger: the second hearing of the same key is not');
-  eq(a.hear('4'), true, 'ledger: hear-once is per key, not per exercise');
+  eq(a.hear, undefined, 'ledger: the hear-once book is retired — no hear() door remains');
+  deep(Object.keys(a).sort(), ['excluded', 'recordWrong'],
+    'ledger: exclusion is the whole contract — recordWrong and excluded, nothing else');
   const b = L.create();
   eq(b.excluded(7), false, 'ledger: a fresh ledger (the next exercise) excludes nothing');
-  eq(b.hear('3'), true, 'ledger: a fresh ledger hears every key again');
   const cur = {};
   eq(L.forCur(cur), L.forCur(cur), 'ledger: one ledger per encounter state');
   ok(L.forCur({}) !== L.forCur(cur), 'ledger: distinct encounters, distinct ledgers');
@@ -305,6 +314,114 @@ function eqSpans(doc) {
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'page: the correct submit completes after the wrong one');
   dom.window.close();
+}
+
+/* ---- decoding, driven as a module over stub state ----
+ * Speech is counted at decoding's own door
+ * (S.speakWrongName), so the spent chip's hearing is
+ * pinned on the calls themselves — the page drive
+ * below cannot count speech (its voices are WebAudio),
+ * this one can, the way the pad drive counts at its
+ * deps. The trio is stubbed: 5 the target, 6 its rival,
+ * 3 the other. */
+function decodeDrive() {
+  const dom = new JSDOM('<!DOCTYPE html><body>' +
+    '<button id="cq-submit" type="button"></button>' +
+    '<div id="cq-submit-home"></div>' +
+    '<button id="decode-replay" type="button"></button>' +
+    '<div id="digit-zone"></div><div id="quantity-zone"></div>' +
+    '<div id="question-box"></div><div id="eq-prompt"></div>' +
+    '<div id="count-equation"></div><div id="decode-choices"></div>' +
+    '<div id="decode-zone"></div></body>',
+    { runScripts: 'dangerously' });
+  const doc = dom.window.document;
+  dom.window.eval(fs.readFileSync(path.join(__dirname, 'solve-submit-ledger.js'), 'utf8'));
+  dom.window.eval(fs.readFileSync(path.join(__dirname, 'counting-decode.js'), 'utf8'));
+  const Ledger = dom.window.SolveSubmitLedger;
+  const spoken = [];
+  let state = null;
+  let parties = 0;
+  const S = {
+    $: (id) => doc.getElementById(id),
+    el: (tag, cls, text) => {
+      const n = doc.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      return n;
+    },
+    Bank: {
+      trioFor: () => [
+        { value: 6, role: 'rival' },
+        { value: 5, role: 'target' },
+        { value: 3, role: 'other' }],
+      chantText: () => '',
+    },
+    span: () => 10,
+    theme: () => 'cars',
+    carGroup: () => doc.createElement('span'),
+    cur: () => state,
+    setCur: (c) => { state = c; },
+    ledger: () => Ledger.forCur(state),
+    resultLocked: () => false,
+    questionDeferred: () => false,
+    speakPromptName: () => {},
+    speakWrongName: (v) => spoken.push(v),
+    show: () => {}, hideCelebration: () => {}, noteChant: () => {},
+    rotation: { record: () => [] },
+    stats: { encounters: 0, firstTaps: 0 },
+    beginResult: () => {}, endResult: () => {},
+    playCorrectFor: (v, done) => done(),
+    showParty: () => { parties++; },
+  };
+  dom.window.CountingDecode.start(S, { id: '5', stage: 3 });
+  const chip = (v) => doc.querySelector(`.cq-chip[data-value="${v}"]`);
+  const submit = () => doc.getElementById('cq-submit');
+  return { dom, chip, submit, spoken, cur: () => state,
+    parties: () => parties };
+}
+
+{
+  const d = decodeDrive();
+  const rival = d.chip(6), target = d.chip(5);
+  ok(rival && target, 'decode drive: the trio stands');
+  rival.click();
+  deep(d.spoken, [6], 'decode drive: a chip tap hears its number once');
+  ok(rival.classList.contains('cq-preview'), 'decode drive: the tap previews the chip');
+  d.submit().click();
+  deep(d.spoken, [6, 6], 'decode drive: the wrong submit speaks the name once');
+  ok(rival.classList.contains('cq-spent') && !rival.disabled,
+    'decode drive: the wrong-submitted chip stands spent — not disabled, its hearing survives');
+  eq(d.cur().preview, null, 'decode drive CLEAR: the preview clears off the spent chip');
+  eq(d.cur().clean, false, 'decode drive scoring: the wrong submit spends the first-submit credit');
+  /* HEARING NEVER ENDS for the spent chip: every tap
+   * in its non-choice role speaks, forever — and no
+   * tap previews, seats the check, or submits. */
+  rival.click();
+  rival.click();
+  rival.click();
+  deep(d.spoken, [6, 6, 6, 6, 6],
+    'decode hearing never ends: the spent chip speaks on every tap');
+  eq(d.cur().preview, null, 'decode exclusion: the spent chip never previews again');
+  ok(!rival.classList.contains('cq-preview'),
+    'decode exclusion: the spent chip never wears the preview ring again');
+  eq(d.submit().parentNode.id, 'cq-submit-home',
+    'decode exclusion: the ✓ stays parked at home — a spent chip\u2019s tap seats nothing');
+  d.submit().click();
+  deep(d.spoken, [6, 6, 6, 6, 6],
+    'decode exclusion: the parked ✓ submits nothing — the spent value cannot be submitted twice');
+  eq(d.parties(), 0, 'decode exclusion: nothing completes off a spent chip');
+  /* The exclusion is the chip's alone: the target
+   * still previews, submits, and completes. */
+  target.click();
+  d.submit().click();
+  eq(d.parties(), 1, 'decode drive: the target still completes after the wrong submit');
+  eq(d.cur().done, true, 'decode drive: the encounter is done');
+  /* No hear-once door is consulted anywhere in
+   * decoding — the retired book has no callers. */
+  const decodeSrc = fs.readFileSync(path.join(__dirname, 'counting-decode.js'), 'utf8');
+  ok(!decodeSrc.includes('.hear('),
+    'decode: no hear() call remains in counting-decode.js — the retired book has no consumers');
+  d.dom.window.close();
 }
 
 /* ---- the page: a decoding deal ---- */
