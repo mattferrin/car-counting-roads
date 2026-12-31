@@ -143,10 +143,9 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #ffbf47; outlin
 }
 .pill:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 .pill.sound { min-width: 46px; }
-/* Before audio has provably played once this session the toggle reads
- * "Getting sound ready…": dimmed so it looks pending, but still
- * tappable to retry. */
-.pill.sound.ready { opacity: .72; }
+/* The toggle's state faces (dimmed/grey while loading, flat grey
+ * while off) live in ONE place — mathachoo-harmony.css's sound-
+ * faces block, keyed on data-sound-state for every page. */
 .pill:disabled { opacity: .45; cursor: default; box-shadow: var(--tap-edge-pressed); }
 
 /* Idle attention cue: after a delay, two gold outline rings expand

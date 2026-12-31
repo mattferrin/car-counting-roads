@@ -21,7 +21,7 @@
 (function(root,factory){var api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.QuestAudio=api;})(typeof window==='undefined'?globalThis:window,function(window){
 'use strict';
 function create(options){
-  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,sequencePolicy:null,sequenceVoiced:false,sequenceSkipped:false,audioNeverStarted:false,loadFailed:false,spriteMissing:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false};
+  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,sequencePolicy:null,sequenceVoiced:false,sequenceSkipped:false,audioNeverStarted:false,loadFailed:false,spriteMissing:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false,hadGesture:false,proofWatchTimer:null,proofWatchFails:0};
   var sliceKeys=[]; // bounded FIFO of sliced-number buffers (see sliceNumberClip)
   var CountingNumbers=window.CountingNumbers, CountingPlan=window.CountingPlan;
   function updateSoundToggle(){if(options.updateSoundToggle)return options.updateSoundToggle.apply(null,arguments);}
@@ -113,7 +113,14 @@ function create(options){
       if (state.unlockPromise !== attempt) return ctx; // superseded attempt
       state.unlockSettled = true;
       if (!ctx || ctx.state !== 'running') state.unlockRefused = true;
-      else warmClips();
+      else {
+        warmClips();
+        /* The owed opening attempt (see createJingle):
+         * an arrival song that died against a context
+         * that never ran is retried by the unlock that
+         * finally runs — the first gesture's own door. */
+        if (findOutWhyJingle && findOutWhyJingle.retryOwed) findOutWhyJingle.retryOwed();
+      }
       updateSoundToggle(); paintStatus();
       return ctx;
     }, function () {
@@ -128,6 +135,67 @@ function create(options){
   }
 
   function resetUnlock() { state.unlockRefused = false; state.unlockPromise = null; state.unlockSettled = false; }
+
+  /* The proof watch (Matt, 2026-12-31, the sound-
+   * reliability fix): the twins' painted state had no
+   * demotion path — soundState() called the page 'ready'
+   * from the decoded sprites alone, "whatever the
+   * context is doing", so a wedged context (iOS
+   * 'interrupted', where resume() resolves and the state
+   * never changes, or a running state whose clock never
+   * advances) showed the WORKING face over total silence
+   * for the life of the page. The watch is the transport-
+   * level observation the Solve pages get from their
+   * judge: armed by every pointerdown (never before the
+   * first gesture — a pre-gesture suspension is innocent,
+   * the PR #30 spinner rule), it samples the shared
+   * clock twice; a running, advancing clock is the
+   * channel demonstrating itself (the judge's standard)
+   * and proves the page, while two consecutive failed
+   * watches — about two seconds of gestures under a
+   * clock that will not run or will not advance, with no
+   * unlock attempt in flight — demote the page to
+   * degraded, which paints 'unavailable' and arms the
+   * reset retry. A context the harness cannot measure
+   * (no finite clock) is never convicted by the watch. */
+  function scheduleProofWatch() {
+    if (state.proofWatchTimer) return;
+    if (!options.isSoundOn()) return;
+    state.proofWatchTimer = setTimeout(runProofWatch, 600);
+  }
+  function runProofWatch() {
+    state.proofWatchTimer = null;
+    if (!options.isSoundOn() || !spritesDecoded()) return;
+    if (unlockInFlight()) { scheduleProofWatch(); return; }
+    var first = audioClock();
+    setTimeout(function () {
+      if (!options.isSoundOn()) return;
+      var second = audioClock();
+      if (!isFinite(first.currentTime) || !isFinite(second.currentTime)) return;
+      var advancing = first.state === 'running' && second.state === 'running' &&
+        second.currentTime > first.currentTime;
+      if (advancing) {
+        state.proofWatchFails = 0;
+        if (!state.audioProven) markProven();
+        return;
+      }
+      /* Something is sounding on a running clock even if
+       * the samples straddled its end: not silence. */
+      if (state.clipSources.length) { state.proofWatchFails = 0; return; }
+      state.proofWatchFails++;
+      if (state.proofWatchFails >= 2) {
+        state.proofWatchFails = 0;
+        state.audioProven = false;
+        markDegraded();
+      } else scheduleProofWatch();
+    }, 450);
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('pointerdown', function () {
+      state.hadGesture = true;
+      scheduleProofWatch();
+    }, true);
+  }
 
   /* The silent prime: a one-sample buffer started on
    * the context inside the gesture — the belt-and-braces
@@ -207,8 +275,53 @@ function create(options){
   function markProven() {
     state.audioProven = true; state.audioDegraded = false;
     state.audioDegradedShown = false; state.audioNeverStarted = false;
+    state.proofWatchFails = 0;
     updateSoundToggle();
     paintStatus();
+  }
+
+  /* recoverSound — the ONE recovery door behind every
+   * un-mute and retry on the pages that paint from this
+   * transport (the twins, Explore). Matt's non-negotiable
+   * (2026-12-31): mute → unmute recovers sound, every
+   * time, on every attempt. The twins' un-mute used to
+   * answer with a plain resume race (resetUnlock +
+   * unlockAudio), which can never clear a wedged context
+   * — the iOS 'interrupted' state resume() alone does
+   * not fix — so the 1st, 2nd and 3rd un-mute all failed
+   * the same way while the icon repainted 'ready' from
+   * the decoded sprites. This door always runs the
+   * genuine reset (close-and-replace a context that will
+   * not run, prime the survivor) and settles the paint
+   * on DEMONSTRATED playback only: a running clock that
+   * advances across a re-sample proves the page; anything
+   * less lands degraded — the unavailable face and its
+   * reset retry — never an unverified 'ready'. No latch
+   * gates it: every call re-enters the reset. */
+  function recoverSound() {
+    state.audioDegraded = false; state.audioDegradedShown = false;
+    state.audioNeverStarted = false; state.proofWatchFails = 0;
+    retrySpritesNow();
+    return resetAudio().then(function (clock) {
+      if (!options.isSoundOn()) return clock;
+      if (!clock || clock.state !== 'running' || !isFinite(clock.currentTime)) {
+        markDegraded();
+        return clock;
+      }
+      var t0 = clock.currentTime;
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          var now = audioClock();
+          if (options.isSoundOn() && now.state === 'running' &&
+              isFinite(now.currentTime) && now.currentTime > t0) {
+            markProven();
+          } else if (options.isSoundOn()) {
+            markDegraded();
+          }
+          resolve(now);
+        }, 400);
+      });
+    });
   }
 
   function markDegraded() {
@@ -909,7 +1022,17 @@ function create(options){
      * still sing; their window closes only through close()
      * (answer entry — see closeSongWindows). */
     var closeOnFade = !!(transportOpts && transportOpts.closeOnFade);
+    var owedOnUnlock = !!(transportOpts && transportOpts.owedOnUnlock);
     var exerciseId = null;  // current exercise scope, or null
+    /* The owed attempt (the opening song only, Matt,
+     * 2026-12-31): the claim key of an attempt that died
+     * solely because the context never ran — see play()'s
+     * abort. The shared unlock retries it once, inside
+     * the first gesture that actually runs the context,
+     * so an arrival song locked out by iOS's no-gesture
+     * rule sounds with the child's first tap instead of
+     * dying silently at the defer window's end. */
+    var owedKey = null;
     var memoryClaims = {};  // claimKey -> true (storage mirror)
     var buffer = undefined; // undefined: not loaded; null: failed
     var load = null;
@@ -930,6 +1053,43 @@ function create(options){
     function scopeExercise(id) {
       exerciseId = (id === null || id === undefined || id === '')
         ? null : String(id);
+      /* A new exercise scope retires any owed attempt
+       * the previous exercise left: its own arrival
+       * makes its own attempt. */
+      if (owedKey !== null && owedKey !== claimKey()) owedKey = null;
+    }
+    /* Retry an owed attempt (see the owedKey note):
+     * fires play() once, only while the scope that owed
+     * it still stands and its slot is still unclaimed.
+     * Called from the shared unlock's success settle —
+     * the first gesture's own door — never from a timer. */
+    function retryOwed() {
+      if (owedKey === null) return;
+      if (claimKey() !== owedKey || played()) { owedKey = null; return; }
+      owedKey = null;
+      play();
+    }
+    /* Register an owed attempt at a play() abort (the
+     * opening song only): the attempt had its buffer in
+     * hand and sound on, yet the context NEVER ran — the
+     * iOS arrival shape, where the load-time attempt's
+     * one gesture-less resume kick cannot take and the
+     * defer window lapses before the child's first tap.
+     * The song is owed to the exercise still in scope:
+     * the shared unlock retries it in the first gesture
+     * that runs the context. An attempt that died any
+     * other way — a fade, a speech token, a draining
+     * tail on a running context, a failed load — leaves
+     * nothing owed: those are the arbitration's settled
+     * outcomes, and a song must never resurrect behind
+     * them. */
+    function registerOwed(key, ready, sawRunning, suppressed, started) {
+      if (!owedOnUnlock || suppressed || started || sawRunning || !ready) return;
+      var oc = state.audioCtx;
+      if ((!oc || oc.state !== 'running') && options.isSoundOn() &&
+          !(window.document && window.document.hidden)) {
+        owedKey = key;
+      }
     }
     function played() {
       /* A cue takes no claim, so its played() reports the
@@ -1209,17 +1369,18 @@ function create(options){
       var ctx = ensureAudioCtx();
       if (!ctx || ctx.state === 'closed') return null;
       /* The claim belongs to the exercise in scope at the
-       * trigger: capture its key now, so the start (possibly
-       * deferred) always claims for this exercise even if the
-       * scope is re-pointed before the song lands. */
+       * trigger: capture its key now, so the (possibly
+       * deferred) start claims for this exercise even if
+       * the scope is re-pointed before the song lands. */
       var attemptKey = claimKey();
       var attemptBegan = Date.now();
       var speechTokenAtCall = state.speechToken;
       var src = null, gainNode = null, settled = false;
       var bufferReady = null;
+      var sawRunning = false, owedSuppressed = false; // owed-retry bookkeeping (see registerOwed)
       var deferTimer = null;
       /* The defer window opens only once the buffer is decoded
-       * and ready (set in the load callback below): fetch/decode
+       * and ready (set in the load callback below), so fetch/decode
        * time never consumes the speech-drain / resume window. */
       var deadline = null;
       var resumeKicked = false;
@@ -1250,9 +1411,16 @@ function create(options){
         settled = true;
         clearDefer();
         release();
+        registerOwed(attemptKey, bufferReady, sawRunning,
+          owedSuppressed, handle.started);
         resolveAttempt(false);
       }
       function fade(fadeSeconds) {
+        /* An explicit fade ends the song's window: it
+         * suppresses (and clears) any owed retry — a
+         * faded song never resurrects. */
+        owedSuppressed = true;
+        owedKey = null;
         if (!src) { abort(); return; } // pending attempt: cancel outright
         if (settled) { release(); return; }
         settled = true;
@@ -1338,6 +1506,7 @@ function create(options){
       function tryStart() {
         if (settled) return;
         if (conditionsBroken()) { abort(); return; }
+        if (state.audioCtx && state.audioCtx.state === 'running') sawRunning = true;
         if (!state.audioCtx || state.audioCtx.state !== 'running') {
           /* Suspended/interrupted context: kick the bounded
            * resume and stay live within the window; abort
@@ -1408,7 +1577,7 @@ function create(options){
       return loadBuffer(ctx).then(function (decoded) { return !!decoded; });
     }
     var jingle = { play: play, warm: warm, fade: fadeCurrent, close: close,
-      interrupt: interrupt, loadReady: loadReady,
+      interrupt: interrupt, loadReady: loadReady, retryOwed: retryOwed,
       bufferReady: function () { return !!buffer; },
       played: played, playing: playing, sounding: sounding,
       attempt: function () { return current; },
@@ -1424,7 +1593,7 @@ function create(options){
   var hereToStayJingle = createJingle(HERE_TO_STAY_URL, HERE_TO_STAY_SESSION_KEY, 'here-to-stay');
   var findOutWhyJingle = createJingle(FIND_OUT_WHY_URL, FIND_OUT_WHY_SESSION_KEY,
     'find-out-why', { fadeSec: FIND_OUT_WHY_FADE_SEC, cancelSec: FIND_OUT_WHY_FADE_SEC,
-      closeOnFade: true });
+      closeOnFade: true, owedOnUnlock: true });
   var lookAgainJingle = createJingle(LOOK_AGAIN_URL, LOOK_AGAIN_SESSION_KEY, 'look-again');
 
   /* The inverse pair's song family: the one declared mapping
@@ -2415,10 +2584,17 @@ function create(options){
     if(st==='off')return 'unmute';
     if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     var ctx=state.audioCtx;
+    /* A channel a plain resume has already refused — or
+     * one sitting in iOS's 'interrupted' state — is not
+     * hurried: hurrying re-asks the wedged thing and the
+     * tap after it fails the same way (Matt, 2026-12-31:
+     * the 2nd and 3rd un-mute did nothing). It takes the
+     * reset door, like an unavailable tap. */
+    if(ctx&&ctx.state!=='running'&&(state.unlockRefused||ctx.state==='interrupted')){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,resetAudio:resetAudio,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,findOutWhyLoaded:findOutWhyLoaded,lookAgainLoaded:lookAgainLoaded,audioClock:audioClock,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyAttempt:findOutWhyAttempt,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,leaveSongWindows:leaveSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,resetAudio:resetAudio,recoverSound:recoverSound,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,findOutWhyLoaded:findOutWhyLoaded,lookAgainLoaded:lookAgainLoaded,audioClock:audioClock,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyAttempt:findOutWhyAttempt,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,leaveSongWindows:leaveSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

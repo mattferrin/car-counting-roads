@@ -3739,7 +3739,7 @@
         // Muting ends the wait: there is no audio to load any more.
         if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); paintStatus(); }
       }
-      else { questAudio.state.audioDegraded = false; questAudio.state.audioDegradedShown = false; questAudio.state.audioNeverStarted = false; resetUnlock(); unlockAudio(); retrySpritesNow(); }
+      else { questAudio.recoverSound(); }
       updateSoundToggle();
     });
 
