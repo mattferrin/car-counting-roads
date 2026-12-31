@@ -50,39 +50,27 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM } = require('jsdom');
+const { scripts, SHAPES_VOICES_IDX, bootDom } =
+  require('./shape-quest-harness.cjs');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
-const html = fs.readFileSync(path.join(__dirname, 'shape-quest.html'), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js', 'counting-bank.js',
-  'reading-rotation.js', 'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
-  'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
-  'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
-  'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js', 'quest-celebration.js',
-  'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'quest-progression.js',
-  'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
-  'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
-  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
-const VOICES_IDX = 7; // shapes-voices.js, in the list's order
-
 /* Boot with the door wrapped: every name, every prompt
  * sentence and every pop the page speaks is recorded, in
- * order, and every correct response counted. */
+ * order, and every correct response counted. (The boot
+ * itself — page, scripts, JSDOM — is the shared harness,
+ * shape-quest-harness.cjs.) */
 function bootHeard(url) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: true });
+  const dom = bootDom(url);
   const heard = [];
   const sentences = [];
   const correct = [];
   let pops = 0;
   scripts.forEach((src, i) => {
     dom.window.eval(src);
-    if (i === VOICES_IDX) {
+    if (i === SHAPES_VOICES_IDX) {
       const create = dom.window.ShapesVoices.create;
       dom.window.ShapesVoices.create = function (deps) {
         const v = create(deps);
