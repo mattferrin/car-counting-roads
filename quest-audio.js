@@ -233,10 +233,14 @@ function create(options){
      * everything at once — the spare is keyed to the sound
      * staying on, so a mute tap silences the song like
      * everything else. And the page going away is not a move:
-     * the controllers' visibility/pagehide handlers call
-     * stopSpeech as the page leaves, and there the spare
-     * lapses with the document hidden, so a backgrounded or
-     * closing page silences the song like everything else. */
+     * the controllers' visibility handler calls stopSpeech as
+     * the page hides, and there the spare lapses with the
+     * document hidden, so a backgrounded page silences the
+     * song like everything else; at pagehide the controllers
+     * invoke the leave door (leaveSongWindows) beside
+     * stopSpeech, which fades the family outright — a page
+     * restored from the back/forward cache never resumes a
+     * song its leave already ended. */
     var spareDominant = options.isSoundOn() &&
       !(window.document && window.document.hidden);
     state.clipSources.forEach(function (s) {
@@ -633,8 +637,14 @@ function create(options){
    *    (see the gates in playFragment, quest-sounds.js and
    *    power-of-ten.js). The family's only stops are its
    *    natural end, its own targeted surfaces (the speak
-   *    re-press's fadePowerSong) and sound being turned
-   *    off, which stops everything at once.
+   *    re-press's fadePowerSong), sound being turned
+   *    off, which stops everything at once — and a LEAVE:
+   *    the shared leave door (leaveSongWindows) reaches
+   *    the family like every other song, because leaving
+   *    an exercise is not a move within it (Matt,
+   *    2026-12-31: a Speak replay tapped through Next
+   *    sang on over the next exercise when no leave path
+   *    reached the family at all).
    * Eligibility is decided by the quest controllers; this
    * transport owns only playback discipline, shared by all seven:
    *  - each song plays at most once per exercise, under its
@@ -869,7 +879,10 @@ function create(options){
    *    moves it accompanies. Sound turning off, the page
    *    hiding or the context closing still end it, exactly
    *    as for every song, and its own targeted surfaces
-   *    (the speak re-press's fade) still reach it. */
+   *    (the speak re-press's fade) still reach it. ONE
+   *    shared surface does reach it: the leave door
+   *    (leaveSongWindows) — leaving the exercise is not a
+   *    move within it (Matt, 2026-12-31). */
   function createJingle(url, sessionKey, fetchName, transportOpts) {
     var fadeSec = transportOpts && transportOpts.fadeSec
       ? transportOpts.fadeSec : 0.15;
@@ -1927,17 +1940,28 @@ function create(options){
    * graceful restart surface (a re-press fades the sounding
    * replay out on the jingle's own fade, then starts it
    * again). Targeted — a restart must never touch the
-   * question pieces. It is the family's only fade surface:
-   * the family is dominant, so it stands on none of the
-   * shared fade/close/interrupt surfaces below (fadeJingles,
+   * question pieces. It is the family's only TARGETED fade
+   * surface: the family is dominant, so it stands on none of
+   * the shared move-lifecycle surfaces below (fadeJingles,
    * closeSongWindows, interruptSongWindows) — a committed
    * answer no longer closes the pieces' windows either,
    * because in this lesson the committed answer IS the
    * pieces' trigger, and its own move must not be able to
-   * silence what it started. */
+   * silence what it started. The one shared surface that
+   * DOES reach the family is the leave door
+   * (leaveSongWindows): leaving an exercise is not a move
+   * within it. */
   function fadePowerSong(operation) {
     var jingle = powerSong(operation);
     if (jingle) jingle.fade();
+  }
+  /* Fade the whole Power family — every piece and both
+   * operations' replays, sounding or still pending (a
+   * pending attempt aborts outright at its handle's fade).
+   * The leave door's dominant half; never a move surface. */
+  function fadePowerFamily() {
+    eachPowerCue(function (jingle) { jingle.fade(); });
+    eachPowerSong(function (jingle) { jingle.fade(); });
   }
 
   /* Point every jingle at the exercise now being played. The
@@ -2074,6 +2098,27 @@ function create(options){
    * (beginMove), and the piece the answer started must play
    * through the moves it accompanies. */
   function fadeJingles() { fadeTenInOne(); fadeStillTen(); fadeHereToStay(); fadeLookAgain(); fadeFindOutWhy(); fadeInverseCues(); }
+
+  /* The leave door (Matt, 2026-12-31): the ONE surface
+   * every leave action invokes — the new-problem deal, the
+   * review advance into the pattern view, the pattern
+   * return visit, pagehide. A leave is not a move: the
+   * exercise being left is over, so EVERY song fades,
+   * the dominant Power family included (its pieces and
+   * its Speak replay), and a song attempt still pending
+   * at the tap aborts outright at its handle's fade —
+   * a Speak pressed in the same breath as Next can never
+   * start its replay over the next exercise. Dominance
+   * protects the family from the move lifecycle alone
+   * (fadeJingles, closeSongWindows, interruptSongWindows,
+   * stopSpeech's sweep); it was never a licence to sing
+   * across a leave, and before this door no leave path
+   * reached the family at all — the replay played out
+   * its full length over the next exercise. */
+  function leaveSongWindows() {
+    fadeJingles();
+    fadePowerFamily();
+  }
 
   /* One fragment. Resolves {started, failed} — failed means the
    * caller must silence the rest of its sequence, except when
@@ -2373,7 +2418,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,resetAudio:resetAudio,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,findOutWhyLoaded:findOutWhyLoaded,lookAgainLoaded:lookAgainLoaded,audioClock:audioClock,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyAttempt:findOutWhyAttempt,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,resetAudio:resetAudio,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,findOutWhyLoaded:findOutWhyLoaded,lookAgainLoaded:lookAgainLoaded,audioClock:audioClock,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyAttempt:findOutWhyAttempt,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,leaveSongWindows:leaveSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
