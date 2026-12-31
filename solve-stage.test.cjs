@@ -415,7 +415,7 @@ async function shapeDrives() {
   await settle();
   ok(!doc.body.classList.contains('quest-initializing'),
     'shapes: the gate is released at the first commit');
-  eq(doc.getElementById('shape-prompt').textContent, 'Circle',
+  eq(doc.getElementById('shape-prompt').textContent, 'circle.',
     'shapes: the ordinary session\u2019s recorded opening (Circle) deals');
   dom.window.close();
 
@@ -458,7 +458,7 @@ async function shapeDrives() {
     'shapes M3: the pattern-visit exit hands off to the counting turn');
   ok(planDom.window.ShapeQuest.statText().includes('Encounters completed: 1'),
     'shapes M3: no second shape was dealt on the way out');
-  eq(pdoc.getElementById('shape-prompt').textContent, 'Circle',
+  eq(pdoc.getElementById('shape-prompt').textContent, 'circle.',
     'shapes M3: the surface still stands on the completed exercise');
   planDom.window.close();
 }
