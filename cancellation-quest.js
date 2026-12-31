@@ -1297,6 +1297,7 @@
     isBoundaryMove: isBoundaryMove,
     separationOffsetFor: separationOffsetFor,
     stillTenDecomposeInPlan: stillTenDecomposeInPlan,
+    stillTenOpenedTen: stillTenOpenedTen,
     hereToStayInPlan: hereToStayInPlan,
     token: function () { return moveToken; },
     guarded: guarded
@@ -1772,6 +1773,42 @@
       });
     });
   }
+  /* The ten a Still Ten move opens, from the same plan: the
+   * decompose beat's before-quantity Q on the decomposing side
+   * names it. Removal in this quest is bottom-first in initial-id
+   * order (see cancellation-layout.js), so the objects standing
+   * at quantity Q are exactly ids 0..Q-1 in that side's own id
+   * namespace, and the ten that opens is the last ten of them,
+   * ids Q-10..Q-1 — the bottom intact ten, or the entry-broken
+   * ten's ones, which are the same ids. When both sides decompose
+   * in one move (30 -> 29 opens a ten on each side) the LEFT ten
+   * wins: the song sings "one ten" — the minuend's, the one the
+   * child is taking apart — so the emphasis names exactly one
+   * ten, never twenty units. Pure over the plan, like the
+   * eligibility predicate above. */
+  function decomposeTenAt(beat, side) {
+    var hit = null;
+    (beat.grouping || []).forEach(function (g) {
+      if (hit || g.type !== 'decompose' || g.size !== 10 || g.side !== side) return;
+      var q = beat.before ? beat.before[side] : 0;
+      if (!q || q < 10 || q % 10 !== 0) return;
+      hit = [];
+      for (var i = q - 10; i < q; i++) hit.push(i);
+    });
+    return hit;
+  }
+  function stillTenOpenedTen(plan) {
+    if (!plan || plan.operation !== 'subtraction') return null;
+    var sides = ['left', 'right'];
+    for (var s = 0; s < sides.length; s++) {
+      var beats = plan.beats || [];
+      for (var b = 0; b < beats.length; b++) {
+        var ids = decomposeTenAt(beats[b], sides[s]);
+        if (ids) return { side: sides[s], ids: ids };
+      }
+    }
+    return null;
+  }
   /* Here to Stay eligibility, from the move's own CountingPlan:
    * the move ENTERS the state where only whole tens remain to
    * subtract (right is a positive multiple of ten) while at
@@ -2202,6 +2239,7 @@
     warmClips();
     if (btn) btn.setAttribute('data-flight-target','');
     clearMoveAnnotation();
+    clearStillTenEmphasis(); // a new move ends any sounding song's picture at once
     setPhase('moving');
     // One master visual timeline, from the per-variant phase table:
     // anticipate (signal + exact-set highlight + destination cue,
@@ -2281,6 +2319,14 @@
     var stillTenMove = !!countPlan && !auto && !powerAmount && !superHidden &&
       stillTenDecomposeInPlan(countPlan);
     if (stillTenMove) questAudio.warmStillTen();
+    /* The song's picture is armed only when this move can
+     * actually sing: while the exercise's Still Ten slot is
+     * still unclaimed. A move whose attempt would be refused
+     * (the slot already claimed by an earlier move in this
+     * exercise) captures nothing, and every non-singing move
+     * disarms whatever a previous move left armed. */
+    stillTenEmphasisTen = (stillTenMove && questAudio.stillTenPlayed &&
+      !questAudio.stillTenPlayed()) ? stillTenOpenedTen(countPlan) : null;
     /* Here to Stay: identical gates to Still Ten — no auto
      * verification, no guided Power lesson moves, no hidden
      * moves. Power follow-up transfer rounds and inverse
@@ -2571,7 +2617,7 @@
            * win sequence waits for the song's moment before it
            * begins (see stillTenMoment). The celebration itself
            * carries no song. */
-          if (stillTenMove) await stillTenMoment(questAudio.playStillTen());
+          if (stillTenMove) await stillTenMoment(singStillTen());
           await celebrate();
         }
       } else if (powerAmount) {
@@ -2603,9 +2649,9 @@
            * never extends the move or delays interaction — it
            * rides along while the child chooses the next move,
            * and fades on that continuation. */
-          if (!questAudio.playHereToStay() && stillTenMove) questAudio.playStillTen();
+          if (!questAudio.playHereToStay() && stillTenMove) singStillTen();
         } else if (stillTenMove) {
-          questAudio.playStillTen();
+          singStillTen();
         }
       }
       retainAnnotation = !!annotation;
@@ -2665,6 +2711,7 @@
       function finish() {
         if (finished) return;
         finished = true;
+        clearStillTenEmphasis(); // the song's picture ends with its moment, before the win
         if (stillTenMomentWait === wait) stillTenMomentWait = null;
         resolve();
       }
@@ -2700,6 +2747,93 @@
     setTimeout(function () {
       if (stillTenMomentWait === wait) wait.finish();
     }, wait.until - Date.now() + 250);
+  }
+
+  /* ---------- Still Ten's picture (Matt, 2026-12-31) ----------
+   * The song sings "One ten, split and then… Ten ones — it's
+   * still ten!", but until now it had no picture at all: by the
+   * time it plays, the opened ten's units stand in two places —
+   * the survivors in their garage and the cancelled ones greyed
+   * and crossed in the corridor, each paired with the other
+   * side's unit — and nothing marks them as one ten. So while
+   * the song sounds, exactly those ten units wear a strong
+   * per-unit emphasis (the .still-ten-unit class in
+   * cancellation-quest.css): a gold ring and halo on EACH unit,
+   * in the opening beat's focal gold, never a box around them —
+   * a single box would merge the ten into one blob a child
+   * cannot count, and would double-box against the number
+   * lines/brackets, which keep their own subordinate
+   * movement-tracking treatment untouched. The cancelled units
+   * of the ten also lift back out of their cancelled dimming
+   * while the song sounds, so all ten read at the same strength
+   * and can be point-counted 1..10 across both places.
+   * The emphasis is the song's, and only the song's: it appears
+   * when playback actually starts (a muted or blocked attempt
+   * that never starts shows nothing), it holds through the
+   * final "it's still ten" line, and it ends when the song ends
+   * for any reason — natural end, the transport's fade on
+   * continuation / narration / mute / page hide (the watcher
+   * below polls the same stillTenPlaying() the moment gate
+   * polls), the next move's start, or the final move's moment
+   * finishing ahead of the win sequence. It never delays
+   * gameplay: intermediate moves sing fire-and-forget exactly
+   * as before, and the watcher is presentation-only. Under
+   * reduced motion the same class stands static (no pulse) —
+   * reduced-motion players otherwise get no ten emphasis at
+   * all, the opening beat being skipped in that variant. */
+  var stillTenEmphasisTen = null; /* the opened ten armed by the
+                                    * current move, or null */
+  var stillTenEmphasisTimer = null;
+  function stillTenUnitNodes(ten) {
+    var wanted = {};
+    ten.ids.forEach(function (id) { wanted[id] = true; });
+    var nodes = [];
+    var grid = ten.side === 'left' ? leftGrid : rightGrid;
+    if (grid) $all('.obj', grid).forEach(function (n) {
+      if (wanted[n.dataset.id]) nodes.push(n);
+    });
+    var archive = corridorEl();
+    if (archive) $all('.obj', archive).forEach(function (n) {
+      if (n.dataset.side === ten.side && wanted[n.dataset.id]) nodes.push(n);
+    });
+    return nodes;
+  }
+  function clearStillTenEmphasis() {
+    if (stillTenEmphasisTimer) {
+      clearTimeout(stillTenEmphasisTimer);
+      stillTenEmphasisTimer = null;
+    }
+    $all('.still-ten-unit').forEach(function (n) {
+      n.classList.remove('still-ten-unit');
+    });
+  }
+  function showStillTenEmphasis(ten) {
+    clearStillTenEmphasis();
+    var nodes = stillTenUnitNodes(ten);
+    if (nodes.length !== 10) return; /* never a partial ten */
+    nodes.forEach(function (n) { n.classList.add('still-ten-unit'); });
+    var deadline = Date.now() + 2500 + 4940 + 1000;
+    (function watch() {
+      if (!questAudio.stillTenPlaying() || Date.now() >= deadline) {
+        clearStillTenEmphasis();
+        return;
+      }
+      stillTenEmphasisTimer = setTimeout(watch, 100);
+    })();
+  }
+  /* Every Still Ten play site routes through here: the
+   * transport attempt is exactly the one the sites always made
+   * (same handle, same moment gate, same fire-and-forget), and
+   * the picture arms off the attempt's own start signal. */
+  function singStillTen() {
+    var handle = questAudio.playStillTen();
+    if (handle && stillTenEmphasisTen) {
+      var ten = stillTenEmphasisTen;
+      handle.promise.then(function (started) {
+        if (started) showStillTenEmphasis(ten);
+      }, function () {});
+    }
+    return handle;
   }
 
   /* ---------- celebration ----------

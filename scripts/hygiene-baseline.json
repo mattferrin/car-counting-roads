@@ -94,7 +94,7 @@
    "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
   },
   {
-   "key": "duplicate-block:here-to-stay.test.cjs|still-ten.test.cjs:71",
+   "key": "duplicate-block:here-to-stay.test.cjs|still-ten.test.cjs:56",
    "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
   },
   {
@@ -114,7 +114,7 @@
    "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
   },
   {
-   "key": "duplicate-block:still-ten.test.cjs|ten-in-one.test.cjs:44",
+   "key": "duplicate-block:still-ten.test.cjs|ten-in-one.test.cjs:40",
    "reason": "test-harness-shared: song/quest suites share boot + virtual-time harness blocks by copy; extraction is do-later, new copies fail the gate"
   }
  ]

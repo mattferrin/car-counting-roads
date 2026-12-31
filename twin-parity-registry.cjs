@@ -1761,9 +1761,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 2
   },
-  "reason": "Name-count asymmetry (addition 1, cancellation 2): the song-moment resolver nested in tenInOneMoment / stillTenMoment is the mirrored pair, and cancellation additionally defines a same-named nested resolver inside preparePairing (the corridor pairing wait) with no addition counterpart.",
+  "reason": "Name-count asymmetry (addition 1, cancellation 2): the song-moment resolver nested in tenInOneMoment / stillTenMoment is the mirrored pair, and cancellation additionally defines a same-named nested resolver inside preparePairing (the corridor pairing wait) with no addition counterpart. Re-declared 2026-12-31 (Still Ten countable emphasis): the stillTenMoment resolver additionally clears the song's per-unit emphasis as its moment finishes, ahead of the win sequence; the tenInOneMoment resolver and the declared difference itself are unchanged.",
   "addHash": "5e08b1e846f62ac8",
-  "canHash": "5c18f33ff0d0441f"
+  "canHash": "66c3e42a12fafd17"
  },
  {
   "name": "geometryFor",
@@ -1858,9 +1858,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged. Re-declared 2026-12-26 (inverse stage cues): both bodies gained the identical one-line cue in the shared pair branch — at a stage's first counted move (stepIndex 0) the pair move awaits the shared inversePhraseMoment (quest-song-dance.js) for the stage's operation, so the direction phrase sounds and ends before the move counts; the pair move itself and every other behaviour are unchanged, and the declared difference itself is unchanged. Re-declared again 2026-12-26 (inverse song redesign, Matt): the first-move-only cue is replaced identically in both bodies by the per-beat cue — the pair move's hooks now carry beforeBeat, awaited by the shared counting flow before every counted beat (the phrase sounds, then that beat moves and counts; the starting number is the initial pair, not a beat, and counts first with no phrase) — and the pair branch's stage-completion block now first awaits the shared inverseStageEndMoment (the stage's label, then its whole segment) ahead of the exercise's own completion; the declared difference itself is unchanged.",
+  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged. Re-declared 2026-12-26 (inverse stage cues): both bodies gained the identical one-line cue in the shared pair branch — at a stage's first counted move (stepIndex 0) the pair move awaits the shared inversePhraseMoment (quest-song-dance.js) for the stage's operation, so the direction phrase sounds and ends before the move counts; the pair move itself and every other behaviour are unchanged, and the declared difference itself is unchanged. Re-declared again 2026-12-26 (inverse song redesign, Matt): the first-move-only cue is replaced identically in both bodies by the per-beat cue — the pair move's hooks now carry beforeBeat, awaited by the shared counting flow before every counted beat (the phrase sounds, then that beat moves and counts; the starting number is the initial pair, not a beat, and counts first with no phrase) — and the pair branch's stage-completion block now first awaits the shared inverseStageEndMoment (the stage's label, then its whole segment) ahead of the exercise's own completion; the declared difference itself is unchanged. Re-declared 2026-12-31 (Still Ten countable emphasis): the cancellation body additionally clears any sounding Still Ten unit emphasis at move start and arms the opened-ten capture beside the existing Still Ten gate; the addition body and the declared difference itself are unchanged.",
   "addHash": "955aaf16c22ce642",
-  "canHash": "da72abd77bd34fb1"
+  "canHash": "1014d6a9a7c69c24"
  },
  {
   "name": "onClipsReady",
@@ -2809,6 +2809,69 @@ const ENTRIES = [
    "cancellation": 1
   },
   "reason": "Still Ten song moment (cancellation song family; addition counterpart: tenInOneMoment)."
+ },
+ {
+  "name": "decomposeTenAt",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Still Ten countable emphasis (2026-12-31): per-beat resolver for the opened ten's ids on one side (cancellation song family; Ten in One needs no counterpart — its ten is composed, not split across two places)."
+ },
+ {
+  "name": "stillTenOpenedTen",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Still Ten countable emphasis (2026-12-31): the opened ten from the move plan — the decompose beat's before-quantity Q names ids Q-10..Q-1, left ten winning when both sides decompose (cancellation song family)."
+ },
+ {
+  "name": "stillTenUnitNodes",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Still Ten countable emphasis (2026-12-31): resolves the opened ten's unit nodes across the side's garage and the corridor pairs (cancellation song family)."
+ },
+ {
+  "name": "clearStillTenEmphasis",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Still Ten countable emphasis (2026-12-31): removes the per-unit emphasis class and stops its watcher (cancellation song family)."
+ },
+ {
+  "name": "showStillTenEmphasis",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Still Ten countable emphasis (2026-12-31): applies the per-unit ring to exactly the opened ten and watches playback for its end (cancellation song family)."
+ },
+ {
+  "name": "watch",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Still Ten countable emphasis (2026-12-31): the nested playback watcher inside showStillTenEmphasis (cancellation song family)."
+ },
+ {
+  "name": "singStillTen",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Still Ten countable emphasis (2026-12-31): the play-site wrapper that arms the song's picture off the unchanged transport attempt's own start signal (cancellation song family)."
  },
  {
   "name": "stopRoll",
