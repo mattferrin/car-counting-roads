@@ -52,7 +52,7 @@ const GAMES_FILES = ['profiles.js', 'word-quest-settings.js',
 const WORD_FILES = ['profiles.js', 'solve-session.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
+  'solve-submit-ledger.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js', 'reading-word-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js', 'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js'];

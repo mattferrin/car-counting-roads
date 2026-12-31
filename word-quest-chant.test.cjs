@@ -1,10 +1,9 @@
 'use strict';
 /* Word Solve — the chant and its surface (split from
  * word-quest.test.cjs at the size cap, 2026-12-28): the
- * chant's alternating voices in the DEFAULT flow (reading-
- * voices.js), its Hear again control, the case keys' SVG
- * icons, and the post-answer alphabet line (reading-
- * alpha.js). Run with NODE_PATH=<jsdom>. */
+ * chant's alternating voices in the DEFAULT flow, its Hear
+ * again control, the case keys' SVG icons, and the post-
+ * answer alphabet line. Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,15 +16,14 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js', 'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-glyph-centre.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
+  'reading-glyph-centre.js', 'solve-submit-ledger.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
   'celebration-fallback.js', 'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
-/* Async blocks (the canonical clip chant settles in promise
- * time, not eval time) collect here; the pass line waits for
- * all of them. */
+/* Async blocks (the clip chant settles in promise time)
+ * collect here; the pass line waits for all of them. */
 const pending = [];
 
 function boot(url) {
@@ -37,9 +35,8 @@ function boot(url) {
 function start(dom) { return dom.window.document; }
 
 /* Boot with a speech backend whose utterances end as soon as
- * they are spoken, and a chosen voice list: the chant chain
- * then runs to completion inside the boot, and every utterance
- * it made is in `heard`, in order. */
+ * they are spoken: the chant chain runs to completion inside
+ * the boot, and every utterance is in `heard`, in order. */
 function bootVoices(url, voices, settings) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });
@@ -61,10 +58,8 @@ function bootVoices(url, voices, settings) {
 /* ---- Shift/Caps wear SVG icons; Hear again (Matt, 2026-12-28) ----
  * The case keys carry icons, not words: Shift the family's
  * up-arrow, Caps the same arrow over a base bar — the standard
- * caps-lock mark in the sprite's own stroke language. The chant
- * replay is the app's shared speaker artwork (the Little
- * Treasures controls/speak symbol the keypad speaker and the
- * celebration's Speak button use) plus two early-reader words. */
+ * caps-lock mark. The chant replay is the app's shared speaker
+ * artwork plus two early-reader words. */
 {
   ok(html.includes('id="icon-caps"'), 'icons: the page sprite carries a caps symbol');
   const capsSym = /<symbol id="icon-caps"[\s\S]*?<\/symbol>/.exec(html)[0];
@@ -88,11 +83,9 @@ function bootVoices(url, voices, settings) {
 /* ---- the chant has no device channel (retired 2026-12-28) ----
  * The second clip increment covered the whole bank, and Matt
  * rejected the device voices: a chant with no verified clips
- * is VISUAL-ONLY — the device speech on offer is never used,
- * for any word, at any span. Pinned here on TACO at the 4–5
- * span in a boot with device voices but no WebAudio (the
- * clip chant's TACO performance is pinned in the second
- * bootClips block below). */
+ * is VISUAL-ONLY — device speech is never used, for any word,
+ * at any span. Pinned here on TACO at the 4–5 span in a boot
+ * with device voices but no WebAudio. */
 {
   const { dom, heard } = bootVoices(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
@@ -113,8 +106,8 @@ function bootVoices(url, voices, settings) {
  * recorded voices alternating across the parts. The sound
  * repeats twice at the word's edges, three times in the
  * middle; a sound the letter gate left silent omits the
- * middle. Boot with a WebAudio + fetch stub whose clips play
- * the instant they start, and record what sounded. */
+ * middle. Boot with a WebAudio + fetch stub whose clips
+ * play the instant they start, and record what sounded. */
 function bootClips(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });
@@ -152,8 +145,7 @@ function bootClips(url) {
 function flush() {
   return new Promise((res) => setTimeout(res, 40));
 }
-/* Wait for a condition (the trace's reveal rides an animation
- * frame; fixed sleeps flake under parallel-suite contention). */
+/* Wait for a condition (fixed sleeps flake under contention). */
 async function until(fn, what) {
   const t0 = Date.now();
   while (!fn()) {
@@ -261,13 +253,12 @@ pending.push((async () => {
 
 /* ---- the rival's moment (Matt, 2026-12-28) ----
  * The completion party NEVER mentions the rival, in either
- * operation: the rival gets its moment AT ITS TAP — the
- * gated almost line, then the rival word's own chant —
- * and a correct tap answers with the praise the rival lacks
- * (Matt, 2026-12-29): "Good job! You're right.", then the
- * TARGET's sequence, the party presenting only when the
- * sequence ends. Praise sounds ONLY in the correct response:
- * the rebalance pins below hold that line in both operations. */
+ * operation: the rival gets its moment AT ITS TAP — the gated
+ * almost line, then the rival word's own chant — and a correct
+ * tap answers with the praise the rival lacks (Matt, 2026-12-29):
+ * "Good job! You're right.", then the TARGET's sequence, the
+ * party presenting only when the sequence ends. Praise sounds
+ * ONLY in the correct response. */
 pending.push((async () => {
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
@@ -300,7 +291,12 @@ pending.push((async () => {
     'rival (decode): the SUBMIT fires the almost line (boy — the tap\u2019s hearing took the girl lead), then KITE whole (girl) / kuh (boy) / kuh (girl) / whole (boy)');
   ok(!played.some((p) => p.includes('praise-')), 'rival (decode): NO praise in the rival response');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'rival (decode): the submit does not complete the word');
-  ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')), 'rival (decode): every choice stays live');
+  ok(chips.every((b) => !b.disabled), 'rival (decode): no choice is disabled by a submit — hearing is never revoked');
+  ok(chips.find((b) => b.dataset.role === 'rival').classList.contains('wq-chip-locked'),
+    'rival (decode): the rival submit spends the rival — it wears the locked face');
+  ok(chips.filter((b) => b.dataset.role !== 'rival')
+      .every((b) => !b.classList.contains('wq-chip-locked')),
+    'rival (decode): the unsubmitted choices stay fully live');
   ok(w.ReadingQuest.statText().includes('Encounters completed: 0'), 'rival (decode): the encounter state is untouched');
   const targetChip = chips.find((b) => b.dataset.role === 'target');
   targetChip.click();
@@ -322,6 +318,37 @@ pending.push((async () => {
   eq(doc.getElementById('celebrate-banner').hidden, false, 'correct (decode): the party presents when the sequence ends');
   ok(!doc.getElementById('cheer').textContent.includes('Kite'), 'correct (decode): the party says nothing about the rival');
   ok(!played.some((p) => p.indexOf('device:') === 0), 'rival (decode): no device speech anywhere in the flow');
+  dom.window.close();
+})());
+pending.push((async () => {
+  /* The spent rival cannot be re-submitted (2026-12-30):
+   * its Almost moment fires at its ONE submit — a re-tap
+   * only hears its word; the response never replays. */
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode');
+  const doc = start(dom);
+  await until(() => doc.querySelectorAll('.wq-chip').length === 3, 'the decode trio reveals');
+  const rival = [...doc.querySelectorAll('.wq-chip')]
+    .find((b) => b.dataset.role === 'rival');
+  rival.click();
+  await until(() => played.length === 1, 'the rival tap hears its word');
+  doc.getElementById('wq-submit').click();
+  await until(() => played.length === 6, 'the rival response plays');
+  eq(played.filter((p) => p.includes('almost-')).length, 1,
+    'spent rival: the Almost line fired exactly once — at the submit');
+  rival.click();
+  await until(() => played.length === 7, 'the spent rival re-tap hears');
+  ok(played[6].includes('word-kite'),
+    'spent rival: the re-tap hears only its word — no response replays');
+  ok(!rival.classList.contains('wq-chip-preview'),
+    'spent rival: no preview stands for it again');
+  eq(doc.getElementById('wq-submit').disabled, true,
+    'spent rival: the ✓ never re-arms for it');
+  doc.getElementById('wq-submit').click();
+  await flush();
+  eq(played.length, 7, 'spent rival: no second submit, no replay — the count stands');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'spent rival: the encounter is still uncompleted');
   dom.window.close();
 })());
 pending.push((async () => {

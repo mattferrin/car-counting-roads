@@ -103,6 +103,13 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
     'decode: the recede is opacity/transform only — no face is repainted');
   ok(wqCss.includes('.equation.wq-eq-won .wq-lit-pulse { animation: wq-lit-pulse-pop'),
     'decode: the anchor letter\u2019s pulse is a named animation the step events restart');
+  /* The spent chip (the universal submit rule, 2026-12-30):
+   * the locked keys' muted face — opacity and cursor only,
+   * so the chip's registered face is never repainted. */
+  const lockedRule = /\.wq-chip\.wq-chip-locked \{([^}]*)\}/.exec(wqCss);
+  ok(lockedRule && lockedRule[1].includes('opacity: .35') &&
+     !lockedRule[1].includes('background') && !lockedRule[1].includes('box-shadow'),
+    'decode: the spent chip wears the locked face — opacity/cursor only, no face repainted');
   ok(wqCss.includes('@keyframes wq-lit-pulse-pop') &&
      !/\.wq-lit-pulse \{[^}]*wq-lit-pop[^-]/.test(wqCss),
     'decode: the pulse keyframes are its OWN — a shared name would only retime the finished won pop, never restart it');
@@ -113,7 +120,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -208,7 +215,8 @@ function start(dom) {
   other.click();
   eq(other.disabled, false,
     'decode: a plain-wrong picture tap is only a hearing — it stays live');
-  ok(!other.classList.contains('locked'), 'decode: a wrong picture never greys or locks');
+  ok(!other.classList.contains('wq-chip-locked'),
+    'decode: a wrong picture TAP never greys or locks — taps only hear and preview');
   ok(other.classList.contains('wq-chip-preview'),
     'decode: the tapped picture stands as the preview (dashed, not chosen)');
   eq(doc.getElementById('captions').textContent, '',
@@ -219,17 +227,31 @@ function start(dom) {
     'decode: the ✓ keeps its Enter seat on the decoding board too');
   doc.getElementById('wq-submit').click();
   eq(other.disabled, false,
-    'decode: a plain-wrong SUBMIT is NOT accepted either — it stays live (Power of Ten rules)');
+    'decode: a plain-wrong SUBMIT never disables the picture — its hearing survives the submit');
+  ok(other.classList.contains('wq-chip-locked'),
+    'decode: a plain-wrong SUBMIT spends the picture — it wears the locked face');
   ok(!other.classList.contains('wq-chip-preview'),
     'decode: the unaccepted submit clears the preview');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'decode: an unaccepted submit completes nothing');
+  other.click();
+  ok(!other.classList.contains('wq-chip-preview'),
+    'decode: a spent picture never stands as the preview again');
+  eq(doc.getElementById('wq-submit').disabled, true,
+    'decode: the ✓ never arms for a spent picture — it can never be submitted twice');
   kite.click();
   ok(kite.classList.contains('wq-chip-preview'),
     'decode: the rival tap previews the rival');
   doc.getElementById('wq-submit').click();
   eq(kite.disabled, false,
-    'decode: the rival submit is not accepted as the answer — it stays live');
+    'decode: the rival submit is not accepted as the answer — and never disables the picture');
+  ok(kite.classList.contains('wq-chip-locked'),
+    'decode: the rival submit spends the rival — its Almost moment cannot be replayed by a re-submit');
+  kite.click();
+  ok(!kite.classList.contains('wq-chip-preview'),
+    'decode: the spent rival only hears on re-tap — no preview stands for it');
+  eq(doc.getElementById('wq-submit').disabled, true,
+    'decode: the ✓ never re-arms for the spent rival');
   ok(!kite.classList.contains('rival-party'),
     'decode: the rival earns no celebration from its submit');
   eq(doc.getElementById('captions').textContent, '',
@@ -251,6 +273,37 @@ function start(dom) {
   ok(!doc.getElementById('cheer').textContent.includes('Kite'),
     'decode: the completion party never mentions the rival — its moment was the submit');
   dom.window.close();
+}
+{
+  /* The universal submit rule's memory (2026-12-30): the
+   * SHARED ledger (solve-submit-ledger.js) — the same one
+   * Count's pad and decoding consume — is the only memory
+   * of a wrong submit. Decoding's commit spends into it and
+   * decoding's preview door reads it; no second, local
+   * memory exists on this surface. A ledger is born with
+   * its encounter and dies with it, so a fresh exercise
+   * starts clean by construction. */
+  require('./solve-submit-ledger.js');
+  const Ledger = globalThis.SolveSubmitLedger;
+  ok(Ledger, 'ledger: the shared submit ledger loads');
+  const curA = {}, curB = {};
+  Ledger.forCur(curA).recordWrong('kite');
+  ok(Ledger.forCur(curA).excluded('kite'),
+    'ledger: a wrong submit excludes its value for the rest of the exercise');
+  ok(!Ledger.forCur(curA).excluded('cat'),
+    'ledger: only the submitted value is spent — the target stays submittable');
+  ok(!Ledger.forCur(curB).excluded('kite'),
+    'ledger: a fresh encounter starts with a clean ledger');
+  ok(Ledger.forCur(curA) === Ledger.forCur(curA),
+    'ledger: one ledger per encounter — the same memory every surface reads');
+  const submitSrc = fs.readFileSync(path.join(__dirname, 'reading-submit.js'), 'utf8');
+  const decodeSrc = fs.readFileSync(path.join(__dirname, 'reading-decode.js'), 'utf8');
+  ok(submitSrc.includes('deps.ledger().recordWrong(item.id)'),
+    'ledger: decoding\u2019s commit spends a wrong picture in the shared ledger');
+  ok(decodeSrc.includes('S.ledger().excluded(item.id)'),
+    'ledger: decoding\u2019s preview door reads the same ledger — no second memory');
+  ok(decodeSrc.includes("classList.toggle('wq-chip-locked'"),
+    'ledger: the spent face is derived from the ledger at render');
 }
 {
   /* The correct pick is obvious in the very frame it lands
@@ -371,10 +424,12 @@ const pending = [];
   eq(spoken.length, 0, 'decode (heard): wrong taps — the rival included — say NOTHING on the device voice');
   eq(doc.getElementById('captions').textContent, '',
     'decode (heard): wrong taps show no line');
-  ok(chips.every((b) => !b.disabled && !b.classList.contains('locked')),
+  ok(chips.every((b) => !b.disabled && !b.classList.contains('wq-chip-locked')),
     'decode (heard): every choice stays live after wrong taps');
   doc.getElementById('wq-submit').click(); // the rival's submit
   eq(spoken.length, 0, 'decode (heard): the rival submit answers in canonical clips too — never the device voice');
+  ok(chips.find((b) => b.dataset.role === 'rival').classList.contains('wq-chip-locked'),
+    'decode (heard): the rival submit spends the rival — the locked face, its hearing intact');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'decode (heard): the rival submit completes nothing');
   chips.find((b) => b.dataset.role === 'target').click();

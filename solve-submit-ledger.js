@@ -54,8 +54,8 @@
  * cur.locked) and Shape Solve (shape-quest.js's
  * cur.tried) carry the same rule in their own modules
  * today; this ledger is the shared mechanism Count
- * Solve's entry and decoding consume, declared once
- * for both. */
+ * Solve's entry and decoding and Word Solve's
+ * decoding consume, declared once for all three. */
 (function (root) {
   'use strict';
 

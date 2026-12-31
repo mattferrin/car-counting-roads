@@ -439,6 +439,7 @@
       syncMods: function () { kb.syncMods(); },
       syncKeyboardState: function () { kb.syncState(); },
       syncSubmit: function () { submitButton.sync(); },
+      ledger: function () { return window.SolveSubmitLedger.forCur(cur); },
       playRivalResponse: playRivalResponse,
       noteChant: function (text) { lastChant = text; },
       playCorrectFor: function (word, pos, done, onstep) {

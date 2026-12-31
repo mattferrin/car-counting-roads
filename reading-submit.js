@@ -144,14 +144,21 @@
   /* Decoding's commit: the previewed picture is chosen. The
    * target completes the encounter (deps.finishDecode — the
    * reward, the correct response and the party, exactly as a
-   * correct tap used to bring them); the rival gets its
-   * Almost moment (the line in the rival word's own form,
-   * then its chant — no praise: praise is the correct
-   * answer's alone); any other picture is simply NOT
-   * ACCEPTED, the Power of Ten rule a wrong tap always
-   * lived by — nothing is said, nothing greys or locks, and
-   * the encounter state is untouched beyond the preview
-   * clearing. A decoding picture submit never touches the
+   * correct tap used to bring them); a wrong picture — the
+   * rival or any other — is SPENT by the submit: the shared
+   * ledger (solve-submit-ledger.js, the same memory Count's
+   * surfaces consume) records it, so it can never be
+   * previewed or submitted again in this exercise, and its
+   * chip takes the spent face (deps.paintExcluded). The
+   * rival still gets its Almost moment at this, its one
+   * submit (the line in the rival word's own form, then its
+   * chant — no praise: praise is the correct answer's
+   * alone); what it can no longer do is be re-submitted to
+   * replay it. A spent picture keeps its voice — its tap
+   * still hears its word (reading-decode.js's preview door);
+   * only its submittability is gone (Matt, 2026-12-30:
+   * submitting is once, hearing is never revoked by a
+   * submit). A decoding picture submit never touches the
    * clean flag: the operation's scored signal was always the
    * stage-4 blend's straightness, and it still is. */
   function createDecodeSubmit(deps) {
@@ -162,6 +169,8 @@
       deps.clearPreview();
       if (!item) { deps.syncSubmit(); return; }
       if (item.role === 'target') { deps.finishDecode(); return; }
+      deps.ledger().recordWrong(item.id);
+      deps.paintExcluded();
       if (item.role === 'rival') {
         deps.playRivalResponse(item.id,
           window.ReadingPlans.almostWordLineFor(item.id));
