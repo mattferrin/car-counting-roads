@@ -213,6 +213,20 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 .wq-keyboard.wq-board-done .wq-key-live,
 .wq-keyboard.wq-board-done .wq-key-small,
 .wq-keyboard.wq-board-done .wq-mod { opacity: .45; cursor: default; }
+/* The settled board is the WHOLE board, not only the keys
+ * (Matt, 2026-12-30): the same derived state rides on the
+ * board's other containers, and the same mute — Count's
+ * completed-pad treatment, the .45 with the default
+ * cursor — covers the decoding trace (the keyboard's live
+ * presentation; it settles with the board it demonstrates)
+ * and the picture row, so nothing under the celebration
+ * still looks like an input. The keys and pictures keep
+ * their faces under the mute, and a spent picture keeps
+ * its deeper locked mute (.35) through it. */
+.wq-trio-zone.wq-board-done .wq-trace { opacity: .45; }
+.wq-chips.wq-board-done .wq-chip:not(.wq-chip-locked) {
+  opacity: .45; cursor: default;
+}
 
 .wq-key-small {
   font: inherit; cursor: pointer; flex: 1 1 0; min-width: 0; height: 28px;
