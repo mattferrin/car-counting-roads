@@ -9,13 +9,18 @@
  * rebalance, Matt, 2026-12-29, in makeResponses below):
  * praise belongs to the correct answer alone ("Good job!" +
  * "You're right.", the vouched slices praise-good /
- * praise-right). A wrong pick has NO response at all: the
- * picked number speaks its own name once, through speakName
- * below — no "Almost!", no fact sentence, no chant of its
- * own (Matt's correction, 2026-12-29: a digit either is the
- * count or it isn't, so there is no partial knowledge for a
- * ceremony to honour, the way a rival letter really does
- * make its sound in Word Solve).
+ * praise-right). A wrong ENCODING pick has NO response at
+ * all: the picked digit speaks its own name once, through
+ * speakName below — no "Almost!", no fact sentence, no
+ * chant of its own (Matt's correction, 2026-12-29: a digit
+ * either is the count or it isn't, so there is no partial
+ * knowledge for a ceremony to honour, the way a rival
+ * letter really does make its sound in Word Solve). A
+ * DECODING pick is answered by the count-aloud
+ * (speakStepsFor below): its group counted out step by
+ * step, never named — the bare name there was the prompt's
+ * own token, and echo-matching it replaced the counting
+ * the exercise exists to elicit (Matt, 2026-12-30).
  *
  * Canonical-or-silent, the Quests' own policy: a chant voices
  * only when both sprites are decoded and the context is
@@ -358,28 +363,18 @@
     var soundOn = deps.soundOn || function () { return true; };
     var getToken = deps.chantToken || function () { return 0; };
     var transport = createTransport(deps);
-    var capable = transport.capable;
-    var ensureCtx = transport.ensureCtx;
-    var warm = transport.warm;
-    var slice = transport.slice;
-    var playBuffer = transport.playBuffer;
-    var later = transport.later;
+    var capable = transport.capable, ensureCtx = transport.ensureCtx;
+    var warm = transport.warm, slice = transport.slice;
+    var playBuffer = transport.playBuffer, later = transport.later;
     var chantReady = transport.chantReady;
 
-    /* One utterance at a time — the door's rule. Every
-     * public entry below supersedes whatever is sounding:
-     * it stops the transport's live sources and pacing
-     * timers and retires the previous run's session, so a
-     * superseded chain can never start another buffer
-     * beside the new utterance. (The controller's token
-     * alone could not promise this: a tap result reuses the
-     * chant's token, so a tap's spoken name and the chant
-     * it interrupted shared a token and sounded together —
-     * the pile-up of Matt's 2026-12-29 device play.) An
-     * exercise transition's first sound therefore silences
-     * the outgoing exercise at the door, and the stop at
-     * the transition itself (the controller's stopSpeech)
-     * covers a silent incoming exercise. */
+    /* One utterance at a time — the door's rule: every
+     * entry below supersedes whatever is sounding (stops
+     * the transport's sources and timers, retires the
+     * previous session). The chant token alone could not
+     * promise this — a tap result reuses it, so a tap's
+     * name and the interrupted chant sounded together
+     * (Matt, 2026-12-29). */
     var session = 0;
     function beginUtterance() {
       session++;
@@ -391,12 +386,11 @@
     }
 
     /* Run a chant plan: voiced when the preflight passes,
-     * paced in silence at the recordings' own durations when
-     * it does not (the count still marches, the cars still
-     * light). begin fires as the first part starts; onStep
-     * fires per counted step with its value; done at the end.
-     * A stale token — or a superseding utterance — ends the
-     * run at the next boundary. */
+     * paced in silence at the recordings' durations when
+     * it does not. begin fires at the first part; onStep
+     * per counted step; done at the end. A stale token
+     * or a superseding utterance ends the run at a
+     * boundary. */
     function runPlan(s, token, plan, voiceA, voiceB, cbs) {
       cbs = cbs || {};
       transport.notePlan(plan.map(function (i) { return i.value; }));
@@ -432,14 +426,33 @@
       runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB, cbs);
     }
 
+    /* The counted steps ALONE — decoding's count-aloud
+     * (Matt, 2026-12-30): a chip tap counts its group
+     * aloud, each object lighting through onStep, and
+     * NEVER states the bare total (the prompt said
+     * "three", the 3-chip said "three" — echo-matching,
+     * not counting). The chant's transport minus the
+     * whole bookends: countSteps alone, steps in voice
+     * B. Zero is the single zero step, supplied here. */
+    function speakStepsFor(token, n, voiceA, voiceB, cbs) {
+      var s = beginUtterance();
+      if (!Bank) { if (cbs && cbs.done) cbs.done(); return; }
+      ensureCtx();
+      warm();
+      var steps = Bank.countSteps(n);
+      if (!steps.length) steps = [0];
+      runPlan(s, token, steps.map(function (v) {
+        return { part: 'step', value: v };
+      }), voiceA, voiceB, cbs);
+    }
+
     /* One whole number, in one voice (a digit key's name,
-     * a decoding prompt, a wrong pick's whole feedback).
-     * Silent when the sprite is not in hand — a name is
-     * feedback, never a wait. The done fires when the name
-     * has sounded, at once when it cannot sound, and at
-     * once when a newer utterance cuts it. No caller holds
-     * an input lock on a name: it sounds UNLOCKED, and the
-     * next tap cuts it at this door (Matt, 2026-12-29). */
+     * a decoding prompt). Silent when the sprite is not
+     * in hand — a name is feedback, never a wait; its
+     * done fires when it has sounded, at once when it
+     * cannot, and at once when a newer utterance cuts
+     * it. No input lock is ever held on a name: it
+     * sounds UNLOCKED (Matt, 2026-12-29). */
     function speakName(token, value, voice, done) {
       beginUtterance();
       var finish = done || function () {};
@@ -454,13 +467,11 @@
 
     function loadEssential(voiceA) {
     /* This subject's essential set for one encounter, as
-     * the sound judge's probe (solve-sound-judge.js): both
-     * number sprites (the chant and the counted steps are
-     * sliced from them) and the feedback pair — the praise
-     * phrases in the encounter's lead voice, the whole of
-     * its correct-answer feedback besides the chant
-     * itself. Every load rides the bounded loader, so the
-     * probe always settles. */
+     * the sound judge's probe (solve-sound-judge.js):
+     * both number sprites and the feedback pair — the
+     * praise phrases in the encounter's lead voice.
+     * Every load rides the bounded loader, so the probe
+     * always settles. */
       if (!capable()) return Promise.resolve(false);
       return Promise.all([
         transport.loadSprites(),
@@ -470,10 +481,10 @@
     }
 
     return { create: null, capable: capable, warm: warm,
-      speakChantFor: speakChantFor, speakName: speakName,
-      speakCorrectResponse: responses.speakCorrectResponse, loadEssential: loadEssential,
-      stop: transport.stop,
-      spritesReady: transport.spritesReady,
+      speakChantFor: speakChantFor, speakStepsFor: speakStepsFor,
+      speakName: speakName, loadEssential: loadEssential,
+      speakCorrectResponse: responses.speakCorrectResponse,
+      stop: transport.stop, spritesReady: transport.spritesReady,
       info: transport.info };
   }
 
@@ -508,11 +519,13 @@
    * count or it isn't; there is no partial knowledge to
    * honour, and the ceremony gave the wrong tap a
    * spotlight. So there is NO rival response in this
-   * module at all: a wrong pick, near miss included, is
-   * answered by speakName alone — the picked number's own
-   * name, once — and this function is deleted rather than
-   * emptied, so the ceremony cannot be re-wired by
-   * accident. Word Solve's rival response is a different
+   * module at all: a wrong pick, near miss included, gets
+   * no ceremony — an encoding pick is answered by speakName
+   * alone (the picked digit's own name, once), a decoding
+   * pick by the count-aloud (speakStepsFor: its group
+   * counted out, never named) — and this function is
+   * deleted rather than emptied, so the ceremony cannot
+   * be re-wired by accident. Word Solve's rival response is a different
    * module's (reading-voices.js) and is untouched. */
   function makeResponses(env) {
     var transport = env.transport;
