@@ -386,6 +386,7 @@
    * button and both commits; the keyboard module owns the board's mechanics. */
   var encHear = window.ReadingSubmit.createEncodingHear({
     cur: function () { return cur; },
+    speakName: speakName,
     takeUpper: function () { return kb.takeUpper(); },
     letterSound: function (letter) { return W.letterSound(letter); },
     speakSound: speakSound,
