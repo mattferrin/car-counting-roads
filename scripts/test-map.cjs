@@ -527,8 +527,8 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'apple-touch-icon.png', reason: 'pin-blocked: icon served from the root URL by platform convention; the pinned verifier enumerates root assets' },
   { file: 'favicon.ico', reason: 'pin-blocked: icon served from the root URL by platform convention; the pinned verifier enumerates root assets' },
   { file: 'og-image.png', reason: 'pin-blocked: referenced by absolute public URL (og:image); moving it is part of the pinned root contract' },
-  { file: 'screenshot-wide.png', reason: 'pin-blocked: manifest screenshot at a root URL, referenced from site.webmanifest like the icons' },
-  { file: 'screenshot-narrow.png', reason: 'pin-blocked: manifest screenshot at a root URL, referenced from site.webmanifest like the icons' },
+  { file: 'screenshot-wide.png', reason: 'pin-blocked: manifest screenshot at a root URL; pinned verifier checks it at the slice root' },
+  { file: 'screenshot-narrow.png', reason: 'pin-blocked: manifest screenshot at a root URL; pinned verifier checks it at the slice root' },
   { file: 'release-check.js', reason: 'pin-blocked: pinned verifier checks it at the slice root; every page loads it at that path' },
   // (b) Truly shared: whole-tree registries and the shared harness.
   { file: 'quest-test-harness.cjs', reason: 'truly shared: the quest suites\u2019 shared harness — every quest silo uses it, no single silo owns it' },
