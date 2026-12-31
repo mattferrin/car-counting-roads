@@ -113,6 +113,22 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
   ok(wqCss.includes('@keyframes wq-lit-pulse-pop') &&
      !/\.wq-lit-pulse \{[^}]*wq-lit-pop[^-]/.test(wqCss),
     'decode: the pulse keyframes are its OWN — a shared name would only retime the finished won pop, never restart it');
+  /* The decoding ✓'s hidden state (Matt, 2026-12-30): the
+   * seat stands EMPTY by visibility, never display:none —
+   * the seat is load-bearing geometry (the home row flexes
+   * around it, the trace measures the keys' true places),
+   * so appearing/disappearing must never move a key. */
+  const submitHiddenRule = /\.wq-submit\[hidden\] \{([^}]*)\}/.exec(wqCss);
+  ok(submitHiddenRule && submitHiddenRule[1].includes('visibility: hidden') &&
+     !submitHiddenRule[1].includes('display'),
+    'decode: the hidden ✓ is an empty seat — visibility only, its geometry unmoved');
+  /* The board's order in the page itself: the pictures'
+   * zone precedes the keyboard's zone (the layout is the
+   * markup's, not a runtime rearrangement). */
+  const htmlSrc = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
+  ok(htmlSrc.indexOf('id="decode-zone"') > -1 &&
+     htmlSrc.indexOf('id="decode-zone"') < htmlSrc.indexOf('id="trio-zone"'),
+    'decode: the page markup seats the pictures above the keyboard');
 }
 
 /* ---- the page and its state links ---- */
@@ -206,6 +222,16 @@ function start(dom) {
   eq(doc.getElementById('celebrate-banner').hidden, true, 'decode: a key tap is never an answer');
   // The choices: three sounds carried by pictures.
   eq(doc.getElementById('decode-zone').hidden, false, 'decode: the picture choices are up');
+  // The pictures lead the board (Matt, 2026-12-30): word,
+  // pictures, keyboard — the eye finishes at the pictures,
+  // so the pictures stand where the eye lands and the
+  // keyboard demonstrates underneath them.
+  const boardKids = [...doc.getElementById('board').children];
+  ok(boardKids.indexOf(doc.getElementById('decode-zone')) <
+     boardKids.indexOf(doc.getElementById('trio-zone')),
+    'decode: the pictures stand ABOVE the keyboard in the board');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'decode: no preview stands — the ✓ does not appear on the decoding surface');
   const chips = [...doc.querySelectorAll('.wq-chip')];
   eq(chips.length, 3, 'decode: three picture choices');
   const kite = chips.find((b) => b.dataset.word === 'kite');
@@ -223,6 +249,10 @@ function start(dom) {
     'decode: a wrong picture shows no line');
   eq(doc.getElementById('wq-submit').disabled, false,
     'decode: the ✓ is live while a preview stands');
+  eq(doc.getElementById('wq-submit').hidden, false,
+    'decode: the ✓ APPEARS in its seat while a preview stands — hidden until submittable');
+  ok(doc.getElementById('wq-submit').classList.contains('wq-submit-ready'),
+    'decode: the appeared ✓ wears the shared ready face (the breathing pulse rides that class)');
   eq(doc.getElementById('wq-submit').closest('.wq-krow').dataset.row, 'asdfghjkl',
     'decode: the ✓ keeps its Enter seat on the decoding board too');
   doc.getElementById('wq-submit').click();
@@ -237,11 +267,17 @@ function start(dom) {
   other.click();
   ok(!other.classList.contains('wq-chip-preview'),
     'decode: a spent picture never stands as the preview again');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'decode: the ✓ never arms for a spent picture — it can never be submitted twice');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'decode: the ✓ never arms for a spent picture — and is never disabled: absence, not inertness, is what a spent picture meets');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'decode: a spent picture summons no ✓ — its taps only hear its word');
   kite.click();
   ok(kite.classList.contains('wq-chip-preview'),
     'decode: the rival tap previews the rival');
+  eq(doc.getElementById('wq-submit').hidden, false,
+    'decode: the ✓ appears for the rival preview exactly as for any other — the invitation never grades the choice');
+  ok(doc.getElementById('wq-submit').classList.contains('wq-submit-ready'),
+    'decode: the rival preview wears the same ready face — correctness-blind');
   doc.getElementById('wq-submit').click();
   eq(kite.disabled, false,
     'decode: the rival submit is not accepted as the answer — and never disables the picture');
@@ -250,8 +286,10 @@ function start(dom) {
   kite.click();
   ok(!kite.classList.contains('wq-chip-preview'),
     'decode: the spent rival only hears on re-tap — no preview stands for it');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'decode: the ✓ never re-arms for the spent rival');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'decode: the ✓ never re-arms for the spent rival — and is never disabled either');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'decode: the ✓ withdraws when the rival submit consumes the preview');
   ok(!kite.classList.contains('rival-party'),
     'decode: the rival earns no celebration from its submit');
   eq(doc.getElementById('captions').textContent, '',
@@ -260,6 +298,10 @@ function start(dom) {
   chips.find((b) => b.dataset.word === 'cat').click();
   doc.getElementById('wq-submit').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target submit completes, in place');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'decode: the ✓ is gone once the encounter completes — its presence was the armed state alone');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'decode: the completed ✓ is absent, not inert — the derivation re-ran at the completion');
   ok(dom.window.ReadingQuest.statText().includes('First-submit completions: 1'),
     'decode: the wrong taps and submits left the encounter untouched — the completion counts as first-submit');
   eq(doc.getElementById('pic-zone').hidden, false,

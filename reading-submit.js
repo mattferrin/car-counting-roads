@@ -16,15 +16,23 @@
  * gesture (math's ✓ family), seated in Word's keyboard at
  * the Enter seat (Matt, 2026-12-30: it approximates a real
  * key's place). The seat stands in the row in every state,
- * so no other key ever shifts, but the button EXISTS in
- * it only while a preview stands (submit-visibility,
+ * so no other key ever shifts, but the button is PRESENT
+ * in it only while a preview stands (submit-visibility,
  * Matt, 2026-12-30 19:41 — superseding the same morning's
- * seated exception): hidden while nothing stands to
- * submit, present with its ready face the moment a
- * preview stands. Only a submit can be right or wrong,
- * and only a submit is scored: the rotation's signal is
- * the first SUBMIT, never a tap (the controllers compute
- * it; this module performs the commits).
+ * seated exception): the hidden flag, from the one armed
+ * derivation, on BOTH surfaces — encoding's seat and
+ * decoding's alike (decoding's layout build reached the
+ * hidden flag for its surface first, when its seated key
+ * went unfound among the trace keys while the eye
+ * finished at the pictures above the keyboard; the
+ * convergence generalises it — the button is never
+ * disabled anywhere). word-quest.css renders the hidden
+ * state as the empty seat (visibility), so the seat's
+ * geometry and the home row's span stand. Only a submit
+ * can be right or wrong, and only a submit is scored:
+ * the rotation's signal is the first SUBMIT, never a
+ * tap (the controllers compute it; this module performs
+ * the commits).
  *
  * This module is the one door for the button and both
  * commits, in the deps-factory shape of reading-chant.js /
@@ -49,18 +57,20 @@
    * on the separate-submit model, in two seatings, and in
    * both of them presence derives from the one live state:
    * Word's button is a keyboard key (deps.seated) — it
-   * never leaves its Enter seat, but it shows in it only
-   * while a preview stands (an inline display toggle; the
-   * seat and the row are unmoved, and the button is never
-   * disabled); another subject page (Shape Solve,
-   * 2026-12-30) passes its own row/button elements through
-   * deps.row / deps.btn and hides the whole row on the
-   * same state — the state derivation, the ready class and
-   * the press hand-off are the shared mechanism, not a
-   * copy (Shape Solve's ready face is the same class,
-   * declared for its board in the harmony sheet — adopted
-   * from Word's, its #319 filled-green variant deleted,
-   * 2026-12-30). */
+   * never leaves its Enter seat and is never disabled;
+   * the hidden flag, set from the same live state, is its
+   * whole inert state on both surfaces (encoding and
+   * decoding alike): no preview, no ✓ anywhere; a preview
+   * stands, the key appears in its seat wearing the ready
+   * face and the shared pulse. Another subject page
+   * (Shape Solve, 2026-12-30) passes its own row/button
+   * elements through deps.row / deps.btn and hides the
+   * whole row on the same state — the state derivation,
+   * the ready class and the press hand-off are the shared
+   * mechanism, not a copy (Shape Solve's ready face is
+   * the same class, declared for its board in the harmony
+   * sheet — adopted from Word's, its #319 filled-green
+   * variant deleted, 2026-12-30). */
   function createButton(deps) {
     var row = deps.row ? deps.row()
       : (deps.seated ? null : deps.$('submit-row'));
@@ -71,7 +81,14 @@
       if (row) row.hidden = !live;
       if (deps.seated) {
         btn.disabled = false;
-        btn.style.display = live ? '' : 'none';
+        /* Presence from the one armed derivation, both
+         * surfaces: the key stands in its seat exactly
+         * while a preview stands. The seat itself never
+         * moves and no key's geometry changes —
+         * word-quest.css renders this button's hidden state
+         * as the empty seat (visibility), so the trace's
+         * measured places and the home row's span stand. */
+        btn.hidden = !live;
       }
       btn.classList.toggle('wq-submit-ready', live);
     }
@@ -176,7 +193,15 @@
       var item = deps.previewItem();
       deps.clearPreview();
       if (!item) { deps.syncSubmit(); return; }
-      if (item.role === 'target') { deps.finishDecode(); return; }
+      if (item.role === 'target') {
+        deps.finishDecode();
+        /* The button's state is a derivation, re-run at the
+         * completion like everywhere else: the encounter is
+         * done and no preview stands, so the ✓ settles —
+         * on the decoding surface that means it withdraws. */
+        deps.syncSubmit();
+        return;
+      }
       deps.ledger().recordWrong(item.id);
       deps.paintExcluded();
       if (item.role === 'rival') {

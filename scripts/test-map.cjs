@@ -142,8 +142,8 @@ const AREAS = {
       'quest-stage.js',
       // The universal submit rule's ONE ledger (wrong-submit
       // exclusion only — the hear-once book is retired),
-      // consumed by Count Solve's pad and decoding and
-      // Word Solve's decoding.
+      // consumed by Count Solve's pad and decoding,
+      // Word Solve's decoding and Shape Solve.
       'solve-submit-ledger.js',
       'counting-bank.js', 'counting-session.js',
       'counting-decode.js', 'counting-voices.js', 'counting-cars.js',
@@ -233,7 +233,7 @@ const AREAS = {
       'solve-stage.test.cjs', 'solve-stage-math.test.cjs',
       'solve-planner.test.cjs',
       'solve-handoff.test.cjs',
-      'shapes-bank.test.cjs', 'shape-quest.test.cjs',
+      'shapes-bank.test.cjs', 'shape-quest.test.cjs', 'shape-quest-hearing.test.cjs',
       'celebration-sequence.test.cjs', 'counting-alpha.test.cjs',
     ],
     // integration suites (boot one or both quest pages): quest-prediction,
@@ -627,6 +627,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'shapes-voices.js', reason: 'quest silo subject at the root: the Shapes chant voices (canonical shape-name clips or silence, the counted middle on the canonical number sprites), loaded by shape-quest.html at the slice root path' },
   { file: 'shapes-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Shapes bank)' },
   { file: 'shape-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Shape Solve page)' },
+  { file: 'shape-quest-hearing.test.cjs', reason: 'quest silo suite (the Shape Solve page\u2019s hearing-never-ends pins: speech counted at the Shapes voice door, the spent choice\u2019s repeatable hearing, and the canonical shape-name clip inventory \u2014 split from shape-quest.test.cjs at the size cap): root with every other quest suite, co-located with its subject' },
   { file: 'settings-op-sections.js', reason: 'site silo subject at the root: the Arithmetic and Words operation-section builders for Parental Settings as one factory over the settings UI kit, loaded by index.html at the slice root path' },
   { file: 'shapes-settings-ui.js', reason: 'site silo subject at the root: Shape Solve\u2019s Parental Settings sections (the Shapes pair: find the shape, find the name) as one factory over the settings UI kit, loaded by index.html at the slice root path' },
   { file: 'theme-vocab.js', reason: 'site silo subject at the root: the themes\u2019 own vocabulary (each world\u2019s countable-object nouns — thing/things/thingsTitle) as one declaration, read by the Parental Settings copy that names the world\u2019s objects, loaded by index.html and games.html at the slice root path' },

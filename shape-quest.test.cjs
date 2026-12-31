@@ -4,19 +4,20 @@
  * is shown and spoken, three shapes stand as choices (target + true rival
  * + one other, introduced only). Direction B (find-name): the shape is
  * shown, three NAME chips (name text only, no artwork) stand as choices,
- * and NO tap answers: taps hear + preview, the shared ✓ alone submits
+ * and NO tap answers: taps hear + preview, the ✓ alone submits
  * (the separate-submit model, Word Solve #312's, applied 2026-12-30) —
  * the first shipped build's speak-and-select / second-tap model, its shape
  * zone left populated under a [hidden] state the sheet defeated, and the
  * previous exercise's banner surviving the pattern-visit leave were
  * Matt's 2026-12-30 device verdict ("all messed up"); the pins below are
  * that verdict's. A wrong submit speaks the picked shape's name once and
- * nothing else (the shared Count rule) and retires that item for the
- * exercise (Word's tried-key treatment: disabled, locked/greyed,
- * un-previewable); the ✓ ready face is the shared white face with a green
+ * nothing else (the shared Count rule) and spends that item for the
+ * exercise in the shared submit ledger (locked/greyed, un-previewable,
+ * un-submittable — never disabled: hearing never ends, the spent item
+ * speaks on every re-tap; its speech pins live in the hearing suite);
+ * the ✓ ready face is the shared white face with a green
  * ring; the correct answer takes the praise + chant sequence under the
- * tap-result lock, then the shared party. Pattern is the shared session's
- * strand, hosted as on every Solve page. Run with NODE_PATH=<jsdom>. */
+ * tap-result lock, then the shared party. Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -42,7 +43,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js',
   'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-voices.js', 'reading-submit.js', 'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
+  'solve-session.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js', 'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 const voicesSrc = scripts[7]; // shapes-voices.js, in the list's order
@@ -55,10 +56,9 @@ function boot(url) {
 }
 /* Dead audio (Matt, 2026-12-30, build b048142): a context that exists but
  * never runs, and a fetch that never answers — every speech await in the
- * praise chain hangs forever (the device state behind the post-submit
- * soft-lock: he submitted the correct answer and nothing was clickable to
- * go forward). The shared bounds are shortened through their exposed
- * seams so the suite can assert the rescue, not wait it out in full. */
+ * praise chain hangs forever (the post-submit soft-lock's device state).
+ * The shared bounds are shortened through their exposed seams so the
+ * suite can assert the rescue, not wait it out in full. */
 function bootDead(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });
@@ -90,8 +90,7 @@ function choices(doc) { return [...doc.querySelectorAll('.sq-choice')]; }
 function chips(doc) { return [...doc.querySelectorAll('.sq-chip')]; }
 function stat(dom) { return dom.window.ShapeQuest.statText(); }
 function done(dom, n) { return stat(dom).includes('Encounters completed: ' + n); }
-/* The arrival-state pins, shared by every arrival below: no banner, no
- * result mark, nothing pressed or previewed, the ✓ hidden. */
+/* The arrival-state pins, shared by every arrival below. */
 function noStale(doc, label) {
   eq(doc.getElementById('celebrate-banner').hidden, true, label + ': no banner stands');
   ok(!doc.querySelector('.sq-result'), label + ': no result mark stands');
@@ -104,9 +103,9 @@ function noStale(doc, label) {
  * treatment from the shared source (#321) — its ready rule, like Word's,
  * declares no face at all (the whites list paints it; the green ring is its
  * border rule; the glow is the shared pulse keyframes), the check asset is
- * never recoloured, and no filled-green (or shapes-specific) ready variant
- * survives. Plus the tried treatment's static half: Word's `locked` class,
- * its exact grey, and the encounter-state retirement. */
+ * never recoloured, and no filled-green ready variant survives. Plus the
+ * spent treatment's static half: Word's `locked` class and grey, and the
+ * shared-ledger spend. */
 function submitFaceContracts() {
   const readyRule = harmony.slice(
     harmony.indexOf('#sq-submit.wq-submit-ready'),
@@ -116,21 +115,25 @@ function submitFaceContracts() {
   ok(!harmony.includes('background:#17643F'), 'no filled-green ready face remains in the harmony sheet');
   ok(!harmony.includes('brightness(0) invert(1)'), 'no rule recolours the prepared check asset');
   ok(css.includes('.sq-choice.locked') && css.includes('.sq-chip.locked') && css.includes('opacity: .35'),
-    'a tried item wears Word\u2019s locked grey (.35) in both directions');
-  ok(controllerSrc.includes('cur.tried'), 'the controller retires a wrong-submitted item on the encounter state');
+    'a spent item wears Word\u2019s locked grey (.35) in both directions');
+  ok(controllerSrc.includes('SolveSubmitLedger.forCur') && controllerSrc.includes('recordWrong'),
+    'the controller spends a wrong submit in the shared ledger, not a page-local book');
+  ok(html.includes('solve-submit-ledger.js'), 'the page loads the shared submit ledger');
 }
 
-/* A retired item's pins, shared by every wrong-submit drive: disabled and
- * marked locked, and clicking it stands no preview and completes nothing. */
+/* A spent item's pins, shared by every wrong-submit drive: NOT disabled
+ * (hearing never ends — it stays tappable, and its tap speaks; the speech
+ * itself is counted at the door in shape-quest-hearing.test.cjs), marked
+ * locked, and clicking it stands no preview and completes nothing. */
 async function retiredCannotReturn(dom, btn, doneN, label) {
   const doc = dom.window.document;
-  ok(btn.disabled && btn.classList.contains('locked'),
-    label + ': the wrong-submitted item is retired — disabled, marked locked');
+  ok(!btn.disabled && btn.classList.contains('locked'),
+    label + ': the wrong-submitted item is spent — locked, never disabled');
   btn.click();
   await settle();
   ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden,
-    label + ': a retired item cannot be previewed again');
-  eq(done(dom, doneN), true, label + ': a retired item cannot be submitted again');
+    label + ': a spent item cannot be previewed again');
+  eq(done(dom, doneN), true, label + ': a spent item cannot be submitted again');
 }
 
 function contracts() {
@@ -253,9 +256,7 @@ async function main() {
 
 /* ---- session transition (Matt, 2026-12-30): advance via Next — through
  * the pattern visit when one is due — and land in the NEXT exercise
- * (directions alternate, so find-name) with nothing stale standing: no
- * banner, no Next, no selected/result-marked choice, no shape cards
- * over the name chips. ---- */
+ * (directions alternate, so find-name) with nothing stale standing. ---- */
 async function transition(dom) {
     const doc = dom.window.document;
     let arrived = false;
@@ -292,7 +293,7 @@ async function transition(dom) {
     ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden,
       'a wrong submit consumes the preview and hides the ✓');
     ok(chips(doc).filter((b) => b !== wrongChip).every((b) => !b.disabled && !b.classList.contains('locked')),
-      'the rest stay live when one chip retires');
+      'the rest stay live when one chip is spent');
     await retiredCannotReturn(dom, wrongChip, 1, 'transition');
     chips(doc).find((b) => b.dataset.shapeId === shown).click();
     await settle();
@@ -327,11 +328,10 @@ async function main2() {
   }
 }
 
-/* Direction B, the submit half: a wrong chip tapped
- * completes nothing, locks nothing; submitted, it runs the
- * shared wrong response once, consumes the preview, spends
- * the clean first submit AND retires that chip (the tried
- * treatment); the target's submit then completes. */
+/* Direction B, the submit half: a wrong chip tapped completes
+ * nothing, locks nothing; submitted, it runs the shared wrong
+ * response once, consumes the preview, and spends the clean
+ * first submit AND that chip in the shared ledger. */
 async function main2Finish(dom) {
     const doc = dom.window.document;
     const other = chips(doc).find((b) => b.dataset.shapeId !== 'pentagon');
@@ -342,21 +342,21 @@ async function main2Finish(dom) {
     ok(chips(doc).every((b) => !b.disabled), 'a chip tap locks nothing');
     eq(doc.getElementById('celebrate-banner').hidden, true, 'a chip tap earns no celebration');
     /* Preview taps BEFORE any submit are free, however
-     * often repeated: re-tapping the previewed chip retires
+     * often repeated: re-tapping the previewed chip spends
      * nothing. */
     other.click(); other.click();
     await settle();
     ok(chips(doc).every((b) => !b.disabled && !b.classList.contains('locked')),
-      'repeated preview taps retire nothing — only a wrong submit does');
+      'repeated preview taps spend nothing — only a wrong submit does');
     doc.getElementById('sq-submit').click();
     await settle();
     eq(done(dom, 0), true, 'a wrong submit completes nothing');
     ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden &&
         !doc.getElementById('sq-submit').classList.contains('wq-submit-ready'),
       'a wrong submit consumes the preview, hides the ✓ and drops its ready face');
-    /* The tried treatment (Word's tried keys, mirrored): the wrong-submitted
-     * chip stops being a button for the rest of the exercise, while every
-     * other chip, the target included, stays live. */
+    /* The spent treatment (the shared ledger's exclusion, Word's spent
+     * face): the wrong-submitted chip can never preview or submit again,
+     * while every other chip, the target included, stays live. */
     ok(chips(doc).filter((b) => b !== other).every((b) => !b.disabled && !b.classList.contains('locked')),
       'the other chips stay live after a wrong submit');
     await retiredCannotReturn(dom, other, 0, 'find-name');
@@ -374,12 +374,13 @@ async function main2Finish(dom) {
     ok(stat(dom).includes('First-submit completions: 0'), 'the earlier wrong submit spent the first-submit credit');
 }
 
-/* ---- Direction A wrong submit: the tried treatment ----
- * Preview taps are free and unlimited; a wrong ✓ submit retires exactly
- * that shape card (disabled, locked/greyed, un-previewable,
- * un-submittable) for the rest of the exercise; the rest stay live, the
- * correct submit after a wrong one completes normally with its credit
- * spent, and the NEXT exercise starts with nothing retired. */
+/* ---- Direction A wrong submit: the spent treatment ----
+ * Preview taps are free and unlimited; a wrong ✓ submit spends exactly
+ * that shape card in the shared ledger (locked/greyed, un-previewable,
+ * un-submittable — never disabled) for the rest of the exercise; the
+ * rest stay live, the correct submit after a wrong one completes
+ * normally with its credit spent, and the NEXT exercise starts with
+ * a clean ledger. */
 async function mainWrongA() {
   const dom = boot('https://mathachoo.com/test/shape-quest.html' +
     '#v=1&kind=shapes&shape=circle&dir=find-shape');
@@ -390,7 +391,7 @@ async function mainWrongA() {
   wrong.click(); wrong.click(); wrong.click();
   await settle();
   ok(choices(doc).every((b) => !b.disabled && !b.classList.contains('locked')),
-    'wrong-A: repeated preview taps retire nothing');
+    'wrong-A: repeated preview taps spend nothing');
   doc.getElementById('sq-submit').click();
   await settle();
   eq(done(dom, 0), true, 'wrong-A: a wrong submit completes nothing');
@@ -404,7 +405,7 @@ async function mainWrongA() {
   await settle(); await settle();
   ok(done(dom, 1), 'wrong-A: the correct submit after a wrong one completes normally');
   ok(stat(dom).includes('First-submit completions: 0'), 'wrong-A: the wrong submit spent the first-submit credit');
-  /* Reset: advance to the next exercise and find nothing retired standing there. */
+  /* Reset: advance to the next exercise and find nothing spent standing there. */
   await until(() => !doc.getElementById('celebrate-banner').hidden, 'wrong-A: the party presents');
   let fresh = false;
   for (let i = 0; i < 6 && !fresh; i++) {
@@ -417,7 +418,7 @@ async function mainWrongA() {
   }
   ok(fresh, 'wrong-A: advancing lands in the next exercise');
   ok(chips(doc).every((b) => !b.disabled && !b.classList.contains('locked')) && !doc.querySelector('.locked'),
-    'wrong-A: the new exercise resets — nothing stands retired');
+    'wrong-A: the new exercise resets — nothing stands spent');
   dom.window.close();
 }
 
@@ -432,10 +433,9 @@ async function prodArrival() {
 }
 
 async function main3() {
-  /* ---- trio integrity, every shape × both directions ----
-   * One trio list per exercise: each choice's label, data id, spoken name
-   * and (Direction A) artwork all name the SAME shape; Direction B chips
-   * carry no artwork at all. */
+  /* ---- trio integrity, every shape × both directions: each choice's
+   * label, data id, spoken name and (A) artwork name the SAME shape;
+   * Direction B chips carry no artwork at all. */
   for (const id of ORDER) {
     for (const dir of ['find-shape', 'find-name']) {
       const dom = boot('https://mathachoo.com/test/shape-quest.html' +
@@ -475,8 +475,7 @@ async function main3() {
 
 /* ---- dead audio: a correct submit can NEVER soft-lock
  * (Matt, 2026-12-30, build b048142). With every speech await hanging,
- * the celebration must still present within a bounded time, Next present
- * and enabled, and Next must advance. Both directions. */
+ * the celebration must still present in bounded time; Next advances. */
 async function deadDrive(url, targetId, listFn, label) {
   const dom = bootDead(url);
   const doc = dom.window.document;
@@ -520,14 +519,15 @@ async function deadAudio() {
  * rect INCLUDES the translate it currently renders at, its
  * computed transform reports that same translate (matrix
  * form in one drive, the translateX string in the other),
- * and the rendered translate LAGS the applied one by one settle —
- * the .18s travel means a tap-time read sees the OLD seat. That lag
- * is the condition the first build mis-measured: it read the raw rect
- * and set the delta as the absolute seat, so each re-seat landed at
- * target − previous seat (live drive of build 3fa36e7, centres
- * 106/270/438: L→M→R→L seated 106/438/270/106, and a far previous
- * seat walked the ✓ off screen). The seat must be computed from the
- * UNTRANSFORMED centre, absolutely, so this sequence is exact and re-seats never drift. ---- */
+ * and the rendered translate LAGS the applied one by one
+ * settle — the .18s travel means a tap-time read sees the
+ * OLD seat, the condition the first build mis-measured (it
+ * read the raw rect and set the delta as the absolute seat,
+ * so each re-seat landed at target − previous seat: live
+ * drive of build 3fa36e7, centres 106/270/438, L→M→R→L
+ * seated 106/438/270/106, and a far previous seat walked
+ * the ✓ off screen). The seat must be computed from the
+ * UNTRANSFORMED centre, absolutely, so re-seats never drift. ---- */
 function stubRect(el, left, width) {
   el.getBoundingClientRect = () => ({ left, width, right: left + width, top: 0, bottom: 64, height: 64 });
   Object.defineProperty(el, 'offsetWidth', { value: width, configurable: true });
