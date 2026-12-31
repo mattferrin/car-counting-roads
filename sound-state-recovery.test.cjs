@@ -314,7 +314,7 @@ const shapeScripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers
   'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-sound-judge.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-voices.js', 'reading-submit.js', 'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
+  'solve-session.js', 'counting-voices.js', 'reading-submit.js', 'solve-submit-ledger.js', 'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
   .map(read);
 function bootShape(fetchImpl, opts) {
   opts = opts || {};

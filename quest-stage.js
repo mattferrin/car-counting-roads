@@ -38,13 +38,9 @@
  *   'inverse-direct'   the boot's fresh inverse pair;
  *   'inverse-stage'    the pair's in-place second stage;
  *   'win-replay'       the presentation branch's
- *                      committed-win replay (a review);
- *   'journey-review'   showJourney's entry review board.
+ *                      committed-win replay (a review).
  *
- * M1 — THE REVIEW KIND. showJourney's entry display
- * board (the last completed exercise painted at page
- * entry ahead of "Your next mystery is ready.") is NOT
- * an entry paint any more: any paint carrying
+ * M1 — THE REVIEW KIND. Any paint carrying
  * opts.display is a kind:'review' spec — a declared
  * re-presentation of a COMPLETED exercise, never
  * confusable with a deal. A review spec claims NO audio
@@ -53,9 +49,18 @@
  * warmLookAgain, and skips the PowerOfTen authorize, so
  * it moves no planner/session bookkeeping either) —
  * that cleanliness is pinned in solve-stage.test.cjs.
- * The win replay in win-sequence.js's presentCommitted
- * enters through the same review kind, as the
- * 'win-replay' source, not as a side paint.
+ * The review kind's only producer is the win replay in
+ * win-sequence.js's presentCommitted, entering as the
+ * 'win-replay' source. showJourney's entry display
+ * board — M1's original second producer, the
+ * 'journey-review' source — was converted away on
+ * 2026-12-30 under Matt's transition ruling (a moment
+ * of nothing beats a moment of the wrong exercise):
+ * showJourney now deals nothing at entry, so a
+ * continuation or presentation entry commits the entry
+ * kind below and the incoming exercise is the first
+ * exercise painted; the 'journey-review' name is
+ * retired with the board.
  *
  * THE ENTRY KIND. A boot whose entry surface is not an
  * exercise (the pattern-entry fork, a continuation or a

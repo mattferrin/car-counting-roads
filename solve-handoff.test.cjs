@@ -102,7 +102,7 @@ const shapeScripts = ['profiles.js', 'word-quest-settings.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-voices.js', 'reading-submit.js',
+  'solve-session.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
   'solve-stage.js', 'shape-stage.js', 'shape-quest.js'].map(read);
 function bootShape(url, seedStorage) {
   const dom = new JSDOM(shapeHtml, { url, runScripts: 'dangerously',
@@ -222,7 +222,7 @@ async function exitDrive() {
     { [PLAN_KEY]: JSON.stringify(plan) });
   const doc = dom.window.document;
   await settle();
-  eq(doc.getElementById('shape-prompt').textContent, 'Circle',
+  eq(doc.getElementById('shape-prompt').textContent, 'circle.',
     'drive: the plan arrival deals Circle');
   const expected = await winCircleAndPick(dom, doc);
 
@@ -248,7 +248,7 @@ async function exitDrive() {
     'exit: the standing stash survives for its landing');
   ok(dom.window.ShapeQuest.statText().includes('Encounters completed: 1'),
     'exit: no second shape was dealt on the way out');
-  eq(doc.getElementById('shape-prompt').textContent, 'Circle',
+  eq(doc.getElementById('shape-prompt').textContent, 'circle.',
     'exit: the surface still stands on the completed exercise');
   const stored = dumpStorage(dom);
   dom.window.close();
@@ -275,7 +275,8 @@ async function returnDrive(exit) {
    * deal is one of them — never the settled Circle
    * resurrected — and that the deal's bookkeeping landed:
    * the dealt entry's counter reset to 0. */
-  const dealt = doc.getElementById('shape-prompt').textContent.toLowerCase();
+  const dealt = doc.getElementById('shape-prompt').textContent
+    .toLowerCase().replace(/\.$/, '');
   ok(dealt === 'square' || dealt === 'triangle',
     'return: the first deal is a restored-rotation candidate (' +
     dealt + '), not the settled Circle');

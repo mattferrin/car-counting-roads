@@ -102,14 +102,14 @@
 }
 .sq-chip:disabled { opacity: .55; }
 
-/* A tried item (retired by a wrong ✓ submit, both
- * directions): Word Solve's tried-key treatment, mirrored —
- * the controller marks it with the same `locked` class
- * Word's keyboard sync puts on a tried key, disables it
- * (the shared :disabled rule in the harmony sheet flattens
- * its ledge, so it no longer presents as a live button),
- * and this grey is Word's own: .wq-key-live.locked's
- * opacity .35 at cursor default. It is a state rule, not a
+/* A spent item (a wrong ✓ submit spent it, both
+ * directions): the shared ledger's exclusion wears Word
+ * Solve's spent face — the same `locked` class and grey
+ * as Word's tried keys and spent chips (.wq-key-live.locked,
+ * .wq-chip-locked): opacity .35 at cursor default. It is
+ * NOT disabled: hearing never ends, so the item stays
+ * tappable and speaks its name on every tap; only its
+ * preview and submit are gone. It is a state rule, not a
  * face repaint — the item keeps its Button Whites face. */
 .sq-choice.locked, .sq-chip.locked { opacity: .35; cursor: default; }
 

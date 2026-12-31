@@ -23,9 +23,18 @@
  * - THE MODEL is the separate-submit one (Matt, 2026-12-30,
  *   Word Solve's PR #312 model, adopted for numbers): a tap
  *   on a chip only HEARS and PREVIEWS — the picked quantity
- *   speaks its own number name once and the chip stands
- *   ringed as the preview; tapping another chip moves the
- *   preview. Nothing is scored, nothing locks, no choice
+ *   COUNTS ITSELF ALOUD, one, two, three, each of its
+ *   objects lighting in turn, and the chip stands ringed
+ *   as the preview; tapping another chip moves the preview.
+ *   It never speaks its bare number name: the prompt
+ *   already says the name ("Find this many: three"), so a
+ *   chip answering "three" would let her match echo to
+ *   echo and never count at all (Matt, 2026-12-30, the
+ *   answer-giveaway ruling: a tap may speak a label, never
+ *   the unknown — and a group's count is not a label, it
+ *   exists only by counting; the count is the scaffold,
+ *   and she still has to track it and compare it against
+ *   the given). Nothing is scored, nothing locks, no choice
  *   retires, and the target tap completes nothing. The ✓
  *   under the PREVIEWED choice is the answer (it moves
  *   with the preview — the co-location rule): it exists
@@ -33,7 +42,7 @@
  *   armed green like encoding's check. Only a submit can be right or
  *   wrong, and scoring keys off the first submit: a wrong
  *   submit — the rival included — earns the picked
- *   quantity's name once and nothing else (Matt's near-miss
+ *   quantity counted aloud and nothing else (Matt's near-miss
  *   correction, 2026-12-29: no "Almost!", no fact, no chant
  *   of its own, no lock — a quantity either is the count
  *   or it isn't), and only the first-try credit is spent.
@@ -46,9 +55,12 @@
  *   stood and the same chip could be submitted forever.)
  *   Its HEARING is not revoked (Matt's correction,
  *   2026-12-30: submitting is once; hearing is never
- *   revoked by a submit): a tap on the spent chip speaks
- *   its quantity's name once — the hear-once of its
- *   non-choice life — and previews nothing.
+ *   revoked by a submit) — and hearing never ends: a
+ *   tap on the spent chip counts its quantity aloud
+ *   on EVERY tap, and previews nothing. (The
+ *   ledger's hear-once book briefly rationed this to
+ *   one hearing; with this surface converted it had
+ *   no consumers left and is retired.)
  */
 (function () {
   'use strict';
@@ -163,7 +175,14 @@
       b.dataset.role = item.role;
       b.setAttribute('aria-label', item.value + ' ' +
         (S.theme && S.theme() === 'mermaids' ? 'mermaids' : 'cars'));
-      b.appendChild(S.carGroup(item.value, cur.stage <= 2, 'mini'));
+      var group = S.carGroup(item.value, cur.stage <= 2, 'mini');
+      b.appendChild(group);
+      /* The chip's own objects, held for the count-aloud's
+       * light: every object carries its counting rank as
+       * data-count, the index the encoding scene's counted
+       * light-up consumes. */
+      item.carEls = Array.prototype.slice.call(
+        group.querySelectorAll('.cq-car'));
       b.addEventListener('click', function () { onDecodePick(b, item); });
       col.appendChild(b);
       col.appendChild(S.el('div', 'cq-submit-slot'));
@@ -173,24 +192,56 @@
     syncSubmit(); // the new encounter's preview is null: submit hidden
   }
 
+  /* The count-aloud's light: the counted chip's own
+   * objects, lit in turn as the count reaches them — the
+   * encoding scene's counted light-up (lightCars there),
+   * worn by the chip the count is about. A new count
+   * clears every chip's light first, so no chip keeps a
+   * previous count's glow; a submit clears it too, and a
+   * new encounter rebuilds the chips outright. */
+  function unlightChips() {
+    var lit = S.$('decode-choices').querySelectorAll('.cq-car-lit');
+    Array.prototype.forEach.call(lit, function (carEl) {
+      carEl.classList.remove('cq-car-lit');
+    });
+  }
+  function lightChip(item, upto) {
+    if (!item.carEls) return;
+    item.carEls.forEach(function (carEl) {
+      if (Number(carEl.dataset.count) <= upto) {
+        carEl.classList.add('cq-car-lit');
+      }
+    });
+  }
+  /* Count this chip's group aloud through the shared
+   * door: the steps alone, each object lighting as its
+   * step sounds — never the bare total (see the header).
+   * The empty chip's count is the lone zero step: it
+   * says "zero" and lights nothing, as zero counts do. */
+  function countAloud(item) {
+    unlightChips();
+    S.countAloud(item.value, function (v) { lightChip(item, v); });
+  }
+
   function onDecodePick(btn, item) {
     if (btn.disabled || S.cur().done || S.resultLocked()) return;
     /* A spent chip never previews again — but its
-     * hearing survives the submit (Matt's correction,
-     * 2026-12-30): one hearing in its non-choice role,
-     * the ledger's hear-once, and nothing else. */
+     * hearing survives the submit, and never ends
+     * (Matt, 2026-12-30): in its non-choice role it
+     * counts its group aloud on every tap, and nothing
+     * else — no preview, no submit, ever. */
     if (S.ledger().excluded(item.value)) {
-      if (S.ledger().hear(item.value)) S.speakWrongName(item.value);
+      countAloud(item);
       return;
     }
-    /* Hear and preview: the picked quantity speaks its own
-     * number name once, unlocked — every choice stays live
-     * while it sounds, and the next tap cuts it at the
-     * speech door — and the chip stands ringed as the
-     * preview (the pad's result-ring treatment, worn here
-     * by the not-yet-committed choice). Tapping another
-     * chip moves the preview; re-tapping this one just
-     * hears it again. No state changes beyond the preview
+    /* Hear and preview: the picked quantity counts itself
+     * aloud, unlocked — every choice stays live while it
+     * counts, and the next tap cuts it at the speech
+     * door — and the chip stands ringed as the preview
+     * (the pad's result-ring treatment, worn here by the
+     * not-yet-committed choice). Tapping another chip
+     * moves the preview; re-tapping this one just counts
+     * it again. No state changes beyond the preview
      * itself: scoring waits for the submit. */
     var cur = S.cur();
     cur.preview = item;
@@ -199,38 +250,40 @@
     Array.prototype.forEach.call(chips, function (chip) {
       chip.classList.toggle('cq-preview', chip === btn);
     });
-    S.speakWrongName(item.value);
+    countAloud(item);
     syncSubmit();
   }
 
   /* The ✓ press — decoding's only answer. The target
    * completes the encounter (finishDecode, the reward
    * exactly as a correct tap used to bring it); anything
-   * else is a wrong submit: the previewed quantity's name
-   * once, the first-try credit spent — and the chip is
-   * spent with it (the ledger): the preview clears off
-   * it and it can never be previewed or submitted again
-   * in this exercise, so no choice is ever submitted
-   * twice. (Its one remaining hearing lives in
-   * onDecodePick.) */
+   * else is a wrong submit: the previewed quantity
+   * counted aloud, the first-try credit spent — and the
+   * chip is spent with it (the ledger): the preview
+   * clears off it and it can never be previewed or
+   * submitted again in this exercise, so no choice is
+   * ever submitted twice. (Its hearing lives on in
+   * onDecodePick — every tap counts it aloud, none
+   * previews or submits.) */
   function onDecodeSubmit() {
     var cur = S.cur();
     if (!cur || cur.done || !cur.preview || S.resultLocked()) return;
+    unlightChips(); // a submit ends the standing count's light
     if (cur.preview.role === 'target') { finishDecode(cur.previewEl); return; }
     cur.clean = false;
     S.ledger().recordWrong(cur.preview.value);
     var btn = cur.previewEl;
-    var value = cur.preview.value;
+    var item = cur.preview;
     cur.preview = null;
     cur.previewEl = null;
     /* The spent face: muted, and never the preview's
-     * ring again. It stays tappable — for its one
-     * remaining hearing (onDecodePick), never a submit. */
+     * ring again. It stays tappable — to hear on every
+     * tap (onDecodePick), never a submit. */
     if (btn) {
       btn.classList.remove('cq-preview');
       btn.classList.add('cq-spent');
     }
-    S.speakWrongName(value);
+    countAloud(item);
     syncSubmit(); // no preview stands: the check goes home, hidden
   }
 

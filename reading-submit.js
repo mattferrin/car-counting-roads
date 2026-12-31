@@ -18,6 +18,12 @@
  * key's place, so it holds that seat permanently and is
  * inert — disabled, the keyboard's own grammar and the
  * house rule's stated exception — until a preview stands).
+ * On the DECODING surface its presence derives from the
+ * armed state too (Matt, 2026-12-30): it does not appear
+ * until a picture preview stands — hidden until submittable
+ * — because there the armed-but-seated key went unfound
+ * among the trace keys while the eye finished at the
+ * pictures (which now stand above the keyboard).
  * Only a submit can be right or wrong, and only a submit
  * is scored: the rotation's signal is the first SUBMIT,
  * never a tap (the controllers compute it; this module
@@ -47,7 +53,12 @@
    * button is a keyboard key (deps.seated) — it never
    * leaves its Enter seat, so its state is the disabled
    * flag itself (inert until a preview stands, the house
-   * rule's stated exception for a keyboard key); another
+   * rule's stated exception for a keyboard key) — plus, when
+   * deps.mode reports the decoding surface, the hidden flag
+   * over the same derivation: no preview, no ✓ anywhere on
+   * that surface; a preview stands, the key appears in its
+   * seat wearing the ready face and the shared pulse.
+   * Encoding's seat never hides. Another
    * subject page (Shape Solve, 2026-12-30) passes its own
    * row/button elements through deps.row / deps.btn and
    * keeps the row's hide-don't-disable visibility — the
@@ -64,7 +75,17 @@
       var c = deps.cur();
       var live = !!(c && !c.complete && !c.done && c.preview);
       if (row) row.hidden = !live;
-      if (deps.seated) btn.disabled = !live;
+      if (deps.seated) {
+        btn.disabled = !live;
+        /* Decoding's appearance rule, over the same armed
+         * derivation: the key is present on that surface
+         * exactly while a preview stands. The seat itself
+         * never moves and no key's geometry changes —
+         * word-quest.css renders this button's hidden state
+         * as the empty seat (visibility), so the trace's
+         * measured places and the home row's span stand. */
+        btn.hidden = !!(deps.mode && deps.mode() === 'decoding' && !live);
+      }
       btn.classList.toggle('wq-submit-ready', live);
     }
     btn.addEventListener('click', function () { deps.submit(); });
@@ -168,7 +189,15 @@
       var item = deps.previewItem();
       deps.clearPreview();
       if (!item) { deps.syncSubmit(); return; }
-      if (item.role === 'target') { deps.finishDecode(); return; }
+      if (item.role === 'target') {
+        deps.finishDecode();
+        /* The button's state is a derivation, re-run at the
+         * completion like everywhere else: the encounter is
+         * done and no preview stands, so the ✓ settles —
+         * on the decoding surface that means it withdraws. */
+        deps.syncSubmit();
+        return;
+      }
       deps.ledger().recordWrong(item.id);
       deps.paintExcluded();
       if (item.role === 'rival') {

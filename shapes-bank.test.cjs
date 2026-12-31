@@ -63,7 +63,7 @@ const zero = () => 0;
       eq(s.points.length, 5, 'star: five point markers for the trace');
       eq(s.segments.length, 1, 'star: one outline path under its points');
     } else {
-      eq(s.segments.length, 1, `${id}: one unbroken loop to trace`);
+      eq(s.segments.length, 1, `${id}: one unbroken loop, never traced by a count`);
     }
     const svg = B.svgFor(s);
     ok(svg.includes('viewBox="0 0 100 100"'), `${id}: own-drawn SVG`);
@@ -83,31 +83,59 @@ const zero = () => 0;
 /* ---- the chant as data: whole → counted → whole ---- */
 {
   eq(B.chantText(B.shape('square')),
-    'Square — one, two, three, four sides — square!', 'square chant');
+    'Square — zero, one, two, three, four sides — square!',
+    'square chant: the count starts from zero');
   eq(B.chantText(B.shape('triangle')),
-    'Triangle — one, two, three sides — triangle!', 'triangle chant');
+    'Triangle — zero, one, two, three sides — triangle!', 'triangle chant');
+  eq(B.chantText(B.shape('rectangle')),
+    'Rectangle — zero, one, two, three, four sides — rectangle!',
+    'rectangle chant');
+  eq(B.chantText(B.shape('diamond')),
+    'Diamond — zero, one, two, three, four sides — diamond!', 'diamond chant');
   eq(B.chantText(B.shape('circle')),
-    'Circle — zero sides, zero corners — circle!', 'circle: the zero chant');
+    'Circle — circle!', 'circle does not count: whole, whole, no middle');
   eq(B.chantText(B.shape('oval')),
-    'Oval — zero sides, zero corners — oval!', 'oval: the zero chant, name is oval');
+    'Oval — oval!', 'oval does not count; its name is oval');
   eq(B.chantText(B.shape('heart')),
-    'Heart — zero sides, zero corners — heart!', 'heart: the zero chant');
+    'Heart — heart!', 'heart does not count');
   eq(B.chantText(B.shape('star')),
-    'Star — one, two, three, four, five points — star!', 'star counts its points');
+    'Star — zero, one, two, three, four, five points — star!',
+    'star counts its points, from zero');
   eq(B.chantText(B.shape('pentagon')),
-    'Pentagon — one, two, three, four, five sides — pentagon!', 'pentagon chant');
-  deep(B.countSteps(B.shape('circle')), [0], 'zero shapes count the one zero');
-  deep(B.countSteps(B.shape('square')), [1, 2, 3, 4], 'square counts to four');
+    'Pentagon — zero, one, two, three, four, five sides — pentagon!',
+    'pentagon chant');
+  /* The non-counting shapes stand outside the counting frame
+   * entirely (Matt, 2026-12-30): no shape declares a 'zero'
+   * count, and their chants carry no count language and no
+   * steps — they are named, never counted. */
+  ok(B.SHAPES.every((s) => s.countKind !== 'zero'),
+    "no shape declares the retired 'zero' countKind");
+  for (const id of ['circle', 'oval', 'heart']) {
+    const s = B.shape(id);
+    eq(s.countKind, 'none', `${id}: a non-counting kind`);
+    deep(B.countSteps(s), [], `${id}: no counted steps`);
+    eq(B.chantPlan(s).filter((p) => p.part === 'step').length, 0,
+      `${id}: the plan has no steps`);
+    ok(!/sides|corners/.test(B.chantText(s)),
+      `${id}: the chant names no sides or corners`);
+  }
+  deep(B.countSteps(B.shape('square')), [0, 1, 2, 3, 4],
+    'square counts from zero to four');
   const plan = B.chantPlan(B.shape('square'));
   eq(plan[0].part, 'whole', 'plan opens with the whole');
   eq(plan[plan.length - 1].part, 'whole', 'plan closes with the whole');
   deep(plan.filter((p) => p.part === 'step').map((p) => p.value),
-    [1, 2, 3, 4], 'plan steps are the counted sides');
+    [0, 1, 2, 3, 4], 'plan steps are zero, then the counted sides');
   deep(plan.filter((p) => p.part === 'step').map((p) => p.trace),
-    [0, 1, 2, 3], 'each counted side traces its own segment');
+    [null, 0, 1, 2, 3],
+    'zero traces nothing; each side from one traces its own segment');
+  const zeroStep = plan.find((p) => p.part === 'step');
+  ok('trace' in zeroStep && zeroStep.trace === null,
+    'the zero step carries an explicit trace: null, not an omitted field');
   const starPlan = B.chantPlan(B.shape('star'));
   deep(starPlan.filter((p) => p.part === 'step').map((p) => p.trace),
-    [0, 1, 2, 3, 4], 'star steps trace its five points');
+    [null, 0, 1, 2, 3, 4],
+    'star: zero traces nothing, then its five points in order');
 }
 
 /* ---- trios: target + true rival + one other, introduced only ---- */

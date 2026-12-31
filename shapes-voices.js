@@ -10,9 +10,11 @@
  *
  * Canonical-or-silent, exactly like every Solve door: the
  * shape's whole name is a canonical clip
- * (audio/<voice>/shape-<id>.mp3) or it is silence — paced,
- * so the chant's rhythm survives a missing clip, and never
- * a device voice. The chant's counted steps are the
+ * (audio/<voice>/shape-<id>.mp3 — generated and Whisper-
+ * verified in both voices by
+ * scripts/generate-shape-clips.py) or it is silence —
+ * paced, so the chant's rhythm survives a missing clip,
+ * and never a device voice. The chant's counted steps are the
  * canonical counting number sprites through the transport's
  * slice(), and the praise pair is the canonical praise
  * phrases — no new number or praise inventory exists.

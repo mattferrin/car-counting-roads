@@ -4,21 +4,19 @@
  * shared machinery the way Count Solve declares numbers. The page
  * wears the app's own chrome, presents its question in the shared
  * equation bar and celebrates through the shared QuestCelebration
- * system (word-quest-celebration.js via solve-party.js) with the
- * app's own opening and closing songs — nothing here has a song,
- * celebration or speech channel of its own. Speech goes through
- * the one Shapes door (shapes-voices.js: canonical name clips or
- * silence, the counted middle on the canonical number sprites, never
- * a device voice), and the first question waits behind the shared
- * framing gate (solve-framing.js), as Count Solve's does.
+ * system (word-quest-celebration.js via solve-party.js) — nothing
+ * here has a song, celebration or speech channel of its own.
+ * Speech goes through the one Shapes door (shapes-voices.js:
+ * canonical name clips or silence, the counted middle on the
+ * canonical number sprites, never a device voice), and the first
+ * question waits behind the shared framing gate (solve-framing.js).
  *
  * The two directions: find-shape (A) — the shape's name is spoken
- * (canonical clip, when it exists) and shown; three shape choices
- * appear: the target, its true rival, and one other, drawn only
- * from shapes already introduced. find-name (B) — the shape is shown
- * with no name given; three NAME CHIPS appear, carrying the name text
- * only, never shape artwork (the target stands once, in the display;
- * a shape inside a choice would give the answer away).
+ * and shown; three shape choices appear: the target, its true
+ * rival, and one other, drawn only from shapes already introduced.
+ * find-name (B) — the shape is shown with no name given; three
+ * NAME CHIPS appear, carrying the name text only, never shape
+ * artwork (a shape inside a choice would give the answer away).
  *
  * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, approved for Word
  * Solve and shipped there in #312, applied here the same day after
@@ -31,22 +29,25 @@
  * Only the ✓ button commits, through the shared submit door
  * (reading-submit.js's button factory, Word Solve's own mechanism;
  * the ✓ shows only while a preview stands). Praise, the wrong-pick
- * response and scoring run ONLY on the first submit: the rotation's signal
- * is the first SUBMIT, never a tap. (An earlier one-tap-answers draft was
- * built and discarded unpublished that morning.)
+ * response and scoring run ONLY on the first submit: the rotation's
+ * signal is the first SUBMIT, never a tap. (A one-tap-answers draft
+ * was built and discarded unpublished that morning.)
  *
  * A wrong SUBMIT follows the shared Count rule (post-#294): the
  * submitted shape's own name speaks once, and nothing else — no
  * "Almost!", no fact, no chant. The preview is consumed, AND the
- * submitted item is retired for the rest of the exercise — Word
- * Solve's tried-key treatment (reading-submit.js + reading-
- * keyboard.js, 2026-12-30): marked tried (the `locked` class,
- * greyed), disabled so it no longer presents as a live button (the
- * shared :disabled rule flattens its ledge), and it can neither be
- * previewed nor submitted again by any path. Preview taps BEFORE
- * any submit stay unlimited — only a wrong submit retires. Every
- * other item, the correct one included, stays live; a new exercise
- * starts with nothing retired. Praise ("Good job! You're right.")
+ * submitted item is SPENT for the rest of the exercise — the
+ * shared submit ledger's exclusion (solve-submit-ledger.js, the
+ * memory Word decoding and Count consume): marked spent (the
+ * `locked` class, greyed — Word's spent face), and it can neither
+ * be previewed nor submitted again by any path. But spent is
+ * unsubmittable only, never unhearable or unclickable (HEARING
+ * NEVER ENDS, Matt, 2026-12-30): the item is NOT disabled, and
+ * every later tap on it speaks its name again, like every tap
+ * on every other item. Preview taps BEFORE any submit stay
+ * unlimited — only a wrong submit spends. Every other item, the
+ * correct one included, stays live; a new exercise starts with
+ * a clean ledger. Praise ("Good job! You're right.")
  * belongs to the correct submit alone, and its sequence — praise,
  * then the shape's chant, whole -> counted -> whole while the
  * outline traces one side per number — is the one result the
@@ -55,10 +56,8 @@
  * The pattern step is the shared session's, hosted exactly as Count
  * Solve hosts it (shape-quest-pattern.js over solve-pattern-host.js).
  * The entry model is Count Solve's: the page boots on any arrival —
- * a well-formed /test/ state link seeds its session; a Solve plan
- * arrival (the picker's Play, or another Solve page's handoff) plays
- * its plan turn; anything else plays the ordinary session the
- * Parental Settings describe. There is no flag.
+ * a state link seeds its session, a Solve plan arrival plays its
+ * plan turn, anything else plays the ordinary session. No flag.
  */
 (function () {
   'use strict';
@@ -121,19 +120,21 @@
   }
   /* The choices' pressable state as a pure reflection of the
    * encounter state (Word Solve's keyboard sync): disabled
-   * exactly when the result lock holds, or cur.tried retires it. */
+   * exactly when the result lock holds — never for a spent
+   * choice, which wears the `locked` face and stays tappable
+   * so its name can be heard on every tap (hearing never
+   * ends); only its preview and submit are gone. */
   function syncChoiceStates() {
     Array.prototype.forEach.call(
       document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
-        var tried = !!(cur && cur.tried && cur.tried[b.dataset.shapeId]);
-        b.disabled = !!resultLock || tried;
-        b.classList.toggle('locked', tried);
+        var spent = !!(cur && ledger().excluded(b.dataset.shapeId));
+        b.disabled = !!resultLock;
+        b.classList.toggle('locked', spent);
       });
   }
   function syncResultLock() {
     syncChoiceStates();
-    /* The seat's disabled state is the arrival controls'
-     * render — never a per-seat write that could drift. */
+    /* The seat's disabled state is the arrival controls' render. */
     if (arrivalControls) arrivalControls.render();
   }
 
@@ -191,9 +192,8 @@
    * framing gate, and the seat through the ONE shared
    * arrival-controls pattern (solve-framing.js), whose single
    * phase state this block drives. This page's seat is the
-   * pattern's single (lower) seat, applying only to find-shape;
-   * the 'Listen' face it used to render in the question phase
-   * is retired (the pattern has no such face). Muted, the
+   * pattern's single (lower) seat, find-shape only; the retired
+   * 'Listen' face is the pattern's, not this page's. Muted, the
    * arrival opens at once. Later turns attempt no song. */
   var arrivalGate = window.SolveFraming ? window.SolveFraming.gate() : null;
   var arrivalControls = window.SolveFraming ? window.SolveFraming.arrivalControls({
@@ -281,6 +281,8 @@
 
   /* ---------- encounter state ---------- */
   var cur = null;
+  /* The encounter's wrong-submit ledger (solve-submit-ledger.js). */
+  function ledger() { return window.SolveSubmitLedger.forCur(cur); }
 
   /* ---------- the ✓ submit (the shared door) ----------
    * reading-submit.js's button factory — Word Solve's own mechanism —
@@ -304,17 +306,14 @@
    * or mid-transition (the .18s travel means a re-seat almost
    * always reads a moving button) — so the current translate,
    * read from the computed transform in the same synchronous
-   * pass (both reads describe the same instant), comes back
-   * off the rect before the delta is taken. The first build
-   * read the raw rect and set the delta as the seat, so every
-   * re-seat landed at target − previous seat: one seat away
-   * from the preview, or off the screen entirely when the
-   * previous seat was a far column (Matt's device, build
-   * 3fa36e7, live-driven L→M→R→L: centres 106/270/438 seated
-   * 106/438/270/106). Measured this way the seat is
-   * idempotent — N calls from any starting seat land the
-   * identical dx — so the resize path and the after-frame
-   * confirmation below can only agree or correct, never drift. */
+   * pass, comes back off the rect before the delta is taken.
+   * The first build read the raw rect and set the delta as the
+   * seat, so every re-seat landed at target − previous seat:
+   * one seat away, or off the screen entirely when the previous
+   * seat was a far column (Matt's device, build 3fa36e7,
+   * live-driven L→M→R→L: centres 106/270/438 seated
+   * 106/438/270/106). Measured this way the seat is idempotent
+   * — N calls from any starting seat land the identical dx. */
   function ownTranslateX(elm) {
     var t = (window.getComputedStyle && window.getComputedStyle(elm).transform) || '';
     var m = /^matrix3d\(([^)]*)\)$/.exec(t) || /^matrix\(([^)]*)\)$/.exec(t);
@@ -334,8 +333,7 @@
     btn.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
   }
   /* One after-frame confirmation per sync: a choice can still move after
-   * the synchronous seat (fonts, the pattern strip settling on a session
-   * return), and the absolute seat makes the re-measure safe to run. */
+   * the synchronous seat, and the absolute seat makes re-measuring safe. */
   var submitRaf = 0;
   function reseatSubmit() {
     if (submitRaf || !window.requestAnimationFrame) return;
@@ -349,7 +347,7 @@
   }
 
   function lightTrace(item) {
-    if (!cur || !cur.displayEl) return;
+    if (!cur || !cur.displayEl || item.trace === null) return;
     var sel = cur.shape.countKind === 'points'
       ? '[data-point="' + item.trace + '"]'
       : '[data-seg="' + item.trace + '"]';
@@ -372,26 +370,25 @@
     if (!shape) { beginTurn(); return; }
     var dir = session.directionFor();
     cur = { id: id, shape: shape, dir: dir, clean: true,
-      complete: false, preview: null, tried: {}, displayEl: null };
+      complete: false, preview: null, displayEl: null };
     $('encounter').hidden = false;
     hideCelebration();
     lastChant = '';
     var trio = Bank.trioFor(id, session.introducedIds(), Math.random);
     if (dir === 'find-shape') {
-      $('eq-prompt').textContent = 'Find this shape:';
-      $('shape-prompt').textContent = cap(shape.name);
-      $('shape-prompt').setAttribute('aria-label', 'Find this shape: ' + shape.name);
+      $('eq-prompt').textContent = 'Tap';
+      $('shape-prompt').textContent = shape.name + '.';
+      $('shape-prompt').setAttribute('aria-label', 'Tap ' + shape.name + '.');
       hideDisplay();
       buildShapeChoices(trio);
     } else {
-      $('eq-prompt').textContent = 'Find its name:';
+      $('eq-prompt').textContent = 'Tap the name.';
       $('shape-prompt').textContent = '?';
-      $('shape-prompt').setAttribute('aria-label', 'Which shape is this? Find its name.');
+      $('shape-prompt').setAttribute('aria-label', 'Tap the name.');
       showDisplay(shape);
       buildNameChoices(trio);
     }
-    /* A state link's preview seed: the named choice stands as this
-     * encounter's preview on arrival (no speech), so one ✓ tap submits it. */
+    /* A state link's preview seed stands on arrival (no speech). */
     if (session.firstPreview) {
       var seedBtn = choiceEl(session.firstPreview);
       if (seedBtn) { cur.preview = { id: session.firstPreview }; seedBtn.classList.add('sq-preview'); }
@@ -426,8 +423,7 @@
   function buildNameChoices(trio) {
     var zone = $('name-choices');
     zone.textContent = '';
-    /* Emptied, not merely hidden — see buildShapeChoices. Chips
-     * are built fresh: nothing marks one until an answer lands. */
+    /* Emptied, not merely hidden — see buildShapeChoices. */
     $('shape-choices').textContent = '';
     $('shape-choices').hidden = true;
     zone.hidden = false;
@@ -447,9 +443,11 @@
   /* A tap, either direction: HEAR + PREVIEW only — it speaks the name and
    * stands the dashed preview; tapping another swaps it. The ✓ alone answers. */
   function onPreviewTap(id, btn) {
-    /* A retired item neither previews nor sounds — Word's hear guard. */
-    if (btn.disabled || !cur || cur.complete || resultLock ||
-        (cur.tried && cur.tried[id])) return;
+    if (btn.disabled || !cur || cur.complete || resultLock) return;
+    /* A spent item keeps its voice (hearing never ends, Word
+     * decoding's spent-picture branch): its tap speaks the name
+     * and that is all — no preview stands for it. */
+    if (ledger().excluded(id)) { speakItemName(id); return; }
     cur.preview = { id: id };
     Array.prototype.forEach.call(
       document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
@@ -477,21 +475,23 @@
    * completes (praise + chant + celebration, in completeEncounter);
    * anything else is the shared wrong-pick rule — the submitted
    * shape's name spoken once, the clean first-submit spent — AND
-   * the submitted item retires (cur.tried): it leaves the board as
-   * a button for the rest of the exercise, every other item stays
-   * live. A retired item can never stand as a preview (the hear
-   * guard); the check below is the same backstop on the submit
-   * path. This submit is the scored signal: rotation.record reads
-   * cur.clean at completion, and only a wrong submit can dirty it. */
+   * the submitted item is spent in the shared ledger: excluded
+   * from preview and submit for the rest of the exercise, every
+   * other item stays live — and still hearable on every tap (the
+   * tap path's spent branch). A spent
+   * item can never stand as a preview; the check below is the
+   * same backstop on the submit path. This submit is the scored
+   * signal: rotation.record reads cur.clean at completion, and
+   * only a wrong submit can dirty it. */
   function submitAnswer() {
     if (!cur || cur.complete || resultLock || !cur.preview) return;
     var id = cur.preview.id;
     var btn = choiceEl(id);
     clearPreview();
-    if (cur.tried && cur.tried[id]) return;
+    if (ledger().excluded(id)) return;
     if (id === cur.id) { completeEncounter(btn); return; }
     cur.clean = false;
-    cur.tried[id] = true; // tried: the state sync retires it
+    ledger().recordWrong(id); // spent: the state sync paints its face
     syncChoiceStates();
     speakItemName(id);
   }

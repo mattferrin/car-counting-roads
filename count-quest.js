@@ -4,18 +4,18 @@
  * to the shared machinery the way Word Solve declares words.
  * It wears the app's own chrome, presents its question in
  * the shared equation bar and celebrates through the shared
- * QuestCelebration binding, with the app's own songs —
- * nothing here has a song, celebration or speech channel of
- * its own. The chant speaks from the canonical number
- * recordings (counting-voices.js, canonical-or-silent — no
- * device voice exists on this page); spoken only, never shown.
+ * QuestCelebration binding, with the app's own songs — no
+ * song, celebration or speech channel of its own. The chant
+ * speaks from the canonical number recordings
+ * (counting-voices.js, canonical-or-silent — no device
+ * voice exists on this page); spoken only, never shown.
  *
  * The session's shape is Solve's own: the exercise, then —
  * after every counted win — the shared session's pattern
  * step, hosted exactly as Word Solve hosts it
- * (count-quest-pattern.js over solve-pattern-host.js). This
- * page carries no pattern presentation of its own: its
- * former fork was removed on Matt's 2026-12-29 verdict.
+ * (count-quest-pattern.js over solve-pattern-host.js); no
+ * pattern presentation of its own (its former fork was
+ * removed on Matt's 2026-12-29 verdict).
  *
  * The entry model is Word Solve's: the page boots on any
  * arrival — a well-formed /test/ state link seeds its
@@ -45,10 +45,10 @@
 
   /* Entry: a validated /test/ state link seeds the session
    * and always wins — it never touches the plan. A plan
-   * arrival (the picker's Play, or another Solve page's
-   * handoff) carries no fragment, and the plan door names
-   * its operation instead. Every other arrival plays the
-   * ordinary session (below). */
+   * arrival (the picker's Play, or another page's handoff)
+   * carries no fragment; the plan door names its operation
+   * instead. Every other arrival plays the ordinary
+   * session (below). */
   function countOpsInForce() {
     var settings = (window.WordQuestSettings && window.WordQuestSettings.read)
       ? window.WordQuestSettings.read() : null;
@@ -101,9 +101,10 @@
    * this one state on every render (the board-done
    * pattern); the decoding chips are synced in place.
    * A WRONG pick never takes it (Matt's near-miss
-   * correction, 2026-12-29): its whole feedback is the
-   * picked number's name, spoken unlocked through
-   * speakWrongName below — every input stays live. */
+   * correction, 2026-12-29): its feedback is spoken
+   * unlocked — encoding's the picked digit's name,
+   * decoding's the picked group counted aloud — and
+   * every input stays live. */
   var resultLock = null; // { digit } on the pad, { chipEl } in decoding
   var replayLock = false; // Hear again's own lock, for its replay's lifetime
   function beginResult(mark) {
@@ -126,27 +127,40 @@
     } else if (cur) {
       buildPad();
     }
-    /* The seats' disabled state is the arrival controls'
-     * render (solve-framing.js) — never a per-seat write. */
+    /* The seats' disabled state is the arrival controls' render. */
     if (arrival) arrival.render();
   }
 
-  /* ---------- wrong-pick feedback ----------
-   * A wrong pick's name, tracked only so a later tap
-   * that starts no utterance of its own (an intermediate
-   * correct digit) can still cut it at the door: every
-   * speaking tap supersedes it there by construction,
-   * so this flag is the silent tap's cut, nothing more.
-   * The generation guards the race where a superseded
-   * name's done lands after its replacement started.
-   * No input is ever disabled by this. */
+  /* ---------- tap feedback ----------
+   * The feedback sound — an encoding pick's name, a
+   * decoding pick's count-aloud — tracked only so a
+   * later tap that starts no utterance of its own (an
+   * intermediate correct digit) can still cut it at the
+   * door: every speaking tap supersedes it there by
+   * construction, so this flag is the silent tap's cut,
+   * nothing more. The generation guards the race where
+   * a superseded sound's done lands after its
+   * replacement started. No input is ever disabled by
+   * this. Both shapes take the one bookkeeping
+   * (trackFeedback); the count-aloud is decoding's
+   * shape of it — the picked quantity counted aloud,
+   * never named (Matt, 2026-12-30: the bare name let
+   * the child echo-match the spoken prompt). */
   var feedbackGen = 0;
   var feedbackSounding = false;
-  function speakWrongName(value) {
+  function trackFeedback(run) {
     var gen = ++feedbackGen;
     feedbackSounding = true;
-    speakDigitName(value, function () {
+    run(function () {
       if (gen === feedbackGen) feedbackSounding = false;
+    });
+  }
+  function speakWrongName(value) {
+    trackFeedback(function (done) { speakDigitName(value, done); });
+  }
+  function speakCountAloud(value, onStep) {
+    trackFeedback(function (done) {
+      stepsWith(chantToken, value, onStep, done);
     });
   }
   function cutFeedback() {
@@ -186,13 +200,12 @@
   var exercisesDone = 0;
 
   /* ---------- the shared Solve session: Pattern in the mix ----------
-   * The page's binding to the shared session's Pattern
-   * strand lives in count-quest-pattern.js (the host over
-   * the shared session, the win settlement, the pattern
-   * entry): counting completions settle there at the party,
-   * and the pattern step that follows a counted win is
-   * presented and left through it from the Next handler
-   * below. Absent the binding, the page plays as before. */
+   * The binding lives in count-quest-pattern.js (the host
+   * over the shared session, the win settlement, the
+   * pattern entry): completions settle there at the party,
+   * and the post-win pattern step is presented and left
+   * through it from the Next handler below. Absent the
+   * binding, the page plays as before. */
   var patternHost = window.CountQuestPattern ? window.CountQuestPattern.create({
     eqbar: document.querySelector('.eqbar'), $: $, doc: document,
     soundOn: function () { return soundOn; },
@@ -220,8 +233,7 @@
     $: $, party: party, soundToggle: soundToggle,
     hold: spec.scenario === 'arrival' ? 'song'
       : spec.scenario === 'arrival-question' ? 'question' : null,
-    mode: function () { return MODE; },
-    cur: function () { return cur; },
+    mode: function () { return MODE; }, cur: function () { return cur; },
     locked: function () { return !!(resultLock || replayLock); },
     /* The arrival opening's scope is the Stage's current spec:
      * the dealt exercise, never a specimen. */
@@ -261,11 +273,7 @@
   /* ---------- session state, as data (for the suites) ---------- */
   window.CountingQuest.chantText = function () { return lastChant; };
   window.CountingQuest.statText = function () {
-    return 'Mode: ' + MODE +
-      ' · Scenario: ' + spec.scenario +
-      ' · Encounters completed: ' + stats.encounters +
-      ' · First-tap completions: ' + stats.firstTaps +
-      ' · Exercises done: ' + exercisesDone;
+    return 'Mode: ' + MODE + ' · Scenario: ' + spec.scenario + ' · Encounters completed: ' + stats.encounters + ' · First-tap completions: ' + stats.firstTaps + ' · Exercises done: ' + exercisesDone;
   };
   window.CountingQuest.rotationText = function () {
     var lines = rotation.active.map(function (w) {
@@ -274,23 +282,19 @@
         ' · counter ' + rotation.counters[w.id];
     });
     lines.push('retired: ' + (rotation.retired.join(', ') || '—'));
-    lines.push('resting: ' + (rotation.resting.map(function (w) {
-      return w.id; }).join(', ') || '—'));
+    lines.push('resting: ' + (rotation.resting.map(function (w) { return w.id; }).join(', ') || '—'));
     lines.push('parked: ' + (rotation.parked.join(', ') || '—'));
     lines.push('last played: ' + (rotation.lastPlayed || '—'));
     return lines.join('\n');
   };
-  window.CountingQuest.arrivalState = function () {
-    return arrival ? arrival.state() : 'none'; };
+  window.CountingQuest.arrivalState = function () { return arrival ? arrival.state() : 'none'; };
   window.CountingQuest.soundState = function () { return soundToggle.state(); };
   window.CountingQuest.patternText = function () {
     var state = patternHost ? patternHost.sessionState() : null;
-    var a = PP.analyze(state && state.patternPlay
-      ? state.patternPlay : PP.createState());
+    var a = PP.analyze(state && state.patternPlay ? state.patternPlay : PP.createState());
     return 'icons: ' + (a.icons.join(', ') || '—') +
       ' · proposal: ' + (a.proposal ? a.proposal.core.join(', ') : '—') +
-      ' · stash: ' + (a.stash || '—') +
-      ' · cycles: ' + a.completedCycles;
+      ' · stash: ' + (a.stash || '—') + ' · cycles: ' + a.completedCycles;
   };
 
   /* ---------- views ---------- */
@@ -307,9 +311,9 @@
   var cur = null;
 
   /* The chant dispatch: the voices module's clip chant —
-   * canonical recordings, or the paced visual count when the
-   * sprites are not in hand. No audio capability at all
-   * settles at once, the word page's module-absent path. */
+   * canonical recordings, or the paced visual count when
+   * the sprites are not in hand. No audio capability at
+   * all settles at once (the module-absent path). */
   function chantWith(token, value, done, begin) {
     if (voices && voices.capable && voices.capable()) {
       voices.speakChantFor(token, value, voiceA(), voiceB(), {
@@ -317,6 +321,16 @@
         onStep: function (v) { lightCars(v); }
       });
     } else { begin(); done(); }
+  }
+  /* The count-aloud dispatch: the counted steps alone
+   * (counting-voices.js speakStepsFor) — never the whole
+   * bookends, never the bare name. No audio capability
+   * at all settles at once, chantWith's fallback. */
+  function stepsWith(token, value, onStep, done) {
+    if (voices && voices.capable && voices.capable()) {
+      voices.speakStepsFor(token, value, voiceA(), voiceB(),
+        { onStep: onStep, done: done });
+    } else { done(); }
   }
   function correctWith(token, value, done, begin) {
     if (voices && voices.capable && voices.capable()) {
@@ -353,8 +367,7 @@
     if (!entry) { stage.deal(); return; }
     if (MODE === 'decoding') {
       window.CountingDecode.start(decodeShared(), entry);
-      /* The pattern being built rides this exercise at the
-       * top, as it does a Solve exercise. */
+      /* The pattern being built rides at the top. */
       if (patternHost) patternHost.presentExercise();
       return;
     }
@@ -369,10 +382,9 @@
        * retire a "wrong" digit the answer still needs later
        * (the 0 of 60). Both are previews under the
        * separate-submit model (2026-12-30): the pad's check
-       * is the only answer, and pos/held here never advance
-       * — pos and filled stay at the first digit's scaffold
-       * for the pad's live set. Declared by the digit
-       * count — never a setting. */
+       * is the only answer, and pos/filled stay at the
+       * first digit's scaffold for the pad's live set.
+       * Declared by the digit count — never a setting. */
       staged: Bank.digitsOf(value).length > 1, entry: '',
       preview: null,
       clean: true, complete: false,
@@ -395,8 +407,7 @@
     renderEquation(false);
     buildPad();
     $('captions').textContent = '';
-    /* The pattern being built rides this exercise at the
-     * top, as it does a Solve exercise. */
+    /* The pattern being built rides at the top. */
     if (patternHost) patternHost.presentExercise();
     if (entry.stage <= 3) { if (!deferQuestion && !session.skipChant) playChant(); }
     else lastChant = '';
@@ -414,17 +425,16 @@
   }
 
   /* Hear again is AUDIO ONLY (the word page's rule): it
-   * replays the chant and touches nothing else. During the
-   * arrival the button is the arrival module's (Start
-   * until the first question, Hear again ever after); after
-   * it, the replay LOCKS for its own lifetime
+   * replays the chant and touches nothing else. During
+   * the arrival the button is the arrival module's (Start
+   * until the first question, Hear again ever after);
+   * after it, the replay LOCKS for its own lifetime
    * (Word Solve's rule, Matt, 2026-12-29): a mash press
-   * inside it is ignored whole, and the chain's own done,
-   * played out or cut, frees it. */
-  /* One replay handler for the pressable seats: the top
-   * seat's Start (the arrival intercepts it) and the
-   * encoding lower seat's Hear again. Decoding's lower seat
-   * binds its own press in counting-decode.js. */
+   * inside it is ignored whole, and the chain's own done
+   * frees it. One handler for the pressable seats — the
+   * top seat's Start (the arrival intercepts it) and the
+   * encoding lower seat's Hear again; decoding's lower
+   * seat binds its own press in counting-decode.js. */
   function onReplayPress() {
     if (arrival && arrival.press()) return;
     if (!cur || MODE !== 'encoding' || resultLock || replayLock) return;
@@ -441,22 +451,20 @@
   $('entry-replay').addEventListener('click', onReplayPress);
 
   /* ---------- the entry display (count-entry-display.js) ----------
-   * The equation's slots — and, since the calculator box,
-   * the entry strip's repeat of them — are the
-   * CountEntryDisplay factory's: one slot description
-   * from the encounter state, rendered into both hosts. */
+   * The equation's slots and the entry strip's repeat of
+   * them are the CountEntryDisplay factory's: one slot
+   * description from the encounter state, in both hosts. */
   var entryDisplay = window.CountEntryDisplay.create({
     $: $, el: el, getCur: function () { return cur; }
   });
 
   /* ---------- the number ribbon (counting-alpha.js) ----------
-   * The alphabet line's analogue: created for every session;
-   * it paints only over a committed number, behind the
-   * equation. The controller renders it after every equation
-   * render (the word page's discipline: its render paints
-   * only when the equation shows the committed number, and
-   * clears on any other render), at the decoding commit,
-   * and on resize. */
+   * The alphabet line's analogue: created for every
+   * session; it paints only over a committed number,
+   * behind the equation. Rendered after every equation
+   * render (the word page's discipline: paint only when
+   * the equation shows the committed number, clear on any
+   * other render), at the decoding commit, and on resize. */
   var numRibbon = window.CountingAlpha ? window.CountingAlpha.create({
     $: $, el: el, cur: function () { return cur; } }) : null;
   function renderEquation(revealed) {
@@ -466,10 +474,9 @@
 
   /* ---------- the digit pad (count-pad.js) ----------
    * The pad's construction and tap handling are the
-   * CountPad factory's: both entry modes (direct preview
-   * for one-digit answers, staged composition for
-   * multi-digit ones) and the one check submit over this
-   * controller's live state. */
+   * CountPad factory's: both entry modes (direct preview,
+   * staged composition) and the one check submit, over
+   * this controller's live state. */
   var countPad = window.CountPad.create({
     $: $, el: el, Bank: Bank, Ledger: window.SolveSubmitLedger,
     getCur: function () { return cur; },
@@ -487,8 +494,8 @@
     if (numRibbon) numRibbon.renderLine();
     /* The one result the tap-result lock holds for: the
      * correct answer's sequence — the check key wears the
-     * emphasis (it is the committing control in both entry
-     * modes now), releasing at the sequence's done. */
+     * emphasis (the committing control in both entry
+     * modes), releasing at the sequence's done. */
     beginResult({ ok: true });
     buildPad(); // the finished board goes inert under its party
     var firstTap = cur.clean;
@@ -496,19 +503,16 @@
     stats.encounters++;
     if (firstTap) stats.firstTaps++;
     /* The committed answer, through the shared commit contract (solve-party.js). */
-    solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + cur.id, praise: function (done) { correctWith(++chantToken, cur.value, function () { done(false); }, function () { party.fadeMusic(); }); },
-      present: function () { endResult(); showParty(firstTap, events); } });
+    solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + cur.id, praise: function (done) { correctWith(++chantToken, cur.value, function () { done(false); }, function () { party.fadeMusic(); }); }, present: function () { endResult(); showParty(firstTap, events); } });
   }
 
   /* ---------- the decoding module's window into this
-   * controller: the shared machinery both operations run
-   * on, handed over at the start of every decode encounter. */
+   * controller, handed over at every decode encounter. */
   function decodeShared() {
     return { Bank: Bank, $: $, el: el, mode: MODE, theme: currentTheme,
       span: function () { return session.span; },
       carGroup: function (value, arranged, mini) {
-        return carGroup(value, arranged, mini === 'mini',
-          value * 8 + (cur ? cur.stage : 1));
+        return carGroup(value, arranged, mini === 'mini', value * 8 + (cur ? cur.stage : 1));
       },
       show: show, hideCelebration: hideCelebration,
       arrivalPress: function () { return arrival ? arrival.press() : false; },
@@ -520,30 +524,27 @@
           voices.speakName(chantToken, value, voiceA(), null);
         }
       },
-      speakWrongName: speakWrongName,
+      countAloud: speakCountAloud,
       ledger: function () { return window.SolveSubmitLedger.forCur(cur); },
       beginResult: beginResult,
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },
       playCorrectFor: function (value, done) {
-        /* The decoding commit: the ribbon paints behind the
-         * numeral from this moment, as encoding's paints at
-         * its revealed render. */
+        /* The decoding commit: the ribbon paints behind
+         * the numeral from here, as encoding's at its reveal. */
         if (numRibbon) numRibbon.renderLine();
         solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + value,
           praise: function (d) { correctWith(++chantToken, value, function () { d(false); }, function () { party.fadeMusic(); }); }, present: function () { if (done) done(); } });
       },
       showParty: showParty,
       rotation: rotation, stats: stats,
-      cur: function () { return cur; },
-      setCur: function (v) { cur = v; } };
+      cur: function () { return cur; }, setCur: function (v) { cur = v; } };
   }
 
   /* ---------- the party's present + the Next door (count-next.js) ---------- */
   var countNext = window.CountNext ? window.CountNext.create({
     $: $, party: party, theme: currentTheme,
-    mode: function () { return MODE; },
-    cur: function () { return cur; },
+    mode: function () { return MODE; }, cur: function () { return cur; },
     buildPad: function () { buildPad(); },
     patternHost: function () { return patternHost; },
     rotation: rotation, countOpsInForce: countOpsInForce,
@@ -553,6 +554,7 @@
     arrival: function () { return arrival; },
     arrivalDone: function () { return arrivalDone; },
     markArrivalDone: function () { arrivalDone = true; },
+
     beginArrival: function () { if (arrival) arrival.begin(); },
     renderRibbon: function () { if (numRibbon) numRibbon.renderLine(); },
     noteDeal: function () { encountersStarted++; },
@@ -564,19 +566,17 @@
     bumpExercisesDone: function () { exercisesDone++; } }) : null;
   /* The page's Solve Stage, built with the Next door. */
   var stage = countNext ? countNext.stage : null;
-  function showParty(firstTap, events) {
-    if (countNext) countNext.showParty(firstTap, events);
-  }
+  function showParty(firstTap, events) { if (countNext) countNext.showParty(firstTap, events); }
 
   /* ---------- turns ----------
    * Every turn opens directly on its exercise; the pattern
    * step belongs to the win before it, never to the turn.
-   * The turns themselves are dealt through the Solve Stage
+   * The turns are dealt through the Solve Stage
    * (solve-stage.js), wired in count-next.js with the Next
    * door it serves: rotation.next() is the only deal (a
-   * recorded opening the seed made is consumed inside
-   * it), the Stage's commit is the only paint, and its
-   * first commit is the only gate release. */
+   * recorded opening the seed made is consumed inside it),
+   * the Stage's commit is the only paint, and its first
+   * commit is the only gate release. */
 
   /* ---------- the completion seed (count-seed.js) ---------- */
   var seed = window.CountSeed ? window.CountSeed.create({
@@ -588,10 +588,10 @@
     noteChant: function (text) { lastChant = text; },
     markArrivalDone: function () { arrivalDone = true; } }) : null;
 
+
   /* ---------- boot: straight into the first exercise ----------
    * The deal commits through the Stage, whose first commit
-   * is the gate release (count-next.js's, the Stage's
-   * dep, called from nowhere else). */
+   * is the gate release (the Stage's dep, nowhere else). */
   if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();
