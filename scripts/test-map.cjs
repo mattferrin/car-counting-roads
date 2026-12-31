@@ -132,6 +132,11 @@ const AREAS = {
       // Stage), loaded by all three subject pages ahead of
       // their controllers.
       'solve-stage.js',
+      // The unified Solve session's ONE scheduling policy (the
+      // Solve Planner: the share/deadline table and the deal),
+      // loaded by the game list and every Solve page ahead of
+      // solve-session.js.
+      'solve-planner.js',
       // The math twins' Solve Stage wiring (PR 2), loaded by
       // both quest pages ahead of their controllers.
       'quest-stage.js',
@@ -226,6 +231,7 @@ const AREAS = {
       'count-arrival.test.cjs', 'arrival-controls.test.cjs', 'audio-arbitration.test.cjs',
       'sound-state.test.cjs', 'sound-state-pages.test.cjs',
       'solve-stage.test.cjs', 'solve-stage-math.test.cjs',
+      'solve-planner.test.cjs',
       'solve-handoff.test.cjs',
       'shapes-bank.test.cjs', 'shape-quest.test.cjs',
       'celebration-sequence.test.cjs', 'counting-alpha.test.cjs',
@@ -635,6 +641,8 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'count-calculator-box.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve calculator box: the boxed pad, the entry strip repeating the equation\u2019s slots from the same state, the strip\u2019s Hear again seat on the one replay, the keys\u2019 unshrunk scale, exploratory taps staying free)' },
   { file: 'solve-framing.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared framing gate (song\u2192question arbitration: arm, settle, bound, release), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'solve-stage.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE paint door (the Solve Stage: the session layer resolves a fully-composed spec, the Stage commits it whole in one task, resume re-presents without re-dealing, and its first commit is the only gate release), loaded by count-quest.html, word-quest.html and shape-quest.html at the slice root path' },
+  { file: 'solve-planner.js', reason: 'quest silo subject at the root: the unified Solve session\u2019s ONE scheduling policy (the share/deadline table and the deal: eligibility, hard guards, deadline pressure, chains, interest, deficit ledger), loaded by games.html and every Solve page ahead of solve-session.js at the slice root path' },
+  { file: 'solve-planner.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Solve Planner proof: the table pinned against the proposal, guided eligibility against QuestRange\u2019s enumeration, and the 10,000-session-per-configuration simulation with per-session hard assertions)' },
   { file: 'quest-stage.js', reason: 'quest silo subject at the root: the math twins\u2019 Solve Stage wiring (PR 2: every boot/Next deal is a named spec source, showJourney\u2019s entry board is a kind:review spec, and quest-boot\u2019s gate release is the Stage\u2019s releaseGate dep), loaded by addition-quest.html and cancellation-quest.html at the slice root path' },
   { file: 'solve-submit-ledger.js', reason: 'quest silo subject at the root: the universal submit rule\u2019s ONE shared ledger (per-exercise wrong-submit exclusion only — the hear-once book is retired, hearing never ends), loaded by count-quest.html and word-quest.html at the slice root path and consumed by Count Solve\u2019s pad and decoding and Word Solve\u2019s decoding' },
   { file: 'count-submit-exclusion.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count entry package: clear-on-wrong-submit and auto-replace as separate pins, wrong-value exclusion in both deal shapes and decoding, hearing never ends on the pad keys and the spent decoding chip, the ledger exclusion-only with the hear-once book retired, Delete and first-submit scoring unchanged)' },
