@@ -160,6 +160,49 @@ async function eligibility() {
   }
 }
 
+/* The opened ten itself, from the same plans: the decompose
+ * beat's before-quantity Q on the decomposing side names it —
+ * removal is bottom-first in initial-id order, so the objects
+ * standing at quantity Q are ids 0..Q-1 and the ten that opens
+ * is the last of them, ids Q-10..Q-1 in that side's own id
+ * namespace. Left (the minuend's ten, the song's subject) wins
+ * when both sides decompose in one move: the song sings ONE
+ * ten, so the emphasis names exactly one. */
+async function openedTenTable() {
+  const t = bootCancellation('cars', false);
+  const w = t.w;
+  await flush();
+  const A = w.CancellationQuestAnimation;
+  const opened = A.stillTenOpenedTen;
+  ok(typeof opened === 'function', 'opened-ten helper exposed');
+  const plan = (input) => w.CountingPlan.plan(input);
+  const sub = (left, right, amount) =>
+    plan({ operation: 'subtraction', left, right, amount });
+  const ids = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  const ot = (l, r, a) => opened(sub(l, r, a));
+  ok(JSON.stringify(ot(30, 30, 1)) === JSON.stringify({ side: 'left', ids: ids(20, 29) }),
+    '30 -> 29 opens the left ten 20..29 (both sides decompose; left wins)');
+  ok(JSON.stringify(ot(23, 7, 5)) === JSON.stringify({ side: 'left', ids: ids(10, 19) }),
+    '23 - 5 crossing 20 opens the ten 10..19 (the 3 loose ones are not part of it)');
+  ok(JSON.stringify(ot(20, 4, 4)) === JSON.stringify({ side: 'left', ids: ids(10, 19) }),
+    '20 -> 16 opens the ten 10..19');
+  ok(JSON.stringify(ot(10, 7, 7)) === JSON.stringify({ side: 'left', ids: ids(0, 9) }),
+    '10 -> 3 opens the only ten 0..9');
+  ok(ot(52, 3, 1) === null, '52 -> 51 opens nothing (no decompose beat)');
+  ok(JSON.stringify(ot(38, 21, 2)) === JSON.stringify({ side: 'right', ids: ids(10, 19) }),
+    '38/21 cancel 2 decomposes only on the right: the right ten 10..19');
+  ok(JSON.stringify(ot(60, 25, 25)) === JSON.stringify({ side: 'left', ids: ids(30, 39) }),
+    '60 - 25 (tens then ones) opens the ten 30..39 at Q=40');
+  ok(JSON.stringify(ot(100, 1, 1)) === JSON.stringify({ side: 'left', ids: ids(90, 99) }),
+    '100 -> 99 opens the ten 90..99');
+  ok(opened(sub(25, 3, 3)) === null && opened(sub(30, 10, 10)) === null &&
+     opened(sub(100, 10, 10)) === null && opened(null) === null,
+    'no decompose-size-10 beat, no opened ten');
+  ok(opened(plan({ operation: 'addition', left: 8, right: 2, amount: 2, destSide: 'left' })) === null,
+    'addition has no opened ten');
+  t.close();
+}
+
 /* ================= wiring (source) ================= */
 function wiring() {
   const cq = read('cancellation-quest.js');
@@ -175,8 +218,39 @@ function wiring() {
   ok(qAttempt.includes('function currentExerciseId()') &&
      qAttempt.includes('journey.active') && qAttempt.includes('active.id'),
     'exercise identity read from the progression journey active exercise (single-source in quest-attempt.js, slice 5)');
-  ok(cq.includes('if (stillTenMove) await stillTenMoment(questAudio.playStillTen());'),
+  ok(cq.includes('if (stillTenMove) await stillTenMoment(singStillTen());'),
     'final move attempts the song in the move path, before the win sequence');
+  /* The song's picture (Matt, 2026-12-31): while Still Ten plays,
+   * exactly the ten split units carry a per-unit emphasis —
+   * stronger than the number lines/brackets, which are untouched —
+   * so a child can point-count the ten the song says is still ten.
+   * The emphasis is a class on the unit nodes themselves, never a
+   * box drawn around them (a box would merge them into one blob
+   * and double-box against the kept brackets). */
+  ok(cq.includes('function singStillTen()') &&
+     cq.includes('var handle = questAudio.playStillTen();'),
+    'every play site routes through the sing wrapper (the transport call itself is unchanged)');
+  ok(cq.includes('stillTenOpenedTen(countPlan)'),
+    'the opened ten is captured from the move plan at move time');
+  ok(cq.includes("!questAudio.stillTenPlayed()"),
+    'capture arms only while the exercise song slot is unclaimed');
+  ok(cq.includes("classList.add('still-ten-unit')") &&
+     cq.includes("classList.remove('still-ten-unit')"),
+    'emphasis is a per-unit class added and removed on the unit nodes');
+  ok(!cq.includes('still-ten-box') && !cq.includes('stillTenBox'),
+    'no container/box element is created for the emphasis (blob guard)');
+  const cqc = read('cancellation-quest.css');
+  ok(cqc.includes('.still-ten-unit'),
+    'the unit emphasis style lives in the cancellation page sheet (both themes share .obj)');
+  ok(/prefers-reduced-motion: reduce\)[^}]*\.still-ten-unit[^}]*animation: none/.test(cqc) ||
+     /\.still-ten-unit[^}]*animation: none/.test(cqc.slice(cqc.indexOf('prefers-reduced-motion'))),
+    'reduced motion: the emphasis is static (no pulse animation)');
+  const qaSrc = read('quest-audio.js');
+  ok(!qaSrc.includes('still-ten-unit') && !qaSrc.includes('stillTenUnit'),
+    'the shared audio transport carries no emphasis code (five other songs untouched)');
+  const qan = read('quantity-annotations.js');
+  ok(!qan.includes('still-ten') && !qan.includes('stillTen'),
+    'the number lines/brackets module is untouched by the emphasis');
   ok(cq.includes('function stillTenMoment(handle)'),
     'the win sequence waits for the final-move song moment (bounded gate)');
   ok(!cq.includes('stillTenFinal') && !cq.includes('stillTen:'),
@@ -648,6 +722,30 @@ async function clickHoldingSong(t, heard) {
   ok(!!song, 'the song starts at the final move itself');
   return song;
 }
+/* The emphasised units as (side, id) pairs: a unit's side is its
+ * grid while it stands, and its stamped data-side once it has
+ * been preserved into the corridor. */
+function emphasisedUnits(t) {
+  return Array.from(t.d.querySelectorAll('.still-ten-unit')).map((n) => {
+    let side = null;
+    if (n.closest('#left-grid')) side = 'left';
+    else if (n.closest('#right-grid')) side = 'right';
+    else if (n.closest('#corridor-pairs')) side = n.dataset.side || null;
+    return side + ':' + n.dataset.id;
+  }).sort();
+}
+function expectOpenedTen(t, side, lo, hi, label) {
+  const want = [];
+  for (let i = lo; i <= hi; i++) want.push(side + ':' + i);
+  const got = emphasisedUnits(t);
+  ok(got.length === 10, label + ': exactly ten units emphasised (got ' + got.length + ')');
+  ok(JSON.stringify(got) === JSON.stringify(want.sort()),
+    label + ': the emphasised units are exactly the opened ten ' +
+    lo + '..' + hi + ' on the ' + side + ' (got ' + got.join(',') + ')');
+  ok(Array.from(t.d.querySelectorAll('.still-ten-unit'))
+    .every((n) => n.classList.contains('obj')),
+    label + ': the emphasis sits on the unit nodes themselves, never a box or band');
+}
 async function finalMoves() {
   /* The owner's scenario, ordinary subtraction: 63 - 9
    * reaches its decomposition on the solving move; here
@@ -675,10 +773,19 @@ async function finalMoves() {
       'no answer narration before the song ends');
     ok(t.w.sessionStorage.getItem(STILL_CLAIM + 'test-session:1') === '1',
       'the final move claims the exercise slot at the move');
+    /* While the song sounds, its picture stands: the opened ten
+     * (50 -> 49 breaks the ten 40..49) is emphasised unit by unit —
+     * the 9 survivors in the left grid and the 1 cancelled unit in
+     * the corridor — while the units cancelled by the earlier moves
+     * (50, 51) and every right-side unit stay plain. */
+    await flush();
+    expectOpenedTen(t, 'left', 40, 49, 'final move, song sounding');
     song.onend();
     await drainUntil(t, heard,
       () => t.d.body.dataset.phase === 'complete' && !t.pending.length,
       'win sequence proceeds once the song ends');
+    ok(t.d.querySelectorAll('.still-ten-unit').length === 0,
+      'the emphasis is gone once the song ends and the win proceeds');
     ok(heard.filter((x) => x === SONG_URL).length === 1, 'exactly one song for the final move');
     const songAt = heard.indexOf(SONG_URL);
     const narrationAt = heard.findIndex((x) => String(x).includes(VICTORY_CLIP));
@@ -754,6 +861,29 @@ async function finalMoves() {
     ok(t.d.body.dataset.phase === 'complete', 'win completes with no added delay');
     t.close();
   }
+  /* The same final move in the Mermaids theme: the emphasised
+   * units are the same ten .obj nodes (the theme changes the
+   * artwork, never the identities), and the emphasis clears
+   * with the song exactly as in Cars. */
+  {
+    const t = bootQuestPage(
+      { kind: 'ordinary', operation: 'cancellation', a: 52, b: 3 }, null, null, 'mermaids');
+    const heard = [];
+    await drainUntil(t, heard, () => t.d.body.dataset.phase === 'ready', 'exercise rests ready');
+    await driveMove(t, heard); // 52 -> 51
+    await driveMove(t, heard); // 51 -> 50
+    heard.length = 0;
+    const song = await clickHoldingSong(t, heard); // 50 -> 49: final, decomposing
+    await flush();
+    expectOpenedTen(t, 'left', 40, 49, 'mermaids final move, song sounding');
+    song.onend();
+    await drainUntil(t, heard,
+      () => t.d.body.dataset.phase === 'complete' && !t.pending.length,
+      'mermaids win sequence proceeds once the song ends');
+    ok(t.d.querySelectorAll('.still-ten-unit').length === 0,
+      'mermaids: the emphasis is gone once the song ends');
+    t.close();
+  }
   /* Claim interplay: this exercise's slot is already claimed
    * (an earlier eligible move in the same exercise sang — the
    * claim is pre-seeded under this exercise's identity), so
@@ -798,9 +928,9 @@ function seedJourney(active, obligation) {
   session.operationRun = { operation: active.operation, count: 1 };
   return session;
 }
-function bootQuestPage(active, obligation, preClaims) {
+function bootQuestPage(active, obligation, preClaims, theme) {
   const dom = new JSDOM(read('cancellation-quest.html'),
-    { url: 'https://example.org/test/cancellation-quest.html?theme=cars', runScripts: 'outside-only', pretendToBeVisual: true });
+    { url: 'https://example.org/test/cancellation-quest.html?theme=' + (theme || 'cars'), runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, d = w.document;
   Object.defineProperty(d, 'readyState', { value: 'complete' });
   Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
@@ -874,9 +1004,24 @@ async function followUps() {
     await driveMove(t, heard); // 51 -> 50: lands on the ten, opens nothing
     ok(!heard.includes('audio/still-ten.mp3'),
       'no song before the decomposing move (landing on a ten is not a decomposition)');
-    await driveMove(t, heard); // 50 -> 49: intermediate decomposition
+    const song = await clickHoldingSong(t, heard); // 50 -> 49: intermediate decomposition
     ok(heard.filter((x) => x === 'audio/still-ten.mp3').length === 1,
       'intermediate eligible move in a follow-up round sings, despite the lesson claim');
+    await flush();
+    expectOpenedTen(t, 'left', 40, 49, 'intermediate move, song sounding');
+    song.onend();
+    /* The emphasis watcher polls on the same 100 ms cadence as
+     * the moment gate: give it its ticks (the move itself had
+     * already settled — an intermediate song never gates play). */
+    for (let waited = 0; waited < 1000; waited += 50) {
+      await flush();
+      const u = t.pending.shift();
+      if (u) { heard.push(u.text); if (u.onend) u.onend(); continue; }
+      await t.vt.advance(50);
+    }
+    ok(t.d.body.dataset.phase === 'ready', 'intermediate move settled after the song');
+    ok(t.d.querySelectorAll('.still-ten-unit').length === 0,
+      'intermediate: the emphasis clears when the song ends, before the next move');
     ok(t.w.sessionStorage.getItem(STILL_CLAIM + 'test-session:1') === '1',
       'the claim is made under the follow-up exercise identity');
     for (let i = 0; i < 5; i++) await driveMove(t, heard); // 49 -> 44, solving
@@ -955,6 +1100,7 @@ async function followUps() {
 
 (async () => {
   await eligibility();
+  await openedTenTable();
   wiring();
   await playback();
   await delivery();
@@ -962,6 +1108,8 @@ async function followUps() {
   await followUps();
   console.log('Still Ten passed: ' + checks + ' checks — eligibility table ' +
     '(both themes, reduced + animated boots), genuine-move wiring, ' +
+    'the opened-ten resolver and the song\'s per-unit countable emphasis ' +
+    '(exactly the ten split units, both themes, clearing with the song), ' +
     'once-per-exercise playback independent of Ten in One, ' +
     'interruption/conflict/lifecycle rules, final-move delivery at ' +
     'the move moment with the win sequence gated behind the song ' +

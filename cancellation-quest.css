@@ -61,6 +61,33 @@
   display: flex; justify-content: center; gap: 8px; height: 96px; margin-top: 14px;
 }
 
+/* Still Ten's picture (2026-12-31): while the Still Ten song
+ * sounds, exactly the ten split units wear this — a strong gold
+ * ring and halo on EACH unit, in the opening beat's focal gold,
+ * so the ten can be point-counted 1..10 where its units stand
+ * (survivors in the garage, cancelled ones in the corridor).
+ * Per-unit, never a box around the group: a box would merge
+ * them into one uncountable blob and double-box against the
+ * number lines/brackets, which keep their own treatment. The
+ * ring outranks every resting mark on the unit (the corridor's
+ * slate pair halo included); a cancelled unit of the ten also
+ * lifts out of its cancelled dimming for the song, so all ten
+ * read at one strength. The pulse is box-shadow only — it can
+ * never move a unit — and reduced motion stands it still. */
+.grid .obj.still-ten-unit,
+.corridor-pairs .obj.still-ten-unit {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #e9a13b, 0 0 16px rgba(255, 191, 71, .95);
+  animation: still-ten-pulse 1.2s ease-in-out infinite;
+}
+.corridor-pairs .obj.cancelled.still-ten-unit {
+  opacity: .92; filter: saturate(.85);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #e9a13b, 0 0 16px rgba(255, 191, 71, .95);
+}
+@keyframes still-ten-pulse {
+  50% { box-shadow: 0 0 0 2px #ffffff, 0 0 0 6px #e9a13b, 0 0 24px rgba(255, 191, 71, 1); }
+}
+
 /* Next-move + caption */
 .nextmove { text-align: center; margin: 4px 0 0; }
 .cancelled { text-align: center; font-size: 14px; font-weight: 700; color: var(--soft-ink); margin: 2px 0 0; }
@@ -101,6 +128,10 @@
    * outline with no pulse. */
   .signal, .dest-ring { animation: none !important; }
   .dest-ring.static { animation: none !important; }
+  /* Still Ten's picture stands static: the ring is the emphasis,
+   * not its pulse — reduced-motion players get the same ten,
+   * unmoving. */
+  .still-ten-unit { animation: none !important; }
 }
 body.super-hidden .nextmove { visibility: hidden; }
 

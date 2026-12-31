@@ -147,8 +147,8 @@ function wiring() {
     'predicate exposed for tests via CancellationQuestAnimation');
   ok(cq.includes('questAudio.warmHereToStay()'), 'eligible move warms the song during counting');
   ok(cq.includes('questAudio.playHereToStay()'), 'intermediate trigger present');
-  ok(cq.includes('if (!questAudio.playHereToStay() && stillTenMove) questAudio.playStillTen();'),
-    'both-qualify priority: Here to Stay first, Still Ten only when Here returns no handle');
+  ok(cq.includes('if (!questAudio.playHereToStay() && stillTenMove) singStillTen();'),
+    'both-qualify priority: Here to Stay first, Still Ten only when Here returns no handle (via the sing wrapper, which makes the unchanged transport attempt)');
   ok(cq.includes('} else if (stillTenMove) {'),
     'Still Ten keeps its own intermediate path when Here to Stay does not qualify');
   ok(cq.split('playHereToStay()').length - 1 === 1,
