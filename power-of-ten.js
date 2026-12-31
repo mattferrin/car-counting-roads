@@ -5617,10 +5617,20 @@
       } else {
         boxAround(A.remainderCars, COLORS.purple, false);
         if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
-        drawLines([
-          { kind: 'group-to-tile', approach: 'bottom', from: A.remainderCars, to: partEl(1, true), color: COLORS.purple },
-          { kind: 'group-to-tile', approach: 'bottom', from: A.bridgingCars, to: partEl(0, true), color: COLORS.tan }
-        ]);
+        /* The bridging line gets the same guard as its box:
+         * on a lesson resumed at the anchor, subtraction's
+         * taken cars are not back in the corridor yet, so
+         * there is nothing for the line to point at — an
+         * empty endpoint list must never reach the router
+         * (it threw and froze the resumed lesson,
+         * 2026-12-31). */
+        var questionLines = [
+          { kind: 'group-to-tile', approach: 'bottom', from: A.remainderCars, to: partEl(1, true), color: COLORS.purple }
+        ];
+        if (A.bridgingCars && A.bridgingCars.length) {
+          questionLines.push({ kind: 'group-to-tile', approach: 'bottom', from: A.bridgingCars, to: partEl(0, true), color: COLORS.tan });
+        }
+        drawLines(questionLines);
       }
       MUSIC.question();
       frameFocal([panel, stage === 0 ? A.needEls : A.remainderCars]);
@@ -6670,7 +6680,7 @@
           renderShelf(null);
         }
       },
-      start: function (spec) {
+      start: function (spec, opts) {
         token++;
         challenge = spec;
         // Preserve the completed lesson and board above its celebration.
@@ -6683,7 +6693,20 @@
         renderShelf(null);
         setIdentity('power');
         renderBannerOffer();
-        stage = 0;
+        /* Resume at the anchor (opts.atAnchor): the board
+         * already holds question 1's move — a return after
+         * the tab was discarded mid-lesson restored it —
+         * so the panel starts at question 2, part 1 filled
+         * and earned, over that restored board. Starting
+         * at question 1 here would re-ask a move the board
+         * has already played; the quest's layout guard
+         * rightly refuses the double move and the lesson
+         * freezes (device report, 2026-12-31: 65 + 7
+         * resumed at the anchor, "Invalid surviving
+         * identity"). Panel and board must always agree
+         * about which question is next. */
+        var atAnchor = !!(opts && opts.atAnchor);
+        stage = atAnchor ? 1 : 0;
         playing = false;
         resetMarkers();
         /* A new lesson starts with no replay on offer, and
@@ -6700,10 +6723,17 @@
         panel.querySelector('.power-ten-anchor-2').textContent = spec.anchor;
         result.textContent = '\u2026';
         result.classList.remove('power-ten-result-bounce', 'power-ten-result-bounce-strong');
-        drawPart(0, 'question', '?');
-        drawPart(1, 'future', '\u00b7');
+        if (atAnchor) {
+          drawPart(0, 'filled', spec.distance);
+          disclose('remainder');
+          earnMarker(0);
+        } else {
+          drawPart(0, 'question', '?');
+          drawPart(1, 'future', '\u00b7');
+        }
         choices.replaceChildren();
-        establish(token);
+        if (atAnchor) question();
+        else establish(token);
       },
       /* Reset presentation before drawing an authorized exercise. */
       clear: function () {

@@ -283,7 +283,7 @@ const AREAS = {
     files: ['pattern-victories.js', 'quest-range.js', 'quest-progression.js'],
     suites: [
       'power-final-box.test.cjs', 'power-flight-freeze.test.cjs',
-      'power-next-iteration.test.cjs',
+      'power-next-iteration.test.cjs', 'power-resume.test.cjs',
       'power-presentation-ledger.test.cjs', 'power-range.test.cjs',
       'power-song.test.cjs', 'power-song-dominance.test.cjs', 'power-song-story.test.cjs',
       // The exhaustive range-contract property suite: quest-range.js

@@ -3369,7 +3369,12 @@
     }
     setIntroCaption();
     if (opts.powerChallenge && powerTen) {
-      powerTen.start(PowerOfTen.plan('addition', a, b));
+      /* A board restored mid-lesson (stepIndex 1) already
+       * holds question 1's move: the panel resumes at
+       * question 2 over it (see PowerOfTen start's
+       * atAnchor), never re-asking the played move. */
+      powerTen.start(PowerOfTen.plan('addition', a, b),
+        { atAnchor: restoredBoard && stepIndex === 1 });
       setCaption([]);
       updateChoiceState();
     } else if (authorized && authorized.mode === 'super' && !authorized.assisted) {
