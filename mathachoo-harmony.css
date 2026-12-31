@@ -789,9 +789,29 @@ body:has(> .page .sq-board) #sq-submit.wq-submit-ready {
 body:has(> .page .cq-board) #cq-submit {
   animation:wq-submit-pulse 2.2s ease-in-out infinite;
 }
+/* Arithmetic's dialog confirm ADOPTS the same ready
+ * treatment (Matt, 2026-12-30 16:22 — the inviting-Enter
+ * direction, carried to the last armed submit still
+ * missing it): on the quest pages this key already wears
+ * the shared face — Button Whites (the whites list above)
+ * with the confirm-green ring (#17643F, its border rule
+ * above) over its filled base in keypad-modal.css — and
+ * its armed state is quest-keypad.js's ONE derivation
+ * (disabled exactly while no entry stands), so
+ * :not(:disabled) carries the same invitation pulse with
+ * no second state to keep in step. The press still wins
+ * over the pulse (the shared :active ledge is
+ * !important), and a committed guess closes the dialog
+ * or clears the entry, so the pulse never outlives the
+ * decision it invites. Reduced motion joins the shared
+ * block below. */
+body:has(> .page .stacked-garages) .keypad-key.confirm:not(:disabled) {
+  animation:wq-submit-pulse 2.2s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   body:has(> .page .wq-board) #wq-submit.wq-submit-ready,
   body:has(> .page .sq-board) #sq-submit.wq-submit-ready,
   body:has(> .page .cq-board) .cq-key-live.cq-key-act.cq-armed,
-  body:has(> .page .cq-board) #cq-submit { animation: none; }
+  body:has(> .page .cq-board) #cq-submit,
+  body:has(> .page .stacked-garages) .keypad-key.confirm:not(:disabled) { animation: none; }
 }

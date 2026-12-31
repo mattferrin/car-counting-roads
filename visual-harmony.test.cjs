@@ -146,4 +146,56 @@ for (const [fg, bg, name] of pairs)
   ok(contrast(fg, bg) >= 4.5,
      `${name} contrast >= 4.5:1 (${contrast(fg, bg).toFixed(2)})`);
 
-console.log(`Visual harmony passed: ${checks} checks (final cascade on active pages + privacy, Direction B actions, semantic place/operation colours, opaque lane match, tactile Explore preservation, reward exclusions, contrast).`);
+/* The armed submit's invitation (Matt, 2026-12-30 16:22:
+ * when a selection stands that can be submitted, the
+ * submit looks inviting — and the treatment is ONE shared
+ * token, defined once, so changing it changes it
+ * everywhere): a slow, soft pulse on the shared armed
+ * face's green ring, defined once in this sheet and
+ * carried BY REFERENCE on every surface whose submit can
+ * stand armed — Count's pad Enter (cq-armed), Word's
+ * Enter-✓ (wq-submit-ready), Shapes' ✓ (wq-submit-ready),
+ * Count's decoding ✓ (shown only armed) and Arithmetic's
+ * dialog confirm (:not(:disabled) — quest-keypad.js's one
+ * derivation, disabled exactly while no entry stands).
+ * A second copy of the definition anywhere fails here. */
+{
+  for (const f of fs.readdirSync(__dirname)) {
+    if (!/\.(css|js|html)$/.test(f) || f.endsWith('.test.cjs')) continue;
+    const text = read(f);
+    ok(f === 'mathachoo-harmony.css' || !text.includes('wq-submit-pulse'),
+       `${f}: the submit invitation pulse is never copied out of its one source`);
+    if (f !== 'mathachoo-harmony.css')
+      ok(!text.includes('@keyframes wq-submit-pulse'),
+         `${f}: no second definition of the invitation pulse`);
+  }
+  ok((css.match(/@keyframes wq-submit-pulse/g) || []).length === 1,
+     'the invitation pulse keyframes are defined exactly once, in harmony');
+  const kf = /@keyframes wq-submit-pulse \{[^}]*\}[^}]*\}/.exec(css);
+  ok(kf && (kf[0].match(/var\(--tap-edge\)/g) || []).length >= 2,
+     'the invitation pulse keeps the ledge as its first shadow at both stops, over the glow');
+  const ruleBody = (sel, fromEnd) => {
+    const at = fromEnd ? css.lastIndexOf(sel) : css.indexOf(sel);
+    return at === -1 ? '' : css.slice(at, css.indexOf('}', at));
+  };
+  for (const [surface, sel, fromEnd] of [
+    ['Count pad Enter', '.cq-key-live.cq-key-act.cq-armed {', false],
+    ['Word Enter-✓', '#wq-submit.wq-submit-ready {', false],
+    ['Shapes ✓', '#sq-submit.wq-submit-ready {', false],
+    /* The decoding ✓ shares its rule head with its own
+     * border rule above; its pulse rule is the later one. */
+    ['Count decoding ✓', '#cq-submit {', true],
+    ['Arithmetic dialog confirm', '.keypad-key.confirm:not(:disabled) {', false],
+  ])
+    ok(ruleBody(sel, fromEnd).includes('animation:wq-submit-pulse 2.2s ease-in-out infinite'),
+       `${surface}: the armed face carries the shared invitation pulse by reference`);
+  const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+  for (const sel of ['#wq-submit.wq-submit-ready', '#sq-submit.wq-submit-ready',
+    '.cq-key-live.cq-key-act.cq-armed', '#cq-submit', '.keypad-key.confirm:not(:disabled)'])
+    ok(reduced.includes(sel) && reduced.includes('animation: none'),
+       `reduced motion stills the invitation on ${sel} (the ring stands, still)`);
+  ok(read('quest-keypad.js').includes("keypadOk.disabled = deps.getKeypadValue() === ''"),
+     'the dialog confirm’s armed state is quest-keypad.js’s one derivation (disabled exactly while no entry stands), so its pulse rides the very state that enables the key');
+}
+
+console.log(`Visual harmony passed: ${checks} checks (final cascade on active pages + privacy, Direction B actions, semantic place/operation colours, opaque lane match, tactile Explore preservation, reward exclusions, armed-submit invitation, contrast).`);
