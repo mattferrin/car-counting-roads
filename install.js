@@ -19,7 +19,9 @@
  *     proof of installability, and absence of a native offer is not
  *     a failure. Silk gets its own hint because it has no true
  *     install: its Add to Home Screen makes a shortcut that opens
- *     in Silk, and the page says so instead of promising an app.
+ *     in an ordinary Silk window (toolbar and tabs — confirmed on
+ *     the owner's Fire tablet), and the page says so instead of
+ *     promising an app.
  *   - If the page is already running standalone (installed app, or a
  *     manual shortcut that launched this URL), it says so warmly and
  *     puts Play first. Not running standalone is never presented as
@@ -94,7 +96,7 @@
     iphone: 'Don’t see Add to Home Screen? Scroll to the bottom, tap Edit Actions, and add it. In another app? Open this page in Safari.',
     ipad: 'In another app? Open this page in Safari first.',
     mac: '',
-    silk: 'On a Fire tablet this adds a shortcut, not an app — it opens in Silk. To keep a child in the game, open Mathachoo! and pin it: Settings → Security & Privacy → App Pinning, with a PIN to unpin.',
+    silk: 'On a Fire tablet this adds a shortcut, not an app. To keep a child in the game, open Mathachoo! and pin it (Settings → Security & Privacy → App Pinning, with a PIN to unpin) — or use an Amazon Kids profile that allows only mathachoo.com.',
     other: 'No install option? Open this page in your regular browser — not inside another app. On Samsung Internet: Add page to → Home screen.',
   };
 
@@ -243,7 +245,7 @@
     },
     inviteSilk: {
       heading: 'Put Mathachoo! on your Home Screen',
-      intro: 'Adds a shortcut on Fire tablets — it opens in Silk.',
+      intro: 'Adds a shortcut on Fire tablets — it opens in Silk like any page, toolbar and tabs included.',
     },
     active: {
       heading: 'You’re in app mode!',
