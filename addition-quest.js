@@ -3386,20 +3386,24 @@
     /* A genuinely new exercise beginning sings the start
      * song once. Excluded: display/presentation boards
      * (opts.display returned above — a replayed win is not a
-     * beginning), the guided Power of Ten lesson (its own
-     * spoken questions own that moment; Power follow-up
-     * practice rounds are ordinary exercises and do sing),
-     * and a mid-exercise restore (board progress restored
-     * above left stepIndex past the start, and the exercise's
-     * claim covers the rest). A restore with NO progress —
-     * no board progress restored and no answer entered — is
-     * not mid-exercise: the exercise is in its initial state,
-     * so its claim resets and it sings on the return as if
-     * new (see startExerciseSong). An inverse pair's in-place
-     * stage change is a new exercise under its own identity
-     * and sings again, like any other new exercise. */
-    if (!opts.powerChallenge && stepIndex === 0) {
-      startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered());
+     * beginning) and a mid-exercise restore (board progress
+     * restored above left stepIndex past the start, and the
+     * exercise's claim covers the rest). A restore with NO
+     * progress — no board progress restored and no answer
+     * entered — is not mid-exercise: the exercise is in its
+     * initial state, so its claim resets and it sings on the
+     * return as if new (see startExerciseSong). An inverse
+     * pair's in-place stage change is a new exercise under
+     * its own identity and sings again, like any other new
+     * exercise. The guided Power of Ten lesson sings too
+     * (2026-12-31, Matt's direction): every exercise kind
+     * gets the standard frame songs — the kind's opening
+     * song from the one declared table (quest-songs.js
+     * FRAME) — where the lesson's start withheld its song
+     * from PR #67 until this decision. */
+    if (stepIndex === 0) {
+      startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered(),
+        opts.powerChallenge ? 'power' : 'standard');
     }
     return true;
   }
@@ -3701,7 +3705,18 @@
          * transport lives in quest-audio under its own
          * per-exercise claim. */
         celebrationSong: {
-          play: function () { return questAudio.playLookAgain(); },
+          /* The kind's closing song, from the one declared
+           * frame table (quest-songs.js FRAME, 2026-12-31):
+           * every kind names look-again today, the guided
+           * Power lesson included, as it always has at the
+           * end. A future kind naming another song wires
+           * its player at this dispatch. */
+          play: function () {
+            var frame = (typeof window !== 'undefined' && window.QuestSongs &&
+              window.QuestSongs.frameFor) ? window.QuestSongs.frameFor(powerChallenge ? 'power' : 'standard') : null;
+            var closingKey = frame ? frame.closing : 'look-again';
+            return closingKey === 'look-again' ? questAudio.playLookAgain() : null;
+          },
           isPlaying: function () { return questAudio.lookAgainPlaying(); }
         }
       });
