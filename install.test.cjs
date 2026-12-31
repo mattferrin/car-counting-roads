@@ -150,11 +150,12 @@ async function main() {
       'silk steps never say Install app — Silk does not offer it');
     assert.match(Install.TROUBLE.silk, /shortcut, not an app/);
     assert.match(Install.TROUBLE.silk, /App Pinning/);
+    assert.match(Install.TROUBLE.silk, /Amazon Kids profile/);
     assert.match(Install.COPY.inviteSilk.intro, /shortcut on Fire tablets/);
+    assert.match(Install.COPY.inviteSilk.intro, /like any page, toolbar and tabs included/,
+      'silk intro states the confirmed launch: an ordinary Silk window');
     assert.ok(!Install.COPY.inviteSilk.intro.includes('no browser bars'),
       'silk invite never promises no browser bars');
-    assert.ok(!/bars/.test(Install.COPY.inviteSilk.intro + Install.TROUBLE.silk),
-      'silk copy makes no claim either way about Silk’s bars');
     assert.match(text('other'), /Install app or Add to Home screen/);
     assert.match(Install.TROUBLE.other, /regular browser/);
     assert.match(Install.TROUBLE.other, /Samsung Internet: Add page to/);
