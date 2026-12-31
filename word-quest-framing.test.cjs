@@ -545,8 +545,10 @@ pending.push(async () => {
     'wiring: the replay lock engages with the accepted press, ahead of the chain\u2019s start');
   ok(chant.includes('replay.releaseFor(tok);') &&
      chant.includes('if (replayToken === tok) releaseReplay();') &&
-     chant.includes("env.el('chant-replay').disabled = replayToken !== null"),
-    'wiring: the replay chain\u2019s own finish releases the lock, and the button\u2019s disabled state derives from the one lock slot');
+     chant.includes('locked: function () { return replayToken !== null; }') &&
+     chant.includes('locked: deps.locked') &&
+     !chant.includes("el('chant-replay').disabled"),
+    'wiring: the replay chain\u2019s own finish releases the lock, and the seat\u2019s disabled state is the arrival controls\u2019 render of the one lock slot through their locked dep \u2014 no direct write of it remains in the chant module');
   ok(chant.includes('function createArrival') &&
      chant.includes("settle: 'finished'") &&
      chant.includes('SolveFraming.arrivalControls'),
@@ -564,6 +566,16 @@ pending.push(async () => {
      arrivalBinding.includes('cover(true);') &&
      arrivalBinding.includes('cover(false);'),
     'wiring: the binding builds the chant module\u2019s arrival and works the cover at start and at the deal');
+  ok(!page.includes("$('chant-replay').hidden") &&
+     page.includes("var ids = ['encounter', 'naked'];") &&
+     page.includes('arrival.setSuspended(aside)') &&
+     page.includes('arrival.setSuspended(true)') &&
+     page.includes('arrival.setSuspended(false); arrival.renderSeats()') &&
+     page.includes('locked: function () { return chant.replayLocked(); }') &&
+     page.includes('seatRender: function () { if (arrival) arrival.renderSeats(); }') &&
+     arrivalBinding.includes('locked: deps.locked') &&
+     arrivalBinding.includes('setSuspended: function (on) { arrival.setSuspended(on); }'),
+    'wiring: no seat writer remains in the page \u2014 the set-aside and the Next pattern visit suspend the seat through the arrival controls, the show of an encounter lifts the suspension, and the replay lock reaches the seat as the controls\u2019 locked dep through the binding');
   ok(page.includes('voices.speakLetter(++chantToken, kind, key'),
     'wiring: key speech takes its own token — a tap pre-empts, never rides the chant\u2019s');
   const nextAt = page.indexOf("$('new-mystery').addEventListener");
