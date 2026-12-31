@@ -1,5 +1,5 @@
-/* Count Solve — the party's present and the Next door
- * (count-next.js).
+/* Count Solve — the party's present, the Next door, and
+ * the page's Solve Stage wiring (count-next.js).
  *
  * A win settles into the shared Solve session first
  * (count-quest-pattern.js does the settling), then the
@@ -12,17 +12,67 @@
  * unified Solve handoff before dealing the next exercise
  * here. The controller hands its context (deps) to
  * create() once, at session setup; create binds the Next
- * button itself. */
+ * button itself.
+ *
+ * THE STAGE (solve-stage.js): create() also builds the
+ * page's Stage — resolveTurn resolves the next exercise
+ * from the rotation (next() is the only deal; a recorded
+ * opening the seed made is consumed inside it) and
+ * paintTurn commits it to the surface. Every turn of the
+ * page — the boot's first, dealt through the seed's
+ * door, and every Next below — walks through it, its
+ * first commit is the page's only gate release, and the
+ * pattern return's resume re-presents its current spec
+ * without dealing. */
 (function () {
   'use strict';
 
   function create(deps) {
     var $ = deps.$;
 
+    function repaintStage() {
+      deps.show('encounter');
+      var host = deps.patternHost();
+      if (host) host.presentExercise();
+    }
+    var stage = window.SolveStage.create({ subject: 'counting',
+      resolve: resolveTurn, paint: paintTurn, repaint: repaintStage, releaseGate: deps.releaseGate });
+    function resolveTurn() {
+      /* The transition stop: whatever the outgoing
+       * exercise was still saying ends before the next
+       * one is dealt — no sound crosses the transition. */
+      deps.stopSpeech();
+      var pick = deps.rotation.next();
+      if (!pick) return null;
+      deps.noteDeal();
+      var entry = deps.rotation.entry(pick.id);
+      return { subject: 'counting', exerciseId: pick.id,
+        kind: 'ordinary', mode: deps.mode(),
+        stage: entry ? entry.stage : null,
+        arrival: !!deps.arrival() && !deps.arrivalDone() };
+    }
+    function paintTurn(spec) {
+      /* The session's first turn is the ARRIVAL: its
+       * question is deferred to the arrival module,
+       * behind the opening song. Later turns ask at
+       * once and attempt no song. */
+      deps.setDefer(spec.arrival);
+      deps.startEncounter(spec.exerciseId);
+      deps.setDefer(false);
+      /* A fresh exercise's render clears any ribbon the
+       * last completion left (decoding renders its
+       * numeral outside the equation wrapper, so the
+       * clear rides the turn). */
+      deps.renderRibbon();
+      if (spec.arrival) {
+        deps.markArrivalDone();
+        deps.beginArrival();
+      }
+    }
+
     /* The party, full, every time, IN CONTEXT. No visible
      * celebratory words: the cheer stays empty and hidden,
-     * as on every Solve page. The pattern step is the Next
-     * handler's, below. */
+     * as on every Solve page; the pattern step is the Next handler's. */
     function showParty(firstTap, events) {
       $('cheer').textContent = ''; $('cheer').hidden = true;
       var cur = deps.cur();
@@ -36,8 +86,7 @@
     }
 
     /* The unified handoff, one door for both Next paths
-     * below (the word page's trySolveHandoff, twin for
-     * twin). */
+     * below (the word page's trySolveHandoff, twin for twin). */
     function tryCountHandoff() {
       return !!(window.SolveSession && window.SolveSession.advanceFrom('counting', {
         theme: deps.theme, snapshot: deps.rotation.snapshot(),
@@ -47,29 +96,26 @@
     $('new-mystery').addEventListener('click', function () {
       var patternHost = deps.patternHost();
       if (patternHost && patternHost.inVisit()) {
-        /* Leaving the pattern screen settles the visit
-         * through the shared door the Solve pages leave it
-         * by; the counting rotation then resumes exactly
-         * where it left off. A return visit (either face of
-         * the strip return) resumes the exercise it came
-         * from, presented again as Word's return resume
-         * presents its encounter: the strip re-seats over
-         * it, carrying the pick the visit made or restored
-         * (before 2026-12-30 this path only re-showed the
-         * encounter, and the strip stayed hidden until the
-         * next exercise — a divergence from Word). */
+        /* Leaving the pattern screen settles the visit through
+         * the shared door the Solve pages leave it by; the
+         * rotation then resumes where it left off. A return
+         * visit resumes the exercise it came from, presented
+         * again as Word's return resume presents its encounter:
+         * the strip re-seats over it, carrying the pick the
+         * visit made or restored (before 2026-12-30 the strip
+         * stayed hidden here until the next exercise). */
         var wasReturn = patternHost.leaveVisit() === 'return';
         deps.hideCelebration();
         if (wasReturn) {
-          deps.show('encounter');
-          patternHost.presentExercise();
+          /* The resume rides the Stage: same spec, never re-dealt. */
+          stage.resume();
           return;
         }
         /* The visit was this turn's pattern step, so the
          * turn is complete: the handoff gets its chance
          * first. */
         if (tryCountHandoff()) return;
-        deps.beginTurn();
+        stage.deal();
         return;
       }
       deps.hideCelebration();
@@ -87,10 +133,10 @@
       if (patternHost) patternHost.clearDue();
       /* The same handoff at the plain boundary. */
       if (tryCountHandoff()) return;
-      deps.beginTurn();
+      stage.deal();
     });
 
-    return { showParty: showParty };
+    return { showParty: showParty, stage: stage };
   }
 
   window.CountNext = { create: create };

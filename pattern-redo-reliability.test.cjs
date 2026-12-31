@@ -83,7 +83,7 @@ const countScripts = ['profiles.js', 'word-quest-settings.js',
   'solve-sound.js', 'solve-party.js', 'solve-framing.js',
   'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js',
   'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js',
-  'solve-session.js', 'count-quest.js']
+  'solve-session.js', 'solve-stage.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 function bootMixedCount() {
   const dom = new JSDOM(countHtml, {

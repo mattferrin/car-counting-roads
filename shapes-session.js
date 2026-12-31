@@ -85,7 +85,6 @@
     var out = {
       rotation: rotation,
       ops: ops,
-      firstPick: null,
       firstDir: null,
       firstPreview: null,
       introducedIds: introducedIds,
@@ -124,7 +123,7 @@
       rotation.seed(upto);
       upto.forEach(function (id) { gate.introducedAt[id] = 0; });
       gate.encounters = 99; // seeded: the gate is satisfied by the link
-      out.firstPick = { id: spec.shape, via: 'forced' };
+      rotation.seedOpening(spec.shape);
       out.firstDir = spec.dir || null;
       /* A preview seed (the counting scenario=preview
        * precedent, in this fragment family's own key):
@@ -136,7 +135,7 @@
     } else {
       rotation.seed(Bank.ids());
       noteIntroduced();
-      out.firstPick = { id: 'circle', via: 'forced' };
+      rotation.seedOpening('circle');
     }
   }
 

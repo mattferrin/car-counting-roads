@@ -70,7 +70,7 @@
     if (bank.length < 3) { span = DEFAULT_SPAN; bank = bankFor(span); }
     var rotation = R.create({ wordIds: bank, startStage: 1 });
     var out = { bank: bank, span: span, rotation: rotation,
-      firstPick: null, skipChant: false };
+      skipChant: false };
     seedPicks(spec, pinned, pinned47, bank, rotation, out);
     return out;
   }
@@ -82,14 +82,20 @@
    * controller completes the seeded encounter through the
    * correct door at boot, the finished number already
    * showing with its ribbon behind it, so no question
-   * chant precedes a completion that has already happened. */
+   * chant precedes a completion that has already happened.
+   * The opening deal is recorded ON THE ROTATION
+   * (seedOpening, reading-rotation.js): the link's decision
+   * is a rotation decision the deal door consumes, never a
+   * side channel on this session object — a snapshot
+   * restore retires it, so a plan return's first exercise
+   * is the restored rotation's own pick. */
   function seedPicks(spec, pinned, pinned47, bank, rotation, out) {
     if (pinned) {
       rotation.seed(['34', '21', '12']);
-      out.firstPick = { id: '34', via: 'forced' };
+      rotation.seedOpening('34');
     } else if (pinned47) {
       rotation.seed(['47', '44', '51']);
-      out.firstPick = { id: '47', via: 'forced' };
+      rotation.seedOpening('47');
     } else {
       var deal = dealFor(bank);
       /* The zero links and the decoding ribbon link deal
@@ -105,7 +111,7 @@
         }));
       }
       rotation.seed(deal);
-      out.firstPick = { id: firstId, via: 'forced' };
+      rotation.seedOpening(firstId);
       if (spec.scenario === 'decode') out.skipChant = true;
     }
     if (spec.scenario === 'ribbon-zero' || pinned47 ||

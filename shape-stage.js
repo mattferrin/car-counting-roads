@@ -1,0 +1,79 @@
+/* Shape Solve — the page's Solve Stage wiring and the
+ * unified handoff (shape-stage.js), split from
+ * shape-quest.js at the size cap the way word-stage.js
+ * was split from word-quest.js.
+ *
+ * THE STAGE (solve-stage.js): resolveTurn resolves the
+ * next exercise from the rotation (next() is the only
+ * deal; a recorded opening the seed made is consumed
+ * inside it) and the Stage's commit paints it through
+ * paintTurn. The session's first turn is the arrival:
+ * its spec carries arrival: true, the song phase opens
+ * in resolve (before the paint, as the page has always
+ * sequenced it), and paintTurn runs the arrival's begin
+ * after the encounter stands — later turns open at once.
+ * The Stage's first commit is the page's only gate
+ * release.
+ *
+ * THE HANDOFF: the unified Solve plan's Next-boundary
+ * door, one for BOTH of the controller's Next paths —
+ * the plain boundary and the pattern-visit exit. The
+ * visit exit once skipped it (the M3 defect of the
+ * one-paint-door investigation, 2026-12-30): leaving a
+ * pattern visit dealt the next shape here even when the
+ * plan's next turn belonged to another subject, where
+ * Count and Word both offer the handoff first. The door
+ * lives beside the deal here so no Next path can grow a
+ * second, lesser exit again.
+ *
+ * deps: { rotation, stopSpeech(), startEncounter(id),
+ *   arrivalPhase(), songPhase(), openPhase(),
+ *   beginArrival(), noteDeal(), showEncounter(),
+ *   patternHost(), theme(), releaseGate() }.
+ */
+(function () {
+  'use strict';
+
+  function create(deps) {
+    var rotation = deps.rotation;
+    var stage = window.SolveStage.create({
+      subject: 'shapes', resolve: resolveTurn, paint: paintTurn,
+      repaint: function () {
+        deps.showEncounter();
+        var host = deps.patternHost();
+        if (host) host.presentExercise();
+      },
+      releaseGate: deps.releaseGate });
+
+    function resolveTurn() {
+      deps.stopSpeech();
+      var pick = rotation.next();
+      if (!pick) return null;
+      deps.noteDeal();
+      var isArrival = deps.arrivalPhase() === 'none';
+      if (isArrival) deps.songPhase();
+      var entry = rotation.entry(pick.id);
+      return { subject: 'shapes', exerciseId: pick.id,
+        kind: 'ordinary', mode: null,
+        stage: entry ? entry.stage : null, arrival: isArrival };
+    }
+    function paintTurn(spec) {
+      deps.startEncounter(spec.exerciseId);
+      if (spec.arrival) deps.beginArrival();
+      else deps.openPhase();
+    }
+
+    function tryHandoff() {
+      return !!(window.SolveSession && window.SolveSession.advanceFrom &&
+        window.SolveSession.advanceFrom('shapes', {
+          page: 'shape-quest.html',
+          theme: deps.theme(),
+          snapshot: rotation.snapshot()
+        }));
+    }
+
+    return { stage: stage, tryHandoff: tryHandoff };
+  }
+
+  window.ShapeStage = { create: create };
+})();
