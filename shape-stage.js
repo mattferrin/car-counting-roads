@@ -107,9 +107,18 @@
     }
 
     function tryHandoff() {
+      /* No `page` in this info, deliberately — Word's and
+       * Count's doors pass none either. The field is the
+       * math pages' alone: advanceFrom stores it as the
+       * plan's mathPage, the page every numbers turn
+       * navigates to. This door once named
+       * 'shape-quest.html' there, so a handoff whose next
+       * turn was numbers navigated back to THIS page,
+       * whose ordinary boot re-dealt its recorded opening
+       * — the completed exercise, live again (the
+       * 2026-12-30 pattern-exit defect). */
       return !!(window.SolveSession && window.SolveSession.advanceFrom &&
         window.SolveSession.advanceFrom('shapes', {
-          page: 'shape-quest.html',
           theme: deps.theme(),
           snapshot: rotation.snapshot()
         }));

@@ -433,7 +433,12 @@
    * exactly as before this door existed.
    * info: { page, theme, snapshot, wordOps, wordMode,
    * countOps, countMode } — page/theme say where a later turn
-   * returns to; snapshot is the leaving page's rotation state
+   * returns to: `page` is the NUMBERS subject's own page
+   * (addition or cancellation — the plan's mathPage, where
+   * every numbers turn navigates), and only a numbers caller
+   * may write it; a subject page naming its own page there
+   * would retarget every later numbers turn to itself.
+   * snapshot is the leaving page's rotation state
    * (stored under its own subject's slot below); wordOps +
    * wordMode (the operations in force, the operation just
    * played) work out the next word turn's operation, and
@@ -508,7 +513,12 @@
     var next = subjectForTurn(plan, plan.turn + 1);
     if (!next || next === subject) return false;
     plan.turn += 1;
-    if (info.page) plan.mathPage = info.page;
+    /* The mathPage write is the numbers caller's alone
+     * (see the info contract above): the guard lives here,
+     * at the shared door, so no subject page's info — the
+     * shapes door once sent its own page — can retarget a
+     * later numbers turn to the caller's own page. */
+    if (subject === 'numbers' && info.page) plan.mathPage = info.page;
     if (info.theme) {
       plan.theme = info.theme === 'mermaids' ? 'mermaids' : 'cars';
     }
