@@ -122,7 +122,10 @@ function start(dom) {
   const submitKey = doc.getElementById('wq-submit');
   eq(submitKey.closest('.wq-krow').dataset.row, 'asdfghjkl', 'fresh: the ✓ is a key in the home row — the Enter seat');
   eq(submitKey.closest('.wq-krow').lastElementChild, submitKey, 'fresh: the ✓ sits at the right end of the home row, after L');
-  eq(submitKey.disabled, true, 'fresh: no preview yet — the ✓ is inert');
+  eq(submitKey.style.display, 'none',
+    'fresh: no preview yet — the ✓ is absent from its seat (submit-visibility)');
+  eq(submitKey.disabled, false,
+    'fresh: the ✓ is never disabled — absence is its inert state');
   // A small key is exploration only: never a pick, never a
   // preview, never locks.
   const q = smalls.find((b) => b.dataset.letter === 'q');
@@ -138,12 +141,15 @@ function start(dom) {
   eq(doc.querySelector('.wq-preview-letter').textContent, 'k',
     'the rival tap stands k as the preview');
   eq(doc.getElementById('wq-submit').disabled, false, 'the ✓ is live while a preview stands');
+  ok(doc.getElementById('wq-submit').style.display !== 'none',
+    'the ✓ shows in its seat while a preview stands');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'the rival tap does not complete the round');
   doc.getElementById('wq-submit').click();
   eq(kBtn.disabled, false,
     'the rival submit locks that letter out of submitting, never out of hearing');
   ok(kBtn.classList.contains('locked'), 'the rival submit: the locked class stands');
-  eq(doc.getElementById('wq-submit').disabled, true, 'the ✓ is inert once the preview is answered');
+  eq(doc.getElementById('wq-submit').style.display, 'none',
+    'the ✓ is gone from its seat once the preview is answered');
   third.click();
   eq(third.disabled, false, 'a wrong neighbour tap locks nothing either');
   doc.getElementById('wq-submit').click();

@@ -15,13 +15,16 @@
  * The ✓ button is the answer — the game's existing submit
  * gesture (math's ✓ family), seated in Word's keyboard at
  * the Enter seat (Matt, 2026-12-30: it approximates a real
- * key's place, so it holds that seat permanently and is
- * inert — disabled, the keyboard's own grammar and the
- * house rule's stated exception — until a preview stands).
- * Only a submit can be right or wrong, and only a submit
- * is scored: the rotation's signal is the first SUBMIT,
- * never a tap (the controllers compute it; this module
- * performs the commits).
+ * key's place). The seat stands in the row in every state,
+ * so no other key ever shifts, but the button EXISTS in
+ * it only while a preview stands (submit-visibility,
+ * Matt, 2026-12-30 19:41 — superseding the same morning's
+ * seated exception): hidden while nothing stands to
+ * submit, present with its ready face the moment a
+ * preview stands. Only a submit can be right or wrong,
+ * and only a submit is scored: the rotation's signal is
+ * the first SUBMIT, never a tap (the controllers compute
+ * it; this module performs the commits).
  *
  * This module is the one door for the button and both
  * commits, in the deps-factory shape of reading-chant.js /
@@ -43,19 +46,21 @@
    * pressable-registry variant). Presses hand off to the
    * owner's dispatch (the controller routes by mode).
    * This factory is the ONE ✓-button door for every subject
-   * on the separate-submit model, in two seatings: Word's
-   * button is a keyboard key (deps.seated) — it never
-   * leaves its Enter seat, so its state is the disabled
-   * flag itself (inert until a preview stands, the house
-   * rule's stated exception for a keyboard key); another
-   * subject page (Shape Solve, 2026-12-30) passes its own
-   * row/button elements through deps.row / deps.btn and
-   * keeps the row's hide-don't-disable visibility — the
-   * state derivation, the ready class and the press
-   * hand-off are the shared mechanism, not a copy (Shape
-   * Solve's ready face is the same class, declared for its
-   * board in the harmony sheet — adopted from Word's, its
-   * #319 filled-green variant deleted, 2026-12-30). */
+   * on the separate-submit model, in two seatings, and in
+   * both of them presence derives from the one live state:
+   * Word's button is a keyboard key (deps.seated) — it
+   * never leaves its Enter seat, but it shows in it only
+   * while a preview stands (an inline display toggle; the
+   * seat and the row are unmoved, and the button is never
+   * disabled); another subject page (Shape Solve,
+   * 2026-12-30) passes its own row/button elements through
+   * deps.row / deps.btn and hides the whole row on the
+   * same state — the state derivation, the ready class and
+   * the press hand-off are the shared mechanism, not a
+   * copy (Shape Solve's ready face is the same class,
+   * declared for its board in the harmony sheet — adopted
+   * from Word's, its #319 filled-green variant deleted,
+   * 2026-12-30). */
   function createButton(deps) {
     var row = deps.row ? deps.row()
       : (deps.seated ? null : deps.$('submit-row'));
@@ -64,7 +69,10 @@
       var c = deps.cur();
       var live = !!(c && !c.complete && !c.done && c.preview);
       if (row) row.hidden = !live;
-      if (deps.seated) btn.disabled = !live;
+      if (deps.seated) {
+        btn.disabled = false;
+        btn.style.display = live ? '' : 'none';
+      }
       btn.classList.toggle('wq-submit-ready', live);
     }
     btn.addEventListener('click', function () { deps.submit(); });

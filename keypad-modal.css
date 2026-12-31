@@ -147,7 +147,14 @@
 }
 .keypad-key:active { transform: scale(.95); box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
 .keypad-key.confirm { background: var(--good); border-color: var(--good); color: #fff; font-size: 30px; }
-.keypad-key:disabled { opacity: .4; cursor: default; box-shadow: var(--tap-edge-pressed); filter: saturate(.5); }
+/* The confirm is hidden, never disabled, while no submit
+ * is possible (submit-visibility, Matt, 2026-12-30 — its
+ * presence is renderKeypad's, in quest-keypad.js); the
+ * explicit rule is needed because the Super skin below
+ * sets display:flex on the same key, which would defeat
+ * the [hidden] attribute. No .keypad-key is ever disabled
+ * now, so there is no :disabled rule for the grid. */
+.keypad-key[hidden] { display: none; }
 /* Back follows the pattern of every other modal in the game
  * (Matt, 2026-12-25): the control sits at the top-left of the
  * card — it is the card's first child in both quest pages —

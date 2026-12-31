@@ -8,8 +8,8 @@
  * The matrix pinned here, each rule its own pin:
  *
  *   CLEAR — a wrong submit clears the entered number
- *     to empty at once, the check disarms, and the
- *     cleared state persists (no re-render resurrects
+ *     to empty at once, the check leaves the pad, and
+ *     the cleared state persists (no re-render resurrects
  *     it). Separate from:
  *   AUTO-REPLACE — a tap replaces the standing entry
  *     / starts the entry fresh, before a submit and
@@ -97,7 +97,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 /* ---- the pad, driven as a factory over stub state ----
  * Speech is counted at the pad's own door (deps), so
  * hearing is pinned on the calls themselves. */
-function padDrive(cur) {
+function padDrive(cur, lock) {
   const dom = new JSDOM('<!DOCTYPE html><body><div id="digit-pad"></div></body>',
     { runScripts: 'dangerously' });
   const doc = dom.window.document;
@@ -115,7 +115,7 @@ function padDrive(cur) {
     Bank: { digitsOf: (v) => String(v).split('') },
     Ledger: dom.window.SolveSubmitLedger,
     getCur: () => cur,
-    getResultLock: () => null,
+    getResultLock: () => lock || null,
     cutFeedback: () => {},
     speakWrongName: (v) => spoken.push(v),
     renderEquation: () => {},
@@ -143,7 +143,7 @@ function padDrive(cur) {
   d.key('3').click();
   deep(d.spoken, [3], 'hearing: a small key\u2019s first tap speaks its name');
   eq(cur.preview, null, 'listen-only: a small key composes nothing — no preview stands');
-  ok(!d.act('ok').classList.contains('cq-armed'), 'listen-only: a small key never arms the check');
+  eq(d.act('ok'), null, 'listen-only: a small key never arms the check — no check stands while no preview stands');
   d.key('3').click();
   d.key('3').click();
   deep(d.spoken, [3, 3, 3], 'hearing never ends: later taps on the same small key speak again');
@@ -165,7 +165,7 @@ function padDrive(cur) {
    * or spent. */
   d.act('back').click();
   eq(cur.preview, null, 'delete: backspace clears an unsubmitted preview by hand');
-  ok(!d.act('ok').classList.contains('cq-armed'), 'delete: the check disarms with the preview');
+  eq(d.act('ok'), null, 'delete: the check leaves the pad with the preview');
   eq(cur.clean, true, 'delete: manual clearing spends nothing');
 
   /* WRONG SUBMIT: the name once, CLEAR, EXCLUSION. */
@@ -174,7 +174,7 @@ function padDrive(cur) {
   d.act('ok').click();
   eq(d.spoken[d.spoken.length - 1], 7, 'wrong submit: the submitted number speaks its name once');
   eq(cur.preview, null, 'CLEAR: the wrong preview clears to empty at once');
-  ok(!d.act('ok').classList.contains('cq-armed'), 'CLEAR: the check disarms on the clear');
+  eq(d.act('ok'), null, 'CLEAR: the check leaves the pad on the clear');
   eq(cur.clean, false, 'scoring: the wrong submit spends the first-submit credit');
   eq(d.completed(), 0, 'wrong submit: nothing completes');
   const spentKey = d.key('7');
@@ -192,8 +192,8 @@ function padDrive(cur) {
   eq(d.spoken.filter((v) => v === 7).length, sevensBefore + 1,
     'hearing survives: the spent key speaks in its small role');
   eq(cur.preview, null, 'exclusion: the spent key\u2019s hearing sets no preview');
-  ok(!d.act('ok').classList.contains('cq-armed'),
-    'exclusion: the spent key\u2019s hearing never re-arms the check');
+  eq(d.act('ok'), null,
+    'exclusion: the spent key\u2019s hearing never re-arms the check — no check stands');
   spentKey.click();
   spentKey.click();
   eq(d.spoken.filter((v) => v === 7).length, sevensBefore + 3,
@@ -231,6 +231,31 @@ function padDrive(cur) {
   d.dom.window.close();
 }
 
+/* ---- presence: the settled and result-locked pad ----
+ * Submit-visibility (Matt, 2026-12-30 19:41): the check
+ * EXISTS only while a submit is possible — the two
+ * no-submit states the armed derivation alone does not
+ * capture are pinned here at the pad's own door. */
+{
+  /* SETTLED: complete, with a preview-shaped state still
+   * standing — presence requires the exercise to be live. */
+  const cur = { staged: false, value: 5, digits: ['5'], pos: 0, filled: '',
+    rival: null, entry: '', preview: '5', clean: true, complete: true };
+  const d = padDrive(cur);
+  eq(d.act('ok'), null, 'settled: no check stands once the exercise is complete');
+  d.dom.window.close();
+}
+{
+  /* RESULT LOCK: during a submit's own result beat the
+   * check is absent — the lock is a no-submit state even
+   * while a preview stands. */
+  const cur = { staged: false, value: 5, digits: ['5'], pos: 0, filled: '',
+    rival: null, entry: '', preview: '5', clean: true, complete: false };
+  const d = padDrive(cur, { digit: '5', ok: true });
+  eq(d.act('ok'), null, 'result lock: no check stands during the result beat');
+  d.dom.window.close();
+}
+
 /* ---- staged (composed-value) deals ---- */
 {
   const cur = { staged: true, value: 60, digits: ['6', '0'], pos: 0, filled: '',
@@ -248,7 +273,7 @@ function padDrive(cur) {
   d.act('ok').click();
   deep(d.spoken, [61], 'staged wrong submit: the composed number speaks its name once');
   eq(cur.entry, '', 'CLEAR (staged): the wrong composition clears to empty at once');
-  ok(!d.act('ok').classList.contains('cq-armed'), 'CLEAR (staged): the check disarms');
+  eq(d.act('ok'), null, 'CLEAR (staged): the check leaves the pad');
   eq(cur.clean, false, 'scoring (staged): the wrong submit spends the first-submit credit');
   /* EXCLUSION on the value: re-composing 61 never
    * re-arms; the unarmed check submits nothing. */
@@ -256,8 +281,8 @@ function padDrive(cur) {
   eq(cur.entry, '6', 'auto-replace (staged): after the clear, a tap starts the entry fresh');
   d.key('1').click();
   eq(cur.entry, '61', 'staged: the spent value may be composed again — composition is exploration');
-  ok(!d.act('ok').classList.contains('cq-armed'),
-    'exclusion (staged): the spent value does not re-arm the check');
+  eq(d.act('ok'), null,
+    'exclusion (staged): the spent value does not re-arm the check — no check stands');
   d.pad.submitPreview();
   eq(d.completed(), 0, 'exclusion (staged): the spent value cannot be submitted twice');
   deep(d.spoken, [61], 'exclusion (staged): the blocked re-submit speaks nothing, spends nothing');
@@ -289,7 +314,7 @@ function eqSpans(doc) {
     .find((b) => b.classList.contains('cq-key-small'));
   small.click();
   deep(eqSpans(doc), ['?'], 'page: a small key tap leaves the question standing — it composes nothing');
-  ok(!okKey().classList.contains('cq-armed'), 'page: a small key tap never arms the check');
+  eq(okKey(), null, 'page: a small key tap never arms the check — no check stands');
   /* A wrong choice: preview, submit, CLEAR + spent key. */
   const wrong = [...doc.querySelectorAll('#digit-pad [data-digit]')]
     .find((b) => b.classList.contains('cq-key-live') &&
@@ -299,20 +324,21 @@ function eqSpans(doc) {
   deep(eqSpans(doc), [wrong.dataset.digit], 'page: the choice stands as the preview');
   okKey().click();
   deep(eqSpans(doc), ['?'], 'page CLEAR: the wrong preview clears to empty on submit');
-  ok(!okKey().classList.contains('cq-armed'), 'page CLEAR: the check disarms');
+  eq(okKey(), null, 'page CLEAR: the check leaves the pad');
   const spent = key(wrong.dataset.digit);
   ok(spent.classList.contains('cq-key-small') && !spent.disabled,
     'page exclusion: the spent choice key is small on the page — shrunk, not silenced');
   spent.click();
   deep(eqSpans(doc), ['?'], 'page exclusion: the spent key\u2019s hearing composes nothing');
-  ok(!okKey().classList.contains('cq-armed'),
-    'page exclusion: the spent key never re-arms the check');
+  eq(okKey(), null,
+    'page exclusion: the spent key never re-arms the check — no check stands');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'page: the wrong submit completes nothing');
   /* The answer still completes the exercise. */
   key(String(target)).click();
   okKey().click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'page: the correct submit completes after the wrong one');
+  eq(okKey(), null, 'page settled: no check stands once the exercise completes');
   dom.window.close();
 }
 

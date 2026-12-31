@@ -257,8 +257,14 @@
           q.appendChild(speakerBtn);
         }
       }
+      /* Submit-visibility (Matt, 2026-12-30): the confirm
+       * exists only while a submit is possible — hidden, never
+       * disabled, while the entry is empty or a guess converges. */
       var keypadOk = deps.getKeypadOk();
-      if (keypadOk) keypadOk.disabled = deps.getKeypadValue() === '';
+      if (keypadOk) {
+        keypadOk.disabled = false;
+        keypadOk.hidden = !(deps.getKeypadValue() !== '' && !deps.getConvergingGuess());
+      }
       renderAttemptState();
     }
 
