@@ -246,27 +246,18 @@ function padDrive(cur, lock) {
 
 /* ---- presence: the settled and result-locked pad ----
  * Submit-visibility (Matt, 2026-12-30 19:41): the check
- * EXISTS only while a submit is possible — the two
- * no-submit states the armed derivation alone does not
- * capture are pinned here at the pad's own door. */
+ * EXISTS only while a submit is possible. */
 {
-  /* SETTLED: complete, with a preview-shaped state still
-   * standing — presence requires the exercise to be live. */
-  const cur = { staged: false, value: 5, digits: ['5'], pos: 0, filled: '',
-    rival: null, entry: '', preview: '5', clean: true, complete: true };
-  const d = padDrive(cur);
-  eq(d.act('ok'), null, 'settled: no check stands once the exercise is complete');
-  d.dom.window.close();
-}
-{
-  /* RESULT LOCK: during a submit's own result beat the
-   * check is absent — the lock is a no-submit state even
-   * while a preview stands. */
-  const cur = { staged: false, value: 5, digits: ['5'], pos: 0, filled: '',
+  const base = { staged: false, value: 5, digits: ['5'], pos: 0, filled: '',
     rival: null, entry: '', preview: '5', clean: true, complete: false };
-  const d = padDrive(cur, { digit: '5', ok: true });
-  eq(d.act('ok'), null, 'result lock: no check stands during the result beat');
-  d.dom.window.close();
+  /* SETTLED: complete, with a preview-shaped state standing. */
+  const d1 = padDrive({ ...base, complete: true });
+  eq(d1.act('ok'), null, 'settled: no check stands once the exercise is complete');
+  d1.dom.window.close();
+  /* RESULT LOCK: a no-submit state even while a preview stands. */
+  const d2 = padDrive(base, { digit: '5', ok: true });
+  eq(d2.act('ok'), null, 'result lock: no check stands during the result beat');
+  d2.dom.window.close();
 }
 
 /* ---- staged (composed-value) deals ---- */
