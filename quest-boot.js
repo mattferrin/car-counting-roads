@@ -103,7 +103,10 @@
      * visibility-hidden (geometry preserved) so no speculative shell
      * or example numbers paint while deferred scripts load. Release
      * only in the synchronous task that resolved the actual entry
-     * activity; a forwarding page keeps the gate closed. An init
+     * activity; a forwarding page keeps the gate closed. PR 2: this
+     * release is reached ONLY as the Solve Stage's releaseGate dep
+     * (quest-stage.js) — the Stage's first commit is the release,
+     * and no controller calls this function directly. An init
      * error keeps the gate closed and hands over to the startup
      * guard's recovery surface instead: the speculative shell is
      * not a playable game, and navigation was never gated. */

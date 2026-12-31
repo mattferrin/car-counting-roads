@@ -48,7 +48,17 @@
  *
  * Behaviour is the verbatim pre-extraction behaviour: same
  * commit-then-forward discipline, same honouring of
- * outstanding work before settings, same forward targets. A
+ * outstanding work before settings, same forward targets.
+ * PR 2 (the Solve Stage): every local newProblem call here
+ * names its spec source in opts.stageSource ('required',
+ * 'planned-choice', 'planned-ordinary', 'journey-review')
+ * — the controllers' newProblem is a spec producer over
+ * quest-stage.js, so these starters ARE the Stage's spec
+ * sources; a cross-operation obligation still commits
+ * exactly and forwards without painting here, and deals
+ * as 'required' on the destination page. showJourney's
+ * entry display board is the 'journey-review' source: a
+ * kind:'review' spec, never a deal (see quest-stage.js). A
  * change here lands in both quests at once; the twin-parity
  * registry declares these functions shared (hash-pinned in
  * quest-planners.js) and its suite fails if a controller
@@ -117,7 +127,7 @@
     function startPlannedChoice(choice) {
       if (choice.operation === deps.pageOperation()) {
         return !deps.getAnimating() && deps.getSolved() &&
-          deps.newProblem(choice.a, choice.b, { choice: choice });
+          deps.newProblem(choice.a, choice.b, { choice: choice, stageSource: 'planned-choice' });
       }
       if (deps.getAnimating() || !deps.getSolved() || !deps.getPowerTen()) return false;
       disableBannerButtons();
@@ -134,7 +144,8 @@
       if (!planned) return false;
       if (planned.operation === deps.pageOperation()) {
         return deps.newProblem(planned.a, planned.b,
-          Object.assign({}, opts, { mode: planned.mode }));
+          Object.assign({}, opts, { mode: planned.mode,
+            stageSource: opts.stageSource || 'planned-ordinary' }));
       }
       if (!deps.getPowerTen()) return false;
       disableBannerButtons();
@@ -176,7 +187,7 @@
       }
       return deps.newProblem(problem.a, problem.b, { powerChallenge: kind === 'power',
         powerFollowUp: kind === 'transfer', reserved: kind === 'reserved',
-        resume: !!journey.active, mode: problem.mode });
+        resume: !!journey.active, mode: problem.mode, stageSource: 'required' });
     }
 
     function showJourney() {
@@ -198,7 +209,7 @@
         } else {
           if (deps.getPowerTen().lastCompleted() && deps.getPowerTen().lastCompleted().operation === operation) {
             var completed = deps.getPowerTen().lastCompleted();
-            deps.newProblem(completed.a, completed.b, { display: true });
+            deps.newProblem(completed.a, completed.b, { display: true, stageSource: 'journey-review' });
           }
           // A replayed repair milestone is a pattern activity, not a
           // fresh arithmetic result to review.
@@ -221,7 +232,7 @@
       }
       if (problem) {
         var done = deps.getPowerTen().lastCompleted();
-        if (done && done.operation === operation) deps.newProblem(done.a, done.b, { display: true });
+        if (done && done.operation === operation) deps.newProblem(done.a, done.b, { display: true, stageSource: 'journey-review' });
         deps.openContinuation(journey.obligation && journey.obligation.kind === 'power'
           ? 'Power Mystery time!' : 'Your next mystery is ready.');
         if (deps.getPowerTen().powerEntry()) {
