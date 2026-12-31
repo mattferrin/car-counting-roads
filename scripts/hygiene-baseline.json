@@ -26,6 +26,10 @@
   {
    "pattern": "^audio/(boy|girl)/shape-[a-z]+\\.mp3$",
    "reason": "constructed by playClip in shapes-voices.js ('shape-' + id) and fetched by the counting transport's loadPhrase ('audio/' + voice + '/' + kind); only Whisper-verified clips are installed by scripts/generate-shape-clips.py"
+  },
+  {
+   "pattern": "^audio/(boy|girl)/tap-shape-[a-z]+\\.mp3$",
+   "reason": "constructed by speakPromptSentence in shapes-voices.js ('tap-shape-' + id, the find-shape prompt sentence, Matt 2026-12-31) and fetched by the counting transport's loadPhrase ('audio/' + voice + '/' + kind); only Whisper-verified clips are installed by scripts/generate-shape-clips.py"
   }
  ],
  "duplicationBaseline": [

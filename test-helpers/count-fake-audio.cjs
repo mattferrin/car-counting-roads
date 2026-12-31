@@ -31,6 +31,7 @@ class FakeAudioContext {
   constructor() {
     this.state = 'running'; this.destination = {};
     this.sources = []; this.voicesCtx = false;
+    this.oscillators = [];
     FakeAudioContext.instances.push(this);
   }
   resume() { this.state = 'running'; return Promise.resolve(); }
@@ -50,6 +51,20 @@ class FakeAudioContext {
     const s = new FakeSource();
     this.sources.push(s);
     return s;
+  }
+  /* Oscillators live apart from sources: the speech
+   * bookkeeping above reads buffer sources only, while a
+   * suite proving DEMONSTRATED sound (the sound-state
+   * recovery drives) counts started oscillators too — the
+   * Shapes tap pop is synthesized, not a buffer (Matt,
+   * 2026-12-31). */
+  createOscillator() {
+    const o = { type: '', started: false,
+      frequency: { value: 0, setValueAtTime() {} },
+      connect() {}, disconnect() {},
+      start() { this.started = true; }, stop() {} };
+    this.oscillators.push(o);
+    return o;
   }
   createGain() {
     return { gain: { value: 1, cancelScheduledValues() {},

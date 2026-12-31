@@ -26,11 +26,17 @@
  *   counting-voices.js   Count Solve's speech door.
  *   shapes-voices.js     Shape Solve's speech door, composed
  *                        over CountingVoices.transport (the
- *                        shared transport factory above): it
- *                        carries no audio primitive of its
- *                        own, only the subject's utterance
- *                        policy over its own transport
- *                        instance.
+ *                        shared transport factory above): the
+ *                        subject's utterance policy over its
+ *                        own transport instance, plus the one
+ *                        registered effect below — the
+ *                        find-shape tap pop, a little
+ *                        synthesized sound on the transport's
+ *                        context, subordinate to this door
+ *                        exactly as quest-sounds.js is to the
+ *                        transport (Matt, 2026-12-31: in
+ *                        find-shape no choice tap may speak a
+ *                        name, so the tap's answer is a pop).
  *   reading-voices.js    Word Solve's speech door.
  *   counting-voice.js    the legacy play page's narrator
  *                        (not a Solve surface; its own door
@@ -87,7 +93,8 @@ const REGISTRY = [
   { name: 'oscillator (createOscillator)',
     pattern: /\.createOscillator\s*\(/,
     files: ['holiday-engine.js', 'power-of-ten.js',
-      'quest-celebration.js', 'quest-sounds.js'] },
+      'quest-celebration.js', 'quest-sounds.js',
+      'shapes-voices.js'] },
   { name: 'context creation (new AC/Ctor)',
     pattern: /new\s+(?:AC|Ctor)\s*\(/,
     files: ['counting-voice.js', 'counting-voices.js',

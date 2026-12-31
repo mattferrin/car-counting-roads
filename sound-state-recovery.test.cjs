@@ -87,9 +87,17 @@ class WedgeWordCtx extends WordCtx {
   }
 }
 WedgeWordCtx.replaced = false;
+/* Demonstrated sound on a page: a started buffer source,
+ * or a started oscillator — since Matt's 2026-12-31
+ * Shapes decision a find-shape choice tap answers with a
+ * synthesized pop, not a spoken clip, and the recovery
+ * proof below must hear it for the sound it is. */
 function startedSources() {
   let n = 0;
-  for (const ctx of FakeAudioContext.instances) n += ctx.sources.length;
+  for (const ctx of FakeAudioContext.instances) {
+    n += ctx.sources.length;
+    n += (ctx.oscillators || []).filter((o) => o.started).length;
+  }
   return n;
 }
 function wedgeAll() {

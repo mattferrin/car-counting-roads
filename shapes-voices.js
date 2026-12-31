@@ -25,9 +25,47 @@
  * its done exactly once — on completion, on a cut (the
  * token moved), and when no audio can sound at all — so
  * the shared commit contract (solve-party.js) can key the
- * celebration song off it. */
+ * celebration song off it.
+ *
+ * The prompt sentences are canonical clips through the
+ * same door (tap-shape-<id> / tap-the-name — see
+ * speakPromptSentence), and the door also owns the one
+ * non-verbal sound on the page, the find-shape tap pop
+ * (see tapPop): no second context, no device voice, for
+ * either.
+ *
+ * THE POP (Matt's settled decision, 2026-12-31): in
+ * find-shape the shape's name is the prompt's alone — a
+ * choice tap speaking it would let the child match the
+ * prompt's sound instead of recognising the shape — so
+ * every find-shape choice tap answers with one identical
+ * non-verbal pop, target, rivals and spent alike. That
+ * is the recorded, named exception to hearing-never-
+ * ends, that direction only: no tap is ever dead, but
+ * the name is not a tap's to speak there. The pop is
+ * built over the transport's OWN context (ensureCtx
+ * returns it; no second context is created, no file is
+ * fetched): two triangle blips at the math quests'
+ * popSound values (quest-sounds.js — 520Hz for .12s at
+ * .09, then 760Hz for .14s at .07, +90ms), gated by the
+ * door's soundOn like every sound this door makes, and
+ * a safe no-op where no AudioContext exists (jsdom). */
 (function (root) {
   var Bank = root.ShapesBank || null;
+
+  /* One oscillator blip on a given context — the pop's
+   * only machinery, pure in its arguments. */
+  function blip(ctx, freq, dur, vol, delaySec) {
+    try {
+      var t0 = ctx.currentTime + delaySec;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t0); o.stop(t0 + dur);
+    } catch (e) {}
+  }
 
   function create(deps) {
     deps = deps || {};
@@ -58,8 +96,7 @@
     }
 
     /* One counted step: the canonical number sprite slice
-     * for the value, or paced silence at the manifest's
-     * length when the sprite is unavailable. */
+     * for the value, or paced silence at its length. */
     function playStep(token, voice, value, onStart) {
       if (!alive(token)) return Promise.resolve();
       var buf = transport.slice(voice, value);
@@ -69,15 +106,32 @@
       });
     }
 
-    /* The name, spoken once — the prompt, the wrong-pick
-     * response, and the name chips' exploration voice.
-     * Unlocked: it answers the tap it came from and holds
-     * nothing. done fires when the name has sounded (or
-     * its pace has elapsed). */
+    /* The name, spoken once — the wrong-pick response and
+     * the name chips' exploration voice. (The prompt spoke
+     * it until 2026-12-31.) Unlocked: it answers the tap
+     * it came from and holds nothing. */
     function speakShapeName(token, id, voice, done) {
       transport.ensureCtx();
       playClip(token, voice, 'shape-' + id, null)
         .then(function () { if (done) done(); });
+    }
+
+    /* The prompt sentence, spoken whole: the kind names
+     * the clip (tap-shape-<id> / tap-the-name); done fires
+     * when it has sounded (or its pace elapsed). */
+    function speakPromptSentence(token, kind, voice, done) {
+      transport.ensureCtx();
+      playClip(token, voice, kind, null)
+        .then(function () { if (done) done(); });
+    }
+
+    /* The find-shape tap's pop (header carries why). */
+    function tapPop() {
+      if (!soundOn()) return;
+      var ctx = transport.ensureCtx();
+      if (!ctx) return;
+      blip(ctx, 520, 0.12, 0.09, 0);
+      blip(ctx, 760, 0.14, 0.07, 0.09);
     }
 
     /* The whole → counted → whole chant for a shape,
@@ -85,12 +139,8 @@
      * its number sounds. The counted steps are the plan's
      * step parts alone — the plan's whole parts are the
      * name clips this function itself frames the steps
-     * with. (Found in the 2026-12-30 soft-lock diagnosis:
-     * this called chantPlan(id) with the id STRING, where
-     * the bank's plan takes the shape object, so the plan
-     * came back with no steps at all and the counted
-     * middle never sounded — the chain settled, but the
-     * chant was silently missing its middle.) */
+     * with. (The bank's plan takes the shape OBJECT, not
+     * the id string — the 2026-12-30 soft-lock diagnosis.) */
     function speakChant(token, id, voiceA, voiceB, cbs) {
       var shape = Bank && Bank.shape(id);
       cbs = cbs || {};
@@ -135,24 +185,24 @@
      * the sound judge's probe (solve-sound-judge.js): both
      * number sprites (the chant's counted steps are sliced
      * from them) and the praise pair in the lead voice.
-     * The shape's NAME clip is warmed here but deliberately
-     * NOT judged: no name-clip files exist in the tree yet,
-     * so the name's absence is this subject's declared
-     * canonical-or-silent state — the name is also shown,
-     * and the door paces its silence — not a load failure.
-     * When the clips land they ride this same cache; a
-     * subject that wants them judged declares so here. */
+     * The name and prompt-sentence clips are warmed here
+     * but deliberately NOT judged: their words are also
+     * shown, and the door paces their silence. */
       if (!transport.capable()) return Promise.resolve(false);
       return Promise.all([
         transport.loadSprites(),
         transport.loadPhrase(voiceA, 'praise-good'),
         transport.loadPhrase(voiceA, 'praise-right'),
-        transport.loadPhrase(voiceA, 'shape-' + id)
+        transport.loadPhrase(voiceA, 'shape-' + id),
+        transport.loadPhrase(voiceA, 'tap-shape-' + id),
+        transport.loadPhrase(voiceA, 'tap-the-name')
       ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
     }
 
     return {
       speakShapeName: speakShapeName,
+      speakPromptSentence: speakPromptSentence,
+      tapPop: tapPop,
       speakChant: speakChant,
       speakCorrectResponse: speakCorrectResponse,
       loadEssential: loadEssential,

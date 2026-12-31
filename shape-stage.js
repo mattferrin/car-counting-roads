@@ -32,6 +32,11 @@
  *   patternHost(), theme(), soundToggle, party,
  *   soundKey(), loadVoices(), warmVoices(), renderArrival(), failedExit() }.
  *
+ * This file also hosts the ✓ submit seat (createSubmitSeat,
+ * split from shape-quest.js at its size cap in the
+ * 2026-12-31 tap-sound build, the same reason this file
+ * exists): deps { $, previewId(), rowHidden(), choiceEl(id) }.
+ *
  * THE SOUND DETECTOR (solve-sound-judge.js) lives here
  * too, with the deal: judgeSound and the toggle's
  * verdict watch are at the bottom of create().
@@ -141,5 +146,52 @@
       retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback };
   }
 
-  window.ShapeStage = { create: create };
+  /* ---------- the ✓ seat under the previewed choice ----------
+   * The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30):
+   * this row is no keyboard, so the button travels to the
+   * previewed choice's centre. The seat is ABSOLUTE, computed
+   * from the button's UNTRANSFORMED centre: a rect includes
+   * whatever translate the button already carries (settled or
+   * mid-transition), so the current translate, read from the
+   * computed transform in the same pass, comes back off the
+   * rect before the delta is taken — otherwise every re-seat
+   * lands at target − previous seat (the first build's bug,
+   * Matt's device, build 3fa36e7). Idempotent: N calls land
+   * the identical dx. One after-frame confirmation per sync:
+   * a choice can still move after the synchronous seat, and
+   * the absolute seat makes re-measuring safe. */
+  function createSubmitSeat(deps) {
+    var $ = deps.$;
+    function ownTranslateX(elm) {
+      var t = (window.getComputedStyle && window.getComputedStyle(elm).transform) || '';
+      var m = /^matrix3d\(([^)]*)\)$/.exec(t) || /^matrix\(([^)]*)\)$/.exec(t);
+      if (m) return parseFloat(m[1].split(',')[t.indexOf('matrix3d') === 0 ? 12 : 4]) || 0;
+      m = /translateX\((-?[\d.]+)px\)/.exec(t);
+      return m ? parseFloat(m[1]) || 0 : 0;
+    }
+    function position() {
+      var btn = $('sq-submit');
+      if (!btn) return;
+      var id = deps.previewId();
+      var target = (id && !deps.rowHidden()) ? deps.choiceEl(id) : null;
+      if (!target) { btn.style.transform = ''; return; }
+      var br = btn.getBoundingClientRect(), tr = target.getBoundingClientRect();
+      var dx = Math.round(tr.left + tr.width / 2 -
+        (br.left - ownTranslateX(btn) + br.width / 2));
+      btn.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
+    }
+    var raf = 0;
+    function sync() {
+      position();
+      if (raf || !window.requestAnimationFrame) return;
+      raf = window.requestAnimationFrame(function () { raf = 0; position(); });
+    }
+    window.addEventListener('resize', function () { position(); });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { position(); });
+    }
+    return { sync: sync };
+  }
+
+  window.ShapeStage = { create: create, createSubmitSeat: createSubmitSeat };
 })();
