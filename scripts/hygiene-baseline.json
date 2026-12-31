@@ -22,6 +22,10 @@
   {
    "pattern": "^audio/(boy|girl)/letter-(sound|name)-[a-z]+\\.mp3$",
    "reason": "constructed by speakLetter/speakBlend in reading-voices.js ('audio/' + voice + '/letter-' + kind + '-' + key) from the generated reading-letter-clips.js manifest; only Whisper-verified clips are installed by scripts/generate-letter-clips.py"
+  },
+  {
+   "pattern": "^audio/(boy|girl)/shape-[a-z]+\\.mp3$",
+   "reason": "constructed by playClip in shapes-voices.js ('shape-' + id) and fetched by the counting transport's loadPhrase ('audio/' + voice + '/' + kind); only Whisper-verified clips are installed by scripts/generate-shape-clips.py"
   }
  ],
  "duplicationBaseline": [

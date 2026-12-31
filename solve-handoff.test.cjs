@@ -102,7 +102,7 @@ const shapeScripts = ['profiles.js', 'word-quest-settings.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-voices.js', 'reading-submit.js',
+  'solve-session.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
   'solve-stage.js', 'shape-stage.js', 'shape-quest.js'].map(read);
 function bootShape(url, seedStorage) {
   const dom = new JSDOM(shapeHtml, { url, runScripts: 'dangerously',
