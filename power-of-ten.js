@@ -1218,6 +1218,207 @@
       try { finalCars = anchors().finalCars || []; } catch (e) { /* presentation only */ }
       drawSongTenBox(anchor, finalCars);
     }
+    /* The big-10 callout (Matt, 2026-12-31): a fairly large
+     * green "10" in the free margin right of the top garage,
+     * level with the crack above the focal ten, with two
+     * arrows bracketing the focal row's two ends — "that is
+     * a 10", named on the board itself. It appears at the
+     * ten's moment (the completion/landing beat, with the
+     * focal box), stays through the second question, retires
+     * at the second answer, and returns at the settle
+     * standing with the outlines (at the settle its arrows
+     * land on the completion box's own clusters — in
+     * subtraction the opened ten's two parts). It adds no
+     * beats and no timers: it rides the focal box's beats
+     * and is still while the song performs.
+     *
+     * Everything renders in the choreography overlay
+     * (document coordinates), so scrolling carries the
+     * numeral and the arrowheads with the board — no scroll
+     * handler, recomputed only on layout change (redraw),
+     * exactly like the boxes and lines it stands with. The
+     * arrowheads are the inverse diagram's hand-drawn
+     * two-barb construction; the draw-on is the overlay
+     * lines' pathLength technique. The numeral wears the
+     * ten's own green: it is the ten's name-tag, the same
+     * referent as the green focal box. */
+    var calloutState = null;
+    var calloutSvg = null, calloutNum = null;
+    function clearTenCallout() {
+      calloutState = null;
+      if (calloutSvg) { calloutSvg.remove(); calloutSvg = null; }
+      if (calloutNum) { calloutNum.remove(); calloutNum = null; }
+    }
+    function syncCallout() { if (calloutState) renderCallout(); }
+    function showTenCallout(groups) {
+      var kept = (groups || []).filter(function (g) { return g && g.length; });
+      if (!kept.length) { clearTenCallout(); return; }
+      calloutState = { groups: kept };
+      renderCallout();
+    }
+    function calloutHead(x, y, dx, dy) {
+      var HL = 11, HW = 6.5;
+      var px = -dy, py = dx;
+      var bx = x - dx * HL, by = y - dy * HL;
+      var b1x = bx + px * HW, b1y = by + py * HW;
+      var b2x = bx - px * HW, b2y = by - py * HW;
+      var c1x = (x + b1x) / 2 - px * HW * 0.45, c1y = (y + b1y) / 2 - py * HW * 0.45;
+      var c2x = bx + dx * HL * 0.3, c2y = by + dy * HL * 0.3;
+      var c3x = (x + b2x) / 2 + px * HW * 0.45, c3y = (y + b2y) / 2 + py * HW * 0.45;
+      return 'M ' + x + ' ' + y +
+        ' Q ' + c1x + ' ' + c1y + ' ' + b1x + ' ' + b1y +
+        ' Q ' + c2x + ' ' + c2y + ' ' + b2x + ' ' + b2y +
+        ' Q ' + c3x + ' ' + c3y + ' ' + x + ' ' + y;
+    }
+    /* The focal row's band: the rowband the group sits in,
+     * and the band above it (falling back to the group's own
+     * rect, padded to the grid, where no band resolves). */
+    function calloutBandFor(grid, groupRect) {
+      var band = null, above = null;
+      if (grid) {
+        var bands = Array.prototype.slice.call(grid.querySelectorAll('.rowband'));
+        var gcy = groupRect.top + groupRect.height / 2;
+        bands.forEach(function (b) {
+          var r = rectOf(b);
+          if (!r || !r.height) return;
+          if (!band || Math.abs(r.top + r.height / 2 - gcy) <
+              Math.abs(band.top + band.height / 2 - gcy)) band = r;
+        });
+        if (band) bands.forEach(function (b) {
+          var r = rectOf(b);
+          if (!r || !r.height || r === band) return;
+          if (r.bottom <= band.top + 2 && (!above || r.bottom > above.bottom)) above = r;
+        });
+      }
+      if (!band || !band.height) {
+        var gr = grid ? rectOf(grid) : groupRect;
+        band = { left: gr.left - 3, right: gr.right + 3,
+          top: groupRect.top - 8, bottom: groupRect.bottom + 8,
+          width: gr.width + 6, height: groupRect.height + 16 };
+      }
+      return { band: band, above: above };
+    }
+    /* The numeral's seat: the free margin right of the
+     * board column, level with the crack above the focal
+     * row — or, where that margin is too narrow, the seam
+     * strip's right end below the top garage. */
+    function calloutSeatFor(grid, band, above) {
+      var crackY = above ? (above.bottom + band.top) / 2
+        : band.top + band.height / 2;
+      var fontSize = Math.max(34, Math.min(96, Math.round(band.height * 1.5)));
+      var numW = Math.round(fontSize * 1.24);
+      var side = grid && grid.closest ? grid.closest('.side') : null;
+      var sideRect = side ? rectOf(side) : null;
+      var numLeft = (sideRect && sideRect.width ? sideRect.right : band.right) + 24;
+      var pageW = doc.documentElement.clientWidth || root.innerWidth || 0;
+      var seat = { crackY: crackY, fontSize: fontSize, numW: numW, numH: fontSize,
+        seam: false, left: numLeft, top: crackY - fontSize / 2 };
+      if (pageW && numLeft + numW > pageW - 6) {
+        var seamEl = doc.querySelector('.cancel-corridor, .quest-seam');
+        var seamRect = seamEl ? rectOf(seamEl) : null;
+        seat.seam = true;
+        seat.left = pageW - numW - 14;
+        seat.top = (seamRect && seamRect.height ? seamRect.bottom : band.bottom) + 8;
+      }
+      return seat;
+    }
+    function renderCallout() {
+      if (!calloutState) return;
+      var groups = calloutState.groups;
+      var gridGroup = null, extras = [];
+      groups.forEach(function (g) {
+        if (!gridGroup && g[0].closest && g[0].closest('.grid')) gridGroup = g;
+        else extras.push(g);
+      });
+      if (!gridGroup) gridGroup = groups[0];
+      var grid = gridGroup[0].closest ? gridGroup[0].closest('.grid') : null;
+      var groupRect = rectOf(gridGroup);
+      if (!groupRect || !groupRect.width) { clearTenCallout(); return; }
+      var found = calloutBandFor(grid, groupRect);
+      var band = found.band;
+      var seat = calloutSeatFor(grid, band, found.above);
+      var crackY = seat.crackY, fontSize = seat.fontSize;
+      var seamSeat = seat.seam, numLeft = seat.left, numTop = seat.top;
+      /* The no-op check comes before any mutation (even
+       * sizeOverlay's): re-renders ride the final box's
+       * mutation-driven settle sync, and an unchanged
+       * geometry must not feed it. */
+      var sigEarly = [band.left, band.top, band.width, band.height, crackY,
+        numLeft, numTop, fontSize, seamSeat ? 1 : 0].join('|') + '#' +
+        extras.map(function (g) { var r = rectOf(g); return r ? [r.left, r.top, r.width, r.height].join(',') : ''; }).join('#');
+      if (calloutSvg && calloutState.sig === sigEarly) return;
+      calloutState.sig = sigEarly;
+      var dims = sizeOverlay();
+      if (!calloutSvg) {
+        calloutSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        calloutSvg.setAttribute('class', 'power-ten-callout-svg');
+        calloutSvg.setAttribute('aria-hidden', 'true');
+        overlay.appendChild(calloutSvg);
+        calloutNum = doc.createElement('div');
+        calloutNum.className = 'power-ten-bignum';
+        calloutNum.textContent = '10';
+        overlay.appendChild(calloutNum);
+      }
+      calloutSvg.setAttribute('viewBox', '0 0 ' + dims.width + ' ' + dims.height);
+      while (calloutSvg.firstChild) calloutSvg.removeChild(calloutSvg.firstChild);
+      calloutNum.style.left = numLeft + 'px';
+      calloutNum.style.top = numTop + 'px';
+      calloutNum.style.fontSize = fontSize + 'px';
+      drawCalloutArrows(band, seat, extras);
+    }
+    /* The callout's arrows: two bracketing the focal band's
+     * ends (routed through the crack between the rows and
+     * down the board's left gutter), plus one per extra
+     * group (the settle's corridor cluster), routed down
+     * the right margin — never across the board. */
+    function drawCalloutArrows(band, seat, extras) {
+      var bandCy = band.top + band.height / 2;
+      var crackY = seat.crackY, seamSeat = seat.seam;
+      var numLeft = seat.left, numTop = seat.top;
+      var numW = seat.numW, numH = seat.numH;
+      var numCx = numLeft + numW / 2, numCy = numTop + numH / 2;
+      var still = reduced();
+      function arrow(pts) {
+        var d = pts.map(function (pt, i) {
+          return (i ? 'L' : 'M') + Math.round(pt[0] * 10) / 10 + ' ' +
+            Math.round(pt[1] * 10) / 10;
+        }).join(' ');
+        var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('class', 'power-ten-callout-arrow' + (still ? ' still' : ' draw'));
+        path.setAttribute('pathLength', '100');
+        calloutSvg.appendChild(path);
+        var a = pts[pts.length - 2], b = pts[pts.length - 1];
+        var len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        var head = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+        head.setAttribute('d', calloutHead(b[0], b[1],
+          (b[0] - a[0]) / len, (b[1] - a[1]) / len));
+        head.setAttribute('class', 'power-ten-callout-head' + (still ? ' still' : ' draw'));
+        calloutSvg.appendChild(head);
+      }
+      if (seamSeat) {
+        arrow([[numCx, numTop - 4], [band.right + 16, numTop - 4],
+          [band.right + 16, bandCy], [band.right + 4, bandCy]]);
+        arrow([[numCx, numTop - 4], [numCx, crackY], [band.left - 12, crackY],
+          [band.left - 12, bandCy], [band.left + 4, bandCy]]);
+      } else {
+        arrow([[numLeft - 6, bandCy], [band.right + 4, bandCy]]);
+        arrow([[numLeft - 6, crackY], [band.left - 12, crackY],
+          [band.left - 12, bandCy], [band.left + 4, bandCy]]);
+      }
+      extras.forEach(function (g) {
+        var r = rectOf(g);
+        if (!r || !r.width) return;
+        var gCy = r.top + r.height / 2;
+        if (seamSeat) {
+          arrow([[numLeft - 6, numCy], [numLeft - 6, gCy], [r.right + 4, gCy]]);
+        } else {
+          /* Down the right margin, then left into the
+           * group's right tip — never across the board. */
+          arrow([[numCx, numTop + numH + 4], [numCx, gCy], [r.right + 4, gCy]]);
+        }
+      });
+    }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
       songDanceTimers = [];
@@ -5419,6 +5620,9 @@
         if (finalBox.style[key] !== value) finalBox.style[key] = value;
       });
       finalBox.hidden = finalBoxHeld;
+      /* The settle callout follows the same layout shifts
+       * the final box's live sync exists to handle. */
+      syncCallout();
     }
     function queueFinalBox() {
       if (!finalBox || finalBoxFrame !== null) return;
@@ -5523,6 +5727,7 @@
         if (lineSpecs.length) drawLines(lineSpecs);
         else if (!finalBox) sizeOverlay();
         queueFinalBox();
+        if (calloutState) renderCallout();
       });
     }
     root.addEventListener('resize', redraw);
@@ -5829,6 +6034,9 @@
           clearArt();
           completionTenAnchor = A.anchorCars.slice();
           boxAround(focalTenCars(A.anchorCars), COLORS.green, false, 'power-ten-tenbox');
+          /* The big-10 callout stands with the box from the
+           * ten's moment, through the second question. */
+          showTenCallout([focalTenCars(A.anchorCars)]);
           if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
           drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: focalTenCars(A.anchorCars), to: panel.querySelector('.power-ten-anchor'), color: COLORS.green }]);
           await dance([panel.querySelector('.power-ten-base'), partEl(0, false)],
@@ -5848,6 +6056,9 @@
             : 'Take these same ' + words(answer) + ' from the ' + words(challenge.anchor) + '.');
           await frameFocal([panel, A.remainderCars, A.anchorCars], t);
           if (!alive(t)) return;
+          /* The second answer retires the callout: the ten
+           * is opening (subtraction) or the result forming. */
+          clearTenCallout();
           clearArt();
           boxAround(A.remainderCars, COLORS.purple, false);
           boxAround(focalTenCars(A.anchorCars), COLORS.green, true);
@@ -5899,6 +6110,12 @@
           clearCues();
           showFinalBox();
           drawCompletionTenBox();
+          /* The callout returns at the settle, standing with
+           * the outlines: its arrows land on the completion
+           * ten's own clusters. */
+          showTenCallout(clusterTenGroups(focalTenCars(
+            (songFinalSnap && songFinalSnap.anchor.length)
+              ? songFinalSnap.anchor : completionTenAnchor)));
           panel.classList.add('power-ten-complete');
           /* The lesson is complete: its speak button seats
            * in the celebration banner beside the banner's
@@ -5945,6 +6162,9 @@
            * strikes through the completed equation. */
           showFinalBox();
           drawCompletionTenBox();
+          showTenCallout(clusterTenGroups(focalTenCars(
+            (songFinalSnap && songFinalSnap.anchor.length)
+              ? songFinalSnap.anchor : completionTenAnchor)));
         }
       } finally {
         playing = false;
@@ -6731,6 +6951,7 @@
          * cue, so the first answered question can sing at
          * once. */
         parkSpeak();
+        clearTenCallout();
         if (hooks.song && hooks.song.warm) hooks.song.warm();
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
@@ -6749,7 +6970,13 @@
           drawPart(1, 'future', '\u00b7');
         }
         choices.replaceChildren();
-        if (atAnchor) question();
+        if (atAnchor) {
+          question();
+          /* Resumed at the anchor: the ten's moment already
+           * happened, and the callout stands through the
+           * second question here too. */
+          showTenCallout([focalTenCars(anchors().anchorCars)]);
+        }
         else establish(token);
       },
       /* Reset presentation before drawing an authorized exercise. */
@@ -6777,6 +7004,7 @@
         playing = false;
         parkSpeak();
         clearCues();
+        clearTenCallout();
         clearArt();
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
         doc.querySelectorAll('.power-ten-resolved').forEach(function (n) { n.classList.remove('power-ten-resolved'); });
