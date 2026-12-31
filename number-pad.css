@@ -132,9 +132,9 @@
  * is smaller than the area in both dimensions and
  * centred in it — no key size reaches the tracks, so
  * the grid's rectangle is the same on every deal. The
- * modal grid's tracks are fluid (1fr columns, rows
- * under its keys' min-height), which contains by
- * construction inside its card. */
+ * modal grid's tracks are fluid (minmax(0, 1fr)
+ * columns, rows under its keys' min-height), which
+ * contains by construction inside its card. */
 .cq-digit-pad {
   display: grid;
   grid-template-columns: var(--np-key-w) var(--np-key-w) var(--np-key-w) var(--np-key-w);
@@ -236,9 +236,24 @@
  * bottom row's first two, Delete under the 3, the check
  * standing tall as Enter at the right. DOM order stays
  * the reading order (7 8 9 / 4 5 6 / 1 2 3 / 0, back,
- * check); the areas, not the order, do the seating. */
+ * check); the areas, not the order, do the seating.
+ *
+ * The columns are minmax(0, 1fr), never bare 1fr: a bare
+ * 1fr track is minmax(auto, 1fr), whose floor is the
+ * widest key's min-content — and in the Super dialog the
+ * confirm key's icon row (check, arrow, chest: ~100px
+ * of declared widths and gaps) silently widened the
+ * Enter column to ~1.45× a digit column that way
+ * (measured on device, build a139439), while Count's
+ * pad, whose grid names one fixed measure four times,
+ * could not drift. The zero floor makes the four
+ * fractions equal by construction at every card width;
+ * the keys' own min-width: 0 and the Super confirm
+ * icons' shrink (keypad-modal.css) keep every key
+ * inside its column instead. The scale stays fluid —
+ * the fractions follow the card, not fixed pixels. */
 .keypad-grid {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
   grid-template-areas:
     "k7 k8 k9 ."
     "k4 k5 k6 ."
