@@ -26,15 +26,20 @@
  *   every tap; the direct-mode rules below.)
  *
  *   the ✓ check IS the answer. It is the pad's Enter
- *   key: its seat at the right of the bottom two rows is
- *   ALWAYS occupied (a keyboard with a hole where Enter
- *   belongs is broken), so the key stands there from the
- *   start — plain-faced and inert while nothing stands
- *   to submit (a tap submits nothing), and armed while a
- *   preview stands: the shared submit face, white, ringed
- *   in the confirm green, pulsing its invitation glow.
- *   Only a submit can be right or wrong, and scoring keys
- *   off the FIRST SUBMIT, never a tap.
+ *   key, and it EXISTS only while a submit is possible
+ *   (submit-visibility, Matt, 2026-12-30 19:41 — a
+ *   consistent principle across exercises, superseding
+ *   the same morning's always-occupied ruling): its seat
+ *   at the right of the bottom two rows is a named grid
+ *   area that always stands, so the frame never moves,
+ *   but the key itself is rendered only while a preview
+ *   stands and the exercise is live — absent while the
+ *   entry is empty, absent once settled — and while it
+ *   stands it is always armed: the shared submit face,
+ *   white, ringed in the confirm green, pulsing its
+ *   invitation glow. Only a submit can be right or
+ *   wrong, and scoring keys off the FIRST SUBMIT, never
+ *   a tap.
  *
  * What the answer's own shape still declares is only how
  * the preview composes:
@@ -164,9 +169,11 @@
      * the tapped digit in direct mode — and it is not a
      * value this exercise has already spent (the ledger):
      * an excluded value standing in the entry arms
-     * nothing, so the Enter check is ARMED exactly while
-     * this is true; unarmed, its tap submits nothing
-     * (submitPreview's own guard). */
+     * nothing, so the Enter check EXISTS exactly while
+     * this is true and the exercise is live (buildPad's
+     * presence condition); submitPreview's own guard
+     * remains the backstop for the seed's programmatic
+     * commits, which reach the door without a key. */
     function hasPreview(cur) {
       var ledger = Ledger.forCur(cur);
       return cur.staged
@@ -192,10 +199,10 @@
       var live = cur.staged ? null : liveSet();
       /* One flat grid (number-pad.css seats every key by
        * its area): the digits in reading order, then the
-       * backspace, then the Enter check — the check ALWAYS
-       * rendered, armed or plain, because its seat is a
-       * key's seat in a keyboard, not a control that comes
-       * and goes. */
+       * backspace, then the Enter check — the check
+       * rendered only while a submit is possible, its
+       * seat standing empty otherwise (the area belongs
+       * to the frame, not to the key). */
       var ledger = Ledger.forCur(cur);
       '7894561230'.split('').forEach(function (d) {
         /* A spent choice (direct deals): its value was
@@ -217,7 +224,9 @@
       });
       pad.appendChild(actionKey('back', '#lt-controls-delete',
         'Delete last digit', onBack));
-      pad.appendChild(checkKey());
+      if (hasPreview(cur) && !cur.complete && !resultLock) {
+        pad.appendChild(checkKey());
+      }
     }
 
     function actionKey(action, icon, label, handler) {
@@ -234,16 +243,15 @@
       return b;
     }
 
-    /* The Enter check. Armed (a preview stands): it wears
-     * the shared submit face — white, confirm-green ring,
-     * invitation glow (mathachoo-harmony.css). Unarmed: the
-     * plain key face, and its tap submits nothing —
-     * submitPreview's guard is the whole behaviour. During
-     * the correct submit's own sequence it wears the result
-     * emphasis, like every committing control before it. */
+    /* The Enter check — built only while a submit is
+     * possible (buildPad's presence condition), so it is
+     * always armed when it stands: the shared submit face
+     * — white, confirm-green ring, invitation glow
+     * (mathachoo-harmony.css). It has no unarmed or
+     * disabled rendering; absence is its only other
+     * state. */
     function checkKey() {
       var cur = getCur();
-      var resultLock = getResultLock();
       var b = el('button', 'cq-key-live cq-key-act' +
         (hasPreview(cur) ? ' cq-armed' : ''));
       b.type = 'button';
@@ -251,8 +259,6 @@
       b.setAttribute('aria-label', 'Guess this answer');
       b.innerHTML = '<svg class="lt-icon" aria-hidden="true" ' +
         'focusable="false"><use href="#lt-controls-check"></use></svg>';
-      if (cur.complete || resultLock) b.disabled = true;
-      if (resultLock && resultLock.ok) b.classList.add('cq-result');
       b.addEventListener('click', function () { submitPreview(); });
       return b;
     }

@@ -421,19 +421,17 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 /* ---- the ✓ submit: the keyboard's Enter key ----
  * The submit is a key in the one keyboard (Matt, 2026-12-30:
  * it approximates the Enter key's place on a US keyboard —
- * the right end of the home row, after L, Enter-wide). It
- * holds that seat permanently, so no other key ever shifts
- * under her fingers: with no preview standing it is simply
- * disabled — flat and muted like the board's other inert
- * keys (the shared :disabled rule in the harmony sheet
- * takes its ledge; the muted face is the rule below) — and
- * the moment a preview stands, reading-submit.js enables
- * it and raises its ready face. On the DECODING surface
- * the same derivation also hides it until a picture
- * preview stands (the [hidden] rule below): the seat
- * stands empty there, never unseated. Only its geometry
+ * the right end of the home row, after L, Enter-wide). Its
+ * seat holds permanently, so no other key ever shifts
+ * under her fingers: with no preview standing the button
+ * is hidden on both surfaces (submit-visibility, Matt,
+ * 2026-12-30 19:41 — reading-submit.js sets the hidden
+ * flag from the one armed derivation, and the [hidden]
+ * rule below renders it as the empty seat, visibility —
+ * the seat and the row are unmoved, and the button is
+ * never disabled) — and the moment a preview stands, it
+ * appears with its ready face raised. Only its geometry
  * lives here, and the geometry is a live key's (Matt, 2026-12-30:
- * at least as big as the other letters, maybe a bit
  * bigger): the live keys' own height (96px, so the home
  * row stands at their height in every state), a flex basis
  * wider than a live key's 86px, and — in the crowded home

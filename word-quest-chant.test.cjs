@@ -342,8 +342,8 @@ pending.push((async () => {
     'spent rival: the re-tap hears only its word — no response replays');
   ok(!rival.classList.contains('wq-chip-preview'),
     'spent rival: no preview stands for it again');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'spent rival: the ✓ never re-arms for it');
+  eq(doc.getElementById('wq-submit').hidden, true, 'spent rival: the ✓ never re-arms for it');
+  eq(doc.getElementById('wq-submit').disabled, false, 'spent rival: the ✓ is never disabled — absence is its inert state');
   doc.getElementById('wq-submit').click();
   await flush();
   eq(played.length, 7, 'spent rival: no second submit, no replay — the count stands');
@@ -384,8 +384,8 @@ pending.push((async () => {
     'rival (encoding): the locked K speaks its name again');
   eq(doc.querySelector('.wq-preview-letter'), null,
     'rival (encoding): a locked key never previews');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'rival (encoding): a locked key never re-arms the ✓');
+  eq(doc.getElementById('wq-submit').hidden, true, 'rival (encoding): a locked key never re-arms the ✓ — the seat stands empty');
+  eq(doc.getElementById('wq-submit').disabled, false, 'rival (encoding): the ✓ is never disabled');
   const cKey = key('c');
   cKey.click();
   await until(() => played.length === 9, 'the target tap sounds');

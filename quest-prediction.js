@@ -261,6 +261,10 @@
       if (deps.getEvaluatingGuess()) return;
       deps.setEvaluatingGuess(true);
       deps.setConvergingGuess(true);
+      /* The confirm's presence follows submittability
+       * (quest-keypad.js): it leaves as the convergence
+       * beat starts, not when the dialog closes. */
+      deps.renderKeypad();
       recordGuessObservation(true);
       var winningProblem = deps.getSolution();
       var totalMoves = deps.getSolution().moves.length;

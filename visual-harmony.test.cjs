@@ -157,7 +157,8 @@ for (const [fg, bg, name] of pairs)
  * Enter-✓ (wq-submit-ready), Shapes' ✓ (wq-submit-ready),
  * Count's decoding ✓ (shown only armed) and Arithmetic's
  * dialog confirm (:not(:disabled) — quest-keypad.js's one
- * derivation, disabled exactly while no entry stands).
+ * derivation: never disabled, hidden exactly while no
+ * submit is possible, so presence and pulse are one state).
  * A second copy of the definition anywhere fails here. */
 {
   for (const f of fs.readdirSync(__dirname)) {
@@ -194,8 +195,8 @@ for (const [fg, bg, name] of pairs)
     '.cq-key-live.cq-key-act.cq-armed', '#cq-submit', '.keypad-key.confirm:not(:disabled)'])
     ok(reduced.includes(sel) && reduced.includes('animation: none'),
        `reduced motion stills the invitation on ${sel} (the ring stands, still)`);
-  ok(read('quest-keypad.js').includes("keypadOk.disabled = deps.getKeypadValue() === ''"),
-     'the dialog confirm’s armed state is quest-keypad.js’s one derivation (disabled exactly while no entry stands), so its pulse rides the very state that enables the key');
+  ok(read('quest-keypad.js').includes("keypadOk.hidden = !(deps.getKeypadValue() !== '' && !deps.getConvergingGuess())"),
+     'the dialog confirm’s presence is quest-keypad.js’s one derivation (hidden exactly while no submit is possible — empty entry or convergence in flight — and never disabled), so its pulse rides the very state that presents the key');
 }
 
 console.log(`Visual harmony passed: ${checks} checks (final cascade on active pages + privacy, Direction B actions, semantic place/operation colours, opaque lane match, tactile Explore preservation, reward exclusions, armed-submit invitation, contrast).`);

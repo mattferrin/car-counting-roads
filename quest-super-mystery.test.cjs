@@ -471,7 +471,8 @@ async function startSuper(t, game) {
     assert.equal(phrase(t), 'Try again. Two more tries.', 'exact first-wrong phrase in Super');
     assert(!phrase(t).includes(String(answer)), 'wrong guess never names the answer');
     assert.equal(display(t).textContent, '?', 'incorrect Super submission clears the answer');
-    assert.equal(key(t, 'ok').disabled, true, 'Super OK disabled until new digits');
+    assert.equal(key(t, 'ok').hidden, true, 'Super OK hidden until new digits (submit-visibility)');
+    assert.equal(key(t, 'ok').disabled, false, 'Super OK is never disabled');
     assert.deepEqual(dimmed(t), [false, false, true], 'rightmost treasure dims in Super');
     assert.equal(vis(t, '#left-grid .obj'), 'hidden',
       'treasures and phrase reveal nothing countable');
@@ -493,6 +494,8 @@ async function startSuper(t, game) {
     clearAndType(t, String(answer)); key(t, 'ok').click();
     await tick();
     assert.equal(sheet(t).hidden, false, 'one remaining treasure converges first');
+    assert.equal(key(t, 'ok').hidden, true,
+      'the confirm leaves as the convergence beat starts — hidden while the guess converges, not standing enabled over a swallowed press');
     assert.deepEqual(dimmed(t), [false, true, true], 'dimmed treasures do not participate');
     await sleep(200); await tick();
     assert(d.querySelector('#guess-cheer').textContent.includes('SUPER'),

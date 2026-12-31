@@ -521,8 +521,10 @@ function groupRows(t, k) {
       [false, false, true], 'rightmost treasure dims in strategic mode');
     assert.equal(display(t).textContent, '?',
       'incorrect strategic answer cleared');
-    assert.equal(key(t, 'ok').disabled, true,
-      'strategic OK disabled until new digits');
+    assert.equal(key(t, 'ok').hidden, true,
+      'strategic OK hidden until new digits (submit-visibility)');
+    assert.equal(key(t, 'ok').disabled, false,
+      'strategic OK is never disabled');
     d.querySelector('#keypad-close').click();
     assert(!d.querySelector('#i-know').disabled,
       'wrong strategic guess does not lock I know!');

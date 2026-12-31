@@ -635,11 +635,10 @@ const ENTRIES = [
     exception: null,
     expect: {
       rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
-      disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
     claims: [
-      '.keypad-key', '.keypad-key:active', '.keypad-key:disabled',
+      '.keypad-key', '.keypad-key:active',
       'body:has(> .page .stacked-garages) .keypad-key:not(.confirm)',
     ],
     anchors: ['keypad-key'],
@@ -648,10 +647,9 @@ const ENTRIES = [
     id: 'keypad-confirm', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', id: 'keypad-ok', classes: ['keypad-key', 'confirm'] },
     ancestors: [],
-    exception: 'semantic-green-confirm — the keypad check keeps its green identity in text and border on the white face; it sits flat while disabled (no digit entered yet) and rises once a digit makes it pressable',
+    exception: 'semantic-green-confirm — the keypad check keeps its green identity in text and border on the white face; it exists only while a submit is possible (digits standing and no convergence in flight — submit-visibility, Matt, 2026-12-30), hidden rather than disabled, so the armed face below is the only face it wears',
     expect: {
       rest: { background: '#ffffff', color: '#17643f', borderWidth: '2px', borderStyle: 'solid', borderColor: '#17643f', shadow: RAISED },
-      disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
     claims: [
@@ -1306,11 +1304,14 @@ const ENTRIES = [
       active: { shadow: PRESSED },
     },
     // The pad's Enter check key, armed (the separate-
-    // submit model, 2026-12-30): the key is always seated
-    // (the numpad layout — its seat is a key's seat, not a
-    // control that comes and goes); unarmed it is this
-    // entry's plain rest face, and this variant is its
-    // armed state while a preview stands. Its face ADOPTS
+    // submit model, 2026-12-30): the key exists only
+    // while a submit is possible (submit-visibility,
+    // Matt, 2026-12-30 19:41 — its seat, a named grid
+    // area in the numpad layout, always stands; the key
+    // renders only while a preview stands and the
+    // exercise is live), so this variant — its armed
+    // state — is the only state it is ever seen in. Its
+    // face ADOPTS
     // the ✓ submit's ready treatment (Matt, 2026-12-30,
     // after Word #321 and Shapes #322): the #320 green
     // fill is deleted — the face stays Button Whites,

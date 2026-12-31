@@ -1190,7 +1190,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-keypad.js",
-  "sharedHash": "f01658df0c4ac505",
+  "sharedHash": "2e01eccef09b0e45",
   "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): renderKeypad was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
@@ -1870,7 +1870,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-prediction.js",
-  "sharedHash": "9fc4a969bcedd2fd",
+  "sharedHash": "87bb861b6ebbc4f8",
   "reason": "Single-source in quest-prediction.js since twin slice 12 (declared-differences parameterization, group (i) state-shape): the two bodies differed ONLY by the remaining-value state shape — solution.states[stepIndex][solution.sourceSide] with originalS (addition) vs solution.states[stepIndex].right with originalR (cancellation) — now the ONE declared parameter pair deps.remainingOf(state) + deps.getOriginalRemaining(), supplied per controller as exactly those expressions over its live solution and its own original-value slot. Every other token, await and celebration beat is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
