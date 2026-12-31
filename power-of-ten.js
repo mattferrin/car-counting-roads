@@ -1300,26 +1300,43 @@
     }
     /* The numeral's seat: the free margin right of the
      * board column, level with the crack above the focal
-     * row — or, where that margin is too narrow, the seam
-     * strip's right end below the top garage. */
+     * row. The margin decides the dress: a wide margin
+     * (landscape) takes the full size at a 24px gap; a
+     * narrow one (a portrait tablet, where the column
+     * nearly fills the width) takes a 10px gap and a size
+     * capped by the margin itself — still well above the
+     * panel's anchor numeral, and still at the crack,
+     * which is the seat that matters. Only when the margin
+     * cannot hold even that (a phone) does the numeral
+     * fall back to the seam strip's right end below the
+     * top garage, its arrows routing up the board's edges. */
     function calloutSeatFor(grid, band, above) {
       var crackY = above ? (above.bottom + band.top) / 2
         : band.top + band.height / 2;
-      var fontSize = Math.max(34, Math.min(96, Math.round(band.height * 1.5)));
-      var numW = Math.round(fontSize * 1.24);
+      var bandFont = Math.max(34, Math.min(96, Math.round(band.height * 1.5)));
       var side = grid && grid.closest ? grid.closest('.side') : null;
       var sideRect = side ? rectOf(side) : null;
-      var numLeft = (sideRect && sideRect.width ? sideRect.right : band.right) + 24;
+      var sideRight = sideRect && sideRect.width ? sideRect.right : band.right;
       var pageW = doc.documentElement.clientWidth || root.innerWidth || 0;
-      var seat = { crackY: crackY, fontSize: fontSize, numW: numW, numH: fontSize,
-        seam: false, left: numLeft, top: crackY - fontSize / 2 };
-      if (pageW && numLeft + numW > pageW - 6) {
-        var seamEl = doc.querySelector('.cancel-corridor, .quest-seam');
-        var seamRect = seamEl ? rectOf(seamEl) : null;
-        seat.seam = true;
-        seat.left = pageW - numW - 14;
-        seat.top = (seamRect && seamRect.height ? seamRect.bottom : band.bottom) + 8;
+      var margin = pageW ? pageW - sideRight : 0;
+      var seat = { crackY: crackY, seam: false, pageW: pageW,
+        fontSize: bandFont, left: sideRight + 24, top: 0 };
+      if (pageW && margin < 118) {
+        if (margin >= 46) {
+          seat.fontSize = Math.max(30, Math.min(bandFont,
+            Math.floor((margin - 16) / 1.24)));
+          seat.left = sideRight + 10;
+        } else {
+          var seamEl = doc.querySelector('.cancel-corridor, .quest-seam');
+          var seamRect = seamEl ? rectOf(seamEl) : null;
+          seat.seam = true;
+          seat.left = pageW - Math.round(bandFont * 1.24) - 14;
+          seat.top = (seamRect && seamRect.height ? seamRect.bottom : band.bottom) + 8;
+        }
       }
+      seat.numW = Math.round(seat.fontSize * 1.24);
+      seat.numH = seat.fontSize;
+      if (!seat.seam) seat.top = crackY - seat.fontSize / 2;
       return seat;
     }
     function renderCallout() {
@@ -1397,10 +1414,12 @@
         calloutSvg.appendChild(head);
       }
       if (seamSeat) {
-        arrow([[numCx, numTop - 4], [band.right + 16, numTop - 4],
-          [band.right + 16, bandCy], [band.right + 4, bandCy]]);
-        arrow([[numCx, numTop - 4], [numCx, crackY], [band.left - 12, crackY],
-          [band.left - 12, bandCy], [band.left + 4, bandCy]]);
+        /* The routes hug the board's own edges (a narrow
+         * page has no gutter to spare). */
+        arrow([[numCx, numTop - 4], [band.right + 8, numTop - 4],
+          [band.right + 8, bandCy], [band.right + 4, bandCy]]);
+        arrow([[numCx, numTop - 4], [numCx, crackY], [Math.max(band.left - 8, 4), crackY],
+          [Math.max(band.left - 8, 4), bandCy], [band.left + 4, bandCy]]);
       } else {
         arrow([[numLeft - 6, bandCy], [band.right + 4, bandCy]]);
         arrow([[numLeft - 6, crackY], [band.left - 12, crackY],

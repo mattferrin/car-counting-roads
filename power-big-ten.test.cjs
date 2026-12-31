@@ -41,45 +41,59 @@ const source = readFileSync('power-of-ten.js', 'utf8');
 
 async function tick(t, ms) { for (let i = 0; i < ms; i += 100) await t.vt.advance(100); }
 
-function stubGeometry(t, scroll) {
+const GEO_DESKTOP = { pageW: 1024, side: [80, 180, 640, 740],
+  grid: [100, 577], band: [97, 583], car: [110, 56, 44], corridor: null };
+const GEO_PORTRAIT = Object.assign({}, GEO_DESKTOP, { pageW: 806 });
+const GEO_PHONE = { pageW: 540, side: [4, 180, 532, 740],
+  grid: [10, 520], band: [7, 526], car: [17, 52, 40], corridor: [10, 580, 520, 110] };
+
+function stubGeometry(t, scroll, geo) {
   const R = (left, top, width, height) => ({ left: left, top: top - scroll.y,
     right: left + width, bottom: top - scroll.y + height,
     width: width, height: height, x: left, y: top - scroll.y });
   const orig = t.w.Element.prototype.getBoundingClientRect;
+  function objRect(obj) {
+    const grid = obj.closest('.grid');
+    if (grid) {
+      const idx = Array.from(grid.querySelectorAll('.obj')).indexOf(obj);
+      const baseTop = grid.id === 'left-grid' ? 200 : 700;
+      return R(geo.car[0] + (idx % 10) * geo.car[1],
+        baseTop + 6 + Math.floor(idx / 10) * 60, geo.car[2], 30);
+    }
+    const corridor = obj.closest('.cancel-corridor, .quest-seam');
+    if (corridor) {
+      const idx = Array.from(corridor.querySelectorAll('.obj')).indexOf(obj);
+      return R(300 + idx * 56, 500, 44, 30);
+    }
+    return R(0, 0, 0, 0);
+  }
   t.w.Element.prototype.getBoundingClientRect = function () {
     const el = this;
     const cls = el.classList;
     const obj = cls && cls.contains('obj') ? el
       : (el.parentElement && el.parentElement.classList &&
          el.parentElement.classList.contains('obj') ? el.parentElement : null);
-    if (obj) {
-      const grid = obj.closest('.grid');
-      if (grid) {
-        const idx = Array.from(grid.querySelectorAll('.obj')).indexOf(obj);
-        const baseTop = grid.id === 'left-grid' ? 200 : 700;
-        return R(110 + (idx % 10) * 56, baseTop + 6 + Math.floor(idx / 10) * 60, 44, 30);
-      }
-      const corridor = obj.closest('.cancel-corridor, .quest-seam');
-      if (corridor) {
-        const idx = Array.from(corridor.querySelectorAll('.obj')).indexOf(obj);
-        return R(300 + idx * 56, 500, 44, 30);
-      }
-      return R(0, 0, 0, 0);
-    }
+    if (obj) return objRect(obj);
     if (cls && cls.contains('rowband')) {
       const grid = el.closest('.grid');
       const i = Array.from(grid.querySelectorAll('.rowband')).indexOf(el);
       const baseTop = grid.id === 'left-grid' ? 200 : 700;
-      return R(97, baseTop + i * 60, 583, 44);
+      return R(geo.band[0], baseTop + i * 60, geo.band[1], 44);
     }
     if (cls && cls.contains('grid')) {
-      return el.id === 'left-grid' ? R(100, 200, 577, 360) : R(100, 700, 577, 200);
+      return el.id === 'left-grid' ? R(geo.grid[0], 200, geo.grid[1], 360)
+        : R(geo.grid[0], 700, geo.grid[1], 200);
     }
-    if (cls && cls.contains('side')) return R(80, 180, 640, 740);
+    if (cls && cls.contains('side')) {
+      return R(geo.side[0], geo.side[1], geo.side[2], geo.side[3]);
+    }
+    if (geo.corridor && cls && cls.contains('cancel-corridor')) {
+      return R(geo.corridor[0], geo.corridor[1], geo.corridor[2], geo.corridor[3]);
+    }
     return orig.call(el);
   };
   Object.defineProperty(t.d.documentElement, 'clientWidth',
-    { value: 1024, configurable: true });
+    { value: geo.pageW, configurable: true });
   Object.defineProperty(t.w, 'scrollY', { configurable: true, get: () => scroll.y });
 }
 
@@ -97,7 +111,7 @@ function callout(t) {
 async function driveCallout(page, op, problem, opts) {
   const t = bootPowerQuest(page, op, problem);
   const scroll = { y: 0 };
-  stubGeometry(t, scroll);
+  stubGeometry(t, scroll, opts.geo || GEO_DESKTOP);
   if (!opts.reduced) {
     t.w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
   }
@@ -189,6 +203,23 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
     { operation: 'cancellation', a: 11, b: 7 },
     { numLeft: '744px', numTop: '189px', nearEnd: '684 222', farEnd: '101 222',
       still: true, reduced: true, settleArrows: 3, corridorEnd: true });
+  /* Portrait tablet (page 806, column right edge 720 —
+   * an 86px margin): the seat adapts instead of falling
+   * back — a 10px gap and the size capped by the margin
+   * (56px), still at the crack above the focal row. */
+  await driveCallout('cancellation-quest.html', 'cancellation',
+    { operation: 'cancellation', a: 25, b: 6 },
+    { numLeft: '730px', numTop: '224px', nearEnd: '684 282', farEnd: '101 282',
+      still: false, settleArrows: 3, corridorEnd: true, geo: GEO_PORTRAIT });
+  /* Phone (page 540, the column filling the width): the
+   * seam fallback — the numeral at the seam strip's right
+   * end (left 444, top = the corridor's bottom 690 + 8),
+   * its arrows hugging the board's edges to the same band
+   * tips (near 537, far 11). */
+  await driveCallout('cancellation-quest.html', 'cancellation',
+    { operation: 'cancellation', a: 25, b: 6 },
+    { numLeft: '444px', numTop: '698px', nearEnd: '537 282', farEnd: '11 282',
+      still: false, settleArrows: 3, corridorEnd: true, geo: GEO_PHONE });
   ok(!/addEventListener\('scroll'/.test(source),
     'the panel registers no scroll listener (document coordinates only)');
   console.log('power-big-ten: ' + checks + ' checks passed — the big-10 callout brackets the focal ten, on both operations');
