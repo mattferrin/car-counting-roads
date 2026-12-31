@@ -311,7 +311,8 @@ function answerEncoding(doc, digits) {
   deep([...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join(''), '7894561230',
     'tens: the staged pad is the same calculator-order grid');
-  ok(act('back'), 'tens: staged entry carries the backspace');
+  eq(act('back'), null,
+    'tens: the backspace is absent while nothing is composed (delete-visibility) — its seat stands empty');
   eq(act('ok'), null,
     'tens: the Enter check is absent while nothing is composed (submit-visibility) — its seat stands empty');
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
@@ -337,6 +338,8 @@ function answerEncoding(doc, digits) {
     ['?', '?'], 'tens: CLEAR — the wrong composition clears to empty');
   eq(act('ok'), null,
     'tens: the check leaves the pad on the cleared entry');
+  eq(act('back'), null,
+    'tens: the backspace leaves with the cleared entry too');
   key(doc, '3').click();
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
     ['3', '?'], 'tens: a fresh tap starts a fresh entry');
