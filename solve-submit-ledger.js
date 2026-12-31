@@ -20,32 +20,30 @@
  *     same value does not arm the check), or a choice
  *     chip (it can never stand as the preview again).
  *
- *   hear(key) — the hear-once book of the same
- *     ledger: the first call for a key returns true
- *     (this tap may speak), every later call in the
- *     exercise returns false (the tap is silent). Its
- *     one remaining consumer is Count Solve's DECODING:
- *     a spent chip there keeps exactly one hearing in
- *     its non-choice role. The PAD does not consult
- *     this book at all: HEARING NEVER ENDS on the pad
- *     (Matt, 2026-12-30, later the same day — a button
- *     that sounds once and then goes quiet feels
- *     broken), so every pad key, choice or small,
- *     submittable or spent, speaks on every tap, and
- *     only submitting is rationed. (The book briefly
- *     served the pad's small keys too, under PR #347;
- *     that rationing is retired, the book is not —
- *     decoding still spends it.)
+ * The ledger is EXCLUSION-ONLY. It once also kept a
+ * hear-once book (hear(key): the first tap on a key
+ * may speak, later taps in the exercise are silent),
+ * but HEARING NEVER ENDS (Matt, 2026-12-30, later the
+ * same day — a button that sounds once and then goes
+ * quiet feels broken): every pad key, choice or
+ * small, submittable or spent, speaks on every tap,
+ * and decoding's spent chip speaks on every tap too,
+ * so hearing is rationed nowhere. The pad stopped
+ * consulting the book first (PR #353); decoding's
+ * spent chip was its last consumer, and when the
+ * principle extended there the book had no callers
+ * left and was retired. Only submitting is rationed,
+ * and the exclusion above is that whole rationing.
  *
  * A ledger is born with its encounter (forCur attaches
  * one to the encounter state itself) and dies with it:
- * the exclusion and the hear-once book are
- * per-exercise by construction, and the next exercise
- * starts with a clean ledger because it starts with a
- * clean encounter state. Nothing here persists, and
- * nothing here renders: each surface derives its
- * presentation from the ledger at its own render, the
- * way every board state in this app is derived.
+ * the exclusion is per-exercise by construction, and
+ * the next exercise starts with a clean ledger because
+ * it starts with a clean encounter state. Nothing here
+ * persists, and nothing here renders: each surface
+ * derives its presentation from the ledger at its own
+ * render, the way every board state in this app is
+ * derived.
  *
  * Word Solve's encoding (reading-submit.js's
  * cur.locked) and Shape Solve (shape-quest.js's
@@ -58,19 +56,11 @@
 
   function create() {
     var wrong = Object.create(null); // values spent by a wrong submit
-    var heard = Object.create(null); // keys whose one hearing is spent
     return {
       /* A wrong submit spends its value: excluded from
        * every later submit in this exercise. */
       recordWrong: function (value) { wrong[String(value)] = true; },
-      excluded: function (value) { return !!wrong[String(value)]; },
-      /* The hear-once door: true exactly once per key
-       * per exercise — the tap that may speak. */
-      hear: function (key) {
-        if (heard[String(key)]) return false;
-        heard[String(key)] = true;
-        return true;
-      }
+      excluded: function (value) { return !!wrong[String(value)]; }
     };
   }
 

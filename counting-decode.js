@@ -46,9 +46,13 @@
  *   stood and the same chip could be submitted forever.)
  *   Its HEARING is not revoked (Matt's correction,
  *   2026-12-30: submitting is once; hearing is never
- *   revoked by a submit): a tap on the spent chip speaks
- *   its quantity's name once — the hear-once of its
- *   non-choice life — and previews nothing.
+ *   revoked by a submit) — and hearing never ends: a
+ *   tap on the spent chip speaks its quantity's name
+ *   on EVERY tap, exactly as Word Solve's decoding
+ *   spent chip does, and previews nothing. (The
+ *   ledger's hear-once book briefly rationed this to
+ *   one hearing; with this surface converted it had
+ *   no consumers left and is retired.)
  */
 (function () {
   'use strict';
@@ -176,11 +180,12 @@
   function onDecodePick(btn, item) {
     if (btn.disabled || S.cur().done || S.resultLocked()) return;
     /* A spent chip never previews again — but its
-     * hearing survives the submit (Matt's correction,
-     * 2026-12-30): one hearing in its non-choice role,
-     * the ledger's hear-once, and nothing else. */
+     * hearing survives the submit, and never ends
+     * (Matt, 2026-12-30): in its non-choice role it
+     * speaks its number on every tap, and nothing
+     * else — no preview, no submit, ever. */
     if (S.ledger().excluded(item.value)) {
-      if (S.ledger().hear(item.value)) S.speakWrongName(item.value);
+      S.speakWrongName(item.value);
       return;
     }
     /* Hear and preview: the picked quantity speaks its own
@@ -211,8 +216,8 @@
    * spent with it (the ledger): the preview clears off
    * it and it can never be previewed or submitted again
    * in this exercise, so no choice is ever submitted
-   * twice. (Its one remaining hearing lives in
-   * onDecodePick.) */
+   * twice. (Its hearing lives on in onDecodePick —
+   * every tap speaks, none previews or submits.) */
   function onDecodeSubmit() {
     var cur = S.cur();
     if (!cur || cur.done || !cur.preview || S.resultLocked()) return;
@@ -224,8 +229,8 @@
     cur.preview = null;
     cur.previewEl = null;
     /* The spent face: muted, and never the preview's
-     * ring again. It stays tappable — for its one
-     * remaining hearing (onDecodePick), never a submit. */
+     * ring again. It stays tappable — to hear on every
+     * tap (onDecodePick), never a submit. */
     if (btn) {
       btn.classList.remove('cq-preview');
       btn.classList.add('cq-spent');
