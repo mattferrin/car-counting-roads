@@ -134,16 +134,31 @@ for (const [min, max] of PAIRS) {
 deep(AP.tapTarget(null, 4), { min: 4, max: 4 }, 'tap: from Custom, one age');
 deep(AP.tapTarget({ min: 4, max: 4 }, 6), { min: 4, max: 6 },
   'tap: a second age widens to a span');
-deep(AP.tapTarget({ min: 4, max: 6 }, 3), { min: 3, max: 6 },
-  'tap: below the span widens down');
-deep(AP.tapTarget({ min: 4, max: 6 }, 4), { min: 5, max: 6 },
-  'tap: the low end narrows the span');
-deep(AP.tapTarget({ min: 4, max: 6 }, 6), { min: 4, max: 5 },
-  'tap: the high end narrows the span');
+deep(AP.tapTarget({ min: 4, max: 6 }, 3), { min: 3, max: 3 },
+  'tap: below the span selects that age alone');
+deep(AP.tapTarget({ min: 4, max: 6 }, 4), { min: 4, max: 4 },
+  'tap: the low end selects that age alone');
+deep(AP.tapTarget({ min: 4, max: 6 }, 6), { min: 6, max: 6 },
+  'tap: the high end selects that age alone');
+deep(AP.tapTarget({ min: 4, max: 6 }, 7), { min: 7, max: 7 },
+  'tap: above the span selects that age alone');
 deep(AP.tapTarget({ min: 4, max: 6 }, 5), { min: 5, max: 5 },
   'tap: inside selects that age alone');
+deep(AP.tapTarget({ min: 3, max: 7 }, 3), { min: 3, max: 3 },
+  'tap: the widest span\u2019s low end selects that age alone');
+deep(AP.tapTarget({ min: 3, max: 7 }, 7), { min: 7, max: 7 },
+  'tap: the widest span\u2019s high end selects that age alone');
 eq(AP.tapTarget({ min: 4, max: 4 }, 4), null,
   'tap: the lit age itself changes nothing');
+deep(AP.tapTarget(AP.tapTarget({ min: 4, max: 6 }, 3), 5),
+  { min: 3, max: 5 },
+  'tap: a new span from a span costs exactly two taps');
+deep(AP.tapTarget(AP.tapTarget({ min: 4, max: 4 }, 6), 6),
+  { min: 6, max: 6 },
+  'tap: switching a single age costs two taps (span, then collapse)');
+deep(AP.tapTarget(AP.tapTarget(AP.tapTarget(
+  { min: 4, max: 4 }, 6), 7), 6), { min: 6, max: 7 },
+  'tap: a span leaving out the lit age costs three (add, collapse, span)');
 
 /* ---- the panel drive ---- */
 const { boot, CONFIG } =
@@ -221,8 +236,9 @@ function chipOn(dom, age) {
     'panel: chips 5 and 6 pressed, 4 not');
   eq(liveSnapshot(dom).independentAnswers, false,
     'panel: the span holds independent answers off (youngest)');
-  doc.querySelector('[data-age-chip="5"]').click();
-  eq(stateText(dom), 'Age 6', 'panel: tapping the low end narrows to 6');
+  doc.querySelector('[data-age-chip="6"]').click();
+  eq(stateText(dom), 'Age 6',
+    'panel: tapping an end of the span picks that age alone');
   eq(liveSnapshot(dom).independentAnswers, true,
     'panel: age 6 alone turns independent answers on');
   dom.window.close();

@@ -251,21 +251,27 @@
     return null;
   }
 
-  /* The tap rule, stated once: from no match, a tap selects
-   * that age alone; from a match, a tap outside widens the
-   * span to include it, a tap on an end narrows the span by
-   * that end, and a tap inside (or on a single lit age)
-   * selects that age alone — except a tap on the sole lit
-   * age, which changes nothing. */
+  /* The tap rule, stated once: a tap while a span is
+   * showing selects the tapped age alone — any tap, inside
+   * the span, on an end, or outside it, so leaving a span
+   * always costs exactly one tap and a new span from a span
+   * exactly two (the first tap picks its near end alone,
+   * the second spans to the far end). A tap while one age
+   * is lit ADDS the tapped age, spanning the two; from no
+   * match, a tap selects that age alone; a tap on the sole
+   * lit age changes nothing. So the one cost the rule
+   * carries: switching from one lit age to another takes
+   * two taps (the span, then the collapse), and a span
+   * that leaves out the lit age takes three (add, collapse,
+   * span) — every intermediate state is a real applied
+   * preset, never a loop or a dead end. */
   function tapTarget(current, age) {
     if (AGES.indexOf(age) === -1) return null;
     if (!current) return { min: age, max: age };
-    if (age < current.min) return { min: age, max: current.max };
-    if (age > current.max) return { min: current.min, max: age };
-    if (age === current.min && age === current.max) return null;
-    if (age === current.min) return { min: current.min + 1, max: current.max };
-    if (age === current.max) return { min: current.min, max: current.max - 1 };
-    return { min: age, max: age };
+    if (current.min < current.max) return { min: age, max: age };
+    if (age === current.min) return null;
+    return { min: Math.min(age, current.min),
+      max: Math.max(age, current.min) };
   }
 
   function labelFor(match) {
