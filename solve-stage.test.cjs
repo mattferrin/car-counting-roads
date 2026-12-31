@@ -37,9 +37,24 @@
  *    deal following as the same spec's second transition,
  *    the opening song sounded once under the dealt
  *    exercise's claim.
- * The math pages' doors (quest-boot.js, showJourney's
- * entry board) are the declared follow-up, not covered
- * here. Run: NODE_PATH=<jsdom> node solve-stage.test.cjs */
+ * PR 2 (the math twins): addition-quest.js and
+ * cancellation-quest.js adopt the Stage through the
+ * shared quest-stage.js wiring — their boot deals and
+ * Next-handler deals are spec producers, the Stage's
+ * first commit is the pages' only gate release
+ * (quest-boot.js's release is its releaseGate dep), and
+ * showJourney's entry display board is a declared
+ * kind:'review' spec (M1): no audio scope, no planner
+ * bookkeeping, never confusable with a deal. The
+ * invariants are extended to the math pages below:
+ * (a) only the Stage writes exercise content (one-source
+ * scans, negative controls); (b) a page entry's first
+ * dealt exercise is the planner's pick; (c) the audio
+ * scope belongs to the currently-dealt exercise's id
+ * (review specs claim none); (d) transition atomicity —
+ * the leaving exercise stands until the Stage commits
+ * the entering spec. Run: NODE_PATH=<jsdom> node
+ * solve-stage.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -114,6 +129,38 @@ const Rotation = require('./reading-rotation.js');
   eq(painted.length, 2, 'stage: the arrival commit paints and releases');
   eq(stage.commitArrival(null).exerciseId, null,
     'stage: an arrival behind a restored rotation carries no specimen');
+}
+{
+  /* PR 2, the math contract: a refused paint commits
+   * nothing (whole or not at all, at the door), and the
+   * review and entry kinds commit as declared
+   * non-deals. */
+  const calls = [];
+  let refuse = false;
+  const stage = SolveStage.create({
+    subject: 'numbers',
+    paint: (spec) => { calls.push('paint:' + spec.kind); return refuse ? false : true; },
+    releaseGate: () => calls.push('release')
+  });
+  const first = stage.commit({ subject: 'numbers', exerciseId: 'ex-1',
+    kind: 'ordinary', mode: 'addition', source: 'required' });
+  eq(first.exerciseId, 'ex-1', 'math stage: the first deal commits');
+  refuse = true;
+  eq(stage.commit({ subject: 'numbers', exerciseId: 'ex-2',
+    kind: 'ordinary', mode: 'addition', source: 'random' }), null,
+    'math stage: a paint that refuses (animating / unauthorized) commits nothing');
+  eq(stage.current().exerciseId, 'ex-1',
+    'math stage: the previous spec stands after a refused paint — no third state');
+  refuse = false;
+  const review = stage.commit({ subject: 'numbers', exerciseId: 'addition:47:26',
+    kind: 'review', mode: 'addition', source: 'journey-review', audioScope: null });
+  eq(review.kind, 'review', 'math stage: the review kind commits as its own kind');
+  eq(review.audioScope, null, 'math stage: a review spec claims NO audio scope');
+  const entry = stage.commit({ subject: 'numbers', exerciseId: null,
+    kind: 'entry', mode: 'addition', source: 'pattern-entry', audioScope: null });
+  eq(entry.kind, 'entry', 'math stage: an entry spec may carry no exercise');
+  deep(calls, ['paint:ordinary', 'release', 'paint:ordinary', 'paint:review', 'paint:entry'],
+    'math stage: the gate released exactly once, at the first commit');
 }
 
 /* ============ 2. the recorded opening ============ */

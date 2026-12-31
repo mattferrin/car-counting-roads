@@ -1,5 +1,6 @@
-/* The Solve Stage — the ONE paint door for the Solve
- * subject pages (Count, Word, Shapes).
+/* The Solve Stage — the ONE paint door for every Solve
+ * page: Count, Word, Shapes (PR 1) and the math twins,
+ * Addition and Subtraction (PR 2, via quest-stage.js).
  *
  * Why this exists (Matt, 2026-12-30, from the transition
  * flash his play kept finding): a transition must paint
@@ -47,34 +48,70 @@
  *                         // carries the recorded opening
  *                         // it will deal, or null when a
  *                         // restored rotation will choose
- *                         // at the deal)
+ *                         // at the deal);
+ *                         // 'review' (math twins): a
+ *                         // completed exercise's board,
+ *                         // re-presented for review — it
+ *                         // is NOT a deal: it carries no
+ *                         // audio scope (audioScope null)
+ *                         // and moves no planner, session
+ *                         // or rotation bookkeeping;
+ *                         // 'entry' (math twins): the
+ *                         // boot's non-exercise entry
+ *                         // surface (pattern entry, a
+ *                         // continuation or presentation
+ *                         // with no board) — it paints no
+ *                         // exercise content and may
+ *                         // carry no exercise id
  *     mode,               // the operation, where the
  *                         // subject has two
  *     stage,              // the rotation entry's stage
+ *     source,             // the spec SOURCE that produced
+ *                         // it (math twins: 'required',
+ *                         // 'planned-choice', 'random',
+ *                         // 'journey-review', 'win-replay',
+ *                         // 'inverse-direct', …) — Power
+ *                         // presentations and obligations
+ *                         // are async and cross-page, so
+ *                         // they enter as named sources,
+ *                         // never forced synchronous; the
+ *                         // durable-restore path is the
+ *                         // 'required' source, whose
+ *                         // continuation problem the
+ *                         // restored journey carries
  *     arrival }           // true on the session's first
  *                         // turn (the arrival turn)
  *
  * commit(spec) is the only paint: it records the spec as
  * the page's current exercise and hands it to deps.paint
- * in the SAME task — a spec paints whole or not at all.
- * There is no API to paint part of an exercise, to paint
- * ahead, or to re-paint with changes: a changed exercise
- * is a new spec, committed through deal(). resume()
+ * in the SAME task — a spec paints whole or not at all:
+ * a paint that returns false (the math twins' board
+ * refused: animating, or not authorized) commits
+ * NOTHING — the previous spec stands, the gate does not
+ * release, and commit returns null. There is no API to
+ * paint part of an exercise, to paint ahead, or to
+ * re-paint with changes: a changed exercise is a new
+ * spec, committed through deal(). resume()
  * re-presents the CURRENT spec through deps.repaint
  * without resolving a new deal — the pattern strip's
  * return resume rides it, because rotation counters move
- * at deal time and a resume must never move them.
+ * at deal time and a resume must never move them. (The
+ * math twins declare no repaint: their board never
+ * leaves the screen under the pattern view, so there is
+ * nothing to re-present.)
  *
  * THE GATE. The Stage's first commit is the page's only
  * gate release: deps.releaseGate fires exactly once,
  * when the first spec commits — never at a boot's
- * convenience, never from a second path. (Word's
- * placement view and the math pages' quest-boot.js keep
- * their own releases for now: the placement view paints
- * no exercise, and the math doors are the sequenced
- * follow-up — both are named exceptions in
- * solve-stage.test.cjs's one-source scan, not quiet
- * copies.)
+ * convenience, never from a second path. On the math
+ * pages quest-boot.js's releaseInitialPresentation is
+ * reached ONLY as the Stage's releaseGate dep (wired in
+ * quest-stage.js, handed over by each controller), and a
+ * boot that forwards to another page commits nothing, so
+ * its gate stays closed. (Word's placement view keeps
+ * its own release: it paints no exercise, and it is the
+ * one named exception in solve-stage.test.cjs's
+ * one-source scan, not a quiet copy.)
  *
  * THE AUDIO SCOPE. A page's arrival opening is claimed
  * under the Stage's current spec (count-arrival's and
@@ -99,9 +136,18 @@
     function commit(spec) {
       if (!spec || spec.subject !== deps.subject ||
           !spec.kind) return null;
-      if (spec.kind !== 'arrival' && !spec.exerciseId) return null;
+      if (spec.kind !== 'arrival' && spec.kind !== 'entry' &&
+          !spec.exerciseId) return null;
+      var previous = current;
       current = spec;
-      if (deps.paint) deps.paint(spec);
+      var painted = deps.paint ? deps.paint(spec) : undefined;
+      if (painted === false) {
+        /* Whole or not at all: a refused paint commits
+         * nothing — the previous spec stands and the gate
+         * does not release on its behalf. */
+        current = previous;
+        return null;
+      }
       if (!released) {
         released = true;
         if (deps.releaseGate) deps.releaseGate();

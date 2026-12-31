@@ -1028,8 +1028,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "win-sequence.js",
-  "sharedHash": "79be57d0b08ad620",
-  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the committed-win replay presentation was byte-identical in both controllers; it now lives in the WinSequence factory, with newProblem/openContinuation passed through deps and the operation supplied by each quest’s completedMath dep (its own PAGE_OPERATION). Hash-pinned here; a private copy in a controller fails the suite."
+  "sharedHash": "4737a021cdf3a38a",
+  "reason": "Single-source in win-sequence.js since the 2026-12-24 win-sequence extraction: the committed-win replay presentation was byte-identical in both controllers; it now lives in the WinSequence factory, with newProblem/openContinuation passed through deps and the operation supplied by each quest’s completedMath dep (its own PAGE_OPERATION). Hash-pinned here; a private copy in a controller fails the suite. Re-pinned 2026-12-30 (Solve Stage PR 2): the win replay's display board names the 'win-replay' spec source — it enters as a kind:'review' spec through quest-stage.js, not a side paint."
  },
  {
   "name": "presentRequired",
@@ -1311,8 +1311,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-planners.js",
-  "sharedHash": "2396d584f57b2d5b",
-  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): showJourney was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). At 74 lines the largest mirrored body in either controller. presentCommitted/presentRequired are the hosting controller's WinSequence functions passed as values; enterPatternView/openContinuation (quest-pattern-entry.js, slice 11) and newProblem are apply-wrapped. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "5cf101b1bac890c3",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): showJourney was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). At 74 lines the largest mirrored body in either controller. presentCommitted/presentRequired are the hosting controller's WinSequence functions passed as values; enterPatternView/openContinuation (quest-pattern-entry.js, slice 11) and newProblem are apply-wrapped. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-30 (Solve Stage PR 2): its two entry display boards now name the 'journey-review' spec source — they deal as kind:'review' specs through quest-stage.js, never as entry paints; the rest of the body is unchanged."
  },
  {
   "name": "showPatternEntry",
@@ -1421,8 +1421,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-planners.js",
-  "sharedHash": "d8a0f6c70dba0143",
-  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startPlannedChoice was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). newProblem is apply-wrapped (a declared twin difference in the controllers). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "a3d7784ea1ead528",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startPlannedChoice was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). newProblem is apply-wrapped (a declared twin difference in the controllers). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-30 (Solve Stage PR 2): the same-operation deal names the 'planned-choice' spec source; the cross-operation commit-then-forward path is unchanged."
  },
  {
   "name": "startPlannedOrdinary",
@@ -1432,8 +1432,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-planners.js",
-  "sharedHash": "8b35492aad96fa8a",
-  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startPlannedOrdinary was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). newProblem is apply-wrapped (a declared twin difference in the controllers). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "778bb2f65d7d8696",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startPlannedOrdinary was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). newProblem is apply-wrapped (a declared twin difference in the controllers). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-30 (Solve Stage PR 2): the same-operation deal names the 'planned-ordinary' spec source (or the caller's own source); the cross-operation commit-then-forward path is unchanged."
  },
  {
   "name": "startPreloadGate",
@@ -1454,8 +1454,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-planners.js",
-  "sharedHash": "9bea75beeed69fa7",
-  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startRequired was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). continuationProblem is the hosting controller's QuestAttempt function passed as a value; newProblem is apply-wrapped. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "6e6d38335049f881",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): startRequired was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot). continuationProblem is the hosting controller's QuestAttempt function passed as a value; newProblem is apply-wrapped. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-30 (Solve Stage PR 2): the local deal names the 'required' spec source (the durable-restore path deals through it, its continuation problem being the restored journey's active exercise); the cross-operation commit-then-forward path is unchanged."
  },
  {
   "name": "startSuperMystery",
@@ -1761,9 +1761,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten dominance fix: the song hook gained a sounding entry (the transport's powerSounding, read by the lesson's own tone gate) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten cue dance: the song hook gained a cues entry (the transport's declared POWER_CUES choreography data) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Super Mystery promise screen: the attempt view gained the identical peekBtn (#keypad-peek) option in both bodies, and the keypad Peek button wiring (revealSuperObjects while superHidden) landed identically in both bodies beside the keypad-close wiring; the declared difference itself is unchanged. Re-pinned again 2026-12-29 for the unified Solve session: the Next handler gained the identical clean-boundary handoff call in both bodies (SolveSession.advanceFrom before the fresh draw), differing only by the page filename each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-30 for the Make a Ten replay split: the song hook's playSong / playingSong / fadeSong entries now pass the quest's operation name to the transport's power surfaces (the replay sings only its own operation's part of the recording), identically in both bodies apart from the operation name each passes; the declared difference itself is unchanged.",
-  "addHash": "bbeb3391fae1dce7",
-  "canHash": "bfae464e425047ea"
+  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten dominance fix: the song hook gained a sounding entry (the transport's powerSounding, read by the lesson's own tone gate) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten cue dance: the song hook gained a cues entry (the transport's declared POWER_CUES choreography data) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Super Mystery promise screen: the attempt view gained the identical peekBtn (#keypad-peek) option in both bodies, and the keypad Peek button wiring (revealSuperObjects while superHidden) landed identically in both bodies beside the keypad-close wiring; the declared difference itself is unchanged. Re-pinned again 2026-12-29 for the unified Solve session: the Next handler gained the identical clean-boundary handoff call in both bodies (SolveSession.advanceFrom before the fresh draw), differing only by the page filename each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-30 for the Make a Ten replay split: the song hook's playSong / playingSong / fadeSong entries now pass the quest's operation name to the transport's power surfaces (the replay sings only its own operation's part of the recording), identically in both bodies apart from the operation name each passes; the declared difference itself is unchanged. Re-pinned 2026-12-30 (Solve Stage PR 2): the boot tail's pattern-entry attempt and gate release now route through the page's QuestStage (commitEntry/settleEntry) when one is loaded — the direct releaseInitialPresentation call remains only as the no-Stage harness fallback — and the fresh inverse deal names the 'inverse-direct' spec source.",
+  "addHash": "f2ddee1ee861cc5d",
+  "canHash": "f7561e30f4638016"
  },
  {
   "name": "layoutPools",
@@ -1810,15 +1810,23 @@ const ENTRIES = [
   "canHash": "991db7a641ba636a"
  },
  {
+  "name": "dealProblem",
+  "kind": "mirrored",
+  "counts": {
+   "addition": 1,
+   "cancellation": 1
+  }
+ },
+ {
   "name": "newRandomProblem",
   "kind": "declared-difference",
   "counts": {
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "AUDIT ASYMMETRY 2 — classified, not fixed: cancellation takes (announce) and threads { announce } into newProblem, with callers passing false for no problem-start announcement; addition has no parameter and calls newProblem(a, b). The shapes differ even where the net behaviour matches; recorded, not decided.",
-  "addHash": "3e8d25f394b67c41",
-  "canHash": "f691c50f4d8aeff9"
+  "reason": "AUDIT ASYMMETRY 2 — classified, not fixed: cancellation takes (announce) and threads { announce } into newProblem, with callers passing false for no problem-start announcement; addition has no parameter and calls newProblem(a, b). The shapes differ even where the net behaviour matches; recorded, not decided. Re-pinned 2026-12-30 (Solve Stage PR 2): the draw now names the 'random' spec source in its dealProblem opts; the asymmetry itself is unchanged.",
+  "addHash": "48c257b243897f14",
+  "canHash": "490309ed200e3433"
  },
  {
   "name": "onChoice",

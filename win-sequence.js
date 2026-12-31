@@ -185,7 +185,7 @@
     }
 
     function presentCommitted(win, fallback) {
-      if (!fallback) deps.newProblem(win.a, win.b, { display: true });
+      if (!fallback) deps.newProblem(win.a, win.b, { display: true, stageSource: 'win-replay' });
       deps.openContinuation('');
       var ready = fallback ? Promise.resolve() : deps.powerTen().presentWin(win, deps.eqQ());
       presentRequired({ id: win.id, kind: win.kind, theme: deps.theme(), ready: ready,

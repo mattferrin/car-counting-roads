@@ -163,7 +163,7 @@
     powerTen: function () { return powerTen; },
     reducedMotion: reducedMotion,
     showVictory: function () { return showVictory.apply(null, arguments); },
-    newProblem: function () { return newProblem.apply(null, arguments); },
+    newProblem: function () { return dealProblem.apply(null, arguments); },
     openContinuation: function () { return openContinuation.apply(null, arguments); },
     completedMath: function (win) { return window.QuestProgression.completedMath(win, PAGE_OPERATION); }
   });
@@ -699,7 +699,7 @@
     enabledQuestOperations: enabledQuestOperations,
     presentCommitted: presentCommitted,
     presentRequired: presentRequired,
-    newProblem: function () { return newProblem.apply(null, arguments); },
+    newProblem: function () { return dealProblem.apply(null, arguments); },
     computeOffers: function () { return computeOffers.apply(null, arguments); },
     buildChoices: function () { return buildChoices.apply(null, arguments); },
     enterPatternView: function () { return enterPatternView.apply(null, arguments); },
@@ -769,6 +769,33 @@
   var releaseInitialPresentation = questBoot.releaseInitialPresentation;
   var init = questBoot.init;
   var startPreloadGate = questBoot.startPreloadGate;
+  /* The Solve Stage wiring (quest-stage.js, PR 2): this
+   * page's ONE paint door. Every exercise board this quest
+   * paints is produced as a spec and committed through
+   * the Stage; the Stage's paint is newProblem below (the
+   * board painter), its first commit is the page's only
+   * release of the initial-presentation gate
+   * (releaseInitialPresentation is handed over ONLY as
+   * the door's releaseGate dep, called from nowhere else),
+   * and every dealing caller — this controller's own boot
+   * and Next paths, and the shared modules through their
+   * newProblem dep, bound to it below — goes through
+   * dealProblem, the thin spec producer beneath the
+   * wiring. Pages whose harness loads no Stage (older
+   * suite script lists) fall back to painting directly,
+   * exactly as before. */
+  var questStage = window.QuestStage && window.SolveStage
+    ? window.QuestStage.create({
+      pageOperation: function () { return PAGE_OPERATION; },
+      paint: function (a, b, opts) { return newProblem(a, b, opts); },
+      paintEntry: function () { return showPatternEntry(); },
+      currentExerciseId: currentExerciseId,
+      releaseGate: function () { releaseInitialPresentation(false); }
+    }) : null;
+  function dealProblem(a, b, opts) {
+    return questStage ? questStage.deal(a, b, opts)
+      : newProblem(a, b, opts);
+  }
   var solution = null;      // engine result for the current problem
   var stepIndex = 0;        // next move to play
   var regroupLabelRows = new Set();
@@ -3396,7 +3423,7 @@
     var p = window.PowerOfTen
       ? PowerOfTen.ordinaryProblem('addition', config.range)
       : E.randomProblem(config.range, undefined, undefined);
-    return p && newProblem(p.a, p.b);
+    return p && dealProblem(p.a, p.b, { stageSource: 'random' });
   }
 
   /* ---------- theme / sound ---------- */
@@ -3699,8 +3726,8 @@
         setPhase('restoring');
         pair.restore().then(function () {
           animating = false;
-          if (!newProblem(next.a, next.b, { operation: next.operation, mode: 'normal',
-              inPlace: true, resume: true, cue: false })) setPhase('complete');
+          if (!dealProblem(next.a, next.b, { operation: next.operation, mode: 'normal',
+              inPlace: true, resume: true, cue: false, stageSource: 'inverse-stage' })) setPhase('complete');
         });
         return;
       }
@@ -3835,15 +3862,22 @@
     renderSideRoles();
     var direct = inverse && inverse.first && powerTen &&
       inverse.allowed(parentConfig()) &&
-      newProblem(PAGE_OPERATION === 'addition' ? 10 : 13, 3, { inverse: 1, mode: 'normal' });
+      dealProblem(PAGE_OPERATION === 'addition' ? 10 : 13, 3, { inverse: 1, mode: 'normal', stageSource: 'inverse-direct' });
     if (!direct && !showJourney()) {
-      if (showPatternEntry()) {
+      if (questStage ? questStage.commitEntry() : showPatternEntry()) {
         /* The next board is authorized by the chosen stamp. */
       } else {
         newRandomProblem();
       }
     }
-    releaseInitialPresentation(false);
+    /* The gate releases only through the Stage: a deal or
+     * review above released at its commit; settleEntry
+     * commits the entry spec for a staying page whose
+     * entry surface was no exercise board, and commits
+     * nothing on a forwarding page. The direct release
+     * remains only for harnesses that load no Stage. */
+    if (questStage) questStage.settleEntry();
+    else releaseInitialPresentation(false);
     window.addEventListener('pageshow', function (event) {
       if (event.persisted && powerTen) location.reload();
       else if (powerTen && powerTen.recoverOnReturn) {
@@ -3867,7 +3901,7 @@
    * is exposed so the suite can drive the roll's rAF loop against a
    * fake flight clock and pin the telegraph subtraction. */
   if (typeof window !== 'undefined') {
-    window.AdditionQuestFlight = { rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, flightDurationFor: flightDurationFor, compositionSizes: compositionSizes, stagingRectFor: stagingRectFor, ringClassFor: ringClassFor, tenInOneComposeInPlan: tenInOneComposeInPlan };
+    window.AdditionQuestFlight = { stageCurrent: function () { return questStage ? questStage.current() : null; }, rollDigits: rollDigits, startRoll: startRoll, phases: PHASES, flightDurationFor: flightDurationFor, compositionSizes: compositionSizes, stagingRectFor: stagingRectFor, ringClassFor: ringClassFor, tenInOneComposeInPlan: tenInOneComposeInPlan };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
