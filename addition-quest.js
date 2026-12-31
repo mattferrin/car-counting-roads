@@ -3861,17 +3861,25 @@
     // refused unlock gets a fresh attempt here, so it may already be
     // running by the time the button is tapped.
     document.addEventListener('pointerdown', function () { if (soundOn) { if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); if (!questAudio.state.spritesReady) retrySpritesNow(); } });
-    /* Start-song tap-to-end: any button tap while Let's Find
+    /* Start-song tap-to-end: any tap while Let's Find
      * Out Why is sounding fades it out (the audio layer gives
      * this song its ~0.4s peter-out) and stops it; it never
      * resumes for that exercise. Capture phase, so the fade
-     * begins with the tap itself, before the button's own
-     * action runs — a Next tap that begins a new exercise
+     * begins with the tap itself, before the tapped thing's
+     * own action runs — a Next tap that begins a new exercise
      * fades the old exercise's song first, and the new
      * exercise's own attempt happens later, in newProblem.
      * (Move taps also reach it via stopSpeech/beginMove;
-     * this listener covers every other button — keypad,
-     * Peek, Back, banner choices — the same way.)
+     * this listener covers every other tap the same way.)
+     * The trigger is the interaction, not the element type
+     * (Matt, 2026-12-31): the listener originally fired only
+     * for taps inside a <button>, but the board's own tap
+     * surfaces — cars, counting and quantity cards, lanes —
+     * are plain elements, so on a 25 + 48 exercise the song
+     * played on through his tap on the "20" card, reachable
+     * by its own fade door only when a button happened to
+     * be tapped. Any tap ends it now; the one exemption
+     * below is unchanged.
      * The ONE exemption is the sound toggle, and only while
      * the song is still PENDING (Matt, 2026-12-24): a toggle
      * tap then is a hurry/retry — it must never fade the
@@ -3895,8 +3903,8 @@
      * stopSpeech as well, which settles the dance there. */
     document.addEventListener('click', function (e) {
       var t = e && e.target;
-      if (t && t.closest && t.closest('button') && questAudio.fadeFindOutWhy) {
-        if (t.closest('#sound-toggle') &&
+      if (t && questAudio.fadeFindOutWhy) {
+        if (t.closest && t.closest('#sound-toggle') &&
             !(questAudio.findOutWhySounding && questAudio.findOutWhySounding())) return;
         questAudio.fadeFindOutWhy();
         stopSongDance(); // the tap ends the dance with the song, settling inside its fade

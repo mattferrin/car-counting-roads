@@ -111,8 +111,8 @@ function wiring() {
        sd.includes('questAudio.resetFindOutWhyClaim()'),
       f + ': untouched-restore detection (no answer entered; answerEntered single-source in quest-keypad.js, slice 8) and the claim reset are wired');
     ok(src.includes("document.addEventListener('click', function (e) {") &&
-       src.includes("t.closest('button')") && src.includes('questAudio.fadeFindOutWhy()'),
-      f + ': any-button tap-to-end click listener present');
+       !src.includes("t.closest && t.closest('button')") && src.includes('questAudio.fadeFindOutWhy()'),
+      f + ': any-tap tap-to-end click listener present — the trigger is the interaction, not a <button> element (the board\u2019s cars and counting/quantity cards are plain elements; 2026-12-31)');
     ok(sd.includes('FIND_OUT_WHY_BEAT_MS = 574'),
       f + ': the beat grid is 574ms (~104 BPM)');
     ok(sd.includes('function beginSongDance(durationMs)') &&

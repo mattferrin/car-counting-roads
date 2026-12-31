@@ -311,11 +311,62 @@ function iconStandard() {
   }
 }
 
+/* The tap-to-end door must cover the board's own tap
+ * surface (Matt, 2026-12-31, build 51cc260): on a
+ * 25 + 48 exercise the opening song was sounding, he
+ * tapped the "20" quantity card — a plain element, not
+ * a <button> — and the song played on, because the
+ * controllers' tap-to-end listener only fired for taps
+ * inside a button element. The quest boards' primary
+ * interaction surfaces (cars, counting/quantity cards,
+ * lanes) are not buttons, so the song sat outside the
+ * shared fade surface for exactly the taps the
+ * exercise is made of. The door's trigger is the
+ * interaction, not the element type: any tap while the
+ * song sounds fades it on its standard fade, the
+ * sound-toggle's pending-song exemption aside. */
+async function pumpKeepSong(t, ms) {
+  for (let elapsed = 0; elapsed < ms; elapsed += 60) {
+    await flush();
+    for (const ctx of FakeAudioContext.instances) {
+      for (const s of ctx.sources) {
+        if (s.live && !(s.buffer && String(s.buffer.__file).includes('lets-find-out-why'))) s.finish();
+      }
+    }
+    await sleep(60);
+  }
+  await flush();
+}
+async function boardTapEndsSong(page) {
+  const t = boot(page, ClockCtx);
+  await settle(t);
+  const d = t.w.document;
+  /* Let the arrival counting drain and the opening
+   * song actually start, keeping it sounding. */
+  let song = null;
+  for (let i = 0; i < 160 && !song; i++) {
+    await pumpKeepSong(t, 120);
+    song = songSources().find((s) => s.live) || null;
+  }
+  ok(!!song, page + ' tap-to-end: the opening song is sounding before the tap');
+  /* A tap on the board's own surface: a car / counting
+   * card element — never a button. */
+  const target = d.querySelector('#left-grid *, #right-grid *, .road-scene *, .lane *');
+  ok(!!target, page + ' tap-to-end: a non-button board element exists to tap');
+  ok(!target.closest('button'), page + ' tap-to-end: the tap target is not inside a button');
+  target.dispatchEvent(new t.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await pumpKeepSong(t, 1400);
+  ok(!song.live, page + ' tap-to-end: the first board tap fades the sounding opening song on its standard fade');
+  t.close();
+}
+
 (async () => {
   iconStandard();
   await wedgedRecovery('addition-quest');
   await wedgedRecovery('cancellation-quest');
   await owedOpeningSong('addition-quest');
   await owedOpeningSong('cancellation-quest');
+  await boardTapEndsSong('addition-quest');
+  await boardTapEndsSong('cancellation-quest');
   console.log('sound-reliability-twins: ' + checks + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
