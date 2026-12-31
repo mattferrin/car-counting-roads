@@ -289,5 +289,56 @@ async function pumpUntilPlaying(t) {
     t.close();
   }
 
-  console.log(`Keypad digit speech passed: ${checks} checks (every digit tap speaks its own name in the attempt voice through the canonical door — repeats and capped taps included, whole entry never read back while typing, Delete silent, Enter unchanged, muted silence, speaker button intact and superseded cleanly by a digit tap).`);
+  /* ---------- Pin 8: digit-to-digit supersession (Matt's
+   * explicit addition, 2026-12-31: each number tap cancels the
+   * previous one, or fast tapping would say all the numbers at
+   * once). A rapid 7-2-9 sequence leaves exactly ONE sounding
+   * utterance at a time — the last tapped digit — with each
+   * earlier source stopped at the door: no overlap, no queue.
+   * Sounding is read from the harness itself: a started clip's
+   * unit sits in pending until it ends; a cut clip's source
+   * carries stopped === true. ---------- */
+  async function pumpUnit(t, text) {
+    activeVt = t.vt;
+    for (let elapsed = 0; elapsed < 20000; elapsed += 100) {
+      await sleep(100);
+      await tick();
+      const u = t.pending.find(x => x.text === text);
+      if (u) return u;
+    }
+    throw Error('clip never started: ' + text);
+  }
+  for (const [game, a, b] of [['addition', 23, 18], ['cancellation', 38, 17]]) {
+    const t = boot(game, 'cars', a, b), d = t.d;
+    await drive(t);
+    d.querySelector('#i-know').click();
+    key(t, '7').click();
+    const seven = await pumpUnit(t, 'seven');
+    ok(seven.source.stopped !== true, `${game}: seven is sounding after its tap`);
+    key(t, '2').click();
+    const two = await pumpUnit(t, 'two');
+    ok(seven.source.stopped === true,
+       `${game}: tapping 2 cuts the still-sounding seven at the door`);
+    ok(two.source.stopped !== true, `${game}: two is the one sounding now`);
+    key(t, '9').click();
+    const nine = await pumpUnit(t, 'nine');
+    ok(two.source.stopped === true,
+       `${game}: tapping 9 cuts the still-sounding two at the door`);
+    const digitUnits = t.pending.filter(u => ['seven', 'two', 'nine'].includes(u.text));
+    ok(digitUnits.filter(u => u.source.stopped !== true).length === 1 &&
+       digitUnits.find(u => u.source.stopped !== true) === nine,
+       `${game}: exactly one digit utterance sounds at a time — the last tapped, nine`);
+    ok(calls(t, 'num-7').length === 1 && calls(t, 'num-2').length === 1 &&
+       calls(t, 'num-9').length === 1,
+       `${game}: each rapid tap made exactly one play call — nothing queued or replayed`);
+    nine.onend();
+    const pendingAfter = t.pending.length;
+    await settle(t, 400);
+    ok(!t.pending.slice(pendingAfter).some(u => ['seven', 'two'].includes(u.text)),
+       `${game}: no earlier digit sounds late after the last one ends`);
+    ok(q(t).textContent === '729', `${game}: the rapid sequence still composed 729`);
+    t.close();
+  }
+
+  console.log(`Keypad digit speech passed: ${checks} checks (every digit tap speaks its own name in the attempt voice through the canonical door — repeats and capped taps included, whole entry never read back while typing, Delete silent, Enter unchanged, muted silence, speaker button intact and superseded cleanly by a digit tap, and rapid taps supersede digit-to-digit: exactly one sounding utterance, the last tapped).`);
 })().catch(e => { console.error(e); process.exit(1); });
