@@ -208,10 +208,10 @@ async function verify(add, second, moves, ones = 3) {
     }
   } else {
     const retained = [...doc.querySelectorAll('.iv-row, [data-slot]')];
-    await view.restore();
-    assert.equal(doc.querySelectorAll('.iv-return').length, ones);
-    assert.equal(doc.querySelectorAll('.iv-row').length, ones + 1);
+    await view.restore(add); /* the direction of the stage that played, as advance captures it */
+    assert.equal(doc.querySelectorAll('.iv-return').length, ones); assert.equal(doc.querySelectorAll('.iv-row').length, ones + 1);
     view.advance({a:left, b:ones, operation:add ? 'cancellation' : 'addition', inverse:2});
+    await Promise.resolve(); await Promise.resolve(); /* advance's start is deferred until its restore lands */
     assert.ok(retained.every(node => node.isConnected));
     assert.equal(doc.querySelectorAll('.iv-row').length, ones + 2);
     // Stage 1 completion does not earn the strip medallion: the

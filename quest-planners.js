@@ -51,14 +51,20 @@
  * outstanding work before settings, same forward targets.
  * PR 2 (the Solve Stage): every local newProblem call here
  * names its spec source in opts.stageSource ('required',
- * 'planned-choice', 'planned-ordinary', 'journey-review')
+ * 'planned-choice', 'planned-ordinary')
  * — the controllers' newProblem is a spec producer over
  * quest-stage.js, so these starters ARE the Stage's spec
  * sources; a cross-operation obligation still commits
  * exactly and forwards without painting here, and deals
- * as 'required' on the destination page. showJourney's
- * entry display board is the 'journey-review' source: a
- * kind:'review' spec, never a deal (see quest-stage.js). A
+ * as 'required' on the destination page. showJourney
+ * deals NOTHING at entry: a continuation or presentation
+ * entry commits no exercise — the boot's entry spec
+ * (quest-stage.js's settleEntry) releases the gate with
+ * the surface standing over the undealt board, and the
+ * banner's Next deals the incoming exercise as the first
+ * exercise painted (Matt's transition ruling, 2026-12-30,
+ * converting away M1's 'journey-review' entry board,
+ * whose source name is retired with it). A
  * change here lands in both quests at once; the twin-parity
  * registry declares these functions shared (hash-pinned in
  * quest-planners.js) and its suite fails if a controller
@@ -207,12 +213,11 @@
         if (presentation.type === 'arithmetic') {
           deps.presentCommitted(presentation.win, false);
         } else {
-          if (deps.getPowerTen().lastCompleted() && deps.getPowerTen().lastCompleted().operation === operation) {
-            var completed = deps.getPowerTen().lastCompleted();
-            deps.newProblem(completed.a, completed.b, { display: true, stageSource: 'journey-review' });
-          }
           // A replayed repair milestone is a pattern activity, not a
-          // fresh arithmetic result to review.
+          // fresh arithmetic result to review. No board is dealt
+          // under it (Matt's transition ruling, 2026-12-30): the
+          // boot's entry commit releases the gate over the undealt
+          // board, and the pattern view presents over that.
           deps.enterPatternView();
           /* No visible "You discovered/completed the pattern!"
            * headline either: the replayed celebration stage itself
@@ -231,8 +236,14 @@
         return startRequired();
       }
       if (problem) {
-        var done = deps.getPowerTen().lastCompleted();
-        if (done && done.operation === operation) deps.newProblem(done.a, done.b, { display: true, stageSource: 'journey-review' });
+        /* No entry board (Matt's transition ruling, 2026-12-30,
+         * converting M1): the continuation banner stands over the
+         * undealt board — the boot's entry commit releases the
+         * gate — and the banner's Next deals the incoming exercise
+         * as the first exercise this page paints. Painting the
+         * last completed exercise here, however it was labelled,
+         * put a finished problem in front of the child as if it
+         * were the next one. */
         deps.openContinuation(journey.obligation && journey.obligation.kind === 'power'
           ? 'Power Mystery time!' : 'Your next mystery is ready.');
         if (deps.getPowerTen().powerEntry()) {

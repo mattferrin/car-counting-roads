@@ -60,17 +60,20 @@
    * never leaves its Enter seat and is never disabled;
    * the hidden flag, set from the same live state, is its
    * whole inert state on both surfaces (encoding and
-   * decoding alike): no preview, no ✓ anywhere; a preview
-   * stands, the key appears in its seat wearing the ready
-   * face and the shared pulse. Another subject page
-   * (Shape Solve, 2026-12-30) passes its own row/button
-   * elements through deps.row / deps.btn and hides the
-   * whole row on the same state — the state derivation,
-   * the ready class and the press hand-off are the shared
-   * mechanism, not a copy (Shape Solve's ready face is
-   * the same class, declared for its board in the harmony
-   * sheet — adopted from Word's, its #319 filled-green
-   * variant deleted, 2026-12-30). */
+   * decoding alike): no preview, no ✓ anywhere — the
+   * completed board included, since the armed state
+   * clears at the commit: a finished board holds no
+   * submit (the settled-board build's completion rule,
+   * generalised); a preview stands, the key appears in
+   * its seat wearing the ready face and the shared pulse.
+   * Another subject page (Shape Solve, 2026-12-30) passes
+   * its own row/button elements through deps.row / deps.btn
+   * and hides the whole row on the same state — the state
+   * derivation, the ready class and the press hand-off
+   * are the shared mechanism, not a copy (Shape Solve's
+   * ready face is the same class, declared for its board
+   * in the harmony sheet — adopted from Word's, its #319
+   * filled-green variant deleted, 2026-12-30). */
   function createButton(deps) {
     var row = deps.row ? deps.row()
       : (deps.seated ? null : deps.$('submit-row'));
@@ -83,11 +86,14 @@
         btn.disabled = false;
         /* Presence from the one armed derivation, both
          * surfaces: the key stands in its seat exactly
-         * while a preview stands. The seat itself never
-         * moves and no key's geometry changes —
-         * word-quest.css renders this button's hidden state
-         * as the empty seat (visibility), so the trace's
-         * measured places and the home row's span stand. */
+         * while a preview stands — live already excludes
+         * the completed encounter, so the settled board's
+         * empty seat falls out of the same rule. The seat
+         * itself never moves and no key's geometry
+         * changes — word-quest.css renders this button's
+         * hidden state as the empty seat (visibility), so
+         * the trace's measured places and the home row's
+         * span stand. */
         btn.hidden = !live;
       }
       btn.classList.toggle('wq-submit-ready', live);
@@ -229,12 +235,22 @@
    * the letter's NAME, repeatably, and nothing else — no
    * preview, no re-arm of the ✓, and the case one-shot is
    * not consumed, since no preview is set or changed. The
-   * board never disables it (only completion disables), so
-   * the disabled guard below is the completion backstop. */
+   * completion revokes nothing either: a tap on the
+   * finished board hears the letter's SOUND — its default
+   * sound, the one reading-words.js vouches for any key —
+   * and nothing more: no preview stands on a settled
+   * board, no case is consumed, the ✓ never arms. The
+   * board never disables a letter key, so the disabled
+   * guard below is only a backstop for the keys that do
+   * disable (the case keys at the completion). */
   function createEncodingHear(deps) {
     function hear(btn, letter) {
       var cur = deps.cur();
-      if (btn.disabled || !cur || cur.complete) return;
+      if (btn.disabled || !cur) return;
+      if (cur.complete) {
+        deps.speakSound(deps.letterSound(letter));
+        return;
+      }
       if (cur.locked && cur.locked[letter]) {
         deps.speakName(letter);
         return;

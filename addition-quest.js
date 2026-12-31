@@ -3320,6 +3320,17 @@
           play: function (lead) { return questAudio.playInverseSong ? questAudio.playInverseSong(lead) : null; },
           playing: function (lead) { return questAudio.inverseSongPlaying ? questAudio.inverseSongPlaying(lead) : false; },
           fade: function (lead) { return questAudio.fadeInverseSong ? questAudio.fadeInverseSong(lead) : null; }
+        },
+        /* The in-place advance's deferred stage start
+         * releases the 'restoring' phase the Next handler
+         * armed at the tap (see inverse-quest.js's
+         * advance): input stayed inert for the restore's
+         * duration and goes live exactly when the second
+         * stage starts. */
+        onStageStart: function () {
+          animating = false;
+          setPhase('ready');
+          updateChoiceState();
         }
       });
       if (!opts.inPlace && restoredBoard && pair && pair.restoreProgress) {
@@ -3723,12 +3734,23 @@
       if (pair && exercise.inverse === 1 && continuationProblem()) {
         disableBannerButtons();
         var next = continuationProblem();
+        /* The stage-2 exercise commits AT the tap (Matt's
+         * transition ruling, 2026-12-30): pair.advance runs
+         * the restore as the committed spec's opening
+         * presentation, not as a wait before the deal. The
+         * 'restoring' phase — and the input lock — holds
+         * from the tap until the pair reports the stage
+         * started (the mount's onStageStart hook); a refused
+         * deal settles back to 'complete', as the old
+         * post-restore fallback did. */
+        if (!dealProblem(next.a, next.b, { operation: next.operation, mode: 'normal',
+            inPlace: true, resume: true, cue: false, stageSource: 'inverse-stage' })) {
+          setPhase('complete');
+          return;
+        }
+        animating = true;
         setPhase('restoring');
-        pair.restore().then(function () {
-          animating = false;
-          if (!dealProblem(next.a, next.b, { operation: next.operation, mode: 'normal',
-              inPlace: true, resume: true, cue: false, stageSource: 'inverse-stage' })) setPhase('complete');
-        });
+        updateChoiceState();
         return;
       }
       if (pair && inverse.preview && exercise.inverse === 2) {

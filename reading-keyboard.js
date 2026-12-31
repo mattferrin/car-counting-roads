@@ -53,47 +53,44 @@
     }
 
     /* The board as a pure reflection of the encounter state:
-     * a key is disabled exactly when the whole board is
-     * settled by the completion — never by a wrong submit:
-     * submitting is once, but hearing is never revoked by a
-     * submit (Matt, 2026-12-30), so a locked key keeps its
-     * voice. It wears the locked class (greyed, out of
-     * submittability) and stays tappable; the hear door
-     * speaks its name and nothing more — no preview, no
-     * re-arm — so the lock's force lives in the hear and
-     * submit doors, not in the disabled flag. The
-     * completion's muted, flat look
-     * rides on the board element (the wq-board-done state in
-     * word-quest.css; the flat face itself is the shared
-     * :disabled rule), so Next reads as the one live thing.
-     * The previewed letter's key wears the selected state
-     * (wq-key-selected) for exactly as long as its preview
-     * stands in the box: derived here, from the same state,
-     * so a swap moves it, a re-tap of the same key keeps it
-     * (the preview is unchanged), and a submit or a fresh
-     * encounter — whose preview is null — clears it. A
-     * decoding preview names a picture, never a letter, so
-     * no key is ever selected there. Called after every
-     * state change and every rebuild, from either operation. */
+     * a letter key is never disabled — not by a wrong submit
+     * and not by the completion either. Submitting is once,
+     * but hearing is never revoked (Matt, 2026-12-30): a
+     * locked key keeps its voice (the locked class — greyed,
+     * out of submittability — and the hear door speaks its
+     * name and nothing more), and a finished board's keys and
+     * pictures keep theirs, so every answer's refusal lives in
+     * the hear, preview and submit doors, never in the disabled
+     * flag. What completion changes is the LOOK: the
+     * wq-board-done state rides on every board container — the
+     * keyboard, its zone (the trace's host) and the picture row
+     * — and word-quest.css mutes the whole board under it, keys,
+     * trace and pictures alike: the treatment Count's completed
+     * pad wears (its state class, the same .45 mute), so Next
+     * is the one live thing. Only the case keys settle by
+     * disabling (controls, not voices). The state derives here
+     * from the encounter's flags (complete, or decoding's done)
+     * after every change and rebuild, so no re-render can
+     * resurrect a settled board and a fresh encounter lifts the
+     * treatment whole. The previewed key wears wq-key-selected
+     * while its preview stands (a swap moves it, a re-tap keeps
+     * it, a submit or a fresh encounter clears it); a decoding
+     * preview names a picture, so no key is selected there. */
     function syncState() {
       var c = cur();
-      var done = !!(c && c.complete);
+      var done = !!(c && (c.complete || c.done));
       var kb = $('keyboard');
       kb.classList.toggle('wq-board-done', done);
+      $('trio-zone').classList.toggle('wq-board-done', done);
+      $('decode-choices').classList.toggle('wq-board-done', done);
       kb.querySelectorAll('[data-letter]').forEach(function (b) {
         var locked = !!(c && c.locked && c.locked[b.dataset.letter]);
-        b.disabled = done;
         b.classList.toggle('locked', locked);
         b.classList.toggle('wq-key-selected',
           !!(c && c.preview && c.preview.letter === b.dataset.letter));
       });
       $('caps-btn').disabled = done;
       $('shift-btn').disabled = done;
-      if (done) {
-        $('decode-choices').querySelectorAll('button').forEach(function (b) {
-          b.disabled = true;
-        });
-      }
     }
 
     /* The keyboard IS the buttons: the full QWERTY surface in
