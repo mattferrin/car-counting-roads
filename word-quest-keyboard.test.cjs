@@ -5,8 +5,9 @@
  *
  * The one rule under test: the keyboard's rendered state is a
  * pure reflection of the encounter state. A chant replay is
- * audio only; locked keys stay locked, filled letters stay,
- * the case state persists, and the completion state — the
+ * audio only; locked keys stay locked out of submitting
+ * (and keep their voice), filled letters stay, the case
+ * state persists, and the completion state — the
  * whole board obviously off, Next the one live thing —
  * persists across a replay at completion.
  *
@@ -115,6 +116,8 @@ function keyByLetter(doc, letter) {
     'completion is encounter state, set at the party choke point');
   ok(kbSrc.includes('wq-board-done'),
     'the keyboard module derives the completion look from that state');
+  ok(kbSrc.includes('b.disabled = done;') && !kbSrc.includes('done || locked'),
+    'a locked key is never disabled: only completion settles the board');
   ok(kbSrc.includes("c.preview.letter === b.dataset.letter") &&
      kbSrc.includes('wq-key-selected'),
     'selected key: the keyboard module derives the selected look from the preview');
@@ -160,17 +163,23 @@ function keyByLetter(doc, letter) {
   ok(doc.getElementById('wq-submit').classList.contains('wq-submit-ready'),
     'a preview stands: the ✓ wears its ready face');
   doc.getElementById('wq-submit').click(); // the rival SUBMIT: Almost + the lock
-  eq(kBtn.disabled, true, 'the rival submit locks k');
+  eq(kBtn.disabled, false,
+    'the rival submit locks k out of submitting, never out of hearing');
   ok(kBtn.classList.contains('locked'), 'the locked key wears the locked class');
   eq(doc.getElementById('wq-submit').disabled, true,
     'the submit consumed the preview: the ✓ is inert again');
+  kBtn.click(); // a locked key's tap: hears only — no preview, no re-arm
+  eq(doc.querySelector('.wq-preview-letter'), null,
+    'a locked key never previews again');
+  eq(doc.getElementById('wq-submit').disabled, true,
+    'a locked key never re-arms the ✓');
   const liveBefore = liveLetters(doc);
   // Case state is the encounter's too: arm Caps, then listen again.
   doc.getElementById('caps-btn').click();
   eq(keyByLetter(doc, 'c').textContent, 'C', 'caps on: labels show capitals');
   doc.getElementById('chant-replay').click();
   const kAfter = keyByLetter(doc, 'k');
-  eq(kAfter.disabled, true, 'Hear again: the locked key stays locked');
+  eq(kAfter.disabled, false, 'Hear again: the locked key stays live for hearing');
   ok(kAfter.classList.contains('locked'), 'Hear again: the locked class stays');
   eq(liveLetters(doc), liveBefore, 'Hear again: the choice set is not re-rolled');
   eq(doc.getElementById('caps-btn').getAttribute('aria-pressed'), 'true',
@@ -377,8 +386,23 @@ pending.push((async () => {
   await until(() => played.length > baseW, 'the wrong submit sounds');
   eq(played[baseW], 'audio/girl/letter-name-' + wrong.dataset.letter + '.mp3',
     'uniform submits: a wrong submit speaks its letter\u2019s name');
-  eq(wrong.disabled, true, 'uniform submits: the wrong submit greys and locks');
+  eq(wrong.disabled, false,
+    'uniform submits: the wrong submit greys and locks — out of submitting, not out of hearing');
   ok(wrong.classList.contains('locked'), 'uniform submits: the locked class stands');
+  /* Hearing is never revoked by a submit (Matt, 2026-12-30):
+   * the locked key keeps its voice — its NAME, on every
+   * tap — while never previewing or re-arming the ✓. */
+  for (let tap = 0; tap < 2; tap++) {
+    const baseL = played.length;
+    wrong.click();
+    await until(() => played.length > baseL, 'the locked tap sounds');
+    ok(played[baseL].endsWith('letter-name-' + wrong.dataset.letter + '.mp3'),
+      'locked taps: the locked key speaks its name, repeatably');
+    eq(doc.querySelector('.wq-preview-letter'), null,
+      'locked taps: no preview stands for a locked key');
+    eq(doc.getElementById('wq-submit').disabled, true,
+      'locked taps: the ✓ never re-arms for a locked key');
+  }
   const base2 = played.length;
   keyByLetter(doc, 'a').click();
   await until(() => played.length > base2, 'the A tap sounds');
@@ -522,6 +546,56 @@ pending.push((async () => {
       'audio/girl/word-fish.mp3', 'audio/boy/letter-sound-shh.mp3',
       'audio/girl/letter-sound-shh.mp3', 'audio/boy/word-fish.mp3'],
     'uniform submits: the finishing H speaks its name, leading FISH\u2019s sequence');
+  dom.window.close();
+})());
+
+pending.push((async () => {
+  // The RIVAL key after its submit (CAT's K): the Almost
+  // line and the rival chant are the submit's whole answer,
+  // untouched — and once they settle, the locked K keeps
+  // its voice like any wrong key: its NAME on every tap,
+  // never a preview, never a re-armed ✓ (Matt, 2026-12-30:
+  // hearing is never revoked by a submit).
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=rival');
+  const doc = start(dom);
+  /* The seeded rival entry's opening chant holds behind
+   * this harness's song stub (the chant suite's harness,
+   * which carries no song transport, hears it in full);
+   * the board itself is dealt and live, which is all this
+   * block needs — it drives from the keys. */
+  await until(() => !doc.getElementById('trio-zone').hidden &&
+    keyByLetter(doc, 'k'), 'the rival board is up');
+  const settle = async () => {
+    let n = -1;
+    while (played.length !== n) {
+      n = played.length;
+      await new Promise((r) => setTimeout(r, 120));
+    }
+  };
+  const kBtn = keyByLetter(doc, 'k');
+  kBtn.click(); // the rival tap: hears kuh, previews k
+  await until(() => played.some((p) => p.includes('letter-sound-kuh')),
+    'the rival tap sounds');
+  doc.getElementById('wq-submit').click(); // the rival submit
+  await settle();
+  ok(played.some((p) => p.includes('almost-')),
+    'rival submit: the Almost line sounded');
+  ok(played.some((p) => p.includes('word-kite')),
+    'rival submit: the rival chant sounded in full');
+  eq(kBtn.disabled, false, 'rival submit: k is not disabled');
+  ok(kBtn.classList.contains('locked'), 'rival submit: the locked class stands');
+  for (let tap = 0; tap < 2; tap++) {
+    const baseR = played.length;
+    kBtn.click();
+    await until(() => played.length > baseR, 'the locked rival tap sounds');
+    ok(played[baseR].endsWith('letter-name-k.mp3'),
+      'locked rival taps: k speaks its name, repeatably');
+    eq(doc.querySelector('.wq-preview-letter'), null,
+      'locked rival taps: no preview stands for the locked key');
+    eq(doc.getElementById('wq-submit').disabled, true,
+      'locked rival taps: the ✓ never re-arms for the locked key');
+  }
   dom.window.close();
 })());
 

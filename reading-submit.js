@@ -181,13 +181,22 @@
    * vouches). The case one-shot is consumed by the tap that
    * sets or changes the preview, as a pick consumed it; an
    * armed re-tap raises the standing preview's case instead.
-   * A locked key (tried by a wrong submit) is disabled by
-   * the board's own state sync, so it neither previews nor
-   * sounds — the guard here is the same backstop. */
+   * A locked key (tried by a wrong submit) has lost only
+   * its submittability, never its voice (Matt, 2026-12-30:
+   * hearing is never revoked by a submit): its tap speaks
+   * the letter's NAME, repeatably, and nothing else — no
+   * preview, no re-arm of the ✓, and the case one-shot is
+   * not consumed, since no preview is set or changed. The
+   * board never disables it (only completion disables), so
+   * the disabled guard below is the completion backstop. */
   function createEncodingHear(deps) {
     function hear(btn, letter) {
       var cur = deps.cur();
       if (btn.disabled || !cur || cur.complete) return;
+      if (cur.locked && cur.locked[letter]) {
+        deps.speakName(letter);
+        return;
+      }
       var upper = deps.takeUpper();
       if (!cur.preview || cur.preview.letter !== letter) {
         cur.preview = { letter: letter, upper: upper };

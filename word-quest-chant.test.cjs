@@ -337,7 +337,8 @@ pending.push((async () => {
   await until(() => played.length === 1, 'the rival tap sounds');
   eq(played[0], 'audio/girl/letter-sound-kuh.mp3', 'rival (encoding): the rival tap speaks the sound it shares, kuh');
   doc.getElementById('wq-submit').click();
-  eq(key('k').disabled, true, 'rival (encoding): the SUBMIT locks the rival key — its settled behaviour');
+  eq(key('k').disabled, false, 'rival (encoding): the SUBMIT locks the rival key out of submitting — never out of hearing');
+  ok(key('k').classList.contains('locked'), 'rival (encoding): the locked class stands');
   await until(() => played.length === 6, 'the rival response plays');
   deep(played.slice(1), ['audio/boy/almost-k-ka.mp3', 'audio/girl/word-kite.mp3', 'audio/boy/letter-sound-kuh.mp3',
       'audio/girl/letter-sound-kuh.mp3', 'audio/boy/word-kite.mp3'],
