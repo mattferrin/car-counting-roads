@@ -37,15 +37,22 @@
       opSection('Shape → Name', '(find the name)', 'find-name'),
       el('p', 'parent-wq-note',
         'Nine shapes take turns, in order. The game counts their sides.')
-    ] };
+    ], render: group.render };
   }
 
   /* The Shapes category card itself, sections included. */
+  var live = null;
   function createCard(deps) {
     var card = deps.categoryCard('shapes', null, 'Shapes');
-    create(deps).nodes.forEach(function (n) { card.body.appendChild(n); });
+    live = create(deps);
+    live.nodes.forEach(function (n) { card.body.appendChild(n); });
     return card.card;
   }
 
-  root.ShapesSettingsUI = { create: create, createCard: createCard };
+  /* Re-sync the Shapes switches from the store — the
+   * refresh an outside writer (the age presets) needs. */
+  function refresh() { if (live) live.render(); }
+
+  root.ShapesSettingsUI = { create: create, createCard: createCard,
+    refresh: refresh };
 })(typeof window === 'undefined' ? globalThis : window);

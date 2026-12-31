@@ -84,8 +84,11 @@ const catalog = JSON.parse(fs.readFileSync(
         .map((s) => 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=' + s),
       ...['circle', 'square', 'triangle', 'rectangle', 'oval', 'diamond', 'heart', 'star', 'pentagon']
         .flatMap((s) => ['find-shape', 'find-name'].map((d) => 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=' + s + '&dir=' + d)),
-      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle'],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the pattern strip-return links, then the Count Solve links, then the Shape Solve links)');
+      'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle',
+      'https://mathachoo.com/test/index.html#agePreset=4',
+      'https://mathachoo.com/test/index.html#agePreset=4-6',
+      'https://mathachoo.com/test/index.html#agePreset=custom'],
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the pattern strip-return links, then the Count Solve links, then the Shape Solve links, then the age-preset settings links)');
   }
 
 

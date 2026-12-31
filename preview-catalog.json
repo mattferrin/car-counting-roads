@@ -543,6 +543,21 @@
       "id": "shapes-circle-find-shape-preview",
       "label": "Shape Solve — Circle, find the shape, the correct preview standing: tap the ✓ once to submit it — the celebration and Next must present even with sound off or dead (the soft-lock check)",
       "link": "https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape&preview=circle"
+    },
+    {
+      "id": "age-preset-4",
+      "label": "Age presets — Parental Settings, age 4 applied: Counting and Shapes on, counting to 10, the Age 4 chip lit",
+      "link": "https://mathachoo.com/test/index.html#agePreset=4"
+    },
+    {
+      "id": "age-preset-4-6",
+      "label": "Age presets — Parental Settings, ages 4–6 span applied: everything on at the older range, independent answers held off by the younger age, the 4, 5 and 6 chips lit",
+      "link": "https://mathachoo.com/test/index.html#agePreset=4-6"
+    },
+    {
+      "id": "age-preset-custom",
+      "label": "Age presets — Parental Settings, Custom: age 4 with one range narrowed below, no chip lit, Custom showing",
+      "link": "https://mathachoo.com/test/index.html#agePreset=custom"
     }
   ]
 }

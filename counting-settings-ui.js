@@ -217,9 +217,13 @@
       countSection(nameFor('decoding', worldNow), '(decoding)', 'decoding', countDecClone),
       noteEl
     ];
+    function syncRanges() {
+      ['encoding', 'decoding'].forEach(function (op) { if (countRanges[op]) countRanges[op].sync(read().counting[op]); });
+    }
+
     return { nodes: nodes, sessionOverride: sessionOverride(),
       syncNow: syncNow, renderExamples: renderCountExamples,
-      renderOps: group.render, applyWorld: applyWorld };
+      renderOps: group.render, applyWorld: applyWorld, syncRanges: syncRanges };
   }
 
   root.CountingSettingsUI = { create: create };
