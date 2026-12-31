@@ -392,7 +392,7 @@ pending.push((async () => {
   eq(played[8], 'audio/girl/letter-sound-kuh.mp3', 'correct (encoding): the target tap speaks the unit\u2019s sound');
   eq(cKey.disabled, false, 'correct (encoding): the tap leaves the board live — nothing has landed');
   doc.getElementById('wq-submit').click();
-  eq(cKey.disabled, true, 'correct (encoding): the finished board is inert under its spoken sequence');
+  eq(cKey.disabled, false, 'correct (encoding): the finished board is not disabled under its spoken sequence — its inertness lives in the doors, and its keys keep their voice');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'correct (encoding): the party waits for the praise and the sequence');
   await until(() => played.length === 16, 'the correct response plays');
   deep(played.slice(9), ['audio/boy/letter-name-c.mp3', 'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',

@@ -181,7 +181,7 @@ function onDecodeKey(letter) {
   /* The key's sound, from the canonical letter clips — or
    * silence when the gate did not vouch for it. */
   S.speakSound(unit ? unit.sound : S.W.letterSound(letter));
-  if (S.cur().stage !== 4 || S.cur().seq >= S.cur().word.units.length) return;
+  if (S.cur().stage !== 4 || S.cur().done || S.cur().seq >= S.cur().word.units.length) return;
   if (letter === S.cur().word.units[S.cur().seq].g) {
     S.cur().seq++;
     renderDecodeSlots();
@@ -505,15 +505,15 @@ function revealDecodeChoices() {
  * model): the tap only HEARS. The picture's word sounds
  * (its whole-word clip, or silence) and the picture stands
  * as the preview — the dashed outline, the not-yet-real
- * language — while the ✓ arms below. Nothing is recorded,
- * no response fires; tapping another picture swaps the
- * preview, re-tapping this one hears it again. The submit
- * is the answer. A SPENT picture (a wrong submit spent it,
- * the ledger) hears the same way and that is all: no
- * preview stands for it, so it can never be submitted. */
+ * language — while the ✓ arms below. Nothing is recorded;
+ * tapping another picture swaps the preview, re-tapping this one
+ * hears it again. The submit is the answer. A SPENT picture
+ * (a wrong submit spent it, the ledger) hears the same way and
+ * that is all — and at the completion every picture is spent
+ * the same way: its word sounds, nothing previews, nothing submits. */
 function onDecodePreview(btn, item) {
-  if (btn.disabled || S.cur().done) return;
-  if (S.ledger().excluded(item.id)) { S.speakWord(item.id); return; }
+  if (btn.disabled) return;
+  if (S.cur().done || S.ledger().excluded(item.id)) { S.speakWord(item.id); return; }
   S.speakWord(item.id);
   S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
     chip.classList.toggle('wq-chip-preview', chip === btn);

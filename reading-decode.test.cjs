@@ -302,6 +302,15 @@ function start(dom) {
     'decode: the ✓ is gone once the encounter completes — its presence was the armed state alone');
   eq(doc.getElementById('wq-submit').disabled, true,
     'decode: the completed ✓ is inert too — the derivation re-ran at the completion');
+  ok(doc.getElementById('trio-zone').classList.contains('wq-board-done'),
+    'decode: the trace\u2019s host wears the done state at the completion — the arrows settle with the board');
+  ok(doc.getElementById('decode-choices').classList.contains('wq-board-done'),
+    'decode: the picture row wears the done state at the completion');
+  ok(chips.every((b) => !b.disabled),
+    'decode: at the completion no picture is disabled — every picture keeps its voice');
+  chips.find((b) => b.dataset.word === 'cat').click();
+  ok(!doc.querySelector('.wq-chip.wq-chip-preview'),
+    'decode: a picture tap on the finished board previews nothing — it only hears');
   ok(dom.window.ReadingQuest.statText().includes('First-submit completions: 1'),
     'decode: the wrong taps and submits left the encounter untouched — the completion counts as first-submit');
   eq(doc.getElementById('pic-zone').hidden, false,
