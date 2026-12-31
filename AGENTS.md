@@ -92,7 +92,14 @@ require upper bound ≥ 1, and changes save automatically. The disclosure leads 
 a full-bleed tinted header band carrying "There's no wrong
 way to play. Every tap is meant to be fun." (plus, on a first
 visit, why the panel opened), then, on the panel's muted
-surface, two white grouped cards: a "Start here" section
+surface, three white grouped cards: a "Child's age" section
+first (the age presets, `age-presets.js` + `parent-age.js`:
+tapping an age — or two, for siblings — writes that preset's
+snapshot into the existing learning settings below in one
+save; the lit age is derived from the live record, never
+stored, so any manual change below reads Custom; the world,
+sound, statistics and the Explore toggle are never written
+by a preset), then a "Start here" section
 (learning modes with independent answers nested under Solve,
 the starting-number range, the operations), then "Additional
 settings" (everything else, in its previous order); a plain

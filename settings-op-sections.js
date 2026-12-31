@@ -45,7 +45,16 @@
       return section;
     }
 
-    return { arithmeticSection: arithmeticSection, wordsOpSection: wordsOpSection };
+    /* Re-sync both groups' switches and off lines from the
+     * stores — the refresh an outside writer (the age
+     * presets) needs, in the groups' own mechanism. */
+    function renderGroups() {
+      arithmeticGroup.render();
+      wordsGroup.render();
+    }
+
+    return { arithmeticSection: arithmeticSection, wordsOpSection: wordsOpSection,
+      renderGroups: renderGroups };
   }
 
   root.SettingsOpSections = { create: create };

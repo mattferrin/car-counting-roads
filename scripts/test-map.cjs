@@ -317,7 +317,8 @@ const AREAS = {
       'shapes-settings-ui.js',
       'solve-session.js', 'parent-games.js',
       'subject-badges.js',
-      'parent-settings.js', 'dual-range.js', 'adult-nav.css', 'adult-nav.js',
+      'parent-settings.js', 'dual-range.js', 'age-presets.js', 'parent-age.js',
+      'adult-nav.css', 'adult-nav.js',
       'brand-footer.css', 'brand-footer.js', 'install.css',
       'install.html', 'install.js', 'privacy.html', 'no-zoom.js',
       'theme-switch.js', 'theme-vocab.js', 'play-controls.js', 'counting-worlds.css',
@@ -351,6 +352,7 @@ const AREAS = {
       'solve-subtitle.test.cjs', 'solve-handoff.test.cjs',
       'word-quest-settings.test.cjs', 'word-quest-settings-harmony.test.cjs',
       'word-quest-settings-games.test.cjs', 'settings-groups.test.cjs',
+      'age-presets.test.cjs',
       'word-quest-integration.test.cjs', 'counting-settings.test.cjs',
       'theme-nouns.test.cjs', 'dual-range.test.cjs',
     ],
@@ -699,6 +701,9 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'settings-groups.test.cjs', reason: 'site silo suite (the unified toggle-group contract — fixture-item property, the one notice colour token, the Numbers→Arithmetic+Counting legacy migration): root until the dedicated site silo move' },
   { file: 'dual-range.js', reason: 'site silo subject (the shared two-ended range slider every Parental Settings range runs on, loaded by the gate at the slice root beside parent-settings.js): root until the dedicated site silo move' },
   { file: 'dual-range.test.cjs', reason: 'site silo suite (the shared range slider mechanism — integer latching, clamping, keyboard): root until the dedicated site silo move, with every other site suite' },
+  { file: 'age-presets.js', reason: 'site silo subject at the root: the Parental Settings age presets — the one age-to-settings table, its span merge and the derived lit-state derivation, as a pure module loaded by index.html at the slice root path' },
+  { file: 'parent-age.js', reason: 'site silo subject at the root: the Parental Settings age section wiring (the age chips, the one-write preset application, the derived re-render and the /test/ age state links), loaded by index.html at the slice root path' },
+  { file: 'age-presets.test.cjs', reason: 'site silo suite (the age presets: the table against both stores\u2019 validators, the span merge, the derived lit state, and the panel drive — tap an age, the settings below move; change one, Custom): root until the dedicated site silo move, with every other site suite' },
   // Repo pointer: the workflow reads it at the root by contract.
   { file: 'PRODUCTION_SHA', reason: 'repo contract: the promotion pointer the workflow reads at the root' },
 ];

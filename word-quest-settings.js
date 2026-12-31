@@ -583,6 +583,17 @@
   applyCategories();
   renderExamples(); renderWordExamples(); countUI.renderExamples();
 
+  /* The panel-wide refresh an outside writer (the age presets) calls. */
+  root.WordQuestSettings.refreshPanel = function () {
+    var r = read(); applyCategories();
+    if (subRange) subRange.sync(subtractionSpan());
+    [['encoding', r.minSounds, r.maxSounds], ['decoding', r.decoding.minSounds, r.decoding.maxSounds]].forEach(function (t) { if (wordsSyncRanges[t[0]]) wordsSyncRanges[t[0]].sync({ lower: t[1], upper: t[2] }); });
+    Array.prototype.slice.call(panel.querySelectorAll('[data-sync-for]')).forEach(function (input) { input.checked = !!r.sync[input.dataset.syncFor]; });
+    sections.renderGroups(); countUI.renderOps(); countUI.syncRanges(); countUI.renderExamples();
+    if (root.ShapesSettingsUI && root.ShapesSettingsUI.refresh) root.ShapesSettingsUI.refresh();
+    renderExamples(); renderWordExamples();
+  };
+
   /* The state link drops straight into the state it shows. */
   if (viaOverride || countUI.sessionOverride) panel.open = true;
 })(typeof window === 'undefined' ? globalThis : window);
