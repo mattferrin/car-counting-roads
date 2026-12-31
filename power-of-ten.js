@@ -1002,6 +1002,22 @@
      * there — the button is that module's furniture. */
     var QC = root.QuestCelebration;
     var speakRestartTimer = null;
+    /* Speak-scroll (Matt, 2026-12-31): the button seats
+     * beside Next at the bottom of the page, but the song's
+     * show — the dancing cars, the green ten — plays up on
+     * the board, and a child who taps Speak from down at
+     * Next hears the song and sees none of it: nothing in
+     * the replay path ever scrolled. A press that actually
+     * starts the song first frames the song's stage — the
+     * panel and the focal ten, through the lesson's own
+     * frameFocal — once, at the tap. A press that starts
+     * nothing (no song hook, a restart already pending)
+     * never moves the view, and the song's choreography
+     * itself is untouched. */
+    function frameSpeakStage() {
+      var A = anchors();
+      frameFocal([panel].concat(focalTenCars(A.anchorCars)));
+    }
     var speakBtn = QC && QC.buildSpeak ? QC.buildSpeak(doc, {
       className: 'power-ten-speak',
       ariaLabel: 'Play the Make a Ten song',
@@ -1012,10 +1028,11 @@
           if (hooks.song.fadeSong) hooks.song.fadeSong();
           speakRestartTimer = root.setTimeout(function () {
             speakRestartTimer = null;
-            if (speakBtn.isConnected && !speakBtn.hidden) { hooks.song.playSong(); startSongDance('song'); }
+            if (speakBtn.isConnected && !speakBtn.hidden) { frameSpeakStage(); hooks.song.playSong(); startSongDance('song'); }
           }, POWER_SPEAK_RESTART_MS);
           return;
         }
+        frameSpeakStage();
         hooks.song.playSong();
         startSongDance('song');
       }
