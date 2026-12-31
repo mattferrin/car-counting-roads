@@ -6491,6 +6491,15 @@
       authorizeExact: authorizeExact,
       planOrdinary: planOrdinary,
       nextOperation: function () { return progression.nextOrdinaryOperation(); },
+      /* The Solve planner's directive door, delegated to the
+       * progression instance that owns the journey (its
+       * requestGuided raises the obligation / pair request
+       * through the journey's own machinery). */
+      requestGuided: function (kind, operation) {
+        var raised = progression.requestGuided(kind, operation);
+        updateSession();
+        return raised;
+      },
       ensureNextOperation: function (entryOp, enabled) {
         var next = progression.ensureNextOperation(entryOp || operation,
           enabled || enabledOps());

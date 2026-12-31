@@ -11,8 +11,10 @@
  * planned-exercise starters
  * (startPlannedChoice, startPlannedOrdinary, startRequired),
  * the journey entry itself (showJourney, 74 lines — the
- * largest mirrored body in either controller) and the choice
- * refresh (refreshChoices). These functions were
+ * largest mirrored body in either controller), the Solve
+ * planner's guided-directive consumer
+ * (consumePlannerDirective) and the choice refresh
+ * (refreshChoices). These functions were
  * byte-identical in both controllers.
  *
  * One journey across both operations: the scheduler (in
@@ -277,6 +279,32 @@
       return false;
     }
 
+    /* The Solve planner's guided directive, consumed at the
+     * Next boundary: the standing deal names a Power lesson
+     * or an Inverse pair's first half — raise it through the
+     * journey's own machinery (powerTen.requestGuided). A
+     * planned lesson starts now through startRequired (which
+     * forwards when it belongs to the other operation); a
+     * pair request changes nothing on screen — the pair fires
+     * at the next completion's scheduling. A deal the journey
+     * cannot raise consumes nothing: the boundary proceeds
+     * as an ordinary Next and the served report corrects the
+     * planner's ledger. Returns true when consumed. */
+    function consumePlannerDirective() {
+      var SS = window.SolveSession;
+      if (!SS || !SS.currentDeal) return false;
+      var deal = SS.currentDeal();
+      if (!deal || deal.subject !== 'numbers') return false;
+      if (deal.kind !== 'lesson' && deal.kind !== 'pair-1') return false;
+      var powerTen = deps.getPowerTen();
+      if (!powerTen || !powerTen.requestGuided) return false;
+      var raised = powerTen.requestGuided(
+        deal.kind === 'lesson' ? 'power' : 'inverse', deal.operation);
+      if (!raised) return false;
+      if (deal.kind === 'pair-1') return false;
+      return startRequired();
+    }
+
     /* The current offered moves, derived from the current state — the
      * single source for the choice buttons. Empty in guided mode. */
     function refreshChoices() {
@@ -295,6 +323,7 @@
       startPlannedOrdinary: startPlannedOrdinary,
       startRequired: startRequired,
       showJourney: showJourney,
+      consumePlannerDirective: consumePlannerDirective,
       refreshChoices: refreshChoices
     };
   }

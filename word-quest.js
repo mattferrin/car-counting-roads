@@ -5,23 +5,20 @@
  * shared equation bar (renderEquation below) and celebrates
  * through the shared QuestCelebration system in the shared
  * banner. What is new stays here and in the reading engine
- * (reading-words/-rotation/-session/-decode.js). The page is
- * part of the app — no flag, no gate: a /test/ state link
- * seeds the session it names (a test affordance), and every
- * other arrival plays the ordinary session. The chant speaks
- * from canonical recordings for the whole bank
- * (reading-voices.js: verified clips, canonical-or-silent —
- * the chant has no device-voice channel); it is spoken only,
- * never displayed; the shared jingles play through the
- * shared QuestAudio transport (word-quest-celebration.js).
+ * (reading-words/-rotation/-session/-decode.js). No flag, no
+ * gate: a /test/ state link seeds the session it names (a
+ * test affordance); every other arrival plays the ordinary
+ * session. The chant speaks from canonical recordings for
+ * the whole bank (reading-voices.js: verified clips,
+ * canonical-or-silent — no device-voice channel); it is
+ * spoken only, never displayed; the shared jingles play
+ * through the shared QuestAudio transport.
  *
- * No device voice speaks for a KEY either: the key taps
- * (letter sounds in both operations — a tap only hears,
- * under the separate-submit model; the names are the minor
- * keys' and the submits') and the stage-4 blend run on the
- * canonical letter clips (reading-voices.js vouches) — an
- * unvouched letter is silent, the party speaks nothing, and
- * this controller initiates no device speech of any kind. */
+ * No device voice speaks for a KEY either: key taps (letter
+ * sounds in both operations — a tap only hears, under the
+ * separate-submit model) and the stage-4 blend run on the
+ * canonical letter clips — an unvouched letter is silent,
+ * and this controller initiates no device speech. */
 (function () {
   'use strict';
 
@@ -134,16 +131,13 @@
   /* The advance stop (Matt, 2026-12-29, generalised from his
    * Hear again → Next case): advancing cancels WHATEVER audio
    * is playing — the celebration's song and visuals through
-   * the binding's cancel, and any in-flight speech on the
-   * chant channel (a Hear again replay, a correct or rival
-   * sequence) through the page's one speech stopper — so the
+   * the binding's cancel, and any in-flight chant-channel
+   * speech through the page's one speech stopper — so the
    * next thing framed starts clean, whichever control started
    * the audio and whichever destination Next leads to (the
    * pattern visit included). The same stopSpeech stands at
-   * startEncounter's head: a new encounter's framing begins
-   * silent of the old one by construction, not by each
-   * caller's memory. Pagehide and mute already perform this
-   * same pair of duties; the advance was the door missing it. */
+   * startEncounter's head, by construction. Pagehide and mute
+   * already perform this pair of duties; advance was missing. */
   function stopForAdvance() {
     stopSpeech();
     hideCelebration();
@@ -191,8 +185,7 @@
    * the shared session, the win settlement, the pattern
    * entry): word completions settle there at the party,
    * and the pattern step that follows a counted win is
-   * presented and left through it from the Next handler
-   * below. Absent the binding, the page plays as before. */
+   * presented and left through it from the Next handler. */
   /* The encounter sections, stepped aside for a pattern visit
    * and restored as they stood; the seat uses the suspension. */
   var encounterAside = null;
@@ -416,20 +409,21 @@
     /* The correct answer's spoken moment (Matt, 2026-12-29):
      * the praise, then the word's own sequence, and only
      * when it ends does the party present — the celebration
-     * follows the sequence, never under it. (Encoding's
-     * chant sounds before the answer, so this completion
-     * sequence is the symmetric half of decoding's reward.)
-     * The completing submit's letter NAME leads the sequence
-     * (no silent submits): composed into the plan itself, so
-     * it sounds first and the praise follows it — a name
-     * spoken beside the plan would be cut by the plan's own
-     * chain replacement before it could sound. And the
-     * ending still reports a cut: if a press cut this
-     * sequence, the party it lands is the interrupted,
-     * songless kind. */
+     * follows the sequence, never under it. The completing
+     * submit's letter NAME leads the sequence (no silent
+     * submits), composed into the plan itself so it sounds
+     * first and the praise follows it — a name spoken beside
+     * the plan would be cut by the plan's chain replacement.
+     * And the ending still reports a cut: if a press cut
+     * this sequence, the party is the interrupted kind. */
     solveParty.celebrateCommitted({ exerciseId: 'wq-' + cur.id, praise: praiseChain(cur.word, cur.pos, null, pickedLetter),
       present: function (interrupted) { showParty(cur.word, firstSubmit, events, nakedConverted, interrupted); } });
   }
+
+  /* A planner premise note, through SolveSession's doors. */
+  function plannerPremise(method, id) {
+    var S = window.SolveSession;
+    if (S && S[method]) S[method]('words', 'decoding', id); }
 
   /* The decoding module's window into this controller: the
    * shared machinery both operations run on (one source). */
@@ -448,6 +442,12 @@
           present: function (interrupted) { if (done) done(interrupted); } });
       },
       displayCase: function (g) { return kb.displayCase(g); },
+      /* The planner premises' decoding surface: the servable
+       * set (the rotation's active set), shown debts, interest. */
+      eligibleIds: function () {
+        return rotation.active.map(function (w) { return w.id; }); },
+      noteShown: function (id) { plannerPremise('noteShown', id); },
+      noteInterest: function (id) { plannerPremise('noteInterest', id); },
       showParty: showParty,
       hideCelebration: hideCelebration,
       recordCompletion: recordCompletion,

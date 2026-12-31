@@ -345,6 +345,64 @@ test('premise 2: interest boosts its type above the ledger, then clears', () => 
   assert.equal(planner.interestPick('counting', 'decoding'), null);
 });
 
+test('firstDeal: the entry deal is the entry subject and direction', () => {
+  const planner = SP.create(cfg({ mathOperations: BOTH,
+    countOperations: ENC_DEC, wordOperations: ENC_DEC,
+    firstDeal: { subject: 'words', direction: 'decoding' },
+    rng: mulberry32(3) }));
+  const d = planner.deal();
+  assert.equal(d.type, 'word-dec');
+  assert.equal(d.slot, 1);
+  /* An entry direction the subject does not offer falls back
+   * to the ordinary pick (the picker only ever names real
+   * ones; the planner never invents a type for it). */
+  const odd = SP.create(cfg({ wordOperations: ENC_DEC,
+    firstDeal: { subject: 'words', direction: 'encoding' },
+    rng: mulberry32(3) }));
+  assert.equal(odd.deal().type, 'word-enc');
+});
+
+test('correctServed: the ledger follows what was actually served', () => {
+  const c = cfg({ mathOperations: BOTH, guided: true,
+    powerEligible: true, pairEligible: true });
+  /* A dealt lesson the executor deferred (served ordinary
+   * instead): the lesson is un-credited, its chain dissolves,
+   * and the ordinary type takes the slot. */
+  const a = SP.create(Object.assign({}, c, { rng: mulberry32(5) }));
+  let dealt = null;
+  for (let i = 0; i < 12 && !dealt; i++) {
+    const d = a.deal();
+    if (d.kind === 'lesson') dealt = d;
+    else if (d.kind === 'practice' || d.kind === 'pair-2') continue;
+  }
+  assert.ok(dealt, 'a lesson is dealt within 12 slots');
+  a.correctServed('add', 'addition');
+  const st = a.state();
+  assert.equal(st.served['power-lesson'], 0);
+  assert.equal(st.chain, null, 'no practice is owed for a lesson that never happened');
+  assert.equal(st.lastType, 'add');
+  /* A standing obligation the executor served un-dealt (an
+   * ordinary slot that was really a pair's first half): the
+   * pair is credited and its second half is owed next. */
+  const b = SP.create(Object.assign({}, c, { rng: mulberry32(5) }));
+  b.deal();
+  b.correctServed('inverse-1', 'cancellation');
+  assert.equal(b.state().served['inverse-1'], 1);
+  assert.deepEqual(b.state().chain, { step: 'pair-2', operation: 'cancellation' });
+  assert.equal(b.deal().kind, 'pair-2', 'the owed second half is the next deal');
+  /* Same type, different operation: only the counters move. */
+  const d2 = SP.create(Object.assign({}, c, { rng: mulberry32(5) }));
+  let lesson = null;
+  for (let i = 0; i < 12 && !lesson; i++) {
+    const d = d2.deal();
+    if (d.kind === 'lesson') lesson = d;
+  }
+  const other = lesson.operation === 'addition' ? 'cancellation' : 'addition';
+  d2.correctServed('power-lesson', other);
+  assert.equal(d2.state().chain.operation, other);
+  assert.equal(d2.state().lessonOps[other], 1);
+});
+
 test('state: snapshot and restore continue the same session', () => {
   /* The snapshot carries the planner's full state (the RNG is
    * the caller's and is not part of it — production injects
