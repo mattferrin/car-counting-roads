@@ -3213,6 +3213,11 @@
     clearRmHold(); // a new problem drops the reduced-motion static highlight
     hideTreasureChest(true);
     stopSpeech();
+    /* Leaving the exercise being replaced: every song fades
+     * through the leave door, the dominant Power family
+     * included — a Speak replay tapped through Next must not
+     * sing over the problem dealt here (Matt, 2026-12-31). */
+    if (questAudio.leaveSongWindows) questAudio.leaveSongWindows();
     /* Warm the celebration song from the exercise's start, not
      * only at celebrate(): the move songs warm during the move,
      * and a first exercise whose Look Again fetch/decode only
@@ -3571,6 +3576,7 @@
           cancelFallbackCelebration();
           if (celebration) celebration.cancel();
           stopSpeech();
+          if (questAudio.leaveSongWindows) questAudio.leaveSongWindows();
           document.querySelectorAll('.stars, #celebrate-banner .qc-static-fallback')
             .forEach(function (node) { node.remove(); });
           cheerEl.hidden = true;
@@ -3592,6 +3598,7 @@
         onPatternReturnVisit: function () {
           if (animating) return false;
           stopSpeech();
+          if (questAudio.leaveSongWindows) questAudio.leaveSongWindows();
           return showPatternEntry();
         },
         /* Return liveness: the celebration stage counts as live
@@ -3847,7 +3854,7 @@
     });
     window.addEventListener('resize', scheduleResize);
     document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else { /* Return from idle: release a final-move song wait whose timers died with the backgrounded page, and let PowerOfTen settle any win presentation or review whose beats died too, so continuation can never stay disabled. */ reviveTenInOneMoment(); if (powerTen && powerTen.recoverOnReturn) powerTen.recoverOnReturn(); if (soundOn) { questAudio.state.audioDegradedShown = false; if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } } });
-    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); stopSongDance(); if (celebration) celebration.cancelAudio(); });
+    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); if (questAudio.leaveSongWindows) questAudio.leaveSongWindows(); stopSongDance(); if (celebration) celebration.cancelAudio(); });
     window.addEventListener('online', function () { if (soundOn) { unlockAudio(); retrySpritesNow(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
