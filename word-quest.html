@@ -541,11 +541,25 @@ body.startup-blocked .page{visibility:hidden}
            short — the sound toggle covers the rest. -->
       <!-- The board: the answer surface of the encounter. In
            encoding it is the keyboard; in decoding the keyboard
-           is the prompt and the picture chips below it are the
-           answer. Its class is also the page's harmony feature
+           is the prompt and the picture chips above it are the
+           answer — the pictures lead the board there (Matt,
+           2026-12-30: the eye finishes at the pictures, so the
+           pictures stand where the eye lands and the keyboard
+           demonstrates underneath). Its class is also the
+           page's harmony feature
            marker (the Porcelain ownership scope keys on it, the
            way the Solve pages key on .stacked-garages). -->
       <div class="wq-board" id="board">
+        <!-- Decoding choices (Letters → Sounds encounters only):
+             three sounds carried by pictures. The keyboard below
+             is the prompt in decoding, never the choices; this
+             zone is where a decoding answer is tapped — and it
+             stands ABOVE the keyboard (Matt, 2026-12-30), so a
+             decoding visit reads word, pictures, keyboard. Hidden
+             in encoding, where the keyboard alone is the board. -->
+        <div class="wq-decode-zone" id="decode-zone" hidden>
+          <div class="wq-chips" id="decode-choices"></div>
+        </div>
         <div class="wq-trio-zone" id="trio-zone" hidden>
           <!-- The keyboard IS the buttons: the full QWERTY surface
                in its true layout. The three live choices blow up
@@ -560,7 +574,12 @@ body.startup-blocked .page{visibility:hidden}
                other keys never shift under her fingers; it is
                disabled (the keyboard's inert grammar, the house
                rule's stated exception) until a preview stands,
-               and reading-submit.js owns its state. -->
+               and on the decoding surface it does not APPEAR
+               until a picture preview stands (hidden until
+               submittable — its seat stands empty, its geometry
+               unmoved, reading-submit.js derives the presence
+               from the armed state). reading-submit.js owns
+               its state. -->
           <div class="wq-keyboard" id="keyboard">
             <button type="button" id="caps-btn" class="wq-mod" aria-pressed="false" aria-label="Caps lock">
               <svg class="wq-mod-icon" aria-hidden="true"><use href="#icon-caps"></use></svg>
@@ -573,20 +592,14 @@ body.startup-blocked .page{visibility:hidden}
             </button>
           </div>
         </div>
-        <!-- Decoding choices (Letters → Sounds encounters only):
-             three sounds carried by pictures. The keyboard above
-             is the prompt in decoding, never the choices; this
-             zone is where a decoding answer is tapped. Hidden in
-             encoding. -->
-        <div class="wq-decode-zone" id="decode-zone" hidden>
-          <div class="wq-chips" id="decode-choices"></div>
-        </div>
         <!-- The ✓ submit (the separate-submit model, 2026-12-30)
              sits in the keyboard above, at the Enter seat: taps
              on keys and pictures only HEAR — they stand a
              preview in the answer place — and that key, the
              game's existing submit gesture (math's ✓ family),
-             is the answer, for either operation. -->
+             is the answer, for either operation. On the
+             decoding surface (the pictures above) it appears
+             in that seat only while a picture preview stands. -->
       </div>
     </section>
 

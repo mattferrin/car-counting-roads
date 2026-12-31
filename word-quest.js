@@ -379,6 +379,7 @@
   });
   var submitButton = window.ReadingSubmit.createButton({
     $: $, seated: true, cur: function () { return cur; },
+    mode: function () { return MODE; },
     submit: function () {
       if (MODE === 'decoding') { window.ReadingDecode.submit(); return; }
       encSubmit.submit();
