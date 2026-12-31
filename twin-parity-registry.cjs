@@ -1201,8 +1201,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-keypad.js",
-  "sharedHash": "2e01eccef09b0e45",
-  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): renderKeypad was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "ddf3c0df109ba880",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): renderKeypad was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and  Hash re-pinned 2026-12-31 (Delete-visibility, Matt): renderKeypad’s confirm sync moved into the new syncEntryKeys (registered below), which also syncs the static back key — Delete exists only while the entry is non-empty and no guess is evaluating or converging, the confirm’s mirror.a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "replenishAttemptsAfterSuccessfulMove",
@@ -1566,6 +1566,17 @@ const ENTRIES = [
   "sharedIn": "quest-counting.js",
   "sharedHash": "4d937c9d273cf680",
   "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): syncCounting was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
+  "name": "syncEntryKeys",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "3a50bb86830e9c30",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker), extracted from renderKeypad on 2026-12-31 for Delete-visibility: the one derivation of the dialog entry keys’ presence — the confirm exists only while a submit is possible (submit-visibility, Matt, 2026-12-30) and the back key, its mirror, only while there is something to delete and no guess is evaluating or converging (Matt, 2026-12-31) — hidden, never disabled, each seat standing empty at full size in the shared area map. It reaches each quest’s live state only through the factory’s deps accessors over the hosting controller’s own var slots, in the same call order as the renderKeypad body it was extracted from, so no call timing changes. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "syncSpeakerButton",

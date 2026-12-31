@@ -136,8 +136,8 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     .map((b) => b.dataset.digit).join(''), '7894561230',
     'staged pad: calculator order, zero last of the digits');
   deep([...doc.querySelectorAll('#digit-pad [data-action]')]
-    .map((b) => b.dataset.action), ['back'],
-    'staged pad: the backspace alone is seated from the start — the Enter check is absent while the composition is empty');
+    .map((b) => b.dataset.action), [],
+    'staged pad: no action key is seated from the start — the Enter check is absent while no submit is possible, and the backspace is absent while there is nothing to delete (Delete-visibility, Matt, 2026-12-31: its seat stands empty at full size, like the check\u2019s)');
   /* Absence is the unarmed state (submit-visibility,
    * Matt, 2026-12-30 19:41): while the composition is
    * empty there is no check on the pad at all — nothing
@@ -187,7 +187,8 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   eq(act(doc, 'ok'), null,
     'staged: the check leaves the pad on the cleared entry');
   eq(key(doc, '1').disabled, false, 'staged: no digit locked by the wrong submission');
-  eq(act(doc, 'back').disabled, false, 'staged: the backspace stays seated and live');
+  eq(act(doc, 'back'), null,
+    'staged: the backspace leaves with the cleared entry — nothing stands to delete');
   /* AUTO-REPLACE, separately: the next tap starts the
    * entry fresh — it does not resurrect or append to
    * the cleared wrong value. */
