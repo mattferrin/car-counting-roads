@@ -135,9 +135,13 @@
  * is the shared keypad language's — number-pad.css,
  * linked before this sheet; the compact tiers below
  * still tighten its gap on short viewports, which is
- * modal chrome, not layout. */
+ * modal chrome, not layout. Every key carries
+ * min-width: 0: the grid's columns are zero-floored
+ * fractions (number-pad.css), and this is the key-side
+ * half of that contract — a key's content can never
+ * force its column wider or paint the key outside it. */
 .keypad-key {
-  min-height: 56px; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;
+  min-width: 0; min-height: 56px; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;
   border: 2px solid #d7e3ef; background: #f2f7fc; color: var(--ink);
   border-radius: 14px; cursor: pointer; padding: 0; box-shadow: var(--tap-shadow);
 }
@@ -265,6 +269,16 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphas
 .keypad-key.confirm.super-confirm {
   display: flex; align-items: center; justify-content: center; gap: 6px;
 }
+/* The row's declared widths — the check at the confirm
+ * key's 30px font (1.15em), the 22px arrow, the 30px
+ * chest, two 6px gaps — sum to ~98px, wider than one
+ * column of the card even at its widest (~70px). The
+ * icons therefore shrink inside the key, proportionally
+ * and undistorted (SVG meet), instead of widening the
+ * Enter column (the pre-parity behaviour) or spilling
+ * past the key's border: .lt-icon's own flex: 0 0 auto
+ * would otherwise hold the two icons rigid. */
+.keypad-key.confirm.super-confirm > * { flex-shrink: 1; min-width: 0; }
 .keypad-key.confirm.super-confirm .keypad-ok-arrow { width: 22px; height: 22px; }
 .keypad-key.confirm.super-confirm .lt-icon.keypad-ok-chest-icon { width: 30px; height: 30px; }
 

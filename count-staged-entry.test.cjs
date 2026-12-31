@@ -256,8 +256,10 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     'parity: no narrower Enter measure is declared or used in the shared sheet — a 58px Enter column cannot come back');
   ok(/\.cq-digit-pad \{[^}]*grid-template-rows: repeat\(4, var\(--np-key-h\)\)/.test(np),
     'parity: Count\u2019s pad rows are the one key height four times — every row the same, so no row can render taller or shorter than another');
-  ok(/\.keypad-grid \{[^}]*grid-template-columns: repeat\(4, 1fr\)/.test(np),
-    'parity: the keypad grid is four equal fluid columns in the shared sheet');
+  ok(/\.keypad-grid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/.test(np),
+    'parity: the keypad grid is four equal fluid columns in the shared sheet — minmax(0, 1fr), so no key\u2019s content floor can widen a column');
+  ok(!/\.keypad-grid \{[^}]*grid-template-columns: repeat\(4, 1fr\)/.test(np),
+    'parity: the keypad grid never declares bare 1fr tracks — a bare 1fr is minmax(auto, 1fr), floored at the widest key\u2019s min-content, which is how the Super confirm\u2019s icon row widened the dialog\u2019s Enter column');
   ok(!/\.cq-drow|keypad-zero \{[^}]*grid-column|\.keypad-back[^{]*\{[^}]*grid-column/.test(np),
     'parity: the retired row/span geometry is gone from the shared sheet');
   /* Choice enlargement inside the contained grid
@@ -301,10 +303,48 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     'key states: the small zero escapes its class\u2019s width cap — as wide as its seat, at the small height and glyph');
   ok(/\.cq-key-small \{[^}]*border: 2px solid var\(--pc-rim\)/.test(cq),
     'key states: the small key wears its rim border — its Button Whites face has a visible boundary');
-  ok(!/\.keypad-key \{[^}]*width:/.test(modal),
+  const keypadKeyBody = /\.keypad-key \{([^}]*)\}/.exec(modal)[1];
+  ok(!/(^|;)\s*width\s*:/.test(keypadKeyBody),
     'parity: no keypad key declares a width — the fluid grid contains every key in the card');
+  ok(/(^|;)\s*min-width: 0;/.test(keypadKeyBody),
+    'parity: every keypad key carries min-width: 0 — a key\u2019s content can never force its column wider or paint the key outside it');
   ok(/\.keypad-key \{[^}]*min-height: 56px/.test(modal),
     'parity: the keypad\u2019s one key rule sets every key\u2019s height');
+  ok(/\.keypad-key\.confirm\.super-confirm > \* \{[^}]*flex-shrink: 1; min-width: 0;/.test(modal),
+    'parity: the Super confirm\u2019s icons can shrink inside the one-column key — the row fits the Enter column instead of widening it or spilling past its border');
+  /* The dialog's equal columns, recomputed from the
+   * declared values (the count-calculator-box method):
+   * the card's content width at its cap, the grid's
+   * gap, and the Super confirm row's min-content —
+   * check at the confirm key's font, arrow, chest,
+   * the row's two gaps, the key's border. The row is
+   * WIDER than one equal share: that is the load the
+   * zero floor carries. Under a bare 1fr template the
+   * same arithmetic puts the Enter column at the row's
+   * width and the digit columns at what remains — the
+   * measured a139439 defect — so this block fails if
+   * the template's floor ever comes back. */
+  const lt = fs.readFileSync(path.join(__dirname, 'little-treasures.css'), 'utf8');
+  const cardBody = /\.keypad-card \{([^}]*)\}/.exec(modal)[1];
+  const contentW = Number(/max-width: (\d+)px/.exec(cardBody)[1])
+    - 2 * Number(/border: (\d+)px/.exec(cardBody)[1])
+    - 2 * Number(/padding: \d+px (\d+)px/.exec(cardBody)[1]);
+  const gridBody = /\.keypad-grid \{([^}]*)\}/.exec(np)[1];
+  const gridGap = Number(/gap: (\d+)px/.exec(gridBody)[1]);
+  const share = (contentW - 3 * gridGap) / 4;
+  const superRow = Number(/\.keypad-key\.confirm \{[^}]*font-size: (\d+)px/.exec(modal)[1])
+      * Number(/\.lt-icon \{\s*display: inline-block;\s*width: ([\d.]+)em/.exec(lt)[1])
+    + Number(/\.keypad-ok-arrow \{ width: (\d+)px/.exec(modal)[1])
+    + Number(/\.keypad-ok-chest-icon \{ width: (\d+)px/.exec(modal)[1])
+    + 2 * Number(/\.keypad-key\.confirm\.super-confirm \{[^}]*gap: (\d+)px/.exec(modal)[1])
+    + 2 * Number(/border: (\d+)px/.exec(keypadKeyBody)[1]);
+  ok(superRow > share,
+    'parity: the Super confirm row (' + superRow + 'px) is wider than one equal dialog column (' + share + 'px) — the zero floor is load-bearing, not decorative');
+  const zeroFloored = /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/.test(gridBody);
+  const enterW = zeroFloored ? share : superRow;
+  const digitW = zeroFloored ? share : (contentW - 3 * gridGap - superRow) / 3;
+  eq(enterW, digitW,
+    'parity: the dialog\u2019s Enter is exactly one digit column wide (' + enterW + 'px) at the card\u2019s widest — equal by construction');
   ok(!/\.keypad-key\.(keypad-zero|keypad-back)[^{]*\{[^}]*height/.test(modal + np),
     'parity: no keypad key carries a height of its own');
   /* Both quest pages link the shared sheet. */
