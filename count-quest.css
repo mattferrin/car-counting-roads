@@ -329,9 +329,15 @@
   border: 2px solid var(--pc-rim); border-radius: 16px;
   display: flex; align-items: center; justify-content: center;
 }
-/* A chip is never locked or dimmed by a tap or a wrong
- * submit: a tap previews it, a wrong submit leaves it
- * standing — see onDecodePick in counting-decode.js. */
+/* A chip is never locked or dimmed by a TAP: a tap only
+ * previews it. A wrong SUBMIT spends it (the universal
+ * submit rule, 2026-12-30): the spent chip stands muted
+ * like the finished board's keys for the rest of the
+ * exercise and can never be previewed or submitted
+ * again — but it stays tappable for its one remaining
+ * hearing (hearing is never revoked by a submit) — see
+ * onDecodeSubmit / onDecodePick in counting-decode.js. */
+.cq-chip.cq-spent { opacity: .45; }
 
 @media (prefers-reduced-motion: reduce) {
   .cq-car { transition: none; }

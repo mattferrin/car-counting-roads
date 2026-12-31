@@ -132,6 +132,10 @@ const AREAS = {
       // Stage), loaded by all three subject pages ahead of
       // their controllers.
       'solve-stage.js',
+      // The universal submit rule's ONE ledger (wrong-submit
+      // exclusion + hear-once), consumed by Count Solve's
+      // pad and decoding.
+      'solve-submit-ledger.js',
       'counting-bank.js', 'counting-session.js',
       'counting-decode.js', 'counting-voices.js', 'counting-cars.js',
       'counting-alpha.js',
@@ -208,6 +212,7 @@ const AREAS = {
       'theme-leak-guard.test.cjs',
       'count-quest-pattern.test.cjs', 'count-quest-speech.test.cjs',
       'count-staged-entry.test.cjs',
+      'count-submit-exclusion.test.cjs',
       'count-calculator-box.test.cjs',
       'counting-praise.test.cjs',
       'count-arrival.test.cjs', 'arrival-controls.test.cjs', 'audio-arbitration.test.cjs',
@@ -619,6 +624,8 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'count-calculator-box.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve calculator box: the boxed pad, the entry strip repeating the equation\u2019s slots from the same state, the strip\u2019s Hear again seat on the one replay, the keys\u2019 unshrunk scale, exploratory taps staying free)' },
   { file: 'solve-framing.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared framing gate (song\u2192question arbitration: arm, settle, bound, release), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'solve-stage.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE paint door (the Solve Stage: the session layer resolves a fully-composed spec, the Stage commits it whole in one task, resume re-presents without re-dealing, and its first commit is the only gate release), loaded by count-quest.html, word-quest.html and shape-quest.html at the slice root path' },
+  { file: 'solve-submit-ledger.js', reason: 'quest silo subject at the root: the universal submit rule\u2019s ONE shared ledger (per-exercise wrong-submit exclusion and hear-once), loaded by count-quest.html at the slice root path and consumed by Count Solve\u2019s pad and decoding' },
+  { file: 'count-submit-exclusion.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count entry package: clear-on-wrong-submit and auto-replace as separate pins, wrong-value exclusion in both deal shapes and decoding, hear-once on the small keys, Delete and first-submit scoring unchanged)' },
   { file: 'word-stage.js', reason: 'quest silo subject at the root: Word Solve\u2019s Solve Stage wiring + unified handoff (split from word-quest.js at the size cap), loaded by word-quest.html at the slice root path' },
   { file: 'shape-stage.js', reason: 'quest silo subject at the root: Shape Solve\u2019s Solve Stage wiring + unified handoff (split from shape-quest.js at the size cap), loaded by shape-quest.html at the slice root path' },
   { file: 'solve-stage.test.cjs', reason: 'truly shared: the Solve Stage guard \u2014 the spec/commit contract, the recorded-opening rotation deal (no specimen survives restore), the one-source scans (no firstPick side channel, one deal call per page, one gate releaser per page) with negative controls, and the cross-subject transition drives; no single silo owns it' },
@@ -766,7 +773,7 @@ const PAGE_LOADS = {
   'count-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-arrival.js', 'count-entry-display.js', 'count-next.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'count-seed.js', 'counting-alpha.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-sound.js', 'solve-stage.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-arrival.js', 'count-entry-display.js', 'count-next.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'count-seed.js', 'counting-alpha.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-sound.js', 'solve-stage.js', 'solve-submit-ledger.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
   },
 };
 

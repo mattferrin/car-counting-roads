@@ -121,9 +121,15 @@ function advance(dom) {
   syncEq(doc, 'a full composition ignores further digits — the strip does not grow');
   eq(stripSlots(doc).length, 2, 'strip: still exactly two slots when full');
   act(doc, 'ok').click();
-  syncEq(doc, 'the wrong submission stands');
-  act(doc, 'back').click();
-  syncEq(doc, 'backspace edits');
+  /* CLEAR (the entry package, 2026-12-30): the wrong
+   * submission clears in BOTH hosts at once — the strip
+   * and the equation are one state, so the clear is one
+   * clear; then a fresh composition starts fresh. */
+  syncEq(doc, 'the wrong submission clears');
+  deep(stripSlots(doc).map((s) => s.text), ['?', '?'],
+    'strip: the cleared entry stands empty in the box too — no host resurrects 61');
+  key(doc, '6').click();
+  syncEq(doc, 'a fresh composition starts fresh');
   key(doc, '0').click();
   syncEq(doc, '60 composed');
   act(doc, 'ok').click();
@@ -153,9 +159,12 @@ function advance(dom) {
     'direct: no emphasis wears on an exploratory tap');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'direct: an exploratory tap completes nothing');
-  key(doc, '5').click(); // another exploratory tap, still free
-  deep(stripSlots(doc), [{ text: '5', cls: 'q cq-preview' }],
-    'direct: a second exploratory tap swaps the preview, costing nothing');
+  key(doc, '5').click(); // a SMALL key: listen-only (the entry package)
+  deep(stripSlots(doc), [{ text: '3', cls: 'q cq-preview' }],
+    'direct: a small key composes nothing — the standing preview is untouched, costing nothing');
+  key(doc, '2').click(); // another CHOICE tap: auto-replace
+  deep(stripSlots(doc), [{ text: '2', cls: 'q cq-preview' }],
+    'direct: a second choice tap swaps the preview, costing nothing');
   key(doc, '1').click();
   deep(stripSlots(doc), [{ text: '1', cls: 'q cq-preview' }],
     'direct: even the answer digit stands as a preview until the check');

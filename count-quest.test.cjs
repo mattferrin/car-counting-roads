@@ -34,7 +34,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
 
@@ -136,22 +136,25 @@ function answerEncoding(doc, digits) {
     'all ten digits are on the one pad surface');
   eq(doc.querySelectorAll('.cq-key-small').length, 7,
     'the other seven digits stay small');
-  // A small key is exploration: its tap only hears and
-  // previews (the separate-submit model) — it locks nothing
-  // and completes nothing.
+  // A small key is LISTEN-ONLY exploration (the entry
+  // package, 2026-12-30): its tap only hears — it composes
+  // nothing, previews nothing, arms nothing, locks nothing
+  // and completes nothing. (Under #320 it previewed like a
+  // choice; the universal submit rule reserves the preview
+  // to choices — only actual choices are submittable.)
   const small = doc.querySelector('.cq-key-small');
   const smallDigit = small.dataset.digit;
   small.click();
   eq(key(doc, smallDigit).disabled, false,
     'a small tap locks nothing — taps are exploration');
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
-    [smallDigit], 'the tapped digit stands in the answer place');
-  ok(doc.querySelector('#count-equation > span').classList.contains('cq-preview'),
-    'the tapped digit stands as a preview — faint, not yet the answer');
+    ['?'], 'a small tap composes nothing — the question stands');
+  ok(!doc.querySelector('#count-equation > span').classList.contains('cq-preview'),
+    'a small tap stands no preview in the answer place');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'a tap never completes the round');
-  ok(actKey(doc, 'ok') && actKey(doc, 'ok').classList.contains('cq-armed'),
-    'the check stands on the pad, lit, while a preview stands');
+  ok(actKey(doc, 'ok') && !actKey(doc, 'ok').classList.contains('cq-armed'),
+    'the check stands on the pad, unarmed, while no preview stands');
   // The rival tap swaps the preview; the round continues.
   key(doc, '2').click();
   eq(key(doc, '2').disabled, false, 'the rival tap locks nothing either');
@@ -234,14 +237,27 @@ function answerEncoding(doc, digits) {
     'decode: and it has left its parked home');
   eq(chipLabel(doc), '0 victories this session',
     'decode: nothing counted yet');
-  // A wrong SUBMIT: the name sounds, the preview stands,
-  // only the first-try credit is spent.
+  // A wrong SUBMIT: the name sounds, only the first-try
+  // credit is spent — and the chip is SPENT (the entry
+  // package, 2026-12-30, superseding #320's standing
+  // preview): the preview clears off it, the ✓ goes
+  // home, and the chip can never be previewed or
+  // submitted again this exercise. It is not locked,
+  // though: it stays tappable for its one remaining
+  // hearing (hearing is never revoked by a submit).
   submit.click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'decode: a wrong submit does not complete');
-  ok(rival.classList.contains('cq-preview'),
-    'decode: the wrong submit leaves the preview standing');
+  ok(!rival.classList.contains('cq-preview'),
+    'decode: the wrong submit clears the preview off the spent chip');
+  ok(rival.classList.contains('cq-spent'),
+    'decode: the wrong-submitted chip stands spent');
+  ok(submitHome.contains(submit),
+    'decode: with no preview standing, the ✓ is back in its hidden home');
   eq(rival.disabled, false, 'decode: a wrong submit locks nothing');
+  rival.click();
+  ok(!rival.classList.contains('cq-preview'),
+    'decode: the spent chip cannot be previewed again');
   other.click();
   ok(other.classList.contains('cq-preview') &&
     !rival.classList.contains('cq-preview'),
@@ -312,11 +328,21 @@ function answerEncoding(doc, digits) {
     'tens: 35 is not 34 — the wrong submission does not complete');
   eq(key(doc, '5').disabled, false,
     'tens: a wrong submission locks nothing — the digit stays live');
+  /* CLEAR (the entry package, 2026-12-30, superseding
+   * #320's stands-for-editing): the wrong composition
+   * clears to empty and the check disarms; the next tap
+   * starts the entry fresh (auto-replace). */
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
-    ['3', '5'], 'tens: the wrong composition stands, ready to edit');
+    ['?', '?'], 'tens: CLEAR — the wrong composition clears to empty');
+  ok(act('ok') && !act('ok').classList.contains('cq-armed'),
+    'tens: the check disarms on the cleared entry');
+  key(doc, '3').click();
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    ['3', '?'], 'tens: a fresh tap starts a fresh entry');
   act('back').click();
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
-    ['3', '?'], 'tens: backspace takes the last digit back');
+    ['?', '?'], 'tens: backspace takes the last digit back — manual clearing unchanged');
+  key(doc, '3').click();
   key(doc, '4').click();
   act('ok').click();
   /* The revealed span is the read (the word page's own for

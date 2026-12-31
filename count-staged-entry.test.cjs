@@ -172,17 +172,46 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   key(doc, '7').click();
   deep(eqSpans(doc), ['6', '1'],
     'staged: a full composition ignores further digits');
-  /* Wrong submission: the composed number's name, no lock,
-   * the composition stands for editing. */
+  /* Wrong submission (the entry package, 2026-12-30):
+   * the composed number's name, no lock — and the entry
+   * CLEARS to empty (the clear is its own requirement,
+   * superseding #320's stands-for-editing), while the
+   * digits themselves are never locked: staged exclusion
+   * rides the composed VALUE, not its digits. */
   act(doc, 'ok').click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'staged: 61 is not 60 — no completion');
-  deep(eqSpans(doc), ['6', '1'], 'staged: the wrong composition stands');
-  eq(key(doc, '1').disabled, false, 'staged: nothing locked by the wrong submission');
-  eq(act(doc, 'ok').disabled, false, 'staged: the check stays live for the retry');
-  /* Fix it by editing, then submit the answer. */
+  deep(eqSpans(doc), ['?', '?'],
+    'staged: CLEAR — the wrong composition clears to empty at once');
+  ok(!act(doc, 'ok').classList.contains('cq-armed'),
+    'staged: the check disarms on the cleared entry');
+  eq(key(doc, '1').disabled, false, 'staged: no digit locked by the wrong submission');
+  eq(act(doc, 'ok').disabled, false, 'staged: the check stays seated and live');
+  /* AUTO-REPLACE, separately: the next tap starts the
+   * entry fresh — it does not resurrect or append to
+   * the cleared wrong value. */
+  key(doc, '6').click();
+  deep(eqSpans(doc), ['6', '?'], 'staged: a fresh tap starts a fresh entry');
+  /* EXCLUSION: re-composing the spent value composes
+   * visibly but never re-arms the check, and pressing
+   * the unarmed check submits nothing. */
+  key(doc, '1').click();
+  deep(eqSpans(doc), ['6', '1'], 'staged: the spent value may be composed again');
+  ok(!act(doc, 'ok').classList.contains('cq-armed'),
+    'staged: the spent value does NOT re-arm the check');
+  const statsSpent = dom.window.CountingQuest.statText();
+  act(doc, 'ok').click();
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'staged: pressing the unarmed check submits nothing');
+  eq(dom.window.CountingQuest.statText(), statsSpent,
+    'staged: the spent value cannot be submitted twice — nothing spent, nothing scored');
+  /* Delete's manual clearing is unchanged: it edits a
+   * standing entry one digit at a time, submit or no. */
   act(doc, 'back').click();
   deep(eqSpans(doc), ['6', '?'], 'staged: backspace edits the composition');
+  act(doc, 'back').click();
+  deep(eqSpans(doc), ['?', '?'], 'staged: backspace clears the composition by hand');
+  key(doc, '6').click();
   key(doc, '0').click();
   deep(eqSpans(doc), ['6', '0'], 'staged: 60 stands composed');
   act(doc, 'ok').click();

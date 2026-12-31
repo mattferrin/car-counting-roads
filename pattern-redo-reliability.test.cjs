@@ -81,7 +81,7 @@ const countScripts = ['profiles.js', 'word-quest-settings.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js',
   'count-quest-pattern.js', 'word-quest-celebration.js',
   'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'counting-cars.js', 'counting-alpha.js', 'count-entry-display.js',
+  'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js',
   'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js',
   'solve-session.js', 'solve-stage.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));

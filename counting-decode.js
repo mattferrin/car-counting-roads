@@ -36,8 +36,19 @@
  *   quantity's name once and nothing else (Matt's near-miss
  *   correction, 2026-12-29: no "Almost!", no fact, no chant
  *   of its own, no lock — a quantity either is the count
- *   or it isn't), the preview stands, and only the
- *   first-try credit is spent.
+ *   or it isn't), and only the first-try credit is spent.
+ *   The submitted chip is then SPENT for the exercise
+ *   (the universal submit rule, Matt, 2026-12-30 — the
+ *   ledger, solve-submit-ledger.js): the preview clears
+ *   off it, it stands muted, and it can never be
+ *   previewed or submitted again in this exercise; the
+ *   other chips stay live. (Before this rule the preview
+ *   stood and the same chip could be submitted forever.)
+ *   Its HEARING is not revoked (Matt's correction,
+ *   2026-12-30: submitting is once; hearing is never
+ *   revoked by a submit): a tap on the spent chip speaks
+ *   its quantity's name once — the hear-once of its
+ *   non-choice life — and previews nothing.
  */
 (function () {
   'use strict';
@@ -164,6 +175,14 @@
 
   function onDecodePick(btn, item) {
     if (btn.disabled || S.cur().done || S.resultLocked()) return;
+    /* A spent chip never previews again — but its
+     * hearing survives the submit (Matt's correction,
+     * 2026-12-30): one hearing in its non-choice role,
+     * the ledger's hear-once, and nothing else. */
+    if (S.ledger().excluded(item.value)) {
+      if (S.ledger().hear(item.value)) S.speakWrongName(item.value);
+      return;
+    }
     /* Hear and preview: the picked quantity speaks its own
      * number name once, unlocked — every choice stays live
      * while it sounds, and the next tap cuts it at the
@@ -188,14 +207,31 @@
    * completes the encounter (finishDecode, the reward
    * exactly as a correct tap used to bring it); anything
    * else is a wrong submit: the previewed quantity's name
-   * once, the preview standing, the first-try credit
-   * spent — and nothing else. */
+   * once, the first-try credit spent — and the chip is
+   * spent with it (the ledger): the preview clears off
+   * it and it can never be previewed or submitted again
+   * in this exercise, so no choice is ever submitted
+   * twice. (Its one remaining hearing lives in
+   * onDecodePick.) */
   function onDecodeSubmit() {
     var cur = S.cur();
     if (!cur || cur.done || !cur.preview || S.resultLocked()) return;
     if (cur.preview.role === 'target') { finishDecode(cur.previewEl); return; }
     cur.clean = false;
-    S.speakWrongName(cur.preview.value);
+    S.ledger().recordWrong(cur.preview.value);
+    var btn = cur.previewEl;
+    var value = cur.preview.value;
+    cur.preview = null;
+    cur.previewEl = null;
+    /* The spent face: muted, and never the preview's
+     * ring again. It stays tappable — for its one
+     * remaining hearing (onDecodePick), never a submit. */
+    if (btn) {
+      btn.classList.remove('cq-preview');
+      btn.classList.add('cq-spent');
+    }
+    S.speakWrongName(value);
+    syncSubmit(); // no preview stands: the check goes home, hidden
   }
 
   /* The reward, in place: the correct answer's response
