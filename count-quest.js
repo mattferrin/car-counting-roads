@@ -465,7 +465,7 @@
    * multi-digit ones) and the one check submit over this
    * controller's live state. */
   var countPad = window.CountPad.create({
-    $: $, el: el, Bank: Bank,
+    $: $, el: el, Bank: Bank, Ledger: window.SolveSubmitLedger,
     getCur: function () { return cur; },
     getResultLock: function () { return resultLock; },
     cutFeedback: cutFeedback,
@@ -515,6 +515,7 @@
         }
       },
       speakWrongName: speakWrongName,
+      ledger: function () { return window.SolveSubmitLedger.forCur(cur); },
       beginResult: beginResult,
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },

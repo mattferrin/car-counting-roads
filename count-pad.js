@@ -15,13 +15,15 @@
  * premise is identical: Aliya taps everything repeatedly
  * just to HEAR it, so no tap can be an answer):
  *
- *   a tap only HEARS and PREVIEWS. A digit tap speaks the
- *   digit's name and stands the number in the answer place
- *   as a preview — faint/dashed in the equation and in the
- *   calculator box's entry strip (count-entry-display.js),
- *   the game's not-yet-real language. Taps change the
- *   preview freely, any number of times; nothing is
- *   scored, nothing locks, nothing retires.
+ *   a tap only HEARS and PREVIEWS. A choice key's tap
+ *   speaks the digit's name and stands the number in the
+ *   answer place as a preview — faint/dashed in the
+ *   equation and in the calculator box's entry strip
+ *   (count-entry-display.js), the game's not-yet-real
+ *   language. Choice taps change the preview freely, any
+ *   number of times; nothing is scored, nothing locks,
+ *   nothing retires. (A non-choice key only hears, once
+ *   — the direct-mode rules below.)
  *
  *   the ✓ check IS the answer. It is the pad's Enter
  *   key: its seat at the right of the bottom two rows is
@@ -38,11 +40,18 @@
  * the preview composes:
  *
  *   direct (one-digit answers) — the preview is the last
- *     digit tapped; tapping another digit swaps it. The
- *     live choices blow up in place — the target digit,
- *     the rival's digit while the rival path is open, and
- *     one near digit — and every other digit stays small
- *     and tappable for exploration (it previews too).
+ *     digit tapped; tapping another digit swaps it
+ *     (AUTO-REPLACE: a tap always replaces the standing
+ *     preview, before any submit and after one — the
+ *     entry is never a trap). The live choices blow up
+ *     in place — the target digit, the rival's digit
+ *     while the rival path is open, and one near digit.
+ *     Every other digit stays small: LISTEN-ONLY and
+ *     HEAR-ONCE — a small key speaks its digit's name
+ *     on its first tap in the exercise and is silent
+ *     after; it composes nothing, previews nothing,
+ *     and can never be submitted (the ledger,
+ *     solve-submit-ledger.js).
  *
  *   staged (multi-digit answers) — the digits compose in
  *     the equation (the composition IS the preview), a
@@ -57,10 +66,44 @@
  * A wrong submit — either mode — earns exactly the old
  * wrong-pick feedback (Matt's near-miss correction,
  * 2026-12-29): the submitted number speaks its own name
- * once, no "Almost!", no lock, and the preview STANDS for
- * editing. Only the first-try credit is spent. A correct
- * submit reveals the number and completes the encounter
- * through the controller.
+ * once, no "Almost!", no lock. Only the first-try
+ * credit is spent. And TWO further things happen, as
+ * separate rules (Matt, 2026-12-30, superseding the
+ * #320 model in which the preview stood for editing on
+ * the reasoning that free replacement made clearing
+ * unnecessary — the reasoning is rejected: the clear
+ * is the affordance that teaches, the replace is a
+ * convenience, and neither substitutes for the other):
+ *
+ *   CLEAR — the entered number clears to empty at
+ *     once: the preview/composition is gone, the check
+ *     disarms until a new entry stands, and the cleared
+ *     state is the encounter's state, so nothing —
+ *     a re-render, a leave-and-return — resurrects the
+ *     wrong answer. (Arithmetic's settled behaviour,
+ *     PR #27, is this same clear.) Delete keeps its own
+ *     job exactly as before: manual clearing of an
+ *     entry not yet submitted. The two are not the
+ *     same gesture and neither replaces the other.
+ *
+ *   EXCLUSION — the submitted value is spent for the
+ *     rest of the exercise (the ledger): it can never
+ *     be submitted twice. In direct mode its key drops
+ *     out of the live set and shrinks to the small
+ *     presentation: it composes nothing, previews
+ *     nothing, and never re-arms the check. It does
+ *     NOT go silent (Matt's correction, 2026-12-30:
+ *     submitting is once; hearing is never revoked by
+ *     a submit — letters stay hearable, and so does a
+ *     spent choice): as a small key it holds the
+ *     small keys' one hearing, counted from its new
+ *     non-choice life. In staged mode the exclusion
+ *     rides the composed VALUE: re-composing the same
+ *     number leaves the check unarmed, and pressing
+ *     it submits nothing.
+ *
+ * A correct submit reveals the number and completes
+ * the encounter through the controller.
  *
  * Live state (the encounter, the tap-result lock) arrives
  * through get deps accessors over the controller's own var
@@ -76,6 +119,7 @@
     var $ = deps.$;
     var el = deps.el;
     var Bank = deps.Bank;
+    var Ledger = deps.Ledger;
     var getCur = deps.getCur;
     var getResultLock = deps.getResultLock;
     var cutFeedback = deps.cutFeedback;
@@ -115,11 +159,17 @@
     }
 
     /* A preview stands: the composed entry in staged mode,
-     * the tapped digit in direct mode. The Enter check is
-     * ARMED exactly while this is true; unarmed, its tap
-     * submits nothing (submitPreview's own guard). */
+     * the tapped digit in direct mode — and it is not a
+     * value this exercise has already spent (the ledger):
+     * an excluded value standing in the entry arms
+     * nothing, so the Enter check is ARMED exactly while
+     * this is true; unarmed, its tap submits nothing
+     * (submitPreview's own guard). */
     function hasPreview(cur) {
-      return cur.staged ? cur.entry.length > 0 : cur.preview != null;
+      var ledger = Ledger.forCur(cur);
+      return cur.staged
+        ? cur.entry.length > 0 && !ledger.excluded(Number(cur.entry))
+        : cur.preview != null && !ledger.excluded(Number(cur.preview));
     }
 
     function digitKey(d, isLive) {
@@ -144,8 +194,18 @@
        * rendered, armed or plain, because its seat is a
        * key's seat in a keyboard, not a control that comes
        * and goes. */
+      var ledger = Ledger.forCur(cur);
       '7894561230'.split('').forEach(function (d) {
-        var b = digitKey(d, cur.staged ? true : !!live[d]);
+        /* A spent choice (direct deals): its value was
+         * wrong-submitted, so it drops out of the live
+         * set — rendered small, a non-choice key in
+         * every way (tappable for its one small-role
+         * hearing, never submittable). It is NOT
+         * disabled: hearing is never revoked by a
+         * submit. Staged deals exclude composed VALUES,
+         * never digits, so no digit key is spent there. */
+        var spent = !cur.staged && ledger.excluded(Number(d));
+        var b = digitKey(d, cur.staged ? true : (!!live[d] && !spent));
         if (resultLock && resultLock.digit === d) {
           b.classList.add('cq-result');
         }
@@ -216,9 +276,24 @@
         buildPad();
         return;
       }
-      /* Direct: hear and preview. The digit's name speaks
-       * (the same spoken-name door a wrong pick used), and
-       * the digit stands as the preview; nothing else
+      var ledger = Ledger.forCur(cur);
+      if (!liveSet()[d] || ledger.excluded(Number(d))) {
+        /* A non-choice key — born small, or a spent
+         * choice shrunk to small — is LISTEN-ONLY and
+         * HEAR-ONCE: its first tap in this role speaks
+         * the digit's name (the same spoken-name door a
+         * wrong pick used); every later tap is silent.
+         * It composes nothing and never touches the
+         * preview — exploration only, never a choice,
+         * and a spent choice's hearing is counted from
+         * its non-choice life, never its choice life. */
+        if (ledger.hear(d)) speakWrongName(Number(d));
+        return;
+      }
+      /* Direct, a choice key: hear and preview, without
+       * limit. The digit's name speaks, and the digit
+       * stands as the preview — AUTO-REPLACE: whatever
+       * stood there before is replaced. Nothing else
        * happens — no score, no lock, no retirement. */
       cur.preview = d;
       renderEquation(false);
@@ -253,11 +328,21 @@
         return;
       }
       /* A wrong submission: the submitted number speaks
-       * its own name once, nothing locks, and the preview
-       * STANDS — she edits it or swaps it and submits
-       * again. Only the first-try credit is spent. */
+       * its own name once and nothing locks. Only the
+       * first-try credit is spent. Then the two separate
+       * consequences of the ledger rules (see the header):
+       * the value is recorded spent — it can never be
+       * submitted twice in this exercise — and the entry
+       * CLEARS to empty, so the check disarms until a new
+       * entry stands and no re-render can resurrect the
+       * wrong answer. (hasPreview above is the arm-side
+       * guard: an excluded value re-composed in staged
+       * mode never reaches this door armed.) */
       cur.clean = false;
+      Ledger.forCur(cur).recordWrong(submitted);
+      if (cur.staged) cur.entry = ''; else cur.preview = null;
       speakWrongName(submitted);
+      renderEquation(false);
       buildPad();
     }
 
