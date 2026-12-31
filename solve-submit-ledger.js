@@ -46,11 +46,10 @@
  * derived.
  *
  * Word Solve's encoding (reading-submit.js's
- * cur.locked) and Shape Solve (shape-quest.js's
- * cur.tried) carry the same rule in their own modules
+ * cur.locked) carries the same rule in its own module
  * today; this ledger is the shared mechanism Count
- * Solve's entry and decoding and Word Solve's
- * decoding consume, declared once for all three. */
+ * Solve's entry and decoding, Word Solve's decoding
+ * and Shape Solve consume, declared once for all. */
 (function (root) {
   'use strict';
 
