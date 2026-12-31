@@ -239,7 +239,7 @@ const AREAS = {
       'counting-praise.test.cjs',
       'count-arrival.test.cjs', 'arrival-controls.test.cjs', 'audio-arbitration.test.cjs',
       'sound-state.test.cjs', 'sound-state-pages.test.cjs', 'sound-state-repro.test.cjs',
-      'sound-state-recovery.test.cjs',
+      'sound-state-recovery.test.cjs', 'sound-reliability-twins.test.cjs',
       'solve-stage.test.cjs', 'solve-stage-math.test.cjs',
       'solve-planner.test.cjs',
       'solve-handoff.test.cjs',
