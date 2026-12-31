@@ -36,8 +36,20 @@
       seatApplies: deps.seatApplies,
       hold: session.holdStart ? 'song' : null,
       playOpening: function () {
-        return deps.party.playOpening('wq-1-' +
-          (session.firstPick ? session.firstPick.id : 'cat'));
+        /* The claim names the rotation's recorded opening
+         * — the deal next() is bound to make, read from the
+         * same source that deals it, so claim and deal
+         * agree by construction. With no recorded opening
+         * (a restored rotation's plan return) there is no
+         * pre-claim at all: the gate settles at once, the
+         * deal happens, and the encounter's own opening
+         * attempt (chant.openEncounter) claims the song
+         * under the DEALT exercise's id. A specimen is
+         * never named — the old session firstPick named
+         * one, and it survived restore. */
+        var openingId = session.rotation.openingId;
+        return openingId
+          ? deps.party.playOpening('wq-1-' + openingId) : null;
       },
       isPlaying: function () { return deps.party.openingPlaying(); },
       fadeMusic: function () { deps.party.fadeMusic(); },
@@ -68,6 +80,15 @@
       deps.soundToggle.subscribe(function () { arrival.render(); });
     }
     function start() {
+      /* The arrival is the Stage's first commit on this
+       * page (solve-stage.js): the spec carries the
+       * recorded opening the deal will make, and the
+       * commit releases the page's gate — the deal itself
+       * follows when the song leg settles, as that same
+       * spec's second transition. */
+      if (deps.beginArrival) {
+        deps.beginArrival(session.rotation.openingId);
+      }
       cover(true);
       arrival.start();
     }

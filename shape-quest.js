@@ -220,8 +220,9 @@
     }
     arrivalControls.setPhase('song');
     setInput(false);
+    /* The opening's scope is the Stage's current spec (the dealt exercise). */
     var opening = party && party.playOpening
-      ? party.playOpening('sq-arrival-' + (cur ? cur.id : '0')) : null;
+      ? party.playOpening('sq-arrival-' + (stage.current() ? stage.current().exerciseId : '0')) : null;
     if (arrivalGate) {
       arrivalGate.arm({ attempt: opening, settle: 'finished',
         isPlaying: function () {
@@ -544,8 +545,11 @@
     if (patternHost && patternHost.inVisit()) {
       var wasReturn = patternHost.leaveVisit() === 'return';
       hideCelebration();
-      if (wasReturn) { $('encounter').hidden = false;
-        patternHost.presentExercise(); return; }
+      if (wasReturn) { stage.resume(); return; }
+      /* The visit was this turn's pattern step, so the turn is
+       * complete: the handoff gets its chance BEFORE the next shape
+       * is dealt (shape-stage.js); this exit once dealt directly (M3). */
+      if (shapeStage.tryHandoff()) return;
       beginTurn();
       return;
     }
@@ -556,31 +560,28 @@
       return;
     }
     if (patternHost) patternHost.clearDue();
-    /* The shared Solve session's Next door: another subject's turn
-     * forwards to its page; otherwise play continues here. */
-    if (window.SolveSession && window.SolveSession.advanceFrom &&
-        window.SolveSession.advanceFrom('shapes', {
-          page: 'shape-quest.html',
-          theme: solveParty.currentTheme(),
-          snapshot: rotation.snapshot()
-        })) return;
+    /* The same handoff at the plain boundary. */
+    if (shapeStage.tryHandoff()) return;
     beginTurn();
   });
 
-  /* ---------- turns ---------- */
-  function beginTurn() {
-    stopSpeech();
-    var pick = session.firstPick || rotation.next();
-    session.firstPick = null;
-    if (!pick) return;
-    if (pick.via === 'forced') rotation.forcePlay(pick.id);
-    encountersStarted++;
-    var isArrival = arrivalPhase() === 'none';
-    if (isArrival && arrivalControls) arrivalControls.setPhase('song');
-    startEncounter(pick.id);
-    if (isArrival) arrivalBegin();
-    else if (arrivalControls) arrivalControls.setPhase('open');
-  }
+  /* ---------- turns: the Stage wiring (shape-stage.js) ---------- */
+  var shapeStage = window.ShapeStage.create({
+    rotation: rotation, stopSpeech: stopSpeech,
+    startEncounter: startEncounter, arrivalPhase: arrivalPhase,
+    songPhase: function () { if (arrivalControls) arrivalControls.setPhase('song'); },
+    openPhase: function () { if (arrivalControls) arrivalControls.setPhase('open'); },
+    beginArrival: arrivalBegin,
+    noteDeal: function () { encountersStarted++; },
+    showEncounter: function () { $('encounter').hidden = false; },
+    patternHost: function () { return patternHost; },
+    theme: function () { return solveParty.currentTheme(); },
+    releaseGate: releaseGate });
+  var stage = shapeStage.stage;
+
+  /* Every turn is dealt through the Solve Stage (shape-stage.js):
+   * rotation.next() is the only deal, the Stage's commit the only paint. */
+  function beginTurn() { return stage.deal(); }
 
   function releaseGate() {
     document.body.classList.remove('quest-initializing');
@@ -589,9 +590,9 @@
     if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
 
-  /* ---------- boot: straight into the first exercise ---------- */
+  /* ---------- boot: the first deal commits through the Stage,
+   * whose first commit is the gate release (releaseGate is its dep). */
   soundToggle.update();
   if (party && party.warmJingles) party.warmJingles();
   beginTurn();
-  releaseGate();
 })();

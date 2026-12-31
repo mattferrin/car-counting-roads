@@ -497,14 +497,7 @@
     presentCelebration(patternCompletion, !!interrupted);
   }
 
-  /* The unified handoff, one door for both Next paths below:
-   * the shared plan (solve-session.js) may hand the session to
-   * a math turn, carrying the rotation snapshot with it. */
-  function trySolveHandoff() {
-    var ops = window.WordQuestSettings ? WordQuestSettings.read().operations : null;
-    return !!(window.SolveSession && SolveSession.advanceFrom('words', {
-      snapshot: rotation.snapshot(), wordOps: ops, wordMode: MODE }));
-  }
+  /* The unified handoff lives with the Stage wiring (word-stage.js). */
 
   $('new-mystery').addEventListener('click', function () {
     if (patternHost && patternHost.inVisit()) {
@@ -517,8 +510,8 @@
       stopForAdvance();
       if (wasReturn) {
         hideCelebration();
-        setEncounterAside(false);
-        patternHost.presentExercise();
+        /* The resume rides the Stage: same spec, never re-dealt. */
+        stage.resume();
         /* The stop above supersedes any chant in flight —
          * safe for a new encounter, fatal for a resumed one
          * whose current letter's choices never appeared.
@@ -536,7 +529,7 @@
       /* The visit was this turn's pattern step, so the turn
        * is complete: the handoff gets its chance before the
        * next word. */
-      if (trySolveHandoff()) return;
+      if (wordStage.tryHandoff()) return;
       nextTurn();
       return;
     }
@@ -554,26 +547,19 @@
     }
     if (patternHost) patternHost.clearDue();
     /* The same handoff at the plain boundary. */
-    if (trySolveHandoff()) return;
+    if (wordStage.tryHandoff()) return;
     nextTurn();
   });
 
-  function nextTurn() {
-    var pick = session.firstPick || rotation.next();
-    session.firstPick = null;
-    if (!pick) return;
-    if (voices && voices.warm) {
-      voices.warm(rotation.active.map(function (w) { return w.id; }));
-    }
-    if (pick.via === 'forced') rotation.forcePlay(pick.id);
-    startEncounter(pick.id);
-    chant.openEncounter(pick.id);
-  }
+  /* Every turn is dealt through the Solve Stage (word-stage.js):
+   * rotation.next() is the only deal, the Stage's commit the only paint. */
+  function nextTurn() { return stage.deal(); }
 
   /* ---------- the initial gate ----------
    * The page starts behind the static initial-presentation gate
-   * (.quest-initializing + inert .page), like every quest page;
-   * the controller releases it as it renders the first activity. */
+   * (.quest-initializing + inert .page), like every quest page.
+   * The Stage releases it at its first commit (releaseGate is its
+   * dep, below); the placement view above keeps its own call. */
   function releaseGate() {
     document.body.classList.remove('quest-initializing');
     var page = document.querySelector('.page');
@@ -581,8 +567,22 @@
     if (window.__mathachooStartup) window.__mathachooStartup.ready();
   }
 
+  /* ---------- the Stage wiring (word-stage.js), built before the arrival ---------- */
+  var wordStage = window.WordStage.create({
+    rotation: rotation, mode: MODE,
+    readOps: function () {
+      return window.WordQuestSettings ? WordQuestSettings.read().operations : null; },
+    warm: function (ids) { if (voices && voices.warm) voices.warm(ids); },
+    startEncounter: startEncounter,
+    openEncounter: function (id) { chant.openEncounter(id); },
+    setEncounterAside: setEncounterAside,
+    patternHost: function () { return patternHost; },
+    releaseGate: releaseGate });
+  var stage = wordStage.stage;
+
   var arrival = window.WordArrival ? window.WordArrival.create({
     $: $, session: session, party: party, nextTurn: nextTurn,
+    beginArrival: function (openingId) { stage.commitArrival(openingId); },
     soundToggle: soundToggle, seatApplies: function () { return !$('encounter').hidden && MODE === 'encoding' && !!cur; },
     current: function () { return cur; }, mode: function () { return MODE; },
     renderEquation: renderEquation,
@@ -595,5 +595,4 @@
   party.warmJingles();
   kb.seed(session.startShift, session.startCaps);
   if (arrival) arrival.start(); else nextTurn();
-  releaseGate();
 })();

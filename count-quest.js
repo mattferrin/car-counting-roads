@@ -219,7 +219,9 @@
     mode: function () { return MODE; },
     cur: function () { return cur; },
     locked: function () { return !!(resultLock || replayLock); },
-    openingId: function () { return 'cq-arrival-' + (cur ? cur.id : '0'); },
+    /* The arrival opening's scope is the Stage's current spec:
+     * the dealt exercise, never a specimen. */
+    openingId: function () { var s = stage.current(); return 'cq-arrival-' + (s ? s.exerciseId : '0'); },
     runQuestion: function (done) { runArrivalQuestion(done); },
     setInput: function (open) { setArrivalInput(open); },
     stopSpeech: stopSpeech
@@ -342,7 +344,7 @@
   /* ---------- encoding encounter ---------- */
   function startEncounter(id) {
     var entry = rotation.entry(id);
-    if (!entry) { beginTurn(); return; }
+    if (!entry) { stage.deal(); return; }
     if (MODE === 'decoding') {
       window.CountingDecode.start(decodeShared(), entry);
       /* The pattern being built rides this exercise at the
@@ -538,40 +540,33 @@
     buildPad: function () { buildPad(); },
     patternHost: function () { return patternHost; },
     rotation: rotation, countOpsInForce: countOpsInForce,
-    hideCelebration: hideCelebration, show: show, beginTurn: beginTurn,
+    hideCelebration: hideCelebration, show: show,
+    stopSpeech: stopSpeech, startEncounter: startEncounter,
+    setDefer: function (v) { deferQuestion = v; },
+    arrival: function () { return arrival; },
+    arrivalDone: function () { return arrivalDone; },
+    markArrivalDone: function () { arrivalDone = true; },
+    beginArrival: function () { if (arrival) arrival.begin(); },
+    renderRibbon: function () { if (numRibbon) numRibbon.renderLine(); },
+    releaseGate: releaseGate,
+    noteDeal: function () { encountersStarted++; },
     suspendSeats: function () { if (arrival) arrival.setSuspended(true); },
     bumpExercisesDone: function () { exercisesDone++; } }) : null;
+  /* The page's Solve Stage, built with the Next door. */
+  var stage = countNext ? countNext.stage : null;
   function showParty(firstTap, events) {
     if (countNext) countNext.showParty(firstTap, events);
   }
 
   /* ---------- turns ----------
    * Every turn opens directly on its exercise; the pattern
-   * step belongs to the win before it, never to the turn. */
-  function beginTurn() {
-    /* The transition stop: every exercise change funnels
-     * through here, and whatever the outgoing exercise was
-     * still saying ends before the next one is dealt — no
-     * sound crosses the transition. */
-    stopSpeech();
-    var pick = session.firstPick || rotation.next();
-    session.firstPick = null;
-    if (!pick) return;
-    if (pick.via === 'forced') rotation.forcePlay(pick.id);
-    encountersStarted++;
-    /* The session's first turn is the ARRIVAL: its question
-     * is deferred to the arrival module, behind the opening
-     * song. Later turns ask at once and attempt no song. */
-    var isArrival = !!arrival && !arrivalDone;
-    deferQuestion = isArrival;
-    startEncounter(pick.id);
-    deferQuestion = false;
-    /* A fresh exercise's render clears any ribbon the last
-     * completion left (decoding renders its numeral outside
-     * the equation wrapper, so the clear rides the turn). */
-    if (numRibbon) numRibbon.renderLine();
-    if (isArrival) { arrivalDone = true; arrival.begin(); }
-  }
+   * step belongs to the win before it, never to the turn.
+   * The turns themselves are dealt through the Solve Stage
+   * (solve-stage.js), wired in count-next.js with the Next
+   * door it serves: rotation.next() is the only deal (a
+   * recorded opening the seed made is consumed inside
+   * it), the Stage's commit is the only paint, and its
+   * first commit is the only gate release. */
 
   function releaseGate() {
     document.body.classList.remove('quest-initializing');
@@ -586,14 +581,16 @@
     cur: function () { return cur; },
     renderEquation: renderEquation, completeEncounter: completeEncounter,
     commitEntry: function () { countPad.submitPreview(); },
-    beginTurn: beginTurn,
+    deal: function () { return stage.deal(); },
     noteChant: function (text) { lastChant = text; },
     markArrivalDone: function () { arrivalDone = true; } }) : null;
 
-  /* ---------- boot: straight into the first exercise ---------- */
+  /* ---------- boot: straight into the first exercise ----------
+   * The deal commits through the Stage, whose first commit
+   * is the gate release (releaseGate above is its dep,
+   * called from nowhere else). */
   if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();
-  if (seed) seed.boot(); else beginTurn();
-  releaseGate();
+  if (seed) seed.boot(); else stage.deal();
 })();
