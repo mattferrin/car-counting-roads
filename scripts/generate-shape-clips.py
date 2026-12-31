@@ -26,6 +26,25 @@ path (audio/<voice>/shape-<id>.mp3, counting-voices.js's
 loadPhrase) — phrases carry no manifest, so installing the
 file IS the registration, exactly like the praise phrases.
 
+The SENTENCE family (added 2026-12-31, Matt's settled
+tap-sound decision): the prompt side speaks the full
+written sentence, so the prompts are clips too —
+  tap-shape-<id>.mp3  "Tap <name>." — find-shape's prompt
+                      sentence (arrival + Hear again);
+  tap-the-name.mp3    "Tap the name." — find-name's prompt
+                      sentence (arrival + Hear again).
+Find-shape's choice taps speak NO name under that decision
+(they answer with a non-verbal pop, built in the door), so
+the sentence clips are the prompt's whole voice in that
+direction; find-name's chips keep their name clips above.
+Sentence gate: the transcript, lowercased and
+punctuation-stripped, must be exactly the sentence's words
+— nothing more, nothing else — and the duration must be
+plausible for a two/three-word sentence (0.3–2.5 s). The
+both-voices-or-neither install rule applies per clip,
+exactly as for the names. --family selects which family
+a run generates (name | sentence | all, default all).
+
 VERIFICATION GATE (the word script's, verbatim in
 spirit): every processed clip is transcribed with the
 local faster-whisper small.en and must pass:
@@ -72,6 +91,15 @@ SHAPES = [
     ("oval", "oval"), ("diamond", "diamond"),
     ("heart", "heart"), ("star", "star"),
     ("pentagon", "pentagon"),
+]
+
+# The sentence family: clip id -> the sentence spoken, word
+# for word what the page writes. "Tap <name>." is find-shape's
+# prompt (shape-quest.js writes 'Tap' + the name + '.');
+# "Tap the name." is find-name's whole prompt.
+SENTENCES = [("tap-shape-" + sid, "Tap " + word + ".")
+             for sid, word in SHAPES] + [
+    ("tap-the-name", "Tap the name."),
 ]
 
 
@@ -175,36 +203,47 @@ def norm_tokens(text):
     return [t for t in text.split() if t]
 
 
-def check_word(word, transcript):
+def check_text(text, transcript):
+    """The gate, one shape for both families: the heard
+    words, normalized, are exactly the intended words."""
     heard = " ".join(norm_tokens(transcript))
-    if heard == word:
-        return True, "transcript %r is the word" % (transcript,)
+    want = " ".join(norm_tokens(text))
+    if heard == want:
+        return True, "transcript %r is the text" % (transcript,)
     return (False,
-            "transcript %r != word %r" % (transcript, word))
+            "transcript %r != text %r" % (transcript, text))
 
 
-def judge(word, transcript, dur):
-    ok, why = check_word(word, transcript)
-    if not (0.15 <= dur <= 2.0):
+def judge(text, transcript, dur, lo, hi):
+    ok, why = check_text(text, transcript)
+    if not (lo <= dur <= hi):
         ok, why = False, "implausible duration %.2fs" % dur
     return ok, why
 
 
 # ---------------- attempts ----------------
 
-def whole_attempts(word):
-    return [(word, 100), (word, 95), (word, 108)]
+def whole_attempts(text):
+    return [(text, 100), (text, 95), (text, 108)]
 
 
-def rescue_attempts(word):
-    return [(word + ".", 100), (word.capitalize(), 100),
-            (word, 90)]
+def rescue_attempts(text, family):
+    if family == "sentence":
+        return [(text.rstrip("."), 100), (text, 90),
+                (text.capitalize(), 100)]
+    return [(text + ".", 100), (text.capitalize(), 100),
+            (text, 90)]
+
+
+DURATIONS = {"name": (0.15, 2.0), "sentence": (0.3, 2.5)}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--work", default=os.path.expanduser(
         "~/workspace/shape-clips-work"))
+    ap.add_argument("--family", choices=["name", "sentence", "all"],
+                    default="all")
     args = ap.parse_args()
     staging = os.path.join(args.work, "staging")
     os.makedirs(staging, exist_ok=True)
@@ -222,23 +261,41 @@ def main():
         with open(partial_path, "w") as f:
             json.dump([results[k] for k in sorted(results)], f, indent=1)
 
-    jobs = []  # (id, word, voice)
-    for sid, word in SHAPES:
-        for voice in VOICES:
-            jobs.append((sid, word, voice))
+    # Jobs: (key, text, voice, stem, family). The key is the
+    # results/report identity (shape id, or sentence clip
+    # id); the stem names the staging files.
+    jobs = []
+    if args.family in ("name", "all"):
+        for sid, word in SHAPES:
+            for voice in VOICES:
+                jobs.append((sid, word, voice, "shape-" + sid, "name"))
+    if args.family in ("sentence", "all"):
+        for clip_id, sentence in SENTENCES:
+            for voice in VOICES:
+                jobs.append((clip_id, sentence, voice, clip_id, "sentence"))
 
     def take(job, tag, text, speed):
-        sid, word, voice = job
+        key, _text, voice, stem, _family = job
         dest = os.path.join(
-            staging, "%s-shape-%s-%s-p.mp3" % (voice, sid, tag))
+            staging, "%s-%s-%s-p.mp3" % (voice, stem, tag))
         if os.path.exists(dest) and os.path.getsize(dest) > 2000:
             return dest, duration(dest)
-        name = "%s-shape-%s-%s.mp3" % (voice, sid, tag)
+        name = "%s-%s-%s.mp3" % (voice, stem, tag)
         rel = os.path.relpath(os.path.join(staging, name), ws)
         raw = synthesize(text, VOICES[voice], speed, rel)
         if raw is None:
             return None, 0
         return dest, process(raw, dest)
+
+    def record(job, ok, attempt, transcript, text, speed, dur, why, dest):
+        key, _text, voice, _stem, family = job
+        results[(key, voice)] = {
+            "shape": key, "voice": voice, "family": family,
+            "pass": ok, "attempts": attempt,
+            "transcript": transcript, "text": text,
+            "speed": speed, "duration": round(dur, 2),
+            "note": why, "file": dest}
+        save_partial()
 
     for attempt in (1, 2, 3):
         pending = []
@@ -258,74 +315,66 @@ def main():
         with ThreadPoolExecutor(6) as ex:
             for job, text, speed, dest, dur in ex.map(synth, pending):
                 if dest is None:
-                    results[(job[0], job[2])] = {
-                        "shape": job[0], "voice": job[2],
-                        "pass": False, "attempts": attempt,
-                        "transcript": "", "note": "synthesis failed"}
-                    save_partial()
+                    record(job, False, attempt, "", text, speed, 0,
+                           "synthesis failed", "")
                     continue
                 made.append((job, text, speed, dest, dur))
         for job, text, speed, dest, dur in made:
-            sid, word, voice = job
             transcript = transcribe(dest)
-            ok, why = judge(word, transcript, dur)
-            results[(sid, voice)] = {
-                "shape": sid, "voice": voice,
-                "pass": ok, "attempts": attempt,
-                "transcript": transcript, "text": text,
-                "speed": speed, "duration": round(dur, 2),
-                "note": why, "file": dest}
-            save_partial()
+            lo, hi = DURATIONS[job[4]]
+            ok, why = judge(job[1], transcript, dur, lo, hi)
+            record(job, ok, attempt, transcript, text, speed, dur, why, dest)
             print("%s %s a%d: %s (%r)" % (
-                voice, sid, attempt,
+                job[2], job[0], attempt,
                 "PASS" if ok else "fail: " + why, transcript), flush=True)
 
     # Rescue pass: the punctuation/speed variants, for jobs
     # still failing after the plain ladder — the gate itself
     # is unchanged and fully applied to every rescue take.
     for job in jobs:
-        sid, word, voice = job
-        row = results.get((sid, voice))
+        key, text0, voice, _stem, family = job
+        row = results.get((key, voice))
         if not row or row["pass"]:
             continue
-        for n, (text, speed) in enumerate(rescue_attempts(word), 1):
+        for n, (text, speed) in enumerate(rescue_attempts(text0, family), 1):
             dest, dur = take(job, "r%d" % n, text, speed)
             if dest is None:
                 continue
             transcript = transcribe(dest)
-            ok, why = judge(word, transcript, dur)
-            results[(sid, voice)] = {
-                "shape": sid, "voice": voice,
-                "pass": ok, "attempts": 3 + n,
-                "transcript": transcript, "text": text,
-                "speed": speed, "duration": round(dur, 2),
-                "note": "rescue variant %r: %s" % (text, why),
-                "file": dest}
-            save_partial()
+            lo, hi = DURATIONS[family]
+            ok, why = judge(text0, transcript, dur, lo, hi)
+            record(job, ok, 3 + n, transcript, text, speed, dur,
+                   "rescue variant %r: %s" % (text, why), dest)
             print("%s %s rescue%d: %s (%r)" % (
-                voice, sid, n,
+                voice, key, n,
                 "PASS" if ok else "fail: " + why, transcript), flush=True)
             if ok:
                 break
 
-    # Install: a shape counts only when BOTH voices passed
-    # it; its two clips land at the transport's phrase path.
+    # Install: a clip counts only when BOTH voices passed
+    # it; the pair lands at the transport's phrase path —
+    # shape-<id>.mp3 for a name, <clip id>.mp3 for a
+    # sentence.
+    items = []
+    if args.family in ("name", "all"):
+        items += [(sid, "shape-%s.mp3" % sid) for sid, _w in SHAPES]
+    if args.family in ("sentence", "all"):
+        items += [(clip_id, clip_id + ".mp3") for clip_id, _s in SENTENCES]
     installed, flagged = [], []
-    for sid, word in SHAPES:
+    for key, filename in items:
         passed = [v for v in VOICES
-                  if results.get((sid, v)) and results[(sid, v)]["pass"]]
+                  if results.get((key, v)) and results[(key, v)]["pass"]]
         if set(passed) == set(VOICES):
-            installed.append(sid)
+            installed.append(key)
             for voice in passed:
-                row = results[(sid, voice)]
-                dest = os.path.join(
-                    REPO, "audio", voice, "shape-%s.mp3" % sid)
+                row = results[(key, voice)]
+                dest = os.path.join(REPO, "audio", voice, filename)
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
                 with open(row["file"], "rb") as f, \
                         open(dest, "wb") as g:
                     g.write(f.read())
         else:
-            flagged.append(sid)
+            flagged.append(key)
     report = {"results": [results[k] for k in sorted(results)],
               "installed": installed, "flagged": flagged}
     with open(os.path.join(args.work, "verification.json"), "w") as f:

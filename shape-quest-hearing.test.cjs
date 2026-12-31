@@ -1,29 +1,51 @@
 'use strict';
-/* Shape Solve — HEARING NEVER ENDS (Matt, 2026-12-30): every
- * choice speaks its name on EVERY tap — before submit, at
- * submit, and after it is spent — in both directions. Spent
- * means unsubmittable (the shared submit ledger's exclusion),
- * never unhearable and never unclickable: the spent item is
- * NOT disabled, wears the `locked` face, and its taps speak
- * while standing no preview and arming no ✓. Word decoding
- * (#351) and Count (#353) converged on the same rule; these
- * pins are Shapes' — speech counted AT THE DOOR (the page's
- * one voice, shapes-voices.js, wrapped at create so every
- * speakShapeName call is recorded with its shape id), with
- * sound working throughout: the door is always called, and
- * what it plays is the canonical clip or paced silence.
+/* Shape Solve — WHO SPEAKS WHAT, per direction (Matt's
+ * settled decision, 2026-12-31, superseding the
+ * hearing-never-ends pins this suite carried on
+ * 2026-12-30 — those pins asserted find-shape choice taps
+ * speak the tapped shape's name; Matt's catch was that a
+ * spoken prompt name + a spoken choice name lets the
+ * child match sounds instead of recognising shapes, so
+ * the taps' pins below are RE-PINNED to the settled rule,
+ * not deleted):
  *
- * The clips themselves: the nine shape names exist as
- * canonical clips in both voices (audio/<voice>/shape-<id>.mp3,
- * generated and Whisper-verified by
- * scripts/generate-shape-clips.py through the word clips'
- * door) — pinned below by existence, so the names the door
- * reaches for are really there to sound. Before this build
- * they did not exist, and every name on the page was paced
- * silence even with sound working (Matt's device: "When I
- * click on circle and triangle I hear nothing"). The
- * celebration silence in the same report is the dead-audio
- * page's, owned by the sound work — not pinned here.
+ * FIND-SHAPE (the prompt names the shape; the choices are
+ * pictures): the PROMPT speaks — the full written
+ * sentence "Tap <name>.", a canonical sentence clip, on
+ * arrival and on Hear again — and the choice taps speak
+ * NO name. Every choice tap (fresh, repeat, and spent
+ * alike) answers with the one identical non-verbal pop
+ * through the door, stands/moves the preview as before,
+ * and pulses the tapped card's outline. This is the
+ * recorded, named EXCEPTION to hearing-never-ends, this
+ * direction only: hearing never ends here in the sense
+ * that no tap is ever dead — it pops and previews — but
+ * the name is the prompt's alone. A wrong SUBMIT still
+ * speaks the submitted shape's name exactly once (the
+ * feedback), and the correct submit's praise + chant are
+ * untouched.
+ *
+ * FIND-NAME (the shape is shown; the choices are name
+ * chips): the chips keep hearing-never-ends whole — a
+ * chip tap speaks the chip's name on EVERY tap, spent
+ * included. The prompt side gains the sentence too: a
+ * canonical "Tap the name." clip on arrival and on the
+ * Hear again seat that now stands in this direction —
+ * and it never speaks the target's name.
+ *
+ * Speech is counted AT THE DOOR (the page's one voice,
+ * shapes-voices.js, wrapped at create: every
+ * speakShapeName, speakPromptSentence and tapPop call
+ * recorded), with sound working throughout.
+ *
+ * The clips themselves: the nine shape names AND the ten
+ * prompt sentences exist as canonical clips in both
+ * voices (audio/<voice>/shape-<id>.mp3,
+ * audio/<voice>/tap-shape-<id>.mp3,
+ * audio/<voice>/tap-the-name.mp3 — generated and
+ * Whisper-verified by scripts/generate-shape-clips.py) —
+ * pinned below by existence, so the sentences the door
+ * reaches for are really there to sound.
  * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -48,13 +70,16 @@ const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js',
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const VOICES_IDX = 7; // shapes-voices.js, in the list's order
 
-/* Boot with the door wrapped: every name the page speaks is
- * recorded, in order, and every correct response counted. */
+/* Boot with the door wrapped: every name, every prompt
+ * sentence and every pop the page speaks is recorded, in
+ * order, and every correct response counted. */
 function bootHeard(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });
   const heard = [];
+  const sentences = [];
   const correct = [];
+  let pops = 0;
   scripts.forEach((src, i) => {
     dom.window.eval(src);
     if (i === VOICES_IDX) {
@@ -66,6 +91,17 @@ function bootHeard(url) {
           heard.push(id);
           return speakName(token, id, voice, done);
         };
+        if (v.speakPromptSentence) {
+          const speakSentence = v.speakPromptSentence;
+          v.speakPromptSentence = function (token, kind, voice, done) {
+            sentences.push(kind);
+            return speakSentence(token, kind, voice, done);
+          };
+        }
+        if (v.tapPop) {
+          const pop = v.tapPop;
+          v.tapPop = function () { pops++; return pop(); };
+        }
         const speakCorrect = v.speakCorrectResponse;
         v.speakCorrectResponse = function (token, id, a, b, cbs) {
           correct.push(id);
@@ -75,9 +111,9 @@ function bootHeard(url) {
       };
     }
   });
-  return { dom, heard, correct };
+  return { dom, heard, sentences, correct, pops: () => pops };
 }
-function settle() { return new Promise((r) => setTimeout(r, 30)); }
+function settle(ms) { return new Promise((r) => setTimeout(r, ms || 30)); }
 async function until(fn, label) {
   for (let i = 0; i < 200; i++) { if (fn()) return; await settle(); }
   throw new Error('timed out waiting: ' + label);
@@ -85,10 +121,20 @@ async function until(fn, label) {
 function choices(doc) { return [...doc.querySelectorAll('.sq-choice')]; }
 function chips(doc) { return [...doc.querySelectorAll('.sq-chip')]; }
 function stat(dom) { return dom.window.ShapeQuest.statText(); }
+function seat(doc) { return doc.getElementById('chant-replay'); }
+
+/* At most one Hear again can stand anywhere on the page,
+ * in any phase, in either direction — the shared arrival
+ * controls' invariant, sampled at the moments below. */
+function oneHearAgain(doc, label) {
+  const standing = [...doc.querySelectorAll('button')].filter((b) =>
+    !b.hidden && b.textContent.trim() === 'Hear again');
+  ok(standing.length <= 1, label + ': at most one Hear again stands');
+}
 
 /* One tap, one name: the door's record grows by exactly the
- * tapped shape's id — no more (no prompt, no response rides
- * a tap), no less (the tap is never silent at the door). */
+ * tapped item's id — no more, no less. Find-name's chips
+ * (and find-shape's submits) speak this way. */
 async function tapSpeaks(heard, btn, id, label) {
   const before = heard.length;
   btn.click();
@@ -97,131 +143,220 @@ async function tapSpeaks(heard, btn, id, label) {
   eq(heard[heard.length - 1], id, label + ': the tap speaks its own name');
 }
 
-/* The clip inventory: every Stage 1 name, both voices, on
- * disk at the transport's phrase path — the door's fetches
- * land on real clips, not on the missing-file silence. */
+/* One tap, one pop, no name (find-shape's choices under
+ * the 2026-12-31 settled decision): the door's name record
+ * does not grow, the pop count grows by exactly one, and
+ * the tapped card wears the tap pulse. */
+async function tapPops(rec, btn, label) {
+  const heardBefore = rec.heard.length;
+  const popsBefore = rec.pops();
+  btn.click();
+  ok(btn.classList.contains('sq-tap-pulse'),
+    label + ': the tapped card pulses its outline');
+  await settle();
+  eq(rec.heard.length, heardBefore, label + ': the tap speaks no name');
+  eq(rec.pops(), popsBefore + 1, label + ': the tap pops exactly once');
+}
+
+/* The clip inventory: every Stage 1 name AND every prompt
+ * sentence, both voices, on disk at the transport's phrase
+ * path — the door's fetches land on real clips, not on
+ * the missing-file silence. */
 function clipInventory() {
-  for (const id of ['circle', 'square', 'triangle', 'rectangle', 'oval',
-      'diamond', 'heart', 'star', 'pentagon']) {
+  const ids = ['circle', 'square', 'triangle', 'rectangle', 'oval',
+    'diamond', 'heart', 'star', 'pentagon'];
+  for (const id of ids) {
     for (const voice of ['boy', 'girl']) {
-      const file = path.join(__dirname, 'audio', voice, 'shape-' + id + '.mp3');
-      ok(fs.existsSync(file) && fs.statSync(file).size > 2000,
+      const name = path.join(__dirname, 'audio', voice, 'shape-' + id + '.mp3');
+      ok(fs.existsSync(name) && fs.statSync(name).size > 2000,
         'clips: ' + voice + '/shape-' + id + '.mp3 exists (Whisper-verified at generation)');
+      const sentence = path.join(__dirname, 'audio', voice, 'tap-shape-' + id + '.mp3');
+      ok(fs.existsSync(sentence) && fs.statSync(sentence).size > 2000,
+        'clips: ' + voice + '/tap-shape-' + id + '.mp3 exists (Whisper-verified at generation)');
     }
+  }
+  for (const voice of ['boy', 'girl']) {
+    const file = path.join(__dirname, 'audio', voice, 'tap-the-name.mp3');
+    ok(fs.existsSync(file) && fs.statSync(file).size > 2000,
+      'clips: ' + voice + '/tap-the-name.mp3 exists (Whisper-verified at generation)');
   }
 }
 
-/* Direction A (find-shape), Circle: fresh taps speak and
- * repeat; a wrong submit speaks once and spends its card;
- * the spent card speaks on every re-tap, stands no preview,
- * steals no standing preview, and can never be submitted;
- * the other cards keep speaking; the target completes. */
+/* The wrong ✓ submit, both directions: the submitted
+ * item's name speaks exactly once (the feedback), the
+ * item is spent — locked, never disabled — and the
+ * preview is consumed, hiding the ✓. */
+async function wrongSubmit(rec, btn, label) {
+  const doc = rec.dom.window.document;
+  const before = rec.heard.length;
+  doc.getElementById('sq-submit').click();
+  await settle();
+  eq(rec.heard.length, before + 1, label + ': the wrong submit speaks once');
+  eq(rec.heard[rec.heard.length - 1], btn.dataset.shapeId,
+    label + ': the wrong submit speaks the submitted name');
+  ok(!btn.disabled && btn.classList.contains('locked'),
+    label + ': the spent item is locked, never disabled');
+  eq(doc.getElementById('submit-row').hidden, true,
+    label + ': the wrong submit consumes the preview and hides the ✓');
+}
+
+/* A spent item's re-taps, both directions: each tap is
+ * answered the direction's way (the caller's tap), and
+ * nothing else happens — no preview stands, no ✓ arms,
+ * nothing completes. */
+async function spentRetaps(rec, tap, btn, label) {
+  const doc = rec.dom.window.document;
+  await tap(btn, label + ': a spent item re-tap');
+  await tap(btn, label + ': a spent item re-tap again');
+  ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden,
+    label + ': a spent item stands no preview and arms no ✓');
+  eq(stat(rec.dom).includes('Encounters completed: 0'), true,
+    label + ': a spent item completes nothing');
+}
+
+/* The target, tapped and submitted after two spends:
+ * the untouched correct response runs once, the
+ * exercise completes, and the first-submit credit is
+ * spent. */
+async function completes(rec, tap, target, label) {
+  await tap(target, label + ': the target tap after two spends');
+  rec.dom.window.document.getElementById('sq-submit').click();
+  await settle(); await settle();
+  eq(rec.correct.length, 1, label + ': the correct submit runs the correct response, once');
+  ok(stat(rec.dom).includes('Encounters completed: 1'), label + ': the exercise completes');
+  ok(stat(rec.dom).includes('First-submit completions: 0'),
+    label + ': the wrong submits spent the first-submit credit');
+}
+
+/* Direction A (find-shape), Circle: the prompt speaks the
+ * SENTENCE (arrival + Hear again, never the bare name);
+ * choice taps pop and preview, speaking nothing; a wrong
+ * submit speaks the submitted name once and spends its
+ * card; the spent card pops on every re-tap, stands no
+ * preview, steals no standing preview, and can never be
+ * submitted; the target completes on praise + chant. */
 async function hearingFindShape() {
-  const { dom, heard, correct } = bootHeard(
+  const rec = bootHeard(
     'https://mathachoo.com/test/shape-quest.html' +
     '#v=1&kind=shapes&shape=circle&dir=find-shape');
+  const { dom, heard, sentences, correct } = rec;
   const doc = dom.window.document;
+  const tap = (b, l) => tapPops(rec, b, l);
+  /* The written prompt is unchanged: 'Tap' + the name. */
+  eq(doc.getElementById('eq-prompt').textContent, 'Tap', 'find-shape: the written prompt still opens with Tap');
+  eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'find-shape: the written prompt still names the target');
+  /* The arrival prompt speaks the full sentence, once;
+   * wait for it so the tap deltas below are the taps'
+   * alone. The bare name is NOT spoken by the prompt. */
+  await until(() => sentences.includes('tap-shape-circle'),
+    'find-shape: the arrival prompt sentence');
+  eq(sentences.filter((k) => k === 'tap-shape-circle').length, 1, 'find-shape: the arrival speaks the sentence exactly once');
+  eq(heard.includes('circle'), false, 'find-shape: the prompt never speaks the bare name');
+  /* The seat stands open with its Hear again face, alone. */
+  await until(() => !seat(doc).hidden && !seat(doc).disabled,
+    'find-shape: the Hear again seat opens');
+  oneHearAgain(doc, 'find-shape: arrival open');
+  const sentenceCount = sentences.length;
+  seat(doc).click();
   await settle();
-  /* The arrival prompt speaks the target's name once; wait
-   * for it so the tap deltas below are the taps' alone. */
-  await until(() => heard.includes('circle'), 'find-shape: the arrival prompt');
+  eq(sentences.length, sentenceCount + 1, 'find-shape: Hear again replays the sentence');
+  eq(sentences[sentences.length - 1], 'tap-shape-circle', 'find-shape: Hear again speaks the same sentence');
+  eq(heard.length, 0, 'find-shape: Hear again speaks no bare name');
   const list = choices(doc);
   eq(list.length, 3, 'find-shape: three choices stand');
   const target = list.find((b) => b.dataset.shapeId === 'circle');
   const wrongs = list.filter((b) => b.dataset.shapeId !== 'circle');
   const w1 = wrongs[0], w2 = wrongs[1];
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-shape: a fresh choice tap');
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-shape: the same choice tapped again');
-  await tapSpeaks(heard, target, 'circle', 'find-shape: the target tap');
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-shape: swapping back');
+  await tap(w1, 'find-shape: a fresh choice tap');
+  ok(w1.classList.contains('sq-preview'), 'find-shape: the tap stands its preview');
+  await tap(w1, 'find-shape: the same choice tapped again');
+  await tap(target, 'find-shape: the target tap');
+  ok(target.classList.contains('sq-preview') && !w1.classList.contains('sq-preview'),
+    'find-shape: the preview moves with the tap');
+  await tap(w1, 'find-shape: swapping back');
   eq(correct.length, 0, 'find-shape: taps alone earn no response');
-  /* The wrong submit: the name speaks once more, at submit. */
-  const beforeSubmit = heard.length;
-  doc.getElementById('sq-submit').click();
-  await settle();
-  eq(heard.length, beforeSubmit + 1, 'find-shape: the wrong submit speaks once');
-  eq(heard[heard.length - 1], w1.dataset.shapeId,
-    'find-shape: the wrong submit speaks the submitted name');
-  ok(!w1.disabled && w1.classList.contains('locked'),
-    'find-shape: the spent card is locked, never disabled');
-  eq(doc.getElementById('submit-row').hidden, true,
-    'find-shape: the wrong submit consumes the preview and hides the ✓');
-  /* Spent: every re-tap speaks; nothing else happens. */
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-shape: a spent card re-tap');
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-shape: a spent card re-tap again');
-  ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden,
-    'find-shape: a spent card stands no preview and arms no ✓');
-  eq(stat(dom).includes('Encounters completed: 0'), true,
-    'find-shape: a spent card completes nothing');
-  /* The others keep speaking; a spent tap steals no preview. */
-  await tapSpeaks(heard, w2, w2.dataset.shapeId, 'find-shape: another choice after the spend');
+  /* The wrong submit speaks the name once — and no pop. */
+  const popsBeforeSubmit = rec.pops();
+  await wrongSubmit(rec, w1, 'find-shape');
+  eq(rec.pops(), popsBeforeSubmit, 'find-shape: the submit does not pop');
+  /* Spent: every re-tap pops; nothing else happens. */
+  await spentRetaps(rec, tap, w1, 'find-shape: a spent card');
+  /* The others keep popping; a spent tap steals no preview. */
+  await tap(w2, 'find-shape: another choice after the spend');
   ok(w2.classList.contains('sq-preview') && !doc.getElementById('submit-row').hidden,
     'find-shape: the live choice previews and arms the ✓');
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-shape: the spent card beside a standing preview');
+  await tap(w1, 'find-shape: the spent card beside a standing preview');
   ok(w2.classList.contains('sq-preview'),
     'find-shape: the spent tap leaves the standing preview alone');
-  const beforeSubmit2 = heard.length;
-  doc.getElementById('sq-submit').click();
-  await settle();
-  eq(heard.length, beforeSubmit2 + 1, 'find-shape: the second wrong submit speaks once');
-  ok(!w2.disabled && w2.classList.contains('locked'),
-    'find-shape: the second spent card is locked, never disabled');
-  /* The target still completes, its credit spent. */
-  await tapSpeaks(heard, target, 'circle', 'find-shape: the target tap after two spends');
-  doc.getElementById('sq-submit').click();
-  await settle(); await settle();
-  eq(correct.length, 1, 'find-shape: the correct submit runs the correct response, once');
-  ok(stat(dom).includes('Encounters completed: 1'), 'find-shape: the exercise completes');
-  ok(stat(dom).includes('First-submit completions: 0'),
-    'find-shape: the wrong submits spent the first-submit credit');
+  await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
+  await completes(rec, tap, target, 'find-shape');
   dom.window.close();
 }
 
-/* Direction B (find-name), Triangle: the same law on the
- * name chips — the direction Matt's report came from (the
- * chips are the choices whose names a tap must speak). */
+/* Direction B (find-name), Triangle: the chips speak
+ * their names on every tap (hearing never ends, whole),
+ * the prompt speaks "Tap the name." on arrival and on
+ * its Hear again seat — which stands in this direction
+ * once arrival opens and not during the song phase — and
+ * the prompt side never speaks the target's name. */
 async function hearingFindName() {
-  const { dom, heard, correct } = bootHeard(
+  const rec = bootHeard(
     'https://mathachoo.com/test/shape-quest.html' +
     '#v=1&kind=shapes&shape=triangle&dir=find-name');
+  const { dom, heard, sentences, correct } = rec;
   const doc = dom.window.document;
+  /* During the song phase the seat wears its Start face —
+   * no Hear again stands before the question has been
+   * asked. Sampled while the arrival sentence is still
+   * outstanding: a visible, enabled Hear again must never
+   * appear in that window. */
+  let guard = 0;
+  while (!sentences.length && guard++ < 200) {
+    const s = seat(doc);
+    ok(s.hidden || s.disabled || s.textContent.trim() !== 'Hear again',
+      'find-name: no live Hear again during the song phase');
+    oneHearAgain(doc, 'find-name: song phase');
+    await settle();
+  }
+  /* The arrival speaks the sentence; the target's name
+   * has not been spoken by anything. */
+  await until(() => sentences.includes('tap-the-name'),
+    'find-name: the arrival prompt sentence');
+  eq(sentences.every((k) => k === 'tap-the-name'), true,
+    'find-name: the prompt speaks only its own sentence');
+  eq(heard.length, 0,
+    'find-name: the prompt side never speaks the target name');
+  /* The seat now stands in this direction too. */
+  await until(() => !seat(doc).hidden && !seat(doc).disabled,
+    'find-name: the Hear again seat opens');
+  eq(seat(doc).textContent.trim(), 'Hear again',
+    'find-name: the seat wears the Hear again face');
+  oneHearAgain(doc, 'find-name: arrival open');
+  const sentenceCount = sentences.length;
+  seat(doc).click();
   await settle();
+  eq(sentences.length, sentenceCount + 1,
+    'find-name: Hear again replays the sentence');
+  eq(heard.length, 0,
+    'find-name: Hear again still speaks no target name');
   const list = chips(doc);
   eq(list.length, 3, 'find-name: three chips stand');
   const target = list.find((b) => b.dataset.shapeId === 'triangle');
   const wrongs = list.filter((b) => b.dataset.shapeId !== 'triangle');
   const w1 = wrongs[0], w2 = wrongs[1];
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-name: a fresh chip tap');
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-name: the same chip tapped again');
-  const beforeSubmit = heard.length;
-  doc.getElementById('sq-submit').click();
-  await settle();
-  eq(heard.length, beforeSubmit + 1, 'find-name: the wrong submit speaks once');
-  eq(heard[heard.length - 1], w1.dataset.shapeId,
-    'find-name: the wrong submit speaks the submitted name');
-  ok(!w1.disabled && w1.classList.contains('locked'),
-    'find-name: the spent chip is locked, never disabled');
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-name: a spent chip re-tap');
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-name: a spent chip re-tap again');
-  ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden,
-    'find-name: a spent chip stands no preview and arms no ✓');
-  eq(stat(dom).includes('Encounters completed: 0'), true,
-    'find-name: a spent chip completes nothing');
-  await tapSpeaks(heard, w2, w2.dataset.shapeId, 'find-name: another chip after the spend');
-  await tapSpeaks(heard, w1, w1.dataset.shapeId, 'find-name: the spent chip beside a standing preview');
+  const tap = (b, l) => tapSpeaks(heard, b, b.dataset.shapeId, l);
+  await tap(w1, 'find-name: a fresh chip tap');
+  await tap(w1, 'find-name: the same chip tapped again');
+  eq(rec.pops(), 0, 'find-name: chip taps never pop — they speak');
+  await wrongSubmit(rec, w1, 'find-name');
+  await spentRetaps(rec, tap, w1, 'find-name: a spent chip');
+  await tap(w2, 'find-name: another chip after the spend');
+  await tap(w1, 'find-name: the spent chip beside a standing preview');
   ok(w2.classList.contains('sq-preview'),
     'find-name: the spent tap leaves the standing preview alone');
-  doc.getElementById('sq-submit').click();
-  await settle();
-  ok(!w2.disabled && w2.classList.contains('locked'),
-    'find-name: the second spent chip is locked, never disabled');
-  await tapSpeaks(heard, target, 'triangle', 'find-name: the target tap after two spends');
-  doc.getElementById('sq-submit').click();
-  await settle(); await settle();
-  eq(correct.length, 1, 'find-name: the correct submit runs the correct response, once');
-  ok(stat(dom).includes('Encounters completed: 1'), 'find-name: the exercise completes');
-  ok(stat(dom).includes('First-submit completions: 0'),
-    'find-name: the wrong submits spent the first-submit credit');
+  await wrongSubmit(rec, w2, 'find-name: the second wrong submit');
+  await completes(rec, tap, target, 'find-name');
+  oneHearAgain(doc, 'find-name: settled');
   dom.window.close();
 }
 

@@ -108,10 +108,27 @@
  * as Word's tried keys and spent chips (.wq-key-live.locked,
  * .wq-chip-locked): opacity .35 at cursor default. It is
  * NOT disabled: hearing never ends, so the item stays
- * tappable and speaks its name on every tap; only its
- * preview and submit are gone. It is a state rule, not a
- * face repaint — the item keeps its Button Whites face. */
+ * tappable and its tap is answered on every tap (the
+ * chip's name in find-name; the pop and pulse in
+ * find-shape — Matt, 2026-12-31); only its preview and
+ * submit are gone. It is a state rule, not a face
+ * repaint — the item keeps its Button Whites face. */
 .sq-choice.locked, .sq-chip.locked { opacity: .35; cursor: default; }
+
+/* The tapped find-shape card's answer on the shape
+ * itself (the 2026-12-31 tap-sound build): while the
+ * door's pop sounds, a ring in the focus colour swells
+ * off the card's outline and fades — paint only, no
+ * geometry moves, and the preview's dashed outline (or
+ * the plain card) stands again when it ends. The
+ * controller adds .sq-tap-pulse on the tap and removes
+ * it just past the animation. Find-shape's cards only:
+ * find-name's chips answer with their names. */
+@keyframes sq-tap-pulse {
+  from { outline: 3px solid var(--mh-focus, #315f88); outline-offset: 2px; }
+  to { outline: 3px solid transparent; outline-offset: 7px; }
+}
+.sq-choice.sq-tap-pulse { animation: sq-tap-pulse .4s ease-out; }
 
 /* The previewed choice (the separate-submit model, shared
  * with Word Solve, 2026-12-30): a dashed outline — Pattern's
@@ -120,7 +137,8 @@
  * green ring (that is the correct answer's alone, and it is
  * solid). The choice keeps its registered Button Whites
  * face; the outline is the only paint. A tap stands this
- * preview and speaks the item; only the ✓ submits. */
+ * preview and answers (name or pop, per direction); only
+ * the ✓ submits. */
 .sq-choice.sq-preview, .sq-chip.sq-preview {
   outline: 3px dashed var(--mh-control-line);
   outline-offset: 2px;
@@ -159,4 +177,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sq-seg, .sq-point, .sq-submit { transition: none; }
+  .sq-choice.sq-tap-pulse { animation: none; }
 }

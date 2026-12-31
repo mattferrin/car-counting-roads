@@ -7,50 +7,59 @@
  * system (word-quest-celebration.js via solve-party.js) — nothing
  * here has a song, celebration or speech channel of its own.
  * Speech goes through the one Shapes door (shapes-voices.js:
- * canonical name clips or silence, the counted middle on the
- * canonical number sprites, never a device voice), and the first
+ * canonical clips or silence, never a device voice), and the first
  * question waits behind the shared framing gate (solve-framing.js).
  *
- * The two directions: find-shape (A) — the shape's name is spoken
- * and shown; three shape choices appear: the target, its true
+ * The two directions: find-shape (A) — the prompt speaks and shows
+ * "Tap <name>."; three shape choices appear: the target, its true
  * rival, and one other, drawn only from shapes already introduced.
- * find-name (B) — the shape is shown with no name given; three
- * NAME CHIPS appear, carrying the name text only, never shape
- * artwork (a shape inside a choice would give the answer away).
+ * find-name (B) — the shape is shown with no name given; the prompt
+ * speaks and shows "Tap the name."; three NAME CHIPS appear,
+ * carrying the name text only, never shape artwork (a shape inside
+ * a choice would give the answer away).
  *
- * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, approved for Word
- * Solve and shipped there in #312, applied here the same day after
- * his find-shape device report — "hitting is submitting; shouldn't
- * we be trying to make it a two step process consistently in all
- * exercises"): TAPS NEVER ANSWER, in either direction. A tap only
- * HEARS — it speaks the tapped item's name, freely and repeatedly
- * (repetition is listening; no tap count signals a choice) — and
- * stands the item as a faint/dashed PREVIEW, freely changeable.
- * Only the ✓ button commits, through the shared submit door
- * (reading-submit.js's button factory, Word Solve's own mechanism;
- * the ✓ shows only while a preview stands). Praise, the wrong-pick
- * response and scoring run ONLY on the first submit: the rotation's
- * signal is the first SUBMIT, never a tap.
+ * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, #312's model applied
+ * here the same day): TAPS NEVER ANSWER, in either direction. A
+ * tap only HEARS (its per-direction answer, below) and stands the
+ * item as a faint/dashed PREVIEW, freely changeable. Only the ✓
+ * button commits, through the shared submit door
+ * (reading-submit.js's button factory; the ✓ shows only while a
+ * preview stands). Praise, the wrong-pick response and scoring run
+ * ONLY on the first submit: the rotation's signal is the first
+ * SUBMIT, never a tap.
+ *
+ * WHO SPEAKS THE NAME (Matt's settled decision, 2026-12-31,
+ * superseding the hearing-never-ends reading shipped the day
+ * before): exactly one side per direction may speak a shape's
+ * name. Matt's catch: in find-shape BOTH the prompt and every
+ * choice tap spoke it, so the child could match sounds instead of
+ * recognising shapes. In FIND-SHAPE the name is the PROMPT's alone
+ * — the full written sentence, on arrival and on Hear again — and
+ * a choice tap speaks NO name: it answers with the door's one
+ * identical non-verbal pop and a brief outline pulse on the tapped
+ * card, target, rivals and spent alike — the recorded, named
+ * EXCEPTION to hearing-never-ends, this direction only: no tap is
+ * ever dead, but the name is not a tap's to speak here. In
+ * FIND-NAME the rule flips with the direction and
+ * hearing-never-ends stands whole: a chip tap speaks the chip's
+ * name on every tap; the prompt speaks only "Tap the name.".
  *
  * A wrong SUBMIT follows the shared Count rule (post-#294): the
- * submitted shape's own name speaks once, and nothing else — no
- * "Almost!", no fact, no chant. The preview is consumed, AND the
- * submitted item is SPENT for the rest of the exercise — the
- * shared submit ledger's exclusion (solve-submit-ledger.js, the
- * memory Word decoding and Count consume): marked spent (the
- * `locked` class, greyed — Word's spent face), and it can neither
- * be previewed nor submitted again by any path. But spent is
- * unsubmittable only, never unhearable or unclickable (HEARING
- * NEVER ENDS, Matt, 2026-12-30): the item is NOT disabled, and
- * every later tap on it speaks its name again, like every tap
- * on every other item. Preview taps BEFORE any submit stay
- * unlimited — only a wrong submit spends. Every other item, the
- * correct one included, stays live; a new exercise starts with
- * a clean ledger. Praise ("Good job! You're right.")
- * belongs to the correct submit alone, and its sequence — praise,
- * then the shape's chant, whole -> counted -> whole while the
- * outline traces one side per number — is the one result the
- * tap-result lock holds for.
+ * submitted shape's own name speaks once, and nothing else. The
+ * preview is consumed, AND the submitted item is SPENT for the
+ * exercise — the shared submit ledger's exclusion
+ * (solve-submit-ledger.js): marked spent (the `locked` class,
+ * greyed — Word's spent face), never previewable or submittable
+ * again by any path. But spent is unsubmittable only, never
+ * unanswerable or unclickable (HEARING NEVER ENDS, Matt,
+ * 2026-12-30): the item is NOT disabled, and every later tap on
+ * it is answered again — the chip's name in find-name, the pop
+ * and pulse in find-shape. Preview taps BEFORE any submit stay
+ * unlimited — only a wrong submit spends. Praise ("Good job!
+ * You're right.") belongs to the correct submit alone, and its
+ * sequence — praise, then the shape's chant, whole -> counted ->
+ * whole while the outline traces one side per number — is the one
+ * result the tap-result lock holds for.
  *
  * The pattern step is the shared session's, hosted exactly as Count
  * Solve hosts it (shape-quest-pattern.js over solve-pattern-host.js).
@@ -121,7 +130,7 @@
    * encounter state (Word Solve's keyboard sync): disabled
    * exactly when the result lock holds — never for a spent
    * choice, which wears the `locked` face and stays tappable
-   * so its name can be heard on every tap (hearing never
+   * so its tap can be answered on every tap (hearing never
    * ends); only its preview and submit are gone. */
   function syncChoiceStates() {
     Array.prototype.forEach.call(
@@ -191,15 +200,17 @@
    * framing gate, and the seat through the ONE shared
    * arrival-controls pattern (solve-framing.js), whose single
    * phase state this block drives. This page's seat is the
-   * pattern's single (lower) seat, find-shape only; the retired
-   * 'Listen' face is the pattern's, not this page's. */
+   * pattern's single (lower) seat, standing in BOTH directions
+   * since 2026-12-31 (find-name gained its sentence and its
+   * Hear again with it); the retired 'Listen' face is the
+   * pattern's, not this page's. */
   var arrivalGate = window.SolveFraming ? window.SolveFraming.gate() : null;
   var arrivalControls = window.SolveFraming ? window.SolveFraming.arrivalControls({
     top: null, lower: $('chant-replay'), note: $('sq-muted-note'),
     muted: function () { return soundToggle.effectiveMuted(); },
     locked: function () { return !!(resultLock || replayLock); },
     applies: function () {
-      return !!(cur && cur.dir === 'find-shape' && !cur.complete);
+      return !!(cur && !cur.complete);
     }
   }) : null;
   function arrivalPhase() { return arrivalControls ? arrivalControls.phase() : 'none'; }
@@ -245,8 +256,7 @@
   }
   function runArrivalQuestion(done) {
     if (!cur) { done(); return; }
-    if (cur.dir === 'find-shape') speakPromptName(done);
-    else done();
+    speakPromptSentence(done);
   }
   $('chant-replay').addEventListener('click', function () {
     if (arrivalPhase() === 'song') {
@@ -255,10 +265,10 @@
       return;
     }
     if (arrivalPhase() !== 'open' && arrivalPhase() !== 'none') return;
-    if (!cur || cur.dir !== 'find-shape' || resultLock || replayLock) return;
+    if (!cur || resultLock || replayLock) return;
     replayLock = true;
     syncResultLock();
-    speakPromptName(function () {
+    speakPromptSentence(function () {
       replayLock = false;
       syncResultLock();
     });
@@ -268,13 +278,34 @@
   var encountersStarted = 0;
   function voiceA() { return encountersStarted % 2 === 0 ? 'boy' : 'girl'; }
   function voiceB() { return voiceA() === 'boy' ? 'girl' : 'boy'; }
-  function speakPromptName(done) {
-    if (voices && voices.speakShapeName) {
-      voices.speakShapeName(chantToken, cur.id, voiceA(), done || function () {});
+  /* The prompt's spoken sentence, word for word what the
+   * page writes: find-shape's kind names the target's
+   * sentence clip; find-name's names no shape. */
+  function speakPromptSentence(done) {
+    if (voices && voices.speakPromptSentence) {
+      var kind = cur.dir === 'find-shape' ? 'tap-shape-' + cur.id : 'tap-the-name';
+      voices.speakPromptSentence(chantToken, kind, voiceA(), done || function () {});
     } else if (done) done();
   }
   function speakItemName(id) {
     if (voices && voices.speakShapeName) voices.speakShapeName(chantToken, id, voiceA(), null);
+  }
+  function tapPop() { if (voices && voices.tapPop) voices.tapPop(); }
+  /* What a choice tap answers with, per direction (the
+   * header's settled decision): find-name's chip speaks
+   * its name; find-shape's card pops and pulses its own
+   * outline. The pulse class is removed on a timer just
+   * past its animation, so a re-tap restarts it. */
+  function tapResponse(id, btn) {
+    if (cur.dir === 'find-shape') {
+      if (btn) {
+        btn.classList.remove('sq-tap-pulse');
+        void btn.offsetWidth;
+        btn.classList.add('sq-tap-pulse');
+        setTimeout(function () { btn.classList.remove('sq-tap-pulse'); }, 450);
+      }
+      tapPop();
+    } else speakItemName(id);
   }
 
   /* ---------- encounter state ---------- */
@@ -292,53 +323,18 @@
     cur: function () { return cur; },
     submit: function () { submitAnswer(); }
   }) : null;
+  /* The ✓'s seat under the previewed choice lives in
+   * shape-stage.js (createSubmitSeat) — split there at
+   * this file's size cap, as shape-stage.js itself was. */
+  var submitSeat = window.ShapeStage ? window.ShapeStage.createSubmitSeat({
+    $: $,
+    previewId: function () { return cur && cur.preview ? cur.preview.id : null; },
+    rowHidden: function () { return $('submit-row').hidden; },
+    choiceEl: choiceEl
+  }) : null;
   function syncSubmit() {
-    if (submitButton) { submitButton.sync(); positionSubmit(); reseatSubmit(); }
-  }
-
-  /* The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30):
-   * this row is no keyboard, so the button travels to the
-   * previewed choice's centre. The seat is ABSOLUTE, computed
-   * from the button's UNTRANSFORMED centre: a rect includes
-   * whatever translate the button already carries — settled, or
-   * mid-transition (the .18s travel means a re-seat almost always
-   * reads a moving button) — so the current translate, read from
-   * the computed transform in the same synchronous pass, comes
-   * back off the rect before the delta is taken. (The first
-   * build read the raw rect: every re-seat landed at
-   * target − previous seat, one seat away or off-screen —
-   * Matt's device, build 3fa36e7.) Measured this way the seat
-   * is idempotent: N calls land the identical dx. */
-  function ownTranslateX(elm) {
-    var t = (window.getComputedStyle && window.getComputedStyle(elm).transform) || '';
-    var m = /^matrix3d\(([^)]*)\)$/.exec(t) || /^matrix\(([^)]*)\)$/.exec(t);
-    if (m) return parseFloat(m[1].split(',')[t.indexOf('matrix3d') === 0 ? 12 : 4]) || 0;
-    m = /translateX\((-?[\d.]+)px\)/.exec(t);
-    return m ? parseFloat(m[1]) || 0 : 0;
-  }
-  function positionSubmit() {
-    var btn = $('sq-submit');
-    if (!btn) return;
-    var target = (cur && cur.preview && !$('submit-row').hidden)
-      ? choiceEl(cur.preview.id) : null;
-    if (!target) { btn.style.transform = ''; return; }
-    var br = btn.getBoundingClientRect(), tr = target.getBoundingClientRect();
-    var dx = Math.round(tr.left + tr.width / 2 -
-      (br.left - ownTranslateX(btn) + br.width / 2));
-    btn.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
-  }
-  /* One after-frame confirmation per sync: a choice can still move after
-   * the synchronous seat, and the absolute seat makes re-measuring safe. */
-  var submitRaf = 0;
-  function reseatSubmit() {
-    if (submitRaf || !window.requestAnimationFrame) return;
-    submitRaf = window.requestAnimationFrame(function () {
-      submitRaf = 0; positionSubmit();
-    });
-  }
-  window.addEventListener('resize', function () { positionSubmit(); });
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () { positionSubmit(); });
+    if (submitButton) submitButton.sync();
+    if (submitSeat) submitSeat.sync();
   }
 
   function lightTrace(item) {
@@ -396,7 +392,7 @@
     if (patternHost) patternHost.presentExercise();
     syncSubmit(); // a fresh encounter never inherits a preview
     arrivalRender();
-    if (arrivalPhase() !== 'song' && dir === 'find-shape') speakPromptName();
+    if (arrivalPhase() !== 'song') speakPromptSentence();
   }
 
   function buildShapeChoices(trio) {
@@ -439,20 +435,23 @@
     });
   }
 
-  /* A tap, either direction: HEAR + PREVIEW only — it speaks the name and
-   * stands the dashed preview; tapping another swaps it. The ✓ alone answers. */
+  /* A tap, either direction: HEAR + PREVIEW only — it answers
+   * (tapResponse: find-name's name, find-shape's pop + pulse)
+   * and stands the dashed preview; tapping another swaps it.
+   * The ✓ alone answers. */
   function onPreviewTap(id, btn) {
     if (btn.disabled || !cur || cur.complete || resultLock) return;
-    /* A spent item keeps its voice (hearing never ends, Word
-     * decoding's spent-picture branch): its tap speaks the name
-     * and that is all — no preview stands for it. */
-    if (ledger().excluded(id)) { speakItemName(id); return; }
+    /* A spent item keeps its answer (hearing never ends, Word
+     * decoding's spent-picture branch): its tap is answered
+     * the same way as any tap in its direction, and that is
+     * all — no preview stands for it. */
+    if (ledger().excluded(id)) { tapResponse(id, btn); return; }
     cur.preview = { id: id };
     Array.prototype.forEach.call(
       document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
         b.classList.toggle('sq-preview', b === btn);
       });
-    speakItemName(id);
+    tapResponse(id, btn);
     syncSubmit();
   }
   function onShapeTap(id, btn) { onPreviewTap(id, btn); }
@@ -476,8 +475,8 @@
    * shape's name spoken once, the clean first-submit spent — AND
    * the submitted item is spent in the shared ledger: excluded
    * from preview and submit for the rest of the exercise, every
-   * other item stays live — and still hearable on every tap (the
-   * tap path's spent branch). A spent
+   * other item stays live — and still answerable on every tap
+   * (the tap path's spent branch). A spent
    * item can never stand as a preview; the check below is the
    * same backstop on the submit path. This submit is the scored
    * signal: rotation.record reads cur.clean at completion, and
