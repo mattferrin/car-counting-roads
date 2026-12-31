@@ -189,6 +189,56 @@ body:has(> .page .stacked-garages) .pill.sound[data-sound-state="unavailable"]::
 @media (prefers-reduced-motion: reduce) {
   body:has(> .page .stacked-garages) .pill.sound[data-sound-state="loading"]::after {animation:none;border-color:var(--mh-control-ink);opacity:.55;}
 }
+/* Solve sound faces (Repro 11, 2026-12-30): the corner
+ * toggle's three faces in the app's own grammar, driven
+ * by solve-sound.js's dataset state on the three Solve
+ * boards. WORKING (ready) is the live button as always.
+ * OFF (failed, muted): flat — no raised ledge — with the
+ * speaker grey, so off reads at a glance and at kid
+ * distance. LOADING: flat and grey too, the icon's own
+ * arcs building one by one in a loop (a left-to-right
+ * reveal — the in-progress read, never a foreign
+ * spinner); static under reduced motion. The muted
+ * seat's ghost (.ss-ghost, built by solve-framing.js
+ * inside the sound-off note) is the same flat grey
+ * speaker in the app's dashed placeholder outline. */
+body:has(> .page .cq-board) .pill.sound[data-sound-state="failed"],
+body:has(> .page .wq-board) .pill.sound[data-sound-state="failed"],
+body:has(> .page .sq-board) .pill.sound[data-sound-state="failed"],
+body:has(> .page .cq-board) .pill.sound[data-sound-state="muted"],
+body:has(> .page .wq-board) .pill.sound[data-sound-state="muted"],
+body:has(> .page .sq-board) .pill.sound[data-sound-state="muted"],
+body:has(> .page .cq-board) .pill.sound[data-sound-state="loading"],
+body:has(> .page .wq-board) .pill.sound[data-sound-state="loading"],
+body:has(> .page .sq-board) .pill.sound[data-sound-state="loading"] {box-shadow:none;}
+body:has(> .page .cq-board) .pill.sound[data-sound-state="failed"] .lt-icon,
+body:has(> .page .wq-board) .pill.sound[data-sound-state="failed"] .lt-icon,
+body:has(> .page .sq-board) .pill.sound[data-sound-state="failed"] .lt-icon,
+body:has(> .page .cq-board) .pill.sound[data-sound-state="muted"] .lt-icon,
+body:has(> .page .wq-board) .pill.sound[data-sound-state="muted"] .lt-icon,
+body:has(> .page .sq-board) .pill.sound[data-sound-state="muted"] .lt-icon,
+body:has(> .page .cq-board) .pill.sound[data-sound-state="loading"] .lt-icon,
+body:has(> .page .wq-board) .pill.sound[data-sound-state="loading"] .lt-icon,
+body:has(> .page .sq-board) .pill.sound[data-sound-state="loading"] .lt-icon {filter:grayscale(1);}
+body:has(> .page .cq-board) .pill.sound[data-sound-state="loading"] .lt-icon,
+body:has(> .page .wq-board) .pill.sound[data-sound-state="loading"] .lt-icon,
+body:has(> .page .sq-board) .pill.sound[data-sound-state="loading"] .lt-icon {animation:ss-arcs-build 1.8s ease-in-out infinite;}
+@keyframes ss-arcs-build {
+  0% {clip-path:inset(0 46% 0 0);}
+  35% {clip-path:inset(0 24% 0 0);}
+  60%, 100% {clip-path:inset(0 0 0 0);}
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(> .page .cq-board) .pill.sound[data-sound-state="loading"] .lt-icon,
+  body:has(> .page .wq-board) .pill.sound[data-sound-state="loading"] .lt-icon,
+  body:has(> .page .sq-board) .pill.sound[data-sound-state="loading"] .lt-icon {animation:none;}
+}
+body:has(> .page .cq-board) .ss-ghost,
+body:has(> .page .wq-board) .ss-ghost,
+body:has(> .page .sq-board) .ss-ghost {display:inline-flex;align-items:center;justify-content:center;width:34px;height:24px;margin-right:6px;border:2px dashed var(--mh-line);border-radius:999px;vertical-align:middle;}
+body:has(> .page .cq-board) .ss-ghost .lt-icon,
+body:has(> .page .wq-board) .ss-ghost .lt-icon,
+body:has(> .page .sq-board) .ss-ghost .lt-icon {width:17px;height:17px;filter:grayscale(1);opacity:.75;}
 body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(odd) {background:var(--mh-mist);}
 body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(even) {background:var(--mh-blush);}
 /* Explore's two wheel windows encode place value, not world identity.

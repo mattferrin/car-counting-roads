@@ -1,0 +1,273 @@
+'use strict';
+/* TRUTHFUL SOUND STATE — RECOVERY (Repros #12–#17, Matt,
+ * 2026-12-30 evening). The acceptance Matt named: "as
+ * many times as I mute and unmute, I cannot get it to
+ * work on this particular page" must be unsayable of
+ * every Solve page.
+ *
+ * THE WEDGE: a context that resume() will never run —
+ * the iOS 'interrupted' shape (call, Siri, lock, app
+ * switch) — modelled as a context class whose instances
+ * stay suspended until one of them has been CLOSED:
+ * only replacement runs. The old retry re-asked the
+ * wedged thing (no latch reset, no resume, no
+ * replacement), so recovery was incidental. The reset
+ * retry (the failed tap, the un-mute, the first tap)
+ * must restore DEMONSTRATED playback in-page, without a
+ * reload, on Count, Word AND Shapes alike (parity,
+ * Repro 17), repeatedly.
+ *
+ * Also pinned: Repro 13's heal on the real Word page
+ * (a chant that demonstrably plays clears a landed
+ * failed verdict with no tap), Repro 14's
+ * inexpressibility (a tap on the off face is a reset
+ * retry, never a mute — the mute is reachable only from
+ * the working display the heal restores), Repro 15's
+ * first-tap standard (a true mute's un-mute restores
+ * demonstrated playback on the FIRST tap), and Repro
+ * 16's session flow (a proven session's next page
+ * presents WORKING, never OFF, even with its own song
+ * locked out; and a fresh page's un-mute works first
+ * tap).
+ * Run with NODE_PATH=<jsdom>. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+let checks = 0;
+const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const ok = (v, m) => { assert.ok(v, m); checks++; };
+const { JSDOM, read, sleep, until, FakeAudioContext, fakeFetch, flush,
+  ClockCtx, LockedClockCtx, UnlockableClockCtx, songSources, notFound,
+  countHtml, countScripts, bootCount, toggle, toggleState,
+  wordHtml, wordScripts, WordCtx, bootWord, LockedCtx, UnlockableWordCtx,
+  shapeHtml, shapeScripts, bootShape } =
+  require('./test-helpers/sound-state-harness.cjs');
+
+/* A wedged context (the iOS 'interrupted' shape):
+ * created suspended, resume() never takes — until some
+ * context has been CLOSED, after which replacements are
+ * created running. Only the reset's close-and-replace
+ * can clear it; nothing else in the page can. */
+class WedgeCtx extends ClockCtx {
+  constructor() {
+    super();
+    this.state = WedgeCtx.replaced ? 'running' : 'suspended';
+    if (!WedgeCtx.replaced) this._frozen = 0;
+  }
+  resume() {
+    if (WedgeCtx.replaced) this.state = 'running';
+    return Promise.resolve();
+  }
+  close() {
+    WedgeCtx.replaced = true;
+    this.state = 'closed';
+    return Promise.resolve();
+  }
+}
+WedgeCtx.replaced = false;
+class WedgeWordCtx extends WordCtx {
+  constructor() {
+    super();
+    this.state = WedgeWordCtx.replaced ? 'running' : 'suspended';
+    if (!WedgeWordCtx.replaced) this._frozenVal = 0;
+  }
+  resume() {
+    if (WedgeWordCtx.replaced) {
+      this.state = 'running';
+      this._frozenVal = undefined;
+      this._t0 = Date.now();
+    }
+    return Promise.resolve();
+  }
+  close() {
+    WedgeWordCtx.replaced = true;
+    this.state = 'closed';
+    return Promise.resolve();
+  }
+}
+WedgeWordCtx.replaced = false;
+function startedSources() {
+  let n = 0;
+  for (const ctx of FakeAudioContext.instances) n += ctx.sources.length;
+  return n;
+}
+function wedgeAll() {
+  WedgeCtx.replaced = false;
+  for (const ctx of FakeAudioContext.instances) {
+    if (ctx.state === 'running') ctx.suspend();
+  }
+}
+
+/* Repros 12/17, Count: from the wedged state, the
+ * un-mute/retry gesture restores DEMONSTRATED playback
+ * in-page — twice, the second time after a mid-page
+ * re-wedge and a full mute cycle. */
+async function countWedgeRecovery() {
+  WedgeCtx.replaced = false;
+  const dom = bootCount(null, { ctx: WedgeCtx });
+  const doc = dom.window.document;
+  await until(() => toggleState(dom) === 'failed',
+    'wedge count: the wedged entry judges failed');
+  toggle(doc).click();
+  eq(toggleState(dom), 'loading',
+    'wedge count: LOADING from the tap');
+  await until(() => toggleState(dom) === 'ready',
+    'wedge count: the reset restores WORKING', 15000);
+  let before = startedSources();
+  doc.getElementById('chant-replay').click();
+  await until(() => startedSources() > before,
+    'wedge count: Hear again demonstrably sounds after recovery');
+  /* wedge it again, mid-page */
+  wedgeAll();
+  toggle(doc).click();
+  eq(toggleState(dom), 'muted',
+    'wedge count: the mute from a working display still mutes');
+  toggle(doc).click();
+  await until(() => toggleState(dom) === 'ready',
+    'wedge count: the un-mute resets and restores WORKING again', 15000);
+  before = startedSources();
+  doc.getElementById('chant-replay').click();
+  await until(() => startedSources() > before,
+    'wedge count: Hear again sounds after the second recovery');
+  dom.window.close();
+}
+
+/* Repros 12/17, Word: the same recovery on the chant
+ * page — its voices ride their own context, its song
+ * the transport's; the one reset path clears both. */
+async function wordWedgeRecovery() {
+  WedgeWordCtx.replaced = false;
+  const dom = bootWord(false, { ctx: WedgeWordCtx });
+  const doc = dom.window.document;
+  await until(() => dom.window.ReadingQuest.soundState() === 'failed',
+    'wedge word: the wedged entry judges failed');
+  doc.getElementById('sound-toggle').click();
+  await until(() => dom.window.ReadingQuest.soundState() === 'ready',
+    'wedge word: the reset restores WORKING', 15000);
+  await until(() => doc.querySelector('[data-letter]'),
+    'wedge word: the keyboard is built', 15000);
+  const before = WordCtx.sources.length;
+  doc.querySelector('[data-letter]').click();
+  await until(() => WordCtx.sources.length > before,
+    'wedge word: a letter demonstrably sounds after recovery');
+  dom.window.close();
+}
+
+/* Repro 17, Shapes: the page whose lever was dead on
+ * device. The same wedged recovery must hold here —
+ * parity, not a per-page accident. */
+async function shapeWedgeRecovery() {
+  WedgeCtx.replaced = false;
+  const dom = bootShape(null, { ctx: WedgeCtx });
+  const doc = dom.window.document;
+  await until(() => dom.window.ShapeQuest.soundState() === 'failed',
+    'wedge shapes: the wedged entry judges failed');
+  doc.getElementById('sound-toggle').click();
+  await until(() => dom.window.ShapeQuest.soundState() === 'ready',
+    'wedge shapes: the reset restores WORKING', 15000);
+  const before = startedSources();
+  doc.querySelector('#shape-choices button').click();
+  await until(() => startedSources() > before,
+    'wedge shapes: a choice demonstrably sounds after recovery');
+  dom.window.close();
+}
+
+/* Repros 13+14+15 on the real Word page: the chant
+ * demonstrably plays under a landed failed verdict —
+ * the verdict heals with no tap on the icon; the icon,
+ * now truthfully showing WORKING, mutes on tap (the
+ * only mute there is); one un-mute tap restores
+ * demonstrated playback. */
+async function wordHealThenTap() {
+  UnlockableWordCtx.gesture = false;
+  const dom = bootWord(false, { ctx: UnlockableWordCtx });
+  const doc = dom.window.document;
+  await until(() => dom.window.ReadingQuest.soundState() === 'failed',
+    'heal: the locked arrival judges failed');
+  UnlockableWordCtx.gesture = true;
+  await until(() => doc.querySelector('[data-letter]'),
+    'heal: the keyboard is built', 15000);
+  doc.querySelector('[data-letter]').click();
+  await until(() => WordCtx.sources.length > 0,
+    'heal: the letter demonstrably sounds under the failed state');
+  await until(() => dom.window.ReadingQuest.soundState() === 'ready',
+    'heal: the verdict clears with NO tap on the icon (Repro 13)');
+  eq(doc.getElementById('wq-muted-note').hidden, true,
+    'heal: the note retires');
+  eq(doc.getElementById('chant-replay').hidden, false,
+    'heal: Hear again returns');
+  doc.getElementById('sound-toggle').click();
+  eq(dom.window.ReadingQuest.soundState(), 'muted',
+    'tap: from the WORKING display the tap mutes (Repro 14)');
+  doc.getElementById('sound-toggle').click();
+  await until(() => dom.window.ReadingQuest.soundState() === 'ready',
+    'tap: ONE un-mute tap restores WORKING (Repro 15)');
+  const beforeTap = WordCtx.sources.length;
+  doc.querySelector('[data-letter]').click();
+  await until(() => WordCtx.sources.length > beforeTap,
+    'tap: sound demonstrably plays after the un-mute');
+  UnlockableWordCtx.gesture = false;
+  dom.window.close();
+}
+
+/* Repro 16: WORKING is a session fact. Page A proves
+ * sound and writes the proof; page B (Shapes, its own
+ * song locked out) inherits it — WORKING, never OFF,
+ * its Start seat kept. */
+async function sessionFlow() {
+  const a = bootWord(false, {});
+  await until(() => a.window.ReadingQuest.soundState() === 'ready',
+    'session: page A proves sound');
+  eq(a.window.sessionStorage.getItem('mathachoo:sound-proven'), '1',
+    'session: page A writes the proof');
+  a.window.close();
+  const dom = bootShape(null, { ctx: LockedClockCtx, proof: true });
+  const doc = dom.window.document;
+  let sawFailed = false;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 9000) {
+    const st = dom.window.ShapeQuest.soundState();
+    if (st === 'failed') { sawFailed = true; break; }
+    if (st === 'ready') break;
+    await sleep(25);
+  }
+  eq(sawFailed, false, 'session: page B never presents OFF');
+  await until(() => dom.window.ShapeQuest.soundState() === 'ready',
+    'session: page B presents WORKING on the inherited proof');
+  await until(() => doc.getElementById('chant-replay').hidden === false,
+    'session: page B keeps its Start seat (no failed exit)', 15000);
+  dom.window.close();
+}
+
+/* Repro 16(b): a FRESH page (no proof) judged failed —
+ * one un-mute tap on the icon restores demonstrated
+ * playback, first tap, on Shapes. */
+async function shapesFreshUnmute() {
+  UnlockableClockCtx.gesture = false;
+  const dom = bootShape(null, { ctx: UnlockableClockCtx });
+  const doc = dom.window.document;
+  await until(() => dom.window.ShapeQuest.soundState() === 'failed',
+    'fresh shapes: the locked entry judges failed');
+  UnlockableClockCtx.gesture = true;
+  doc.getElementById('sound-toggle').click();
+  await until(() => dom.window.ShapeQuest.soundState() === 'ready',
+    'fresh shapes: ONE un-mute tap restores WORKING', 15000);
+  const before = startedSources();
+  doc.querySelector('#shape-choices button').click();
+  await until(() => startedSources() > before,
+    'fresh shapes: a choice demonstrably sounds after the tap');
+  UnlockableClockCtx.gesture = false;
+  dom.window.close();
+}
+
+async function main() {
+  await countWedgeRecovery();
+  await wordWedgeRecovery();
+  await shapeWedgeRecovery();
+  await wordHealThenTap();
+  await sessionFlow();
+  await shapesFreshUnmute();
+  console.log('sound-state-recovery.test.cjs: ' + checks + ' checks passed');
+}
+main().catch((e) => { console.error(e); process.exit(1); });

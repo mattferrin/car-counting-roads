@@ -129,6 +129,71 @@ function create(options){
 
   function resetUnlock() { state.unlockRefused = false; state.unlockPromise = null; state.unlockSettled = false; }
 
+  /* The silent prime: a one-sample buffer started on
+   * the context inside the gesture — the belt-and-braces
+   * unlock for builds where resume() alone lags starting
+   * the rendering thread (the classic iOS unlock play).
+   * Inaudible by construction; used by the reset only,
+   * never on the healthy path. */
+  function primeCtx(ctx) {
+    try {
+      var src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, 22050);
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (e) {}
+  }
+
+  /* resetAudio — the genuine reset behind a Solve
+   * un-mute / retry gesture (Repros 12, 14, 16, 17).
+   * The old retry re-asked the wedged thing: it never
+   * reset the unlock latch, never resumed, and never
+   * replaced a context — so a context stuck in iOS's
+   * non-standard 'interrupted' state (call, Siri, lock,
+   * app switch), which resume() alone does not always
+   * clear, stayed dead for the life of the page, and
+   * recovery depended on incidental later resumes.
+   * This door, called synchronously inside the gesture:
+   * drops the latch, resumes; polls briefly; if the
+   * context still is not running — any state other than
+   * 'running', because resume() can resolve while the
+   * context stays suspended — CLOSES it before creating
+   * its replacement (Safari caps a page at about four
+   * live contexts; closing releases the slot) and
+   * resumes the replacement, then primes it. Decoded
+   * buffers are portable across contexts and are kept;
+   * loads that were riding the closed context fail their
+   * bounded races and re-derive on the next ask.
+   * Resolves the final clock (audioClock) for the
+   * caller's proof poll. */
+  function resetAudio() {
+    resetUnlock();
+    var ctx = ensureAudioCtx();
+    if (!ctx) return Promise.resolve(null);
+    if (ctx.state === 'running') { primeCtx(ctx); return Promise.resolve(audioClock()); }
+    try { var r = ctx.resume(); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+    return new Promise(function (resolve) {
+      var began = Date.now();
+      (function poll() {
+        var c = state.audioCtx;
+        if (c && c.state === 'running') { primeCtx(c); resolve(audioClock()); return; }
+        if (Date.now() - began < 350) { setTimeout(poll, 50); return; }
+        var old = state.audioCtx;
+        try { if (old && old.close) old.close(); } catch (e) {}
+        if (state.audioCtx === old) state.audioCtx = null;
+        var fresh = ensureAudioCtx();
+        if (!fresh) { resolve(null); return; }
+        try { var r2 = fresh.resume(); if (r2 && r2.catch) r2.catch(function () {}); } catch (e) {}
+        var began2 = Date.now();
+        (function poll2() {
+          if (fresh.state === 'running') { primeCtx(fresh); resolve(audioClock()); return; }
+          if (Date.now() - began2 > 600) { resolve(audioClock()); return; }
+          setTimeout(poll2, 50);
+        })();
+      })();
+    });
+  }
+
   /* Fetch + decode do not need a running context (only playback
    * does), so warming never waits for the unlock: decoded and
    * playable are different states, and the earliest decode is
@@ -2303,12 +2368,12 @@ function create(options){
   function soundTap(){
     var st=soundState();
     if(st==='off')return 'unmute';
-    if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
+    if(st==='unavailable'){state.audioDegraded=false;state.audioDegradedShown=false;state.audioNeverStarted=false;resetAudio();retrySpritesNow();updateSoundToggle();return 'retry';}
     var ctx=state.audioCtx;
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,findOutWhyLoaded:findOutWhyLoaded,lookAgainLoaded:lookAgainLoaded,audioClock:audioClock,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyAttempt:findOutWhyAttempt,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,resetAudio:resetAudio,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,findOutWhyLoaded:findOutWhyLoaded,lookAgainLoaded:lookAgainLoaded,audioClock:audioClock,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyAttempt:findOutWhyAttempt,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });

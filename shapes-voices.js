@@ -36,6 +36,7 @@
     var transport = root.CountingVoices.transport({
       soundOn: soundOn,
       chantToken: getToken,
+      onSound: deps.onSound || function () {},
       report: deps.report || function () {}
     });
 
@@ -155,6 +156,7 @@
       speakChant: speakChant,
       speakCorrectResponse: speakCorrectResponse,
       loadEssential: loadEssential,
+      resetCtx: function () { transport.resetCtx(); },
       stop: function () { transport.stop(); },
       warm: function () { transport.warm(); },
       capable: function () { return transport.capable(); },

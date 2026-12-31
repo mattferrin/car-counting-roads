@@ -49,8 +49,14 @@
          * never named — the old session firstPick named
          * one, and it survived restore. */
         var openingId = session.rotation.openingId;
-        return openingId
-          ? deps.party.playOpening('wq-1-' + openingId) : null;
+        if (!openingId) return null;
+        /* A fresh entry's attempt (see playOpeningFresh
+         * in word-quest-celebration.js): a claim a
+         * previous document in this tab took must not
+         * refuse this arrival's song. */
+        return deps.party.playOpeningFresh
+          ? deps.party.playOpeningFresh('wq-1-' + openingId)
+          : deps.party.playOpening('wq-1-' + openingId);
       },
       judgeSound: deps.judgeSound,
       isPlaying: function () { return deps.party.openingPlaying(); },

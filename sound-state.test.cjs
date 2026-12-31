@@ -59,11 +59,10 @@ function stateMachine() {
   btn.innerHTML = '<svg><use href="#lt-controls-sound-on"></use></svg>';
   doc.body.appendChild(btn);
   let retries = 0, hurries = 0;
-  const t = dom.window.SolveSound.create({
-    button: () => btn,
-    voices: () => null,
+  const retryResets = [];
+  const t = dom.window.SolveSound.create({ button: () => btn, voices: () => null,
     party: () => ({ cancelAudio: () => {} }),
-    retry: () => { retries++; },
+    retry: (reset) => { retries++; retryResets.push(!!reset); },
     hurry: () => { hurries++; } });
   t.update(); // the controllers' boot duty
   eq(t.state(), 'ready', 'state: a fresh toggle is ready');
@@ -77,27 +76,76 @@ function stateMachine() {
   t.setJudged('failed');
   eq(t.state(), 'failed', 'state: a failed verdict is its own state');
   eq(t.effectiveMuted(), true, 'state: failed renders as muted');
-  eq(btn.getAttribute('aria-label'), 'Sound off',
-    'state: the failed icon shows off');
-  eq(btn.getAttribute('aria-pressed'), 'true',
-    'state: the user setting is untouched by the verdict');
-  eq(btn.querySelector('use').getAttribute('href'), '#lt-controls-sound-off',
-    'state: the failed icon is the off icon');
+  eq(btn.getAttribute('aria-label'), 'Sound off', 'state: the failed icon shows off');
+  eq(btn.getAttribute('aria-pressed'), 'true', 'state: the user setting is untouched by the verdict');
+  eq(btn.querySelector('use').getAttribute('href'), '#lt-controls-sound-off', 'state: the failed icon is the off icon');
   btn.click();
   eq(retries, 1, 'tap: a failed tap retries the load');
+  eq(retryResets[0], true, 'tap: the failed tap is a RESET retry (Repros 12/14)');
   eq(t.on(), true, 'tap: the retry never toggles the preference');
   eq(t.state(), 'loading', 'tap: the retry returns the state to loading');
   t.setJudged('ready');
   eq(t.state(), 'ready', 'state: a successful retry restores ready');
-  eq(btn.querySelector('use').getAttribute('href'), '#lt-controls-sound-on',
-    'state: and the icon turns back on');
+  eq(btn.querySelector('use').getAttribute('href'), '#lt-controls-sound-on', 'state: and the icon turns back on');
   btn.click(); // mute, in ready
   eq(t.state(), 'muted', 'tap: a ready tap mutes');
   t.setJudged('failed'); t.setJudged('ready');
   eq(t.state(), 'muted',
     'state: recovery from failure NEVER un-mutes the user');
   btn.click();
-  eq(t.state(), 'ready', 'tap: a muted tap un-mutes');
+  eq(t.state(), 'loading',
+    'tap: a muted tap un-mutes into LOADING, never straight to on (Repro 11)');
+  eq(t.on(), true, 'tap: the un-mute restores the preference at once');
+  eq(retries, 2, 'tap: the un-mute re-judges the exercise');
+  eq(retryResets[1], true, 'tap: the un-mute is a RESET retry (Repros 12/16/17)');
+  t.setJudged('ready');
+  eq(t.state(), 'ready', 'tap: the un-mute verdict lands WORKING');
+  /* Repro 10: the first tap ANYWHERE on a failed
+   * exercise re-judges it — the unlock gesture. */
+  t.setJudged('failed');
+  doc.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
+  eq(retries, 3, 'tap: a pointerdown on a failed exercise re-judges it');
+  eq(retryResets[2], true, 'tap: the first-tap re-judgement is a RESET retry too');
+  eq(t.state(), 'loading', 'tap: the re-judgement returns the state to loading');
+  eq(t.on(), true, 'tap: the re-judgement never touches the preference');
+  dom.window.close();
+}
+
+/* Repro 11: un-mute NEVER flips straight to on. The tap
+ * shows LOADING and re-judges; the verdict lands
+ * WORKING, or falls back to OFF — never an unverified
+ * on, and the fallback never rewrites the preference. */
+function unmuteFaces() {
+  const dom = new JSDOM('<!DOCTYPE html><body></body>', {
+    url: 'https://mathachoo.com/test/', runScripts: 'dangerously' });
+  dom.window.eval(read('solve-sound.js'));
+  const doc = dom.window.document;
+  const btn = doc.createElement('button');
+  btn.innerHTML = '<svg><use href="#lt-controls-sound-on"></use></svg>';
+  doc.body.appendChild(btn);
+  let retries = 0;
+  const t = dom.window.SolveSound.create({
+    button: () => btn,
+    voices: () => null,
+    party: () => ({ cancelAudio: () => {} }),
+    retry: () => { retries++; },
+    hurry: () => {} });
+  t.update();
+  btn.click();
+  eq(t.state(), 'muted', 'un-mute: the mute tap still mutes at once');
+  btn.click();
+  eq(retries, 1, 'un-mute: the tap re-judges the exercise');
+  eq(t.state(), 'loading',
+    'un-mute: the face is LOADING from the tap, not on');
+  eq(btn.getAttribute('aria-label'), 'Getting sound ready',
+    'un-mute: the loading face is labelled as getting ready');
+  eq(btn.dataset.soundState, 'loading',
+    'un-mute: the dataset carries the loading face');
+  t.setJudged('failed');
+  eq(t.state(), 'failed',
+    'un-mute: nothing demonstrated within the bound falls back to OFF');
+  eq(t.on(), true,
+    'un-mute: the fallback never rewrites the user\u2019s preference');
   dom.window.close();
 }
 
@@ -117,7 +165,7 @@ async function detector() {
   /* healthy set */
   {
     const t = fakeToggle();
-    const j = Judge.create({ toggle: t, boundMs: 150 });
+    const j = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 150 });
     j.judge('ex-1', [{ name: 'song', load: yes },
       { name: 'voices', load: yes }]);
     eq(t.judged, 'pending', 'judge: pending while the set is in flight');
@@ -126,7 +174,7 @@ async function detector() {
   /* partial failure fails the whole exercise */
   {
     const t = fakeToggle();
-    const j = Judge.create({ toggle: t, boundMs: 150 });
+    const j = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 150 });
     j.judge('ex-1', [{ name: 'song', load: no },
       { name: 'voices', load: yes }]);
     await until(() => t.judged === 'failed',
@@ -135,7 +183,7 @@ async function detector() {
   /* a hung probe fails on the bound */
   {
     const t = fakeToggle();
-    const j = Judge.create({ toggle: t, boundMs: 120 });
+    const j = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 120 });
     j.judge('ex-1', [{ name: 'voices', load: () => new Promise(() => {}) }]);
     await until(() => t.judged === 'failed',
       'judge: a probe that never settles fails on the bound');
@@ -143,7 +191,7 @@ async function detector() {
   /* a superseded key's verdict never lands */
   {
     const t = fakeToggle();
-    const j = Judge.create({ toggle: t, boundMs: 400 });
+    const j = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 400 });
     let landA = null;
     j.judge('ex-A', [{ name: 'voices',
       load: () => new Promise((res) => { landA = res; }) }]);
@@ -169,7 +217,7 @@ async function detectorKeys() {
    * opening later declares the voices for the same key. */
   {
     const t = fakeToggle();
-    const j = Judge.create({ toggle: t, boundMs: 150 });
+    const j = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 150 });
     j.judge('wq-1-cat', [{ name: 'song', load: no }]);
     await until(() => t.judged === 'failed', 'judge: the song verdict lands');
     j.judge('wq-1-cat', [{ name: 'voices', load: yes }]);
@@ -191,7 +239,7 @@ async function detectorKeys() {
   /* the next exercise re-judges from scratch, both ways */
   {
     const t = fakeToggle();
-    const j = Judge.create({ toggle: t, boundMs: 150 });
+    const j = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 150 });
     j.judge('ex-1', [{ name: 'voices', load: no }]);
     await until(() => t.judged === 'failed', 'judge: exercise 1 fails');
     j.judge('ex-2', [{ name: 'voices', load: yes }]);
@@ -210,7 +258,7 @@ async function songWatch() {
   dom.window.eval(read('solve-sound-judge.js'));
   const Judge = dom.window.SolveSoundJudge;
   const t = fakeToggle();
-  const j = Judge.create({ toggle: t, boundMs: 2000 });
+  const j = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 2000 });
   function handle(started, promiseOk) {
     return { started, startedAt: Date.now(), durationMs: 19000,
       promise: promiseOk === null
@@ -235,7 +283,7 @@ async function songWatch() {
   {
     const clock = () => ({ state: 'suspended',
       currentTime: 0, sounding: false });
-    const fast = Judge.create({ toggle: t, boundMs: 300 });
+    const fast = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 300 });
     eq(await fast.watchSong(handle(false, null), clock), false,
       'song: an attempt that never starts fails on the bound');
   }
@@ -249,11 +297,176 @@ async function songWatch() {
   dom.window.close();
 }
 
+/* ================= 4. the probes' shapes =================
+ * Repros 9/10: the null-handle rule (an arrival with no
+ * attempt is a failed song, never a substitute load) and
+ * the retry's evidence (load AND a running clock; a later
+ * exercise's ordinary judgement stays load-only). */
+async function probes() {
+  const dom = new JSDOM('<!DOCTYPE html><body></body>', {
+    url: 'https://mathachoo.com/test/', runScripts: 'dangerously' });
+  dom.window.eval(read('solve-sound-judge.js'));
+  const Judge = dom.window.SolveSoundJudge;
+  const t = fakeToggle();
+  const j = Judge.create({ toggle: t, sessionProven: () => false, noteProven: () => {}, boundMs: 300 });
+  const yes = () => Promise.resolve(true);
+  const no = () => Promise.resolve(false);
+  function partyWith(clockState) {
+    return { songLoaded: yes, celebrationSongLoaded: yes, openingClock: () => ({ state: clockState, currentTime: 0, sounding: false }) };
+  }
+  function songProbe(deps) { return j.exerciseProbes(deps).find((p) => p.name === 'song'); }
+  /* arrival + null handle: failed, whatever loads say */
+  {
+    const p = songProbe({ party: partyWith('running'), opening: null, arrival: true, loadVoices: yes });
+    eq(await p.load(false), false,
+      'probes: an arrival with no attempt is a failed song — no substitute load');
+  }
+  /* later exercise + null handle: the load judgement stands */
+  {
+    const p = songProbe({ party: partyWith('suspended'), opening: null, arrival: false, loadVoices: yes });
+    eq(await p.load(false), true,
+      'probes: a later exercise\u2019s song is judged on its load, as before');
+  }
+  /* retry on a still-locked context: load is not evidence */
+  {
+    const p = songProbe({ party: partyWith('suspended'), opening: null, arrival: false, loadVoices: yes });
+    eq(await p.load(true), false,
+      'probes: a retry\u2019s load on a locked context does not clear the verdict');
+  }
+  /* retry once the context runs: load + running clears */
+  {
+    const p = songProbe({ party: partyWith('running'), opening: null, arrival: false, loadVoices: yes });
+    eq(await p.load(true), true,
+      'probes: a retry with the load in hand and the clock running passes');
+  }
+  /* the arrival retry rides the same evidence (load + clock) */
+  {
+    const handle = { started: false, startedAt: 0, durationMs: 19000,
+      promise: new Promise(() => {}) };
+    const p = songProbe({ party: partyWith('running'),
+      opening: handle, arrival: true, loadVoices: yes });
+    eq(await p.load(true), true,
+      'probes: the arrival retry passes on load + running clock');
+    const p2 = songProbe({ party: partyWith('suspended'),
+      opening: handle, arrival: true, loadVoices: yes });
+    eq(await p2.load(true), false,
+      'probes: the arrival retry on a locked context stays failed');
+  }
+  /* hasProbe: the standing-probe guard for re-declarations */
+  {
+    const t2 = fakeToggle();
+    const j2 = Judge.create({ toggle: t2, sessionProven: () => false, noteProven: () => {}, boundMs: 150 });
+    j2.judge('ex-1', [{ name: 'song', load: yes }]);
+    eq(j2.hasProbe('ex-1', 'song'), true,
+      'probes: a declared probe is reported under its key');
+    eq(j2.hasProbe('ex-1', 'voices'), false,
+      'probes: an undeclared name is not');
+    eq(j2.hasProbe('ex-2', 'song'), false,
+      'probes: another key\u2019s probes are not this key\u2019s');
+  }
+  dom.window.close();
+}
+
 async function main() {
   stateMachine();
+  unmuteFaces();
   await detector();
+  await judgeEvidence();
+  await judgeReset();
   await detectorKeys();
   await songWatch();
+  await probes();
   console.log('sound-state.test.cjs: ' + checks + ' checks passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
+async function judgeEvidence() {
+  const dom = new JSDOM('<!DOCTYPE html><body></body>', {
+    url: 'https://mathachoo.com/test/', runScripts: 'dangerously' });
+  dom.window.eval(read('solve-sound-judge.js'));
+  const Judge = dom.window.SolveSoundJudge;
+  const yes = () => Promise.resolve(true);
+  const no = () => Promise.resolve(false);
+  /* session inheritance (Repro 16): a cold failure under a
+   * standing proof publishes ready — the fresh page's song
+   * window may not convict a proven session */
+  {
+    const t = fakeToggle();
+    const j = Judge.create({ toggle: t, boundMs: 150,
+      sessionProven: () => true, noteProven: () => {} });
+    j.judge('ex-1', [{ name: 'song', load: no },
+      { name: 'voices', load: yes }]);
+    await until(() => t.judged === 'ready',
+      'inheritance: a cold song failure under proof stands ready');
+  }
+  /* a landed ready writes the proof */
+  {
+    const t = fakeToggle();
+    let wrote = false;
+    const j = Judge.create({ toggle: t, boundMs: 150,
+      sessionProven: () => false,
+      noteProven: () => { wrote = true; } });
+    j.judge('ex-1', [{ name: 'song', load: yes },
+      { name: 'voices', load: yes }]);
+    await until(() => t.judged === 'ready', 'proof: healthy set ready');
+    eq(wrote, true, 'proof: a demonstrated ready writes the session proof');
+  }
+  /* the playback heal (Repro 13): demonstrated playback
+   * overturns a failed verdict mid-exercise, keyed */
+  {
+    const t = fakeToggle();
+    const j = Judge.create({ toggle: t, boundMs: 150,
+      sessionProven: () => false, noteProven: () => {} });
+    j.judge('ex-1', [{ name: 'song', load: no },
+      { name: 'voices', load: yes }]);
+    await until(() => t.judged === 'failed', 'heal: failed stands first');
+    j.notePlayback('ex-2');
+    eq(t.judged, 'failed',
+      'heal: another key\u2019s playback does not heal this exercise');
+    j.notePlayback('ex-1');
+    eq(t.judged, 'ready',
+      'heal: demonstrated playback clears the verdict at once');
+    /* and demotion by observation (Repro 16): a real play
+     * settling silent convicts even a healed verdict */
+    j.noteSilent('ex-1');
+    eq(t.judged, 'failed',
+      'demote: a silent settle on this page convicts the verdict');
+  }
+  dom.window.close();
+}
+
+async function judgeReset() {
+  const dom = new JSDOM('<!DOCTYPE html><body></body>', {
+    url: 'https://mathachoo.com/test/', runScripts: 'dangerously' });
+  dom.window.eval(read('solve-sound-judge.js'));
+  const Judge = dom.window.SolveSoundJudge;
+  const yes = () => Promise.resolve(true);
+  const no = () => Promise.resolve(false);
+  /* the reset retry: onReset fires synchronously, before
+   * any probe re-runs, and probes hear the reset flag */
+  {
+    const t = fakeToggle();
+    const order = [];
+    const j = Judge.create({ toggle: t, boundMs: 150,
+      sessionProven: () => false, noteProven: () => {},
+      onReset: () => { order.push('reset'); } });
+    j.judge('ex-1', [{ name: 'voices', load: (isRetry, isReset) => {
+      order.push('load:' + isRetry + ':' + isReset);
+      return Promise.resolve(true);
+    } }]);
+    await until(() => t.judged === 'ready', 'reset: healthy first judgement');
+    order.length = 0;
+    j.retry(true);
+    eq(order[0], 'reset',
+      'reset: the reset fires before the probes re-run');
+    await until(() => order.includes('load:true:true'),
+      'reset: the probes hear the reset flag');
+    order.length = 0;
+    j.retry();
+    await until(() => order.includes('load:true:false'),
+      'reset: a plain retry is not a reset run');
+    eq(order.includes('reset'), false,
+      'reset: a plain retry does not fire the reset');
+  }
+  dom.window.close();
+}
