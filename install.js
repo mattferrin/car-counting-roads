@@ -80,7 +80,7 @@
     ],
     silk: [
       ['Tap the ⋮ menu', ''],
-      ['Tap Add to Home Screen', 'Some Fire tablets call it Add to Home.'],
+      ['Tap Add to Home Screen', ''],
       ['Tap Add', 'Then open Mathachoo! from your Home screen.'],
     ],
     other: [
@@ -94,7 +94,7 @@
     iphone: 'Don’t see Add to Home Screen? Scroll to the bottom, tap Edit Actions, and add it. In another app? Open this page in Safari.',
     ipad: 'In another app? Open this page in Safari first.',
     mac: '',
-    silk: 'On a Fire tablet this adds a shortcut, not an app — it opens in Silk, so Silk’s bars may still show. To keep a child in the game, open Mathachoo! and pin it: Settings → Security & Privacy → App Pinning, with a PIN to unpin.',
+    silk: 'On a Fire tablet this adds a shortcut, not an app — it opens in Silk. To keep a child in the game, open Mathachoo! and pin it: Settings → Security & Privacy → App Pinning, with a PIN to unpin.',
     other: 'No install option? Open this page in your regular browser — not inside another app. On Samsung Internet: Add page to → Home screen.',
   };
 
@@ -243,7 +243,7 @@
     },
     inviteSilk: {
       heading: 'Put Mathachoo! on your Home Screen',
-      intro: 'Adds a shortcut on Fire tablets — it opens in Silk, so Silk’s bars may still show.',
+      intro: 'Adds a shortcut on Fire tablets — it opens in Silk.',
     },
     active: {
       heading: 'You’re in app mode!',
