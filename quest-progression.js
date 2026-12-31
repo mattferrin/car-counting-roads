@@ -156,6 +156,10 @@
        * ordinary wins since the last Power lesson or transfer
        * completed (a pair never schedules inside that spacing). */
       inversePairs: 0, inverseLead: null, inverseOnes: null, inverseSpacing: 99,
+      /* A standing planner request for a pair (requestGuided):
+       * the next completion's scheduling honours it like the
+       * win-6 cadence, and a committed pair clears it. */
+      inverseRequested: false,
       /* Super Mystery rotation (2026-12-25 pattern rework): Super
        * is an ordinary scheduler citizen, no longer a pattern
        * choice. superSince counts ordinary exercises since the
@@ -601,7 +605,8 @@
         const inverseRange = !exercise.inverse && !journey.obligation && !journey.reservation &&
           options.inverseRange && options.inverseRange();
         const schedule = inverseRange &&
-          next.wins % 10 === 6 && (next.inversePairs || 0) < 2 &&
+          (next.wins % 10 === 6 || next.inverseRequested === true) &&
+          (next.inversePairs || 0) < 2 &&
           (next.inverseSpacing === undefined || next.inverseSpacing >= 2);
         /* The pair's numbers are drawn at commit time by the
          * caller's planner (the shared selection module's inverse
@@ -628,6 +633,7 @@
             next.inversePairs = (next.inversePairs || 0) + 1;
             next.inverseLead = op;
             next.inverseOnes = inverseOnes;
+            next.inverseRequested = false;
           }
           journey.active = { id: journey.sessionId + ':' + journey.nextId++,
             kind: 'ordinary', operation: op,
@@ -727,6 +733,51 @@
         }
         return result;
       });
+    }
+
+    /* The Solve planner's directive door: raise a guided unit
+     * the planner dealt, through the journey's own machinery —
+     * a Power lesson as an obligation preparePower plans (or
+     * defers without consuming, exactly like a cadence-due
+     * lesson: the deferral's due-operation memory is committed
+     * either way), an Inverse pair as a standing request the
+     * next completion's scheduling honours. Returns whether
+     * the directive stands. No second scheduler is invented:
+     * the obligation and the request ride the same fields the
+     * cadence itself uses. */
+    function requestPowerLesson(journey, operation) {
+      if (journey.active || journey.obligation || journey.reservation ||
+          journey.presentation) return false;
+      journey.obligation = { kind: 'power', operation, problem: null,
+        level: state.lastCompleted && state.lastCompleted.level,
+        range: (state.lastCompleted && state.lastCompleted.range) || null };
+      if (!preparePower(state, journey,
+          state.lastCompleted || { a: 0, b: 0 })) {
+        commit(state);
+        return false;
+      }
+      const enabled = enabledOperations();
+      journey.reservationOperation = enabled.length > 1 &&
+        enabled.includes(operation) ? otherOperation(operation) : operation;
+      commit(state);
+      return true;
+    }
+
+    function requestGuided(kind, operation) {
+      if (!OPERATIONS.includes(operation)) return false;
+      refresh();
+      const journey = state.journey;
+      if (kind === 'power') return requestPowerLesson(journey, operation);
+      if (kind === 'inverse') {
+        if ((state.inversePairs || 0) >= 2) return false;
+        const spacing = state.inverseSpacing === undefined
+          ? 99 : state.inverseSpacing;
+        if (spacing < 2) return false;
+        state.inverseRequested = true;
+        commit(state);
+        return true;
+      }
+      return false;
     }
 
     function settle(id, status) {
@@ -979,7 +1030,7 @@
       start: startWithTelemetry, reserve, changeMode,
       assist: assistWithTelemetry, complete: completeWithTelemetry,
       repair: repairWithTelemetry, settle, offerPattern, patternPlayUpdate,
-      awardPatternBonus, recordSharedWin,
+      awardPatternBonus, recordSharedWin, requestGuided,
       retargetNextOperation, retargetReservationOperation, ensureNextOperation, nextOrdinaryOperation });
   }
 

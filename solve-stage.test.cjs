@@ -236,10 +236,11 @@ function countMatches(src, re) { return (src.match(re) || []).length; }
 }
 {
   /* One deal per page, in its Stage wiring; none in its
-   * controller; forcePlay contained in the rotation.
-   * Comments are stripped first (the controllers' prose
-   * names the door; the scan counts code) — none of these
-   * six files carries a comment marker inside a string. */
+   * controller; forcePlay contained in the rotation and its
+   * Stage wirings. Comments are stripped first (the
+   * controllers' prose names the door; the scan counts
+   * code) — none of these six files carries a comment
+   * marker inside a string. */
   const codeOnly = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, '');
   const dealFiles = { 'count-quest.js': 'count-next.js',
     'word-quest.js': 'word-stage.js', 'shape-quest.js': 'shape-stage.js' };
@@ -253,8 +254,11 @@ function countMatches(src, re) { return (src.match(re) || []).length; }
       'scan (negative control): a second deal call would be caught');
   }
   deep(shippedJs.filter((f) => read(f).includes('forcePlay(')),
-    ['reading-rotation.js'],
-    'scan: forcePlay lives only inside the rotation that owns it');
+    ['count-next.js', 'reading-rotation.js', 'shape-stage.js', 'word-stage.js'],
+    'scan: forcePlay lives only inside the rotation that owns it ' +
+    'and its three Stage wirings — the rotation\u2019s dealing partners, ' +
+    'which discharge the planner\u2019s shown/interest pick through it ' +
+    '(the one bookkeeping); any further caller fails this pin');
 }
 {
   /* One gate releaser per page: the Stage — and ONE

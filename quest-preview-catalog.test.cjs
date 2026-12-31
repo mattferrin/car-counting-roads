@@ -34,6 +34,12 @@ const catalog = JSON.parse(fs.readFileSync(
     deep(catalog.preexisting.map((p) => p.link), [
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=inverse&op=add',
       'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=inverse&op=sub',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=planner&op=add',
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=planner&op=sub',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=planner&op=add&stage=pair',
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=planner&op=sub&stage=pair',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=planner&op=add&stage=due',
+      'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=planner&op=sub&stage=due',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4',
       'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=naked',

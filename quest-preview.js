@@ -94,6 +94,25 @@
  * circle empty beside the Redo return) or `stash` (a pick
  * stands for the current exercise: the pending circle and
  * the Undo return beside it). Entry-only like solve.
+ *
+ * Added 2026-12-30 (the Solve Planner states): kind
+ * `planner` — a Solve plan record (solve-session's own
+ * format) seeded into the overlay with the unified planner
+ * already standing at a named state, built by driving a
+ * real SolvePlanner through its own deals (planFor below),
+ * so the seeded state is one the dealer itself can reach.
+ * Its `stage` key names the state: `lesson` (the default —
+ * a Power lesson for the link's operation is the standing
+ * deal: finish the exercise on screen, press Next, and the
+ * planner's directive raises the lesson on this page),
+ * `pair` (an Inverse pair's first half is the standing
+ * deal: Next plants the pair request, and the pair itself
+ * starts after the following completion), or `due` (the
+ * link's operation has never been served and its first
+ * service stands at the coverage deadline's edge — the
+ * window's last slots, where only deadline pressure can
+ * have brought it).
+ * Entry-only like solve: capture never names it.
  */
 (function (root) {
   'use strict';
@@ -146,7 +165,7 @@
    * fragment — capturing an untouched reset state yields no
    * fragment at all. */
   /* Kinds whose link names an operation. */
-  var OP_KINDS = { power: true, solve: true, super: true, landing: true, inverse: true, pattern: true };
+  var OP_KINDS = { power: true, solve: true, super: true, landing: true, inverse: true, pattern: true, planner: true };
 
   /* The trailing optional keys, in canonical order: range,
    * seed, theme — each present only when it differs from the
@@ -157,6 +176,18 @@
     if (spec.theme && theme !== defaultTheme(Profiles)) parts.push('theme=' + theme);
   }
 
+  /* The stage a canonical fragment names, or null: each
+   * staged kind omits its default stage (super's promise,
+   * pattern's empty, planner's lesson) and names the rest. */
+  function stagePart(spec) {
+    if (spec.kind === 'super' && spec.stage === 'dialog') return 'dialog';
+    if (spec.kind === 'pattern' && spec.stage === 'stash') return 'stash';
+    if (spec.kind === 'planner' && spec.stage && spec.stage !== 'lesson') {
+      return spec.stage;
+    }
+    return null;
+  }
+
   function buildFragment(spec, Profiles) {
     if (!spec || !spec.kind) return '';
     var range = spec.range || defaultRange(Profiles);
@@ -165,8 +196,8 @@
     if (spec.kind === 'reset' && isDefaultRange && !spec.theme) return '';
     var parts = ['v=' + VERSION, 'kind=' + spec.kind];
     if (OP_KINDS[spec.kind]) parts.push('op=' + OPERATION_KEYS[spec.operation]);
-    if (spec.kind === 'super' && spec.stage === 'dialog') parts.push('stage=dialog');
-    if (spec.kind === 'pattern' && spec.stage === 'stash') parts.push('stage=stash');
+    var stage = stagePart(spec);
+    if (stage) parts.push('stage=' + stage);
     pushOptionalParts(parts, spec, range, theme, isDefaultRange, Profiles);
     return '#' + parts.join('&');
   }
@@ -338,6 +369,69 @@
     return { session: session, pair: pair };
   }
 
+  /* The Solve plan record a kind=planner link seeds
+   * (solve-session's own format, the planner branch of
+   * begin): an all-enabled configuration driven through a
+   * real planner's own deals until the standing deal IS the
+   * stage the link names, so the seeded state is one the
+   * dealer itself reaches — never a hand-assembled snapshot.
+   * `due` is the only stage a single drive may miss (the
+   * operation's first service can land well before its
+   * deadline), so the drive retries under derived seeds,
+   * deterministically from the link's seed. deps:
+   * { createPlanner, deriveTable,
+   * guidedEligibility(range, operations) }. */
+  function planFor(spec, deps) {
+    var range = spec.range || { lower: 0, upper: 20 };
+    var elig = deps.guidedEligibility(range, ['addition', 'cancellation']);
+    var baseCfg = {
+      mathOperations: ['addition', 'cancellation'],
+      countOperations: ['encoding', 'decoding'],
+      wordOperations: ['encoding', 'decoding'],
+      shapesOperations: ['find-shape', 'find-name'],
+      guided: true, powerEligible: !!elig.power,
+      pairEligible: !!elig.pair, superEnabled: true };
+    var type = spec.operation === 'addition' ? 'add' : 'sub';
+    var window = deps.deriveTable(baseCfg).window;
+    function captured(deal, planner) {
+      if (!deal) return false;
+      if (spec.stage === 'pair') {
+        return deal.kind === 'pair-1' && deal.operation === spec.operation;
+      }
+      if (spec.stage === 'due') {
+        /* The first service standing at the deadline's edge:
+         * the coverage window's last two slots (with every
+         * subject on the window is 14), where only deadline
+         * pressure — not the ledger — can have brought it. */
+        return deal.type === type && deal.slot >= window - 1 &&
+          planner.snapshot().served[type] === 1;
+      }
+      return deal.kind === 'lesson' && deal.operation === spec.operation;
+    }
+    for (var attempt = 0; attempt < 200; attempt++) {
+      var cfg = Object.assign({}, baseCfg,
+        { rng: mulberry32(spec.seed * 1000 + attempt) });
+      var planner = deps.createPlanner(cfg);
+      var deal = null;
+      for (var i = 0; i < 40 && !captured(deal, planner); i++) {
+        deal = planner.deal();
+      }
+      if (!captured(deal, planner)) continue;
+      return {
+        v: 1, subjects: ['numbers', 'counting', 'words', 'shapes'],
+        turn: deal.slot - 1,
+        mathPage: spec.operation === 'cancellation'
+          ? 'cancellation-quest.html' : 'addition-quest.html',
+        theme: spec.theme || 'cars',
+        wordMode: 'encoding', wordSnapshot: null, pendingWord: false,
+        countMode: 'encoding', countSnapshot: null, pendingCount: false,
+        shapesSnapshot: null, pendingShapes: false,
+        planner: { cfg: baseCfg, state: planner.snapshot() },
+        deal: deal };
+    }
+    return null;
+  }
+
   /* Capture: derive the canonical fragment from a live config +
    * session record pair (the same records the game persists).
    * A fresh untouched record pair captures to the empty link; a
@@ -395,7 +489,8 @@
     SOLVE_PROBLEMS: SOLVE_PROBLEMS, LANDING_PROBLEMS: LANDING_PROBLEMS,
     mulberry32: mulberry32, parseFragment: parseFragment,
     buildFragment: buildFragment, configFor: configFor,
-    sessionFor: sessionFor, captureFragment: captureFragment,
+    sessionFor: sessionFor, planFor: planFor,
+    captureFragment: captureFragment,
     createOverlayStorage: createOverlayStorage, active: false, spec: null };
   root.QuestPreview = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -431,6 +526,23 @@
   var configKey = Profiles.configStorageKeyFor(location.pathname);
   var seedRecords = {};
   seedRecords[sessionScope] = JSON.stringify(built.session);
+  if (spec.kind === 'planner' && root.SolvePlanner && root.QuestRange) {
+    /* The plan record lives in session storage under
+     * solve-session's own key for this environment (the
+     * preview pages are /test/ pages by the gate above, so
+     * the key is the /test/ one); solve-session reads it
+     * back through its own read() when the page's Next
+     * boundary settles the standing deal. */
+    var seededPlan = planFor(spec, {
+      createPlanner: function (cfg) { return root.SolvePlanner.create(cfg); },
+      deriveTable: function (cfg) { return root.SolvePlanner.deriveTable(cfg); },
+      guidedEligibility: function (range, ops) {
+        return root.SolvePlanner.guidedEligibility(root.QuestRange, range, ops);
+      } });
+    if (seededPlan) {
+      seedRecords['solve-session:/test/'] = JSON.stringify(seededPlan);
+    }
+  }
   var sessionOverlay = createOverlayStorage(seedRecords);
   var localOverlay = createOverlayStorage({});
   localOverlay.setItem(configKey, JSON.stringify(config));

@@ -3764,7 +3764,16 @@
        * draw is next — the shared session plan may hand the
        * session to a word turn. Every other case plays on here. */
       if (window.SolveSession && SolveSession.advanceFrom('numbers',
-        { page: 'addition-quest.html', theme: theme })) return;
+        { page: 'addition-quest.html', theme: theme,
+          served: exercise ? { kind: exercise.kind,
+            operation: exercise.operation,
+            inverse: exercise.inverse || 0, mode: exercise.mode }
+            : undefined })) return;
+      /* The Solve planner's guided directive (quest-planners.js):
+       * a lesson or pair first half the plan dealt for this visit
+       * is raised through the journey's own machinery before a
+       * fresh ordinary draw. */
+      if (questPlanners.consumePlannerDirective()) return;
       newRandomProblem();
     });
     if (superMysteryBtn) superMysteryBtn.addEventListener('click', function () {
