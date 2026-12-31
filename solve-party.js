@@ -98,6 +98,23 @@
      * that double-reports can never present twice, and a
      * chain that never reports is presented by the bound
      * above, as interrupted. */
+    /* The celebration scroll guarantee (Matt, 2026-12-30):
+     * a presentation this contract commits must begin in
+     * view — the celebration and its Next — so the commit
+     * frames them through the shared celebration module's
+     * one helper (QuestCelebration.scrollToCelebration),
+     * once, right after present() stages them: the pages'
+     * present unhides the banner and Next and stages the
+     * celebration synchronously. The contract's bounded
+     * fallback presents through this same done, so a
+     * fallback presentation is framed too. */
+    function frameCelebration() {
+      var QC = root.QuestCelebration;
+      if (!QC || !QC.scrollToCelebration) return;
+      try {
+        QC.scrollToCelebration(deps.banner, deps.next, reducedMotion);
+      } catch (e) { /* framing never breaks a presentation */ }
+    }
     var commitSeq = 0;
     function celebrateCommitted(commit) {
       if (!commit) return;
@@ -113,6 +130,7 @@
         presented = true;
         root.clearTimeout(boundTimer);
         if (commit.present) commit.present(interrupted === true);
+        frameCelebration();
       }
       try {
         if (commit.praise) commit.praise(done);

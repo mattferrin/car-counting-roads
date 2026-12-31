@@ -117,6 +117,26 @@
       fallbackCelebration = null;
       handle.cancel();
     }
+    /* The celebration scroll guarantee (Matt, 2026-12-30):
+     * every presentation this door commits must begin in
+     * view — the celebration and its Next — so once the
+     * presentation is staged (shared controller, illustrated
+     * fallback, or the no-code failsafe), the banner is
+     * framed through the shared celebration module's one
+     * helper (QuestCelebration.scrollToCelebration), exactly
+     * once per presentRequired call. The banner is the
+     * celebration's home on both quests: showVictory unhides
+     * it (and Next, its child) before calling here, the
+     * controller stages its display inside it, and the
+     * fallback presents into it. */
+    function frameCelebration() {
+      var QC = window.QuestCelebration;
+      var banner = deps.celebrateBanner && deps.celebrateBanner();
+      if (!QC || !QC.scrollToCelebration || !banner) return;
+      try {
+        QC.scrollToCelebration(banner, null, deps.reducedMotion);
+      } catch (e) { /* framing never breaks a presentation */ }
+    }
     function presentRequired(info) {
       var celebration = deps.celebration();
       if (!celebration) {
@@ -141,6 +161,7 @@
           }, 500);
           failsafe.cancel = function () { clearTimeout(timer); };
           fallbackCelebration = failsafe;
+          frameCelebration();
           return failsafe.promise;
         }
         var handle = presentFb({ banner: deps.celebrateBanner(),
@@ -148,6 +169,7 @@
           achievement: info.achievement || null, theme: deps.theme(),
           still: deps.reducedMotion() });
         fallbackCelebration = handle;
+        frameCelebration();
         return handle.promise.then(function (status) {
           if (fallbackCelebration === handle) fallbackCelebration = null;
           if (status === 'fallback' && info.id && deps.powerTen()) {
@@ -157,11 +179,14 @@
       }
       if (!info.id) {
         celebration.present(info);
+        frameCelebration();
         return celebration.done();
       }
-      return celebration.presentRequired(info, function (status) {
+      var presented = celebration.presentRequired(info, function (status) {
         deps.powerTen().finishPresentation(info.id, status);
       });
+      frameCelebration();
+      return presented;
     }
 
     async function celebrate(opts) {
