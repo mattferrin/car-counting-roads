@@ -1,8 +1,12 @@
-/* Parental settings, restructured (Matt, 2026-12-27): the panel
- * leads with the no-wrong-way line, then a "Start here" section
- * (Games that are on, Numbers they'll see, What they'll practise),
- * then "Additional settings" with everything else in its previous
- * order — the same layout on every visit. Independent answers no
+/* Parental settings, restructured (Matt, 2026-12-27; tier labels
+ * 2026-12-31): the panel leads with the no-wrong-way line, then
+ * three tier sections — "Quick setup" (the age presets), "Custom
+ * setup" (Games that are on, Numbers they'll see, What they'll
+ * practise), then "Additional settings" with everything else in
+ * its previous order — the same layout on every visit. The three
+ * headings are treated as headings: one shared rule, larger than
+ * the legends under them, the ink token for all three, a hairline
+ * under each. Independent answers no
  * longer claim extra rewards. On an environment's first-ever
  * visit the panel opens on its own once; closing it saves the
  * configuration as shown (the stored configuration is the marker)
@@ -28,15 +32,15 @@ const installHtml = read('install.html');
   ok(indexHtml.includes(`<p class="parent-settings-intro">${intro}</p>`),
     'panel: header line above the settings, verbatim');
   const at = (s) => indexHtml.indexOf(s);
-  ok(at('parent-settings-intro') < at('id="parent-start-heading"'),
-    'panel: header line leads, before Start here');
+  ok(at('parent-settings-intro') < at('id="parent-age-heading"'),
+    'panel: header line leads, before Quick setup');
   /* The header is a band, not a nested card: one full-bleed tinted
    * region at the top of the panel carrying both header lines. */
   ok(indexHtml.includes('<div class="parent-settings-header-band">' +
     `<p class="parent-settings-intro">${intro}</p>`),
     'panel: header band wraps the header line');
   ok(at('parent-settings-header-band') < at('parent-first-visit-note') &&
-     at('parent-first-visit-note') < at('id="parent-start-heading"'),
+     at('parent-first-visit-note') < at('id="parent-age-heading"'),
     'panel: first-visit line lives inside the header band');
   const worldsCss = read('counting-worlds.css');
   const bandAt = worldsCss.indexOf('.parent-settings-header-band{');
@@ -47,11 +51,16 @@ const installHtml = read('install.html');
   ok(!indexHtml.includes('parent-settings-header-card') &&
      !worldsCss.includes('parent-settings-header-card'),
     'panel: no header card remains');
-  eq(indexHtml.match(/id="parent-start-heading">Start here</g).length, 1,
-    'panel: one Start here heading');
+  eq(indexHtml.match(/id="parent-age-heading">Quick setup</g).length, 1,
+    'panel: one Quick setup heading, on the age section id');
+  eq(indexHtml.match(/id="parent-start-heading">Custom setup</g).length, 1,
+    'panel: one Custom setup heading, on the start section id');
   eq(indexHtml.match(/id="parent-additional-heading">Additional settings</g).length, 1,
     'panel: one Additional settings heading');
+  ok(!indexHtml.includes('Start here') && !/>Child's age</.test(indexHtml),
+    'panel: the old tier headings are gone');
   const order = [
+    'id="parent-age-heading"',
     'id="parent-start-heading"',
     "<legend>What they'll practise</legend>",
     '<legend>Games that are on</legend>',
@@ -115,10 +124,44 @@ const installHtml = read('install.html');
     const i = worldsCss.indexOf(sel + '{');
     return i === -1 ? '' : worldsCss.slice(i, worldsCss.indexOf('}', i));
   };
+  ok(rule('.parent-section-age').includes('background:#fff'),
+    'sections: Quick setup is a white card on the panel surface');
   ok(rule('.parent-section-start').includes('background:#fff'),
-    'sections: Start here is a white card on the panel surface');
+    'sections: Custom setup is a white card on the panel surface');
   ok(rule('.parent-section-additional').includes('background:#fff'),
     'sections: Additional settings is a white card on the panel surface');
+  /* The tier headings are treated as headings (Matt, 2026-12-31):
+   * one shared rule, 19px — above the 17px legends under them,
+   * below the 20px panel title — sentence case, the ink token
+   * for all three, a hairline in the line token under each, and
+   * a uniform gap to the first control in every section. No
+   * per-section colour override may come back. */
+  const headingRule = rule('.parent-section-heading');
+  for (const spec of ['font-size:19px', 'line-height:1.25',
+      'font-weight:800', 'letter-spacing:-.2px',
+      'color:var(--mh-ink)', 'margin:0 0 12px', 'padding:0 0 10px',
+      'border-bottom:1px solid var(--mh-line)']) {
+    ok(headingRule.includes(spec), `tier headings: the shared rule carries ${spec}`);
+  }
+  ok(!headingRule.includes('text-transform') &&
+     !headingRule.includes('var(--mh-muted)'),
+    'tier headings: no all-caps, no muted colour in the shared rule');
+  ok(!worldsCss.includes('.parent-section-age .parent-section-heading') &&
+     !worldsCss.includes('.parent-section-start .parent-section-heading'),
+    'tier headings: no per-section colour override remains');
+  ok(rule('.parent-section').includes('margin:28px 0 0'),
+    'tier headings: 28px between section cards');
+  for (const sel of ['.parent-section-age', '.parent-section-start',
+      '.parent-section-additional']) {
+    ok(rule(sel).includes('padding:16px 16px 16px'),
+      `tier headings: ${sel} card padding is 16px`);
+  }
+  ok(rule('.parent-age-line').includes('margin:0 0 10px'),
+    'tier headings: Quick setup gap to the age line is the heading rule alone');
+  ok(rule('.parent-section-start fieldset:first-of-type').includes('margin-top:0'),
+    'tier headings: Custom setup first group adds no extra top margin');
+  ok(rule('.parent-section-additional fieldset:first-of-type').includes('margin-top:0'),
+    'tier headings: Additional settings first group adds no extra top margin');
   /* Install: last element in the panel, below the done line, a
    * plain footer block — no card treatment of its own. */
   const at = (s) => indexHtml.indexOf(s);
