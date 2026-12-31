@@ -120,23 +120,18 @@
     deps = deps || {};
     var soundOn = deps.soundOn || function () { return true; };
     var getToken = deps.chantToken || function () { return 0; };
-    var report = deps.report || function () {};
+    var report = deps.report || function () {}, loader = createBoundedLoader();
 
+    var onSound = deps.onSound || function () {};
     var ctx = null;
     var sprites = {};   // voice -> decoded sprite AudioBuffer | null
     var spriteLoads = {}; // voice -> Promise
     var slices = {};    // voice:value -> AudioBuffer
     var phrases = {};   // voice:kind -> AudioBuffer | null
     var phraseLoads = {};
-    var sources = [];   // live BufferSources, for stop()
-    var timers = [];    // silent-pacing timers, for stop()
+    var sources = [], timers = []; // live sources / pacing timers, for stop()
     var info = { sprites: 'idle', lastPlan: null };
     function note() { report({ sprites: info.sprites, lastPlan: info.lastPlan }); }
-
-    /* The bounded loader (createBoundedLoader, below the
-     * transport): every load this transport issues goes
-     * through it, so every load always settles. */
-    var loader = createBoundedLoader();
 
     function capable() {
       return !!(root.AudioContext || root.webkitAudioContext) && !!Manifest;
@@ -155,6 +150,21 @@
       return ctx;
     }
 
+    /* The reset door (Repros 12/16/17): a context that
+     * will not run is closed and dropped (the next
+     * ensureCtx replaces it inside the gesture), and
+     * in-flight loads are dropped. Decoded buffers are
+     * kept — portable across contexts. A running
+     * context is left exactly as it is (stickiness). */
+    function resetCtx() {
+      if (ctx && ctx.state !== 'running') {
+        try { ctx.close(); } catch (e) {}
+        ctx = null;
+      }
+      spriteLoads = {};
+      phraseLoads = {};
+    }
+
     function loadSprite(voice) {
       if (sprites[voice] !== undefined) return Promise.resolve(sprites[voice]);
       if (spriteLoads[voice]) return spriteLoads[voice];
@@ -165,8 +175,7 @@
       spriteLoads[voice] = loader.load(c,
         'audio/' + voice + '/' + file + '.mp3',
         function (decoded) {
-          /* A decode that lands after its caller timed
-           * out still fills the cache (see the loader). */
+          /* A late decode still fills the cache. */
           if (sprites[voice] === undefined) {
             sprites[voice] = decoded;
             if (sprites.boy && sprites.girl) info.sprites = 'ready';
@@ -181,9 +190,7 @@
             return result.buffer;
           }
           if (result.missing) {
-            /* Only a genuine miss latches; a transient
-             * failure leaves the voice unknown, so the
-             * next warm/acquire retries. */
+            /* Only a genuine miss latches. */
             sprites[voice] = null;
             info.sprites = 'missing'; note();
           } else if (!spriteLoads.boy && !spriteLoads.girl &&
@@ -296,14 +303,11 @@
           sources.push(src);
           src.onended = finish;
           src.start();
+          onSound(); // demonstrated playback (Repro 13): the judge's heal feed
           if (onStart) onStart();
           /* Watchdog: a source whose context is interrupted
-           * mid-play may never fire onended, and a chain
-           * awaiting this buffer would hang with it — the
-           * progression guarantee again (see the bounded loader).
-           * The buffer's own duration plus a margin bounds
-           * the wait; finish is once-guarded and clears it,
-           * and a cut settles through stop()'s onended. */
+           * mid-play may never fire onended; the buffer's
+           * duration plus a margin bounds the wait. */
           watchdog = setTimeout(finish, Math.max(300,
             (buffer.duration ? buffer.duration * 1000 : 8000)) + 750);
           if (watchdog && watchdog.unref) watchdog.unref();
@@ -311,9 +315,8 @@
       });
     }
 
-    /* The chant's preflight: every value in the plan sliceable
-     * from a decoded sprite, in both voices it needs, and the
-     * context running. Decided ONCE, before the first sound —
+    /* The chant's preflight: every value sliceable, in
+     * both voices, and the context running. Decided ONCE —
      * a chant that starts silent stays silent to its end. */
     function chantReady(plan, voiceA, voiceB) {
       if (!ctx || ctx.state !== 'running') return false;
@@ -341,14 +344,12 @@
         .then(function (r) { return !!(r[0] && r[1]); });
     }
 
-    return { capable: capable, ensureCtx: ensureCtx, warm: warm,
-      stop: stop, slice: slice, playBuffer: playBuffer,
-      loadPhrase: loadPhrase, later: later, chantReady: chantReady,
-      notePlan: notePlan, loadSprites: loadSprites,
+    return { capable: capable, ensureCtx: ensureCtx, resetCtx: resetCtx, warm: warm,
+      stop: stop, slice: slice, playBuffer: playBuffer, loadPhrase: loadPhrase,
+      later: later, chantReady: chantReady, notePlan: notePlan, loadSprites: loadSprites,
       spriteReady: spriteReady,
       manifestMs: manifestMs,
-      spritesReady: function () { return !!(sprites.boy && sprites.girl); },
-      info: function () { return info; } };
+      spritesReady: function () { return !!(sprites.boy && sprites.girl); }, info: function () { return info; } };
   }
 
   /* The speech policy: chant runs and the one response,
@@ -472,7 +473,7 @@
     return { create: null, capable: capable, warm: warm,
       speakChantFor: speakChantFor, speakName: speakName,
       speakCorrectResponse: responses.speakCorrectResponse, loadEssential: loadEssential,
-      stop: transport.stop,
+      stop: transport.stop, resetCtx: transport.resetCtx,
       spritesReady: transport.spritesReady,
       info: transport.info };
   }

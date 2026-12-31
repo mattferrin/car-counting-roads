@@ -174,7 +174,14 @@
         startQuestion();
         return;
       }
-      var opening = deps.party.playOpening(deps.openingId());
+      /* A fresh entry's attempt (see playOpeningFresh in
+       * word-quest-celebration.js): a claim a previous
+       * document in this tab took must not refuse this
+       * arrival's song. Stub parties in suites may carry
+       * only playOpening; the fallback is theirs. */
+      var opening = deps.party.playOpeningFresh
+        ? deps.party.playOpeningFresh(deps.openingId())
+        : deps.party.playOpening(deps.openingId());
       /* Judge THIS deal's essential sound (the detector,
        * solve-sound-judge.js): the song through this very
        * attempt handle — never a scope lookup — and the

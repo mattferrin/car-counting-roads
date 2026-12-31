@@ -592,6 +592,43 @@ const ENTRIES = [
     anchors: ['id="sound-toggle"'],
   },
   {
+    // The same toggle on the Solve boards, where solve-sound.js
+    // paints the truthful state as data-sound-state: off
+    // (failed / muted) and loading wear the FLAT face — no
+    // raised ledge — so the state reads at a glance (Repro
+    // 11). A separate entry because the twins' pages never
+    // paint these values and must not resolve against them.
+    id: 'sound-pill-solve', kind: 'pressable', pages: ['word-quest', 'count-quest', 'shape-quest'],
+    element: { tag: 'button', id: 'sound-toggle', classes: ['pill', 'sound', 'sound-nav'] },
+    ancestors: [],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      disabled: { shadow: 'none' },
+      active: { shadow: PRESSED },
+    },
+    claims: [
+      'body:has(> .page .cq-board) .pill.sound[data-sound-state="failed"]',
+      'body:has(> .page .wq-board) .pill.sound[data-sound-state="failed"]',
+      'body:has(> .page .sq-board) .pill.sound[data-sound-state="failed"]',
+      'body:has(> .page .cq-board) .pill.sound[data-sound-state="muted"]',
+      'body:has(> .page .wq-board) .pill.sound[data-sound-state="muted"]',
+      'body:has(> .page .sq-board) .pill.sound[data-sound-state="muted"]',
+      'body:has(> .page .cq-board) .pill.sound[data-sound-state="loading"]',
+      'body:has(> .page .wq-board) .pill.sound[data-sound-state="loading"]',
+      'body:has(> .page .sq-board) .pill.sound[data-sound-state="loading"]',
+    ],
+    variants: [
+      { name: 'sound-failed', attrs: { 'data-sound-state': 'failed' },
+        expect: { rest: { shadow: 'none' } } },
+      { name: 'sound-muted', attrs: { 'data-sound-state': 'muted' },
+        expect: { rest: { shadow: 'none' } } },
+      { name: 'sound-loading', attrs: { 'data-sound-state': 'loading' },
+        expect: { rest: { shadow: 'none' } } },
+    ],
+    anchors: ['id="sound-toggle"'],
+  },
+  {
     id: 'top-home', kind: 'pressable', pages: [...QUESTS, 'explore', 'word-quest', 'count-quest', 'shape-quest'],
     element: { tag: 'a', classes: ['top-home'] },
     ancestors: [],

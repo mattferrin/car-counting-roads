@@ -63,7 +63,7 @@
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
     party: function () { return party; },
-    retry: function () { if (wordStage) wordStage.retrySound(); },
+    retry: function (reset) { if (wordStage) wordStage.retrySound(reset); },
     hurry: function () { if (wordStage) wordStage.hurrySound(); }
   });
   function soundOn() { return soundToggle.on(); }
@@ -177,7 +177,8 @@
   var voices = window.ReadingVoices ? window.ReadingVoices.create({
     soundOn: soundOn,
     chantToken: function () { return chantToken; },
-    report: function (info) { window.ReadingQuest.chantVoices = info; }
+    report: function (info) { window.ReadingQuest.chantVoices = info; },
+    onSound: function () { if (wordStage && wordStage.notePlayback) wordStage.notePlayback(); }
   }) : null;
   /* The alphabet line (reading-alpha.js): created for every
    * session; it paints only over a completed word. */

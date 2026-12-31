@@ -159,11 +159,8 @@
       if (kind === 'phrase') return 'audio/' + voice + '/' + id + '.mp3';
       return 'audio/' + voice + '/word-' + id + '.mp3';
     }
-    /* The held chant's retry: when the context runs, the held
-     * chant starts. Its one caller is startClipChant's
-     * adoption — the module never starts a held chant on its
-     * own, so the controller's rescue owns the framing order
-     * (the opening song first, then the announcement). */
+    /* The held chant's retry: when the context runs, the
+     * held chant starts (startClipChant's adoption only). */
     function retryHeld() {
       var my = heldChain;
       if (!my || my.done) return;
@@ -173,7 +170,21 @@
         runClipPlan(my, my.plan, my.needed, my.token, my.onstart);
       }
     }
-    /* (Re)create the context when missing or closed; resume it. */
+    /* The reset door (Repros 12/16/17): a context that
+     * will not run is closed and dropped (the next
+     * ensureCtx replaces it inside the gesture), and
+     * unsettled clip loads are dropped. Decoded buffers
+     * are kept; a running context is left as it is. */
+    function resetCtx() {
+      if (audioCtx && audioCtx.state !== 'running') {
+        try { audioCtx.close(); } catch (e) {}
+        audioCtx = null;
+      }
+      Object.keys(clipPromises).forEach(function (k) {
+        if (clipBuffers[k] === undefined) delete clipPromises[k];
+      });
+    }
+    /* (Re)create the context when missing or closed. */
     function ensureCtx() {
       try {
         var Ctor = window.AudioContext || window.webkitAudioContext;
@@ -276,6 +287,10 @@
           liveSources.push(src);
           src.onended = function () { finish(false); };
           src.start();
+          /* Demonstrated playback (Repro 13): the heal
+           * feed for the sound judge. Silent settles
+           * never reach this site — they start no source. */
+          if (deps.onSound) deps.onSound();
           if (my.onClipStart) my.onClipStart();
           if (my.stepStart) my.stepStart();
         } catch (e) { finish(true); }
@@ -287,7 +302,7 @@
         new Promise(function (res) { setTimeout(res, ms); })
       ]);
     }
-    /* The visual-only settle (skipBegin: the channel note). */
+    /* The visual-only settle. */
     function settleSilent(my, onstart, skipBegin) {
       deps.report({ mode: 'clips-silent', girl: null, guy: null });
       if (onstart && !skipBegin) onstart();
@@ -504,12 +519,10 @@
         return r.every(function (b) { return !!b; });
       });
     }
-    return { speakChantFor: chants.speakChantFor,
-      speakRivalResponse: chants.speakRivalResponse,
-      speakCorrectResponse: chants.speakCorrectResponse,
-      speakLetter: letters.speakLetter, speakBlend: letters.speakBlend,
-      speakWord: letters.speakWord, loadEssential: loadEssential,
-      warm: warm, stop: stop };
+    return { speakChantFor: chants.speakChantFor, speakRivalResponse: chants.speakRivalResponse,
+      speakCorrectResponse: chants.speakCorrectResponse, speakLetter: letters.speakLetter,
+      speakBlend: letters.speakBlend, speakWord: letters.speakWord, loadEssential: loadEssential,
+      resetCtx: resetCtx, warm: warm, stop: stop };
   }
 
   /* ================= chant calls =================

@@ -73,8 +73,9 @@
     }
 
     /* ---------- the sound detector (solve-sound-judge.js) ---------- */
-    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle }) : null;
-    function judgeSound(opening) {
+    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle,
+      onReset: function () { if (deps.party && deps.party.resetAudio) deps.party.resetAudio(); } }) : null;
+    function judgeSound(opening, arrival) {
       /* One detector for the page: at every deal it
        * judges the DEALT encounter's essential set — the
        * opening song (the arrival's own attempt handle,
@@ -85,10 +86,14 @@
        * (deps.soundKey), never the transport's scope. */
       if (!soundJudge) return;
       soundJudge.judge(deps.soundKey(), soundJudge.exerciseProbes({
-        party: deps.party, opening: opening,
+        party: deps.party, opening: opening, arrival: !!arrival,
         loadVoices: deps.loadVoices }));
     }
-    function retrySound() { if (soundJudge) soundJudge.retry(); }
+    function retrySound(reset) { if (soundJudge) soundJudge.retry(reset); }
+    /* Demonstrated playback on this page (Repro 13),
+     * fed by the voices' start choke point through the
+     * page: heal the standing verdict. */
+    function notePlayback() { if (soundJudge) soundJudge.notePlayback(deps.soundKey()); }
     function hurrySound() {
       if (deps.warmVoices) deps.warmVoices();
       if (deps.party && deps.party.warmJingles) deps.party.warmJingles();
@@ -125,7 +130,7 @@
     }
 
     return { stage: stage, tryHandoff: tryHandoff, judgeSound: judgeSound,
-      retrySound: retrySound, hurrySound: hurrySound };
+      retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback };
   }
 
   window.ShapeStage = { create: create };

@@ -68,7 +68,38 @@
  * it through the controller). It touches loads only —
  * never the user's mute: a muted exercise stays muted
  * whatever the verdict, because solve-sound.js derives
- * the rendering from both inputs separately. */
+ * the rendering from both inputs separately.
+ *
+ * RESET RETRY (Repros 12/14/16/17, 2026-12-30): a retry
+ * that re-asks the wedged thing is not a retry. retry
+ * (true) — every user-gesture door (the failed tap, the
+ * un-mute, the first tap on a failed exercise) — first
+ * fires deps.onReset SYNCHRONOUSLY (the transport drops
+ * its unlock latch, resumes, and replaces a context
+ * that will not run; the voice channels drop theirs the
+ * same way through the voices probe's reset flag), then
+ * re-judges on demonstrated evidence only: the song
+ * probe's running-clock rule below, never loads alone.
+ *
+ * SESSION PROOF + INHERITANCE (Repro 16): demonstrated
+ * playback is a SESSION fact, not a per-page one. A
+ * landed ready (or a playback heal) writes the proof to
+ * sessionStorage; a page that boots with the proof
+ * INHERITS it — its cold judgement may not convict the
+ * session (a fresh page's song missing its window is a
+ * local fact about that song), so a failed cold verdict
+ * under a standing proof publishes ready and is demoted
+ * only by observation: noteSilent (a real play on this
+ * page settling silent) or the next deal's judgement.
+ *
+ * PLAYBACK HEAL (Repro 13): the verdict is re-derived
+ * on evidence, not latched at the deal. notePlayback
+ * (key) — a clip on this page measurably started on a
+ * running context, fed by the voice channels' start
+ * choke points — overturns the current key's failed
+ * verdict immediately, mid-exercise, no user action:
+ * a failed state coexisting with audible playback is a
+ * stale state, full stop. */
 (function (root) {
   'use strict';
 
@@ -83,9 +114,169 @@
   var JUDGE_BOUND_MS = 4500;
   var POLL_MS = 100;
 
+  /* A retry's song evidence (Repro 10, 2026-12-30): a
+   * load in hand is not playback — on a still-locked
+   * context every load passes while nothing can sound,
+   * and a load-only retry flipped a false failed to a
+   * false ready. A retry (the failed toggle tap, or the
+   * first-tap re-judgement solve-sound.js triggers)
+   * therefore also requires the transport clock to be
+   * RUNNING, polled up to 900 ms after the retry's own
+   * unlock kick — the facade's reset + resume, the hurry
+   * tap's semantics: the transport latches a refused
+   * unlock, so a retry that only OBSERVED the clock
+   * would find it suspended forever even though the
+   * gesture could have run it. With no gesture behind
+   * the kick the resume does not take and the poll says
+   * so. A party with no clock surface (suite stubs)
+   * keeps the load-only evidence it always had. */
+  function loadWithRunningClock(loadFn, party) {
+    if (!loadFn) return Promise.resolve(false);
+    return loadFn().then(function (ok) {
+      if (!ok) return false;
+      if (!party || !party.openingClock) return true;
+      var kicked = false;
+      return new Promise(function (resolve) {
+        var began = Date.now();
+        (function poll() {
+          var c = null;
+          try { c = party.openingClock(); } catch (e) { c = null; }
+          if (c && c.state === 'running') { resolve(true); return; }
+          if (!kicked) {
+            kicked = true;
+            try {
+              if (party.unlockAudio) party.unlockAudio();
+            } catch (e) { /* the poll reports the outcome */ }
+          }
+          if (Date.now() - began > 900) { resolve(false); return; }
+          setTimeout(poll, POLL_MS);
+        })();
+      });
+    });
+  }
+
+  /* The session proof (Repro 16): one key, written by
+   * any Solve page whose sound was DEMONSTRATED, read by
+   * every Solve page in the same tab session. Storage
+   * may be unavailable (private mode, file protocol) —
+   * the proof then simply does not travel, and each page
+   * judges cold as before. */
+  var PROOF_KEY = 'mathachoo:sound-proven';
+  function proofRead() {
+    try { return !!root.sessionStorage.getItem(PROOF_KEY); }
+    catch (e) { return false; }
+  }
+  function proofWrite() {
+    try { root.sessionStorage.setItem(PROOF_KEY, '1'); }
+    catch (e) { /* the proof is a courtesy, not a lock */ }
+  }
+
+/* The song probe's load: watch THIS deal's attempt
+ * handle until it is actually playing (see the
+ * header); the per-poll decision is pollVerdict. */
+function watchSong(handle, clock, boundMs) {
+  return new Promise(function (resolve) {
+    if (!handle || !handle.promise) { resolve(false); return; }
+    var state = { beganAt: Date.now(), sample: null, started: false, promiseOk: false };
+    var done = false;
+    var poll = setInterval(function () {
+      var c = null;
+      try { c = clock ? clock() : null; } catch (e) { c = null; }
+      var v = pollVerdict(handle, c, state, boundMs);
+      if (v !== null) finish(v);
+    }, POLL_MS);
+    function finish(ok) {
+      if (done) return;
+      done = true;
+      clearInterval(poll);
+      resolve(!!ok);
+    }
+    handle.promise.then(function (ok) {
+      state.promiseOk = !!ok;
+      if (!ok) finish(false);
+    }, function () { finish(false); });
+  });
+}
+
+/* One poll of the song watch: true = playing (or
+ * played out), false = failed, null = keep watching.
+ * A start that suspends — clock frozen — fails on
+ * the bound though nothing ever errors. */
+function pollVerdict(handle, c, state, boundMs) {
+  if (handle.started) state.started = true;
+  var now = Date.now();
+  if (now - state.beganAt > boundMs) return false;
+  if (!state.started) return null;
+  if (!c) return false;
+  /* The song already ended on its own (a short song,
+   * or the poll's first look after its natural end):
+   * it played — that is a pass. The transport's
+   * handles always carry startedAt and durationMs. */
+  if (state.promiseOk && !c.sounding &&
+      now > handle.startedAt + handle.durationMs) return true;
+  if (!state.sample) {
+    state.sample = { at: now, t: c.currentTime, state: c.state };
+    return null;
+  }
+  if (now - state.sample.at < 350) return null;
+  var advanced = c.currentTime > state.sample.t + 0.03;
+  if (c.state === 'running' && advanced) return true;
+  /* Frozen: the start suspended and the clock is not
+   * moving — failed-to-load, on the bound. */
+  return false;
+}
+
+/* exerciseProbes: THE essential-set declaration's
+ * shared shape — the song probe and the voices probe,
+ * one shape for every subject.
+ *
+ * THE NULL-HANDLE RULE (Repro 9, 2026-12-30): a null
+ * opening handle at an ARRIVAL (deps.arrival) is a
+ * FAILED song, never a substitute load — #346 judged
+ * the CELEBRATION song's load in its place, so a
+ * refused arrival attempt judged ready on another
+ * song's bytes: icon on, silence. A later exercise's
+ * null handle keeps the load judgement, and a caller
+ * whose key already carries a song probe filters the
+ * re-declaration out via hasProbe below. */
+function exerciseProbesShared(deps, boundMs) {
+  var probes = [];
+  if (deps.opening) {
+    probes.push({ name: 'song', load: function (isRetry) {
+      if (isRetry) {
+        return loadWithRunningClock(
+          deps.party.songLoaded ? function () {
+            return deps.party.songLoaded();
+          } : null, deps.party);
+      }
+      return watchSong(deps.opening, function () {
+        return deps.party.openingClock();
+      }, boundMs);
+    } });
+  } else if (deps.arrival) {
+    probes.push({ name: 'song', load: function () {
+      return Promise.resolve(false);
+    } });
+  } else {
+    probes.push({ name: 'song', load: function (isRetry) {
+      var load = deps.party.celebrationSongLoaded
+        ? function () { return deps.party.celebrationSongLoaded(); }
+        : null;
+      return isRetry ? loadWithRunningClock(load, deps.party)
+        : load ? load() : Promise.resolve(false);
+    } });
+  }
+  probes.push({ name: 'voices', load: function (isRetry, isReset) {
+    return deps.loadVoices(isReset);
+  } });
+  return probes;
+}
+
   function create(deps) {
     var toggle = deps.toggle;
     var boundMs = deps.boundMs || JUDGE_BOUND_MS;
+    var sessionProven = deps.sessionProven || proofRead;
+    var noteProven = deps.noteProven || proofWrite;
     var currentKey = null;
     var declared = {};   // probe name -> load fn, for currentKey
     var results = {};    // probe name -> true | false
@@ -93,13 +284,28 @@
     var runs = {};       // probe name -> latest run id
     var runSeq = 0;
     var settledCount = 0;
+    /* Observation flags for this key (Repros 13/16) and
+     * the boot-time inheritance flag (Repro 16). */
+    var healed = false, demoted = false, landedFailed = false;
+    var provenAtBoot = false;
+    try { provenAtBoot = !!sessionProven(); } catch (e) { provenAtBoot = false; }
 
     function publish() {
       if (!currentKey) return;
       var names = Object.keys(declared);
       var failed = names.some(function (n) { return results[n] === false; });
-      if (failed) { toggle.setJudged('failed'); return; }
+      if (demoted) { landedFailed = true; toggle.setJudged('failed'); return; }
+      if (healed) { toggle.setJudged('ready'); return; }
+      if (failed) {
+        /* Inheritance (Repro 16): a cold failure does not
+         * convict a proven session; demotion is by
+         * observation only (noteSilent, a later key). */
+        if (provenAtBoot) { toggle.setJudged('ready'); return; }
+        landedFailed = true;
+        toggle.setJudged('failed'); return;
+      }
       if (settledCount >= names.length && names.length) {
+        noteProven();
         toggle.setJudged('ready');
       } else toggle.setJudged('pending');
     }
@@ -108,14 +314,12 @@
      * result only while its key stands and it is still
      * the latest run of its name (a retry supersedes an
      * in-flight run; a new key supersedes everything). */
-    function runProbe(name, key) {
+    function runProbe(name, key, isReset) {
       var load = declared[name];
-      /* A re-run of a name that already ran once is a
-       * RETRY of its load: the probe hears so (its load
-       * receives true), because what a retry can prove is
-       * that the sound now LOADS — a song attempt handle
-       * from the failed deal is dead and can never be
-       * re-watched into playing. */
+      /* A re-run is a RETRY: the load hears so (true),
+       * because a dead attempt handle can never be
+       * re-watched into playing — only re-probed. A
+       * reset run hears that too (second argument). */
       var isRetry = runs[name] !== undefined;
       var runId = ++runSeq;
       runs[name] = runId;
@@ -133,7 +337,7 @@
         publish();
       }
       var p;
-      try { p = load(isRetry); } catch (e) { land(false); return; }
+      try { p = load(isRetry, !!isReset); } catch (e) { land(false); return; }
       if (p && typeof p.then === 'function') {
         p.then(function (ok) { land(ok); },
           function () { land(false); });
@@ -142,21 +346,14 @@
 
     /* Declare (or re-declare) probes for an exercise.
      * A new key resets the set; the same key accumulates
-     * by name. A name's landed verdict is final for the
-     * key — a later declaration of the same name (Word's
-     * encounter opening re-declaring the song its arrival
-     * already watched) updates the load fn a retry would
-     * use but never re-runs or overwrites the verdict:
-     * a failure stays failed, a pass stays passed, until
-     * retry() or a new key. */
+     * by name, and a name's landed verdict is final for
+     * the key until retry() or a new key. */
     function judge(key, probes) {
       if (key !== currentKey) {
         currentKey = key;
-        declared = {};
-        results = {};
-        inFlight = {};
-        runs = {};
+        declared = {}; results = {}; inFlight = {}; runs = {};
         settledCount = 0;
+        healed = false; demoted = false; landedFailed = false;
       }
       (probes || []).forEach(function (probe) {
         if (!probe || !probe.name) return;
@@ -171,115 +368,66 @@
     }
 
     /* Re-judge the current exercise from scratch: every
-     * declared probe re-runs (the failed tap's retry, and
-     * the recovery path when a late load lands). */
-    function retry() {
+     * declared probe re-runs. With reset=true (every
+     * user-gesture door) the shared reset fires FIRST,
+     * synchronously inside the gesture — deps.onReset
+     * discards the wedged channel state before any probe
+     * runs, so the re-judgement measures fresh channels. */
+    function retry(reset) {
       if (!currentKey) return;
+      if (reset && deps.onReset) {
+        try { deps.onReset(); } catch (e) { /* probes report */ }
+      }
       results = {};
       settledCount = 0;
+      healed = false;
+      demoted = false;
+      landedFailed = false;
       publish();
       Object.keys(declared).forEach(function (name) {
-        runProbe(name, currentKey);
+        runProbe(name, currentKey, !!reset);
       });
     }
 
-    /* The song probe's load: watch THIS deal's attempt
-     * handle until it is actually playing (see the
-     * header). clock() returns the transport clock
-     * { state, currentTime, sounding } sampled live. The
-     * per-poll decision lives in pollVerdict below, so
-     * this watcher stays a plain promise + interval. */
-    function watchSong(handle, clock) {
-      return new Promise(function (resolve) {
-        if (!handle || !handle.promise) { resolve(false); return; }
-        var state = { beganAt: Date.now(), sample: null, started: false, promiseOk: false };
-        var done = false;
-        var poll = setInterval(function () {
-          var c = null;
-          try { c = clock ? clock() : null; } catch (e) { c = null; }
-          var v = pollVerdict(handle, c, state, boundMs);
-          if (v !== null) finish(v);
-        }, POLL_MS);
-        function finish(ok) {
-          if (done) return;
-          done = true;
-          clearInterval(poll);
-          resolve(!!ok);
-        }
-        handle.promise.then(function (ok) {
-          state.promiseOk = !!ok;
-          if (!ok) finish(false);
-        }, function () { finish(false); });
-      });
+    /* Demonstrated playback on this page (Repro 13):
+     * a voice clip measurably started on a running
+     * context — hard evidence that overturns the current
+     * key's failed verdict at once. Keyed, like
+     * everything here, so a previous exercise's late
+     * clip cannot heal the exercise now standing. */
+    function notePlayback(key) {
+      if (!currentKey || key !== currentKey) return;
+      if (demoted) return;
+      /* The heal answers a LANDED verdict: playback in
+       * flight is already the probes' own evidence, and
+       * pre-empting the song would rob the arrival gate
+       * of its failed exit. It still writes the proof. */
+      if (!landedFailed) { noteProven(); return; }
+      healed = true;
+      noteProven();
+      publish();
     }
 
-    /* One poll of the song watch: true = playing (or
-     * played out), false = failed, null = keep watching.
-     * A started attempt passes only when playback is
-     * actually advancing — the clock running and moving
-     * between two samples a poll apart. A start that
-     * suspends — context frozen, clock still — fails on
-     * the bound though nothing ever errors. */
-    function pollVerdict(handle, c, state, boundMs) {
-      if (handle.started) state.started = true;
-      var now = Date.now();
-      if (now - state.beganAt > boundMs) return false;
-      if (!state.started) return null;
-      if (!c) return false;
-      /* The song already ended on its own (a short song,
-       * or the poll's first look after its natural end):
-       * it played — that is a pass. The transport's
-       * handles always carry startedAt and durationMs. */
-      if (state.promiseOk && !c.sounding &&
-          now > handle.startedAt + handle.durationMs) return true;
-      if (!state.sample) {
-        state.sample = { at: now, t: c.currentTime, state: c.state };
-        return null;
-      }
-      if (now - state.sample.at < 350) return null;
-      var advanced = c.currentTime > state.sample.t + 0.03;
-      if (c.state === 'running' && advanced) return true;
-      /* Frozen: the start suspended and the clock is not
-       * moving — failed-to-load, on the bound. */
-      return false;
+    /* A real play on this page settled silent (Repro
+     * 16's demotion-by-observation). */
+    function noteSilent(key) {
+      if (!currentKey || key !== currentKey) return;
+      demoted = true;
+      healed = false;
+      publish();
     }
 
-    /* exerciseProbes: THE essential-set declaration's
-     * shared shape — the song probe (the arrival's attempt
-     * watched until it is actually playing; a retry, and
-     * every later exercise, judged on the load of the song
-     * that exercise will play — the opening song at the
-     * arrival, the celebration song after) and the voices
-     * probe (the subject's own loadVoices: its chant/
-     * question clips and its feedback clips). One shape for
-     * every subject, so the declaration cannot drift per
-     * page. */
-    function exerciseProbes(deps) {
-      var probes = [];
-      if (deps.opening) {
-        probes.push({ name: 'song', load: function (isRetry) {
-          if (isRetry) {
-            return deps.party.songLoaded ? deps.party.songLoaded()
-              : Promise.resolve(false);
-          }
-          return watchSong(deps.opening, function () {
-            return deps.party.openingClock();
-          });
-        } });
-      } else {
-        probes.push({ name: 'song', load: function () {
-          return deps.party.celebrationSongLoaded
-            ? deps.party.celebrationSongLoaded()
-            : Promise.resolve(false);
-        } });
-      }
-      probes.push({ name: 'voices', load: function () {
-        return deps.loadVoices();
-      } });
-      return probes;
-    }
+    function exerciseProbes(deps) { return exerciseProbesShared(deps, boundMs); }
 
-    return { judge: judge, retry: retry, watchSong: watchSong, exerciseProbes: exerciseProbes,
+    return { judge: judge, retry: retry,
+      watchSong: function (handle, clock) { return watchSong(handle, clock, boundMs); },
+      exerciseProbes: exerciseProbes,
+      notePlayback: notePlayback, noteSilent: noteSilent,
+      /* Whether a probe name is already declared under
+       * the current key (re-declaration guard). */
+      hasProbe: function (key, name) {
+        return key === currentKey && declared[name] !== undefined;
+      },
       current: function () { return { key: currentKey, results: results }; } };
   }
 

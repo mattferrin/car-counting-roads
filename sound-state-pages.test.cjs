@@ -11,6 +11,11 @@
  * a mere attempt; a song that starts inside the locked
  * window and never sounds (Repro #8) judges FAILED on the
  * detector's bound instead of settling as if played.
+ * The reopened gate's drives (Repros #9/#10, 2026-12-30
+ * evening — the exact scenario links under a locked
+ * context, repeated, claimed and unclaimed, and the
+ * first-tap re-judgement) live in
+ * sound-state-repro.test.cjs, split out at the file cap.
  * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -57,6 +62,23 @@ class ClockCtx extends FakeAudioContext {
     return Promise.resolve();
   }
 }
+/* A genuinely locked context (Repros 9/10): created
+ * suspended, its clock frozen, and resume() — called
+ * programmatically, with no gesture — never takes. This
+ * is the iOS link-open shape. (The Word section's first
+ * locked class redefined currentTime on a context whose
+ * constructor had already defined it, so constructing
+ * one THREW and its drive was unknowingly testing a
+ * no-context page; the frozen value now rides a field
+ * the getter consults, on both sections' classes.) */
+class LockedClockCtx extends ClockCtx {
+  constructor() {
+    super();
+    this.state = 'suspended';
+    this._frozen = 0;
+  }
+  resume() { return Promise.resolve(); }
+}
 function songSources() {
   const out = [];
   for (const ctx of ClockCtx.instances) {
@@ -85,13 +107,24 @@ const countScripts = ['profiles.js', 'word-quest-settings.js',
   'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js',
   'count-arrival.js', 'count-seed.js', 'solve-stage.js', 'count-next.js', 'solve-session.js', 'count-quest.js']
   .map(read);
-function bootCount(fetchImpl) {
+function bootCount(fetchImpl, opts) {
+  opts = opts || {};
+  FakeAudioContext.instances = [];
   const dom = new JSDOM(countHtml, {
-    url: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=fresh',
+    url: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=' +
+      (opts.scenario || 'fresh'),
     runScripts: 'dangerously', pretendToBeVisual: true });
   dom.window.Math.random = () => 0;
-  dom.window.AudioContext = ClockCtx;
+  dom.window.AudioContext = opts.ctx || ClockCtx;
   dom.window.fetch = fetchImpl || fakeFetch;
+  if (opts.claim) {
+    /* The opening song's once-per-exercise claim, as a
+     * previous document in this tab left it in
+     * sessionStorage (the arrival exercise ids are
+     * deterministic — see playOpeningFresh). */
+    dom.window.sessionStorage.setItem(
+      'mathachoo:find-out-why-played:/test/#cq-arrival-1', '1');
+  }
   for (const src of countScripts) dom.window.eval(src);
   return dom;
 }
@@ -233,7 +266,15 @@ const wordScripts = ['profiles.js', 'word-quest-settings.js',
   .map(read);
 /* A word-page context: running, its clock advancing with
  * real time; clips end after their duration, songs sound
- * until stopped (the framing harness's shapes). */
+ * until stopped (the framing harness's shapes). The clock
+ * getter consults _frozenVal first, so a locked subclass
+ * freezes the clock by setting a field — the previous
+ * locked class REDEFINED currentTime after this
+ * constructor had defined it non-configurably, its
+ * constructor threw, and the locked-window drive below
+ * was testing a page whose AudioContext constructor
+ * always failed (a no-context page), not a suspended
+ * start. */
 class WordCtx {
   constructor() {
     this.state = 'running';
@@ -242,7 +283,8 @@ class WordCtx {
     this._listeners = {};
     const self = this;
     Object.defineProperty(this, 'currentTime', {
-      get() { return (Date.now() - self._t0) / 1000; } });
+      get() { return self._frozenVal !== undefined
+        ? self._frozenVal : (Date.now() - self._t0) / 1000; } });
     WordCtx.instances.push(this);
   }
   addEventListener(type, fn) {
@@ -289,23 +331,40 @@ class WordCtx {
 WordCtx.instances = [];
 WordCtx.sounded = [];
 WordCtx.sources = [];
-function bootWord(failSong) {
+function bootWord(failSong, opts) {
+  opts = opts || {};
   WordCtx.sounded = [];
   WordCtx.sources = [];
+  WordCtx.instances = [];
   const dom = new JSDOM(wordHtml, {
-    url: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    url: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=' +
+      (opts.scenario || 'fresh'),
     runScripts: 'dangerously', pretendToBeVisual: true });
   const w = dom.window;
-  w.AudioContext = WordCtx;
+  w.AudioContext = opts.ctx || WordCtx;
   w.fetch = (url) => {
     if (failSong && String(url).includes('lets-find-out-why')) {
       return Promise.resolve(notFound);
     }
     const ab = new ArrayBuffer(16);
     ab.__url = String(url);
-    return Promise.resolve({ ok: true,
-      arrayBuffer: () => Promise.resolve(ab) });
+    const res = { ok: true,
+      arrayBuffer: () => Promise.resolve(ab) };
+    /* The Repro-13 window, made observable: with the
+     * word's clips slowed, the failed verdict stands
+     * before the chant can demonstrably play. */
+    if (opts.slowWordClip && String(url).includes('word-cat')) {
+      return new Promise((resolve) => setTimeout(() => resolve(res), 900));
+    }
+    return Promise.resolve(res);
   };
+  if (opts.claim) {
+    /* The opening song's claim under the arrival's
+     * deterministic first-encounter id, as a previous
+     * document in this tab left it. */
+    w.sessionStorage.setItem(
+      'mathachoo:find-out-why-played:/test/#wq-1-cat', '1');
+  }
   for (const src of wordScripts) w.eval(src);
   return dom;
 }
@@ -338,7 +397,7 @@ class LockedCtx extends WordCtx {
   constructor() {
     super();
     this.state = 'suspended';
-    Object.defineProperty(this, 'currentTime', { get() { return 0; } });
+    this._frozenVal = 0;
   }
   resume() { return Promise.resolve(); } // never takes: no gesture yet
 }
@@ -375,7 +434,7 @@ async function wordLockedWindow() {
 }
 
 async function wordSongMissing() {
-  const dom = bootWord(true);
+  const dom = bootWord(true, { slowWordClip: true });
   const doc = dom.window.document;
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'word song-missing: the exercise judges failed');
@@ -385,6 +444,21 @@ async function wordSongMissing() {
     'word song-missing: the sound-off note stands');
   eq(doc.getElementById('word-equation').hidden, false,
     'word song-missing: the encounter is dealt, silently');
+  /* Repro 13 (2026-12-30): the verdict is re-derived on
+   * evidence, not latched — when the encounter's chant
+   * demonstrably plays on this page (the clips were
+   * never the problem; only the song is missing), the
+   * stale failed state clears mid-exercise with no tap:
+   * Hear again returns, the note retires. The song
+   * stays absent — nothing claims it played. */
+  await until(() => WordCtx.sources.length > 0,
+    'word song-missing: the chant demonstrably plays');
+  await until(() => dom.window.ReadingQuest.soundState() === 'ready',
+    'word song-missing: demonstrated playback heals the verdict');
+  eq(doc.getElementById('wq-muted-note').hidden, true,
+    'word song-missing: the note retires on the heal');
+  eq(doc.getElementById('chant-replay').hidden, false,
+    'word song-missing: Hear again returns on the heal');
   dom.window.close();
 }
 
@@ -400,13 +474,19 @@ const shapeScripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers
   'word-quest-celebration.js', 'solve-sound.js', 'solve-sound-judge.js', 'solve-party.js', 'solve-framing.js',
   'solve-session.js', 'counting-voices.js', 'reading-submit.js', 'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
   .map(read);
-function bootShape(fetchImpl) {
+function bootShape(fetchImpl, opts) {
+  opts = opts || {};
+  FakeAudioContext.instances = [];
   const dom = new JSDOM(shapeHtml, {
     url: 'https://mathachoo.com/test/shape-quest.html#v=1&kind=shapes&shape=circle&dir=find-shape',
     runScripts: 'dangerously', pretendToBeVisual: true });
   dom.window.Math.random = () => 0;
-  dom.window.AudioContext = ClockCtx;
+  dom.window.AudioContext = opts.ctx || ClockCtx;
   dom.window.fetch = fetchImpl || fakeFetch;
+  if (opts.claim) {
+    dom.window.sessionStorage.setItem(
+      'mathachoo:find-out-why-played:/test/#sq-arrival-circle', '1');
+  }
   for (const src of shapeScripts) dom.window.eval(src);
   return dom;
 }

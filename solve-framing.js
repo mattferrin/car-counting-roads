@@ -249,12 +249,29 @@
       seatFace(btn, seatPlan.face);
       if (seatPlan.disabled !== null) btn.disabled = seatPlan.disabled;
     }
+    /* The ghost (Repro 11, 2026-12-30): the muted seat's
+     * passive face — a dashed, flat speaker-with-cross
+     * standing in the note, where a pre-reader can parse
+     * "this seat is asleep" without words; the note's own
+     * text stays beside it for parents. Built once per
+     * note, a span forever — never a button. */
+    function ensureGhost(note) {
+      if (!note || note.querySelector('.ss-ghost')) return;
+      var ghost = note.ownerDocument.createElement('span');
+      ghost.className = 'ss-ghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.innerHTML = '<svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-off"></use></svg>';
+      note.insertBefore(ghost, note.firstChild);
+    }
     function render() {
       var top = deps.top || null;
       var lower = deps.lower || null;
       var note = deps.note || null;
       var isMuted = mutedNow();
-      if (note) note.hidden = !isMuted;
+      if (note) {
+        note.hidden = !isMuted;
+        if (isMuted) ensureGhost(note);
+      }
       if (deps.speakingClass && lower) {
         lower.classList.toggle(deps.speakingClass,
           !isMuted && phase === 'question');

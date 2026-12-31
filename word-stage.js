@@ -52,30 +52,48 @@
       releaseGate: window.SolveStage.releaseGate });
 
     /* ---------- the sound detector (solve-sound-judge.js) ---------- */
-    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle }) : null;
-    function judgeWord(key, handle, wordObj, pos) {
+    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle,
+      onReset: function () { if (deps.party && deps.party.resetAudio) deps.party.resetAudio(); } }) : null;
+    var judgedKey = null;
+    function judgeWord(key, handle, wordObj, pos, opts) {
       /* One detector for the page: at every deal it
        * judges the DEALT encounter's essential set — the
        * opening song (the dealing call's own attempt
        * handle, watched until it is actually playing;
        * where the encounter's song was already attempted
-       * by the arrival, the song's load stands in, and
-       * the arrival's watched verdict for the shared
-       * first-encounter key stands with it) and the
+       * by the arrival, the arrival's watched verdict for
+       * the shared first-encounter key stands — the
+       * encounter's re-declaration under that key leaves
+       * the song probe out entirely, below) and the
        * encounter's chant + feedback clips (the voices
        * door's own plan loaders). The key is the
        * encounter's own exercise id — the id its
        * openEncounter claims — never the transport's
-       * jingle scope. */
+       * jingle scope. The arrival flag is the judge's
+       * null-handle rule (solve-sound-judge.js): an
+       * arrival with no attempt is a failed song, never
+       * a substitute load (Repro 9). */
       if (!soundJudge) return;
-      soundJudge.judge(key, soundJudge.exerciseProbes({
+      judgedKey = key;
+      var probes = soundJudge.exerciseProbes({
         party: deps.party, opening: handle,
-        loadVoices: function () {
+        arrival: !!(opts && opts.arrival),
+        loadVoices: function (isReset) {
           if (!wordObj) return Promise.resolve(true);
           var voices = deps.voices();
-          return voices && voices.loadEssential
+          if (!voices) return Promise.resolve(false);
+          /* A reset run first discards the channel's
+           * wedged state (Repros 12/17): the load below
+           * then re-derives from the fresh channel. */
+          if (isReset && voices.resetCtx) voices.resetCtx();
+          return voices.loadEssential
             ? voices.loadEssential(wordObj, pos) : Promise.resolve(false);
-        } }));
+        } });
+      if (!handle && soundJudge.hasProbe &&
+          soundJudge.hasProbe(key, 'song')) {
+        probes = probes.filter(function (p) { return p.name !== 'song'; });
+      }
+      soundJudge.judge(key, probes);
     }
     function judgeEncounterSound(key, handle) {
       var cur = deps.cur();
@@ -86,9 +104,13 @@
       if (!openingId) return;
       var entry = rotation.entry(openingId);
       judgeWord('wq-1-' + openingId, opening, deps.wordById(openingId),
-        entry ? deps.targetPos(entry) : 0);
+        entry ? deps.targetPos(entry) : 0, { arrival: true });
     }
-    function retrySound() { if (soundJudge) soundJudge.retry(); }
+    function retrySound(reset) { if (soundJudge) soundJudge.retry(reset); }
+    /* Demonstrated playback on this page (Repro 13),
+     * fed by the voices' start choke point through the
+     * page: heal the standing verdict. */
+    function notePlayback() { if (soundJudge) soundJudge.notePlayback(judgedKey); }
     function hurrySound() {
       if (deps.warm) deps.warm(rotation.active.map(function (w) { return w.id; }));
       if (deps.party && deps.party.warmJingles) deps.party.warmJingles();
@@ -124,7 +146,7 @@
 
     return { stage: stage, tryHandoff: tryHandoff, judgeWord: judgeWord,
       judgeEncounterSound: judgeEncounterSound, judgeArrivalSound: judgeArrivalSound,
-      retrySound: retrySound, hurrySound: hurrySound };
+      retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback };
   }
 
   window.WordStage = { create: create };
