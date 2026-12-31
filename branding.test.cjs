@@ -126,12 +126,35 @@ for (const [page, title] of Object.entries(titles)) {
   assert(html.includes(`<title>${title}</title>`), `${page}: title is ${title}`);
   assert(!html.includes('Count Ones') && !html.includes('Counting Worlds'),
     `${page}: no old product name`);
-  if (page !== 'privacy.html') {
-    assert(html.includes('<meta name="apple-mobile-web-app-title" content="Mathachoo!">'),
-      `${page}: apple-mobile-web-app-title is Mathachoo!`);
+  assert(html.includes('<meta name="apple-mobile-web-app-title" content="Mathachoo!">'),
+    `${page}: apple-mobile-web-app-title is Mathachoo!`);
+  checks++;
+}
+// Installability tags: every user-facing page carries the same
+// complete head set, so adding the app from any page a parent might
+// be on gives the same installed app — theme colour, the capable
+// tags that let a home-screen icon open without browser bars on
+// platforms that read them, the installed-app title, the touch
+// icon and the manifest itself. Privacy included: it is a page a
+// parent can land on directly, and it carried none of these before.
+for (const page of ['index.html', 'games.html', 'addition-quest.html',
+  'cancellation-quest.html', 'count-quest.html', 'shape-quest.html',
+  'word-quest.html', 'free-play.html', 'install.html', 'privacy.html']) {
+  const html = read(page);
+  for (const tag of [
+    '<meta name="theme-color" content="#00687F">',
+    '<meta name="mobile-web-app-capable" content="yes">',
+    '<meta name="apple-mobile-web-app-capable" content="yes">',
+    '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
+    '<meta name="apple-mobile-web-app-title" content="Mathachoo!">',
+    '<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">',
+    '<link rel="manifest" href="./site.webmanifest?v=2">',
+  ]) {
+    assert(html.includes(tag), `${page}: installability tag present — ${tag}`);
   }
   checks++;
 }
+
 assert(read('index.html').includes('<meta name="description" content="Free math games for kids. Learn addition and subtraction by moving cars or mermaids. No ads or accounts.">'),
   'index: search description is plain-language and accurate');
 assert(!read('index.html').includes('rel="canonical"') && !read('index.html').includes('name="robots"'),
@@ -213,8 +236,9 @@ checks++;
 // Manifest colours: theme_color is the brand teal of the logo (the
 // same value as the landing theme-color meta); background_color is
 // the brand cream the installed app paints before first render.
-// Identity fields (name/start_url/scope/icons, no id) stay untouched
-// — install.test.cjs pins those.
+// Identity fields (name/start_url/scope/icons) stay untouched, and
+// the id now spelled out in the manifest resolves to that same
+// identity — install.test.cjs pins those.
 {
   const manifest = JSON.parse(read('site.webmanifest'));
   assert.equal(manifest.theme_color, '#00687F', 'manifest: theme_color is brand teal');
@@ -266,4 +290,4 @@ checks++;
   checks++;
 }
 
-console.log(`Branding passed: ${checks} cases — canonical mark, hero gate/splash, footer on games + 4 gameplay pages, titles/metadata, manifest icons preserved, share preview tags + image, manifest colours, shared styles, hashed asset.`);
+console.log(`Branding passed: ${checks} cases — canonical mark, hero gate/splash, footer on games + 4 gameplay pages, titles/metadata, installability tags on every user-facing page, manifest icons preserved, share preview tags + image, manifest colours, shared styles, hashed asset.`);

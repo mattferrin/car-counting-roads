@@ -13,10 +13,13 @@
  *     steps, and acceptance is reported as accepted — never as
  *     proof the app launched or is globally installed.
  *   - Otherwise the page shows short manual steps chosen by a
- *     platform hint (iPhone Safari, iPad Safari, Mac Safari, or any
- *     other browser). The hint only picks wording; it is never treated as
+ *     platform hint (iPhone Safari, iPad Safari, Mac Safari,
+ *     Amazon Silk on a Fire tablet, or any other browser). The
+ *     hint only picks wording; it is never treated as
  *     proof of installability, and absence of a native offer is not
- *     a failure.
+ *     a failure. Silk gets its own hint because it has no true
+ *     install: its Add to Home Screen makes a shortcut that opens
+ *     in Silk, and the page says so instead of promising an app.
  *   - If the page is already running standalone (installed app, or a
  *     manual shortcut that launched this URL), it says so warmly and
  *     puts Play first. Not running standalone is never presented as
@@ -35,7 +38,8 @@
    * Share under ...), so they are separate hints. Desktop-mode
    * iPads report a Mac platform with touch points and follow the
    * iPad flow, worded to cover the option being absent. Mac Safari
-   * gets Add to Dock; every other browser (Android, desktop
+   * gets Add to Dock; Silk (Fire tablets) gets its shortcut flow;
+   * every other browser (Android, desktop
    * Chrome/Edge/Firefox, embedded web views) gets the generic
    * browser-menu wording. */
   function platformHint(nav) {
@@ -47,6 +51,7 @@
     if (/iPhone|iPod/i.test(ua)) return 'iphone';
     if (/Mac/i.test(ua) && /Safari/i.test(ua)
         && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/i.test(ua)) return 'mac';
+    if (/Silk/i.test(ua)) return 'silk';
     return 'other';
   }
 
@@ -73,6 +78,11 @@
       ['Tap Add', ''],
       ['Open Mathachoo! from your Dock', ''],
     ],
+    silk: [
+      ['Tap the ⋮ menu', ''],
+      ['Tap Add to Home Screen', 'Some Fire tablets call it Add to Home.'],
+      ['Tap Add', 'Then open Mathachoo! from your Home screen.'],
+    ],
     other: [
       ['Open your browser menu', ''],
       ['Tap Install app or Add to Home screen', ''],
@@ -84,6 +94,7 @@
     iphone: 'Don’t see Add to Home Screen? Scroll to the bottom, tap Edit Actions, and add it. In another app? Open this page in Safari.',
     ipad: 'In another app? Open this page in Safari first.',
     mac: '',
+    silk: 'On a Fire tablet this adds a shortcut, not an app — it opens in Silk, so Silk’s bars may still show. To keep a child in the game, open Mathachoo! and pin it: Settings → Security & Privacy → App Pinning, with a PIN to unpin.',
     other: 'No install option? Open this page in your regular browser — not inside another app. On Samsung Internet: Add page to → Home screen.',
   };
 
@@ -230,6 +241,10 @@
       heading: 'Put Mathachoo! in your Dock',
       intro: 'Opens like an app — no browser bars.',
     },
+    inviteSilk: {
+      heading: 'Put Mathachoo! on your Home Screen',
+      intro: 'Adds a shortcut on Fire tablets — it opens in Silk, so Silk’s bars may still show.',
+    },
     active: {
       heading: 'You’re in app mode!',
       intro: 'No browser bars — just Mathachoo!',
@@ -263,7 +278,8 @@
     var controller = createController(function (state) {
       var copy = state.active ? COPY.active
         : state.installed ? COPY.installed
-        : hint === 'mac' ? COPY.inviteMac : COPY.invite;
+        : hint === 'mac' ? COPY.inviteMac
+        : hint === 'silk' ? COPY.inviteSilk : COPY.invite;
       heading.textContent = copy.heading;
       intro.textContent = copy.intro;
       button.hidden = !(state.native || state.busy);
