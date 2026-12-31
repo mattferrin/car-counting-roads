@@ -2,8 +2,7 @@
  * exact inverse of the encoding encounter in word-quest.js.
  * The two operations share one page, one keyboard, one rotation
  * and one streak engine: the controller (word-quest.js) owns
- * the shared machinery and hands this module a context object
- * (S) at every decode encounter; decoding's own lives here. */
+ * the shared machinery and hands this module its context (S). */
 (function () {
   'use strict';
   var S = null; // the controller's shared context, set by start()
@@ -125,16 +124,15 @@ function renderDecodeSlots() {
 }
 
 /* The decoding keyboard: the same one QWERTY surface, but no
- * key is a choice — the word's keys are enlarged in place to
- * the live keys' size, yet keep the minor keys' pale, flat
- * skin: size is their only prominence, because white-and-raised
- * is the app's language for a tappable answer and here the keys
- * are the prompt, never the choices. No key wears a filled
- * "current" treatment either — the pointing is carried by the
- * trace and the lit letter in the word. Shift/Caps keep their
- * real places, free to press; case play changes only the
- * labels, never a sound; the ✓ keeps its Enter seat too,
- * hidden here until a preview arms it (reading-submit.js). */
+ * key is a choice — the word's keys are enlarged in place, yet
+ * keep the minor keys' pale, flat skin: size is their only
+ * prominence, because white-and-raised is the app's language
+ * for a tappable answer and here the keys are the prompt,
+ * never the choices. No key wears a filled "current" treatment
+ * either — the pointing is carried by the trace and the lit
+ * letter in the word. Shift/Caps keep their real places, free
+ * to press; case play changes only the labels, never a sound;
+ * the ✓ keeps its Enter seat, hidden until a preview arms it. */
 function buildDecodeKeyboard() {
   var kb = S.$('keyboard');
   ['caps-btn', 'shift-btn', 'wq-submit'].forEach(function (id) { kb.appendChild(S.$(id)); });
@@ -478,11 +476,14 @@ function finishTraceNow() {
 
 function revealDecodeChoices() {
   if (!S.cur() || !S.cur().decoding || S.cur().stage === 4 || S.cur().done) return;
-  var trio = S.W.decodeTrio(S.cur().word, S.cur().pos, Math.random);
+  var trio = S.W.decodeTrio(S.cur().word, S.cur().pos, Math.random,
+    S.eligibleIds ? S.eligibleIds() : null);
   S.cur().trio = trio;
   var host = S.$('decode-choices');
   host.textContent = '';
   trio.items.forEach(function (item) {
+    /* Shown is a debt: a visible picture is owed as a target. */
+    if (item.role !== 'target' && S.noteShown) S.noteShown(item.id);
     var b = S.el('button', 'wq-chip');
     b.type = 'button';
     b.dataset.word = item.id;
@@ -502,18 +503,19 @@ function revealDecodeChoices() {
 }
 
 /* A picture's tap (Matt, 2026-12-30 — the separate-submit
- * model): the tap only HEARS. The picture's word sounds
- * (its whole-word clip, or silence) and the picture stands
- * as the preview — the dashed outline, the not-yet-real
- * language — while the ✓ arms below. Nothing is recorded;
- * tapping another picture swaps the preview, re-tapping this one
- * hears it again. The submit is the answer. A SPENT picture
- * (a wrong submit spent it, the ledger) hears the same way and
- * that is all — and at the completion every picture is spent
- * the same way: its word sounds, nothing previews, nothing submits. */
+ * model): the tap only HEARS. The picture's word sounds (its
+ * whole-word clip, or silence) and the picture stands as the
+ * preview — the dashed outline, the not-yet-real language —
+ * while the ✓ arms below. Nothing is recorded; tapping another
+ * picture swaps the preview, re-tapping this one hears it
+ * again. The submit is the answer. A SPENT picture (a wrong
+ * submit spent it, the ledger) hears the same way and that is
+ * all — and at the completion every picture is spent the same
+ * way: its word sounds, nothing previews, nothing submits. */
 function onDecodePreview(btn, item) {
   if (btn.disabled) return;
   if (S.cur().done || S.ledger().excluded(item.id)) { S.speakWord(item.id); return; }
+  if (S.noteInterest) S.noteInterest(item.id); /* a tap is interest, not an attempt */
   S.speakWord(item.id);
   S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
     chip.classList.toggle('wq-chip-preview', chip === btn);
@@ -529,7 +531,7 @@ function clearDecodePreview() {
     .forEach(function (chip) { chip.classList.remove('wq-chip-preview'); });
 }
 
-/* The spent face, derived from the ledger at every render: a
+/* The spent face, from the ledger at every render: a
  * wrong-submitted picture wears the locked face, never disabled. */
 function paintExcludedChips() {
   S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
@@ -540,17 +542,15 @@ function paintExcludedChips() {
 /* The reward, in place: the picture and the correct
  * answer's response arrive — the things the encounter
  * withheld — and the shared party celebrates on this same
- * screen. The order (Matt, 2026-12-29): the praise
- * ("Good job! You're right."), then the target word's
- * sequence (whole / the sound repeated / whole, from its
- * verified clips), and only when the sequence ends does
- * the party present, so the jingle follows it, never
- * under it. The correct pick is obvious in the very frame
- * it lands: the chosen picture takes the app's correct
- * language (Pattern's green ring) and lifts into its hero
- * place, the others recede, the reward picture fades in
- * above, the word pops at its lit letter — all state on
- * the elements, set synchronously. */
+ * screen. The order (Matt, 2026-12-29): the praise, then
+ * the target word's sequence (whole / the sound repeated /
+ * whole, from its verified clips), and only when the
+ * sequence ends does the party present, so the jingle
+ * follows it, never under it. The correct pick is obvious
+ * in the very frame it lands: the chosen picture takes the
+ * app's correct language (Pattern's green ring) and lifts
+ * into its hero place, the others recede, the reward
+ * picture fades in above, the word pops at its lit letter. */
 function markCorrectPick() {
   S.$('pic-zone').classList.add('wq-scaffold');
   S.$('word-equation').classList.add('wq-eq-won');

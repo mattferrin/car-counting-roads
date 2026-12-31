@@ -59,7 +59,13 @@
     function resolveTurn() {
       /* The transition stop: no sound crosses it. */
       deps.stopSpeech();
-      var pick = deps.rotation.next();
+      /* The planner's shown-debt / interest pick, as on the
+       * word Stage: forcePlay keeps the rotation's counters
+       * the one bookkeeping. */
+      var owed = window.SolveSession && window.SolveSession.planPick
+        ? window.SolveSession.planPick('counting') : null;
+      var pick = (owed && deps.rotation.forcePlay(owed)) ||
+        deps.rotation.next();
       if (!pick) return null;
       deps.noteDeal();
       var entry = deps.rotation.entry(pick.id);
@@ -111,7 +117,9 @@
     function tryCountHandoff() {
       return !!(window.SolveSession && window.SolveSession.advanceFrom('counting', {
         theme: deps.theme, snapshot: deps.rotation.snapshot(),
-        countOps: deps.countOpsInForce(), countMode: deps.mode() }));
+        countOps: deps.countOpsInForce(), countMode: deps.mode(),
+        served: { type: deps.mode() === 'encoding' ? 'count-enc' : 'count-dec',
+          itemId: deps.rotation.lastPlayed } }));
     }
 
     $('new-mystery').addEventListener('click', function () {

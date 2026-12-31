@@ -383,10 +383,24 @@
    * slots. No rival is ever faked: a position without one simply
    * gets two other-sound pictures. Items come back shuffled by
    * rng so the target's place among the pictures varies. */
-  function decodeTrio(wordObj, pos, rng) {
+  function decodeTrio(wordObj, pos, rng, eligibleIds) {
     var rand = rng || Math.random;
     var items = [{ id: wordObj.id, word: wordObj.word, pic: wordObj.pic,
       role: 'target' }];
+    /* Visibility and servability share one eligibility source
+     * (the 2026-12-30 premise): the random "others" pool —
+     * the accidental-visibility channel, where a word could
+     * be shown that the rotation can never serve as a target
+     * at the current span — is drawn from the caller's
+     * servable set alone. The declared rival is not part of
+     * that channel: it is the target's own designed content
+     * (the tie-break the encounter exists to teach), declared
+     * per target word, and its shown debt is recorded like
+     * any other shown item's. Without a set (unit callers),
+     * the whole bank is eligible, as before. */
+    var eligible = eligibleIds ? function (id) {
+      return eligibleIds.indexOf(id) !== -1;
+    } : function () { return true; };
     var rival = (wordObj.decodeRival && wordObj.rival && wordObj.rival.pos === pos)
       ? wordObj.decodeRival : null;
     if (rival) {
@@ -400,7 +414,8 @@
      * on a child's screen a duplicated rival that answers
      * differently per copy). */
     var others = WORDS.filter(function (w) {
-      return w.id !== wordObj.id && (!rival || w.id !== rival.id);
+      return w.id !== wordObj.id && (!rival || w.id !== rival.id) &&
+        eligible(w.id);
     });
     for (var i = others.length - 1; i > 0; i--) {
       var j = Math.floor(rand() * (i + 1));

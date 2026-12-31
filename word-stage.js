@@ -117,7 +117,13 @@
     }
 
     function resolveTurn() {
-      var pick = rotation.next();
+      /* The planner's shown-debt / interest pick for the
+       * standing deal outranks the rotation's own order —
+       * served through forcePlay, so the rotation's counters
+       * stay the one bookkeeping (solve-plan.js planPick). */
+      var owed = window.SolveSession && window.SolveSession.planPick
+        ? window.SolveSession.planPick('words') : null;
+      var pick = (owed && rotation.forcePlay(owed)) || rotation.next();
       if (!pick) return null;
       if (deps.warm) {
         deps.warm(rotation.active.map(function (w) { return w.id; }));
@@ -141,7 +147,9 @@
       return !!(window.SolveSession && window.SolveSession.advanceFrom &&
         window.SolveSession.advanceFrom('words', {
           snapshot: rotation.snapshot(), wordOps: ops,
-          wordMode: deps.mode }));
+          wordMode: deps.mode,
+          served: { type: deps.mode === 'encoding' ? 'word-enc' : 'word-dec',
+            itemId: rotation.lastPlayed } }));
     }
 
     return { stage: stage, tryHandoff: tryHandoff, judgeWord: judgeWord,

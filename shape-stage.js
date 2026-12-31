@@ -52,7 +52,12 @@
 
     function resolveTurn() {
       deps.stopSpeech();
-      var pick = rotation.next();
+      /* The planner's shown-debt / interest pick, as on the
+       * word Stage: forcePlay keeps the rotation's counters
+       * the one bookkeeping. */
+      var owed = window.SolveSession && window.SolveSession.planPick
+        ? window.SolveSession.planPick('shapes') : null;
+      var pick = (owed && rotation.forcePlay(owed)) || rotation.next();
       if (!pick) return null;
       deps.noteDeal();
       var isArrival = deps.arrivalPhase() === 'none';
@@ -125,7 +130,10 @@
       return !!(window.SolveSession && window.SolveSession.advanceFrom &&
         window.SolveSession.advanceFrom('shapes', {
           theme: deps.theme(),
-          snapshot: rotation.snapshot()
+          snapshot: rotation.snapshot(),
+          served: { type: deps.lastDir() === 'find-name'
+              ? 'shapes-dec' : 'shapes-enc',
+            itemId: rotation.lastPlayed }
         }));
     }
 
