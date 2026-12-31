@@ -309,9 +309,11 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   display: flex; align-items: center; justify-content: center;
 }
 .wq-chip-svg { width: 92px; height: 70px; }
-/* A wrong chip is never locked or dimmed: the tap is simply
- * not accepted (the Power of Ten rule) and the choice stays
- * live — see onDecodePick in reading-decode.js. */
+/* A wrong TAP is never locked or dimmed: the tap only hears
+ * and previews, and the choice stays live. A wrong SUBMIT
+ * spends the chip (the universal submit rule): it takes the
+ * locked face below and can never preview or submit again
+ * this exercise — see onDecodePreview in reading-decode.js. */
 /* The CORRECT chip, the moment it is tapped (Matt,
  * 2026-12-29): the selection must be unmistakable in the
  * tap's own frame, not only when the party arrives seconds
@@ -363,6 +365,17 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * keeps its registered Button Whites face; the outline is
  * the only paint. */
 .wq-chip.wq-chip-preview { outline: 3px dashed var(--mh-control-line); outline-offset: 2px; }
+
+/* The spent chip (the universal submit rule, 2026-12-30):
+ * a wrong submit spends the picture for the rest of the
+ * exercise — it wears the locked keys' muted face (opacity
+ * and cursor only; the chip's registered face is untouched)
+ * and can never stand as the preview or be submitted again.
+ * It is never disabled: its tap still hears its word,
+ * because hearing is never revoked by a submit. Declared
+ * after the recede rule so a spent chip keeps its spent
+ * face through the completion party. */
+.wq-chip.wq-chip-locked { opacity: .35; cursor: default; }
 
 /* The previewed letter's KEY (the separate-submit model,
  * 2026-12-30): the same dashed outline, so the key and the
