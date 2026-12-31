@@ -235,6 +235,7 @@
      * never fires it. */
     const stageStartHook = hooks && hooks.onStageStart ? hooks.onStageStart : null;
     let done = false, restoring = false, current, replay;
+    let layoutFrame = 0;
     let revealed = false, flown = false;
     let flights = [];
     function paint(node, side) {
@@ -267,7 +268,9 @@
         const geometry = QuestGeometry.create(grid.clientWidth, document.body.dataset.theme);
         const bands = index ? ['one'] : ['ten','one'];
         const height = geometry.rows(0, bands.length).height + 'px';
-        grid.style.height = grid.parentElement.style.height = height;
+        if (grid.style.height !== height) grid.style.height = height;
+        if (grid.parentElement.style.height !== height)
+          grid.parentElement.style.height = height;
         CountingPresentation.paintGarageDecorations(grid, document.body.dataset.theme,
           bands.map((kind, i) => ({kind, box:geometry.rows(i, 1)})), []);
         slots.slice(index ? pair.total : 0,
@@ -354,7 +357,32 @@
       layout();
     }
     start();
-    const observer = window.ResizeObserver && new ResizeObserver(layout);
+    /* Resize-driven layout is coalesced to one animation frame —
+     * the pattern every other ResizeObserver in the game already
+     * follows (quantity-annotations, quest-celebration,
+     * power-of-ten, brand-footer). The watcher itself writes
+     * nothing: layout() rewrites the garages' heights inside the
+     * board the watcher observes, so answering a notification
+     * synchronously resizes the observed board in the same frame,
+     * which is exactly what browsers report as "ResizeObserver
+     * loop completed with undelivered notifications" (device,
+     * 2026-12-31, at the pair's stage change). On the next frame
+     * layout runs once, its writes settle, and the follow-up
+     * notification finds nothing changed. Direct layout() calls
+     * (start, theme change, Speak seating) stay synchronous:
+     * they are presentation updates, not resize answers. */
+    function scheduleLayout() {
+      if (layoutFrame) return;
+      if (window.requestAnimationFrame) {
+        layoutFrame = window.requestAnimationFrame(() => {
+          layoutFrame = 0;
+          layout();
+        });
+      } else {
+        layout();
+      }
+    }
+    const observer = window.ResizeObserver && new ResizeObserver(scheduleLayout);
     if (observer) observer.observe(board);
     function tap(event) {
       if (!event.target.closest('[data-slot]:not(.iv-empty)') || done) return;
@@ -1681,6 +1709,10 @@
           replayRestartTimer = 0;
         }
         if (replayGate) { replayGate.disconnect(); replayGate = null; }
+        if (layoutFrame) {
+          if (window.cancelAnimationFrame) window.cancelAnimationFrame(layoutFrame);
+          layoutFrame = 0;
+        }
         if (observer) observer.disconnect();
         board.removeEventListener('click', tap);
         board.classList.remove('iv-board','iv-compare','iv-setup','iv-dancing');

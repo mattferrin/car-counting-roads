@@ -278,7 +278,7 @@ const AREAS = {
       'inverse-variety.test.cjs', 'inverse-cues.test.cjs',
       'inverse-cue-drives.test.cjs', 'inverse-dance-choreography.test.cjs',
       'inverse-colour-resting.test.cjs', 'inverse-arrow-geometry.test.cjs',
-      'inverse-speak-scroll.test.cjs'],
+      'inverse-speak-scroll.test.cjs', 'inverse-resize.test.cjs'],
   },
   power: {
     prefixes: ['power-'],
@@ -604,6 +604,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'inverse-dance-choreography.test.cjs', reason: 'quest silo suite (inverse end replay arrow dance — colour gate, song-start anchor, hop-arrow chains, both-copies answer glows, direct label arrows, end fade, tap-stop freeze, ones=2 hold, reduced motion, and the line-time table pin against the transport slice tables): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'inverse-colour-resting.test.cjs', reason: 'quest silo suite (inverse compare colouring resting state — the real linked cascade\'s computed background/transform before, during and after a full replay): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'inverse-arrow-geometry.test.cjs', reason: 'quest silo suite (inverse replay arrow geometry — the drawn arrows stay in the layout\'s reserved gutter, inside the lane and clear of the digits at 320/360/390px board widths): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'inverse-resize.test.cjs', reason: 'quest silo suite (inverse board ResizeObserver loop guard — the watcher schedules layout on an animation frame, never synchronously; the 2026-12-31 device error): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'parent-settings-first-visit.test.cjs', reason: 'site silo suite (Parental settings restructure + first-visit direction, 2026-12-27): root until the dedicated site silo move, with every other gate suite' },
   { file: 'profiles-junk.test.cjs', reason: 'site silo suite (the normalizeConfig junk-input contract attack — generated and legacy-fixture inputs, output contract, idempotence, save/load round-trip): root until the dedicated site silo move, with every other site suite' },
