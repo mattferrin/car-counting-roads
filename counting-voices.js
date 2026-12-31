@@ -331,10 +331,20 @@
       return entry ? Math.max(240, entry[1] * 1000) : 450;
     }
 
+    function loadSprites() {
+    /* The sound judge's sprite probe (solve-sound-
+     * judge.js): settle BOTH voices' sprite loads through
+     * the bounded loader and report whether both are in
+     * hand — the chant's own preflight (chantReady) needs
+     * exactly this plus the slices the sprites yield. */
+      return Promise.all([loadSprite('boy'), loadSprite('girl')])
+        .then(function (r) { return !!(r[0] && r[1]); });
+    }
+
     return { capable: capable, ensureCtx: ensureCtx, warm: warm,
       stop: stop, slice: slice, playBuffer: playBuffer,
       loadPhrase: loadPhrase, later: later, chantReady: chantReady,
-      notePlan: notePlan,
+      notePlan: notePlan, loadSprites: loadSprites,
       spriteReady: spriteReady,
       manifestMs: manifestMs,
       spritesReady: function () { return !!(sprites.boy && sprites.girl); },
@@ -442,9 +452,26 @@
       getToken: getToken, beginUtterance: beginUtterance,
       alive: alive, runPlan: runPlan });
 
+    function loadEssential(voiceA) {
+    /* This subject's essential set for one encounter, as
+     * the sound judge's probe (solve-sound-judge.js): both
+     * number sprites (the chant and the counted steps are
+     * sliced from them) and the feedback pair — the praise
+     * phrases in the encounter's lead voice, the whole of
+     * its correct-answer feedback besides the chant
+     * itself. Every load rides the bounded loader, so the
+     * probe always settles. */
+      if (!capable()) return Promise.resolve(false);
+      return Promise.all([
+        transport.loadSprites(),
+        transport.loadPhrase(voiceA, 'praise-good'),
+        transport.loadPhrase(voiceA, 'praise-right')
+      ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
+    }
+
     return { create: null, capable: capable, warm: warm,
       speakChantFor: speakChantFor, speakName: speakName,
-      speakCorrectResponse: responses.speakCorrectResponse,
+      speakCorrectResponse: responses.speakCorrectResponse, loadEssential: loadEssential,
       stop: transport.stop,
       spritesReady: transport.spritesReady,
       info: transport.info };

@@ -29,7 +29,12 @@
  * deps: { rotation, stopSpeech(), startEncounter(id),
  *   arrivalPhase(), songPhase(), openPhase(),
  *   beginArrival(), noteDeal(), showEncounter(),
- *   patternHost(), theme(), releaseGate() }.
+ *   patternHost(), theme(), soundToggle, party,
+ *   soundKey(), loadVoices(), warmVoices(), renderArrival(), failedExit() }.
+ *
+ * THE SOUND DETECTOR (solve-sound-judge.js) lives here
+ * too, with the deal: judgeSound and the toggle's
+ * verdict watch are at the bottom of create().
  */
 (function () {
   'use strict';
@@ -43,7 +48,7 @@
         var host = deps.patternHost();
         if (host) host.presentExercise();
       },
-      releaseGate: deps.releaseGate });
+      releaseGate: window.SolveStage.releaseGate });
 
     function resolveTurn() {
       deps.stopSpeech();
@@ -61,6 +66,44 @@
       deps.startEncounter(spec.exerciseId);
       if (spec.arrival) deps.beginArrival();
       else deps.openPhase();
+      /* Later turns are judged too — every deal, never
+       * latched from the arrival's verdict. (The arrival
+       * turn judges through its own begin.) */
+      if (!spec.arrival) judgeSound(null);
+    }
+
+    /* ---------- the sound detector (solve-sound-judge.js) ---------- */
+    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle }) : null;
+    function judgeSound(opening) {
+      /* One detector for the page: at every deal it
+       * judges the DEALT encounter's essential set — the
+       * opening song (the arrival's own attempt handle,
+       * watched until it is actually playing; on later
+       * turns, the song that exercise will play, judged
+       * on its load) and the encounter's voice clips.
+       * The key is the dealt encounter's own identity
+       * (deps.soundKey), never the transport's scope. */
+      if (!soundJudge) return;
+      soundJudge.judge(deps.soundKey(), soundJudge.exerciseProbes({
+        party: deps.party, opening: opening,
+        loadVoices: deps.loadVoices }));
+    }
+    function retrySound() { if (soundJudge) soundJudge.retry(); }
+    function hurrySound() {
+      if (deps.warmVoices) deps.warmVoices();
+      if (deps.party && deps.party.warmJingles) deps.party.warmJingles();
+    }
+    /* The toggle's verdict watch: a mute change
+     * re-renders the seats; a FAILED verdict landing
+     * mid-song takes the arrival's muted exit at once. */
+    if (deps.soundToggle) deps.soundToggle.subscribe(function () {
+      deps.renderArrival();
+      if (deps.soundToggle.soundFailed() && deps.arrivalPhase() === 'song') {
+        deps.failedExit();
+      }
+    });
+    if (window.ShapeQuest && deps.soundToggle) {
+      window.ShapeQuest.soundState = function () { return deps.soundToggle.state(); };
     }
 
     function tryHandoff() {
@@ -72,7 +115,8 @@
         }));
     }
 
-    return { stage: stage, tryHandoff: tryHandoff };
+    return { stage: stage, tryHandoff: tryHandoff, judgeSound: judgeSound,
+      retrySound: retrySound, hurrySound: hurrySound };
   }
 
   window.ShapeStage = { create: create };

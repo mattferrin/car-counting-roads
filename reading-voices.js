@@ -470,11 +470,45 @@
     var letters = window.ReadingLetterChannel.create({
       startClipChant: startClipChant, visualChant: visualChant,
       registry: registry, takeLead: takeLead });
+    function loadEssential(wordObj, pos) {
+    /* This subject's essential set for one encounter, as
+     * the sound judge's probe (solve-sound-judge.js): every
+     * clip the encounter's chant plan and its correct-
+     * response plan name, in the voices the plans resolve
+     * to — the whole word, the target sound's repeats, the
+     * praise pair. A part the gates left silent is absent
+     * from the plans by design and earns no probe; a word
+     * with no vouched entry at all is silent by design the
+     * same way (its chant is the visual settle), so it
+     * judges ready — only a clip the plans DO name and
+     * cannot load fails the exercise. */
+      var reg = registry();
+      if (!reg || !reg.clips || !reg.clips[wordObj.id]) {
+        return Promise.resolve(true);
+      }
+      if (typeof fetch !== 'function' ||
+          !(window.AudioContext || window.webkitAudioContext)) {
+        return Promise.resolve(false);
+      }
+      var keys = {};
+      [chantPlanFor(wordObj, pos), correctPlanFor(wordObj, pos)]
+        .forEach(function (plan) {
+          resolvePlanVoices(plan).forEach(function (part) {
+            keys[clipKey(part[0], part[1], part[2])] = part;
+          });
+        });
+      var parts = Object.keys(keys).map(function (k) { return keys[k]; });
+      return Promise.all(parts.map(function (part) {
+        return loadClip(part[0], part[1], part[2]);
+      })).then(function (r) {
+        return r.every(function (b) { return !!b; });
+      });
+    }
     return { speakChantFor: chants.speakChantFor,
       speakRivalResponse: chants.speakRivalResponse,
       speakCorrectResponse: chants.speakCorrectResponse,
       speakLetter: letters.speakLetter, speakBlend: letters.speakBlend,
-      speakWord: letters.speakWord,
+      speakWord: letters.speakWord, loadEssential: loadEssential,
       warm: warm, stop: stop };
   }
 

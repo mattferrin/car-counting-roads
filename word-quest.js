@@ -62,7 +62,9 @@
   var soundToggle = window.SolveSound.create({
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
-    party: function () { return party; }
+    party: function () { return party; },
+    retry: function () { if (wordStage) wordStage.retrySound(); },
+    hurry: function () { if (wordStage) wordStage.hurrySound(); }
   });
   function soundOn() { return soundToggle.on(); }
 
@@ -152,7 +154,7 @@
     // The REAL games.html, framed with the flag on for the session.
     $('placement').hidden = false;
     $('placement-frame').src = 'games.html#wordQuest=session';
-    releaseGate();
+    if (window.SolveStage) window.SolveStage.releaseGate();
     return;
   }
 
@@ -260,6 +262,7 @@
   var stateText = window.ReadingSession.stateText({
     mode: MODE, scenario: spec.scenario, stats: stats, rotation: rotation });
   window.ReadingQuest.chantText = function () { return lastChant; };
+  window.ReadingQuest.soundState = function () { return soundToggle.state(); };
   ['statText', 'rotationText', 'logText'].forEach(function (k) { window.ReadingQuest[k] = stateText[k]; });
   /* ---------- the question, as an equation ----------
    * One renderer for every encounter kind: known letters are
@@ -350,6 +353,7 @@
     /* The arrival owns the speech button until the session
      * begins (the Start handoff, either mode), read live. */
     arrivalPress: function () { return !!(arrival && arrival.press()); },
+    judgeEncounter: function (key, handle) { wordStage.judgeEncounterSound(key, handle); },
     seatRender: function () { if (arrival) arrival.renderSeats(); },
     el: $
   });
@@ -555,18 +559,6 @@
    * rotation.next() is the only deal, the Stage's commit the only paint. */
   function nextTurn() { return stage.deal(); }
 
-  /* ---------- the initial gate ----------
-   * The page starts behind the static initial-presentation gate
-   * (.quest-initializing + inert .page), like every quest page.
-   * The Stage releases it at its first commit (releaseGate is its
-   * dep, below); the placement view above keeps its own call. */
-  function releaseGate() {
-    document.body.classList.remove('quest-initializing');
-    var page = document.querySelector('.page');
-    if (page) page.removeAttribute('inert');
-    if (window.__mathachooStartup) window.__mathachooStartup.ready();
-  }
-
   /* ---------- the Stage wiring (word-stage.js), built before the arrival ---------- */
   var wordStage = window.WordStage.create({
     rotation: rotation, mode: MODE,
@@ -577,13 +569,19 @@
     openEncounter: function (id) { chant.openEncounter(id); },
     setEncounterAside: setEncounterAside,
     patternHost: function () { return patternHost; },
-    releaseGate: releaseGate });
+    soundToggle: soundToggle, party: party,
+    voices: function () { return voices; },
+    cur: function () { return cur; },
+    wordById: function (id) { return W.wordById(id); },
+    targetPos: targetPos });
   var stage = wordStage.stage;
 
   var arrival = window.WordArrival ? window.WordArrival.create({
     $: $, session: session, party: party, nextTurn: nextTurn,
     beginArrival: function (openingId) { stage.commitArrival(openingId); },
-    soundToggle: soundToggle, seatApplies: function () { return !$('encounter').hidden && MODE === 'encoding' && !!cur; },
+    soundToggle: soundToggle,
+    judgeSound: function (opening) { wordStage.judgeArrivalSound(opening); },
+    seatApplies: function () { return !$('encounter').hidden && MODE === 'encoding' && !!cur; },
     locked: function () { return chant.replayLocked(); },
     current: function () { return cur; }, mode: function () { return MODE; },
     renderEquation: renderEquation,

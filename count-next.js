@@ -36,7 +36,29 @@
       if (host) host.presentExercise();
     }
     var stage = window.SolveStage.create({ subject: 'counting',
-      resolve: resolveTurn, paint: paintTurn, repaint: repaintStage, releaseGate: deps.releaseGate });
+      resolve: resolveTurn, paint: paintTurn, repaint: repaintStage, releaseGate: window.SolveStage.releaseGate });
+
+    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle }) : null;
+    function judgeSound(opening) {
+      /* One detector for the page: at every deal it
+       * judges the DEALT exercise's essential set — the
+       * opening song (the arrival's own attempt handle,
+       * watched until it is actually playing; on later
+       * turns, the song that exercise will play, judged
+       * on its load) and the encounter's voice clips,
+       * through the voices door's own bounded loader.
+       * The key is the dealt exercise's own identity
+       * (deps.soundKey), never the transport's scope. */
+      if (!soundJudge) return;
+      soundJudge.judge(deps.soundKey(), soundJudge.exerciseProbes({
+        party: deps.party, opening: opening,
+        loadVoices: deps.loadVoices }));
+    }
+    function retrySound() { if (soundJudge) soundJudge.retry(); }
+    function hurrySound() {
+      if (deps.warmVoices) deps.warmVoices();
+      if (deps.party && deps.party.warmJingles) deps.party.warmJingles();
+    }
     function resolveTurn() {
       /* The transition stop: whatever the outgoing
        * exercise was still saying ends before the next
@@ -68,6 +90,10 @@
         deps.markArrivalDone();
         deps.beginArrival();
       }
+      /* Later turns are judged too — every deal, never
+       * latched from the arrival's verdict. (The arrival
+       * turn judges through its own module, above.) */
+      if (!spec.arrival) judgeSound(null);
     }
 
     /* The party, full, every time, IN CONTEXT. No visible
@@ -136,7 +162,7 @@
       stage.deal();
     });
 
-    return { showParty: showParty, stage: stage };
+    return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound };
   }
 
   window.CountNext = { create: create };

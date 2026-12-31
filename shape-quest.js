@@ -96,7 +96,9 @@
   var soundToggle = window.SolveSound.create({
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
-    party: function () { return party; }
+    party: function () { return party; },
+    retry: function () { if (shapeStage) shapeStage.retrySound(); },
+    hurry: function () { if (shapeStage) shapeStage.hurrySound(); }
   });
   function soundOn() { return soundToggle.on(); }
 
@@ -204,7 +206,6 @@
   }) : null;
   function arrivalPhase() { return arrivalControls ? arrivalControls.phase() : 'none'; }
   function arrivalRender() { if (arrivalControls) arrivalControls.render(); }
-  soundToggle.subscribe(function () { arrivalRender(); });
   function setInput(open) {
     $('shape-choices').style.visibility = open ? '' : 'hidden';
     $('name-choices').style.visibility = open ? '' : 'hidden';
@@ -223,6 +224,7 @@
     /* The opening's scope is the Stage's current spec (the dealt exercise). */
     var opening = party && party.playOpening
       ? party.playOpening('sq-arrival-' + (stage.current() ? stage.current().exerciseId : '0')) : null;
+    if (shapeStage) shapeStage.judgeSound(opening);
     if (arrivalGate) {
       arrivalGate.arm({ attempt: opening, settle: 'finished',
         isPlaying: function () {
@@ -576,22 +578,21 @@
     showEncounter: function () { $('encounter').hidden = false; },
     patternHost: function () { return patternHost; },
     theme: function () { return solveParty.currentTheme(); },
-    releaseGate: releaseGate });
+    soundToggle: soundToggle, party: party, soundKey: function () { return 'sq-' + encountersStarted + '-' + (cur ? cur.id : '0'); },
+    loadVoices: function () { return voices && voices.loadEssential ? voices.loadEssential(cur.id, voiceA()) : Promise.resolve(false); },
+    warmVoices: function () { if (voices && voices.warm) voices.warm(); }, renderArrival: function () { arrivalRender(); },
+    failedExit: function () {
+      if (arrivalGate) arrivalGate.cancel();
+      arrivalControls.setPhase('open'); setInput(true);
+    } });
   var stage = shapeStage.stage;
 
   /* Every turn is dealt through the Solve Stage (shape-stage.js):
    * rotation.next() is the only deal, the Stage's commit the only paint. */
   function beginTurn() { return stage.deal(); }
 
-  function releaseGate() {
-    document.body.classList.remove('quest-initializing');
-    var page = document.querySelector('.page');
-    if (page) page.removeAttribute('inert');
-    if (window.__mathachooStartup) window.__mathachooStartup.ready();
-  }
-
   /* ---------- boot: the first deal commits through the Stage,
-   * whose first commit is the gate release (releaseGate is its dep). */
+   * whose first commit is the gate release (SolveStage's own). */
   soundToggle.update();
   if (party && party.warmJingles) party.warmJingles();
   beginTurn();
