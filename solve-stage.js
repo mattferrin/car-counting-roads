@@ -191,5 +191,17 @@
       released: function () { return released; } };
   }
 
-  root.SolveStage = { create: create };
+  /* The initial-presentation gate release itself: one
+   * definition for every Solve page — the Stage's first
+   * commit fires it through the dep, and a page's own
+   * early view (Word's placement view, which paints no
+   * exercise and so has no Stage yet) calls it directly. */
+  function releaseGate() {
+    document.body.classList.remove('quest-initializing');
+    var page = document.querySelector('.page');
+    if (page) page.removeAttribute('inert');
+    if (window.__mathachooStartup) window.__mathachooStartup.ready();
+  }
+
+  root.SolveStage = { create: create, releaseGate: releaseGate };
 })(typeof window === 'undefined' ? globalThis : window);

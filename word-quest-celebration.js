@@ -26,10 +26,16 @@
  * (playCelebrationSong) once per completion, the way the
  * quest controllers' win path does, with the presentation
  * marked a final celebration so the song is its only music.
- * quest-clip-preload.js is deliberately NOT loaded on this
- * page: it would fetch the two counting sprites this page
- * never uses; the two songs warm through the transport
- * instead (warmJingles, called once at boot).
+ * quest-clip-preload.js IS loaded on this page (since
+ * the 2026-12-30 truthful-sound build): it fetches and
+ * decodes both songs from the page's first parse — the
+ * twin quests' boot discipline — and the transport adopts
+ * its context and its decoded song buffers, so the
+ * opening song no longer races a cold fetch+decode at
+ * the arrival. It also warms the two counting sprites;
+ * that cost is the price of the adoption, paid on the
+ * game list already. The transport's own warm remains
+ * the fallback (warmJingles, called once at boot).
  *
  * The page's audio framing duties live here too, as the one
  * facade every Solve page's shape shares: the per-tap unlock
@@ -275,6 +281,34 @@
       if (!transport || !transport.findOutWhyPlaying) return false;
       return transport.findOutWhyPlaying();
     }
+    function songLoaded() {
+      /* The sound judge's song probes (solve-sound-
+       * judge.js): songLoaded settles the opening song's
+       * load without playing or claiming it;
+       * celebrationSongLoaded does the same for the
+       * celebration song — the song a LATER exercise will
+       * actually play (its win), and so the later
+       * exercises' judged song; openingClock reports the
+       * transport clock and whether the opening song is
+       * actually sounding, so the judge can tell a playing
+       * song from a suspended start. */
+      if (!transport || !transport.findOutWhyLoaded) {
+        return Promise.resolve(false);
+      }
+      return transport.findOutWhyLoaded();
+    }
+    function celebrationSongLoaded() {
+      if (!transport || !transport.lookAgainLoaded) {
+        return Promise.resolve(false);
+      }
+      return transport.lookAgainLoaded();
+    }
+    function openingClock() {
+      if (!transport || !transport.audioClock) {
+        return { state: 'none', currentTime: 0, sounding: false };
+      }
+      return transport.audioClock();
+    }
     /* Narration has begun: EVERY song yields — the
      * transport's own rule (in Solve, new narration fades
      * the jingles wholesale). This page's port once faded
@@ -296,7 +330,7 @@
 
     return { present: present, cancel: cancel, cancelAudio: cancelAudio, scopeExercise: scopeExercise,
       playOpening: playOpening, openingAttempt: openingAttempt,
-      openingPlaying: openingPlaying, fadeMusic: fadeMusic, warmJingles: warmJingles };
+      openingPlaying: openingPlaying, songLoaded: songLoaded, celebrationSongLoaded: celebrationSongLoaded, openingClock: openingClock, fadeMusic: fadeMusic, warmJingles: warmJingles };
   }
 
   window.WordQuestCelebration = { create: create };

@@ -99,8 +99,26 @@
       questionLive: function () { return deps.hold === 'question'; },
       speakingClass: 'cq-speaking'
     }) : null;
-    /* A mute change re-renders the seats from the phase state. */
-    if (controls && deps.soundToggle) deps.soundToggle.subscribe(render);
+    function onSoundState() {
+      /* A mute change re-renders the seats from the phase
+       * state. A FAILED verdict landing mid-song does
+       * more: the arrival takes the muted exit at once —
+       * the gate is cancelled, the exercise opens
+       * silently — because the song it was waiting behind
+       * is not coming, and a muted child is never stranded
+       * behind a silent song. (A user mute mid-song keeps
+       * the gate's own path: their tap already faded the
+       * music, and the gate settles the question in
+       * silence as it always has.) */
+      render();
+      if (deps.soundToggle.soundFailed && deps.soundToggle.soundFailed() &&
+          phase() === 'song') {
+        if (gate) gate.cancel();
+        controls.setPhase('open');
+        deps.setInput(true);
+      }
+    }
+    if (controls && deps.soundToggle) deps.soundToggle.subscribe(onSoundState);
 
     function phase() { return controls ? controls.phase() : 'none'; }
     function render() { if (controls) controls.render(); }
@@ -157,6 +175,14 @@
         return;
       }
       var opening = deps.party.playOpening(deps.openingId());
+      /* Judge THIS deal's essential sound (the detector,
+       * solve-sound-judge.js): the song through this very
+       * attempt handle — never a scope lookup — and the
+       * encounter's voice clips through the controller's
+       * probes. The verdict lands in the shared state
+       * (solve-sound.js); a failure flips the seats to the
+       * muted rendering and takes the failed exit above. */
+      if (deps.judgeSound) deps.judgeSound(opening);
       if (gate) {
         gate.arm({ attempt: opening, settle: 'finished',
           isPlaying: function () { return deps.party.openingPlaying(); },

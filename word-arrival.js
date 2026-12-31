@@ -52,6 +52,7 @@
         return openingId
           ? deps.party.playOpening('wq-1-' + openingId) : null;
       },
+      judgeSound: deps.judgeSound,
       isPlaying: function () { return deps.party.openingPlaying(); },
       fadeMusic: function () { deps.party.fadeMusic(); },
       begin: beginFirstEncounter
@@ -76,9 +77,18 @@
       }
     }
     /* A mute change re-renders the seat from the same
-     * phase state (the muted rendering is the controls'). */
+     * phase state (the muted rendering is the controls').
+     * A FAILED verdict landing mid-song takes the
+     * arrival's failed exit: the encounter deals at once,
+     * silently — no Start stands over a song that isn't
+     * there. */
     if (deps.soundToggle) {
-      deps.soundToggle.subscribe(function () { arrival.render(); });
+      deps.soundToggle.subscribe(function () {
+        arrival.render();
+        if (deps.soundToggle.soundFailed &&
+            deps.soundToggle.soundFailed() &&
+            arrival.state() === 'song') arrival.fail();
+      });
     }
     function start() {
       /* The arrival is the Stage's first commit on this

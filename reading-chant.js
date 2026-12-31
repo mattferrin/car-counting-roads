@@ -200,6 +200,16 @@
     function openEncounter(id) {
       openingId = 'wq-' + (++turnSeq) + '-' + id;
       var opening = party.playOpening(openingId);
+      /* Judge this encounter's essential sound under its
+       * OWN id (the key the arrival already used for the
+       * first encounter — the verdicts accumulate there by
+       * probe name). A null handle means this encounter's
+       * song was already claimed/attempted (the arrival's
+       * own attempt, for the first encounter): the
+       * controller's judge falls back to the song's load
+       * for the song probe, and the arrival's watched
+       * verdict, where one landed, stands. */
+      if (deps.judgeEncounter) deps.judgeEncounter(openingId, opening);
       if (awaitingFrame) framedChant(awaitingFrame, opening, false);
       awaitingFrame = null;
     }
@@ -318,6 +328,20 @@
       deps.begin();
     }
 
+    /* The failed exit (the sound judge's verdict, landed
+     * mid-song): the song is not coming, so the arrival
+     * takes the muted path at once — gate cancelled, the
+     * encounter dealt, neither button rendered (the
+     * shared state's effectiveMuted rendering owns the
+     * seats). A muted child — or a failed one — is never
+     * stranded behind a silent song. */
+    function fail() {
+      if (phase() !== 'song') return;
+      if (gate) gate.cancel();
+      controls.setPhase('open');
+      deps.begin();
+    }
+
     /* Open the arrival: the seat becomes Start and the
      * opening song is attempted, claimed for the first
      * encounter. The encounter is NOT dealt yet. Muted
@@ -336,6 +360,10 @@
       }
       controls.setPhase('song');
       var opening = deps.playOpening();
+      /* Judge this deal's essential sound (the detector,
+       * solve-sound-judge.js) through this very attempt
+       * handle — never a scope lookup. */
+      if (deps.judgeSound) deps.judgeSound(opening);
       if (gate) {
         gate.arm({ attempt: opening, settle: 'finished',
           isPlaying: deps.isPlaying, boundMs: 6000, run: gateRun });
@@ -355,7 +383,7 @@
       return true;
     }
 
-    return { start: start, press: press, render: render,
+    return { start: start, press: press, render: render, fail: fail,
       setSuspended: function (on) {
         if (controls) controls.setSuspended(on);
       },

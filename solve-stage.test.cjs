@@ -252,10 +252,18 @@ function countMatches(src, re) { return (src.match(re) || []).length; }
     'scan: forcePlay lives only inside the rotation that owns it');
 }
 {
-  /* One gate releaser per page: the Stage, holding the
-   * controller's releaseGate as a dep. Word's placement
-   * view (it paints no exercise) is the declared second
-   * call. */
+  /* One gate releaser per page: the Stage — and ONE
+   * definition of the release itself, SolveStage's own
+   * static (solve-stage.js), which every page's Stage
+   * wiring hands to its Stage as the dep. Word's
+   * placement view (it paints no exercise) is the
+   * declared second caller. (The definition moved from
+   * the three controllers into solve-stage.js with the
+   * truthful-sound build's size-cap remediation, which
+   * also moved the pages' sound-detector wiring into
+   * the Stage satellites; the invariant this block has
+   * always pinned — one releaser, no stray calls — is
+   * unchanged and now holds of one definition tree-wide.) */
   const CALL_RE = /(^|[^\w.])releaseGate\(\)/g;
   const releaseCalls = (f) => countMatches(read(f), CALL_RE) -
     countMatches(read(f), /function releaseGate\(\)/g);
@@ -263,13 +271,17 @@ function countMatches(src, re) { return (src.match(re) || []).length; }
     'scan: Count\u2019s controller never calls its gate release');
   eq(releaseCalls('shape-quest.js'), 0,
     'scan: Shapes\u2019 controller never calls its gate release');
-  eq(releaseCalls('word-quest.js'), 1,
+  eq(releaseCalls('word-quest.js'), 0,
+    'scan: Word\u2019s controller makes no bare release call either');
+  eq(countMatches(read('word-quest.js'), /SolveStage\.releaseGate\(\)/g), 1,
     'scan: Word\u2019s one direct call is the placement view\u2019s (declared)');
   ok(CALL_RE.test(read('count-quest.js') + '\nreleaseGate();'),
     'scan (negative control): a boot-time release call would be caught');
-  for (const f of ['count-quest.js', 'word-quest.js', 'shape-quest.js']) {
-    ok(read(f).includes('releaseGate: releaseGate'),
-      'scan: ' + f + ' hands its release to the Stage as a dep');
+  eq(countMatches(read('solve-stage.js'), /function releaseGate\(\)/g), 1,
+    'scan: the release is defined exactly once, in solve-stage.js');
+  for (const f of ['count-next.js', 'word-stage.js', 'shape-stage.js']) {
+    ok(read(f).includes('releaseGate: window.SolveStage.releaseGate'),
+      'scan: ' + f + ' hands the shared release to its Stage as the dep');
   }
   /* The pages load the door before their controllers. */
   for (const [page, satellite] of [['count-quest.html', null],

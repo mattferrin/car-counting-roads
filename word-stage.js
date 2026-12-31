@@ -29,7 +29,12 @@
  *
  * deps: { rotation, mode, readOps(), warm(ids),
  *   startEncounter(id), openEncounter(id),
- *   setEncounterAside(bool), patternHost(), releaseGate() }.
+ *   setEncounterAside(bool), patternHost(), soundToggle,
+ *   party, voices(), cur(), wordById(id), targetPos(entry) }.
+ *
+ * THE SOUND DETECTOR (solve-sound-judge.js) lives here
+ * too, with the deal: judgeWord and its arrival/encounter
+ * faces are at the bottom of create().
  */
 (function () {
   'use strict';
@@ -44,7 +49,50 @@
         var host = deps.patternHost();
         if (host) host.presentExercise();
       },
-      releaseGate: deps.releaseGate });
+      releaseGate: window.SolveStage.releaseGate });
+
+    /* ---------- the sound detector (solve-sound-judge.js) ---------- */
+    var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle }) : null;
+    function judgeWord(key, handle, wordObj, pos) {
+      /* One detector for the page: at every deal it
+       * judges the DEALT encounter's essential set — the
+       * opening song (the dealing call's own attempt
+       * handle, watched until it is actually playing;
+       * where the encounter's song was already attempted
+       * by the arrival, the song's load stands in, and
+       * the arrival's watched verdict for the shared
+       * first-encounter key stands with it) and the
+       * encounter's chant + feedback clips (the voices
+       * door's own plan loaders). The key is the
+       * encounter's own exercise id — the id its
+       * openEncounter claims — never the transport's
+       * jingle scope. */
+      if (!soundJudge) return;
+      soundJudge.judge(key, soundJudge.exerciseProbes({
+        party: deps.party, opening: handle,
+        loadVoices: function () {
+          if (!wordObj) return Promise.resolve(true);
+          var voices = deps.voices();
+          return voices && voices.loadEssential
+            ? voices.loadEssential(wordObj, pos) : Promise.resolve(false);
+        } }));
+    }
+    function judgeEncounterSound(key, handle) {
+      var cur = deps.cur();
+      judgeWord(key, handle, cur ? cur.word : null, cur ? cur.pos : 0);
+    }
+    function judgeArrivalSound(opening) {
+      var openingId = rotation.openingId;
+      if (!openingId) return;
+      var entry = rotation.entry(openingId);
+      judgeWord('wq-1-' + openingId, opening, deps.wordById(openingId),
+        entry ? deps.targetPos(entry) : 0);
+    }
+    function retrySound() { if (soundJudge) soundJudge.retry(); }
+    function hurrySound() {
+      if (deps.warm) deps.warm(rotation.active.map(function (w) { return w.id; }));
+      if (deps.party && deps.party.warmJingles) deps.party.warmJingles();
+    }
 
     function resolveTurn() {
       var pick = rotation.next();
@@ -74,7 +122,9 @@
           wordMode: deps.mode }));
     }
 
-    return { stage: stage, tryHandoff: tryHandoff };
+    return { stage: stage, tryHandoff: tryHandoff, judgeWord: judgeWord,
+      judgeEncounterSound: judgeEncounterSound, judgeArrivalSound: judgeArrivalSound,
+      retrySound: retrySound, hurrySound: hurrySound };
   }
 
   window.WordStage = { create: create };

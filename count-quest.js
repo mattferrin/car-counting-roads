@@ -72,7 +72,11 @@
   var soundToggle = window.SolveSound.create({
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
-    party: function () { return party; }
+    party: function () { return party; },
+    /* The failed tap's retry and the loading tap's hurry
+     * (solve-sound.js): both reach the ONE detector. */
+    retry: function () { if (countNext) countNext.retrySound(); },
+    hurry: function () { if (countNext) countNext.hurrySound(); }
   });
   function soundOn() { return soundToggle.on(); }
 
@@ -222,6 +226,7 @@
     /* The arrival opening's scope is the Stage's current spec:
      * the dealt exercise, never a specimen. */
     openingId: function () { var s = stage.current(); return 'cq-arrival-' + (s ? s.exerciseId : '0'); },
+    judgeSound: function (opening) { if (countNext) countNext.judgeSound(opening); },
     runQuestion: function (done) { runArrivalQuestion(done); },
     setInput: function (open) { setArrivalInput(open); },
     stopSpeech: stopSpeech
@@ -277,6 +282,7 @@
   };
   window.CountingQuest.arrivalState = function () {
     return arrival ? arrival.state() : 'none'; };
+  window.CountingQuest.soundState = function () { return soundToggle.state(); };
   window.CountingQuest.patternText = function () {
     var state = patternHost ? patternHost.sessionState() : null;
     var a = PP.analyze(state && state.patternPlay
@@ -549,9 +555,12 @@
     markArrivalDone: function () { arrivalDone = true; },
     beginArrival: function () { if (arrival) arrival.begin(); },
     renderRibbon: function () { if (numRibbon) numRibbon.renderLine(); },
-    releaseGate: releaseGate,
     noteDeal: function () { encountersStarted++; },
     suspendSeats: function () { if (arrival) arrival.setSuspended(true); },
+    soundToggle: soundToggle,
+    soundKey: function () { return 'cq-' + encountersStarted + '-' + (cur ? cur.id : '0'); },
+    loadVoices: function () { return voices && voices.loadEssential ? voices.loadEssential(voiceA()) : Promise.resolve(false); },
+    warmVoices: function () { if (voices && voices.warm) voices.warm(); },
     bumpExercisesDone: function () { exercisesDone++; } }) : null;
   /* The page's Solve Stage, built with the Next door. */
   var stage = countNext ? countNext.stage : null;
@@ -569,13 +578,6 @@
    * it), the Stage's commit is the only paint, and its
    * first commit is the only gate release. */
 
-  function releaseGate() {
-    document.body.classList.remove('quest-initializing');
-    var page = document.querySelector('.page');
-    if (page) page.removeAttribute('inert');
-    if (window.__mathachooStartup) window.__mathachooStartup.ready();
-  }
-
   /* ---------- the completion seed (count-seed.js) ---------- */
   var seed = window.CountSeed ? window.CountSeed.create({
     $: $, session: session, mode: MODE, bank: Bank,
@@ -588,8 +590,8 @@
 
   /* ---------- boot: straight into the first exercise ----------
    * The deal commits through the Stage, whose first commit
-   * is the gate release (releaseGate above is its dep,
-   * called from nowhere else). */
+   * is the gate release (count-next.js's, the Stage's
+   * dep, called from nowhere else). */
   if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();

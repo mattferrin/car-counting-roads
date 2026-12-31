@@ -127,10 +127,32 @@
       });
     }
 
+    function loadEssential(id, voiceA) {
+    /* This subject's essential set for one encounter, as
+     * the sound judge's probe (solve-sound-judge.js): both
+     * number sprites (the chant's counted steps are sliced
+     * from them) and the praise pair in the lead voice.
+     * The shape's NAME clip is warmed here but deliberately
+     * NOT judged: no name-clip files exist in the tree yet,
+     * so the name's absence is this subject's declared
+     * canonical-or-silent state — the name is also shown,
+     * and the door paces its silence — not a load failure.
+     * When the clips land they ride this same cache; a
+     * subject that wants them judged declares so here. */
+      if (!transport.capable()) return Promise.resolve(false);
+      return Promise.all([
+        transport.loadSprites(),
+        transport.loadPhrase(voiceA, 'praise-good'),
+        transport.loadPhrase(voiceA, 'praise-right'),
+        transport.loadPhrase(voiceA, 'shape-' + id)
+      ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
+    }
+
     return {
       speakShapeName: speakShapeName,
       speakChant: speakChant,
       speakCorrectResponse: speakCorrectResponse,
+      loadEssential: loadEssential,
       stop: function () { transport.stop(); },
       warm: function () { transport.warm(); },
       capable: function () { return transport.capable(); },
