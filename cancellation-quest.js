@@ -3340,7 +3340,12 @@
       powerTen.mark($all('.obj', leftGrid).slice(-spec.distance), 'reach');
       powerTen.mark($all('.obj', rightGrid), 'operand');
     } else if (stage === 1) {
-      powerTen.mark($all('.rowband.ten', leftGrid), 'ten');
+      /* Only the focal ten wears the ten green (Matt,
+       * 2026-12-31): the ten the rest will be taken from —
+       * the last ten band — never every ten the anchor
+       * group happens to hold. */
+      var tenBands = $all('.rowband.ten', leftGrid);
+      powerTen.mark(tenBands.length ? [tenBands[tenBands.length - 1]] : [], 'ten');
       powerTen.mark($all('.obj', rightGrid), 'remainder');
     }
   }

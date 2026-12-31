@@ -781,7 +781,11 @@ function assertHorizontalGrammar(stage) {
       assert.deepEqual(filledParts(0), [String(spec.distance), String(spec.distance)]);
       assert.deepEqual(activeParts().map(n => [n.dataset.part, n.textContent]), [['1', '?'], ['1', '?']]);
       assert(!d.querySelector('.static-hold'), 'the next question clears the previous cancellation pair');
-      assert.equal(grid.querySelectorAll('.rowband.ten[data-power-mark="ten"]').length, spec.anchor / 10);
+      // Focal ten only (Matt, 2026-12-31): on a later-ten lesson
+      // (these drives anchor on 30 and 40) exactly ONE ten band
+      // wears the ten green — the ten the split made or found —
+      // never every ten the anchor group holds.
+      assert.equal(grid.querySelectorAll('.rowband.ten[data-power-mark="ten"]').length, 1);
       assert.equal(source.querySelectorAll('.obj[data-power-mark="remainder"]').length, spec.remainder,
         'remainder marked where it sits after the action');
       if (add) assert.equal(grid.querySelectorAll('.obj[data-power-mark="reach"]').length, spec.distance,
