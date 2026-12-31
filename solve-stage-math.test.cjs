@@ -24,9 +24,23 @@
  *    of a Next transition the board shows the leaving
  *    exercise or the entering one, never a third, and the
  *    settled board is exactly the committed spec;
- *  - M1: showJourney's entry display board is a declared
- *    kind:'review' spec ('journey-review'), standing under
- *    its continuation, never a deal.
+ *  - M1 (converted 2026-12-30, Matt's transition ruling —
+ *    a moment of NOTHING beats a moment of the wrong
+ *    exercise): showJourney's entry display board is
+ *    GONE. A continuation entry commits no exercise: the
+ *    boot's kind:'entry' spec releases the gate with the
+ *    continuation banner standing over the undealt board,
+ *    and the banner's Next deals the incoming exercise as
+ *    the FIRST exercise painted. The review kind survives
+ *    only for the win replay ('win-replay',
+ *    win-sequence.js); the 'journey-review' source is
+ *    retired tree-wide.
+ *  - F2 (same ruling): the inverse pair's second stage
+ *    commits AT the Next tap — the standing spec is the
+ *    stage-2 exercise throughout the restore animation,
+ *    which plays as the committed spec's opening
+ *    presentation, with input inert until the stage
+ *    starts.
  * Run: NODE_PATH=<jsdom> node solve-stage-math.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -81,22 +95,25 @@ function countMatches(src, re) { return (src.match(re) || []).length; }
   deep(shippedJs.filter((f) => !['addition-quest.js', 'cancellation-quest.js', 'quest-stage.js']
       .includes(f) && /dealProblem/.test(codeOnly(f))), [],
     'scan: no other shipped module touches the twins\u2019 spec producer');
-  /* M1: display boards exist only as declared review
-   * sources — two in quest-planners.js (showJourney), one
-   * in win-sequence.js (presentCommitted) — each naming
-   * its spec source; none in either controller. */
+  /* M1 (converted): display boards exist only as the
+   * win replay's declared review source — one in
+   * win-sequence.js (presentCommitted), none in
+   * quest-planners.js (showJourney's two are deleted),
+   * none in either controller; and the retired
+   * 'journey-review' source is named by no shipped
+   * module's code. */
   const displayCalls = (f) => countMatches(codeOnly(f), /\{\s*display: true/g);
-  eq(displayCalls('quest-planners.js'), 2, 'scan: showJourney\u2019s two review boards are the planners\u2019');
+  eq(displayCalls('quest-planners.js'), 0,
+    'scan: showJourney paints NO display board — both journey-review deals are deleted');
   eq(displayCalls('win-sequence.js'), 1, 'scan: the win replay\u2019s review board is win-sequence\u2019s');
   eq(displayCalls('addition-quest.js') + displayCalls('cancellation-quest.js'), 0,
     'scan: no controller paints a display board directly');
-  for (const src of ['journey-review', 'win-replay']) {
-    ok(read('quest-planners.js').includes("stageSource: '" +
-      (src === 'journey-review' ? src : '') + "'") ||
-      read('win-sequence.js').includes("stageSource: '" + src + "'"),
-      'scan: the ' + src + ' source is declared at its producer');
-  }
-  ok(codeOnly('quest-planners.js').includes("stageSource: 'required'") &&
+  ok(read('win-sequence.js').includes("stageSource: 'win-replay'"),
+    'scan: the win-replay source is declared at its producer');
+  deep(shippedJs.filter((f) => codeOnly(f).includes("'journey-review'")), [],
+    'scan: the journey-review source is retired — no shipped module names it in code');
+  ok(!codeOnly('quest-planners.js').includes("'journey-review'") &&
+    codeOnly('quest-planners.js').includes("stageSource: 'required'") &&
     codeOnly('quest-planners.js').includes("stageSource: 'planned-choice'") &&
     codeOnly('quest-planners.js').includes("'planned-ordinary'"),
     'scan: the obligation / planned sources are declared in quest-planners.js');
@@ -231,16 +248,36 @@ async function mathTransitionDrive() {
   t.close();
 }
 
-/* M1: the journey-review entry — a reservation stands
- * with a last completed exercise: the entry board is a
- * kind:'review' spec of the COMPLETED exercise (its
- * problem key, no audio scope, no new deal), the
- * continuation stands over it, and the gate releases
- * at that commit. */
-async function mathReviewDrive() {
+/* Advance a boot until its gate releases (an entry-state
+ * boot never reaches a 'ready'/'complete' phase, so
+ * settleQuest's phase wait does not apply), sampling the
+ * standing spec's kind at every step into `kinds`. */
+async function bootSettle(t, kinds) {
+  for (let i = 0; i < 600 && t.w.document.body.classList.contains('quest-initializing'); i++) {
+    const cur = t.w.AdditionQuestFlight.stageCurrent();
+    if (cur && kinds) kinds.add(cur.kind);
+    await t.vt.advance(100);
+    const u = t.pending.shift(); if (u) u.onend();
+    await flush();
+  }
+  const cur = t.w.AdditionQuestFlight.stageCurrent();
+  if (cur && kinds) kinds.add(cur.kind);
+}
+
+/* M1 (converted): the journey-continuation entry — a
+ * reservation stands with a last completed exercise on
+ * this operation: NO exercise is committed at entry. The
+ * boot's kind:'entry' spec releases the gate, the board
+ * holds no dealt problem (the completed exercise is NOT
+ * painted under the banner), the continuation stands,
+ * and the banner's Next deals the incoming exercise as
+ * the first exercise painted. (The completed exercise is
+ * 38+17, distinct from both the shell's placeholder and
+ * the reservation, so a review paint could not hide.) */
+async function mathEntryContinuationDrive() {
   const session = QuestProgression.freshSession(false);
   session.wins = 1;
-  session.lastCompleted = { id: 's-review:1', operation: 'addition', a: 47, b: 26 };
+  session.lastCompleted = { id: 's-review:1', operation: 'addition', a: 38, b: 17 };
   session.journey = { sessionId: 's-review', nextId: 3, active: null,
     obligation: null, presentation: null,
     reservation: { operation: 'addition', a: 12, b: 5, kind: 'reserved',
@@ -248,27 +285,217 @@ async function mathReviewDrive() {
     reservationOperation: null };
   const rt = bootMath((w) => seedQuest(w, { path: '/test/', quest: 'addition',
     range: { lower: 10, upper: 50 }, session }));
-  await settleQuest(rt);
+  const kinds = new Set();
+  await bootSettle(rt, kinds);
   const rdoc = rt.w.document;
   ok(!rdoc.body.classList.contains('quest-initializing'),
-    'math review: the gate released at the review commit');
-  const rspec = rt.w.AdditionQuestFlight.stageCurrent();
-  eq(rspec.kind, 'review', 'math review: the entry board is a declared review spec, not a deal');
-  eq(rspec.source, 'journey-review', 'math review: its source is showJourney\u2019s review');
-  eq(rspec.audioScope, null, 'math review: the review claims no audio scope');
-  eq(rspec.exerciseId, 'addition:47:26',
-    'math review: the review keeps the completed exercise\u2019s problem key — it is not upgraded to a deal id');
+    'math entry: the gate released — at the entry commit, not a deal');
+  ok(!kinds.has('review'),
+    'math entry: no review spec was committed at any sampled instant of the boot');
+  const espec = rt.w.AdditionQuestFlight.stageCurrent();
+  eq(espec.kind, 'entry', 'math entry: the standing spec is the boot\u2019s entry spec');
+  eq(espec.source, 'boot-entry', 'math entry: the entry spec is settleEntry\u2019s');
+  eq(espec.exerciseId, null, 'math entry: the entry spec carries no exercise');
   const rq = quantities(rt);
-  eq(rq.eqA, '47', 'math review: the board under review is the completed exercise (47)');
-  eq(rq.eqB, '26', 'math review: the board under review is the completed exercise (26)');
+  eq(rq.leftObjs + rq.rightObjs, 0,
+    'math entry: the board holds no dealt problem — no objects painted');
+  ok(rq.eqA !== '38' && rq.eqB !== '17',
+    'math entry: the completed exercise (38+17) is NOT painted under the banner');
   eq(rdoc.getElementById('cheer').textContent, 'Your next mystery is ready.',
-    'math review: the continuation stands over the review board');
+    'math entry: the continuation banner stands over the undealt board');
+  /* The banner's Next deals the incoming exercise — the
+   * FIRST exercise this page paints. */
+  rdoc.getElementById('new-mystery').click();
+  await settleQuest(rt);
+  const dspec = rt.w.AdditionQuestFlight.stageCurrent();
+  eq(dspec.kind, 'ordinary', 'math entry: the banner tap deals an ordinary spec');
+  eq(dspec.source, 'required',
+    'math entry: the reservation deals through the \u2018required\u2019 source');
+  eq(dspec.a + '+' + dspec.b, '12+5',
+    'math entry: the dealt exercise is the reservation (12+5)');
+  const dq = quantities(rt);
+  eq(dq.eqA, '12', 'math entry: the first painted problem is the incoming one (12)');
+  eq(dq.eqB, '5', 'math entry: the first painted problem is the incoming one (5)');
+  ok(dq.leftObjs + dq.rightObjs > 0, 'math entry: the deal paints the board');
   rt.close();
+}
+
+/* M1 (converted), the pattern-presentation branch of
+ * showJourney: a replayed repair milestone stands with a
+ * last completed exercise on this operation. The same
+ * treatment: no review board is dealt — the entry commit
+ * is the boot's only commit, the board holds no dealt
+ * problem, and the pattern view plus the required
+ * presentation still present. */
+async function mathPatternPresentationDrive() {
+  const session = QuestProgression.freshSession(false);
+  session.wins = 2;
+  session.lastCompleted = { id: 's-pres:1', operation: 'addition', a: 38, b: 17 };
+  session.journey = { sessionId: 's-pres', nextId: 4, active: null,
+    obligation: null, reservation: null, reservationOperation: null,
+    presentation: { id: 's-pres:9', operation: 'addition', type: 'repair',
+      celebration: 'pattern',
+      achievement: { stamp: 'star', completion: null, discovery: null },
+      replay: { repair: true, stamp: 'star', completion: null,
+        discovery: null, before: null, after: null } } };
+  const rt = bootMath((w) => seedQuest(w, { path: '/test/', quest: 'addition',
+    range: { lower: 10, upper: 50 }, session }));
+  const kinds = new Set();
+  await bootSettle(rt, kinds);
+  /* The required presentation settles asynchronously;
+   * keep sampling while it does. */
+  for (let i = 0; i < 60; i++) {
+    const cur = rt.w.AdditionQuestFlight.stageCurrent();
+    if (cur) kinds.add(cur.kind);
+    await rt.vt.advance(100);
+    const u = rt.pending.shift(); if (u) u.onend();
+    await flush();
+  }
+  const rdoc = rt.w.document;
+  ok(!rdoc.body.classList.contains('quest-initializing'),
+    'math presentation entry: the gate released — at the entry commit');
+  ok(!kinds.has('review'),
+    'math presentation entry: no review spec was committed at any sampled instant');
+  const espec = rt.w.AdditionQuestFlight.stageCurrent();
+  eq(espec.kind, 'entry',
+    'math presentation entry: the standing spec is the entry spec — no board was dealt');
+  const rq = quantities(rt);
+  eq(rq.leftObjs + rq.rightObjs, 0,
+    'math presentation entry: the board holds no dealt problem — the completed exercise is not painted');
+  ok(rdoc.body.classList.contains('pattern-entry'),
+    'math presentation entry: the pattern view still presents');
+  ok(!rdoc.getElementById('celebrate-banner').hidden,
+    'math presentation entry: the required presentation\u2019s banner still presents');
+  rt.close();
+}
+
+/* F2: the inverse pair's second stage. Boot the pair's
+ * first stage from its state link, play it out, and tap
+ * Next: the stage-2 spec must be the Stage's current
+ * FROM THE TAP — sampled synchronously inside the tap's
+ * own task and at every instant of the restore interval
+ * — while the phase reads 'restoring' and the choices
+ * stay inert; the restore animation then lands the stage
+ * (board stage 2, phase 'ready', choices live). */
+function bootMathInverse() {
+  const list = [...ADDITION_SCRIPTS.slice(0, -1)];
+  list.splice(list.indexOf('quest-progression.js'), 0, 'inverse-quest.js');
+  list.push('solve-stage.js', 'quest-stage.js', 'addition-quest.js');
+  return bootQuest({
+    page: 'addition-quest.html',
+    url: 'https://example.org/test/addition-quest.html?inverse=add',
+    matchMediaMatches: true,
+    viewport: { width: 390, height: 844 },
+    audio: 'canonical',
+    setup(w) {
+      for (const id of ['left-grid', 'right-grid']) {
+        Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
+      }
+      w.__questProfile = 'default';
+      w.scrollTo = () => {};
+    },
+    seed(w) {
+      seedQuest(w, { path: '/test/', quest: 'addition',
+        operations: { addition: true, cancellation: true },
+        range: { lower: 0, upper: 100 } });
+    },
+    scripts: { mode: 'list', list },
+  });
+}
+async function settlePhase(t, phase) {
+  const doc = t.w.document;
+  for (let i = 0; i < 400 && doc.body.dataset.phase !== phase; i++) {
+    await t.vt.advance(100);
+    const u = t.pending.shift(); if (u) u.onend();
+    await flush();
+  }
+}
+
+/* Play stage 1 out (10+3: tap any live choice until the
+ * stage completes). */
+async function playInverseStage1(t) {
+  const doc = t.w.document;
+  for (let n = 0; n < 12 && doc.body.dataset.phase !== 'complete'; n++) {
+    const btn = [...doc.querySelectorAll('.choice-btn')]
+      .find((b) => !b.disabled && !b.hidden);
+    ok(btn, 'inverse: a live choice stands during stage 1');
+    btn.click();
+    await driveTo(t, null, 30000);
+  }
+  eq(doc.body.dataset.phase, 'complete', 'inverse: stage 1 completes');
+}
+
+/* Forward controls: the celebration's receipt beat runs
+ * first (a review Next may stand); click whatever is live
+ * until the banner Next stands live, then tap it and
+ * sample INSIDE the tap's own task — no await has run
+ * since the tap, so anything asynchronous in the
+ * transition is still outstanding at the samples. */
+async function tapInverseBannerNext(t, stage) {
+  const doc = t.w.document;
+  for (let i = 0; i < 600; i++) {
+    await t.vt.advance(100);
+    const u = t.pending.shift(); if (u) u.onend();
+    await flush();
+    const rn = doc.querySelector('#review-next');
+    if (rn && !rn.hidden && !rn.disabled) rn.click();
+    const nm = doc.querySelector('#new-mystery');
+    if (!nm || nm.hidden || nm.disabled) continue;
+    nm.click();
+    const atTap = stage();
+    eq(atTap.source, 'inverse-stage',
+      'inverse F2: the stage-2 spec is committed AT the tap, not after the restore');
+    eq(atTap.a + '+' + atTap.b, '13+3',
+      'inverse F2: the committed spec is the pair\u2019s second stage (13+3)');
+    eq(doc.body.dataset.phase, 'restoring',
+      'inverse F2: the phase reads \u2018restoring\u2019 from the tap until the stage starts');
+    ok([...doc.querySelectorAll('.choice-btn')].every((b) => b.disabled),
+      'inverse F2: input is inert during the restore interval');
+    const q = quantities(t);
+    eq(q.eqA + '+' + q.eqB, '13+3',
+      'inverse F2: the header already names the incoming stage — no third problem');
+    return;
+  }
+  ok(false, 'inverse: the banner Next stood live and was tapped');
+}
+
+async function mathInverseStageDrive() {
+  const t = bootMathInverse();
+  const doc = t.w.document;
+  const stage = () => t.w.AdditionQuestFlight.stageCurrent();
+  const board = () => doc.querySelector('.quantities');
+  await settlePhase(t, 'ready');
+  eq(stage().source, 'inverse-direct', 'inverse: the boot deals the pair\u2019s first stage');
+  eq(board().dataset.inverseStage, '1', 'inverse: the board stands at stage 1');
+  await playInverseStage1(t);
+  await tapInverseBannerNext(t, stage);
+  /* Sample the whole restore interval: the standing spec
+   * never leaves the stage-2 exercise and no other
+   * problem is ever presented as the live exercise. */
+  for (let i = 0; i < 400 && board().dataset.inverseStage !== '2'; i++) {
+    const cur = stage();
+    eq(cur.source, 'inverse-stage',
+      'inverse F2: the standing spec stays the stage-2 exercise during the restore');
+    const q = quantities(t);
+    eq(q.eqA + '+' + q.eqB, '13+3',
+      'inverse F2: only the pair\u2019s own incoming stage is presented during the restore');
+    await t.vt.advance(25);
+    const u = t.pending.shift(); if (u) u.onend();
+    await flush();
+  }
+  eq(board().dataset.inverseStage, '2', 'inverse F2: the restore lands stage 2');
+  eq(doc.body.dataset.phase, 'ready',
+    'inverse F2: the phase settles to \u2018ready\u2019 when the stage starts');
+  ok([...doc.querySelectorAll('.choice-btn')].some((b) => !b.disabled),
+    'inverse F2: input is live again once the stage has started');
+  t.close();
 }
 
 (async () => {
   await mathEntryDrive();
   await mathTransitionDrive();
-  await mathReviewDrive();
+  await mathEntryContinuationDrive();
+  await mathPatternPresentationDrive();
+  await mathInverseStageDrive();
   console.log('solve-stage-math: ' + checks + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -43,9 +43,14 @@
  * Next-handler deals are spec producers, the Stage's
  * first commit is the pages' only gate release
  * (quest-boot.js's release is its releaseGate dep), and
- * showJourney's entry display board is a declared
- * kind:'review' spec (M1): no audio scope, no planner
- * bookkeeping, never confusable with a deal. The
+ * the win replay's board is a declared kind:'review'
+ * spec: no audio scope, no planner bookkeeping, never
+ * confusable with a deal. (M1's journey entry board was
+ * converted away 2026-12-30 under Matt's transition
+ * ruling: a continuation entry now commits NO exercise —
+ * the banner stands over the undealt board and its Next
+ * deals the incoming exercise first; the conversion's
+ * drives live in solve-stage-math.test.cjs.) The
  * invariants are extended to the math pages below:
  * (a) only the Stage writes exercise content (one-source
  * scans, negative controls); (b) a page entry's first
@@ -153,7 +158,7 @@ const Rotation = require('./reading-rotation.js');
     'math stage: the previous spec stands after a refused paint — no third state');
   refuse = false;
   const review = stage.commit({ subject: 'numbers', exerciseId: 'addition:47:26',
-    kind: 'review', mode: 'addition', source: 'journey-review', audioScope: null });
+    kind: 'review', mode: 'addition', source: 'win-replay', audioScope: null });
   eq(review.kind, 'review', 'math stage: the review kind commits as its own kind');
   eq(review.audioScope, null, 'math stage: a review spec claims NO audio scope');
   const entry = stage.commit({ subject: 'numbers', exerciseId: null,
@@ -386,6 +391,37 @@ async function countDrives() {
   planDom.window.close();
 }
 
+/* The sampled-instant pin for a subject-page Next (the
+ * math suite's §3 pattern, brought to Count): drive the
+ * fresh exercise out through its pattern visit to the
+ * next deal, sampling the surface at every instant —
+ * the quantity zone may only ever hold the leaving
+ * exercise (1) or the entering one (2); a third exercise
+ * painted at any sampled instant fails, however briefly
+ * it stood. */
+async function countSampledTransitionDrive() {
+  const dom = bootCount('https://mathachoo.com/test/count-quest.html' +
+    '#v=1&kind=counting&scenario=fresh');
+  const doc = dom.window.document;
+  const cars = () => doc.querySelectorAll('#quantity-zone .cq-car').length;
+  answerCount(doc, '1');
+  const seen = new Set();
+  for (let i = 0; i < 400; i++) {
+    seen.add(cars());
+    if (!doc.getElementById('encounter').hidden && cars() === 2) break;
+    const nm = doc.getElementById('new-mystery');
+    if (nm && !nm.hidden && !nm.disabled) nm.click();
+    await settle(10);
+  }
+  ok(seen.has(1) && seen.has(2),
+    'count sampled: the transition was observed from the leaving exercise to the entering one');
+  deep([...seen].sort(), [1, 2],
+    'count sampled: at every sampled instant the surface held the leaving or the entering ' +
+    'exercise — no third exercise, not for a frame');
+  eq(cars(), 2, 'count sampled: the settled surface is exactly the entering exercise');
+  dom.window.close();
+}
+
 /* ============ 5. Shapes drives ============ */
 const shapeHtml = read('shape-quest.html');
 const shapeScripts = ['profiles.js', 'word-quest-settings.js',
@@ -490,6 +526,7 @@ async function wordDrive() {
 
 (async () => {
   await countDrives();
+  await countSampledTransitionDrive();
   await shapeDrives();
   await wordDrive();
   console.log('solve-stage: ' + checks + ' checks passed');

@@ -227,6 +227,13 @@
      * through the shared transport; without them it replays
      * the compare animation only, as it always did. */
     const songHooks = hooks && hooks.song ? hooks.song : null;
+    /* The hosting controller's beat for the in-place
+     * advance: fired when the second stage actually starts,
+     * after its restore lands (see advance). The controller
+     * holds its 'restoring' phase — input inert — from the
+     * Next tap until this fires. The mount's own start
+     * never fires it. */
+    const stageStartHook = hooks && hooks.onStageStart ? hooks.onStageStart : null;
     let done = false, restoring = false, current, replay;
     let revealed = false, flown = false;
     let flights = [];
@@ -461,12 +468,18 @@
         state = plan.beats[plan.beats.length - 1].after;
       }
     }
-    async function restore() {
+    /* Retrace the stage that PLAYED: the cars return in
+     * that stage's own order, so the direction arrives as
+     * a parameter captured by advance() before the swap —
+     * never the module flag, which advance has already
+     * flipped to the second stage's operation by the time
+     * this runs. */
+    async function restore(fromAdd) {
       if (restoring) return;
       restoring = true;
       board.classList.add('iv-setup');
       const order = Array.from({ length: pair.ones },
-        (_, i) => add ? pair.ones - 1 - i : i);
+        (_, i) => fromAdd ? pair.ones - 1 - i : i);
       for (const i of order) {
         const {gold, lower, cross} = routes[i];
         cross.classList.replace('iv-pair', 'iv-half');
@@ -480,15 +493,35 @@
       }
     }
     function advance(next) {
-      for (const {gold} of routes) gold.classList.remove('iv-return');
-      board.classList.remove('iv-setup');
+      /* The second stage's spec is already committed: the
+       * hosting controller dealt it at the Next tap, through
+       * the Stage (Matt's transition ruling, 2026-12-30 — the
+       * incoming exercise is the Stage's current from the tap
+       * onward). The restore is therefore this committed
+       * exercise's opening presentation, not a wait before
+       * the deal: capture the FIRST stage's direction before
+       * the swap (restore retraces the stage that played, in
+       * its own order), swap the pair's exercise, and start
+       * the second stage only when the restore lands — the
+       * board keeps its iv-setup treatment for the
+       * animation's duration, and the controller's
+       * 'restoring' phase (released through the mount's
+       * onStageStart hook below) keeps input inert
+       * meanwhile. */
+      const stage1Add = add;
       exercise = next;
       add = next.operation === 'addition';
       second = true;
       done = false;
       revealed = false;
       flown = false;
-      start();
+      const startStage = () => {
+        for (const {gold} of routes) gold.classList.remove('iv-return');
+        board.classList.remove('iv-setup');
+        start();
+        if (stageStartHook) stageStartHook();
+      };
+      restore(stage1Add).then(startStage, startStage);
     }
     /* The completion reveal: the fixed terms fill in, the signs
      * take their centred offsets and, at pair completion, the

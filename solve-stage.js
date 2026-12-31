@@ -69,7 +69,7 @@
  *     source,             // the spec SOURCE that produced
  *                         // it (math twins: 'required',
  *                         // 'planned-choice', 'random',
- *                         // 'journey-review', 'win-replay',
+ *                         // 'win-replay',
  *                         // 'inverse-direct', …) — Power
  *                         // presentations and obligations
  *                         // are async and cross-page, so
