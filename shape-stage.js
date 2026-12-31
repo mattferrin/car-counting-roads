@@ -84,6 +84,9 @@
 
     /* ---------- the sound detector (solve-sound-judge.js) ---------- */
     var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle,
+      voicesClock: function () {
+        return deps.voicesClock ? deps.voicesClock() : null;
+      },
       onReset: function () { if (deps.party && deps.party.resetAudio) deps.party.resetAudio(); } }) : null;
     function judgeSound(opening, arrival) {
       /* One detector for the page: at every deal it

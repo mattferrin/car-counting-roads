@@ -53,6 +53,10 @@
 
     /* ---------- the sound detector (solve-sound-judge.js) ---------- */
     var soundJudge = window.SolveSoundJudge ? window.SolveSoundJudge.create({ toggle: deps.soundToggle,
+      voicesClock: function () {
+        var v = deps.voices ? deps.voices() : null;
+        return v && v.audioClock ? v.audioClock() : null;
+      },
       onReset: function () { if (deps.party && deps.party.resetAudio) deps.party.resetAudio(); } }) : null;
     var judgedKey = null;
     function judgeWord(key, handle, wordObj, pos, opts) {
