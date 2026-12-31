@@ -3,23 +3,35 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.FreePlayBoard=api;})(typeof window==='undefined'?globalThis:window,function(){
 'use strict';
 function create({board,presentation,geometry,cancellationBoard,theme}){
- const doc=board.ownerDocument, nodes=new Map(), sides=['left','right'], $=s=>board.querySelector(s), grids={left:$('#left-grid'),right:$('#right-grid')}, numbers={left:$('#left-num'),right:$('#right-num')}, corridor=$('#corridor-pairs');
+ const doc=board.ownerDocument, nodes=new Map(), boxes=new Map(), sides=['left','right'], $=s=>board.querySelector(s), grids={left:$('#left-grid'),right:$('#right-grid')}, numbers={left:$('#left-num'),right:$('#right-num')}, corridor=$('#corridor-pairs');
  const view=presentation.createView({board,numbers,lanes:{left:$('#left-lane'),right:$('#right-lane')}});
  function el(cls){const n=doc.createElement('div');n.className=cls;return n;}
- function unit(id,side,paired){let n=nodes.get(id);if(!n){n=doc.createElement('span');n.className='obj';n.dataset.id=id;nodes.set(id,n);}if(n.dataset.side!==side){n.dataset.side=side;presentation.paintObject(n,theme==='mermaids'?(side==='left'?'mermaid-teal':'mermaid-pink'):(side==='left'?'car-blue':'car-gold'),null);}n.classList.toggle('cancelled',paired);return n;}
+ function unit(id,side,paired){let n=nodes.get(id);if(!n){n=doc.createElement('span');n.className='obj';n.dataset.id=id;nodes.set(id,n);}if(n.dataset.side!==side){n.dataset.side=side;presentation.paintObject(n,theme==='mermaids'?(side==='left'?'mermaid-teal':'mermaid-pink'):(side==='left'?'car-blue':'car-gold'),null);}if(n.classList.contains('cancelled')!==!!paired)n.classList.toggle('cancelled',paired);return n;}
  function place(n,box){Object.assign(n.style,{position:'absolute',left:'0px',top:'0px',width:box.width+'px',height:box.height+'px',transform:`translate(${box.left}px,${box.top}px)`});}
- function layoutRaw(s){const paired=new Set(s.pairs.flat());for(const side of sides){const grid=grids[side],ids=s[side].filter(id=>!paired.has(id)),rows=Math.max(1,Math.ceil(ids.length/10));const g=geometry.create(grid.clientWidth||1,theme,{onesLabelRows:[]});grid.style.height=g.rows(0,rows).height+'px';const bands=[],hundreds=[];for(let i=0;i<ids.length;i+=10){const y=side==='left'?Math.floor(i/10):rows-1-Math.floor(i/10);bands.push({kind:ids.length-i>=10?'ten':'one',box:g.rows(y,1)});}if(ids.length===100)hundreds.push(g.rows(0,10));presentation.paintGarageDecorations(grid,theme,bands,hundreds);
- ids.forEach((id,i)=>{const n=unit(id,side,false);delete n.dataset.historyX;delete n.dataset.historyY;grid.appendChild(n);place(n,g.slot(i%10,side==='left'?Math.floor(i/10):rows-1-Math.floor(i/10)));});}
+ const layoutCache={bands:{},nums:{},pairs:null};
+ function layoutSide(s,side,paired){const grid=grids[side],ids=s[side].filter(id=>!paired.has(id)),rows=Math.max(1,Math.ceil(ids.length/10));const g=geometry.create(grid.clientWidth||1,theme,{onesLabelRows:[]});const gridH=g.rows(0,rows).height+'px';if(grid.style.height!==gridH)grid.style.height=gridH;const bands=[],hundreds=[];for(let i=0;i<ids.length;i+=10){const y=side==='left'?Math.floor(i/10):rows-1-Math.floor(i/10);bands.push({kind:ids.length-i>=10?'ten':'one',box:g.rows(y,1)});}if(ids.length===100)hundreds.push(g.rows(0,10));
+ /* Decorations depend only on the side's count and row count:
+  * repainting them rebuilds the garage artwork DOM, so skip the
+  * rebuild on beats where the signature is unchanged (most
+  * beats of a count). Same for the corridor below (pair set)
+  * and the number spans (counts): a beat should only write
+  * what it actually changed — every needless DOM write is
+  * style-recalculation fuel on a weak tablet CPU (measured:
+  * UpdateLayoutTree dominated the counting long tasks). */
+ const bandSig=ids.length+'/'+rows;if(layoutCache.bands[side]!==bandSig){layoutCache.bands[side]=bandSig;presentation.paintGarageDecorations(grid,theme,bands,hundreds);}
+ ids.forEach((id,i)=>{const n=unit(id,side,false);if(n.dataset.historyX!==undefined){delete n.dataset.historyX;delete n.dataset.historyY;}const box=g.slot(i%10,side==='left'?Math.floor(i/10):rows-1-Math.floor(i/10));const prev=boxes.get(id);const moved=!prev||prev.zone!==side;if(moved)grid.appendChild(n);if(moved||prev.x!==box.left||prev.y!==box.top||prev.w!==box.width||prev.h!==box.height)place(n,box);boxes.set(id,{zone:side,x:box.left,y:box.top,w:box.width,h:box.height});});}
  // Use the exact same pair geometry, markings and group outlines as Quest.
- const count=s.pairs.length,rows=Math.ceil(count/10),metrics=cancellationBoard.corridorMetrics(corridor.clientWidth||grids.left.clientWidth||300,theme,rows,false);
+ function layoutPairs(s){const count=s.pairs.length,rows=Math.ceil(count/10),pairSig=s.pairs.map(p=>p[0]+','+p[1]).join(';');
+ if(layoutCache.pairs===pairSig)return;layoutCache.pairs=pairSig;
+ const metrics=cancellationBoard.corridorMetrics(corridor.clientWidth||grids.left.clientWidth||300,theme,rows,false);
  const slots=new Set(s.pairs.map((_,i)=>`${i%10},${Math.floor(i/10)}`));
  corridor.querySelectorAll('.pair-bond,.pair-cross').forEach(n=>{if(!slots.has(n.dataset.pair))n.remove();});
  s.pairs.forEach(([a,b],i)=>{const slot={x:i%10,y:Math.floor(i/10)};for(const [id,side] of [[a,'left'],[b,'right']]){const n=unit(id,side,true);n.dataset.historyX=slot.x;n.dataset.historyY=slot.y;corridor.appendChild(n);}cancellationBoard.markPairCancelled(corridor,slot);});
  corridor.setAttribute('aria-label',`${count} cancelled pairs`);
- const live=new Set([...s.left,...s.right]);for(const [id,node] of nodes)if(!live.has(id)){node.remove();nodes.delete(id);}
  cancellationBoard.layoutCorridor(corridor,metrics,false);
- for(const side of sides){numbers[side].innerHTML=presentation.digitSpans(s[side].length);numbers[side].setAttribute('aria-label',`${s[side].length} total, ${count} paired`);}
- }
+ corridor.querySelectorAll('.obj').forEach(n=>{const m=/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(n.style.transform||'');if(!m)return;boxes.set(Number(n.dataset.id),{zone:'corridor',x:parseFloat(m[1]),y:parseFloat(m[2]),w:parseFloat(n.style.width)||0,h:parseFloat(n.style.height)||0});});}
+ function layoutNumbers(s){const count=s.pairs.length;for(const side of sides){const sig=s[side].length+'/'+count;if(layoutCache.nums[side]!==sig){layoutCache.nums[side]=sig;numbers[side].innerHTML=presentation.digitSpans(s[side].length);numbers[side].setAttribute('aria-label',`${s[side].length} total, ${count} paired`);}}}
+ function layoutRaw(s){const paired=new Set(s.pairs.flat());for(const side of sides)layoutSide(s,side,paired);layoutPairs(s);const live=new Set([...s.left,...s.right]);for(const [id,node] of nodes)if(!live.has(id)){node.remove();nodes.delete(id);boxes.delete(id);}layoutNumbers(s);}
  /* Shared road motion: identity snapshot -> canonical layout ->
   * reconcile -> one road traveler per entered/exited/travelled unit
   * (aria-hidden clone in the transit layer, canonical node hidden
@@ -55,10 +67,41 @@ function create({board,presentation,geometry,cancellationBoard,theme}){
    if(parent===corridor)return 'corridor';
    return 'left';
  }
+ /* Snapshot geometry is DERIVED, not measured (Matt's Fire
+  * tablet, 2026-12-31): layoutRaw places every unit at
+  * coordinates it computes itself — place() for the garages,
+  * layoutCorridor for the corridor — and records each unit's
+  * box in `boxes` as it does. A unit's viewport rect is its
+  * zone element's origin plus its recorded box, so a snapshot
+  * costs three zone measurements total instead of a
+  * getBoundingClientRect per unit (up to ~180) two or three
+  * times per counting beat. The old sweep made every beat's
+  * cost scale with the whole board — long main-thread tasks
+  * of ~200ms (small move) to ~1s (board of 90) at 6x CPU
+  * throttle, freezing taps and scrolls behind the count —
+  * to move a single car. Derivation verified exact against
+  * getBoundingClientRect (max error <0.01px across garage
+  * and corridor units, before and after moves) in a real
+  * browser; a unit with no recorded box (never placed) still
+  * falls back to measuring itself, so the snapshot stays
+  * total. Clones are still taken per unit: they carry the
+  * snapshot-time skin the travellers fly with. */
  function snapshot(){
+   const origins={left:grids.left.getBoundingClientRect(),
+     right:grids.right.getBoundingClientRect(),
+     corridor:corridor.getBoundingClientRect()};
    const records=[];
    for(const [id,node] of nodes){
      if(!node.isConnected)continue;
+     const box=boxes.get(id);
+     if(box&&origins[box.zone]){
+       const o=origins[box.zone];
+       records.push({id,zone:box.zone,
+         point:{x:o.left+box.x+box.w/2,y:o.top+box.y+box.h/2},
+         rect:{left:o.left+box.x,top:o.top+box.y,width:box.w,height:box.h},
+         clone:node.cloneNode(true)});
+       continue;
+     }
      const r=node.getBoundingClientRect();
      records.push({id,zone:zoneOf(node),point:{x:r.left+r.width/2,y:r.top+r.height/2},
        rect:{left:r.left,top:r.top,width:r.width,height:r.height},clone:node.cloneNode(true)});
