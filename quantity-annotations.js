@@ -472,8 +472,10 @@
     }
     function watchGeometry() {
       root.addEventListener('resize', scheduleRedraw);
-      if (!root.ResizeObserver) return;
-      resizeObserver = new root.ResizeObserver(scheduleRedraw);
+      if (!root.ResizeObservers) return;
+      resizeObserver =
+        root.ResizeObservers.create('quantity-annotations', scheduleRedraw);
+      if (!resizeObserver) return;
       var targets = [grid, board];
       Array.from(board.querySelectorAll('.side, .cancel-corridor, .corridor-pairs'))
         .forEach(function (node) { targets.push(node); });

@@ -382,7 +382,8 @@
         layout();
       }
     }
-    const observer = window.ResizeObserver && new ResizeObserver(scheduleLayout);
+    const observer = window.ResizeObservers &&
+      window.ResizeObservers.create('inverse-layout', scheduleLayout);
     if (observer) observer.observe(board);
     function tap(event) {
       if (!event.target.closest('[data-slot]:not(.iv-empty)') || done) return;

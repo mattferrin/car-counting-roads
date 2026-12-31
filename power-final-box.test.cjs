@@ -50,8 +50,8 @@ assert(/width: r\.width \+ 10, height: r\.height \+ 10/.test(src),
 assert(/new root\.MutationObserver/.test(src), 'mutation observer follows late layout');
 assert(/!overlay\.contains\(record\.target\)/.test(src),
   'own overlay mutations are ignored (no observer loop)');
-assert(/new root\.ResizeObserver\(queueFinalBox\)/.test(src),
-  'resize observer follows body/grid size changes');
+assert(/ResizeObservers\.create\('power-final-box', queueFinalBox\)/.test(src),
+  'resize observer follows body/grid size changes (through the named registry)');
 assert(!src.includes("addEventListener('scroll'"),
   'no scroll handler: document coordinates scroll with the page');
 assert(/visualViewport\.addEventListener\('resize', queueFinalBox\)/.test(src),

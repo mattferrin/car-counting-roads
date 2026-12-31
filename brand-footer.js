@@ -190,8 +190,9 @@
     // must re-derive its size when the content height changes. The
     // footer is fixed, so observing the body cannot loop.
     try {
-      if (typeof win.ResizeObserver === 'function' && doc.body) {
-        new win.ResizeObserver(schedule).observe(doc.body);
+      if (win.ResizeObservers && doc.body) {
+        var scaleWatcher = win.ResizeObservers.create('brand-footer', schedule);
+        if (scaleWatcher) scaleWatcher.observe(doc.body);
       }
     } catch (e) { /* scroll/resize handling still covers it */ }
     return true;

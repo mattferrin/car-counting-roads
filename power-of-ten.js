@@ -5664,9 +5664,10 @@
         finalBoxObserver.observe(doc.body, { subtree: true, childList: true,
           attributes: true, characterData: true });
       }
-      if (root.ResizeObserver) {
-        finalBoxResizeObserver = new root.ResizeObserver(queueFinalBox);
-        finalBoxResizeObserver.observe(doc.body);
+      if (root.ResizeObservers) {
+        finalBoxResizeObserver =
+          root.ResizeObservers.create('power-final-box', queueFinalBox);
+        if (finalBoxResizeObserver) finalBoxResizeObserver.observe(doc.body);
       }
       doc.addEventListener('load', queueFinalBox, true);
       doc.addEventListener('transitionend', queueFinalBox, true);
