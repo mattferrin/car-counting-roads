@@ -76,8 +76,8 @@ function wiring() {
   ok(qa.includes("createJingle(FIND_OUT_WHY_URL, FIND_OUT_WHY_SESSION_KEY,"),
     'the start song is a createJingle instance on the shared transport');
   ok(qa.includes("'find-out-why', { fadeSec: FIND_OUT_WHY_FADE_SEC, cancelSec: FIND_OUT_WHY_FADE_SEC,") &&
-     qa.includes('closeOnFade: true })'),
-    'its fade() and cancel() both use the longer tap-to-end fade, and any supersession closes its window (closeOnFade)');
+     qa.includes('closeOnFade: true, owedOnUnlock: true })'),
+    'its fade() and cancel() both use the longer tap-to-end fade, and any supersession closes its window (closeOnFade); a load-time attempt that died against a never-running context is owed a retry at the first unlocking gesture (owedOnUnlock)');
   ok(qa.includes('transportOpts && transportOpts.fadeSec') &&
      qa.includes('transportOpts && transportOpts.cancelSec'),
     'createJingle takes per-song fade durations, defaulting to the move songs\' 0.15s / 0.06s');
@@ -111,8 +111,8 @@ function wiring() {
        sd.includes('questAudio.resetFindOutWhyClaim()'),
       f + ': untouched-restore detection (no answer entered; answerEntered single-source in quest-keypad.js, slice 8) and the claim reset are wired');
     ok(src.includes("document.addEventListener('click', function (e) {") &&
-       src.includes("t.closest('button')") && src.includes('questAudio.fadeFindOutWhy()'),
-      f + ': any-button tap-to-end click listener present');
+       !src.includes("t.closest && t.closest('button')") && src.includes('questAudio.fadeFindOutWhy()'),
+      f + ': any-tap tap-to-end click listener present — the trigger is the interaction, not a <button> element (the board\u2019s cars and counting/quantity cards are plain elements; 2026-12-31)');
     ok(sd.includes('FIND_OUT_WHY_BEAT_MS = 574'),
       f + ': the beat grid is 574ms (~104 BPM)');
     ok(sd.includes('function beginSongDance(durationMs)') &&
