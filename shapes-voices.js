@@ -21,7 +21,12 @@
  *
  * The chant is whole → counted → whole, in Count's voice
  * pattern: the name in voice A, the counted steps in
- * voice B, the name again in voice A. Every chain settles
+ * voice B, the name again in voice A. The one exception
+ * is a shape with NO counted steps (Circle, Oval, Heart):
+ * there the two wholes would stand back to back in one
+ * voice and read as a stutter, so a pause stands between
+ * them and the closing whole sounds in voice B instead
+ * (see speakChant). Every chain settles
  * its done exactly once — on completion, on a cut (the
  * token moved), and when no audio can sound at all — so
  * the shared commit contract (solve-party.js) can key the
@@ -53,6 +58,24 @@
 (function (root) {
   var Bank = root.ShapesBank || null;
 
+  /* The pause between two SUCCESSIVE sayings of one
+   * name (Matt, 2026-12-31): an intentional repetition
+   * gets a real pause and its second saying in the
+   * other voice — call-and-response, never one voice
+   * stuttering. It applies in exactly one place today:
+   * the chant of a shape with NO counted steps (Circle,
+   * Oval, Heart — countKind 'none'), whose two whole
+   * names would otherwise stand back to back in one
+   * voice and read as a glitch. A counting shape needs
+   * none of it: its counted steps already separate the
+   * wholes, and its closing whole stays in voice A,
+   * Count's frame. 400ms is long enough to land as a
+   * beat between two utterances (the door's own paced
+   * silence for a missing clip is 450ms) and short
+   * enough to keep the chant's march. Declared here,
+   * outside the factory, so the rule has one home. */
+  var SUCCESSIVE_WHOLE_PAUSE_MS = 400;
+
   /* One oscillator blip on a given context — the pop's
    * only machinery, pure in its arguments. */
   function blip(ctx, freq, dur, vol, delaySec) {
@@ -65,6 +88,65 @@
       o.connect(g); g.connect(ctx.destination);
       o.start(t0); o.stop(t0 + dur);
     } catch (e) {}
+  }
+
+  /* The whole → counted → whole chant for a shape,
+   * composed over one door's pieces (its alive / playClip
+   * / playStep / later, bundled by the factory), tracing
+   * each counted step through onStep(step) as its number
+   * sounds. The counted steps are the plan's step parts
+   * alone — the plan's whole parts are the name clips
+   * this function itself frames the steps with. (The
+   * bank's plan takes the shape OBJECT, not the id
+   * string — the 2026-12-30 soft-lock diagnosis.) Every
+   * chain settles its done exactly once, on completion
+   * and on a cut alike. */
+  function chantWith(door, token, id, voiceA, voiceB, cbs) {
+    var shape = Bank && Bank.shape(id);
+    cbs = cbs || {};
+    if (!shape) { if (cbs.done) cbs.done(); return; }
+    var steps = Bank.chantPlan(shape).filter(function (part) {
+      return part.part === 'step';
+    });
+    var chain = door.playClip(token, voiceA, 'shape-' + id, null);
+    steps.forEach(function (step) {
+      chain = chain.then(function () {
+        if (!door.alive(token)) return null;
+        return door.playStep(token, voiceB, step.value, function () {
+          if (cbs.onStep) cbs.onStep(step);
+        });
+      });
+    });
+    chain = closeChant(chain, door, token, id, steps, voiceA, voiceB);
+    chain.then(function () { if (cbs.done) cbs.done(); });
+  }
+
+  /* The chant's closing whole, on the chain so far.
+   * With counted steps behind it, the whole answers in
+   * voice A (Count's frame). With NONE — the successive
+   * case — the pause stands first and the whole answers
+   * in voice B (SUCCESSIVE_WHOLE_PAUSE_MS, above). The
+   * pause follows the chain's alive() discipline:
+   * reached with the token moved or the sound off, it
+   * resolves at once, so muted play gains no stall and
+   * the chain still settles. */
+  function closeChant(chain, door, token, id, steps, voiceA, voiceB) {
+    if (!steps.length) {
+      chain = chain.then(function () {
+        if (!door.alive(token)) return null;
+        return new Promise(function (resolve) {
+          door.later(resolve, SUCCESSIVE_WHOLE_PAUSE_MS);
+        });
+      });
+      return chain.then(function () {
+        if (!door.alive(token)) return null;
+        return door.playClip(token, voiceB, 'shape-' + id, null);
+      });
+    }
+    return chain.then(function () {
+      if (!door.alive(token)) return null;
+      return door.playClip(token, voiceA, 'shape-' + id, null);
+    });
   }
 
   function create(deps) {
@@ -134,34 +216,12 @@
       blip(ctx, 760, 0.14, 0.07, 0.09);
     }
 
-    /* The whole → counted → whole chant for a shape,
-     * tracing each counted step through onStep(step) as
-     * its number sounds. The counted steps are the plan's
-     * step parts alone — the plan's whole parts are the
-     * name clips this function itself frames the steps
-     * with. (The bank's plan takes the shape OBJECT, not
-     * the id string — the 2026-12-30 soft-lock diagnosis.) */
+    /* The chant (module-level chantWith, below): this
+     * door's pieces, bundled once for it. */
+    var chantDoor = { alive: alive, playClip: playClip,
+      playStep: playStep, later: transport.later };
     function speakChant(token, id, voiceA, voiceB, cbs) {
-      var shape = Bank && Bank.shape(id);
-      cbs = cbs || {};
-      if (!shape) { if (cbs.done) cbs.done(); return; }
-      var steps = Bank.chantPlan(shape).filter(function (part) {
-        return part.part === 'step';
-      });
-      var chain = playClip(token, voiceA, 'shape-' + id, null);
-      steps.forEach(function (step) {
-        chain = chain.then(function () {
-          if (!alive(token)) return null;
-          return playStep(token, voiceB, step.value, function () {
-            if (cbs.onStep) cbs.onStep(step);
-          });
-        });
-      });
-      chain = chain.then(function () {
-        if (!alive(token)) return null;
-        return playClip(token, voiceA, 'shape-' + id, null);
-      });
-      chain.then(function () { if (cbs.done) cbs.done(); });
+      chantWith(chantDoor, token, id, voiceA, voiceB, cbs);
     }
 
     /* The one correct-answer response: praise (exclusive
