@@ -458,3 +458,52 @@ Rules:
 - Before optimizing a suite, check it actually asserts what it
   claims: a suite that exits 0 without printing its completion
   line has a coverage hole, not a pass.
+
+## Floor device profile (floor-fire-hd8-v1, 2026-12-31)
+
+The game is held to the weakest still-commonly-purchased tablet:
+one named profile in `scripts/floor-profile.cjs` (Fire HD 8 2020
+class — quad Cortex-A53, 2 GB, 1280×800, old Silk; 6× CDP CPU
+throttle; Chromium 90 / ES2021 engine floor; task/frame/arrival
+budgets). Every floor check imports that module; a profile
+change is a change there, versioned — no per-suite improvisation.
+
+- **Timing budgets** run in the real-browser rig,
+  `scripts/floor-budgets.cjs`, because jsdom cannot measure
+  real CPU time. The metric is probe latency (how long an
+  animation-frame answer — a tap — waits; pacing-immune, unlike
+  task totals). The profile records the thresholds (a probe
+  over 250 ms is a stall; over 10% stalled probes is over
+  budget); the rig reports against them in v1 rather than
+  failing — its host is shared and load swamps the signal,
+  so enforcement waits for the phase-2 runner decision.
+  Arrival's 2.5 s is the device target (the rig's
+  arrival wall time measures the rig — splash, preload,
+  overhead — and is reported, not gated); the Power and
+  Solve scenarios report their
+  latency baselines in v1 (their move-beat stalls are measured
+  and on record in the rig header; enforcement is the
+  follow-up, per the budget rule above). It is a declared
+  non-workflow check (see the map); the affected silo of a
+  touched area lists its scenario as a required local step.
+- **Discard/restore** is a standard simulated case for every
+  resumable flow: play to a mid-flow checkpoint, wipe the
+  session (durable mirror alone survives), reboot, resume at
+  the same step, finish clean, zero runtime errors.
+  `floor-discard.test.cjs` (Power, both operations, and a
+  Super Mystery exercise), `floor-discard-explore.test.cjs`
+  (Explore mid-count); ordinary Solve and the inverse pair
+  are covered by `durable-restore.test.cjs`. The pattern step
+  is the journey's idle boundary (fresh start by design) and
+  the Count / Word / Shapes pages carry no durable exercise
+  state (fresh start by design) — neither is a resumable
+  flow. A flow that gains a mirror or a resume path gains
+  its discard case in the same change.
+- **Engine age**: `floor-engine-age.test.cjs` statically scans
+  shipped sources for post-floor APIs (the profile's denylist;
+  declared exceptions are exact, reasoned, shrink-only), and
+  `floor-absence.test.cjs` boots every game page with those
+  globals deleted. Honest limits: Silk's modified copy of a
+  page cannot be simulated in-page, throttling is a model of
+  the tablet (calibration anchor in the profile module), and
+  the 2 GB memory ceiling is reported, not gated.

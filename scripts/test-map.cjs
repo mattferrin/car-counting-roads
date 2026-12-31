@@ -193,6 +193,7 @@ const AREAS = {
       'boundary-landings.test.cjs', 'liveness-invariant.test.cjs',
       'phase-visibility.test.cjs', 'gate-clear.test.cjs',
       'durable-restore.test.cjs', 'idle-restore.test.cjs',
+      'floor-discard.test.cjs', 'floor-absence.test.cjs',
       'celebration-next-at-start.test.cjs',
       'celebration-reliability.test.cjs',
       'celebration-container.test.cjs',
@@ -263,6 +264,7 @@ const AREAS = {
       'explore-engine.test.cjs', 'explore-controller.test.cjs',
       'explore-wave-freeze.test.cjs', 'explore-wave-spacing.test.cjs',
       'explore-beat-cost.test.cjs',
+      'floor-discard-explore.test.cjs', 'floor-absence.test.cjs',
       'free-play.test.cjs', 'free-play-state.test.cjs',
       'selector-geometry.test.cjs', 'test-themes.cjs',
       'theme-switch.test.cjs',
@@ -288,6 +290,7 @@ const AREAS = {
       'power-next-iteration.test.cjs', 'power-resume.test.cjs',
       'power-speak-scroll.test.cjs',
       'power-presentation-ledger.test.cjs', 'power-range.test.cjs',
+      'floor-discard.test.cjs',
       'power-song.test.cjs', 'power-song-dominance.test.cjs', 'power-song-story.test.cjs',
       // The exhaustive range-contract property suite: quest-range.js
       // is declared in this area, and the suite pins its enumeration
@@ -335,6 +338,7 @@ const AREAS = {
     ],
     suites: [
       'adult-nav.test.cjs', 'brand-footer.test.cjs',
+      'floor-absence.test.cjs',
       'branding.test.cjs', 'install.test.cjs',
       'level-picker.test.cjs', 'parent-config.test.cjs',
       'parent-settings-first-visit.test.cjs',
@@ -381,6 +385,10 @@ const AREAS = {
       'storage-registry.test.cjs', 'pressable-contract.test.cjs',
       'hygiene.test.cjs', 'android-glyph-guard.test.cjs',
       'move-invitation-guard.test.cjs',
+      // The floor engine-age gates (floor-fire-hd8-v1, 2026-12-31):
+      // the static too-new-API scan and the absence boots are
+      // whole-tree by subject, like the glyph guard above.
+      'floor-engine-age.test.cjs', 'floor-absence.test.cjs',
     ],
   },
 };
@@ -558,6 +566,10 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'depth.css', reason: 'truly shared: the one depth-motion sheet — every gameplay surface (both Solve pages, Explore, gate, install, Word Solve) links it at the slice root, beside counting-base.css' },
   { file: 'holiday-pack-battery.cjs', reason: 'truly shared: cross-pack test battery tooling, not one pack\u2019s silo' },
   { file: 'android-glyph-guard.test.cjs', reason: 'truly shared: whole-tree glyph guard — scans every silo\u2019s UI source, no single silo owns it' },
+  { file: 'floor-engine-age.test.cjs', reason: 'truly shared: whole-tree floor engine-age scan (floor-fire-hd8-v1) — scans every shipped root source for post-floor APIs, no single silo owns it' },
+  { file: 'floor-absence.test.cjs', reason: 'truly shared: floor engine-age absence boots — boots every game page with the post-floor globals deleted, no single silo owns it' },
+  { file: 'floor-discard.test.cjs', reason: 'quest silo suite (floor discard/restore: the Power lesson simulated-discard cases, both operations): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'floor-discard-explore.test.cjs', reason: 'explore silo suite (floor discard/restore: Explore mid-count discard): root with every other explore suite' },
   { file: 'move-invitation-guard.test.cjs', reason: 'truly shared: whole-tree move-invitation lock — scans every shipped root source for the invitation literals and second writers, no single silo owns it' },
   // (b2) Seasonal pack assets: the pack contract (HOLIDAYS.md) and
   // the pinned assembler place every pack's three assets at the
@@ -950,6 +962,11 @@ const NON_WORKFLOW_CHECKS = [
     name: 'scripts/counting-lane-occlusion.cjs',
     scope: 'local, manual diagnostic',
     reason: 'standalone diagnostic script; its assertions live in the inventory as counting-lane-occlusion.test.cjs, which is what CI runs',
+  },
+  {
+    name: 'scripts/floor-budgets.cjs',
+    scope: 'local, required step of the affected silo subset (explore / power / quest / site areas)',
+    reason: 'the floor-fire-hd8-v1 timing budgets need a real browser (jsdom cannot measure CPU time), so they run in the local real-browser rig under the profile in scripts/floor-profile.cjs, not in the workflow; their structural halves are inventory suites (explore-beat-cost, floor-discard, floor-absence). A CI browser step is a separate, later decision (it needs an approved pinned browser source under the download rules)',
   },
 ];
 
