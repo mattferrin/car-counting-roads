@@ -28,15 +28,22 @@
  *     or submitted again. SUBMITTING IS ONCE; HEARING
  *     IS NEVER REVOKED BY A SUBMIT (Matt's correction,
  *     2026-12-30, superseding the brief's "goes inert /
- *     hearing spent" reading): the spent choice keeps
- *     exactly ONE hearing in its new non-choice role —
- *     its hear-once budget counts its non-choice life,
- *     not its choice life.
- *   HEAR-ONCE — a non-choice (small) key in a choice
- *     deal speaks its digit's name on its FIRST tap
- *     in the exercise only; later taps are silent,
- *     compose nothing, and are never submittable.
- *     Choice keys hear without limit until submitted.
+ *     hearing spent" reading) — and, since Matt's
+ *     supersession later the same day, HEARING NEVER
+ *     ENDS on the pad: the spent choice speaks in its
+ *     new non-choice role on EVERY tap.
+ *   HEARING NEVER ENDS — every pad key in a choice
+ *     deal, choice or non-choice (small), speaks its
+ *     digit's name on EVERY tap; a small key still
+ *     composes nothing and is never submittable.
+ *     (#347 rationed small-key hearing to once per
+ *     exercise — the ledger's hear-once book — and
+ *     Matt retired the rationing the same day: a key
+ *     that sounds once and then goes quiet feels
+ *     broken. The book itself survives in the ledger
+ *     for its one remaining consumer, Count decoding's
+ *     spent chip, and its contract stays pinned at the
+ *     ledger block below.)
  *   DELETE — manual clearing of an unsubmitted entry
  *     works exactly as before, beside the auto-clear.
  *   SCORING — the first SUBMIT still carries the
@@ -53,7 +60,11 @@ const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
-/* ---- the ledger itself: the one declaration ---- */
+/* ---- the ledger itself: the one declaration ----
+ * Both halves pinned: the exclusion, and the hear-once
+ * book — which the pad no longer consults (hearing
+ * never ends there) but Count decoding's spent chip
+ * still spends, so its contract must not drift. */
 {
   delete globalThis.SolveSubmitLedger;
   require('./solve-submit-ledger.js');
@@ -76,7 +87,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 /* ---- the pad, driven as a factory over stub state ----
  * Speech is counted at the pad's own door (deps), so
- * hear-once is pinned on the calls themselves. */
+ * hearing is pinned on the calls themselves. */
 function padDrive(cur) {
   const dom = new JSDOM('<!DOCTYPE html><body><div id="digit-pad"></div></body>',
     { runScripts: 'dangerously' });
@@ -117,17 +128,18 @@ function padDrive(cur) {
   eq(d.key('5').className.includes('cq-key-live'), true, 'direct: the target key stands enlarged');
   eq(d.key('3').className.includes('cq-key-small'), true, 'direct: a non-choice key stands small');
 
-  /* HEAR-ONCE + listen-only: the small key speaks once,
-   * then never again; it never previews, never arms. */
+  /* HEARING NEVER ENDS + listen-only: the small key
+   * speaks on its first tap and on every tap after;
+   * it never previews, never arms. */
   d.key('3').click();
-  deep(d.spoken, [3], 'hear-once: a small key\u2019s first tap speaks its name');
+  deep(d.spoken, [3], 'hearing: a small key\u2019s first tap speaks its name');
   eq(cur.preview, null, 'listen-only: a small key composes nothing — no preview stands');
   ok(!d.act('ok').classList.contains('cq-armed'), 'listen-only: a small key never arms the check');
   d.key('3').click();
   d.key('3').click();
-  deep(d.spoken, [3], 'hear-once: later taps on the same small key are silent');
+  deep(d.spoken, [3, 3, 3], 'hearing never ends: later taps on the same small key speak again');
   d.key('4').click();
-  deep(d.spoken, [3, 4], 'hear-once: a different small key gets its own first hearing');
+  deep(d.spoken, [3, 3, 3, 4], 'hearing never ends: a different small key speaks on its taps too');
 
   /* Choice keys: unlimited hearing and preview, and
    * AUTO-REPLACE — each tap replaces the standing one. */
@@ -136,7 +148,7 @@ function padDrive(cur) {
   eq(cur.preview, '7', 'choice: a choice tap previews');
   d.key('5').click();
   eq(cur.preview, '5', 'auto-replace: a new choice tap replaces the standing preview');
-  deep(d.spoken, [3, 4, 7, 7, 5], 'choice: choice keys hear without limit before any submit');
+  deep(d.spoken, [3, 3, 3, 4, 7, 7, 5], 'choice: choice keys hear without limit before any submit');
   ok(d.act('ok').classList.contains('cq-armed'), 'choice: a standing preview arms the check');
 
   /* DELETE: manual clearing of an unsubmitted preview,
@@ -161,21 +173,22 @@ function padDrive(cur) {
     'exclusion: the spent choice key shrinks to the small presentation');
   eq(spentKey.disabled, false,
     'exclusion: the spent key is NOT disabled — hearing is never revoked by a submit');
-  /* The spent key's one small-role hearing: its
-   * hear-once budget counts its non-choice life, so
-   * the first tap as a small key speaks (despite its
-   * unlimited choice-life hearings before), the next
-   * is silent — and neither tap previews or arms. */
+  /* The spent key's small-role hearing: hearing never
+   * ends, so EVERY tap as a small key speaks — its
+   * choice-life hearings before are beside the point,
+   * nothing rations any of them — and no tap previews
+   * or arms. */
   const sevensBefore = d.spoken.filter((v) => v === 7).length;
   spentKey.click();
   eq(d.spoken.filter((v) => v === 7).length, sevensBefore + 1,
-    'hearing survives: the spent key speaks ONCE in its small role');
+    'hearing survives: the spent key speaks in its small role');
   eq(cur.preview, null, 'exclusion: the spent key\u2019s hearing sets no preview');
   ok(!d.act('ok').classList.contains('cq-armed'),
     'exclusion: the spent key\u2019s hearing never re-arms the check');
   spentKey.click();
-  eq(d.spoken.filter((v) => v === 7).length, sevensBefore + 1,
-    'hearing survives: the spent key\u2019s small-role hearing is hear-once, then silent');
+  spentKey.click();
+  eq(d.spoken.filter((v) => v === 7).length, sevensBefore + 3,
+    'hearing never ends: the spent key speaks on every small-role tap');
 
   /* PERSISTENCE: a re-render (the pad rebuilds on every
    * state change) cannot resurrect the cleared entry
@@ -214,8 +227,10 @@ function padDrive(cur) {
   const cur = { staged: true, value: 60, digits: ['6', '0'], pos: 0, filled: '',
     rival: null, entry: '', preview: null, clean: true, complete: false };
   const d = padDrive(cur);
-  /* No hear-once in staged entry: digits are composition
-   * keys — composing 11 taps 1 twice, unjudged. */
+  /* No hearing at all in staged entry — never a
+   * rationing; composition is seen, not heard: digits
+   * are composition keys — composing 11 taps 1 twice,
+   * unjudged. */
   d.key('6').click();
   d.key('1').click();
   eq(cur.entry, '61', 'staged: digits compose');

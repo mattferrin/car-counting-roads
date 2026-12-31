@@ -23,22 +23,19 @@
  *   hear(key) — the hear-once book of the same
  *     ledger: the first call for a key returns true
  *     (this tap may speak), every later call in the
- *     exercise returns false (the tap is silent).
- *     Count's pad spends it on the non-choice keys of
- *     a choice deal: a small key speaks its digit's
- *     name on its first tap only — it is listen-only,
- *     it composes nothing, and it was never a choice,
- *     so repetition buys no more sound. Choice keys
- *     never pass through this book while they are
- *     choices: their hearing is unlimited. SUBMITTING
- *     IS ONCE; HEARING IS NEVER REVOKED BY A SUBMIT
- *     (Matt's correction, 2026-12-30, aligning Count
- *     with his settled letter rule — letters stay
- *     hearable as many times as she wants): a spent
- *     choice key enters the hear-once book only when
- *     it takes up its new, non-choice role, so it
- *     keeps exactly one hearing as a small key — its
- *     choice-life taps never touched this book.
+ *     exercise returns false (the tap is silent). Its
+ *     one remaining consumer is Count Solve's DECODING:
+ *     a spent chip there keeps exactly one hearing in
+ *     its non-choice role. The PAD does not consult
+ *     this book at all: HEARING NEVER ENDS on the pad
+ *     (Matt, 2026-12-30, later the same day — a button
+ *     that sounds once and then goes quiet feels
+ *     broken), so every pad key, choice or small,
+ *     submittable or spent, speaks on every tap, and
+ *     only submitting is rationed. (The book briefly
+ *     served the pad's small keys too, under PR #347;
+ *     that rationing is retired, the book is not —
+ *     decoding still spends it.)
  *
  * A ledger is born with its encounter (forCur attaches
  * one to the encounter state itself) and dies with it:
