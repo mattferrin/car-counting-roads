@@ -27,18 +27,18 @@
  *
  * THE PLAN (one Solve session behind the one Solve card): the
  * picker writes a session plan when Play is pressed; the Solve
- * pages advance it at their clean Next boundary. The plan
- * deals the enabled subjects in strict alternation
- * (Arithmetic, Words, Arithmetic, … — the order the subjects are listed in
- * the registry declaration), so a session with both subjects
- * on genuinely mixes math and word exercises in one session,
- * through this shared door — never a per-page fork. With one
- * subject enabled the plan never hands off and the session is
- * purely that subject. Word and counting turns carry their
- * rotation's snapshot (reading-rotation.js snapshot/restore)
- * across the page change, so their progress survives the
- * mix; the math journey is already a persisted session and
- * resumes itself.
+ * pages advance it at their clean Next boundary. Plans the
+ * picker writes today carry the unified planner's state
+ * (solve-planner.js): the planner deals every slot by the one
+ * share/deadline table, and advanceFrom delegates to the plan
+ * engine's planner half (solve-plan.js) whenever a plan
+ * carries that state. A plan written before the planner
+ * existed — an already-open tab — keeps the original engine:
+ * strict alternation over the plan's subject order through
+ * this same door, never a per-page fork. Word and counting
+ * turns carry their rotation's snapshot (reading-rotation.js
+ * snapshot/restore) across the page change, so their progress
+ * survives the mix; the math journey resumes itself.
  * The plan lives in session storage under a registered key
  * (storage-registry.cjs): it is one tab session's play state —
  * the landing gate's wholesale session clear ends it, exactly
@@ -322,11 +322,13 @@
     return plan;
   }
 
-  /* The subject a turn belongs to: strict alternation over
-   * the plan's subject order, so the mix is even and provable
-   * from the plan alone. */
+  /* The subject a turn belongs to: a planner plan's standing
+   * deal IS its current turn; a legacy plan alternates
+   * strictly over its subject order, so its mix is even and
+   * provable from the plan alone. */
   function subjectForTurn(plan, turn) {
     if (!plan || !plan.subjects.length) return null;
+    if (plan.planner && plan.deal) return plan.deal.subject;
     if (plan.subjects.length === 1) return plan.subjects[0];
     return plan.subjects[turn % plan.subjects.length];
   }
@@ -365,6 +367,13 @@
       shapesSnapshot: null,
       pendingShapes: false
     };
+    /* A planner configuration deals slot 1 itself (the entry
+     * deal names the page the picker linked to) and sets the
+     * marks from the deal — solve-plan.js's half of begin. */
+    if (opts.plannerCfg && root.SolvePlan &&
+        root.SolvePlan.beginInto(plan, opts)) {
+      return save(plan);
+    }
     plan.pendingWord = subjectForTurn(plan, 0) === 'words';
     plan.pendingCount = subjectForTurn(plan, 0) === 'counting';
     plan.pendingShapes = subjectForTurn(plan, 0) === 'shapes';
@@ -508,7 +517,22 @@
   function advanceFrom(subject, info) {
     info = info || {};
     var plan = read();
-    if (!plan || plan.subjects.length < 2) return false;
+    if (!plan) return false;
+    /* A planner plan's boundary is the planner's: settle the
+     * served exercise, deal the next slot, route by the deal
+     * (solve-plan.js). Legacy plans continue below. */
+    if (plan.planner && root.SolvePlan) {
+      return root.SolvePlan.advance(plan, subject, info);
+    }
+    return advanceLegacy(plan, subject, info);
+  }
+
+  /* The legacy engine: strict alternation over the plan's
+   * subject order, the next subject's arrival marked and
+   * navigated to — the whole behaviour a plan written before
+   * the planner existed keeps. */
+  function advanceLegacy(plan, subject, info) {
+    if (plan.subjects.length < 2) return false;
     if (subjectForTurn(plan, plan.turn) !== subject) return false;
     var next = subjectForTurn(plan, plan.turn + 1);
     if (!next || next === subject) return false;
@@ -558,7 +582,15 @@
     wordArrival: wordArrival,
     countArrival: countArrival,
     shapesArrival: shapesArrival,
-    advanceFrom: advanceFrom
+    advanceFrom: advanceFrom,
+    /* The plan engine's planner half (solve-plan.js) works
+     * through this seam: the plan record's own primitives,
+     * shared rather than copied. Internal — pages use the
+     * doors above (and SolvePlan's, merged onto this api by
+     * solve-plan.js: currentDeal, planPick, noteShown,
+     * noteInterest). */
+    _core: { read: read, save: save, navigate: navigate,
+      arrivals: ARRIVALS, storeSnapshot: storeSnapshot }
   };
   root.SolveSession = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

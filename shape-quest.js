@@ -30,8 +30,7 @@
  * (reading-submit.js's button factory, Word Solve's own mechanism;
  * the ✓ shows only while a preview stands). Praise, the wrong-pick
  * response and scoring run ONLY on the first submit: the rotation's
- * signal is the first SUBMIT, never a tap. (A one-tap-answers draft
- * was built and discarded unpublished that morning.)
+ * signal is the first SUBMIT, never a tap.
  *
  * A wrong SUBMIT follows the shared Count rule (post-#294): the
  * submitted shape's own name speaks once, and nothing else — no
@@ -193,8 +192,7 @@
    * arrival-controls pattern (solve-framing.js), whose single
    * phase state this block drives. This page's seat is the
    * pattern's single (lower) seat, find-shape only; the retired
-   * 'Listen' face is the pattern's, not this page's. Muted, the
-   * arrival opens at once. Later turns attempt no song. */
+   * 'Listen' face is the pattern's, not this page's. */
   var arrivalGate = window.SolveFraming ? window.SolveFraming.gate() : null;
   var arrivalControls = window.SolveFraming ? window.SolveFraming.arrivalControls({
     top: null, lower: $('chant-replay'), note: $('sq-muted-note'),
@@ -301,19 +299,16 @@
   /* The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30):
    * this row is no keyboard, so the button travels to the
    * previewed choice's centre. The seat is ABSOLUTE, computed
-   * from the button's UNTRANSFORMED centre: a button's rect
-   * includes whatever translate it already carries — settled,
-   * or mid-transition (the .18s travel means a re-seat almost
-   * always reads a moving button) — so the current translate,
-   * read from the computed transform in the same synchronous
-   * pass, comes back off the rect before the delta is taken.
-   * The first build read the raw rect and set the delta as the
-   * seat, so every re-seat landed at target − previous seat:
-   * one seat away, or off the screen entirely when the previous
-   * seat was a far column (Matt's device, build 3fa36e7,
-   * live-driven L→M→R→L: centres 106/270/438 seated
-   * 106/438/270/106). Measured this way the seat is idempotent
-   * — N calls from any starting seat land the identical dx. */
+   * from the button's UNTRANSFORMED centre: a rect includes
+   * whatever translate the button already carries — settled, or
+   * mid-transition (the .18s travel means a re-seat almost always
+   * reads a moving button) — so the current translate, read from
+   * the computed transform in the same synchronous pass, comes
+   * back off the rect before the delta is taken. (The first
+   * build read the raw rect: every re-seat landed at
+   * target − previous seat, one seat away or off-screen —
+   * Matt's device, build 3fa36e7.) Measured this way the seat
+   * is idempotent: N calls land the identical dx. */
   function ownTranslateX(elm) {
     var t = (window.getComputedStyle && window.getComputedStyle(elm).transform) || '';
     var m = /^matrix3d\(([^)]*)\)$/.exec(t) || /^matrix\(([^)]*)\)$/.exec(t);
@@ -368,7 +363,11 @@
   function startEncounter(id) {
     var shape = Bank.shape(id);
     if (!shape) { beginTurn(); return; }
-    var dir = session.directionFor();
+    /* A planner plan's standing deal names the direction. */
+    var deal = window.SolveSession && window.SolveSession.currentDeal
+      ? window.SolveSession.currentDeal() : null;
+    var dir = deal && deal.subject === 'shapes' && deal.direction
+      ? deal.direction : session.directionFor();
     cur = { id: id, shape: shape, dir: dir, clean: true,
       complete: false, preview: null, displayEl: null };
     $('encounter').hidden = false;
@@ -388,7 +387,7 @@
       showDisplay(shape);
       buildNameChoices(trio);
     }
-    /* A state link's preview seed stands on arrival (no speech). */
+    /* A state link's preview seed stands on arrival. */
     if (session.firstPreview) {
       var seedBtn = choiceEl(session.firstPreview);
       if (seedBtn) { cur.preview = { id: session.firstPreview }; seedBtn.classList.add('sq-preview'); }
@@ -578,6 +577,7 @@
     showEncounter: function () { $('encounter').hidden = false; },
     patternHost: function () { return patternHost; },
     theme: function () { return solveParty.currentTheme(); },
+    lastDir: function () { return cur ? cur.dir : null; },
     soundToggle: soundToggle, party: party, soundKey: function () { return 'sq-' + encountersStarted + '-' + (cur ? cur.id : '0'); },
     loadVoices: function () { return voices && voices.loadEssential ? voices.loadEssential(cur.id, voiceA()) : Promise.resolve(false); },
     warmVoices: function () { if (voices && voices.warm) voices.warm(); }, renderArrival: function () { arrivalRender(); },

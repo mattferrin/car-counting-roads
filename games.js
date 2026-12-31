@@ -120,6 +120,55 @@
    * arrival, where the word entry's fragment is a state
    * link's. */
   var firstCountMode = countOps.encoding ? 'encoding' : 'decoding';
+  /* The shapes entry direction, the same first-enabled rule
+   * in the shapes record's own vocabulary. */
+  var firstShapesDir = shapeOps['find-shape'] ? 'find-shape' : 'find-name';
+
+  /* The unified planner's configuration, derived from the
+   * same records the visibility derivation reads — the
+   * enabled subjects' operation lists (a subject whose
+   * category is off contributes none, so what the picker
+   * shows and what the planner can deal are one derivation),
+   * guided eligibility from QuestRange's own predicates via
+   * the planner's one derivation, and the entry deal naming
+   * the page the Play link targets (the href priority below:
+   * Arithmetic, Counting, Words, Shapes). The planner deals
+   * the session from here; nothing else in the picker
+   * schedules. */
+  function opsList(record, names) {
+    return names.filter(function (n) { return !!record[n]; });
+  }
+  var SP = root.SolvePlanner;
+  var plannerCfg = null;
+  var entryDeal = null;
+  if (SP && SS) {
+    var elig = SP.guidedEligibility(root.QuestRange, config.range, questOps);
+    plannerCfg = {
+      mathOperations: enabled.arithmetic ? questOps.slice() : [],
+      countOperations: enabled.counting
+        ? opsList(countOps, ['encoding', 'decoding']) : [],
+      wordOperations: enabled.words
+        ? opsList(wordOps, ['encoding', 'decoding']) : [],
+      shapesOperations: enabled.shapes
+        ? opsList(shapeOps, ['find-shape', 'find-name']) : [],
+      guided: config.modes && config.modes.guided !== false,
+      powerEligible: elig.power,
+      pairEligible: elig.pair,
+      superEnabled: !!(config.modes && config.modes.guided !== false &&
+        config.independentAnswers)
+    };
+    entryDeal = enabled.arithmetic
+      ? { subject: 'numbers',
+          direction: mathPage === 'addition-quest.html'
+            ? 'addition' : 'cancellation' }
+      : enabled.counting
+        ? { subject: 'counting', direction: firstCountMode }
+        : enabled.words
+          ? { subject: 'words', direction: firstWordMode }
+          : enabled.shapes
+            ? { subject: 'shapes', direction: firstShapesDir }
+            : null;
+  }
 
   /* Circle glyphs: ONE treatment for the Solve card — the
    * enabled subjects' glyphs in the two circles, same circles,
@@ -262,7 +311,9 @@
             mathPage: mathPage,
             theme: theme,
             wordMode: firstWordMode,
-            countMode: firstCountMode
+            countMode: firstCountMode,
+            plannerCfg: plannerCfg,
+            firstDeal: entryDeal
           });
         });
       });

@@ -23,9 +23,17 @@
  *    same derivation leaves zero games visible (both subjects
  *    off, or both games toggled off in a persisted record) and
  *    is absent whenever a card shows;
- *  - the plan dealing: strict alternation across Arithmetic,
- *    Counting and Words, arrivals consumed once, snapshots
- *    carried across, the counting operation alternating;
+ *  - the plan dealing: a plan written before the planner
+ *    (no plannerCfg at begin) keeps the legacy engine — strict
+ *    alternation across Arithmetic, Counting and Words,
+ *    arrivals consumed once, snapshots carried across, the
+ *    counting operation alternating; a planner plan deals by
+ *    the one share/deadline table instead — the entry deal is
+ *    the picker's link target, no type deals twice in a row,
+ *    every enabled type is covered inside its window, a
+ *    direction change reloads through the arrival door, and
+ *    the shown-debt / interest premises ride planPick
+ *    (solve-plan.test.cjs);
  *  - Counting has no card of its own (count-quest-card.js
  *    deleted, never injected); Counting-only Play enters the
  *    count page through the one Solve card.
@@ -178,7 +186,8 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     'last: nothing on — nothing is last');
 }
 
-/* ---- the plan dealing, in a live window ---- */
+/* ---- the plan dealing, legacy plans (no plannerCfg: the
+ * already-open-tab fallback keeps strict alternation) ---- */
 {
   const dom = new JSDOM('', { url: 'https://mathachoo.com/test/games.html',
     runScripts: 'dangerously' });
@@ -229,7 +238,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   dom.window.close();
 }
 
-/* ---- the plan dealing, counting in the mix ---- */
+/* ---- the plan dealing, counting in the legacy mix ---- */
 {
   const dom = new JSDOM('', { url: 'https://mathachoo.com/test/games.html',
     runScripts: 'dangerously' });

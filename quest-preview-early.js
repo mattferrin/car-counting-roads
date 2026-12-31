@@ -50,11 +50,11 @@
   var PARAM_HANDLERS = {
     v: function (spec, value) { return value === String(VERSION); },
     kind: function (spec, value) {
-      if (['power', 'reset', 'solve', 'super', 'landing', 'inverse', 'pattern'].indexOf(value) < 0) return false;
+      if (['power', 'reset', 'solve', 'super', 'landing', 'inverse', 'pattern', 'planner'].indexOf(value) < 0) return false;
       spec.kind = value; return true;
     },
     stage: function (spec, value) {
-      if (['promise', 'dialog', 'empty', 'stash'].indexOf(value) < 0) return false;
+      if (['promise', 'dialog', 'empty', 'stash', 'lesson', 'pair', 'due'].indexOf(value) < 0) return false;
       spec.stage = value; return true;
     },
     op: function (spec, value) {
@@ -87,7 +87,8 @@
    * link, in validateSpec below. */
   var KIND_STAGES = {
     super: ['promise', 'dialog'],
-    pattern: ['empty', 'stash']
+    pattern: ['empty', 'stash'],
+    planner: ['lesson', 'pair', 'due']
   };
 
   /* The whole-fragment verdict: version + kind present, an
