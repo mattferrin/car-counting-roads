@@ -18,98 +18,18 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { JSDOM } = require('jsdom');
 const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const { seedQuest, installVirtualTime, installCanonicalAudio } = require('./quest-test-harness.cjs');
+const { bootKeypadQuest, driveKeypadQuest, keypadQ, keypadDigits,
+  keypadSpeaker, keypadKey, keypadDimmed, pumpSpeakerPlaying } =
+  require('./quest-test-harness.cjs');
 const tick = () => new Promise(setImmediate);
 let activeVt = null;
 const sleep = ms => activeVt.advance(ms);
-
-function rangeFor(a, b) {
-  for (const range of [{ lower: 2, upper: 20 }, { lower: 10, upper: 50 }, { lower: 20, upper: 100 }]) {
-    if (a >= range.lower && a <= range.upper && b >= range.lower && b <= range.upper) return range;
-  }
-  return { lower: 0, upper: Math.max(a, b) };
-}
-
-function boot(game, theme, a, b, opts) {
-  opts = opts || {};
-  const dom = new JSDOM(read(game + '-quest.html'), {
-    url: `https://example.test/test/${game}-quest.html?theme=${theme}`,
-    runScripts: 'outside-only', pretendToBeVisual: true
-  });
-  const w = dom.window, d = w.document, pending = [], playCalls = [];
-  const vt = installVirtualTime(w); activeVt = vt;
-  w.scrollTo = () => {}; // jsdom does not implement it; browsers do (celebration-sequence precedent)
-  Object.defineProperty(d, 'readyState', { value: 'complete' });
-  w.matchMedia = () => ({ matches: true }); // reduced motion in tests
-  w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
-  const style = d.createElement('style');
-  style.textContent = read('counting-base.css') + '\n' + read('keypad-modal.css') +
-    '\n' + read(game + '-quest.css') + '\n' + read('storybook.css');
-  d.head.append(style);
-  installCanonicalAudio(w, pending);
-  w.__questProfile = 'default';
-  seedQuest(w, {
-    path: '/test/', quest: game, range: rangeFor(a, b),
-    independentAnswers: true,
-    active: { operation: game, a, b, mode: 'normal' }
-  });
-  if (opts.muted) {
-    w.localStorage.setItem('aq-sound', 'off');
-    w.localStorage.setItem('cq-sound', 'off');
-  }
-  for (const f of ['little-treasures.js', 'profiles.js', 'quest-range.js',
-    'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
-    ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
-    'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
-    'pattern-victories.js', 'quest-progression.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.js',
-    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js',
-    'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) {
-    w.eval(read(f));
-    if (f === 'quest-audio.js') {
-      const origCreate = w.QuestAudio.create;
-      w.QuestAudio.create = function (createOpts) {
-        const api = origCreate(createOpts);
-        const origPlay = api.playFragment;
-        api.playFragment = function (p, frag, token) {
-          playCalls.push({ p, frag, token });
-          return origPlay(p, frag, token);
-        };
-        return api;
-      };
-    }
-  }
-  return { w, d, pending, playCalls, vt, close: () => w.close() };
-}
-
-async function drive(t, maxMs, want) {
-  activeVt = t.vt;
-  const limit = maxMs || 120000;
-  for (let elapsed = 0; elapsed < limit; elapsed += 100) {
-    await sleep(100);
-    const u = t.pending.shift();
-    if (u) u.onend();
-    await tick();
-    const phase = t.d.body.dataset.phase;
-    const review = t.d.querySelector('#review-next');
-    const resting = phase === 'ready' ||
-      (phase === 'complete' && (!t.d.querySelector('#new-mystery').disabled ||
-        (review && !review.hidden && !review.disabled)));
-    if (want) { if (phase === want && resting && !t.pending.length) return phase; }
-    else if (resting && !t.pending.length) return phase;
-  }
-  throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
-}
-
-function q(t) { return t.d.querySelector('#keypad-equation .q'); }
-function digits(t) { return t.d.querySelector('#keypad-equation .keypad-answer-digits'); }
-function speaker(t) { return t.d.querySelector('#keypad-equation .keypad-answer-speaker'); }
-function key(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
-function dimmed(t) {
-  return [...t.d.querySelectorAll('.attempt-treasure')].map(el => el.classList.contains('dimmed'));
-}
+const boot = (game, theme, a, b, opts) => { const t = bootKeypadQuest(__dirname, game, theme, a, b, opts); activeVt = t.vt; return t; };
+const drive = async (t, maxMs, want) => { activeVt = t.vt; return driveKeypadQuest(t, maxMs, want); };
+const q = keypadQ, digits = keypadDigits, speaker = keypadSpeaker,
+  key = keypadKey, dimmed = keypadDimmed;
 function calls(t, frag) { return t.playCalls.filter(c => c.frag === frag); }
 
 /* Advance until at least n play calls for frag have landed,
@@ -134,17 +54,7 @@ async function settle(t, ms) {
     await tick();
   }
 }
-/* Advance until the speaker clip has actually started (its clip
- * is pending and the digits carry the reading highlight). */
-async function pumpUntilPlaying(t) {
-  activeVt = t.vt;
-  for (let elapsed = 0; elapsed < 20000; elapsed += 100) {
-    await sleep(100);
-    await tick();
-    if (t.pending.length && digits(t) && digits(t).classList.contains('keypad-speaking')) return;
-  }
-  throw Error('speaker clip never started');
-}
+const pumpUntilPlaying = async (t) => { activeVt = t.vt; return pumpSpeakerPlaying(t); };
 
 (async () => {
   let checks = 0;

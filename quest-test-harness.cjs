@@ -305,6 +305,139 @@ function bootFreePlay(root, options = {}) {
            setHidden: (v) => { hidden = v; } };
 }
 
+/* The keypad-quest stack (the addition/cancellation pages and
+ * their answer keypad), booted whole in jsdom: the one boot the
+ * keypad suites share (keypad-answer-speaker and
+ * keypad-digit-speech carried copy-pasted boots until the
+ * hygiene gate flagged the duplication, 2026-12-31).
+ * playFragment calls are recorded by wrapping QuestAudio.create
+ * so frag/kind/pan/detune/fallback are asserted exactly, and
+ * audioControl gives a suite command of prepareFragments (the
+ * speaker's preflight): count calls, fail the next prepares, or
+ * hold one open so a test can tap during the preflight window. */
+function keypadRangeFor(a, b) {
+  for (const range of [{ lower: 2, upper: 20 }, { lower: 10, upper: 50 }, { lower: 20, upper: 100 }]) {
+    if (a >= range.lower && a <= range.upper && b >= range.lower && b <= range.upper) return range;
+  }
+  return { lower: 0, upper: Math.max(a, b) };
+}
+
+function bootKeypadQuest(root, game, theme, a, b, opts) {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { JSDOM } = require('jsdom');
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+  opts = opts || {};
+  const dom = new JSDOM(read(game + '-quest.html'), {
+    url: `https://example.test/test/${game}-quest.html?theme=${theme}`,
+    runScripts: 'outside-only', pretendToBeVisual: true
+  });
+  const w = dom.window, d = w.document, pending = [], playCalls = [];
+  const audioControl = { prepareCalls: 0, failPrepare: false,
+    holdPrepare: false, releasePrepare: null };
+  const vt = installVirtualTime(w);
+  w.scrollTo = () => {}; // jsdom does not implement it; browsers do
+  Object.defineProperty(d, 'readyState', { value: 'complete' });
+  w.matchMedia = () => ({ matches: true }); // reduced motion in tests
+  w.HTMLElement.prototype.animate = () => ({ finished: Promise.resolve() });
+  const style = d.createElement('style');
+  style.textContent = read('counting-base.css') + '\n' + read('keypad-modal.css') +
+    '\n' + read(game + '-quest.css') + '\n' + read('storybook.css');
+  d.head.append(style);
+  installCanonicalAudio(w, pending);
+  w.__questProfile = 'default';
+  seedQuest(w, {
+    path: '/test/', quest: game, range: keypadRangeFor(a, b),
+    independentAnswers: true,
+    active: { operation: game, a, b, mode: 'normal' }
+  });
+  if (opts.muted) {
+    w.localStorage.setItem('aq-sound', 'off');
+    w.localStorage.setItem('cq-sound', 'off');
+  }
+  for (const f of ['little-treasures.js', 'profiles.js', 'quest-range.js',
+    'addition-engine.js', 'cancellation-engine.js', game + '-layout.js',
+    ...(game === 'cancellation' ? ['cancellation-board.js'] : []),
+    'quest-geometry.js', 'theme-switch.js', 'prediction-engine.js',
+    'pattern-victories.js', 'quest-progression.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.js',
+    'quest-celebration.js', 'counting-plan.js', 'counting-numbers.js',
+    'counting-presentation.js', 'quest-songs.js', 'quest-audio.js', 'quest-dom.js', 'quest-sounds.js', 'quest-resize.js', 'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js', 'quest-chest.js', 'quest-keypad.js', 'quest-counting.js', 'quest-boot.js', 'quest-planners.js', 'quest-super.js', 'quest-pattern-entry.js', 'quest-emphasis.js', 'quest-solve-routes.js', 'quest-status.js', 'quest-song-dance.js', 'win-sequence.js', game + '-quest.js']) {
+    w.eval(read(f));
+    if (f === 'quest-audio.js') {
+      const origCreate = w.QuestAudio.create;
+      w.QuestAudio.create = function (createOpts) {
+        const api = origCreate(createOpts);
+        const origPlay = api.playFragment;
+        api.playFragment = function (p, frag, token) {
+          playCalls.push({ p, frag, token });
+          return origPlay(p, frag, token);
+        };
+        const origPrepare = api.prepareFragments;
+        api.prepareFragments = function (pairs, graceMs) {
+          audioControl.prepareCalls++;
+          if (audioControl.failPrepare) return Promise.resolve(false);
+          if (audioControl.holdPrepare) {
+            return new Promise(resolve => {
+              audioControl.releasePrepare = () => {
+                audioControl.holdPrepare = false;
+                resolve(origPrepare(pairs, graceMs));
+              };
+            });
+          }
+          return origPrepare(pairs, graceMs);
+        };
+        return api;
+      };
+    }
+  }
+  return { w, d, pending, playCalls, vt, audioControl, close: () => w.close() };
+}
+
+const keypadTick = () => new Promise(setImmediate);
+/* Advance a booted keypad quest until it rests (ready, or
+ * complete with its next step live), ending harness clips as
+ * they surface — the drive every keypad suite shares. */
+async function driveKeypadQuest(t, maxMs, want) {
+  const limit = maxMs || 120000;
+  for (let elapsed = 0; elapsed < limit; elapsed += 100) {
+    t.vt.advance(100);
+    const u = t.pending.shift();
+    if (u) u.onend();
+    await keypadTick();
+    const phase = t.d.body.dataset.phase;
+    const review = t.d.querySelector('#review-next');
+    const resting = phase === 'ready' ||
+      (phase === 'complete' && (!t.d.querySelector('#new-mystery').disabled ||
+        (review && !review.hidden && !review.disabled)));
+    if (want) { if (phase === want && resting && !t.pending.length) return phase; }
+    else if (resting && !t.pending.length) return phase;
+  }
+  throw Error('Quest failed to settle: ' + t.d.body.dataset.phase);
+}
+
+function keypadSheet(t) { return t.d.querySelector('#keypad-sheet'); }
+function keypadQ(t) { return t.d.querySelector('#keypad-equation .q'); }
+function keypadDigits(t) { return t.d.querySelector('#keypad-equation .keypad-answer-digits'); }
+function keypadSpeaker(t) { return t.d.querySelector('#keypad-equation .keypad-answer-speaker'); }
+function keypadKey(t, digit) { return t.d.querySelector(`.keypad-key[data-digit="${digit}"]`); }
+function keypadType(t, str) { for (const ch of str) keypadKey(t, ch).click(); }
+function keypadDimmed(t) {
+  return [...t.d.querySelectorAll('.attempt-treasure')].map(el => el.classList.contains('dimmed'));
+}
+/* Advance until the speaker clip has actually started (its clip
+ * is pending and the digits carry the reading highlight), without
+ * ending the clip. */
+async function pumpSpeakerPlaying(t) {
+  for (let elapsed = 0; elapsed < 20000; elapsed += 100) {
+    t.vt.advance(100);
+    await keypadTick();
+    if (t.pending.length && keypadDigits(t) && keypadDigits(t).classList.contains('keypad-speaking')) return;
+  }
+  throw Error('speaker clip never started');
+}
+
 module.exports = { envProfile, seedParentConfig, seedSession, seedQuest, sessionKey,
   installVirtualTime, seedRandom, deferred, installCanonicalAudio,
-  FREE_PLAY_SCRIPTS, bootFreePlay };
+  FREE_PLAY_SCRIPTS, bootFreePlay,
+  bootKeypadQuest, driveKeypadQuest, keypadSheet, keypadQ, keypadDigits,
+  keypadSpeaker, keypadKey, keypadType, keypadDimmed, pumpSpeakerPlaying };
