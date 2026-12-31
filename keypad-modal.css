@@ -153,7 +153,12 @@
  * explicit rule is needed because the Super skin below
  * sets display:flex on the same key, which would defeat
  * the [hidden] attribute. No .keypad-key is ever disabled
- * now, so there is no :disabled rule for the grid. */
+ * now, so there is no :disabled rule for the grid.
+ * The skin's flex is :not([hidden])-scoped for the same
+ * reason (2026-12-31): as a three-class rule it outranked
+ * this guard, so the Super confirm stood rendered at an
+ * empty entry despite hidden — the sheet's own
+ * .keypad-sheet:not([hidden]) pattern, applied here. */
 .keypad-key[hidden] { display: none; }
 /* Back follows the pattern of every other modal in the game
  * (Matt, 2026-12-25): the control sits at the top-left of the
@@ -273,7 +278,7 @@ body:has(> .page .stacked-garages) .keypad-card .keypad-peek.attempt-back-emphas
  * confirm key promises the chest — check, arrow, chest in a
  * centred row. Outside Super the class is removed and the key
  * is the plain check again. */
-.keypad-key.confirm.super-confirm {
+.keypad-key.confirm.super-confirm:not([hidden]) {
   display: flex; align-items: center; justify-content: center; gap: 6px;
 }
 /* The row's declared widths — the check at the confirm
