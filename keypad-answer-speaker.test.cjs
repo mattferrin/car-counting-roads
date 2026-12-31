@@ -353,6 +353,18 @@ async function pumpUntilPlaying(t) {
     await drive(t);
     d.querySelector('#i-know').click();
     type(t, '666');
+    /* Digit speech (2026-12-31) sounds a num-6 name per typed
+     * digit; those clips are the digit-speech suite's subject,
+     * not this one's — let them start and end here (their
+     * sources land over the next ticks) so the pending queue
+     * below holds only the speaker's own parts, as it did
+     * before digit speech existed. */
+    for (let waited = 0; waited < 20000; waited += 100) {
+      await sleep(100); await tick();
+      if (!t.pending.length) break;
+      while (t.pending.length) t.pending.shift().onend();
+      await tick();
+    }
     const before = t.playCalls.length;
     speaker(t).click();
     const hundred = await pumpUntilClip(t,

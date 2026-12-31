@@ -825,8 +825,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-keypad.js",
-  "sharedHash": "2499d47a22384b12",
-  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): keypadPress was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash re-pinned for the 2026-12-24 dialog rule: the 'ok' branch now lands the closeSongWindows claim at the commitment itself (a parseable guess from a manually opened visit; the factory's keypadVisitAutoOpen slot, written only by openKeypad, carries how the visit began), so an uncommitted keypad visit consumes no song while a committed answer's flow is unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "0a560b94c8a03298",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): keypadPress was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash re-pinned for the 2026-12-24 dialog rule: the 'ok' branch now lands the closeSongWindows claim at the commitment itself (a parseable guess from a manually opened visit; the factory's keypadVisitAutoOpen slot, written only by openKeypad, carries how the visit began), so an uncommitted keypad visit consumes no song while a committed answer's flow is unchanged. Hash re-pinned 2026-12-31 for digit speech: the digit branch now calls speakTappedDigit (registered shared in this file) on every tap, before the length-cap check, so repeats and capped taps speak the tapped digit's name while composition, Delete and Enter behaviour are byte-for-byte the bodies they were. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "lifeMark",
@@ -1412,6 +1412,17 @@ const ENTRIES = [
   "sharedIn": "quest-keypad.js",
   "sharedHash": "2736c0b946fa2183",
   "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): speakEnteredNumber was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
+  "name": "speakTappedDigit",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "9b987deaaecfb641",
+  "reason": "Single-source in quest-keypad.js since 2026-12-31 (digit speech, Matt: the Arithmetic keypad was silent while the Count pad speaks every tapped number — hearing-never-ends closed on this pad): speakTappedDigit is new code born in the QuestKeypad factory, never a controller body; keypadPress (its only caller) invokes it on every digit tap, before the length-cap check, and it speaks the single num-<digit> clip in the exercise's attempt voice through the same playFragment door and noSpeechFallback contract as speakEnteredNumber, after a stopSpeech cut at the shared door so a tap supersedes whatever is sounding (including the speaker's whole-number utterance, whose latch the cut releases). It reads live state only through the factory's existing deps accessors and the QuestAudio transport passed as stable values, and holds no state of its own. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "stale",

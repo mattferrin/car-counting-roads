@@ -136,6 +136,44 @@
       speakerSpeaking = !!on;
       syncSpeakerButton();
     }
+
+    /* Digit speech (Matt, 2026-12-31, from watching Aliya play
+     * the type-your-own-answer game in silence while the Count
+     * pad speaks every number it is tapped with): every digit
+     * tap on this keypad speaks the tapped digit's own name —
+     * the single num-<digit> clip in the exercise's attempt
+     * voice, through the same canonical door as the speaker
+     * above (playFragment, noSpeechFallback: a missing clip is
+     * silence, never a device voice). This closes the
+     * hearing-never-ends rule (Matt, 2026-12-30: every key
+     * speaks on every tap) on the one pad that missed it.
+     * Every tap speaks: repeats, and taps while the entry sits
+     * at its length cap (the tap composes nothing then, and on
+     * the Count pad a tap that composes nothing — a small or
+     * spent key — still speaks its name every time). ONLY the
+     * tapped digit ever speaks per tap: the whole entry is
+     * never read back while typing (the speaker button keeps
+     * that job, unchanged). A tap first stops whatever speech
+     * is sounding at the shared door — the Count pad's cut,
+     * and what releases the speaker button's latch when a
+     * digit tap supersedes its whole-number utterance — then
+     * speaks on the fresh speech token, so rapid taps never
+     * stack overlapping names. Delete stays silent and Enter
+     * keeps its exact behaviour (the Count pad's treatment of
+     * its non-digit keys). Speaking never touches the entry,
+     * the attempt state or a try: keypadPress composes as it
+     * always did, on the same synchronous path after this
+     * call. Sound off is silence, exactly as the speaker. */
+    function speakTappedDigit(d) {
+      if (!deps.isSoundOn() || !deps.getAttemptState()) return;
+      var voice = deps.getAttemptState().voice;
+      stopSpeech();
+      playFragment({
+        kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
+        detuneCents: 0, pan: voice === 'boy' ? -0.4 : 0.4, gain: 1,
+        noSpeechFallback: true
+      }, 'num-' + d, questAudio.state.speechToken);
+    }
     async function speakEnteredNumber() {
       /* One utterance at a time (Matt, 2026-12-24): a second tap
        * while the number is sounding used to start a second,
@@ -409,6 +447,10 @@
         submitGuess();
         return;
       } else {
+        /* The tapped digit speaks its name on every tap —
+         * before the cap check, so a capped tap (which
+         * composes nothing) speaks too. See speakTappedDigit. */
+        speakTappedDigit(d);
         if (deps.getKeypadValue().length >= P.MAX_DIGITS) return;
         // A leading zero is replaced, not kept: "0" then "5" is 5.
         deps.setKeypadValue(deps.getKeypadValue() === '0' ? d : deps.getKeypadValue() + d);
