@@ -172,6 +172,7 @@ const AREAS = {
       'shape-quest.html', 'shape-quest.css', 'shape-quest.js',
       'shape-quest-pattern.js', 'shape-stage.js',
       'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
+      'shape-quest-harness.cjs',
       // The icon sheet: count-quest.html links it (its banner
       // Next is an lt-icon), as the quest pages already did.
       'little-treasures.css',
@@ -247,6 +248,7 @@ const AREAS = {
       'solve-handoff.test.cjs',
       'solve-plan.test.cjs', 'solve-acceptance.test.cjs',
       'shapes-bank.test.cjs', 'shape-quest.test.cjs', 'shape-quest-hearing.test.cjs',
+      'shape-quest-chant-voices.test.cjs',
       'celebration-sequence.test.cjs', 'celebration-scroll.test.cjs',
       'counting-alpha.test.cjs',
     ],
@@ -278,7 +280,7 @@ const AREAS = {
       'inverse-variety.test.cjs', 'inverse-cues.test.cjs',
       'inverse-cue-drives.test.cjs', 'inverse-dance-choreography.test.cjs',
       'inverse-colour-resting.test.cjs', 'inverse-arrow-geometry.test.cjs',
-      'inverse-speak-scroll.test.cjs'],
+      'inverse-speak-scroll.test.cjs', 'inverse-resize.test.cjs'],
   },
   power: {
     prefixes: ['power-'],
@@ -543,6 +545,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'release-check.js', reason: 'pin-blocked: pinned verifier checks it at the slice root; every page loads it at that path' },
   // (b) Truly shared: whole-tree registries and the shared harness.
   { file: 'quest-test-harness.cjs', reason: 'truly shared: the quest suites\u2019 shared harness — every quest silo uses it, no single silo owns it' },
+  { file: 'shape-quest-harness.cjs', reason: 'quest silo suite harness at the root: the Shape Solve suites\u2019 shared page boot (HTML, script sources in load order, the JSDOM), required by the hearing and chant-voices suites, beside the suites it serves' },
   { file: 'quest-preview.js', reason: 'quest silo subject at the root: shared Quest module loaded by both Solve pages at the slice root path, beside every other quest-* module' },
   { file: 'quest-preview-early.js', reason: 'quest silo subject at the root: the preview fragment parser, split from quest-preview.js so both Solve pages can load it ahead of adult-nav.js, beside every other quest-* module' },
   { file: 'audio-load-retry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Quest transport\'s wedged-load recovery)' },
@@ -604,6 +607,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'inverse-dance-choreography.test.cjs', reason: 'quest silo suite (inverse end replay arrow dance — colour gate, song-start anchor, hop-arrow chains, both-copies answer glows, direct label arrows, end fade, tap-stop freeze, ones=2 hold, reduced motion, and the line-time table pin against the transport slice tables): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'inverse-colour-resting.test.cjs', reason: 'quest silo suite (inverse compare colouring resting state — the real linked cascade\'s computed background/transform before, during and after a full replay): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'inverse-arrow-geometry.test.cjs', reason: 'quest silo suite (inverse replay arrow geometry — the drawn arrows stay in the layout\'s reserved gutter, inside the lane and clear of the digits at 320/360/390px board widths): root until the dedicated quest silo move, with every other quest suite' },
+  { file: 'inverse-resize.test.cjs', reason: 'quest silo suite (inverse board ResizeObserver loop guard — the watcher schedules layout on an animation frame, never synchronously; the 2026-12-31 device error): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
   { file: 'parent-settings-first-visit.test.cjs', reason: 'site silo suite (Parental settings restructure + first-visit direction, 2026-12-27): root until the dedicated site silo move, with every other gate suite' },
   { file: 'profiles-junk.test.cjs', reason: 'site silo suite (the normalizeConfig junk-input contract attack — generated and legacy-fixture inputs, output contract, idempotence, save/load round-trip): root until the dedicated site silo move, with every other site suite' },
@@ -665,6 +669,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'shapes-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Shapes bank)' },
   { file: 'shape-quest.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Shape Solve page)' },
   { file: 'shape-quest-hearing.test.cjs', reason: 'quest silo suite (the Shape Solve page\u2019s hearing-never-ends pins: speech counted at the Shapes voice door, the spent choice\u2019s repeatable hearing, and the canonical shape-name clip inventory \u2014 split from shape-quest.test.cjs at the size cap): root with every other quest suite, co-located with its subject' },
+  { file: 'shape-quest-chant-voices.test.cjs', reason: 'quest silo suite (the Shape Solve chant\u2019s two-voice pins, Matt 2026-12-31: phrases and pacing counted at the shared counting transport \u2014 the no-count shapes\u2019 successive wholes get the pause and the other voice, the counting shapes\u2019 chant is untouched, and the chain settles with sound on and off): root with every other quest suite, co-located with its subject' },
   { file: 'settings-op-sections.js', reason: 'site silo subject at the root: the Arithmetic and Words operation-section builders for Parental Settings as one factory over the settings UI kit, loaded by index.html at the slice root path' },
   { file: 'shapes-settings-ui.js', reason: 'site silo subject at the root: Shape Solve\u2019s Parental Settings sections (the Shapes pair: find the shape, find the name) as one factory over the settings UI kit, loaded by index.html at the slice root path' },
   { file: 'theme-vocab.js', reason: 'site silo subject at the root: the themes\u2019 own vocabulary (each world\u2019s countable-object nouns — thing/things/thingsTitle) as one declaration, read by the Parental Settings copy that names the world\u2019s objects, loaded by index.html and games.html at the slice root path' },
