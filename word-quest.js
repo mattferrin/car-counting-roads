@@ -191,12 +191,11 @@
    * and the pattern step that follows a counted win is
    * presented and left through it from the Next handler
    * below. Absent the binding, the page plays as before. */
-  /* The encounter sections, stepped aside for a pattern
-   * visit and restored exactly as they stood: which sections
-   * are up is encounter state, so the restore is verbatim. */
+  /* The encounter sections, stepped aside for a pattern visit
+   * and restored as they stood; the seat uses the suspension. */
   var encounterAside = null;
   function setEncounterAside(aside) {
-    var ids = ['encounter', 'naked', 'chant-replay'];
+    var ids = ['encounter', 'naked'];
     if (aside) {
       encounterAside = ids.map(function (id) { return $(id).hidden; });
       ids.forEach(function (id) { $(id).hidden = true; });
@@ -204,6 +203,7 @@
       ids.forEach(function (id, i) { $(id).hidden = encounterAside[i]; });
       encounterAside = null;
     }
+    if (arrival) arrival.setSuspended(aside);
   }
   var patternHost = window.WordQuestPattern ? window.WordQuestPattern.create({
     eqbar: document.querySelector('.eqbar'), $: $, doc: document,
@@ -211,8 +211,7 @@
     reducedMotion: reducedMotion,
     /* The strip Undo's return visit (Count's page contract):
      * available while an encounter of this page's own is in
-     * progress; the encounter steps aside for it as it stood,
-     * and leaving it resumes that encounter (Next, below). */
+     * progress; leaving it resumes that encounter (Next). */
     returnAvailable: function () {
       return !!cur && !cur.complete;
     },
@@ -252,7 +251,7 @@
   function show(section) {
     ['encounter', 'naked'].forEach(function (id) { $(id).hidden = id !== section; });
     document.body.classList.toggle('wq-naked', section === 'naked');
-    if (arrival) arrival.renderSeats(); // the seat, from the shared arrival controls
+    if (arrival) { arrival.setSuspended(false); arrival.renderSeats(); } // a standing encounter ends any seat suspension
   }
 
   /* ---------- session state, as data ----------
@@ -351,6 +350,7 @@
     /* The arrival owns the speech button until the session
      * begins (the Start handoff, either mode), read live. */
     arrivalPress: function () { return !!(arrival && arrival.press()); },
+    seatRender: function () { if (arrival) arrival.renderSeats(); },
     el: $
   });
   var playChant = chant.playChant;
@@ -534,15 +534,14 @@
       return;
     }
     stopForAdvance();
-    /* The pattern step follows every counted win — its
-     * cadence in Solve, unchanged: when the last completion
-     * planned a visit, Next presents it (the shared pattern
-     * entry over the same shared session) instead of the
-     * next word, and the encounter sections step aside. */
+    /* The pattern step follows every counted win: when the
+     * last completion planned a visit, Next presents it
+     * instead of the next word, and the encounter sections
+     * and the seat step aside for it. */
     if (patternHost && patternHost.presentVisit()) {
       $('encounter').hidden = true;
       $('naked').hidden = true;
-      $('chant-replay').hidden = true;
+      if (arrival) arrival.setSuspended(true);
       return;
     }
     if (patternHost) patternHost.clearDue();
@@ -584,6 +583,7 @@
     $: $, session: session, party: party, nextTurn: nextTurn,
     beginArrival: function (openingId) { stage.commitArrival(openingId); },
     soundToggle: soundToggle, seatApplies: function () { return !$('encounter').hidden && MODE === 'encoding' && !!cur; },
+    locked: function () { return chant.replayLocked(); },
     current: function () { return cur; }, mode: function () { return MODE; },
     renderEquation: renderEquation,
     completeEncounter: function (naked, letter) { completeEncounter(naked, letter); }

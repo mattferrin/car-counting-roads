@@ -137,6 +137,56 @@ const label = (b) => b.querySelector('span').textContent;
   SF.assertSeatInvariant(dom.window.document.body); checks++;
 }
 
+/* ============ 1c. suspension + the lock dep (Word's shape) ============
+ * The single-seat page with its replay lock passed as the
+ * controls' locked dep, and its pattern set-aside carried
+ * by suspension (the Word fold-in, 2026-12-30 — before it,
+ * the page saved and restored the seat's hidden flag
+ * verbatim, and its replay lock wrote the seat's disabled
+ * state itself). The pins: while suspended, no render —
+ * phase change, lock change, mute change — stands the seat
+ * back up; and lifting the suspension re-derives the seat
+ * from the CURRENT state, so a lock that engaged during
+ * the visit, or a mute that landed during it, is what the
+ * restored seat wears — never the state captured when the
+ * encounter stepped aside. */
+{
+  const dom = boot();
+  const SF = dom.window.SolveFraming;
+  const lower = seat(dom, 'chant-replay', 'lower');
+  const note = noteEl(dom, 'wq-muted-note');
+  let muted = false, lockedNow = false;
+  const c = SF.arrivalControls({ top: null, lower, note,
+    muted: () => muted, locked: () => lockedNow });
+
+  c.setPhase('open');
+  eq(lower.hidden, false, 'suspension: the seat stands in the open phase');
+  eq(lower.disabled, false, 'suspension: unlocked, the seat is live');
+
+  c.setSuspended(true);
+  eq(lower.hidden, true, 'suspension: the set-aside seat stands down');
+  lockedNow = true; c.render();
+  eq(lower.hidden, true,
+    'suspension: a lock engaging mid-visit does not resurrect the seat');
+  c.setSuspended(false);
+  eq(lower.hidden, false, 'suspension: lifting it restores the seat');
+  eq(lower.disabled, true,
+    'suspension: the restored seat wears the CURRENT lock, not a captured one');
+
+  lockedNow = false; c.setSuspended(true);
+  muted = true; c.render();
+  eq(lower.hidden, true, 'suspension: muted mid-visit, the seat stays down');
+  eq(note.hidden, false, 'suspension: the sound-off note stands');
+  c.setSuspended(false);
+  eq(lower.hidden, true,
+    'suspension: the restored seat follows the mute, not the captured flag');
+  eq(note.hidden, false, 'suspension: the note still stands after the restore');
+  muted = false; c.render();
+  eq(lower.hidden, false, 'suspension: unmuted, the seat returns');
+  eq(lower.disabled, false, 'suspension: and it is live again');
+  SF.assertSeatInvariant(dom.window.document.body); checks++;
+}
+
 /* ============ 2. the gate's exits need no Hear again tap ============ */
 async function gateExits() {
   const dom = boot();

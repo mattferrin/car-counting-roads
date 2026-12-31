@@ -244,12 +244,12 @@
     var replay = createReplay({
       el: deps.el, mode: deps.mode, current: deps.current,
       party: party, bumpToken: deps.bumpToken,
-      arrivalPress: deps.arrivalPress,
+      arrivalPress: deps.arrivalPress, seatRender: deps.seatRender,
       noteChant: noteChant, runChant: runChant });
 
     return { playChant: playChant, runChant: runChant,
       chantWith: chantWith, correctWith: correctWith,
-      playRivalResponse: playRivalResponse,
+      playRivalResponse: playRivalResponse, replayLocked: function () { return replay.locked(); },
       openEncounter: openEncounter };
   }
 
@@ -293,13 +293,16 @@
      * page's single seat is declared the LOWER seat — at
      * arrival it carries Start (the encounter is not dealt
      * yet, so the seat is the arrival seat), and from the
-     * deal on it is Hear again, its disabled state owned by
-     * the replay lock below (no locked dep: the pattern
-     * leaves the open phase's disabled state to it). The
-     * phase state is the pattern's, not a local copy. */
+     * deal on it is Hear again, its disabled state the
+     * controls' render of the replay lock below, which
+     * reaches the seat through the pattern's locked dep
+     * (deps.locked — the chant's one lock slot) and through
+     * nothing else. The phase state is the pattern's, not
+     * a local copy. */
     var controls = window.SolveFraming ? window.SolveFraming.arrivalControls({
       top: null, lower: btn, note: deps.note || null,
-      muted: deps.muted, applies: deps.seatApplies
+      muted: deps.muted, applies: deps.seatApplies,
+      locked: deps.locked
     }) : null;
     function phase() { return controls ? controls.phase() : 'none'; }
     function render() { if (controls) controls.render(); }
@@ -353,6 +356,9 @@
     }
 
     return { start: start, press: press, render: render,
+      setSuspended: function (on) {
+        if (controls) controls.setSuspended(on);
+      },
       active: function () { return phase() === 'song'; },
       state: function () { return phase(); } };
   }
@@ -361,16 +367,18 @@
    * Its own factory over the chant's live state (the
    * createChantCalls pattern in reading-voices.js). The
    * lock's state is the one slot below: the in-flight
-   * replay's token, or null — the button's disabled state
-   * derives from it (the board-done derivation's pattern:
-   * engage and release write the slot, the DOM follows),
-   * and the replay chain's own finish, reported by the
-   * chant's runChant through releaseFor, is the only
-   * release. */
+   * replay's token, or null — and the button's disabled
+   * state derives from it THROUGH the shared arrival
+   * controls: the slot is the arrival's locked dep, and
+   * engage and release ask for the controls' render
+   * (env.seatRender), which writes the seat from the phase
+   * state. This factory never writes the button itself.
+   * The replay chain's own finish, reported by the chant's
+   * runChant through releaseFor, is the only release. */
   function createReplay(env) {
     var replayToken = null;
     function syncReplayLock() {
-      env.el('chant-replay').disabled = replayToken !== null;
+      if (env.seatRender) env.seatRender();
     }
     function releaseReplay() {
       if (replayToken === null) return;
@@ -406,7 +414,8 @@
       env.runChant(replayToken, true, true);
     }
     env.el('chant-replay').addEventListener('click', onHearAgain);
-    return { releaseFor: releaseFor };
+    return { releaseFor: releaseFor,
+      locked: function () { return replayToken !== null; } };
   }
   window.ReadingChant = { create: create, createArrival: createArrival };
 })();

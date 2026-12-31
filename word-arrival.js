@@ -34,6 +34,7 @@
       note: $('wq-muted-note'),
       muted: function () { return deps.soundToggle.effectiveMuted(); },
       seatApplies: deps.seatApplies,
+      locked: deps.locked,
       hold: session.holdStart ? 'song' : null,
       playOpening: function () {
         /* The claim names the rotation's recorded opening
@@ -94,6 +95,7 @@
     }
     return { start: start,
       renderSeats: function () { arrival.render(); },
+      setSuspended: function (on) { arrival.setSuspended(on); },
       press: function () { return arrival.press(); } };
   }
 
