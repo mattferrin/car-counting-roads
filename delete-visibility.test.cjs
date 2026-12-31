@@ -295,6 +295,25 @@ function dialogDrive() {
    * glyph inside its small box. */
   ok(/\.cq-key-small\.cq-key-act\s*\{\s*font-size:\s*17px/.test(css),
     'settled: a small action key takes the small glyph size (17px), not the live 34px');
+  /* The dialog half of the rule is a hidden attribute, so
+   * no display rule may defeat it: in keypad-modal.css
+   * every rule that sets display on a .keypad-key must be
+   * the [hidden] guard itself or :not([hidden])-scoped.
+   * (The Super skin's three-class flex rule outranked the
+   * guard until 2026-12-31, so the Super confirm stood
+   * rendered at an empty entry despite hidden — the live
+   * drive caught what the attribute-only pins could not.) */
+  const modalCss = read('keypad-modal.css');
+  ok(/\.keypad-key\[hidden\]\s*\{\s*display:\s*none/.test(modalCss),
+    'dialog: the [hidden] guard rule stands in keypad-modal.css');
+  const displayRules = modalCss.match(/[^{}]+\{[^}]*display\s*:[^}]*\}/g) || [];
+  const defeats = displayRules.filter((rule) => {
+    const selector = rule.split('{')[0];
+    return selector.includes('.keypad-key') &&
+      !selector.includes('[hidden]');
+  });
+  eq(defeats.length, 0,
+    'dialog: no display rule on a keypad key can defeat [hidden] (each is the guard or :not([hidden])-scoped)');
 }
 
 console.log(`delete-visibility: ${checks} checks passed`);
