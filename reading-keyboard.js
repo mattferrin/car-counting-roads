@@ -53,9 +53,16 @@
     }
 
     /* The board as a pure reflection of the encounter state:
-     * a key is disabled exactly when the encounter says so —
-     * locked by a wrong submit, or the whole board settled by
-     * the completion — and the completion's muted, flat look
+     * a key is disabled exactly when the whole board is
+     * settled by the completion — never by a wrong submit:
+     * submitting is once, but hearing is never revoked by a
+     * submit (Matt, 2026-12-30), so a locked key keeps its
+     * voice. It wears the locked class (greyed, out of
+     * submittability) and stays tappable; the hear door
+     * speaks its name and nothing more — no preview, no
+     * re-arm — so the lock's force lives in the hear and
+     * submit doors, not in the disabled flag. The
+     * completion's muted, flat look
      * rides on the board element (the wq-board-done state in
      * word-quest.css; the flat face itself is the shared
      * :disabled rule), so Next reads as the one live thing.
@@ -75,7 +82,7 @@
       kb.classList.toggle('wq-board-done', done);
       kb.querySelectorAll('[data-letter]').forEach(function (b) {
         var locked = !!(c && c.locked && c.locked[b.dataset.letter]);
-        b.disabled = done || locked;
+        b.disabled = done;
         b.classList.toggle('locked', locked);
         b.classList.toggle('wq-key-selected',
           !!(c && c.preview && c.preview.letter === b.dataset.letter));

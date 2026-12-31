@@ -160,6 +160,15 @@
    *     input opens from the question's own done, which the
    *     speech door always delivers (canonical clips, or
    *     silence that settles at once).
+   *   - SUSPENSION: a page whose exercise steps aside (a
+   *     pattern visit — the host's return visit, or the
+   *     pattern step Next presents) suspends the seats
+   *     through setSuspended: while it holds, the plan
+   *     stands no seat at all, and lifting it re-renders
+   *     from the phase state — a set-aside seat is never
+   *     restored from a saved visibility flag, so a restore
+   *     cannot fight the phase state (the stale-restore
+   *     hazard the Word fold-in removed, 2026-12-30).
    *   - MUTED RENDERING: when the shared derived state
    *     effectiveMuted (solve-sound.js: the user muted, OR
    *     the shared audio layer has marked the current
@@ -178,9 +187,10 @@
    * (Count encoding vs decoding pick their own lower seat
    * element instead; Shapes' seat applies only to
    * find-shape), locked() → the page's replay/result locks
-   * (optional; when absent the open phase leaves the lower
-   * seat's disabled state to the page's own lock code, as
-   * Word's replay lock has always owned it),
+   * — the ONLY source of the open phase's disabled state:
+   * every page passes it (Count's and Shapes' result/replay
+   * locks, Word's chant replay lock), so no page's lock
+   * code writes a seat's disabled state itself,
    * questionLive() → the ONE declared variant of the
    * question phase: Count's dev-only question hold, where
    * the lower seat's tap is the way out of the inspection

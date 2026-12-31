@@ -140,12 +140,16 @@ function start(dom) {
   eq(doc.getElementById('wq-submit').disabled, false, 'the ✓ is live while a preview stands');
   eq(doc.getElementById('celebrate-banner').hidden, true, 'the rival tap does not complete the round');
   doc.getElementById('wq-submit').click();
-  eq(kBtn.disabled, true, 'the rival submit locks that letter');
+  eq(kBtn.disabled, false,
+    'the rival submit locks that letter out of submitting, never out of hearing');
+  ok(kBtn.classList.contains('locked'), 'the rival submit: the locked class stands');
   eq(doc.getElementById('wq-submit').disabled, true, 'the ✓ is inert once the preview is answered');
   third.click();
   eq(third.disabled, false, 'a wrong neighbour tap locks nothing either');
   doc.getElementById('wq-submit').click();
-  eq(third.disabled, true, 'a wrong neighbour submit locks too');
+  eq(third.disabled, false,
+    'a wrong neighbour submit locks too — out of submitting, not out of hearing');
+  ok(third.classList.contains('locked'), 'a wrong neighbour submit: the locked class stands');
   // The right submit completes IN PLACE: same screen, banner over it.
   cBtn.click();
   doc.getElementById('wq-submit').click();
