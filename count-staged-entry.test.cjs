@@ -368,7 +368,7 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
       * Number(/\.lt-icon \{\s*display: inline-block;\s*width: ([\d.]+)em/.exec(lt)[1])
     + Number(/\.keypad-ok-arrow \{ width: (\d+)px/.exec(modal)[1])
     + Number(/\.keypad-ok-chest-icon \{ width: (\d+)px/.exec(modal)[1])
-    + 2 * Number(/\.keypad-key\.confirm\.super-confirm \{[^}]*gap: (\d+)px/.exec(modal)[1])
+    + 2 * Number(/\.keypad-key\.confirm\.super-confirm:not\(\[hidden\]\) \{[^}]*gap: (\d+)px/.exec(modal)[1])
     + 2 * Number(/border: (\d+)px/.exec(keypadKeyBody)[1]);
   ok(superRow > share,
     'parity: the Super confirm row (' + superRow + 'px) is wider than one equal dialog column (' + share + 'px) — the zero floor is load-bearing, not decorative');
