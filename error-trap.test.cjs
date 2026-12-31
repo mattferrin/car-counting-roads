@@ -7,7 +7,9 @@ const { JSDOM } = require('jsdom');
  * browser gives no stack and no source — the query string, the
  * file/line/column when offered, the state breadcrumb, and the
  * named ResizeObserver registry snapshot — and the tapped panel
- * must show all of it, so one screenshot carries the evidence. */
+ * must show all of it, so one screenshot carries the evidence.
+ * The real-browser half (a genuine loop, which jsdom cannot
+ * produce) is scripts/resize-loop-playtest.cjs. */
 const trapSource = fs.readFileSync('scripts/seasonal/error-trap.js', 'utf8');
 
 /* The hard rules stay pinned: nothing transmitted, no console. */
