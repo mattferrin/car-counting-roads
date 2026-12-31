@@ -30,15 +30,17 @@
  * One keypad language for number entry across
  * counting-encoding and arithmetic (Matt, 2026-12-29).
  *
- * The Enter seat is ALWAYS occupied (the owning chat's
- * call, 2026-12-30): a keyboard with a hole where Enter
- * belongs breaks the resemblance, so the key stands in
- * its seat from the start — plain-faced and inert while
- * there is nothing to submit, wearing the shared submit
- * treatment (white face, confirm-green ring and glow)
- * once an entry stands to submit. "Hide, don't disable"
- * governs standalone check buttons, not a key in a
- * keyboard.
+ * The Enter SEAT always stands — the area map declares
+ * it whether or not a key is in it, so the frame never
+ * moves — but the Enter KEY exists only while a submit
+ * is possible (submit-visibility, Matt, 2026-12-30
+ * 19:41, superseding the same morning's always-occupied
+ * call): absent while the entry is empty or the
+ * exercise settled, and present — wearing the shared
+ * submit treatment (white face, confirm-green ring and
+ * glow) — while an entry stands to submit. An empty
+ * seat in the grid breaks nothing; a standing key that
+ * cannot submit would be the broken thing.
  *
  * What this sheet owns is GEOMETRY ONLY: the area map,
  * the grid templates, key spans, the zero's proportions,

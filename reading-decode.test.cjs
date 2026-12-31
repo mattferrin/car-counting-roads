@@ -267,8 +267,8 @@ function start(dom) {
   other.click();
   ok(!other.classList.contains('wq-chip-preview'),
     'decode: a spent picture never stands as the preview again');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'decode: the ✓ never arms for a spent picture — it can never be submitted twice');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'decode: the ✓ never arms for a spent picture — and is never disabled: absence, not inertness, is what a spent picture meets');
   eq(doc.getElementById('wq-submit').hidden, true,
     'decode: a spent picture summons no ✓ — its taps only hear its word');
   kite.click();
@@ -286,8 +286,8 @@ function start(dom) {
   kite.click();
   ok(!kite.classList.contains('wq-chip-preview'),
     'decode: the spent rival only hears on re-tap — no preview stands for it');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'decode: the ✓ never re-arms for the spent rival');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'decode: the ✓ never re-arms for the spent rival — and is never disabled either');
   eq(doc.getElementById('wq-submit').hidden, true,
     'decode: the ✓ withdraws when the rival submit consumes the preview');
   ok(!kite.classList.contains('rival-party'),
@@ -300,8 +300,8 @@ function start(dom) {
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target submit completes, in place');
   eq(doc.getElementById('wq-submit').hidden, true,
     'decode: the ✓ is gone once the encounter completes — its presence was the armed state alone');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'decode: the completed ✓ is inert too — the derivation re-ran at the completion');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'decode: the completed ✓ is absent, not inert — the derivation re-ran at the completion');
   ok(doc.getElementById('trio-zone').classList.contains('wq-board-done'),
     'decode: the trace\u2019s host wears the done state at the completion — the arrows settle with the board');
   ok(doc.getElementById('decode-choices').classList.contains('wq-board-done'),

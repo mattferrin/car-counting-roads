@@ -131,28 +131,29 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   eq(doc.querySelectorAll('#quantity-zone .cq-tenframe').length, 6,
     '60 stands as six frames of ten');
   /* The pad: the one layout, staged — calculator order,
-   * the Enter check standing in its seat from the start. */
+   * the Enter check absent until a composition stands. */
   deep([...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join(''), '7894561230',
     'staged pad: calculator order, zero last of the digits');
   deep([...doc.querySelectorAll('#digit-pad [data-action]')]
-    .map((b) => b.dataset.action), ['back', 'ok'],
-    'staged pad: backspace and the Enter check, both seated from the start');
-  /* The unarmed Enter (negative control): while the
-   * composition is empty the check stands plain in its
-   * seat — and pressing it submits NOTHING: no judgement,
-   * no completion, no spent credit. */
-  const restOk = act(doc, 'ok');
-  ok(!!restOk && !restOk.classList.contains('cq-armed') && !restOk.disabled,
-    'staged: the check stands in its Enter seat while the composition is empty — plain, unarmed, live');
+    .map((b) => b.dataset.action), ['back'],
+    'staged pad: the backspace alone is seated from the start — the Enter check is absent while the composition is empty');
+  /* Absence is the unarmed state (submit-visibility,
+   * Matt, 2026-12-30 19:41): while the composition is
+   * empty there is no check on the pad at all — nothing
+   * to press, so nothing can be submitted: no judgement,
+   * no completion, no spent credit. (On the pre-change
+   * code the check stood here, plain and live — this
+   * pin is its negative control.) */
   const statsBefore = dom.window.CountingQuest.statText();
-  restOk.click();
+  eq(act(doc, 'ok'), null,
+    'staged: no check stands while the composition is empty');
   deep(eqSpans(doc), ['?', '?'],
-    'staged: pressing the unarmed Enter composes nothing and judges nothing');
+    'staged: the question stands untouched');
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'staged: pressing the unarmed Enter completes nothing');
+    'staged: nothing completes');
   eq(dom.window.CountingQuest.statText(), statsBefore,
-    'staged: pressing the unarmed Enter spends nothing');
+    'staged: nothing is spent');
   /* The old brick path first: a tap on 0 before anything
    * else. Under per-digit commit this locked 0 for the
    * whole exercise; staged, it merely composes a 0. */
@@ -161,7 +162,7 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   eq(key(doc, '0').disabled, false, 'staged: the zero key is NOT locked');
   deep([...doc.querySelectorAll('#digit-pad [data-action]')]
     .map((b) => b.dataset.action), ['back', 'ok'],
-    'staged pad: the same two action keys — composing changed only the check\u2019s arm');
+    'staged pad: both action keys once a composition stands — the check appeared, armed');
   ok(act(doc, 'ok').classList.contains('cq-armed'),
     'staged: the check stands armed — green, inviting — while a preview stands');
   key(doc, '6').click();
@@ -183,26 +184,25 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     'staged: 61 is not 60 — no completion');
   deep(eqSpans(doc), ['?', '?'],
     'staged: CLEAR — the wrong composition clears to empty at once');
-  ok(!act(doc, 'ok').classList.contains('cq-armed'),
-    'staged: the check disarms on the cleared entry');
+  eq(act(doc, 'ok'), null,
+    'staged: the check leaves the pad on the cleared entry');
   eq(key(doc, '1').disabled, false, 'staged: no digit locked by the wrong submission');
-  eq(act(doc, 'ok').disabled, false, 'staged: the check stays seated and live');
+  eq(act(doc, 'back').disabled, false, 'staged: the backspace stays seated and live');
   /* AUTO-REPLACE, separately: the next tap starts the
    * entry fresh — it does not resurrect or append to
    * the cleared wrong value. */
   key(doc, '6').click();
   deep(eqSpans(doc), ['6', '?'], 'staged: a fresh tap starts a fresh entry');
   /* EXCLUSION: re-composing the spent value composes
-   * visibly but never re-arms the check, and pressing
-   * the unarmed check submits nothing. */
+   * visibly but never re-arms the check — no check
+   * stands over it, so it cannot be submitted at all. */
   key(doc, '1').click();
   deep(eqSpans(doc), ['6', '1'], 'staged: the spent value may be composed again');
-  ok(!act(doc, 'ok').classList.contains('cq-armed'),
-    'staged: the spent value does NOT re-arm the check');
+  eq(act(doc, 'ok'), null,
+    'staged: the spent value does NOT re-arm the check — no check stands');
   const statsSpent = dom.window.CountingQuest.statText();
-  act(doc, 'ok').click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'staged: pressing the unarmed check submits nothing');
+    'staged: the spent value completes nothing');
   eq(dom.window.CountingQuest.statText(), statsSpent,
     'staged: the spent value cannot be submitted twice — nothing spent, nothing scored');
   /* Delete's manual clearing is unchanged: it edits a
@@ -217,13 +217,15 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   act(doc, 'ok').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'staged: the corrected submission completes the exercise');
+  eq(act(doc, 'ok'), null,
+    'staged settled: no check stands once the exercise completes');
   /* The revealed span is the read (the word page's own for
    * completed states): the number ribbon shares the bar
    * behind it as aria-hidden decoration. */
   eq(doc.querySelector('#count-equation .q.revealed').textContent, '60',
     'staged: the numeral stands revealed whole');
-  eq(act(doc, 'ok').disabled, true,
-    'staged: the finished board is inert under its party, check included');
+  eq(act(doc, 'ok'), null,
+    'staged: the finished board carries no check at all — absence, not inertness');
   eq(key(doc, '6').disabled, true,
     'staged: the finished board\u2019s digits are inert too');
   const statsAfter = dom.window.CountingQuest.statText();

@@ -146,7 +146,9 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     'counter: the shared victory chip renders on this page at zero');
   /* The pad, as rendered: one flat grid, calculator order,
    * the zero wide on the bottom row, and the Enter check
-   * ALWAYS in its seat — twelve keys, no more. */
+   * ABSENT until a preview stands (submit-visibility) —
+   * eleven keys at rest, its seat standing empty in the
+   * area map below. */
   const padOrder = [...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join('');
   eq(padOrder, '7894561230',
@@ -154,8 +156,8 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
   const zeroKey = doc.querySelector('#digit-pad [data-digit="0"]');
   ok(zeroKey.classList.contains('cq-key-wide'),
     'pad: the zero is the wide bottom key');
-  eq(doc.querySelectorAll('#digit-pad button').length, 12,
-    'pad: the ten digits, the backspace and the Enter check — no toggle, no extra keys');
+  eq(doc.querySelectorAll('#digit-pad button').length, 11,
+    'pad: the ten digits and the backspace — no Enter check while nothing stands to submit, no toggle, no extra keys');
   eq(doc.querySelectorAll('#digit-pad .cq-drow').length, 0,
     'pad: one flat grid — the old row wrappers are gone');
   /* The layout itself, pinned on the shared sheet (jsdom
@@ -187,19 +189,18 @@ function nextBtn(dom) { return dom.window.document.getElementById('new-mystery')
     'pad geometry: the Enter seat releases the key height — the key is as tall as its two rows');
   ok(doc.querySelector('#digit-pad [data-action="back"]'),
     'pad: the backspace rides the pad in every encoding exercise');
-  /* The Enter check at rest (negative control for the old
-   * come-and-go check): it stands in its seat UNARMED —
-   * present, plain, enabled — and pressing it submits
-   * nothing at all. */
+  /* The Enter check at rest (submit-visibility): it is
+   * ABSENT — its seat stands empty in the area map — and
+   * with nothing on the pad to press, nothing can be
+   * submitted at all. (On the pre-convergence code the
+   * check stood here plain and enabled; this block is
+   * that behaviour's negative control.) */
   const restCheck = doc.querySelector('#digit-pad [data-action="ok"]');
-  ok(!!restCheck, 'pad: the Enter check is seated from the start, preview or none');
-  ok(!restCheck.classList.contains('cq-armed') && !restCheck.disabled,
-    'pad: at rest the Enter check is plain — unarmed, not disabled, not hidden');
-  restCheck.click();
+  eq(restCheck, null, 'pad: no Enter check stands while no preview stands');
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'pad: pressing the unarmed Enter completes nothing');
+    'pad: nothing completes at rest');
   eq(ledgerTotal(dom), 0,
-    'pad: pressing the unarmed Enter counts nothing — it submits nothing');
+    'pad: nothing counts at rest — there is nothing to submit');
   eq(ledgerTotal(dom), 0, 'counter: the shared ledger starts empty');
   ok(!!doc.getElementById('quest-pattern-strip'),
     'the page carries the shared pattern strip element');

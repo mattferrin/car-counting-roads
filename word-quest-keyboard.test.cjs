@@ -167,19 +167,23 @@ function keyByLetter(doc, letter) {
     'the rival tap stands k in the blank as the preview');
   eq(doc.getElementById('wq-submit').disabled, false,
     'a preview stands: the ✓ Enter key is live');
+  eq(doc.getElementById('wq-submit').hidden, false,
+    'a preview stands: the ✓ shows in its seat');
   ok(doc.getElementById('wq-submit').classList.contains('wq-submit-ready'),
     'a preview stands: the ✓ wears its ready face');
   doc.getElementById('wq-submit').click(); // the rival SUBMIT: Almost + the lock
   eq(kBtn.disabled, false,
     'the rival submit locks k out of submitting, never out of hearing');
   ok(kBtn.classList.contains('locked'), 'the locked key wears the locked class');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'the submit consumed the preview: the ✓ is inert again');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'the submit consumed the preview: the ✓ is gone from its seat — the seat stands empty (submit-visibility)');
+  eq(doc.getElementById('wq-submit').disabled, false,
+    'the ✓ is never disabled: absence is its inert state');
   kBtn.click(); // a locked key's tap: hears only — no preview, no re-arm
   eq(doc.querySelector('.wq-preview-letter'), null,
     'a locked key never previews again');
-  eq(doc.getElementById('wq-submit').disabled, true,
-    'a locked key never re-arms the ✓');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'a locked key never re-arms the ✓ — the seat stays empty');
   const liveBefore = liveLetters(doc);
   // Case state is the encounter's too: arm Caps, then listen again.
   doc.getElementById('caps-btn').click();
@@ -200,6 +204,8 @@ function keyByLetter(doc, letter) {
   keyByLetter(doc, 'c').click();
   doc.getElementById('wq-submit').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'the right submit completes');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'completion: the ✓ is gone from its seat — Next is the action');
   const kbEl = doc.getElementById('keyboard');
   ok(kbEl.classList.contains('wq-board-done'),
     'completion: the board wears the done state');
@@ -418,8 +424,8 @@ pending.push((async () => {
       'locked taps: the locked key speaks its name, repeatably');
     eq(doc.querySelector('.wq-preview-letter'), null,
       'locked taps: no preview stands for a locked key');
-    eq(doc.getElementById('wq-submit').disabled, true,
-      'locked taps: the ✓ never re-arms for a locked key');
+    eq(doc.getElementById('wq-submit').hidden, true,
+      'locked taps: the ✓ never re-arms for a locked key — the seat stays empty');
   }
   const base2 = played.length;
   keyByLetter(doc, 'a').click();

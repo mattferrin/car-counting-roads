@@ -194,8 +194,10 @@ pinRouteCss();
         [false, false, true], op + ': rightmost treasure dims');
       assert.equal(d.querySelector('#keypad-equation .q').textContent, '?',
         op + ': incorrect submission clears the answer');
-      assert.equal(d.querySelector('.keypad-key[data-digit="ok"]').disabled, true,
-        op + ': OK disabled until new digits');
+      assert.equal(d.querySelector('.keypad-key[data-digit="ok"]').hidden, true,
+        op + ': OK hidden until new digits (submit-visibility)');
+      assert.equal(d.querySelector('.keypad-key[data-digit="ok"]').disabled, false,
+        op + ': OK is never disabled');
       r = routes(d);
       assert(!r.step.hidden && !r.text.hidden, op + ': step route still named');
       checks++;

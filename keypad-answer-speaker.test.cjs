@@ -230,7 +230,8 @@ async function pumpUntilPlaying(t) {
     ok(speaker(t).tabIndex === -1, `${game}: empty speaker is out of the tab order`);
     ok(q(t).textContent === '?' && digits(t).textContent === '?',
        `${game}: q.textContent still reads exactly ? when empty (button carries no text)`);
-    ok(d.querySelector('#keypad-ok').disabled, `${game}: confirm stays disabled when empty`);
+    ok(d.querySelector('#keypad-ok').hidden && !d.querySelector('#keypad-ok').disabled,
+       `${game}: confirm is hidden — never disabled — while the entry is empty (submit-visibility)`);
 
     /* Type 47: speaker appears in the same slot, entry untouched. */
     type(t, '47');
@@ -244,7 +245,8 @@ async function pumpUntilPlaying(t) {
        `${game}: speaker uses the speak ("Say it aloud") sprite`);
     ok(speaker(t).getAttribute('aria-label') === 'Say the number aloud',
        `${game}: speaker keeps a meaningful accessible label`);
-    ok(!d.querySelector('#keypad-ok').disabled, `${game}: confirm enabled with digits`);
+    ok(!d.querySelector('#keypad-ok').hidden && !d.querySelector('#keypad-ok').disabled,
+       `${game}: confirm present and enabled with digits`);
 
     /* Tap the speaker: only num-47 plays, in the attempt voice,
      * digits highlight while it plays, nothing else changes. */
@@ -303,6 +305,8 @@ async function pumpUntilPlaying(t) {
        speaker(t).classList.contains('keypad-answer-speaker-empty') &&
        t.w.getComputedStyle(speaker(t)).display === 'none',
        `${game}: cleared entry hides the speaker again, taking no space`);
+    ok(d.querySelector('#keypad-ok').hidden && !d.querySelector('#keypad-ok').disabled,
+       `${game}: the cleared entry hides the confirm too — it returns only with new digits`);
 
     /* Close and solve by hand: the completed equation — the
      * celebration surface — has no speaker either. */

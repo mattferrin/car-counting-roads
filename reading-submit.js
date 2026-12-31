@@ -15,19 +15,24 @@
  * The ✓ button is the answer — the game's existing submit
  * gesture (math's ✓ family), seated in Word's keyboard at
  * the Enter seat (Matt, 2026-12-30: it approximates a real
- * key's place, so it holds that seat permanently and is
- * inert — disabled, the keyboard's own grammar and the
- * house rule's stated exception — until a preview stands).
- * On the DECODING surface its presence derives from the
- * armed state too (Matt, 2026-12-30): it does not appear
- * until a picture preview stands — hidden until submittable
- * — because there the armed-but-seated key went unfound
- * among the trace keys while the eye finished at the
- * pictures (which now stand above the keyboard).
- * Only a submit can be right or wrong, and only a submit
- * is scored: the rotation's signal is the first SUBMIT,
- * never a tap (the controllers compute it; this module
- * performs the commits).
+ * key's place). The seat stands in the row in every state,
+ * so no other key ever shifts, but the button is PRESENT
+ * in it only while a preview stands (submit-visibility,
+ * Matt, 2026-12-30 19:41 — superseding the same morning's
+ * seated exception): the hidden flag, from the one armed
+ * derivation, on BOTH surfaces — encoding's seat and
+ * decoding's alike (decoding's layout build reached the
+ * hidden flag for its surface first, when its seated key
+ * went unfound among the trace keys while the eye
+ * finished at the pictures above the keyboard; the
+ * convergence generalises it — the button is never
+ * disabled anywhere). word-quest.css renders the hidden
+ * state as the empty seat (visibility), so the seat's
+ * geometry and the home row's span stand. Only a submit
+ * can be right or wrong, and only a submit is scored:
+ * the rotation's signal is the first SUBMIT, never a
+ * tap (the controllers compute it; this module performs
+ * the commits).
  *
  * This module is the one door for the button and both
  * commits, in the deps-factory shape of reading-chant.js /
@@ -49,27 +54,26 @@
    * pressable-registry variant). Presses hand off to the
    * owner's dispatch (the controller routes by mode).
    * This factory is the ONE ✓-button door for every subject
-   * on the separate-submit model, in two seatings: Word's
-   * button is a keyboard key (deps.seated) — it never
-   * leaves its Enter seat, so its state is the disabled
-   * flag itself (inert until a preview stands, the house
-   * rule's stated exception for a keyboard key) — plus, when
-   * deps.mode reports the decoding surface, the hidden flag
-   * over the same derivation: no preview, no ✓ anywhere on
-   * that surface; a preview stands, the key appears in its
-   * seat wearing the ready face and the shared pulse.
-   * Encoding's seat never hides while the encounter is
-   * live; at the completion the armed state has cleared at
-   * the commit, so the seat stands empty there too, in
-   * both operations — a finished board holds no submit.
-   * Another subject page (Shape Solve, 2026-12-30) passes its own
-   * row/button elements through deps.row / deps.btn and
-   * keeps the row's hide-don't-disable visibility — the
-   * state derivation, the ready class and the press
-   * hand-off are the shared mechanism, not a copy (Shape
-   * Solve's ready face is the same class, declared for its
-   * board in the harmony sheet — adopted from Word's, its
-   * #319 filled-green variant deleted, 2026-12-30). */
+   * on the separate-submit model, in two seatings, and in
+   * both of them presence derives from the one live state:
+   * Word's button is a keyboard key (deps.seated) — it
+   * never leaves its Enter seat and is never disabled;
+   * the hidden flag, set from the same live state, is its
+   * whole inert state on both surfaces (encoding and
+   * decoding alike): no preview, no ✓ anywhere — the
+   * completed board included, since the armed state
+   * clears at the commit: a finished board holds no
+   * submit (the settled-board build's completion rule,
+   * generalised); a preview stands, the key appears in
+   * its seat wearing the ready face and the shared pulse.
+   * Another subject page (Shape Solve, 2026-12-30) passes
+   * its own row/button elements through deps.row / deps.btn
+   * and hides the whole row on the same state — the state
+   * derivation, the ready class and the press hand-off
+   * are the shared mechanism, not a copy (Shape Solve's
+   * ready face is the same class, declared for its board
+   * in the harmony sheet — adopted from Word's, its #319
+   * filled-green variant deleted, 2026-12-30). */
   function createButton(deps) {
     var row = deps.row ? deps.row()
       : (deps.seated ? null : deps.$('submit-row'));
@@ -79,20 +83,18 @@
       var live = !!(c && !c.complete && !c.done && c.preview);
       if (row) row.hidden = !live;
       if (deps.seated) {
-        btn.disabled = !live;
-        /* Decoding's appearance rule, over the same armed
-         * derivation: the key is present on that surface
-         * exactly while a preview stands — and the
-         * completion's rule, on every surface: once the
-         * encounter is complete the seat stands empty,
-         * absent, not merely quiet, because the armed state
-         * cleared at the commit. The seat itself
-         * never moves and no key's geometry changes —
-         * word-quest.css renders this button's hidden state
-         * as the empty seat (visibility), so the trace's
-         * measured places and the home row's span stand. */
-        btn.hidden = !!(!live && ((deps.mode && deps.mode() === 'decoding') ||
-          (c && (c.complete || c.done))));
+        btn.disabled = false;
+        /* Presence from the one armed derivation, both
+         * surfaces: the key stands in its seat exactly
+         * while a preview stands — live already excludes
+         * the completed encounter, so the settled board's
+         * empty seat falls out of the same rule. The seat
+         * itself never moves and no key's geometry
+         * changes — word-quest.css renders this button's
+         * hidden state as the empty seat (visibility), so
+         * the trace's measured places and the home row's
+         * span stand. */
+        btn.hidden = !live;
       }
       btn.classList.toggle('wq-submit-ready', live);
     }

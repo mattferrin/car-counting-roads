@@ -354,9 +354,9 @@ async function encodingSection() {
  * correct tap lands DURING the name: it cuts the name at
  * the door and swaps the preview — and still nothing is
  * answered. The CHECK press is what engages the lock,
- * for the correct sequence alone, the check key wearing
- * the emphasis until the sequence ends and the party
- * presents. */
+ * for the correct sequence alone; the check itself
+ * leaves the pad for the lock's duration
+ * (submit-visibility) and the party presents. */
 async function encodingRivalSection(doc, from) {
   const before = speechSources(from).length;
   key(doc, '2').click();
@@ -380,9 +380,8 @@ async function encodingRivalSection(doc, from) {
   await until(() => liveSpeech(from).length >= 1, 'correct: the ladder sounds');
   ok(allKeysDisabled(doc),
     'correct lock: every pad key is disabled during the correct sequence');
-  ok(doc.querySelector('#digit-pad [data-action="ok"]')
-      .classList.contains('cq-result'),
-    'correct lock: the check key wears the emphasis — it made the answer');
+  eq(doc.querySelector('#digit-pad [data-action="ok"]'), null,
+    'correct lock: the check is absent during the result beat — its seat stands empty (submit-visibility)');
   await endAllSpeech(from);
   await flush();
   eq(doc.querySelectorAll('.cq-result').length, 0,

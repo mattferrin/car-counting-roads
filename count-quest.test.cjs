@@ -153,8 +153,8 @@ function answerEncoding(doc, digits) {
     'a small tap stands no preview in the answer place');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'a tap never completes the round');
-  ok(actKey(doc, 'ok') && !actKey(doc, 'ok').classList.contains('cq-armed'),
-    'the check stands on the pad, unarmed, while no preview stands');
+  eq(actKey(doc, 'ok'), null,
+    'the check is absent from the pad while no preview stands (submit-visibility)');
   // The rival tap swaps the preview; the round continues.
   key(doc, '2').click();
   eq(key(doc, '2').disabled, false, 'the rival tap locks nothing either');
@@ -176,6 +176,8 @@ function answerEncoding(doc, digits) {
     'the banner presents through the shared celebration mechanics');
   eq(chipLabel(doc), '1 victories this session',
     'the shared counter counts the completed exercise');
+  eq(actKey(doc, 'ok'), null,
+    'settled: the check is absent once the exercise is complete — Next is the live control (submit-visibility)');
   ok(dom.window.CountingQuest.statText().includes('Encounters completed: 1'),
     'the encounter is recorded');
   eq(doc.getElementById('cheer').textContent, '',
@@ -303,18 +305,17 @@ function answerEncoding(doc, digits) {
   /* A two-digit answer takes STAGED entry (Matt, 2026-12-29):
    * the digits compose, backspace edits, the check submits —
    * nothing is judged per digit. Every digit stands full-size
-   * (any may be composed), and the Enter check waits in its
-   * seat, unarmed, for a number. */
+   * (any may be composed), and the Enter check appears in
+   * its seat only once a number stands composed. */
   const act = (a) => doc.querySelector(`#digit-pad [data-action="${a}"]`);
   deep([...doc.querySelectorAll('#digit-pad [data-digit]')]
     .map((b) => b.dataset.digit).join(''), '7894561230',
     'tens: the staged pad is the same calculator-order grid');
   ok(act('back'), 'tens: staged entry carries the backspace');
-  ok(act('ok') && !act('ok').classList.contains('cq-armed') && !act('ok').disabled,
-    'tens: the Enter check stands in its seat while nothing is composed — plain and unarmed, never hidden');
-  act('ok').click();
+  eq(act('ok'), null,
+    'tens: the Enter check is absent while nothing is composed (submit-visibility) — its seat stands empty');
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
-    ['?', '?'], 'tens: pressing the unarmed Enter submits nothing');
+    ['?', '?'], 'tens: with no Enter on the pad there is nothing to submit — the question stands');
   key(doc, '3').click();
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
     ['3', '?'], 'tens: the composed digit fills its place and stays');
@@ -334,8 +335,8 @@ function answerEncoding(doc, digits) {
    * starts the entry fresh (auto-replace). */
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
     ['?', '?'], 'tens: CLEAR — the wrong composition clears to empty');
-  ok(act('ok') && !act('ok').classList.contains('cq-armed'),
-    'tens: the check disarms on the cleared entry');
+  eq(act('ok'), null,
+    'tens: the check leaves the pad on the cleared entry');
   key(doc, '3').click();
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
     ['3', '?'], 'tens: a fresh tap starts a fresh entry');
@@ -352,6 +353,8 @@ function answerEncoding(doc, digits) {
     'tens: the numeral stands revealed whole');
   eq(chipLabel(doc), '1 victories this session',
     'tens: the exercise counts');
+  eq(act('ok'), null,
+    'tens settled: the check is absent once the exercise is complete');
   dom.window.close();
 }
 

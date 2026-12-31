@@ -264,7 +264,8 @@ for (const [file, css] of quests) {
   ok(b.includes('animation: none;') && b.includes('box-shadow: var(--tap-edge-pressed);') &&
      b.includes('filter: saturate(.5);'),
      file + ': disabled choice-btn stops glowing, flattens, desaturates');
-  has(css, '.keypad-key:disabled', 'box-shadow: var(--tap-edge-pressed);', file);
+  ok(!css.includes('.keypad-key:disabled'),
+     file + ': no disabled keypad key exists to flatten — the confirm is hidden, never disabled (submit-visibility)');
 }
 
 /* ---- Idle attention cue ---- */
