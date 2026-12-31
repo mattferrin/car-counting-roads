@@ -18,19 +18,26 @@
  *     real: five rapid wrong taps sounded four names at
  *     once). The module carries no rival response at all.
  *  2. THE SPLIT (the page, encoding + decoding): a WRONG
- *     pick — the rival included — speaks only the picked
- *     number's name, UNLOCKED: every input stays live, no
- *     key or chip wears .cq-result, and any next tap cuts
+ *     ENCODING pick — the rival included — speaks only the
+ *     picked number's name, UNLOCKED: every input stays
+ *     live, no key wears .cq-result, and any next tap cuts
  *     the name at the door and lands (a speaking tap
  *     supersedes it; the silent intermediate-digit tap
- *     cuts it through the controller's feedback cut). The
- *     tap-result LOCK holds for the correct answer's
- *     sequence alone: inputs disabled, the tapped key or
- *     chip wearing .cq-result, releasing from the
- *     sequence's own done — never a fixed delay. A wrong
- *     encoding key still retires itself (the ordinary
- *     wrong-tap rule); that is the key's own state, not
- *     the lock.
+ *     cuts it through the controller's feedback cut). A
+ *     wrong DECODING pick instead counts its group aloud —
+ *     the counted steps alone, no whole bookends, no bare
+ *     total (Matt, 2026-12-30: the bare name was the
+ *     prompt's own token, and echo-matching it replaced
+ *     the counting the exercise exists to elicit) —
+ *     likewise UNLOCKED, its objects lighting in turn,
+ *     and a new tap cuts the count at the door the same
+ *     way. The tap-result LOCK holds for the correct
+ *     answer's sequence alone: inputs disabled, the
+ *     tapped key or chip wearing .cq-result, releasing
+ *     from the sequence's own done — never a fixed
+ *     delay. A wrong encoding key still retires itself
+ *     (the ordinary wrong-tap rule); that is the key's
+ *     own state, not the lock.
  *  3. THE TRANSITION: answering through to the party and
  *     taking Next leaves nothing of the outgoing exercise
  *     sounding or yet to start — beginTurn stops the
@@ -50,6 +57,7 @@ const { JSDOM } = require('jsdom');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 /* ---------- fake audio ----------
@@ -175,6 +183,109 @@ async function doorSupersedeSection(voices, from, token) {
   eq(correctDone, true,
     'door: the correct response’s done fires at its end');
   eq(liveSpeech(from).length, 0, 'door: quiet at the end');
+}
+
+/* ============ 1b. the count-aloud, module level ============
+ * Decoding's tap speech (speakStepsFor): the counted
+ * steps alone — no whole bookends, so no bare total —
+ * through the same door discipline as the chant: onStep
+ * per step, done at the end, a new utterance cuts it
+ * mid-march. Zero's count is the single zero step. */
+async function stepsDoorCtx() {
+    const from = FakeAudioContext.instances.length;
+    globalThis.CountingBank = require('./counting-bank.js');
+    globalThis.CountingNumbers = require('./counting-numbers.js');
+    const savedFetch = globalThis.fetch;
+    const savedAC = globalThis.AudioContext;
+    globalThis.fetch = fakeFetch;
+    globalThis.AudioContext = FakeAudioContext;
+    require('./counting-voices.js');
+    let lastInfo = null;
+    const voices = globalThis.CountingVoices.create({
+      soundOn: () => true, chantToken: () => 0,
+      report: (info) => { lastInfo = info; } });
+    voices.warm();
+    await until(() => voices.spritesReady(), 'steps: sprites ready');
+    return { from: from, voices: voices,
+      plan: () => lastInfo.lastPlan,
+      restore: () => {
+        globalThis.fetch = savedFetch;
+        globalThis.AudioContext = savedAC;
+      } };
+}
+
+async function doorStepsSection() {
+    const ctx = await stepsDoorCtx();
+    try {
+      await stepsPlanChecks(ctx);
+      await stepsZeroChecks(ctx);
+      await stepsCutChecks(ctx);
+    } finally { ctx.restore(); }
+}
+
+async function stepsPlanChecks(ctx) {
+    const stepsHeard = [];
+    let stepsDone = false;
+    ctx.voices.speakStepsFor(0, 3, 'boy', 'girl', {
+      onStep: (v) => stepsHeard.push(v),
+      done: () => { stepsDone = true; } });
+    deep(ctx.plan(), [1, 2, 3],
+      'steps: the plan is the counted steps alone — no whole bookends, no bare total');
+    await endAllSpeech(ctx.from);
+    await flush();
+    deep(stepsHeard, [1, 2, 3], 'steps: onStep fires per step, in order');
+    eq(stepsDone, true, 'steps: the count\u2019s done fires at its end');
+
+    // The chant for the same number keeps its bookends —
+    // the contrast is the rule: the reward may state the
+    // total (it is the answer, celebrated); a choice
+    // tap may not.
+    ctx.voices.speakChantFor(0, 3, 'boy', 'girl', {});
+    deep(ctx.plan(), [3, 1, 2, 3, 3],
+      'steps: the chant plan still opens and closes on the whole number');
+    await endAllSpeech(ctx.from);
+    await flush();
+}
+
+async function stepsZeroChecks(ctx) {
+    // Zero: the lone zero step — say "zero", once, and
+    // its onStep lights nothing (there is nothing to
+    // light; the step's value is 0).
+    const zeroSteps = [];
+    let zeroDone = false;
+    const beforeZero = speechSources(ctx.from).length;
+    ctx.voices.speakStepsFor(0, 0, 'boy', 'girl', {
+      onStep: (v) => zeroSteps.push(v),
+      done: () => { zeroDone = true; } });
+    deep(ctx.plan(), [0], 'steps: zero\u2019s plan is the single zero step');
+    await until(() => liveSpeech(ctx.from).length === 1, 'steps: the zero sounds');
+    await endAllSpeech(ctx.from);
+    await flush();
+    eq(speechSources(ctx.from).length - beforeZero, 1,
+      'steps: zero sounds exactly once — one step, one clip');
+    deep(zeroSteps, [0], 'steps: the zero step fires onStep with 0');
+    eq(zeroDone, true, 'steps: zero\u2019s done fires');
+}
+
+async function stepsCutChecks(ctx) {
+    // A new utterance cuts a count mid-march, the door's
+    // rule: the count's done still answers, and no
+    // further step starts.
+    let cutDone = false;
+    ctx.voices.speakStepsFor(0, 5, 'boy', 'girl',
+      { done: () => { cutDone = true; } });
+    await until(() => liveSpeech(ctx.from).length === 1, 'steps: the count is marching');
+    const marching = liveSpeech(ctx.from)[0];
+    const startedAtCut = speechSources(ctx.from).length;
+    ctx.voices.speakName(0, 2, 'boy', () => {});
+    eq(marching.stopped, true,
+      'steps: a new utterance stops the count\u2019s sounding step');
+    await flush();
+    eq(cutDone, true, 'steps: a cut count\u2019s done still fires');
+    await endAllSpeech(ctx.from);
+    await flush();
+    eq(speechSources(ctx.from).length, startedAtCut + 1,
+      'steps: the cut count starts no further step — only the name sounded');
 }
 
 /* ================= 2. the split, encoding ================= */
@@ -320,31 +431,72 @@ async function decodingSection() {
     const rival = chips.find((c) => c.dataset.role === 'rival');
     const other = chips.find((c) => c.dataset.role === 'other');
     const target = chips.find((c) => c.dataset.role === 'target');
+    const Bank = dom.window.CountingBank;
+    const lastPlan = () => dom.window.CountingQuest.chantVoices.lastPlan;
 
-    // A wrong quantity: its name alone, UNLOCKED.
+    // A wrong quantity: it COUNTS aloud — the counted
+    // steps alone, no bookends, no bare name (the
+    // giveaway ruling) — UNLOCKED, its objects lighting
+    // in turn.
+    const rivalSteps = Bank.countSteps(Number(rival.dataset.value));
+    const beforeRival = speechSources(from).length;
     rival.click();
-    await until(() => liveSpeech(from).length === 1, 'decoding: the rival\u2019s name sounds');
-    const rivalName = liveSpeech(from)[0];
-    ok(!rivalName.buffer || !rivalName.buffer.__file,
-      'decoding: the one sound is a number name, not a phrase clip');
+    await until(() => liveSpeech(from).length === 1, 'decoding: the rival\u2019s count sounds');
+    deep(lastPlan(), rivalSteps,
+      'decoding: the tap\u2019s plan is the counted steps alone — the bare total is never stated');
     ok(chips.every((c) => !c.disabled),
-      'decoding unlocked: every choice stays live during a wrong name');
+      'decoding unlocked: every choice stays live during the count');
     eq(doc.querySelectorAll('.cq-result').length, 0,
       'decoding unlocked: no chip wears the emphasis for a wrong pick');
-    rivalName.finish();
+    eq(rival.querySelectorAll('.cq-car-lit').length, rivalSteps[0],
+      'decoding: the count\u2019s first step lights the rival\u2019s objects up to that step');
+    // The count marches through every step: exactly one
+    // clip per counted step, each ending into the next.
+    await endAllSpeech(from);
     await flush();
-    eq(rival.disabled, false, 'decoding unlocked: the rival choice is live again after its name');
+    eq(speechSources(from).length - beforeRival, rivalSteps.length,
+      'decoding: the count sounds exactly one clip per counted step');
+    eq(rival.querySelectorAll('.cq-car-lit').length, Number(rival.dataset.value),
+      'decoding: at the count\u2019s end the rival\u2019s objects all stand lit');
+    eq(rival.disabled, false, 'decoding unlocked: the rival choice is live again after its count');
 
+    await decodingInterruptSection({ doc, from, chips, rival, other, target, Bank, lastPlan });
+    dom.window.close();
+}
+
+async function main() {
+  await doorSection();
+  await doorStepsSection();
+  const ctx = await encodingSection();
+  await transitionSection(ctx);
+  await decodingSection();
+  console.log(`count-quest-speech: ${checks} checks passed`);
+}
+
+const watchdog = setTimeout(() => {
+  console.error('count-quest-speech: timed out');
+  process.exit(1);
+}, 60000);
+main().then(() => clearTimeout(watchdog))
+  .catch((e) => { console.error(e); process.exit(1); });
+
+
+async function decodingInterruptSection(ctx) {
+    const { doc, from, chips, rival, other, target, Bank, lastPlan } = ctx;
     // The other wrong quantity behaves identically — and the target
-    // tap lands DURING its name, cuts it, and moves the preview.
+    // tap lands DURING its count, cuts it, and moves the preview.
     // The ✓ press takes the lock, for the correct sequence alone.
     other.click();
-    await until(() => liveSpeech(from).length === 1, 'decoding: the other name sounds');
-    const otherName = liveSpeech(from)[0];
+    await until(() => liveSpeech(from).length === 1, 'decoding: the other count sounds');
+    deep(lastPlan(), Bank.countSteps(Number(other.dataset.value)),
+      'decoding: the other chip counts its own steps');
+    eq(rival.querySelectorAll('.cq-car-lit').length, 0,
+      'decoding: the new count clears the previous chip\u2019s light');
+    const otherStep = liveSpeech(from)[0];
     target.click();
     await flush();
-    eq(otherName.stopped, true,
-      'decoding interrupt: the target tap cuts the sounding name');
+    eq(otherStep.stopped, true,
+      'decoding interrupt: the target tap cuts the sounding count');
     ok(chips.every((c) => !c.disabled),
       'decoding preview: the target tap alone takes no lock');
     ok(target.classList.contains('cq-preview'),
@@ -360,20 +512,4 @@ async function decodingSection() {
     eq(doc.getElementById('celebrate-banner').hidden, false, 'decoding: the party presents after the correct sequence');
     eq(rival.disabled, false, 'decoding lock: the lock released with the sequence');
     eq(doc.querySelectorAll('.cq-result').length, 0, 'decoding lock: the emphasis is gone with the sequence');
-    dom.window.close();
 }
-
-async function main() {
-  await doorSection();
-  const ctx = await encodingSection();
-  await transitionSection(ctx);
-  await decodingSection();
-  console.log(`count-quest-speech: ${checks} checks passed`);
-}
-
-const watchdog = setTimeout(() => {
-  console.error('count-quest-speech: timed out');
-  process.exit(1);
-}, 60000);
-main().then(() => clearTimeout(watchdog))
-  .catch((e) => { console.error(e); process.exit(1); });

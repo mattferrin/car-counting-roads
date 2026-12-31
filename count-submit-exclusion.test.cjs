@@ -37,9 +37,11 @@
  *     digit's name on EVERY tap; a small key still
  *     composes nothing and is never submittable. And
  *     decoding's spent chip likewise: in its spent,
- *     non-choice role it speaks its number on EVERY
- *     tap, forever, while never previewing or
- *     submitting again. (#347 rationed small-key
+ *     non-choice role it hears on EVERY tap, forever —
+ *     what it hears is its group counted aloud, never
+ *     its bare number name (the count-aloud rule
+ *     below) — while never previewing or submitting
+ *     again. (#347 rationed small-key
  *     hearing to once per exercise — the ledger's
  *     hear-once book — and Matt retired the rationing
  *     the same day: a key that sounds once and then
@@ -55,6 +57,17 @@
  *     works exactly as before, beside the auto-clear.
  *   SCORING — the first SUBMIT still carries the
  *     credit: a wrong submit spends it, taps never do.
+ *   COUNT-ALOUD (Matt, 2026-12-30, the answer-giveaway
+ *     ruling) — in decoding NO tap or feedback states
+ *     a bare total: a chip tap counts its group aloud
+ *     (the counted steps in order, each object
+ *     lighting in turn), a wrong submit counts the
+ *     submitted group, and the spent chip counts on
+ *     every tap. The prompt numeral's name — Hear
+ *     again included — is the GIVEN and still speaks.
+ *     The bare-name door is gone from
+ *     counting-decode.js entirely: pinned by source
+ *     scan below, not just by behaviour.
  *
  * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
@@ -344,13 +357,23 @@ function eqSpans(doc) {
 
 /* ---- decoding, driven as a module over stub state ----
  * Speech is counted at decoding's own door
- * (S.speakWrongName), so the spent chip's hearing is
- * pinned on the calls themselves — the page drive
- * below cannot count speech (its voices are WebAudio),
- * this one can, the way the pad drive counts at its
- * deps. The trio is stubbed: 5 the target, 6 its rival,
- * 3 the other. */
-function decodeDrive() {
+ * (S.countAloud), so a chip's hearing is pinned on the
+ * calls themselves — the page drive below cannot count
+ * speech (its voices are WebAudio), this one can, the
+ * way the pad drive counts at its deps. The stub door
+ * speaks the bank's counted steps for the requested
+ * value, firing the module's own onStep per step, and
+ * records the lit-object count after each step — so
+ * the spoken sequence AND the per-step light are
+ * pinned on what the module asked the door to do. (The
+ * lone zero step the real door adds to an empty count
+ * is the voices module's own rule, pinned where that
+ * door is real, in count-quest-speech.test.cjs; the
+ * empty chip here pins the request and the darkness.)
+ * The bare-name door is not stubbed at all: a call to
+ * it would throw, which is itself a pin. The trio is
+ * stubbed: 5 the target, 6 its rival, 3 the other. */
+function decodeDom() {
   const dom = new JSDOM('<!DOCTYPE html><body>' +
     '<button id="cq-submit" type="button"></button>' +
     '<div id="cq-submit-home"></div>' +
@@ -362,9 +385,14 @@ function decodeDrive() {
     { runScripts: 'dangerously' });
   const doc = dom.window.document;
   dom.window.eval(fs.readFileSync(path.join(__dirname, 'solve-submit-ledger.js'), 'utf8'));
+  dom.window.eval(fs.readFileSync(path.join(__dirname, 'counting-bank.js'), 'utf8'));
   dom.window.eval(fs.readFileSync(path.join(__dirname, 'counting-decode.js'), 'utf8'));
   const Ledger = dom.window.SolveSubmitLedger;
-  const spoken = [];
+  const Bank = dom.window.CountingBank;
+  return { dom, doc, Ledger, Bank };
+}
+
+function decodeStub(doc, Bank, Ledger, opts, rec) {
   let state = null;
   let parties = 0;
   const S = {
@@ -376,7 +404,7 @@ function decodeDrive() {
       return n;
     },
     Bank: {
-      trioFor: () => [
+      trioFor: () => opts.trio || [
         { value: 6, role: 'rival' },
         { value: 5, role: 'target' },
         { value: 3, role: 'other' }],
@@ -384,14 +412,30 @@ function decodeDrive() {
     },
     span: () => 10,
     theme: () => 'cars',
-    carGroup: () => doc.createElement('span'),
+    carGroup: (value) => {
+      const g = doc.createElement('span');
+      for (let r = 1; r <= value; r++) {
+        const c = doc.createElement('span');
+        c.className = 'cq-car';
+        c.dataset.count = String(r);
+        g.appendChild(c);
+      }
+      return g;
+    },
     cur: () => state,
     setCur: (c) => { state = c; },
     ledger: () => Ledger.forCur(state),
     resultLocked: () => false,
     questionDeferred: () => false,
-    speakPromptName: () => {},
-    speakWrongName: (v) => spoken.push(v),
+    speakPromptName: (v) => rec.promptNames.push(v),
+    countAloud: (v, onStep) => {
+      rec.counts.push(v);
+      Bank.countSteps(v).forEach((s) => {
+        rec.spoken.push(s);
+        if (onStep) onStep(s);
+        rec.litSteps.push(doc.querySelectorAll('#decode-choices .cq-car-lit').length);
+      });
+    },
     show: () => {}, hideCelebration: () => {}, noteChant: () => {},
     rotation: { record: () => [] },
     stats: { encounters: 0, firstTaps: 0 },
@@ -399,11 +443,23 @@ function decodeDrive() {
     playCorrectFor: (v, done) => done(),
     showParty: () => { parties++; },
   };
-  dom.window.CountingDecode.start(S, { id: '5', stage: 3 });
-  const chip = (v) => doc.querySelector(`.cq-chip[data-value="${v}"]`);
-  const submit = () => doc.getElementById('cq-submit');
-  return { dom, chip, submit, spoken, cur: () => state,
-    parties: () => parties };
+  return { S, cur: () => state, parties: () => parties };
+}
+
+function decodeDrive(opts) {
+  opts = opts || {};
+  const env = decodeDom();
+  const rec = { counts: [], spoken: [], litSteps: [], promptNames: [] };
+  const stub = decodeStub(env.doc, env.Bank, env.Ledger, opts, rec);
+  env.dom.window.CountingDecode.start(stub.S,
+    { id: opts.id || '5', stage: opts.stage || 3 });
+  const chip = (v) => env.doc.querySelector(`.cq-chip[data-value="${v}"]`);
+  const submit = () => env.doc.getElementById('cq-submit');
+  return { dom: env.dom, chip, submit, counts: rec.counts,
+    spoken: rec.spoken, litSteps: rec.litSteps,
+    promptNames: rec.promptNames,
+    litOn: (v) => chip(v).querySelectorAll('.cq-car-lit').length,
+    cur: stub.cur, parties: stub.parties };
 }
 
 {
@@ -411,42 +467,103 @@ function decodeDrive() {
   const rival = d.chip(6), target = d.chip(5);
   ok(rival && target, 'decode drive: the trio stands');
   rival.click();
-  deep(d.spoken, [6], 'decode drive: a chip tap hears its number once');
+  deep(d.counts, [6], 'decode drive: a chip tap asks the door to count its group');
+  deep(d.spoken, [1, 2, 3, 4, 5, 6],
+    'count-aloud: the tap speaks the counted steps in order — never the bare total');
+  deep(d.litSteps, [1, 2, 3, 4, 5, 6],
+    'count-aloud: each step lights one more of the tapped chip\u2019s objects, in turn');
+  eq(d.litOn(6), 6, 'count-aloud: the tapped chip\u2019s objects stand lit at the count\u2019s end');
+  eq(d.litOn(5), 0, 'count-aloud: no other chip lights for the count');
   ok(rival.classList.contains('cq-preview'), 'decode drive: the tap previews the chip');
   d.submit().click();
-  deep(d.spoken, [6, 6], 'decode drive: the wrong submit speaks the name once');
+  deep(d.counts, [6, 6],
+    'count-aloud: the wrong submit counts the submitted group aloud');
+  deep(d.spoken, [1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6],
+    'count-aloud: the wrong submit speaks steps — not the submitted total\u2019s name');
   ok(rival.classList.contains('cq-spent') && !rival.disabled,
     'decode drive: the wrong-submitted chip stands spent — not disabled, its hearing survives');
   eq(d.cur().preview, null, 'decode drive CLEAR: the preview clears off the spent chip');
   eq(d.cur().clean, false, 'decode drive scoring: the wrong submit spends the first-submit credit');
   /* HEARING NEVER ENDS for the spent chip: every tap
-   * in its non-choice role speaks, forever — and no
-   * tap previews, seats the check, or submits. */
+   * in its non-choice role counts aloud, forever — and
+   * no tap previews, seats the check, or submits. */
   rival.click();
   rival.click();
   rival.click();
-  deep(d.spoken, [6, 6, 6, 6, 6],
-    'decode hearing never ends: the spent chip speaks on every tap');
+  deep(d.counts, [6, 6, 6, 6, 6],
+    'decode hearing never ends: the spent chip counts aloud on every tap');
+  eq(d.spoken.length, 30,
+    'decode hearing never ends: five full counts of six steps each');
   eq(d.cur().preview, null, 'decode exclusion: the spent chip never previews again');
   ok(!rival.classList.contains('cq-preview'),
     'decode exclusion: the spent chip never wears the preview ring again');
   eq(d.submit().parentNode.id, 'cq-submit-home',
     'decode exclusion: the ✓ stays parked at home — a spent chip\u2019s tap seats nothing');
   d.submit().click();
-  deep(d.spoken, [6, 6, 6, 6, 6],
+  deep(d.counts, [6, 6, 6, 6, 6],
     'decode exclusion: the parked ✓ submits nothing — the spent value cannot be submitted twice');
   eq(d.parties(), 0, 'decode exclusion: nothing completes off a spent chip');
   /* The exclusion is the chip's alone: the target
-   * still previews, submits, and completes. */
+   * still previews, submits, and completes — and its
+   * tap counts too, clearing the spent chip's light. */
   target.click();
+  deep(d.counts, [6, 6, 6, 6, 6, 5],
+    'decode drive: the target tap counts its own group');
+  eq(d.litOn(6), 0, 'count-aloud: a new count clears the previous chip\u2019s light');
+  eq(d.litOn(5), 5, 'count-aloud: the target\u2019s objects light for its count');
   d.submit().click();
   eq(d.parties(), 1, 'decode drive: the target still completes after the wrong submit');
   eq(d.cur().done, true, 'decode drive: the encounter is done');
-  /* No hear-once door is consulted anywhere in
-   * decoding — the retired book has no callers. */
+  /* No bare-name door is consulted anywhere in
+   * decoding — the giveaway's door is gone from the
+   * module, and the retired hear-once book has no
+   * callers either. */
   const decodeSrc = fs.readFileSync(path.join(__dirname, 'counting-decode.js'), 'utf8');
+  ok(!decodeSrc.includes('speakWrongName'),
+    'decode: no speakWrongName call remains in counting-decode.js — no tap states a bare total');
   ok(!decodeSrc.includes('.hear('),
     'decode: no hear() call remains in counting-decode.js — the retired book has no consumers');
+  d.dom.window.close();
+}
+
+/* ---- decoding: the empty chip ----
+ * The zero chip's count at the real door is the lone
+ * zero step (pinned in count-quest-speech.test.cjs,
+ * where the voices door is real); here the request
+ * and the darkness are pinned: the module asks the
+ * door to count zero, no counted step lights an
+ * object, and the empty chip previews and submits
+ * like any other. */
+{
+  const d = decodeDrive({ id: '0', trio: [
+    { value: 1, role: 'rival' },
+    { value: 0, role: 'target' },
+    { value: 2, role: 'other' }] });
+  const zero = d.chip(0);
+  ok(zero, 'zero drive: the empty chip stands');
+  zero.click();
+  deep(d.counts, [0], 'zero drive: the empty chip asks the door to count zero');
+  deep(d.spoken, [],
+    'zero drive: the bank\u2019s counted steps for zero are empty — the lone zero step is the voices door\u2019s own, pinned there');
+  eq(d.litOn(0), 0, 'zero drive: the empty chip lights nothing');
+  ok(zero.classList.contains('cq-preview'), 'zero drive: the empty chip previews');
+  d.submit().click();
+  eq(d.parties(), 1, 'zero drive: the empty chip completes as the target');
+  d.dom.window.close();
+}
+
+/* ---- decoding: Hear again is the given ----
+ * The replay re-speaks the prompt numeral's name —
+ * the question itself, the one bare name decoding
+ * still speaks — and counts nothing. */
+{
+  const d = decodeDrive({ stage: 2 });
+  deep(d.promptNames, [5],
+    'replay drive: the scaffolded stage speaks the prompt name as the encounter opens');
+  d.dom.window.document.getElementById('decode-replay').click();
+  deep(d.promptNames, [5, 5],
+    'replay drive: Hear again re-speaks the prompt numeral\u2019s name — the given');
+  deep(d.counts, [], 'replay drive: Hear again counts nothing and names no choice');
   d.dom.window.close();
 }
 
