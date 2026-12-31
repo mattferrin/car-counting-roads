@@ -367,8 +367,8 @@ async function untouchedRestore() {
     const src = read(f);
     ok(read('quest-keypad.js').includes('function answerEntered()'),
       f + ': the controller can tell an entered answer from an untouched exercise (answerEntered single-source in quest-keypad.js, slice 8)');
-    ok(src.includes('startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered())'),
-      f + ': the tail trigger passes untouched-restore (resume + no board + no answer) to the song');
+    ok(src.includes('startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered(),'),
+      f + ': the tail trigger passes untouched-restore (resume + no board + no answer) to the song — since 2026-12-31 followed by the exercise kind for the frame table (Power frame songs)');
     /* startExerciseSong is single-source in quest-song-dance.js
      * (slice 10); its claim-reset pin and definition count read
      * that module, intent unchanged. */
