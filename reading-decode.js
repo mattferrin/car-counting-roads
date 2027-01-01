@@ -31,9 +31,22 @@
     });
   }
 
+  var guide = null;
+  function ensureGuide() {
+    if (guide || !window.ReadingGuide) return;
+    guide = window.ReadingGuide.create({
+      $: function (id) { return S.$(id); }, cur: function () { return S.cur(); },
+      displayCase: function (g) { return S.displayCase(g); },
+      renderSlots: renderDecodeSlots, rebuildBoard: function () { buildDecodeKeyboard(); S.syncMods(); },
+      speakInstruction: function (l, v, d) { S.speakInstruction(l, v, d); }, speakGuidedTap: function (s, t, p, d) { S.speakGuidedTap(s, t, p, d); },
+      renderSeats: function () { if (S.renderSeats) S.renderSeats(); }
+    });
+  }
+
   function start(shared, entry) {
     S = shared;
     ensureSubmitter();
+    ensureGuide();
     if (!listenerBound) {
       listenerBound = true;
       /* A keyboard tap while the trace is still drawing
@@ -79,6 +92,7 @@ function startDecodeEncounter(entry) {
   S.setCur(window.ReadingSession.encounterState(entry.id, entry.stage, word, {
     pos: entry.stage === 4 ? 0 : S.targetPos(entry),
     seq: 0, decoding: true }));
+  if (guide) guide.begin(S.cur(), entry.stage === 4);
   S.syncSubmit(); // the new encounter's preview is null: submit hidden
   S.show('encounter');
   /* No seat write here: the shared arrival controls render it. */
@@ -100,10 +114,13 @@ function startDecodeEncounter(entry) {
     S.$('decode-zone').hidden = true;
   }
   drawTrace();
+  /* The guide's first instruction lands with the encounter. */
+  if (guide) guide.deal();
 }
 
 function decodeTargetPos() {
-  if (S.cur().stage === 4) return S.cur().seq;
+  /* Stage 4's lit letter is the GUIDE's current letter. */
+  if (S.cur().stage === 4) return guide ? guide.pos() : S.cur().seq;
   return S.targetPos({ id: S.cur().id, stage: S.cur().stage });
 }
 
@@ -179,6 +196,9 @@ function buildDecodeKeyboard() {
 function onDecodeKey(letter) {
   var unit = null;
   S.cur().word.units.forEach(function (u) { if (u.g === letter && !unit) unit = u; });
+  /* The guide claims its in-order tap (reading-guide.js);
+   * every other tap is the plain sound below. */
+  if (guide && guide.tapped(letter)) return;
   /* The key's sound, from the canonical letter clips — or
    * silence when the gate did not vouch for it. */
   S.speakSound(unit ? unit.sound : S.W.letterSound(letter));
@@ -555,6 +575,7 @@ function pulseAnchorOnStep(part) {
 function finishDecode() {
   if (S.cur().done) return;
   S.cur().done = true;
+  if (guide) guide.finish(); // the guide retires with the completion
   finishTraceNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
   markCorrectPick(); // the submit is obvious in its own frame
@@ -569,5 +590,8 @@ function finishDecode() {
 
   window.ReadingDecode = { start: start, drawTrace: drawTrace,
     clearTrace: clearTrace,
+    replayGuide: function (done) {
+      if (guide) guide.replay(done); else if (done) done();
+    },
     submit: function () { if (submitter) submitter.submit(); } };
 })();
