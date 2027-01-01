@@ -48,8 +48,13 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const { bootSpan, key, act, html } =
   require('./test-helpers/count-span-boot.cjs');
 
+/* The composition stands in the entry strip — the
+ * display's only host while the question is open
+ * (2026-12-31: the bar's "?"-only copy is gone); the
+ * bar's equation is hidden and empty until the reveal,
+ * which this suite reads directly off the bar. */
 function eqSpans(doc) {
-  return [...doc.querySelectorAll('#count-equation > span')]
+  return [...doc.querySelectorAll('#entry-slots > span')]
     .map((s) => s.textContent);
 }
 function served(doc) { return doc.querySelectorAll('#quantity-zone .cq-car').length; }
@@ -150,6 +155,10 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     'staged: no check stands while the composition is empty');
   deep(eqSpans(doc), ['?', '?'],
     'staged: the question stands untouched');
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    [], 'staged: the bar carries no copy of the composition');
+  eq(doc.getElementById('count-equation').hidden, true,
+    'staged: the bar equation is hidden while the question is open');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'staged: nothing completes');
   eq(dom.window.CountingQuest.statText(), statsBefore,
@@ -225,6 +234,8 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
    * behind it as aria-hidden decoration. */
   eq(doc.querySelector('#count-equation .q.revealed').textContent, '60',
     'staged: the numeral stands revealed whole');
+  eq(doc.getElementById('count-equation').hidden, false,
+    'staged: the bar stands at the reveal');
   eq(act(doc, 'ok'), null,
     'staged: the finished board carries no check at all — absence, not inertness');
   eq(key(doc, '6').disabled, true,
