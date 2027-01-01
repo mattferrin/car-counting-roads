@@ -263,16 +263,13 @@
       });
     }
   }
-  function runArrivalQuestion(done) {
-    if (!cur) { done(); return; }
-    speakPromptSentence(done);
-  }
+  function runArrivalQuestion(done) { if (!cur) { done(); return; } speakPromptSentence(done); }
   $('chant-replay').addEventListener('click', function () {
     if (arrivalPhase() !== 'open' && arrivalPhase() !== 'none') return;
     if (!cur || resultLock || replayLock) return;
     replayLock = true;
     syncResultLock();
-    speakPromptSentence(function () {
+    yieldSongs(); speakPromptSentence(function () { // a Hear again tap yields the music too
       replayLock = false;
       syncResultLock();
     });
@@ -282,27 +279,29 @@
   var encountersStarted = 0;
   function voiceA() { return encountersStarted % 2 === 0 ? 'boy' : 'girl'; }
   function voiceB() { return voiceA() === 'boy' ? 'girl' : 'boy'; }
-  /* The prompt's spoken sentence, word for word what the
-   * page writes: find-shape's kind names the target's
-   * sentence clip; find-name's names no shape. */
+  /* The prompt's spoken sentence, word for word what the page
+   * writes: find-shape's names the target; find-name's, none. */
   function speakPromptSentence(done) {
     if (voices && voices.speakPromptSentence) {
       var kind = cur.dir === 'find-shape' ? 'tap-shape-' + cur.id : 'tap-the-name';
       voices.speakPromptSentence(chantToken, kind, voiceA(), done || function () {});
     } else if (done) done();
   }
-  function speakItemName(id) { if (voices && voices.speakShapeName) voices.speakShapeName(chantToken, id, voiceA(), null); }
-  function tapPop() { if (voices && voices.tapPop) voices.tapPop(); }
+  /* The tap-yield (Matt, 2026-12-31; the facade's rule in
+   * word-quest-celebration.js): these tap-hearing doors —
+   * name, pop, Hear again — yield the music first; songs
+   * only, never the praise/chant clips (#404's settlement). */
+  function yieldSongs() { if (party && party.fadeMusic) party.fadeMusic(); }
+  function speakItemName(id) { yieldSongs(); if (voices && voices.speakShapeName) voices.speakShapeName(chantToken, id, voiceA(), null); }
+  function tapPop() { yieldSongs(); if (voices && voices.tapPop) voices.tapPop(); }
   var tapAnswers = window.ShapeStage ? window.ShapeStage.createTapAnswers({
     dir: function () { return cur ? cur.dir : null; },
     speakItemName: speakItemName, tapPop: tapPop }) : null; // pre-answer + settled
-  var tapResponse = tapAnswers ? tapAnswers.respond : function () {},
-    postAnswerTap = tapAnswers ? tapAnswers.respondSettled : function () {};
+  var tapResponse = tapAnswers ? tapAnswers.respond : function () {}, postAnswerTap = tapAnswers ? tapAnswers.respondSettled : function () {};
 
   /* ---------- encounter state ---------- */
   var cur = null;
-  /* The encounter's wrong-submit ledger (solve-submit-ledger.js). */
-  function ledger() { return window.SolveSubmitLedger.forCur(cur); }
+  function ledger() { return window.SolveSubmitLedger.forCur(cur); } // the encounter's wrong-submit ledger
 
   /* ---------- the ✓ submit (the shared door) ----------
    * reading-submit.js's button factory — Word Solve's own mechanism —

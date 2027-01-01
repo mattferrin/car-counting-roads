@@ -49,6 +49,7 @@ const AREA = {
       // element its Shape aliveness check read, and the silo missed
       // it because this suite was not claimed here.
       'floor-absence.test.cjs',
+      'song-yield.test.cjs',
     ],
   };
 

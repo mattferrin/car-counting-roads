@@ -51,6 +51,7 @@ const AREA = {
       'count-calculator-box.test.cjs',
       'counting-praise.test.cjs',
       'count-arrival.test.cjs', 'counting-alpha.test.cjs',
+      'song-yield.test.cjs',
     ],
   };
 

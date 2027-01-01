@@ -53,6 +53,25 @@
  * failed song attempt once, and the retry must not sing over
  * a chant the child asked to hear; present() re-arms it).
  *
+ * fadeMusic is also the TAP-YIELD door (Matt, 2026-12-31):
+ * a tap's sound is intent, a song is ambience — whenever
+ * she taps a button to hear a sound, any sounding song
+ * fades out and stops through this one facade (150 ms;
+ * the opening song's established tap fade is 400 ms),
+ * the tapped sound starting as the fade begins, never
+ * after a wait. Every Solve controller's tap-to-hear
+ * dispatch calls it before its speech door speaks (Word's
+ * letter/word/blend doors, Count's name/count-aloud/
+ * prompt-name doors, Shapes' name/pop doors and Hear
+ * again seat). Songs only: a speech CLIP is never faded
+ * by this rule — clip cutting clip stays the speech
+ * doors' own token supersession, and the praise/chant
+ * clip sequences are not songs (a settled tap may speak
+ * over the praise; the celebration song starts only
+ * after that sequence ends, and there the tap yields it).
+ * A song cut by a tap is never lost: the deliberate
+ * replay path (the Sing work) can always bring it back.
+ *
  * Reserves, in the win sequence's own order: if the controller
  * is somehow absent, the illustrated CelebrationFallback
  * presents; if that is absent too, QuestCelebration's own
