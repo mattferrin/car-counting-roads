@@ -297,6 +297,34 @@ function promptStands(doc, label) {
   stringStands(doc, '#sq-string', label);
 }
 
+/* The landing sprinkle, standing after the correct submit:
+ * seven GRAY CIRCLE items in the direction's own host (never
+ * the target's glyph — for a non-circle target the glyph must
+ * still be the circle's), each declaring a gray shade, the
+ * other host empty. */
+function landingStands(doc, hostSel, label) {
+  const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
+  const items = [...doc.querySelectorAll(hostSel + ' .sq-landing-item')];
+  eq(items.length, 7, label + ': the landing sprinkle stands seven circles in its host');
+  eq(doc.querySelectorAll(other + ' .sq-string-item').length, 0,
+    label + ': the other host stands empty at landing');
+  const paths = items.map((it) => it.querySelector('svg path').getAttribute('d'));
+  ok(paths.every((p) => p === paths[0]),
+    label + ': every landing item carries the one circle glyph');
+  const art = doc.querySelector('#display-art svg path');
+  ok(!art || art.getAttribute('d') !== paths[0] || hostSel === '#sq-string',
+    label + ': the landing glyph is the neutral circle, not the pictured target');
+  ok(items.every((it) => /^#[0-9a-f]{6}$/i.test(it.style.getPropertyValue('--sqfill')) &&
+    it.querySelector('svg path')),
+    label + ': every landing circle declares a gray shade');
+  ok(items.every((it) => {
+    const fills = it.style.getPropertyValue('--sqfill');
+    const n = parseInt(fills.slice(1), 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return Math.max(r, g, b) - Math.min(r, g, b) <= 16;
+  }), label + ': every landing shade is a true gray');
+}
+
 /* Direction A (find-shape), Circle: the prompt speaks the
  * SENTENCE (arrival + Hear again, never the bare name);
  * choice taps pop and preview, speaking nothing; a wrong
@@ -358,7 +386,7 @@ async function hearingFindShape() {
     'find-shape: the spent tap leaves the standing preview alone');
   await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
   await completes(rec, tap, target, 'find-shape');
-  promptStands(doc, 'find-shape settled');
+  promptStands(doc, 'find-shape settled'); landingStands(doc, '#sq-string', 'find-shape settled');
   /* After the answer the tiles speak their names, spent cards included. */
   await settledBoard(rec, (b, l) => tapSpeaks(heard, b, b.dataset.shapeId, l),
     [w1, target, w2], w2, 'find-shape post-correct');
@@ -427,7 +455,7 @@ async function hearingFindName() {
   await wrongSubmit(rec, w2, 'find-name: the second wrong submit');
   await completes(rec, tap, target, 'find-name');
   /* After the answer the chips go on speaking, exactly as before it. */
-  await settledBoard(rec, tap, [w1, target, w2], null, 'find-name post-correct');
+  await settledBoard(rec, tap, [w1, target, w2], null, 'find-name post-correct'); landingStands(doc, '#sq-string-display', 'find-name settled');
   oneHearAgain(doc, 'find-name: settled');
   dom.window.close();
 }
@@ -449,9 +477,12 @@ function promptContracts() {
   ok(!css.includes('celebrate-banner'), 'no celebration-banner condition in the Shapes sheet can move the prompt');
   ok(html.includes('id="sq-string" aria-hidden="true"') && html.includes('id="sq-string-display" aria-hidden="true"'),
     'both string hosts stand in the markup, aria-hidden');
-  ok(/\.sq-string\s*\{[^}]*pointer-events:\s*none/.test(css) && /\.sq-string \.sq-seg[^{]*\{[^}]*display:\s*none/.test(css) && /\.sq-string \.sq-fill\s*\{[^}]*fill:\s*#e9a13b/.test(css),
+  ok(/\.sq-string\s*\{[^}]*pointer-events:\s*none/.test(css) && /\.sq-string \.sq-seg[^{]*\{[^}]*display:\s*none/.test(css) && /\.sq-string \.sq-fill\s*\{[^}]*fill:\s*var\(--sqfill, #e9a13b\)/.test(css),
     'the string is inert fill-only paint: no segments, no points, no taps');
   ok(controllerSrc.includes('createShapeString'), 'the string is built by the one slot-table builder (shape-stage.js)');
+  ok(/\.sq-fill\s*\{[^}]*var\(--sqfill/.test(css) && css.includes('@keyframes sq-sprinkle') &&
+    /\.sq-landing-item\s*\{[^}]*animation:\s*sq-sprinkle/.test(css),
+    'the landing sprinkle: per-item gray shades through --sqfill, one gentle keyframed settle');
 }
 
 /* The string's uniform rule: the slot layout is identical
