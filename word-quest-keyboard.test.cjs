@@ -133,21 +133,13 @@ function keyByLetter(doc, letter) {
   ok(wqCss.includes('.wq-key-live.wq-key-selected') &&
      wqCss.includes('dashed'),
     'selected key: the dashed outline half lives in the page sheet, beside the chip preview');
-  /* The preview letter itself (Matt's ruling, 2027-01-01,
-   * landed first on Count's entry preview): the letter
-   * being entered stands at FULL strength — dimmed reads
-   * as unavailable for the very letter she is about to
-   * submit. The not-yet-committed signal is carried by
-   * the selected key's treatment above (the held
-   * pressed-in ledge and the dashed outline), never by
-   * fading the letter. Pinned as the declared rule: no
-   * reduced opacity, no muted colour. */
-  const previewLetterRule = /\.equation \.q \.wq-preview-letter \{([^}]*)\}/.exec(wqCss);
-  ok(previewLetterRule, 'preview letter: the preview glyph has its own rule');
-  ok(!/opacity:\s*0?\.\d+/.test(previewLetterRule[1]),
-    'preview letter: the entered letter carries no reduced opacity — it stands full-strength');
-  ok(!/var\(--mh-muted\)/.test(previewLetterRule[1]),
-    'preview letter: the entered letter is not muted — dimmed reads as unavailable');
+  /* The preview letter itself (Matt's ruling, 2027-01-01, Count
+   * first): FULL strength — dimmed reads as unavailable for the
+   * letter she is about to submit; the uncommitted signal rides
+   * the selected key's treatment above, never a faded letter. */
+  const plRule = /\.equation \.q \.wq-preview-letter \{([^}]*)\}/.exec(wqCss);
+  ok(plRule && !/opacity:\s*0?\.\d+/.test(plRule[1]) && !/var\(--mh-muted\)/.test(plRule[1]),
+    'preview letter: full strength — no reduced opacity, no muted colour');
   const harmonySrc = fs.readFileSync(path.join(__dirname, 'mathachoo-harmony.css'), 'utf8');
   ok(harmonySrc.includes('.wq-key-live.wq-key-selected') &&
      harmonySrc.includes('box-shadow:var(--pc-pressed)'),
