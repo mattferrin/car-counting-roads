@@ -40,11 +40,34 @@
     return window.QuestProfiles.loadConfig(location.pathname).config;
   }
 
+  /* The host's configuration hooks, fed from the parent
+   * configuration the subject page's settings already
+   * read — the enabled operations mirror the controllers',
+   * so the pattern cadence this host deals is gated
+   * exactly as it is on their pages. They read the live
+   * config on every call and close over nothing of the
+   * host's, so they stand as plain functions here. */
+  function enabledOperations() {
+    var config = parentConfig();
+    if (!config || config.needsResolution || !config.modes.guided) return [];
+    return window.QuestProfiles.enabledOperations(config);
+  }
+  function configRange() {
+    var config = parentConfig();
+    return config ? config.range : { lower: 0, upper: 20 };
+  }
+  function guidedEnabled() {
+    var config = parentConfig();
+    return !!config && !config.needsResolution && !!config.modes.guided;
+  }
+  function mentalAnswer() {
+    var config = parentConfig();
+    return !!config && window.QuestProfiles
+      .effectiveIndependentAnswers(config, 'default');
+  }
+
   /* The host over the shared session: the controllers'
-   * own hook shapes, fed from the parent configuration
-   * the subject page's settings already read — the enabled
-   * operations mirror theirs, so the pattern cadence this
-   * host deals is gated exactly as it is on their pages. */
+   * own hook shapes. */
   function createHost(deps, hostHooks) {
     return window.PowerOfTen.create(deps.eqbar, 'addition', {
       gentle: false,
@@ -55,24 +78,10 @@
         addition: window.AdditionEngine || null,
         cancellation: window.CancellationEngine || null
       },
-      enabledOperations: function () {
-        var config = parentConfig();
-        if (!config || config.needsResolution || !config.modes.guided) return [];
-        return window.QuestProfiles.enabledOperations(config);
-      },
-      range: function () {
-        var config = parentConfig();
-        return config ? config.range : { lower: 0, upper: 20 };
-      },
-      guidedEnabled: function () {
-        var config = parentConfig();
-        return !!config && !config.needsResolution && !!config.modes.guided;
-      },
-      mentalAnswer: function () {
-        var config = parentConfig();
-        return !!config && window.QuestProfiles
-          .effectiveIndependentAnswers(config, 'default');
-      },
+      enabledOperations: enabledOperations,
+      range: configRange,
+      guidedEnabled: guidedEnabled,
+      mentalAnswer: mentalAnswer,
       canStartChoice: function () { return true; },
       /* The opening song's home (Arrival Phases,
        * 2026-12-31): a visit presented on this page sings
@@ -133,6 +142,18 @@
   }
 
   function create(deps) {
+    /* The visit song's truth is the page toggle's, stated
+     * once: a page hands its toggle over (deps.soundToggle)
+     * instead of restating the three relays every subject
+     * page used to spell out identically; an explicit
+     * songMuted / songHardMuted / songUnmute dep, where a
+     * page passes one, still wins. */
+    var toggle = deps.soundToggle;
+    if (toggle) {
+      if (!deps.songMuted) deps.songMuted = function () { return toggle.effectiveMuted(); };
+      if (!deps.songHardMuted) deps.songHardMuted = function () { return toggle.hardMuted(); };
+      if (!deps.songUnmute) deps.songUnmute = function () { toggle.unmuteOrRecover(); };
+    }
     var host = null;
     var state = { entryUi: null, visitDue: false,
       inVisit: false, returnVisit: false, entryVisit: false };

@@ -57,6 +57,26 @@
  * its bar is its question surface itself (its numeral,
  * its ribbon).
  *
+ * THE WAIT (moved here from count-quest.js, whose
+ * arrival question this module runs): the question
+ * waits for its voices (Arrival Phases, 2026-12-31) —
+ * the old song leg gave the sprites their decode time
+ * before the question ran; a boot-time deal can now
+ * reach it first, and a chant started before its sprite
+ * lands marches in silence. Bounded (a stuck wait never
+ * strands the arrival); a mute ends it early — a paced
+ * settle by design, read through deps.voicesReady. The
+ * pending wait is held so a press can hurry it: a Hear
+ * again press while the question waits hurries THIS run
+ * instead of starting a second chant the question then
+ * cuts and restarts (Repro 19 follow-up, 2027-01-01:
+ * once runPlan learned to wait inside its start budget,
+ * a press's replay chant could voice first and race the
+ * question's own start, stranding the arrival in
+ * 'question'). The hurried run keeps runPlan's own
+ * readiness budget, so hurrying starts the question,
+ * never sacrifices it.
+ *
  * The arrival runs on the session's first turn only:
  * later turns ask their questions at once, exactly as
  * they always have. The question is the encounter's own
@@ -89,10 +109,7 @@
       top: deps.$('chant-replay'),
       lower: deps.$(decoding ? 'decode-replay' : 'entry-replay'),
       note: deps.$(decoding ? 'decode-muted-note' : 'entry-muted-note'),
-      muted: function () { return deps.soundToggle.effectiveMuted(); },
-      hardMuted: function () { return deps.soundToggle.hardMuted(); },
-      failed: function () { return deps.soundToggle.soundFailed(); },
-      seatUnmute: function () { deps.soundToggle.unmuteOrRecover(); },
+      soundToggle: deps.soundToggle,
       locked: deps.locked,
       applies: decoding
         ? function () { var c = deps.cur(); return !!c && c.stage <= 2; }
@@ -162,6 +179,29 @@
       deps.setInput(true);
     }
 
+    /* The question's voices wait (see THE WAIT in the
+     * header): bounded, mute-ending, hurryable. */
+    var chantVoicesWait = null; // the pending wait's fire, while one stands
+    function whenVoices(run) {
+      if (deps.voicesReady()) { run(); return; }
+      var waited = 0;
+      var iv = setInterval(function () {
+        waited += 100;
+        if (deps.voicesReady() || waited >= 4000) fire();
+      }, 100);
+      function fire() {
+        clearInterval(iv);
+        if (chantVoicesWait === fire) chantVoicesWait = null;
+        run();
+      }
+      chantVoicesWait = fire;
+    }
+    function hurryVoices() {
+      if (!chantVoicesWait) return false;
+      chantVoicesWait();
+      return true;
+    }
+
     /* Run the arrival turn's Ask over the encounter just
      * dealt: the input goes away, the question speaks,
      * then the input appears. The opening argument is the
@@ -208,14 +248,14 @@
       return false;
     }
 
+    function setSuspended(on) {
+      if (controls) controls.setSuspended(on);
+    }
+    function active() { return phase() === 'question'; }
+    function state() { return phase(); }
     return { begin: begin, press: press, render: render,
-      setSuspended: function (on) {
-        if (controls) controls.setSuspended(on);
-      },
-      active: function () {
-        return phase() === 'question';
-      },
-      state: function () { return phase(); } };
+      setSuspended: setSuspended, active: active, state: state,
+      whenVoices: whenVoices, hurryVoices: hurryVoices };
   }
 
   window.CountArrival = { create: create };

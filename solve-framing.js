@@ -299,6 +299,19 @@
     btn.setAttribute('aria-label', text);
   }
   function arrivalControls(deps) {
+    /* The seats' sound truth is the page toggle's, stated
+     * once: a page may hand its toggle over
+     * (deps.soundToggle) instead of restating the four
+     * relays; an explicit muted / hardMuted / failed /
+     * seatUnmute dep, where a page passes one, still
+     * wins. */
+    var toggle = deps.soundToggle;
+    if (toggle) {
+      if (!deps.muted) deps.muted = function () { return toggle.effectiveMuted(); };
+      if (!deps.hardMuted) deps.hardMuted = function () { return toggle.hardMuted(); };
+      if (!deps.failed) deps.failed = function () { return toggle.soundFailed(); };
+      if (!deps.seatUnmute) deps.seatUnmute = function () { toggle.unmuteOrRecover(); };
+    }
     var phase = 'none'; // question | open | none
     var suspended = false;
     function mutedNow() {

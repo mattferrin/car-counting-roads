@@ -326,12 +326,17 @@ function mutedDerivation() {
   toggle.setSoundFailed(true); toggle.setSoundFailed(false);
   eq(toggle.effectiveMuted(), true, 'derived: recovery from failure never unmutes the user');
 
-  /* The two silences at the toggle itself: the parent's
-   * hard silence (deps.allowed) closes the one gate over
-   * the preference, hides the button, and no affordance
-   * door lifts it; the soft door (unmuteOrRecover) lifts
-   * a kid mute globally and runs a failed verdict's
-   * retry. */
+  twoSilencesAtToggle(dom);
+}
+
+/* The two silences at the toggle itself: the parent's
+ * hard silence (deps.allowed) closes the one gate over
+ * the preference, hides the button, and no affordance
+ * door lifts it; the soft door (unmuteOrRecover) lifts
+ * a kid mute globally and runs a failed verdict's
+ * retry. */
+function twoSilencesAtToggle(dom) {
+  const doc = dom.window.document;
   const btn2 = doc.createElement('button');
   btn2.innerHTML = '<svg><use href="#lt-controls-sound-on"></use></svg>';
   doc.body.appendChild(btn2);

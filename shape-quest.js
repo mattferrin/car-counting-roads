@@ -114,15 +114,7 @@
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
     party: function () { return party; },
-    /* The parent's hard silence (Parental settings →
-     * Allow sound): the toggle's allowed gate. */
-    allowed: function () {
-      try {
-        var cfg = window.QuestProfiles &&
-          window.QuestProfiles.loadConfig(location.pathname).config;
-        return !cfg || cfg.soundAllowed !== false;
-      } catch (e) { return true; }
-    },
+    /* The parent's hard silence gates the toggle by solve-sound.js's own default (parentAllowed). */
     retry: function (reset) { if (shapeStage) shapeStage.retrySound(reset); },
     hurry: function () { if (shapeStage) shapeStage.hurrySound(); }
   });
@@ -193,9 +185,7 @@
     reducedMotion: solveParty.reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
-    songMuted: function () { return soundToggle.effectiveMuted(); },
-    songHardMuted: function () { return soundToggle.hardMuted(); },
-    songUnmute: function () { soundToggle.unmuteOrRecover(); },
+    soundToggle: soundToggle,
     returnAvailable: function () { return !!cur && !cur.complete; },
     onReturnVisit: function () { $('encounter').hidden = true; $('chant-replay').hidden = true; }
   }) : null;
@@ -230,10 +220,7 @@
   var arrivalGate = window.SolveFraming ? window.SolveFraming.gate() : null;
   var arrivalControls = window.SolveFraming ? window.SolveFraming.arrivalControls({
     top: null, lower: $('chant-replay'), note: $('sq-muted-note'),
-    muted: function () { return soundToggle.effectiveMuted(); },
-    hardMuted: function () { return soundToggle.hardMuted(); },
-    failed: function () { return soundToggle.soundFailed(); },
-    seatUnmute: function () { soundToggle.unmuteOrRecover(); },
+    soundToggle: soundToggle,
     locked: function () { return !!(resultLock || replayLock); },
     applies: function () {
       return !!(cur && !cur.complete);
@@ -262,20 +249,18 @@
     if (arrivalGate) {
       arrivalGate.arm({ attempt: null, run: function () {
         if (arrivalPhase() === 'open') return;
-        arrivalControls.setPhase('question');
-        runArrivalQuestion(function () {
-          if (arrivalPhase() !== 'question') return;
-          arrivalControls.setPhase('open');
-          setInput(true);
-        });
+        askThenOpen();
       } });
-    } else {
-      arrivalControls.setPhase('question');
-      runArrivalQuestion(function () {
-        arrivalControls.setPhase('open');
-        setInput(true);
-      });
-    }
+    } else askThenOpen();
+  }
+  /* The Ask sequence's one shape, gated or not. */
+  function askThenOpen() {
+    arrivalControls.setPhase('question');
+    runArrivalQuestion(function () {
+      if (arrivalPhase() !== 'question') return;
+      arrivalControls.setPhase('open');
+      setInput(true);
+    });
   }
   function runArrivalQuestion(done) { if (!cur) { done(); return; } speakPromptSentence(done); }
   $('chant-replay').addEventListener('click', function () {

@@ -918,6 +918,27 @@
       try { return !!fn(); } catch (e) { return false; }
     }
     var pendingStartUntil = 0;
+    /* A muted tap armed a start (pendingStartUntil):
+     * if the state healed inside the window, sing from
+     * the top; if the window lapses unhealed, the arm
+     * drops — the muted face was the honest outcome.
+     * Takes and returns the face state refresh derived. */
+    function settlePendingStart(s) {
+      if (!pendingStartUntil || s.absent) return s;
+      if (s.singing) { pendingStartUntil = 0; return s; }
+      if (!s.muted && Date.now() <= pendingStartUntil) {
+        pendingStartUntil = 0;
+        if (song.start) song.start();
+        s.singing = probe(function () {
+          return song.playing && song.playing();
+        });
+        s.muted = !s.singing &&
+          probe(function () { return opts.muted && opts.muted(); });
+        return s;
+      }
+      if (Date.now() > pendingStartUntil) pendingStartUntil = 0;
+      return s;
+    }
     function refresh() {
       var absentNow =
         probe(function () { return opts.hardMuted && opts.hardMuted(); }) ||
@@ -927,22 +948,10 @@
         probe(function () { return song.playing && song.playing(); });
       var mutedNow = !absentNow && !singing &&
         probe(function () { return opts.muted && opts.muted(); });
-      /* A muted tap armed a start: if the state healed
-       * inside the window, sing from the top; if the
-       * window lapses unhealed, the arm drops — the
-       * muted face was the honest outcome. */
-      if (pendingStartUntil && !absentNow) {
-        if (singing) pendingStartUntil = 0;
-        else if (!mutedNow && Date.now() <= pendingStartUntil) {
-          pendingStartUntil = 0;
-          if (song.start) song.start();
-          singing = probe(function () {
-            return song.playing && song.playing();
-          });
-          mutedNow = !singing &&
-            probe(function () { return opts.muted && opts.muted(); });
-        } else if (Date.now() > pendingStartUntil) pendingStartUntil = 0;
-      }
+      var settled = settlePendingStart(
+        { absent: absentNow, singing: singing, muted: mutedNow });
+      singing = settled.singing;
+      mutedNow = settled.muted;
       btn.dataset.singFace = singing ? 'singing'
         : mutedNow ? 'muted' : 'quiet';
       btn.classList.toggle('qc-sing-singing', singing);
@@ -955,7 +964,7 @@
         singing ? 'Stop the song' : (opts.ariaLabel || 'Play the song'));
     }
     var inviteTimer = null;
-    btn.singInvite = function () {
+    function singInvite() {
       if (!opts.invite) return;
       btn.classList.add('qc-sing-inviting');
       if (inviteTimer) root.clearTimeout(inviteTimer);
@@ -963,9 +972,10 @@
         inviteTimer = null;
         btn.classList.remove('qc-sing-inviting');
       }, 1700);
-    };
+    }
+    btn.singInvite = singInvite;
     btn.singRefresh = refresh;
-    btn.addEventListener('click', function () {
+    function onSingClick() {
       if (btn.classList.contains('qc-sing-absent')) return;
       btn.classList.remove('qc-sing-inviting');
       if (probe(function () { return song.playing && song.playing(); })) {
@@ -979,10 +989,11 @@
         pendingStartUntil = Date.now() + 4000;
       } else if (song.start) song.start();
       refresh();
-    });
+    }
+    btn.addEventListener('click', onSingClick);
     refresh();
     var wasConnected = false;
-    var poll = root.setInterval(function () {
+    function pollTick() {
       if (btn.isConnected) wasConnected = true;
       else if (wasConnected) {
         root.clearInterval(poll);
@@ -990,7 +1001,8 @@
         return;
       }
       refresh();
-    }, 150);
+    }
+    var poll = root.setInterval(pollTick, 150);
     /* The poll is page-lifetime UI refresh; in a Node host
      * (the test harnesses) it must not keep the process
      * alive on its own — the guarded unref the transport's

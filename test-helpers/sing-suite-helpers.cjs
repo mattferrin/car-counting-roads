@@ -1,16 +1,19 @@
 'use strict';
 /* Shared drivers and probes for the Sing suites
- * (sing-control.test.cjs, sing-replay-identity.test.cjs):
- * the Solve plan seed, the until poll, the Sing face
- * probes and the Word page boot — one source, so the face
- * vocabulary (dataset state, icon href, absence class) is
- * stated once and a change to it lands in every Sing
- * suite at the same time. */
+ * (sing-control.test.cjs, sing-control-count.test.cjs,
+ * sing-replay-identity.test.cjs): the Solve plan seed,
+ * the until poll, the Sing face probes, the Word page
+ * boot and the Count fake-audio source probes — one
+ * source, so the face vocabulary (dataset state, icon
+ * href, absence class) is stated once and a change to
+ * it lands in every Sing suite at the same time. */
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const { makeAudioKit } =
   require('./word-quest-framing-harness.cjs');
+const { FakeAudioContext, fakeFetch, makeEndAllSpeech } =
+  require('./count-fake-audio.cjs');
 const readFile = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const flush = async () => { for (let i = 0; i < 12; i++) await new Promise(setImmediate); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -71,5 +74,32 @@ function bootWord(plan, opts) {
   return { dom, doc, sounded: audio.sounded };
 }
 
+/* The Count fake-audio source probes (the count-fake-
+ * audio harness): which sources started, which are the
+ * speech and which the songs, which are still live —
+ * and the banner probes the visit pins read. */
+function startedSources(from, voicesWanted) {
+  const out = [];
+  for (const ctx of FakeAudioContext.instances.slice(from || 0)) {
+    if (!!ctx.voicesCtx !== voicesWanted) continue;
+    for (const s of ctx.sources) if (s.started) out.push(s);
+  }
+  return out;
+}
+const speechSources = (from) => startedSources(from, true);
+const songSources = (from, file) => startedSources(from, false)
+  .filter((s) => s.buffer && String(s.buffer.__file).includes(file));
+const openingOf = (from) => songSources(from, 'lets-find-out-why');
+const closingOf = (from) => songSources(from, 'look-again');
+const liveOf = (list) => list.filter((s) => s.live);
+const endAllSpeech = makeEndAllSpeech(
+  (from) => speechSources(from).filter((s) => s.live));
+const banner = (doc) => doc.getElementById('celebrate-banner');
+const visitStands = (doc) => !banner(doc).hidden &&
+  !!doc.querySelector('#celebrate-banner .victory-shelf');
+
 module.exports = { flush, sleep, until, planSeed,
-  singOf, celebSingOf, absent, faceOf, iconOf, bootWord };
+  singOf, celebSingOf, absent, faceOf, iconOf, bootWord,
+  FakeAudioContext, fakeFetch, startedSources, speechSources,
+  songSources, openingOf, closingOf, liveOf, endAllSpeech,
+  banner, visitStands };

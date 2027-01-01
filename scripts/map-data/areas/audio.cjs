@@ -40,7 +40,8 @@ const AREA = {
       'power-song-story.test.cjs',
       'ten-in-one.test.cjs', 'still-ten.test.cjs',
       'here-to-stay.test.cjs',
-      'sing-control.test.cjs', 'sing-control-math.test.cjs',
+      'sing-control.test.cjs', 'sing-control-count.test.cjs',
+      'sing-control-math.test.cjs',
       'sing-one-sing-math.test.cjs',
       'audio-arbitration.test.cjs',
       'arrival-controls.test.cjs',
@@ -55,7 +56,8 @@ const AREA = {
 // allowed list is assembled from every area file + shared.cjs).
 const TOP_LEVEL_ALLOWED = [
 { file: 'audio-load-retry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Quest transport\'s wedged-load recovery)' },
-{ file: 'sing-control.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the Solve subject pages: Count, Word, Shapes)' },
+{ file: 'sing-control.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the shared component and the Word / Shapes subject pages)' },
+{ file: 'sing-control-count.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the Count subject page — the visit seat, the mute cycle, the failed visit — split from sing-control.test.cjs at the size cap)' },
 { file: 'sing-control-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the arithmetic pages, the Power of Ten lesson and the inverse pair)' },
 { file: 'sing-one-sing-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the One Sing pins for the arithmetic pages — the closing-song Stop treatment and the celebration seat removal — split from sing-control-math.test.cjs at the size cap)' },
 { file: 'solve-sound.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared sound toggle (the app\u2019s sound-button contract + the mute duties), loaded by word-quest.html and count-quest.html at the slice root path' },

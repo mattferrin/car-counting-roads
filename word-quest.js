@@ -60,15 +60,7 @@
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
     party: function () { return party; },
-    /* The parent's hard silence (Parental settings →
-     * Allow sound): the toggle's allowed gate. */
-    allowed: function () {
-      try {
-        var cfg = window.QuestProfiles &&
-          window.QuestProfiles.loadConfig(location.pathname).config;
-        return !cfg || cfg.soundAllowed !== false;
-      } catch (e) { return true; }
-    },
+    /* The parent's hard silence gates the toggle by solve-sound.js's own default (parentAllowed). */
     retry: function (reset) { if (wordStage) wordStage.retrySound(reset); },
     hurry: function () { if (wordStage) wordStage.hurrySound(); }
   });
@@ -212,9 +204,7 @@
     reducedMotion: reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
-    songMuted: function () { return soundToggle.effectiveMuted(); },
-    songHardMuted: function () { return soundToggle.hardMuted(); },
-    songUnmute: function () { soundToggle.unmuteOrRecover(); },
+    soundToggle: soundToggle,
     /* The strip Undo's return visit (Count's page contract):
      * available while an encounter of this page's own is in
      * progress; leaving it resumes that encounter (Next). */
@@ -226,9 +216,7 @@
   /* Warm the active words' canonical chant clips ahead of
    * play (the math sprites' pattern): only the rotation's
    * three active words, never the whole bank. */
-  if (voices && voices.warm) {
-    voices.warm(rotation.active.map(function (w) { return w.id; }));
-  }
+  if (voices && voices.warm) voices.warm(rotation.active.map(function (w) { return w.id; }));
   var stats = { encounters: 0, firstSubmits: 0, nakedReads: 0 };
   /* The one completion door (reading-session.js): finishes record through it alone. */
   var recordCompletion = window.ReadingSession.createRecorder(rotation, stats);
