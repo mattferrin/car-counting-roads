@@ -95,8 +95,12 @@ const PER_FILE_EXCEPTIONS = [
   },
   {
     file: 'arrow-render.js',
-    suites: ['power-big-ten.test.cjs'],
-    reason: 'the one shared arrow construction (the inverse diagram\'s hand-drawn head in the shaft\'s own path); consumed by the Power big-10 callout in this change — the inverse diagram and Word trace adoptions are the declared sibling change, which widens this scope',
+    suites: ['power-big-ten.test.cjs', 'inverse-arrow-geometry.test.cjs',
+      'inverse-dance-choreography.test.cjs', 'inverse-cues.test.cjs',
+      'inverse-cue-drives.test.cjs', 'inverse-quest.test.cjs',
+      'inverse-variety.test.cjs', 'inverse-speak-scroll.test.cjs',
+      'reading-trace.test.cjs'],
+    reason: 'the one shared arrow construction (the inverse diagram\'s hand-drawn head in the shaft\'s own path); consumers: the Power big-10 callout, the inverse diagram (its reference — output byte-identical) and the Word decoding trace (its faded marker head replaced by the shared head in the hop\'s own stroke)',
   },
 ];
 

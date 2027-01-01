@@ -52,6 +52,7 @@ window.CountingPresentation.paintGarageDecorations = (...args) => {
 };
 window.eval(readFileSync('resize-observers.js', 'utf8'));
 window.eval(readFileSync('quest-celebration.js', 'utf8'));
+window.eval(readFileSync('arrow-render.js', 'utf8'));
 window.eval(source);
 
 const doc = window.document;

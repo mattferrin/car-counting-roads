@@ -1116,37 +1116,18 @@
      * No filled marker anywhere. The glowing dot rides the
      * growing line. Duration 0 draws the arrow whole,
      * dotless — the reduced-motion form. */
-    /* The hand-drawn head of every arrow, as a path fragment
-     * appended to the shaft's own path: tip, curve back one
-     * side, dip across, curve forward to the tip. Barb
-     * controls sit just off each barb's chord midpoint,
-     * pulled INWARD toward the shaft axis, so the head's
-     * sides are gently concave — a hand-drawn dart — and the
-     * stroke across the back dips toward the tip, like the
-     * top of a heart. (Bowing the barbs outward instead made
-     * the whole head a convex leaf outline — a loop, not an
-     * arrowhead; the sim's first v2 passes proved it.) len
-     * is the head's share of the dash length, so the draw-on
-     * traces the head after the shaft at the same hand
-     * speed. Part of the one draw path (drawArrow), split
-     * out only to keep each function readable. */
+    /* The hand-drawn head of every arrow is ArrowRender's
+     * (arrow-render.js): the one shared construction, which
+     * is THIS head, extracted unchanged — the inverse
+     * diagram is its reference and its first consumer, and
+     * the geometry suites pin its output byte for byte.
+     * Kept under its name so the draw path below reads as
+     * it always has; the fallback (a headless shaft) exists
+     * only so a missing renderer can never break a lesson —
+     * the pages load arrow-render.js ahead of this module. */
     function arrowHeadD(to, ctrl, hero) {
-      const angH = Math.atan2(to.y - ctrl.y, to.x - ctrl.x);
-      const HL = hero ? 15 : 11, HW = hero ? 8.5 : 6.5;
-      const uxH = Math.cos(angH), uyH = Math.sin(angH);
-      const pxH = -uyH, pyH = uxH;
-      const bxH = to.x - uxH * HL, byH = to.y - uyH * HL;
-      const b1x = bxH + pxH * HW, b1y = byH + pyH * HW;
-      const b2x = bxH - pxH * HW, b2y = byH - pyH * HW;
-      const c1x = (to.x + b1x) / 2 - pxH * HW * 0.45,
-        c1y = (to.y + b1y) / 2 - pyH * HW * 0.45;
-      const c2x = bxH + uxH * HL * 0.3, c2y = byH + uyH * HL * 0.3;
-      const c3x = (to.x + b2x) / 2 + pxH * HW * 0.45,
-        c3y = (to.y + b2y) / 2 + pyH * HW * 0.45;
-      return { d: ' Q ' + c1x + ' ' + c1y + ' ' + b1x + ' ' + b1y +
-          ' Q ' + c2x + ' ' + c2y + ' ' + b2x + ' ' + b2y +
-          ' Q ' + c3x + ' ' + c3y + ' ' + to.x + ' ' + to.y,
-        len: 2 * Math.hypot(HL, HW) * 1.12 + 2 * HW * 1.08 };
+      return window.ArrowRender ? window.ArrowRender.headFragment(to, ctrl, hero)
+        : { d: '', len: 0 };
     }
     function drawArrow(state, laneEl, from, to, opts) {
       const svg = arrowOverlay(laneEl);

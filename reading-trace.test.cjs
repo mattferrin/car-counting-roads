@@ -32,7 +32,7 @@ const css = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'reading-trace-geometry.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -88,9 +88,14 @@ function boot(url) {
 // The path's anchor points: every M point and every Q end
 // point, in order (control points excluded).
 function anchorsOf(d) {
+  /* The shaft's own anchors only: the M and the first Q's
+   * endpoint. The path continues past the tip with the
+   * ArrowRender head's three strokes (which end on the
+   * same tip) — those are the head's business, not the
+   * shaft's anchors. */
   const toks = d.trim().split(/\s+/);
   const pts = [];
-  for (let i = 0; i < toks.length; i++) {
+  for (let i = 0; i < toks.length && pts.length < 2; i++) {
     if (toks[i] === 'M') { pts.push({ x: +toks[i + 1], y: +toks[i + 2] }); i += 2; }
     else if (toks[i] === 'Q') { pts.push({ x: +toks[i + 3], y: +toks[i + 4] }); i += 4; }
   }
@@ -151,17 +156,20 @@ function clearsInk(p, m) {
   anchors.forEach((p) => clearsInk(p, 'trace: no anchor covers a letter'));
   // The stagger, pinned mid-draw: hop 1 is under way (its
   // dash offset has left the full length), hop 2 has NOT
-  // begun — its offset still hides the whole hop — and
-  // neither hop wears an arrowhead yet: a head lands only
-  // when its own hop finishes drawing.
+  // begun — its offset still hides the whole hop. The
+  // head is part of each hop's path from the start (the
+  // ArrowRender construction): it draws in as the dash
+  // completes the shaft, never as a separate marker.
   ok(+hopEls[0].style.strokeDashoffset < +hopEls[0].style.strokeDasharray,
     'trace: the first hop is drawing');
   eq(hopEls[1].style.strokeDashoffset, hopEls[1].style.strokeDasharray,
     'trace: the second hop has not begun — the starts are staggered');
-  eq(hopEls[0].getAttribute('marker-end'), null,
-    'trace: no arrowhead while the first hop still draws');
-  eq(hopEls[1].getAttribute('marker-end'), null,
-    'trace: no arrowhead on a hop that has not begun');
+  eq(svg.querySelector('marker'), null,
+    'trace: no SVG marker anywhere — the head is drawn in the hop\'s own path');
+  hopEls.forEach((p, i) => eq((p.getAttribute('d').match(/Q/g) || []).length, 4,
+    `trace: hop ${i + 1} carries its head in its own path (one shaft curve, three head strokes)`));
+  hopEls.forEach((p, i) => eq(p.getAttribute('marker-end'), null,
+    `trace: hop ${i + 1} wears no marker — tip and line are one stroke`));
   const dot = svg.querySelector('.wq-trace-dot');
   ok(dot, 'trace: the glowing dot rides the path while it draws');
   ok(Math.hypot(+dot.getAttribute('cx') - 124, +dot.getAttribute('cy') - 106) > 10,
@@ -177,9 +185,9 @@ function clearsInk(p, m) {
     'trace: a keyboard tap finishes the draw, and the arrows stay');
   hopEls.forEach((p, i) => {
     eq(p.style.strokeDashoffset, '0',
-      `trace: the tap snaps hop ${i + 1} to its finished state`);
-    eq(p.getAttribute('marker-end'), 'url(#wq-arrowhead)',
-      `trace: the finished hop ${i + 1} wears its own arrowhead`);
+      `trace: the tap snaps hop ${i + 1} to its finished state — head and all, in the one stroke`);
+    eq(p.getAttribute('marker-end'), null,
+      `trace: the finished hop ${i + 1} still wears no marker`);
   });
   eq(svg.querySelector('.wq-trace-dot'), null,
     'trace: the finished trace has no dot — the arrowheads are unobscured');
@@ -200,8 +208,8 @@ function clearsInk(p, m) {
     'trace (untouched): the dot comes off when the draw finishes');
   const hopEls2 = [...doc2.querySelectorAll('.wq-trace-path')];
   eq(hopEls2.length, 2, 'trace (untouched): one path per hop');
-  hopEls2.forEach((p, i) => eq(p.getAttribute('marker-end'), 'url(#wq-arrowhead)',
-    `trace (untouched): the finished trace keeps hop ${i + 1}'s own arrowhead`));
+  hopEls2.forEach((p, i) => eq(p.getAttribute('marker-end'), null,
+    `trace (untouched): the finished trace keeps hop ${i + 1}'s head in its own path — no marker`));
   await sleep(1900); // long past where the trace once faded away
   ok(doc2.getElementById('trace-svg'),
     'trace (untouched): the arrows stay — no fade, no removal');
