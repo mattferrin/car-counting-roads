@@ -297,7 +297,8 @@ async function replaySection() {
   await until(() => dom.window.CountingQuest.chantVoices &&
     dom.window.CountingQuest.chantVoices.sprites === 'ready',
     'replay: sprites ready');
-  doc.getElementById('chant-replay').click(); // the arrival's Start handoff
+  /* Arrival Phases: no Start handoff — the dealt question
+   * sounds on its own once the voices are ready. */
   await until(() => liveSpeech(from).length === 1, 'replay: the question sounds');
   await endAllSpeech(from);
   await flush();

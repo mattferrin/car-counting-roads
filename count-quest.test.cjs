@@ -92,21 +92,28 @@ function answerEncoding(doc, digits) {
 {
   // Production path: the fragment seeds nothing there, and the
   // page plays its ordinary session (encoding, from defaults).
+  // Arrival Phases (2026-12-31): an ordinary session entry
+  // opens on the pattern visit — the exercise waits behind it.
   const dom = boot('https://mathachoo.com/count-quest.html#v=1&kind=counting&scenario=fresh');
-  eq(dom.window.document.getElementById('encounter').hidden, false,
-    'production: the ordinary session opens on the exercise');
+  eq(dom.window.document.getElementById('encounter').hidden, true,
+    'production: the ordinary session opens on the pattern visit');
+  ok(dom.window.document.body.classList.contains('pattern-entry'),
+    'production: the pattern visit stands at entry');
   dom.window.close();
 }
 {
   // Malformed link on /test/: not a state link at all — the
-  // arrival is an ordinary one and plays the ordinary session.
+  // arrival is an ordinary one and plays the ordinary session,
+  // which opens on the pattern visit like any ordinary entry.
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=bogus');
-  eq(dom.window.document.getElementById('encounter').hidden, false,
-    'an unknown scenario is no state link: the ordinary session opens');
+  eq(dom.window.document.getElementById('encounter').hidden, true,
+    'an unknown scenario is no state link: the ordinary session opens on its visit');
+  ok(dom.window.document.body.classList.contains('pattern-entry'),
+    'an unknown scenario stands the entry visit');
   dom.window.close();
   const dup = boot('https://mathachoo.com/test/count-quest.html#v=1&v=1&kind=counting&scenario=fresh');
-  eq(dup.window.document.getElementById('encounter').hidden, false,
-    'a duplicated key is not a state link: the ordinary session opens');
+  eq(dup.window.document.getElementById('encounter').hidden, true,
+    'a duplicated key is not a state link: the ordinary session opens on its visit');
   dup.window.close();
 }
 
@@ -456,6 +463,12 @@ function answerEncoding(doc, digits) {
     const doc = dom.window.document;
     eq(storedPlan(dom).pendingCount, false,
       'handoff: the arrival consumed the counting turn');
+    /* Arrival Phases (2026-12-31): a plan-driven entry stands
+     * the entry pattern visit first — leave it to reach the
+     * exercise the plan dealt. */
+    ok(doc.body.classList.contains('pattern-entry'),
+      'handoff: the entry visit stands before the dealt exercise');
+    doc.getElementById('new-mystery').click();
     answerEncoding(doc, '1');
     eq(doc.getElementById('celebrate-banner').hidden, false,
       'handoff: the counting exercise completes in place');

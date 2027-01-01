@@ -729,6 +729,12 @@
       }
       return false;
     }
+    function attemptVisitSong() {
+      if (hooks.patternSong) hooks.patternSong(patternVisitKey);
+    }
+    function stopVisitSong() {
+      if (hooks.patternSongStop) hooks.patternSongStop();
+    }
     function advanceReview() {
       if (reviewPhase !== 'ready' || awaitingPresentation() || !plannedChoices ||
           (hooks.canStartChoice && !hooks.canStartChoice())) return false;
@@ -745,6 +751,7 @@
       renderBannerOffer();
       renderShelf(null);
       renderFork();
+      attemptVisitSong();
       try { root.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
       var first = gateButtons().find(function (button) {
         return !button.hidden && !button.disabled;
@@ -2874,6 +2881,7 @@
      * and on the refused-open rollback above. */
     function closePatternReturnVisit() {
       if (!patternReturnVisit) return;
+      stopVisitSong();
       patternReturnVisit = false;
       patternVisitKey = null;
       plannedChoices = null;
@@ -2979,7 +2987,17 @@
      * selection, a completion/reset, being used at a pattern
      * step, or the landing gate-clear that wipes the
      * session. */
+    /* The opening song's home (Arrival Phases, 2026-12-31):
+     * the song sings DURING a pattern visit and only there.
+     * Presentation names the moment through the page's hook
+     * (each host wires its own transport — the quests'
+     * QuestAudio, the subject pages' party facade); leaving
+     * settles the visit through the hook's stop, so Next
+     * silences the song in the same beat it is tapped. The
+     * song ending on its own settles nothing here: the
+     * visit simply waits (the ceiling, never a floor). */
     function settlePatternVisit() {
+      stopVisitSong();
       patternVisitKey = null;
     }
 
@@ -4258,6 +4276,7 @@
         shelfToBanner();
         renderShelf(null);
         renderFork();
+        attemptVisitSong();
         return true;
       }
       if (!patternOfferable(nextPatternOperation()) || forcedContext()) return false;
@@ -6245,6 +6264,34 @@
       question();
     }
 
+    /* The visit-led start (Arrival Phases, 2026-12-31):
+     * the pattern pick was the door, so the first question
+     * arrives ALREADY OPEN — establish's composition with
+     * no waits and no music sting (Ask is quiet): the
+     * question stands first, and the framing art — the
+     * focal scroll, the boxes, the connector lines —
+     * composes around it in the same beat. */
+    async function establishNow(t) {
+      var A = anchors();
+      disclose('none');
+      beat('establish', cap(words(challenge.base)) + ' and ' + words(challenge.operand) + '.');
+      clearArt();
+      disclose('bridge');
+      drawPart(0, 'question', '?');
+      drawPart(1, 'future', '\u00b7');
+      hooks.cues(challenge, 0);
+      question();
+      A = anchors();
+      await frameFocal([A.eqBase, A.eqOperand, A.baseCars, A.operandCars], t);
+      if (!alive(t)) return;
+      boxAround(A.baseCars, COLORS.base, false);
+      boxAround(A.operandCars, COLORS.operand, false);
+      drawLines([
+        { kind: 'eq-to-group', channel: 'left', from: A.eqBase, to: A.baseCars, color: COLORS.base },
+        { kind: 'eq-to-group', channel: 'right', from: A.eqOperand, to: A.operandCars, color: COLORS.operand }
+      ]);
+    }
+
     function observations(kind) {
       try {
         var values = JSON.parse(root.localStorage.getItem(storageKey + ':' + kind));
@@ -6996,6 +7043,9 @@
            * second question here too. */
           showTenCallout([focalTenCars(anchors().anchorCars)]);
         }
+        /* Visit-led (opts.immediate): the pattern pick was
+         * the door — Q1 arrives already open (establishNow). */
+        else if (opts && opts.immediate) establishNow(token);
         else establish(token);
       },
       /* Reset presentation before drawing an authorized exercise. */

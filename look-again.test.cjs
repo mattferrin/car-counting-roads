@@ -240,8 +240,9 @@ function wiring() {
   ok(read('word-quest.html').includes('href="depth.css"'),
     'the Word Solve page links the shared depth sheet (its celebrations are the shared stage)');
   const base = read('counting-base.css');
-  ok(base.includes('rotateY(-15deg)') && base.includes('rotateY(13deg)'),
-    'the equation song dance angles its featured element in depth, alternating turn per element (transition-driven: the declared variant of the shared treatment)');
+  ok(!base.includes('rotateY(-15deg)') && !base.includes('rotateY(13deg)') &&
+     !base.includes('eq-dancing'),
+    'the equation song dance is retired (Arrival Phases, 2026-12-31): its depth-angled featured treatment left counting-base.css with the dance');
   const iqCss = read('inverse-quest.css');
   ok(iqCss.includes('scale:.95; rotate:y -10deg') && iqCss.includes('scale:1.08; rotate:y 10deg'),
     'the inverse completion dance bobs in and out in depth on its own beat period, magnitudes aligned with the shared arc, board itself unmoved');

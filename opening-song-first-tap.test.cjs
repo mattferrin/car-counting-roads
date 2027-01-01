@@ -178,8 +178,10 @@ function bootQuestPage(page, active, opts) {
     Object.defineProperty(d.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
   w.__questProfile = 'default';
+  const session = seedJourney(active, null);
+  if (opts.entryVisit) session.journey.active = null;
   seedQuest(w, { path: '/test/', range: { lower: 0, upper: 100 },
-    independentAnswers: true, session: seedJourney(active, null), quest: page });
+    independentAnswers: true, session, quest: page });
   for (const script of d.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (['release-check.js', 'quest-clip-preload.js'].includes(filename)) continue;
@@ -217,51 +219,68 @@ async function drives() {
   for (const page of ['addition', 'cancellation']) {
     const op = page;
     const soundKey = page === 'addition' ? 'aq-sound' : 'cq-sound';
-    /* MAIN: first exercise, sprites still loading, the song is
-     * SOUNDING, and the tap lands on the sound toggle. The song
-     * must stop (its source is stopped by the tap-to-end fade),
-     * and the tap must NOT mute the sound preference — in this
-     * state the toggle's own decision is hurry, not mute. */
+    /* Arrival Phases (2026-12-31): the song's home is the
+     * pattern visit now, so the first-exercise state this
+     * suite guards is the ENTRY VISIT on a fresh page —
+     * song sounding, sprites still loading. Every drive
+     * below boots onto the visit. */
+    /* MAIN: entry visit, sprites still loading, the song is
+     * SOUNDING, and the tap lands on the sound toggle. The
+     * song must stop (its source is stopped by the tap-to-end
+     * fade — the toggle-while-sounding case runs BEFORE the
+     * pattern-visit exemption in the listener), and the tap
+     * must NOT mute the sound preference — in this state the
+     * toggle's own decision is hurry, not mute. */
     {
       const t = bootQuestPage(page,
-        { kind: 'ordinary', operation: op, a: 10, b: 3 }, { holdSprites: true });
-      await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-        page + ': first exercise rests ready with the song sounding (sprites held)');
+        { kind: 'ordinary', operation: op, a: 10, b: 3 },
+        { holdSprites: true, entryVisit: true });
+      await until(t, () => t.d.body.classList.contains('pattern-entry') && t.songs.length >= 1,
+        page + ': entry visit stands with the song sounding (sprites held)');
       const songSrc = t.songs[0].source;
       ok(songSrc && !songSrc.stopped, page + ': the song is sounding before the tap');
       t.d.querySelector('#sound-toggle').click();
       await flush();
       ok(songSrc.stopped === true,
-        page + ': FIRST-EXERCISE BUG — a sound-toggle tap on the sounding song stops it');
+        page + ': FIRST-VISIT BUG — a sound-toggle tap on the sounding visit song stops it');
       ok(t.w.localStorage.getItem(soundKey) !== 'off',
         page + ': the hurry-state toggle tap did not mute the sound preference');
       t.close();
     }
-    /* CONTROL: same first-exercise state, an ordinary move
-     * button tap — this already stopped the song before the
-     * fix, and must keep doing so. */
+    /* VISIT EXEMPTION: on the visit, an ordinary tap is
+     * pattern selection — the song sings THROUGH it (the
+     * visit is the song's home). What ends it is leaving:
+     * the visit's Next stops the song at the deal. */
     {
       const t = bootQuestPage(page,
-        { kind: 'ordinary', operation: op, a: 10, b: 3 }, { holdSprites: true });
-      await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-        page + ' control: first exercise rests ready with the song sounding');
+        { kind: 'ordinary', operation: op, a: 10, b: 3 },
+        { holdSprites: true, entryVisit: true });
+      await until(t, () => t.d.body.classList.contains('pattern-entry') && t.songs.length >= 1,
+        page + ' exemption: entry visit stands with the song sounding');
       const songSrc = t.songs[0].source;
-      t.d.querySelector('.choice-btn').click();
+      const icon = t.d.querySelector('.pattern-entry [data-pattern], .pattern-entry button:not(#new-mystery)');
+      ok(!!icon, page + ' exemption: a pattern control is offered on the visit');
+      icon.click();
       await flush();
+      ok(songSrc.stopped !== true,
+        page + ' exemption: a selection tap on the visit leaves the song sounding');
+      t.d.querySelector('#new-mystery').click();
+      await until(t, () => !t.d.body.classList.contains('pattern-entry'),
+        page + ' exemption: the visit exit deals the exercise');
       ok(songSrc.stopped === true,
-        page + ' control: a move-button tap stops the sounding song in the same state');
+        page + ' exemption: leaving the visit (Next) stops the song at the deal');
       t.close();
     }
     /* SETTLED RULE: the song still PENDING (its fetch held),
      * a sound-toggle tap is a hurry — it must neither fade the
      * attempt nor claim its slot; once the fetch lands the song
-     * still starts. */
+     * still starts, on the visit. */
     {
       const t = bootQuestPage(page,
         { kind: 'ordinary', operation: op, a: 10, b: 3 },
-        { holdSprites: true, holdSong: true });
-      await until(t, () => t.d.body.dataset.phase === 'ready',
-        page + ' pending: exercise rests ready with the song still loading');
+        { holdSprites: true, holdSong: true, entryVisit: true });
+      await until(t, () => t.d.body.classList.contains('pattern-entry'),
+        page + ' pending: entry visit stands with the song still loading');
       await pump(t, 300);
       ok(t.songs.length === 0, page + ' pending: nothing has sounded yet');
       t.d.querySelector('#sound-toggle').click();
@@ -273,21 +292,21 @@ async function drives() {
         page + ' pending: the toggle tap neither faded nor claimed the pending song');
       t.close();
     }
-    /* LATER EXERCISE: sprites decoded (nothing held), the song
-     * sounding, a sound-toggle tap is a genuine mute and ends
-     * the song — the behaviour Matt saw working subsequently. */
+    /* SPRITES DECODED: nothing held, the visit song sounding,
+     * a sound-toggle tap is a genuine mute and ends the song —
+     * the behaviour Matt saw working subsequently. */
     {
       const t = bootQuestPage(page,
-        { kind: 'ordinary', operation: op, a: 10, b: 3 }, {});
-      await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-        page + ' later: exercise rests ready with the song sounding (sprites decoded)');
+        { kind: 'ordinary', operation: op, a: 10, b: 3 }, { entryVisit: true });
+      await until(t, () => t.d.body.classList.contains('pattern-entry') && t.songs.length >= 1,
+        page + ' decoded: entry visit stands with the song sounding (sprites decoded)');
       const songSrc = t.songs[0].source;
       t.d.querySelector('#sound-toggle').click();
       await flush();
       ok(songSrc.stopped === true,
-        page + ' later: a sound-toggle tap mutes and stops the sounding song');
+        page + ' decoded: a sound-toggle tap mutes and stops the sounding song');
       ok(t.w.localStorage.getItem(soundKey) === 'off',
-        page + ' later: the mute tap did turn the sound preference off');
+        page + ' decoded: the mute tap did turn the sound preference off');
       t.close();
     }
   }
@@ -316,6 +335,7 @@ function wiring() {
   await drives();
   console.log('opening-song-first-tap: ' + checks + ' checks passed — a ' +
     'sound-toggle tap stops a SOUNDING opening song even in the ' +
-    'first-exercise hurry state (sprites not yet decoded), never ' +
-    'fades or claims a PENDING one, and ordinary taps are unchanged.');
+    'entry-visit hurry state (sprites not yet decoded), never ' +
+    'fades or claims a PENDING one, and selection taps on the ' +
+    'visit leave the song sounding until the visit exit.');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

@@ -210,7 +210,13 @@ async function main() {
     const dom = boot('https://mathachoo.com/test/shape-quest.html');
     const doc = dom.window.document;
     await settle();
-    eq(doc.getElementById('encounter').hidden, false, 'the ordinary session opens on the exercise');
+    /* Arrival Phases (2026-12-31): an ordinary entry opens on
+     * the pattern visit; the exercise is dealt at its exit. */
+    eq(doc.getElementById('encounter').hidden, true, 'the ordinary session opens on the pattern visit');
+    ok(doc.body.classList.contains('pattern-entry'), 'the entry visit stands');
+    doc.getElementById('new-mystery').click();
+    await settle();
+    eq(doc.getElementById('encounter').hidden, false, 'the exercise is dealt at the visit exit');
     eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'the first shape is Circle, and find-shape prompts Tap + its name');
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
@@ -427,6 +433,13 @@ async function prodArrival() {
     const dom = boot('https://mathachoo.com/shape-quest.html' +
       '#v=1&kind=shapes&shape=pentagon&dir=find-name');
     const doc = dom.window.document;
+    await settle();
+    /* The fragment seeds nothing on production: the ordinary
+     * session opens on its entry visit (Arrival Phases,
+     * 2026-12-31), and leaving it deals Circle first. */
+    ok(doc.body.classList.contains('pattern-entry'),
+      'production: the entry visit stands — the fragment seeded nothing');
+    doc.getElementById('new-mystery').click();
     await settle();
     eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'production plays the ordinary session from Circle');
     dom.window.close();

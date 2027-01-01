@@ -72,18 +72,16 @@
    * shown — Matt, 2026-12-28): how the suites observe it. */
   var lastChant = '';
   /* The per-key speech doors: letter NAMES (the minor
-   * keys' taps, a wrong submit's feedback and the correct
-   * submits nothing follows), letter SOUNDS (both
-   * operations' key taps: a tap only hears), whole WORDS
-   * (decoding's picture taps) and the stage-4 blend —
+   * keys' taps, a wrong submit's feedback), letter SOUNDS
+   * (both operations' key taps: a tap only hears), whole
+   * WORDS (decoding's picture taps) and the stage-4 blend —
    * canonical clips through the voices module, or silence.
    * A correct submit that sets a plan off speaks its name
    * as that plan's lead instead — see reading-submit.js.
-   * And every door here takes its OWN token (++), like
-   * every speech start: riding the live chant token made
-   * the tap share whatever was stepping, and the channel's
-   * same-token guard swallowed it whole (device,
-   * 2026-12-29). */
+   * Every door takes its OWN token (++): riding the live
+   * chant token made the tap share whatever was stepping,
+   * and the channel's same-token guard swallowed it whole
+   * (device, 2026-12-29). */
   function speakLetter(kind, key) {
     if (voices && voices.speakLetter) {
       voices.speakLetter(++chantToken, kind, key, null, null, null);
@@ -180,11 +178,10 @@
   var rotation = session.rotation;
   /* ---------- the shared Solve session: Pattern in the mix ----------
    * The page's binding to the shared session's Pattern
-   * strand lives in word-quest-pattern.js (the host over
-   * the shared session, the win settlement, the pattern
-   * entry): word completions settle there at the party,
-   * and the pattern step that follows a counted win is
-   * presented and left through it from the Next handler. */
+   * strand lives in word-quest-pattern.js: completions
+   * settle there at the party, and the pattern steps — the
+   * entry visit at boot, the post-win step — are presented
+   * and left through it from the Next handler. */
   /* The encounter sections, stepped aside for a pattern visit
    * and restored as they stood; the seat uses the suspension. */
   var encounterAside = null;
@@ -199,10 +196,13 @@
     }
     if (arrival) arrival.setSuspended(aside);
   }
+  var visitAttempt = null; // the visit song's attempt handle, captured at the attempt (the deal's fade clears the transport's current handle; the Ask judge still watches the attempt that stood)
   var patternHost = window.WordQuestPattern ? window.WordQuestPattern.create({
     eqbar: document.querySelector('.eqbar'), $: $, doc: document,
     soundOn: function () { return soundOn; },
     reducedMotion: reducedMotion,
+    visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
+      stop: function () { party.fadeOpening(); } },
     /* The strip Undo's return visit (Count's page contract):
      * available while an encounter of this page's own is in
      * progress; leaving it resumes that encounter (Next). */
@@ -330,11 +330,10 @@
   function currentTarget() { return cur.word.units[cur.pos].g.charAt(cur.letterIdx || 0); }
 
   /* ---------- the chant: dispatch, framing, replay ----------
-   * reading-chant.js owns it — the framing gate, the first-tap
-   * rescue, Hear again, and the encounter's opening-song
-   * attempt. The chant token and the chant's text stay here,
-   * shared with the letter speech and the decode/naked
-   * windows, and reach it through these accessors. */
+   * reading-chant.js owns it — the first-tap rescue, Hear
+   * again, and the deal door. The chant token and the
+   * chant's text stay here, shared with the letter speech
+   * and the decode/naked windows, through these accessors. */
   var chant = window.ReadingChant.create({
     words: W, session: session, kb: kb, voices: voices, party: party,
     token: function () { return chantToken; },
@@ -342,8 +341,7 @@
     noteChant: function (text) { lastChant = text; },
     current: function () { return cur; },
     mode: function () { return MODE; },
-    /* The arrival owns the speech button until the session
-     * begins (the Start handoff, either mode), read live. */
+    /* The arrival's claim on the speech button, read live. */
     arrivalPress: function () { return !!(arrival && arrival.press()); },
     judgeEncounter: function (key, handle) { wordStage.judgeEncounterSound(key, handle); },
     seatRender: function () { if (arrival) arrival.renderSeats(); },
@@ -512,9 +510,10 @@
        * visit is the exception: it resumes the encounter it
        * belongs to (Count resumes its exercise the same way) —
        * no rotation advance, no handoff; the banner closes. */
-      var wasReturn = patternHost.leaveVisit() === 'return';
+      var visitKind = patternHost.leaveVisit();
       stopForAdvance();
-      if (wasReturn) {
+      if (visitKind === 'entry') { if (arrival) arrival.begin(); return; }
+      if (visitKind === 'return') {
         hideCelebration();
         /* The resume rides the Stage: same spec, never re-dealt. */
         stage.resume();
@@ -581,7 +580,8 @@
     $: $, session: session, party: party, nextTurn: nextTurn,
     beginArrival: function (openingId) { stage.commitArrival(openingId); },
     soundToggle: soundToggle,
-    judgeSound: function (opening) { wordStage.judgeArrivalSound(opening); },
+    judgeSound: function (opening, stood) { wordStage.judgeArrivalSound(visitAttempt || opening, stood); },
+    presentEntryVisit: function () { return patternHost && (!!planArrival || session.holdStart) && patternHost.presentEntryVisit(); },
     seatApplies: function () { return !$('encounter').hidden && MODE === 'encoding' && !!cur; },
     locked: function () { return chant.replayLocked(); },
     current: function () { return cur; }, mode: function () { return MODE; },

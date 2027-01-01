@@ -133,11 +133,21 @@
          * the strip re-seats over it, carrying the pick the
          * visit made or restored (before 2026-12-30 the strip
          * stayed hidden here until the next exercise). */
-        var wasReturn = patternHost.leaveVisit() === 'return';
+        var visitKind = patternHost.leaveVisit();
         deps.hideCelebration();
-        if (wasReturn) {
+        if (visitKind === 'return') {
           /* The resume rides the Stage: same spec, never re-dealt. */
           stage.resume();
+          return;
+        }
+        if (visitKind === 'entry') {
+          /* The ENTRY visit (Arrival Phases, 2026-12-31): the
+           * exercise this page was entered for has not been
+           * dealt yet — the deal boot deferred is the exit's
+           * whole job. No handoff: the turn that brought the
+           * session here is this page's to play, not the
+           * plan's to advance past. */
+          if (deps.dealEntry) deps.dealEntry(); else stage.deal();
           return;
         }
         /* The visit was this turn's pattern step, so the

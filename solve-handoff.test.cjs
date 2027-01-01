@@ -222,8 +222,14 @@ async function exitDrive() {
     { [PLAN_KEY]: JSON.stringify(plan) });
   const doc = dom.window.document;
   await settle();
+  /* Arrival Phases (2026-12-31): a plan arrival stands the
+   * entry pattern visit first (G2); Circle deals at its exit. */
+  ok(doc.body.classList.contains('pattern-entry'),
+    'drive: the plan arrival stands the entry visit');
+  doc.getElementById('new-mystery').click();
+  await settle();
   eq(doc.getElementById('shape-prompt').textContent, 'circle.',
-    'drive: the plan arrival deals Circle');
+    'drive: the plan arrival deals Circle at the visit exit');
   const expected = await winCircleAndPick(dom, doc);
 
   /* The exit: the shared session must be untouched by it,
@@ -267,6 +273,12 @@ async function returnDrive(exit) {
     { [PLAN_KEY]: JSON.stringify(plan) });
   const dom = bootShape('https://mathachoo.com/test/shape-quest.html', seed);
   const doc = dom.window.document;
+  await settle();
+  /* Arrival Phases (2026-12-31): the plan return stands the
+   * entry visit first; the restored rotation deals at its exit. */
+  ok(doc.body.classList.contains('pattern-entry'),
+    'return: the entry visit stands on the plan return');
+  doc.getElementById('new-mystery').click();
   await settle();
   /* The restored rotation's candidates are Square and
    * Triangle (Circle stands as lastPlayed and is excluded

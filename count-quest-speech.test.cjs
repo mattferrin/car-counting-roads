@@ -83,9 +83,10 @@ const endAllSpeech = makeEndAllSpeech(liveSpeech);
 /* The arrival's Start handoff: the tap fades the song and
  * the exercise's question sounds (count-arrival.js). */
 async function startHandoff(doc, from) {
-  doc.getElementById('chant-replay').click();
+  /* Arrival Phases (2026-12-31): no Start tap exists — a
+   * direct entry's question sounds on its own. */
   await until(() => liveSpeech(from).length === 1,
-    'arrival: the question sounds after the Start handoff');
+    'arrival: the question sounds on its own');
 }
 /* ---------- the page boot (count-quest.test.cjs's own
  * script list, with the fake audio installed) ---------- */
@@ -297,9 +298,9 @@ async function encodingSection() {
       dom.window.CountingQuest.chantVoices.sprites === 'ready',
       'encoding: sprites ready');
     // The arrival owns the first exercise (count-arrival.js):
-    // the Start tap hands off to the chant; ending it opens.
-    eq(dom.window.CountingQuest.arrivalState(), 'song',
-      'arrival: the session opens in the song state');
+    // a direct entry asks in quiet; ending the question opens.
+    eq(dom.window.CountingQuest.arrivalState(), 'question',
+      'arrival: the session opens in the question state');
     await startHandoff(doc, from);
     await endAllSpeech(from);
     await flush();
@@ -422,7 +423,7 @@ async function decodingSection() {
     await until(() => dom.window.CountingQuest.chantVoices &&
       dom.window.CountingQuest.chantVoices.sprites === 'ready',
       'decoding: sprites ready');
-    // The arrival, decoding side: Start hands off to the prompt.
+    // The arrival, decoding side: the prompt sounds on its own.
     await startHandoff(doc, from);
     liveSpeech(from)[0].finish();
     await flush();

@@ -30,21 +30,19 @@
  *    cancel in 0.06s), and fade on continuation / new
  *    narration / mute / page hide (beginMove / stopSpeech /
  *    playFragment entry);
- *  - full-page drives: an ordinary Addition exercise and an
- *    ordinary Subtraction exercise each sing once at the
- *    beginning (the song is sounding over the fresh board,
- *    a move tap stops it, later moves never restart it), the
- *    next exercise after Next sings again under its own
- *    identity, a reload of an untouched exercise (claim
- *    already written, but no move made and no answer
- *    entered) replays it as if new — its claim resets on
- *    the untouched restore — while a reload with board
- *    progress restored does not replay it, a Power follow-up (transfer) round
- *    sings at its beginning, the guided Power of Ten lesson
- *    never sings, a replayed presentation board does not
- *    sing, and an inverse pair sings at stage 1 and again at
- *    the in-place stage 2 under the second stage's own
- *    identity.
+ *  - full-page drives (Arrival Phases, 2026-12-31 — the
+ *    song's home is the pattern visit now): a restored
+ *    ordinary Addition exercise is silent at its beginning
+ *    and its drive's only song sounds on the pattern visit
+ *    after the win, under a visit-scoped claim, with no
+ *    second song at the exit deal; Subtraction the same;
+ *    both reload shapes (untouched and mid-exercise) stay
+ *    silent — a return is a resume, straight to Play; a
+ *    Power follow-up (transfer) round is silent, the
+ *    guided Power of Ten lesson never sings, a replayed
+ *    presentation board does not sing, an inverse pair is
+ *    silent at both stages, and no exercise ever wears the
+ *    retired beat dance.
  * Mocked transport / jsdom establish control flow, not device
  * audio fidelity; the fade's feel is a device verdict. */
 const assert = require('node:assert/strict');
@@ -93,41 +91,43 @@ function wiring() {
   ok(fs.existsSync(path.join(__dirname, 'audio', 'lets-find-out-why-a-major.mp3')) &&
      fs.statSync(path.join(__dirname, 'audio', 'lets-find-out-why-a-major.mp3')).size > 100000,
     'asset present at audio/lets-find-out-why-a-major.mp3');
-  /* startExerciseSong / beginSongDance / stopSongDance /
-   * applySongDanceBeat are single-source in quest-song-dance.js
-   * (slice 10); the pins for the moved bodies read that module,
-   * intent unchanged — the call-site pins below still read the
-   * controllers. */
+  /* startExerciseSong is single-source in quest-song-dance.js
+   * (slice 10); the pins for the moved body read that module —
+   * the call-site pins below still read the controllers.
+   * Arrival Phases (2026-12-31): the body is the arrival
+   * BOUNDARY only — it attempts no song (the song's home is
+   * the pattern visit, attempted through the controllers'
+   * patternSong hooks in the PowerOfTen create options) —
+   * and the beat dance left with the song. */
   const sd = read('quest-song-dance.js');
   for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = read(f);
-    ok(sd.includes('function startExerciseSong(untouchedRestore)'), f + ': start trigger helper present');
-    ok(sd.includes('questAudio.playFindOutWhy()'), f + ': trigger attempts the song');
+    ok(sd.includes('function startExerciseSong()'), f + ': start boundary helper present');
+    ok(!sd.includes('playFindOutWhy'), f + ': the boundary attempts no song — deals are quiet');
     ok(sd.includes('questAudio.setJingleExercise(currentExerciseId())'),
-      f + ': trigger scopes the song to the current exercise first');
-    ok(src.includes('startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered())'),
-      f + ': newProblem tail trigger — guided Power lesson and mid-exercise restores excluded, untouched restores marked for the claim reset');
-    ok(read('quest-keypad.js').includes('function answerEntered()') &&
-       sd.includes('questAudio.resetFindOutWhyClaim()'),
-      f + ': untouched-restore detection (no answer entered; answerEntered single-source in quest-keypad.js, slice 8) and the claim reset are wired');
+      f + ': the boundary still points the audio layer at the current exercise');
+    ok(src.includes('startExerciseSong()'),
+      f + ': newProblem tail calls the boundary with no song-claim argument');
+    ok(src.includes('patternSong: function (key)') &&
+       src.includes('questAudio.playFindOutWhy()') &&
+       src.includes("questAudio.setJingleExercise('visit-' + key)") &&
+       src.includes('questAudio.resetFindOutWhyClaim()'),
+      f + ': the visit attempt is wired in the PowerOfTen hooks — fresh claim, visit scope, the transport attempt');
+    ok(src.includes('patternSongStop: function ()') &&
+       src.includes('questAudio.fadeFindOutWhy()'),
+      f + ': the visit stop fades the song through the transport');
     ok(src.includes("document.addEventListener('click', function (e) {") &&
        !src.includes("t.closest && t.closest('button')") && src.includes('questAudio.fadeFindOutWhy()'),
       f + ': any-tap tap-to-end click listener present — the trigger is the interaction, not a <button> element (the board\u2019s cars and counting/quantity cards are plain elements; 2026-12-31)');
-    ok(sd.includes('FIND_OUT_WHY_BEAT_MS = 574'),
-      f + ': the beat grid is 574ms (~104 BPM)');
-    ok(sd.includes('function beginSongDance(durationMs)') &&
-       sd.includes('function stopSongDance()') &&
-       sd.includes('if (started) beginSongDance(handle.durationMs);'),
-      f + ': the dance begins from the transport handle\'s start resolution, anchored to actual playback');
-    ok(sd.includes('if (reducedMotion()) return;'),
-      f + ': reduced motion never dances');
-    ok(src.includes('stopSongDance(); // the tap ends the dance with the song'),
-      f + ': a button tap stops the dance with the song');
-    ok(src.includes("stopSongDance(); // a new problem ends any previous exercise's beat dance"),
-      f + ': a new problem stops any previous dance');
+    ok(src.includes("document.body.classList.contains('pattern-entry')"),
+      f + ': the tap-to-end listener exempts the pattern visit — taps there are selection, and the song sings through them');
+    ok(!sd.includes('beginSongDance') && !sd.includes('stopSongDance') &&
+       !sd.includes('applySongDanceBeat') && !sd.includes('FIND_OUT_WHY_BEAT_MS') &&
+       !src.includes('stopSongDance') && !src.includes('beginSongDance'),
+      f + ': the beat dance is gone from the factory and both controllers');
     ok(src.split('startExerciseSong(').length - 1 === 1 &&
        sd.split('startExerciseSong(').length - 1 === 1,
-      f + ': exactly one definition (in quest-song-dance.js, slice 10) and one trigger call site (the newProblem tail)');
+      f + ': exactly one definition (in quest-song-dance.js, slice 10) and one call site (the newProblem tail)');
   }
   /* Warming (2026-12-25, entry-song device fix): the opening
    * song is the one song whose trigger is an exercise's first
@@ -153,14 +153,11 @@ function wiring() {
     'the win sequence warms the next exercise\'s opening song beside the celebration song');
   const qc = read('quest-celebration.js');
   ok(!qc.includes('findOutWhy') && !qc.includes('find-out-why'),
-    'the celebration has no start-song handling — the song belongs to exercise beginnings only');
+    'the celebration has no start-song handling — the song belongs to pattern visits only');
   const base = read('counting-base.css');
-  ok(base.includes('.equation.eq-dancing > span.eq-featured') &&
-     base.includes('.equation.eq-dancing.eq-accent > span') &&
-     base.includes('perspective(300px) translateY(-.09em) rotateY(-15deg) rotate(-2deg) scale(1.07)'),
-    'counting-base.css carries the gentle transform-only dance (featured wave + phrase accent), angled in depth');
-  ok(base.includes('@media (prefers-reduced-motion: reduce)'),
-    'the dance CSS is reduced-motion guarded');
+  ok(!base.includes('eq-dancing') && !base.includes('eq-featured') &&
+     !base.includes('eq-accent'),
+    'counting-base.css carries no beat-dance rules — the dance retired with the arrival song');
   ok(!read('free-play-controller.js').includes('eq-dancing') &&
      !read('free-play-controller.js').includes('songDance'),
     'Explore has no beat-dance wiring');
@@ -596,32 +593,24 @@ function applySnap(w, snap) {
 }
 
 async function drives() {
-  /* (a) Ordinary Addition 10+3: the song starts once over
-   * the fresh board; a move tap stops it (its source is
-   * stopped, the fade scheduled by the transport); it never
-   * restarts in the exercise, not even at the celebration;
-   * and the next exercise after Next sings again under its
-   * own identity. */
+  /* (a) Ordinary Addition 10+3, booted on its committed
+   * exercise (a restore): NO song at the beginning — a
+   * restore goes straight to Play (Arrival Phases,
+   * 2026-12-31). The song's only sounding in the whole
+   * drive is on the pattern visit after the win: it sounds
+   * there, under a visit-scoped claim, and the deal at the
+   * visit's exit attempts no second song. */
   {
     const t = bootQuestPage('addition',
       { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null);
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-      'addition: exercise rests ready with the song sounding');
-    ok(t.songs.length === 1, 'addition: start song heard exactly once at the beginning');
-    ok(t.w.sessionStorage.getItem(CLAIM + 'test-session:1') === '1',
-      'addition: claim written under the exercise id');
+    await until(t, () => t.d.body.dataset.phase === 'ready',
+      'addition: restored exercise rests ready');
+    await pump(t, 600);
+    ok(t.songs.length === 0, 'addition: no song at a restored exercise\'s beginning');
+    ok(claimKeys(t).length === 0, 'addition: no claim written at the deal');
     ok(t.d.querySelector('#left-num').textContent === '10' &&
        t.d.querySelector('#right-num').textContent === '3',
-      'addition: board shows the fresh problem while the song sounds');
-    const songSrc = t.songs[0].source;
-    ok(songSrc && !songSrc.stopped, 'addition: song is sounding before any tap');
-    const btn = t.d.querySelector('.choice-btn');
-    ok(!!btn, 'addition: a move choice is offered');
-    btn.click();
-    await flush();
-    ok(songSrc.stopped === true, 'addition: the move tap stops the song (tap-to-end fade)');
-    await until(t, () => t.d.body.dataset.phase === 'ready', 'addition: move settles');
-    ok(t.songs.length === 1, 'addition: no restart after the move');
+      'addition: board shows the problem, in quiet');
     t.endSongs = true;
     for (let i = 0; i < 24 && t.d.body.dataset.phase !== 'complete'; i++) {
       const b = [...t.d.querySelectorAll('.choice-btn')].find((x) => !x.disabled);
@@ -631,80 +620,76 @@ async function drives() {
         'addition: solving move settles');
     }
     ok(t.d.body.dataset.phase === 'complete', 'addition: exercise completed');
-    ok(t.songs.length === 1, 'addition: no song at the celebration');
+    ok(t.songs.length === 0, 'addition: no song at the celebration either');
     await until(t, () => {
       const r = t.d.querySelector('#review-next');
       return (r && !r.hidden && !r.disabled) || !t.d.querySelector('#new-mystery').disabled;
     }, 'addition: banner settles to review or continuation');
     const reviewNext = t.d.querySelector('#review-next');
     if (reviewNext && !reviewNext.hidden && !reviewNext.disabled) reviewNext.click();
+    await until(t, () => t.d.body.classList.contains('pattern-entry') && t.songs.length >= 1,
+      'addition: the pattern visit stands after the win, and the song sounds on it');
+    ok(t.songs.length === 1, 'addition: the visit song is the drive\'s only song');
+    const keys = claimKeys(t);
+    ok(keys.length === 1 && keys[0].includes('visit'),
+      'addition: the one claim is the visit\'s, scoped to the visit');
     await until(t, () => !t.d.querySelector('#new-mystery').disabled,
-      'addition: Next enabled after the celebration');
+      'addition: Next enabled on the visit');
     t.d.querySelector('#new-mystery').click();
-    await until(t, () => t.songs.length === 2 || t.w.__questForward,
-      'addition: the next exercise begins');
-    if (t.w.__questForward) {
-      ok(true, 'addition: next exercise continues on the other Solve page (' +
-        t.w.__questForward + ') — its beginning sings there under the same trigger');
-    } else {
-      ok(t.songs.length === 2, 'addition: the next exercise sings again');
-      ok(claimKeys(t).length === 2, 'addition: two exercises, two claims');
-    }
+    await until(t, () => t.d.body.dataset.phase === 'ready',
+      'addition: the next exercise deals at the visit exit');
+    await pump(t, 600);
+    ok(t.songs.length === 1, 'addition: the deal attempts no second song');
     t.close();
   }
   /* (b) Ordinary Subtraction 13-3: same shape on the
-   * cancellation controller. */
+   * cancellation controller — a restore, silent. */
   {
     const t = bootQuestPage('cancellation',
       { kind: 'ordinary', operation: 'cancellation', a: 13, b: 3 }, null);
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-      'subtraction: exercise rests ready with the song sounding');
-    ok(t.songs.length === 1, 'subtraction: start song heard exactly once at the beginning');
-    ok(t.w.sessionStorage.getItem(CLAIM + 'test-session:1') === '1',
-      'subtraction: claim written under the exercise id');
-    const songSrc = t.songs[0].source;
+    await until(t, () => t.d.body.dataset.phase === 'ready',
+      'subtraction: restored exercise rests ready');
+    await pump(t, 600);
+    ok(t.songs.length === 0, 'subtraction: no song at the beginning');
+    ok(claimKeys(t).length === 0, 'subtraction: no claim written at the deal');
     const btn = t.d.querySelector('.choice-btn');
     ok(!!btn, 'subtraction: a move choice is offered');
     btn.click();
-    await flush();
-    ok(songSrc.stopped === true, 'subtraction: the move tap stops the song (tap-to-end fade)');
     await until(t, () => t.d.body.dataset.phase === 'ready', 'subtraction: move settles');
-    ok(t.songs.length === 1, 'subtraction: no restart after the move');
+    ok(t.songs.length === 0, 'subtraction: no song after the move either');
     t.close();
   }
-  /* (c) Reloads of the same exercise: (c1) the claim is
-   * already written but the exercise is UNTOUCHED (the song
-   * played, no move made, no answer entered) — that is an
-   * initial-state restore, so the claim resets and the song
-   * replays as if new (Matt, 2026-12-24); (c2) board
-   * progress was restored mid-exercise — that restore stays
-   * silent. Both boot a fresh window on the exact storage
-   * the first window left behind. */
+  /* (c) Reloads of the same exercise: (c1) an untouched
+   * restore and (c2) a mid-exercise restore — BOTH stay
+   * silent (the untouched-restore claim-reset replay is
+   * retired with the arrival song: a return is a resume,
+   * and a resume goes straight to Play). Both boot a fresh
+   * window on the exact storage the first window left. */
   {
     const t = bootQuestPage('addition',
       { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null);
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-      'reload c1: exercise rests ready with the song sounding');
-    ok(t.songs.length === 1, 'reload c1: song played in the first window');
+    await until(t, () => t.d.body.dataset.phase === 'ready',
+      'reload c1: exercise rests ready');
+    await pump(t, 600);
+    ok(t.songs.length === 0, 'reload c1: no song in the first window');
     const snap = dumpStorage(t.w);
     t.close();
     const t2 = bootQuestPage('addition',
       { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null,
       { applyStorage: (w) => applySnap(w, snap) });
-    await until(t2, () => t2.d.body.dataset.phase === 'ready' && t2.songs.length >= 1,
-      'reload c1: untouched restore rests ready with the song sounding again');
-    ok(t2.songs.length === 1,
-      'reload c1: the untouched restore replays the song (its claim reset on return)');
-    ok(t2.w.sessionStorage.getItem(CLAIM + 'test-session:1') === '1',
-      'reload c1: the replay re-claims the exercise slot at its start');
+    await until(t2, () => t2.d.body.dataset.phase === 'ready',
+      'reload c1: untouched restore rests ready');
+    await pump(t2, 600);
+    ok(t2.songs.length === 0,
+      'reload c1: the untouched restore does not replay any song');
+    ok(claimKeys(t2).length === 0, 'reload c1: no claim written on return');
     t2.close();
   }
   {
     const t = bootQuestPage('addition',
       { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null);
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-      'reload c2: exercise rests ready with the song sounding');
-    ok(t.songs.length === 1, 'reload c2: song played in the first window');
+    await until(t, () => t.d.body.dataset.phase === 'ready',
+      'reload c2: exercise rests ready');
     const btn = t.d.querySelector('.choice-btn');
     btn.click();
     await until(t, () => t.d.body.dataset.phase === 'ready', 'reload c2: move settles');
@@ -726,21 +711,21 @@ async function drives() {
   }
   /* (d) Power follow-up (transfer) round 37-24 in
    * Subtraction: an ordinary exercise through the follow-up
-   * path, so its beginning sings, claimed under the
-   * transfer exercise's own identity. */
+   * path — dealt in quiet like every exercise now; no song
+   * at its beginning, no claim. */
   {
     const t = bootQuestPage('cancellation',
       { kind: 'transfer', operation: 'cancellation', a: 37, b: 24 },
       { kind: 'transfer', operation: 'cancellation',
         problem: { operation: 'cancellation', a: 37, b: 24 } });
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-      'transfer: round rests ready with the song sounding');
+    await until(t, () => t.d.body.dataset.phase === 'ready',
+      'transfer: round rests ready');
+    await pump(t, 600);
     ok(t.d.querySelector('#eq-a').textContent === '37' &&
        t.d.querySelector('#eq-b').textContent === '24',
       'transfer: follow-up problem on the board');
-    ok(t.songs.length === 1, 'transfer: start song plays at the follow-up round\'s beginning');
-    ok(t.w.sessionStorage.getItem(CLAIM + 'test-session:1') === '1',
-      'transfer: claim made under the transfer exercise identity');
+    ok(t.songs.length === 0, 'transfer: no song at the follow-up round\'s beginning');
+    ok(claimKeys(t).length === 0, 'transfer: no claim written');
     t.close();
   }
   /* (e) The guided Power of Ten lesson itself (31-3): no
@@ -809,10 +794,9 @@ async function drives() {
   }
 
   /* (g) An inverse pair (10+3 on the Addition page, the
-   * canonical fixed pair): stage 1 sings at its beginning;
-   * solving it and tapping Next changes stage in place, and
-   * stage 2 — a new exercise under its own identity —
-   * sings again. Two beginnings, two claims. */
+   * canonical fixed pair): NEITHER stage sings at its
+   * beginning — a stage change is a deal like any other,
+   * and deals are quiet. No claims. */
   {
     const session = freshSession(false);
     session.pattern = PatternVictories.createState();
@@ -822,18 +806,19 @@ async function drives() {
       { query: '?theme=cars&inverse=add',
         operations: { addition: true, cancellation: true },
         sessionOverride: session });
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-      'inverse: stage 1 rests ready with the song sounding');
-    ok(t.songs.length === 1, 'inverse: stage 1 sings at its beginning');
+    await until(t, () => t.d.body.dataset.phase === 'ready',
+      'inverse: stage 1 rests ready');
+    await pump(t, 600);
+    ok(t.songs.length === 0, 'inverse: stage 1 is silent at its beginning');
     ok(t.d.querySelector('.quantities').dataset.inverseStage === '1',
       'inverse: stage 1 on the board');
-    ok(claimKeys(t).length === 1, 'inverse: one claim after stage 1');
+    ok(claimKeys(t).length === 0, 'inverse: no claim after stage 1');
     const move3 = t.d.querySelector('.choice-btn[data-choice-k="3"]');
     ok(!!move3, 'inverse: the full move is offered');
     move3.click();
     await until(t, () => t.d.body.dataset.phase === 'complete',
       'inverse: stage 1 completes', 120000);
-    ok(t.songs.length === 1, 'inverse: no second song at the stage 1 celebration');
+    ok(t.songs.length === 0, 'inverse: no song at the stage 1 celebration');
     await until(t, () => {
       const r = t.d.querySelector('#review-next');
       return (r && !r.hidden && !r.disabled) || !t.d.querySelector('#new-mystery').disabled;
@@ -843,22 +828,16 @@ async function drives() {
     await until(t, () => !t.d.querySelector('#new-mystery').disabled,
       'inverse: Next enabled after stage 1');
     t.d.querySelector('#new-mystery').click();
-    await until(t, () => t.songs.length >= 2, 'inverse: stage 2 sings at its beginning', 60000);
-    ok(t.songs.length === 2, 'inverse: stage 2 sings again');
-    ok(t.d.querySelector('.quantities').dataset.inverseStage === '2',
-      'inverse: stage 2 on the same board');
-    const keys = claimKeys(t);
-    ok(keys.length === 2 && keys[0] !== keys[1],
-      'inverse: two claims under the two stages\' own identities');
+    await until(t, () => t.d.querySelector('.quantities').dataset.inverseStage === '2',
+      'inverse: stage 2 deals in place', 60000);
+    await pump(t, 600);
+    ok(t.songs.length === 0, 'inverse: stage 2 is silent at its beginning too');
+    ok(claimKeys(t).length === 0, 'inverse: no claims under either stage');
     t.close();
   }
-  /* (h) The beat dance: while the song sounds, the equation
-   * steps on the 574ms grid anchored to the song's actual
-   * start — wave a → op → b → = → ?, a rest beat, one
-   * all-together phrase accent, a rest, then the cycle
-   * repeats. A button tap settles it with the song; the
-   * song's natural end settles it too. No song → no dance;
-   * reduced motion → the song plays but never dances. */
+  /* (h) The beat dance is GONE with the arrival song: no
+   * exercise ever wears the dance classes, at any motion
+   * preference — the equation stands whole and still. */
   function danceState(t) {
     const eqEl = t.d.querySelector('.equation');
     const els = [t.d.querySelector('#eq-a'),
@@ -876,78 +855,13 @@ async function drives() {
     const t = bootQuestPage('addition',
       { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null,
       { fullMotion: true });
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1 &&
-      danceState(t).dancing, 'dance: exercise ready, song sounding, dance started');
-    let s = danceState(t);
-    ok(s.dancing && s.featured === 0 && !s.accent,
-      'dance: beat 0 features the first operand, anchored to the song start');
-    const expected = [1, 2, 3, 4, -1, -2, -1, 0];
-    for (let i = 0; i < expected.length; i++) {
-      await pump(t, 574);
-      s = danceState(t);
-      if (expected[i] === -2) {
-        ok(s.dancing && s.accent && s.featured === -1,
-          'dance: the phrase accent pulses everything together, nothing singled out');
-      } else if (expected[i] === -1) {
-        ok(s.dancing && !s.accent && s.featured === -1,
-          'dance: beat ' + (i + 1) + ' rests — no element featured, no accent');
-      } else {
-        ok(s.dancing && !s.accent && s.featured === expected[i],
-          'dance: beat ' + (i + 1) + ' features element ' + expected[i] + ' on the 574ms grid');
-      }
-    }
-    const songSrc = t.songs[0].source;
-    t.d.querySelector('#sound-toggle').click();
-    await flush();
-    s = danceState(t);
-    ok(!s.dancing && s.featured === -1 && !s.accent,
-      'dance: a button tap settles the dance at once, inside the tap-to-end fade');
-    ok(songSrc.stopped === true, 'dance: the same tap stopped the song');
-    t.close();
-  }
-  {
-    const t = bootQuestPage('addition',
-      { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null,
-      { fullMotion: true });
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1 &&
-      danceState(t).dancing, 'dance-end: song sounding, dance running');
-    await pump(t, 1200);
-    ok(danceState(t).dancing, 'dance-end: still dancing mid-song');
-    if (t.songs[0].onend) t.songs[0].onend();
-    await pump(t, 400);
-    const s = danceState(t);
-    ok(!s.dancing && s.featured === -1 && !s.accent,
-      'dance-end: the song ending settles the dance to exact rest');
-    t.close();
-  }
-  {
-    // A claimed exercise presented again MID-exercise (board
-    // progress restored) stays silent — the untouched-restore
-    // reset does not apply — so there is no dance either.
-    const t = bootQuestPage('addition',
-      { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null,
-      { fullMotion: true, preClaims: [CLAIM + 'test-session:1'],
-        applyStorage: (w) => w.sessionStorage.setItem(
-          'mathachoo:board:quest-profile:/test/:default:test-session:1',
-          JSON.stringify({ moves: [3] })) });
     await until(t, () => t.d.body.dataset.phase === 'ready',
-      'dance-nosong: mid-exercise restore rests ready');
+      'no-dance: exercise rests ready');
     await pump(t, 2500);
-    ok(t.songs.length === 0, 'dance-nosong: the mid-exercise restore stays silent');
+    ok(t.songs.length === 0, 'no-dance: no song sounds over the exercise');
     const s = danceState(t);
     ok(!s.dancing && s.featured === -1 && !s.accent,
-      'dance-nosong: no song, no dance');
-    t.close();
-  }
-  {
-    const t = bootQuestPage('addition',
-      { kind: 'ordinary', operation: 'addition', a: 10, b: 3 }, null);
-    await until(t, () => t.d.body.dataset.phase === 'ready' && t.songs.length >= 1,
-      'dance-rm: the song plays under reduced motion');
-    await pump(t, 1500);
-    const s = danceState(t);
-    ok(!s.dancing && s.featured === -1 && !s.accent,
-      'dance-rm: reduced motion never dances');
+      'no-dance: the equation stands whole and still — no dance classes, ever');
     t.close();
   }
 }
@@ -958,10 +872,9 @@ async function drives() {
   await drives();
   console.log('Find Out Why passed: ' + checks + ' checks — wiring, ' +
     'once-per-exercise transport with the 0.4s tap-to-end fade, and ' +
-    'full-page drives (ordinary addition + subtraction beginnings, ' +
-    'next exercise, both reload shapes, Power follow-up included, ' +
-    'guided Power lesson and presentation boards excluded, inverse ' +
-    'pair singing at both stages, and the 574ms beat dance: the ' +
-    'equation wave on the song\'s grid, tap/end settle, no dance ' +
-    'without the song or under reduced motion).');
+    'full-page drives (quiet deals everywhere: restores, both reload ' +
+    'shapes, the Power follow-up, inverse stages; the song only on ' +
+    'the pattern visit, visit-scoped, with no second song at the ' +
+    'deal; the guided Power lesson and presentation boards silent; ' +
+    'the beat dance retired).');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
