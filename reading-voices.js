@@ -523,7 +523,7 @@
     return { speakChantFor: chants.speakChantFor, speakRivalResponse: chants.speakRivalResponse,
       speakCorrectResponse: chants.speakCorrectResponse, speakLetter: letters.speakLetter,
       speakBlend: letters.speakBlend, speakWord: letters.speakWord, speakPhrase: letters.speakPhrase,
-      speakGuidedTap: letters.speakGuidedTap, loadEssential: loadEssential, resetCtx: resetCtx, warm: warm, stop: stop, audioClock: audioClock };
+      speakGuidedTap: letters.speakGuidedTap, speakReplay: letters.speakReplay, loadEssential: loadEssential, resetCtx: resetCtx, warm: warm, stop: stop, audioClock: audioClock };
   }
 
   /* ================= chant calls =================
