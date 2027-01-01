@@ -402,8 +402,7 @@
     var chant = ChantApi ? ChantApi.create({
       transport: transport, beginUtterance: beginUtterance, alive: alive,
       soundOn: soundOn, ensureCtx: ensureCtx, warm: warm,
-      playBuffer: playBuffer, slice: slice, later: later,
-      chantReady: chantReady
+      playBuffer: playBuffer, slice: slice, later: later, chantReady: chantReady
     }) : null;
     var runPlan = chant ? chant.runPlan : function (s, token, plan, a, b, cbs) { if (cbs && cbs.done) cbs.done(); };
     var speakChantFor = chant ? chant.speakChantFor : function (t, n, a, b, cbs) { if (cbs && cbs.done) cbs.done(); };
