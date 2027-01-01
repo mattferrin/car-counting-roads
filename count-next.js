@@ -90,6 +90,10 @@
         arrival: !!deps.arrival() && !deps.arrivalDone() };
     }
     function paintTurn(spec) {
+      /* Entry specs paint through the pattern host (the
+       * visit is its surface); only a dealt exercise
+       * paints here — the same split as Word's arrival. */
+      if (spec.kind === 'entry') return;
       /* The session's first turn is the ARRIVAL: its
        * question is deferred to the arrival module (the
        * quiet Ask sequencer). Later turns ask at once. */

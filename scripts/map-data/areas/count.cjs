@@ -54,6 +54,7 @@ const AREA = {
       'count-calculator-box.test.cjs',
       'counting-praise.test.cjs',
       'count-arrival.test.cjs', 'counting-alpha.test.cjs', 'age-band-scheduler.test.cjs',
+      'solve-entry-gate.test.cjs',
       'song-yield.test.cjs',
       'counting-silent-settle.test.cjs',
       // Cross-claim (home in the quest area): the tap-speech
@@ -85,6 +86,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'count-submit-exclusion.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count entry package: clear-on-wrong-submit and auto-replace as separate pins, wrong-value exclusion in both deal shapes and decoding, hearing never ends on the pad keys and the spent decoding chip, the ledger exclusion-only with the hear-once book retired, Delete and first-submit scoring unchanged)' },
 { file: 'count-arrival.js', reason: 'count silo subject at the root: Count Solve’s session arrival (the opening song, then the question, then the input — Start once, then Hear again on the one question button), loaded by count-quest.html at the slice root path' },
 { file: 'count-arrival.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve arrival drives: song→question ordering on the sources, the Start handoff, the speaking cue, the input reveal, the replay lock, the state-link holds)' },
+{ file: 'solve-entry-gate.test.cjs', reason: 'count silo suite (cross-claimed by Shapes/Word drives): the Solve subject pages’ startup gate while the entry visit stands — the first-commit entry spec releases it, pinned on the real Count arrival/natural/encode-zero entries, the Shapes natural entry, and the Word arrival control' },
 { file: 'count-entry-display.js', reason: 'count silo subject at the root: Count Solve’s entry display (the equation’s slots and the calculator box’s entry-strip repeat, rendered from the one encounter state), loaded by count-quest.html at the slice root path' },
 { file: 'count-pad.js', reason: 'count silo subject at the root: the Count Solve encoding digit pad (both entry modes: direct commit and staged composition) as a factory over the page controller’s live state, loaded by count-quest.html at the slice root path' },
 { file: 'counting-bank.js', reason: 'count silo subject at the root: the Count Solve number bank (names, the counted sequence, the chant as data, rivals), loaded by count-quest.html and by the gate (for the settings examples) at the slice root path' },

@@ -75,6 +75,10 @@
         stage: entry ? entry.stage : null, arrival: isArrival };
     }
     function paintTurn(spec) {
+      /* Entry specs paint through the pattern host (the
+       * visit is its surface); only a dealt exercise
+       * paints here — the same split as Word's arrival. */
+      if (spec.kind === 'entry') return;
       deps.startEncounter(spec.exerciseId, spec.arrival);
       if (spec.arrival) deps.beginArrival();
       else deps.openPhase();
