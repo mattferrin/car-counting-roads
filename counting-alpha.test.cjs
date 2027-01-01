@@ -39,7 +39,12 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js',
+  /* The page's seasonal stack, in its page order (2026-12-31):
+   * the pattern palette's atomic-reveal gate settles on the
+   * loader's marker, so a boot without the loader would leave
+   * the palette waiting on a season that can never settle. */
+  'seasonal-calendar.js', 'holiday-engine.js', 'holiday-effects.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url, rngValue) {

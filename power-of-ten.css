@@ -1095,6 +1095,27 @@ body.fusion-focus .burst {
 .pattern-play-tray {
   display: flex; flex-wrap: wrap; gap: 8px;
 }
+/* The palette's loading treatment while the seasonal set is
+ * still settling (atomic-reveal gate, 2026-12-31): a neutral
+ * ring in the palette's own space, deliberately not shaped
+ * like an option — no piece, real or fake, is shown until the
+ * whole set can paint at once. */
+.pattern-play-palette-loading {
+  min-height: 52px;
+  display: flex; align-items: center; justify-content: center;
+}
+.pattern-play-palette-loading::after {
+  content: ''; width: 26px; height: 26px; border-radius: 50%;
+  border: 3px solid var(--mh-control-line);
+  border-top-color: var(--mh-muted, #7a8a94);
+  animation: pattern-palette-spin 0.9s linear infinite;
+}
+@keyframes pattern-palette-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pattern-play-palette-loading::after { animation: none; }
+}
 .pattern-play-choice {
   width: 52px; height: 52px; border-radius: 16px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
