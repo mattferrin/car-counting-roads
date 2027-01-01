@@ -36,13 +36,13 @@ const AREA = {
       // Cross-claims (homes in count / word / the quest area;
       // the Shape page loads all seven — see the header).
       'counting-bank.js', 'counting-voices.js', 'counting-numbers.js',
-      'reading-rotation.js', 'reading-submit.js',
+      'reading-rotation.js', 'rotation-progress.js', 'reading-submit.js',
       'word-quest-celebration.js', 'little-treasures.css',
     ],
     suites: [
       'shapes-bank.test.cjs', 'shape-quest.test.cjs', 'shape-quest-hearing.test.cjs',
       'shape-quest-chant-voices.test.cjs',
-      'audio-load-settle.test.cjs',
+      'audio-load-settle.test.cjs', 'age-band-scheduler.test.cjs',
       // Cross-claimed (homes in the quest/site areas): floor-absence
       // boots all three Solve subject pages, Shape Solve included —
       // the one-line prompt change (#410) removed the .equation

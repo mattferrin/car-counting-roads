@@ -40,7 +40,7 @@ const AREA = {
       'counting-alpha.js', 'counting-numbers.js',
       // Cross-claims (homes in word / the quest area; the Count
       // page loads all four — see the header).
-      'reading-rotation.js', 'word-quest-celebration.js',
+      'reading-rotation.js', 'rotation-progress.js', 'word-quest-celebration.js',
       'little-treasures.css', 'number-pad.css',
     ],
     suites: [
@@ -50,7 +50,7 @@ const AREA = {
       'count-submit-exclusion.test.cjs',
       'count-calculator-box.test.cjs',
       'counting-praise.test.cjs',
-      'count-arrival.test.cjs', 'counting-alpha.test.cjs',
+      'count-arrival.test.cjs', 'counting-alpha.test.cjs', 'age-band-scheduler.test.cjs',
       'song-yield.test.cjs',
       'counting-silent-settle.test.cjs',
     ],

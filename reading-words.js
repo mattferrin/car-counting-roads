@@ -458,7 +458,47 @@
       return blank ? '_' + w.word.slice(1) : w.word; }).join(' \u00b7 ');
   }
 
+  /* The difficulty ladder, declared once, in this subject's
+   * own terms: (sound-count × pattern-tier) bands. The age
+   * presets (age-presets.js) pick a band of rungs per
+   * operation; the band is the WORKING SET — where in the
+   * eligible span the child's words live — while the span
+   * itself stays the eligibility ceiling. Reading (decoding)
+   * runs about one band ahead of building (encoding) at
+   * every age, the presets' own picks; the ladder is the
+   * shared staircase both climb. w7 (6 sounds) is declared
+   * ahead of its content: no word carries 6 sounds yet, so
+   * the rung stands empty until the word-bank build lands —
+   * an empty rung is a destination, not an error. */
+  var LADDER_RUNGS = {
+    w1: { sounds: [3], tiers: [1] },
+    w2: { sounds: [3], tiers: [2] },
+    w3: { sounds: [3], tiers: [3, 4] },
+    w4: { sounds: [4], tiers: [1, 2] },
+    w5: { sounds: [4], tiers: [3, 4] },
+    w6: { sounds: [5], tiers: [1, 2, 3, 4] },
+    w7: { sounds: [6], tiers: [1, 2, 3, 4] }
+  };
+  var LADDER_ORDER = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'];
+  function ladderItems(rungIds) {
+    var wanted = {};
+    (rungIds || []).forEach(function (id) {
+      var rung = LADDER_RUNGS[id];
+      if (rung) wanted[id] = rung;
+    });
+    return WORDS.filter(function (w) {
+      return Object.keys(wanted).some(function (id) {
+        var rung = wanted[id];
+        return rung.sounds.indexOf(w.sounds) !== -1 &&
+          rung.tiers.indexOf(w.tier) !== -1;
+      });
+    }).map(function (w) { return w.id; });
+  }
+  var LADDER = { rungs: LADDER_RUNGS, order: LADDER_ORDER,
+    itemsFor: ladderItems };
+
   var api = { ROWS: ROWS, WORDS: WORDS, TIER_NAMES: TIER_NAMES,
+    LADDER: LADDER,
     bankListText: bankListText, wordById: wordById,
     windowsFor: windowsFor, pickWindow: pickWindow,
     keyCoord: keyCoord, rowNeighbours: rowNeighbours,
