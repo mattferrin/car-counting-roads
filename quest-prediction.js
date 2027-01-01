@@ -265,6 +265,17 @@
        * (quest-keypad.js): it leaves as the convergence
        * beat starts, not when the dialog closes. */
       deps.renderKeypad();
+      /* A correct guess IS the submission (Matt,
+       * 2026-12-31, the Super Mystery report): the pattern
+       * slot settles at this beat, so the strip's Undo/Redo
+       * return leaves now — not at the win presentation
+       * after the chest beat, the answer flight and the
+       * auto-demo, through all of which it stood visible
+       * but unusable while the celebration took over. */
+      var powerTen = deps.getPowerTen();
+      if (powerTen && powerTen.settlePatternSlot) {
+        powerTen.settlePatternSlot();
+      }
       recordGuessObservation(true);
       var winningProblem = deps.getSolution();
       var totalMoves = deps.getSolution().moves.length;

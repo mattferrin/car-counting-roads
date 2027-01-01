@@ -28,6 +28,7 @@ module.exports = {
   suites: [
     'pattern-stash.test.cjs', 'pattern-rework.test.cjs',
     'pattern-display.test.cjs', 'pattern-undo-return.test.cjs',
+    'pattern-submit-hide.test.cjs',
     'pattern-strip-face.test.cjs', 'pattern-redo-reliability.test.cjs',
     'pattern-celebration.test.cjs', 'pattern-power.test.cjs',
     'pattern-power-strip.test.cjs',
