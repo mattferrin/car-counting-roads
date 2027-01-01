@@ -62,7 +62,22 @@
  *   solve-moves: p50 13 ms, p95 606 ms, 9 samples over
  *     250 ms, worst 30.6 s (counting sync + win beats).
  *   arrival: ~22 s throttled / ~14 s unthrottled in this
- *     rig — reported, not gated (above). */
+ *     rig — reported, not gated (above).
+ *
+ * MOVE-COST PINS (Stage 0 of the retained-scene plan,
+ * 2026-12-31): the solve-moves scenario additionally reports,
+ * for its FIRST move only, the two counters the scene work is
+ * judged by — (a) the CDP Performance diff across the move
+ * (RecalcStyleDuration / LayoutDuration / ScriptDuration:
+ * where the move's main-thread time actually sits), and
+ * (b) a layout-read counter (Element.prototype
+ * .getBoundingClientRect wrapped before any page script
+ * runs; reset at the click, read when the move settles).
+ * The scoping measurement (scene-perf-measure/PLAN.md) put
+ * one Solve move at ~100 layout reads with style recalc
+ * ~12x the script time; Stage 1 (cached board geometry)
+ * is judged by these two numbers moving. Report-only, like
+ * every v1 timing number here — no gate. */
 const { runScenarios, seedStore } = require('./playtest-rig.cjs');
 const { PROFILE } = require('./floor-profile.cjs');
 const { seedParentConfig } = require('../quest-test-harness.cjs');
@@ -72,13 +87,28 @@ const SHOTS = process.env.FLOOR_SHOTS || '/tmp/floor-budgets';
 const B = PROFILE.budgets;
 
 const SAMPLER = `(() => {
-  window.__floor = { lat: [] };
+  window.__floor = { lat: [], rects: 0 };
   setInterval(() => {
     const t0 = performance.now();
     requestAnimationFrame(() => {
       window.__floor.lat.push(Math.round(performance.now() - t0));
     });
   }, 200);
+})()`;
+
+/* Layout-read counter for the move-cost pin: count every
+ * getBoundingClientRect the PAGE makes (Playwright's own
+ * injected reads go through the same prototype — the pin's
+ * move is dispatched via element.click() inside the page and
+ * its settle wait reads no rects, so the count is the page's).
+ * Installed before any page script; harmless to every other
+ * scenario (a counter increment per call). */
+const RECT_COUNTER = `(() => {
+  const orig = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function () {
+    if (window.__floor) window.__floor.rects++;
+    return orig.call(this);
+  };
 })()`;
 
 async function openFloorPage(browser, seed) {
@@ -94,6 +124,7 @@ async function openFloorPage(browser, seed) {
     }, seed);
   }
   await page.addInitScript(SAMPLER);
+  await page.addInitScript(RECT_COUNTER);
   /* The rig serves the source tree, which has no release.json
    * (the assembler writes it at deploy); release-check.js's
    * probe fetch would 404 and the rig's error capture would
@@ -109,7 +140,16 @@ async function openFloorPage(browser, seed) {
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate',
     { rate: PROFILE.cpuThrottleRate });
-  return { ctx, page };
+  return { ctx, page, cdp };
+}
+
+/* CDP Performance counters as a name -> seconds map, for the
+ * move-cost pin's before/after diff. */
+async function perfMetrics(cdp) {
+  const res = await cdp.send('Performance.getMetrics');
+  const out = {};
+  for (const m of res.metrics) out[m.name] = m.value;
+  return out;
 }
 
 function configSeed(range) {
@@ -210,13 +250,36 @@ const scenarios = {
       range: { lower: 0, upper: 100 }, independentAnswers: true,
       active: { operation: 'addition', a: 47, b: 26, mode: null } });
     seed.local['aq-sound'] = 'off';
-    const { ctx, page } = await openFloorPage(browser, seed);
+    const { ctx, page, cdp } = await openFloorPage(browser, seed);
     try {
       await page.goto(base + '/test/addition-quest.html?theme=cars',
         { waitUntil: 'load' });
       await page.waitForSelector('.choice-btn', { timeout: 30000 });
       await resetSampler(page);
-      for (const k of ['10', '10', '3']) {
+      /* Move-cost pin (Stage 0, report-only): the first move
+       * is dispatched inside the page (element.click(), so
+       * the layout-read counter sees only the page's own
+       * reads) and bracketed by CDP Performance snapshots. */
+      await cdp.send('Performance.enable');
+      const perfBefore = await perfMetrics(cdp);
+      await page.evaluate(() => { window.__floor.rects = 0; });
+      await page.locator('.choice-btn[data-choice-k="10"]')
+        .evaluate((b) => b.click());
+      await page.waitForFunction(() =>
+        document.body.dataset.phase === 'ready' ||
+        document.body.dataset.phase === 'complete',
+        null, { timeout: 60000 });
+      const perfAfter = await perfMetrics(cdp);
+      const rects = await page.evaluate(() => window.__floor.rects);
+      const ms = (name) => Math.round(
+        ((perfAfter[name] || 0) - (perfBefore[name] || 0)) * 1000);
+      console.log('floor-budget solve-move-cost (first move of 10):' +
+        ' layoutReads=' + rects +
+        ' recalcStyleMs=' + ms('RecalcStyleDuration') +
+        ' layoutMs=' + ms('LayoutDuration') +
+        ' scriptMs=' + ms('ScriptDuration') +
+        ' -> REPORT (report-only in v1)');
+      for (const k of ['10', '3']) {
         await page.click('.choice-btn[data-choice-k="' + k + '"]',
           { force: true });
         await page.waitForFunction(() =>
