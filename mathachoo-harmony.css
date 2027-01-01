@@ -133,7 +133,7 @@ body:has(> #install) {
 #gate .parent-independent {border-left-color:var(--mh-control-line);}
 #gate .parent-resolution-confirm {background:var(--mh-tint);color:var(--mh-control-ink);border-color:var(--mh-control-line);}
 #gate .parent-privacy-link a, #gate .parent-install-link a {color:var(--mh-brand);}
-#gate :is(.range-values output,.parent-range-examples,.parent-settings-chevron) {border-color:var(--mh-line);}
+#gate :is(.range-values output,.parent-range-examples,.parent-settings-chevron,.parent-section-chevron) {border-color:var(--mh-line);}
 #gate .range-track {background:var(--mh-track);border-color:var(--pc-rim);}
 #gate :is(.range-fill,.range-handle) {background:var(--mh-action);}
 #gate .level-card[aria-pressed="true"] {background:var(--mh-tint);border-color:var(--mh-control-line);box-shadow:var(--tap-shadow),inset 0 0 0 2px var(--mh-control-ink);}

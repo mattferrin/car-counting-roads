@@ -39,6 +39,14 @@
 (function (root) {
   'use strict';
   var Bank = root.CountingBank;
+  /* The door's own splits (size cap, 2027-01-01): loaded
+   * ahead of this file by the page; a Node harness that
+   * requires this file alone pulls them in itself (the
+   * solve-planner pattern). */
+  var ChantApi = root.CountingChant ||
+    (typeof require !== 'undefined' ? require('./counting-chant.js') : null);
+  var PromptApi = root.CountingPromptVoice ||
+    (typeof require !== 'undefined' ? require('./counting-prompt.js') : null);
   var Manifest = root.CountingNumbers;
 
   /* The bounded loader: every load the transport issues
@@ -390,66 +398,16 @@
       return s === session && token === getToken();
     }
 
-    /* Run a chant plan: voiced when the preflight passes,
-     * paced in silence at the recordings' durations when
-     * it does not. begin fires at the first part; onStep
-     * per counted step; done at the end. A stale token
-     * or a superseding utterance ends the run at a
-     * boundary. */
-    function runPlan(s, token, plan, voiceA, voiceB, cbs) {
-      cbs = cbs || {};
-      transport.notePlan(plan.map(function (i) { return i.value; }));
-      var voiced = chantReady(plan, voiceA, voiceB);
-      var began = false;
-      function begin() {
-        if (!began) { began = true; if (cbs.begin) cbs.begin(); }
-      }
-      var i = 0;
-      function next() {
-        if (!alive(s, token)) { if (cbs.done) cbs.done(); return; }
-        if (i >= plan.length) { if (cbs.done) cbs.done(); return; }
-        var item = plan[i++];
-        var voice = item.part === 'step' ? voiceB : voiceA;
-        if (item.part === 'step' && cbs.onStep) cbs.onStep(item.value);
-        if (voiced) {
-          playBuffer(token, slice(voice, item.value), begin).then(next);
-        } else {
-          begin();
-          var ms = transport.manifestMs(voice, item.value);
-          later(next, soundOn() ? ms : 60);
-        }
-      }
-      next();
-    }
-
-    /* The encounter chant: whole → counted → whole. */
-    function speakChantFor(token, n, voiceA, voiceB, cbs) {
-      var s = beginUtterance();
-      if (!Bank) { if (cbs && cbs.done) cbs.done(); return; }
-      ensureCtx();
-      warm();
-      runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB, cbs);
-    }
-
-    /* The counted steps ALONE — decoding's count-aloud
-     * (Matt, 2026-12-30): a chip tap counts its group
-     * aloud, each object lighting through onStep, and
-     * NEVER states the bare total (the prompt said
-     * "three", the 3-chip said "three" — echo-matching,
-     * not counting). The chant's transport minus the
-     * whole bookends: countSteps alone, steps in voice
-     * B. Zero is the single zero step, supplied here. */
-    function speakStepsFor(token, n, voiceA, voiceB, cbs) {
-      var s = beginUtterance();
-      if (!Bank) { if (cbs && cbs.done) cbs.done(); return; }
-      ensureCtx();
-      warm();
-      var steps = Bank.countSteps(n);
-      if (!steps.length) steps = [0];
-      runPlan(s, token, steps.map(function (v) {
-        return { part: 'step', value: v };
-      }), voiceA, voiceB, cbs);
-    }
+    /* The chant family lives in counting-chant.js. */
+    var chant = ChantApi ? ChantApi.create({
+      transport: transport, beginUtterance: beginUtterance, alive: alive,
+      soundOn: soundOn, ensureCtx: ensureCtx, warm: warm,
+      playBuffer: playBuffer, slice: slice, later: later,
+      chantReady: chantReady
+    }) : null;
+    var runPlan = chant ? chant.runPlan : function (s, token, plan, a, b, cbs) { if (cbs && cbs.done) cbs.done(); };
+    var speakChantFor = chant ? chant.speakChantFor : function (t, n, a, b, cbs) { if (cbs && cbs.done) cbs.done(); };
+    var speakStepsFor = chant ? chant.speakStepsFor : function (t, n, a, b, cbs) { if (cbs && cbs.done) cbs.done(); };
 
     /* One whole number, in one voice (a digit key's name,
      * a decoding prompt). Silent when the sprite is not
@@ -483,59 +441,18 @@
       });
     }
 
-    /* The DECODING PROMPT, spoken as it is written (Matt,
-     * 2026-12-31): "Tap" + the number's name — two beats,
-     * and cbs.onPart names each beat AS IT SOUNDS ('tap',
-     * then 'name'), so the controller can glow each written
-     * part while its word is spoken, through the shared
-     * .speaking style; done fires when the prompt has
-     * sounded, at once when it cannot, and at once when a
-     * newer utterance cuts it (speakName's contract).
-     * The word "Tap" is a phrase clip ('tap'), the praise
-     * pair's own kind of asset. NO such clip exists yet in
-     * either voice: until a vouched tap.mp3 lands in
-     * audio/{boy,girl}/, the load latches its genuine miss
-     * and the first beat COLLAPSES — the prompt speaks the
-     * name alone, glows the numeral alone, and pretends to
-     * no word it has no recording for (canonical-or-silent,
-     * exactly). The day the clip lands, the beat sounds
-     * with no code change; adding 'tap' to loadEssential's
-     * probe belongs to that asset change, not this one, so
-     * a missing prompt word can never fail an encounter's
-     * sound verdict in the meantime. The phrase is warmed
-     * with the sprites (warmWithTap below) so a landed clip
-     * is in hand before the first prompt needs it. */
+    /* The prompt's voice lives in counting-prompt.js,
+     * over this door's machinery (makeResponses pattern). */
+    var promptVoice = PromptApi ? PromptApi.create({
+      transport: transport, beginUtterance: beginUtterance, alive: alive,
+      capable: capable, ensureCtx: ensureCtx, playBuffer: playBuffer, slice: slice
+    }) : null;
     function speakPrompt(token, value, voice, cbs) {
-      var s = beginUtterance();
-      cbs = cbs || {};
-      var finished = false;
-      function finish() {
-        if (finished) return;
-        finished = true;
-        if (cbs.done) cbs.done();
-      }
-      if (!capable() || !transport.spriteReady(voice)) { finish(); return; }
-      ensureCtx();
-      transport.loadPhrase(voice, 'tap').then(function (tapBuf) {
-        if (!alive(s, token)) { finish(); return; }
-        var name = function () {
-          if (!alive(s, token)) { finish(); return; }
-          if (!transport.spriteReady(voice)) { finish(); return; }
-          playBuffer(token, slice(voice, value), function () {
-            if (cbs.onPart) cbs.onPart('name');
-          }).then(finish);
-        };
-        if (tapBuf) {
-          playBuffer(token, tapBuf, function () {
-            if (cbs.onPart) cbs.onPart('tap');
-          }).then(name);
-        } else name();
-      });
-    }
+      if (promptVoice) promptVoice.speakPrompt(token, value, voice, cbs);
+      else if (cbs && cbs.done) cbs.done(); }
 
-    var responses = makeResponses({ transport: transport,
-      getToken: getToken, beginUtterance: beginUtterance,
-      alive: alive, runPlan: runPlan });
+    var responses = makeResponses({ transport: transport, getToken: getToken,
+      beginUtterance: beginUtterance, alive: alive, runPlan: runPlan });
 
     function loadEssential(voiceA) {
     /* This subject's essential set for one encounter, as
@@ -552,14 +469,10 @@
       ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
     }
 
-    /* Warming is the sprites' own, plus the prompt's word:
-     * the 'tap' phrase loads alongside (fire-and-forget —
-     * a miss latches quietly in the phrase cache and the
-     * prompt's first beat simply stays collapsed). */
+    /* Warming: the sprites' own, plus the prompt's word. */
     function warmWithTap() {
       warm();
-      transport.loadPhrase('boy', 'tap');
-      transport.loadPhrase('girl', 'tap');
+      if (promptVoice) promptVoice.warmTap();
     }
 
     return { create: null, capable: capable, warm: warmWithTap,

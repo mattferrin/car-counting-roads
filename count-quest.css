@@ -184,11 +184,12 @@
  * an equation; the bar above it carries no copy of the
  * entry in any state (the entry display lives in the
  * pad's strip while asking), and at the reveal the
- * answer stands HERE, in the prompt's place, with the
- * number ribbon behind the box's contents — so the box
- * is also the ribbon's card: positioned, and clipping
- * the stream's tails at its edges like the bar clips
- * decoding's. */
+ * answer stands HERE, under the prompt — the question
+ * stays standing, small above, and the number completes
+ * it beneath, with the number ribbon behind the box's
+ * contents — so the box is also the ribbon's card:
+ * positioned, and clipping the stream's tails at its
+ * edges like the bar clips decoding's. */
 .cq-question {
   position: relative; overflow: hidden;
   background: rgba(255, 255, 255, .96);
@@ -201,6 +202,15 @@
   margin: 0; text-align: center;
   font-size: 26px; font-weight: 800; color: var(--mh-ink);
 }
+/* The answered state (count-entry-display.js toggles
+ * cq-answered on the box for exactly the reveal's
+ * states): the question stays standing, SMALL above
+ * the number — hierarchy by size, not by eviction.
+ * The number beneath it wears the equation's revealed
+ * size (1.8em over the base sheet's clamp, .equation
+ * .q.revealed above) — over three times this line at
+ * every viewport in the design range. */
+.cq-question.cq-answered .cq-question-prompt { font-size: 16px; margin-bottom: 2px; }
 /* The box's contents paint above its ribbon: the stream
  * runs behind the prompt, the revealed answer and the
  * counted things alike (the answered span's own z-index
@@ -208,7 +218,6 @@
 .cq-question .cq-question-prompt,
 .cq-question .cq-reveal,
 .cq-question .cq-quantity { position: relative; z-index: 1; }
-.cq-question .cq-question-prompt[hidden] { display: none; }
 /* The reveal host wears the equation's own layout (the
  * base sheet's .equation); the shared sheet's
  * display:flex would otherwise defeat its hidden flag. */

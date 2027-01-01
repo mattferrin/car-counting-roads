@@ -139,14 +139,13 @@
       if (gen === feedbackGen) feedbackSounding = false;
     });
   }
-  function speakWrongName(value) {
-    trackFeedback(function (done) { speakDigitName(value, done); });
-  }
-  function speakCountAloud(value, onStep) {
-    trackFeedback(function (done) {
-      stepsWith(chantToken, value, onStep, done);
-    });
-  }
+  /* The tap-yield (Matt, 2026-12-31; the facade's rule,
+   * word-quest-celebration.js): these tap-hearing doors
+   * fadeMusic before speaking — songs only, never a clip.
+   * They were the gap: a pad tap or a chip's count-aloud
+   * sang over the closing song. */
+  function speakWrongName(value) { party.fadeMusic(); trackFeedback(function (done) { speakDigitName(value, done); }); }
+  function speakCountAloud(value, onStep) { party.fadeMusic(); trackFeedback(function (done) { stepsWith(chantToken, value, onStep, done); }); }
   function cutFeedback() {
     if (!feedbackSounding) return;
     feedbackGen++;
@@ -180,6 +179,13 @@
     report: function (info) { window.CountingQuest.chantVoices = info; }, onSound: function () { if (countNext && countNext.notePlayback) countNext.notePlayback(); } // Repro 13: heal
   }) : null;
   if (voices && voices.warm) voices.warm();
+  var promptSpeaker = window.CountPrompt ? window.CountPrompt.create({
+    byId: $,
+    door: function () { return voices; },
+    token: function () { return chantToken; },
+    voice: voiceA,
+    muted: function () { return soundToggle.effectiveMuted(); }
+  }) : null;
   var stats = { encounters: 0, firstTaps: 0 };
   var exercisesDone = 0;
 
@@ -224,23 +230,10 @@
   }) : null;
   /* The arrival's question: the encounter's own opening
    * utterance (see count-arrival.js for the sequence). */
-  /* The arrival question waits for its voices (Arrival Phases,
-   * 2026-12-31): the old song leg gave the sprites their decode
-   * time before the question ran; a boot-time deal can now reach
-   * it first, and a chant started before its sprite lands
-   * marches in silence. Bounded (a stuck wait never strands the
-   * arrival); a mute ends it early — a paced settle by design. */
+  /* The arrival question waits for its voices — the wait
+   * lives with the prompt's voice in count-prompt.js. */
   function whenChantVoices(run) {
-    var ready = function () {
-      return !voices || !voices.spritesReady || voices.spritesReady() ||
-        (voices.capable && !voices.capable()) || soundToggle.effectiveMuted();
-    };
-    if (ready()) { run(); return; }
-    var waited = 0;
-    var iv = setInterval(function () {
-      waited += 100;
-      if (ready() || waited >= 4000) { clearInterval(iv); run(); }
-    }, 100);
+    if (promptSpeaker) promptSpeaker.whenVoices(run); else run();
   }
   function runArrivalQuestion(done) {
     if (!cur) { done(); return; }
@@ -346,49 +339,12 @@
     } else if (done) done();
   }
 
-  /* The decoding prompt, spoken as it is written (Matt,
-   * 2026-12-31): "Tap" + the number's name, through the
-   * one speech door — and each written part glows in the
-   * shared .speaking style while its word sounds: "Tap"
-   * on the prompt line first, then the numeral as its
-   * name lands (the teaching beat of the exercise: the
-   * printed numeral lit exactly as its spoken name
-   * arrives). The glow is the door's own report (onPart
-   * fires only when a beat really starts), so a beat with
-   * no recording glows nothing — the prompt today speaks
-   * the name alone, there being no vouched "tap" clip yet
-   * (see speakPrompt in counting-voices.js). The arrival's
-   * question and the Hear again seat run this same path. */
-  function clearPromptGlow() {
-    var p = $('eq-prompt');
-    if (p) p.classList.remove('speaking');
-    var host = $('count-equation');
-    if (host) {
-      var lit = host.querySelector('.speaking');
-      if (lit) lit.classList.remove('speaking');
-    }
-  }
+  /* The prompt's voice and glow live in count-prompt.js
+   * (split at the size cap); delegates keep the call sites. */
+  function clearPromptGlow() { if (promptSpeaker) promptSpeaker.clearGlow(); }
   function speakPrompt(value, done) {
-    clearPromptGlow();
-    if (voices && voices.speakPrompt) {
-      voices.speakPrompt(chantToken, value, voiceA(), {
-        onPart: function (part) {
-          var p = $('eq-prompt');
-          if (p) p.classList.toggle('speaking', part === 'tap');
-          var host = $('count-equation');
-          var num = null;
-          if (host) {
-            for (var i = 0; i < host.childNodes.length; i++) {
-              if (host.childNodes[i].nodeName === 'SPAN') {
-                num = host.childNodes[i]; break;
-              }
-            }
-          }
-          if (num) num.classList.toggle('speaking', part === 'name');
-        },
-        done: function () { clearPromptGlow(); if (done) done(); }
-      });
-    } else if (done) done();
+    if (promptSpeaker) promptSpeaker.speakPrompt(value, done);
+    else if (done) done();
   }
 
   function lightCars(upto) {
@@ -560,7 +516,9 @@
       questionDeferred: function () { return deferQuestion; },
       skipPrompt: function () { return !!session.skipChant; },
       noteChant: function (text) { lastChant = text; },
-      speakPromptName: function (value) { speakPrompt(value, null); },
+      /* The prompt (“Tap” + the name); a Hear again tap lands
+       * here too, so the song yield rides along. */
+      speakPromptName: function (value) { party.fadeMusic(); speakPrompt(value, null); },
       countAloud: speakCountAloud,
       ledger: function () { return window.SolveSubmitLedger.forCur(cur); },
       beginResult: beginResult,

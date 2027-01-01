@@ -82,9 +82,8 @@
     /* The pattern's seats for this page: the eqbar's button
      * is the top seat; the lower seat is the operation's own
      * (the question box's replay, or the question bar's),
-     * with its sound-off note. Decoding's applies only
-     * where the numeral is spoken at all (the scaffolded
-     * stages). */
+     * with its sound-off note. Decoding's applies only where
+     * the numeral is spoken at all (the scaffolded stages). */
     var decoding = deps.mode() === 'decoding';
     var controls = window.SolveFraming ? window.SolveFraming.arrivalControls({
       top: deps.$('chant-replay'),

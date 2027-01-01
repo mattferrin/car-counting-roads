@@ -231,7 +231,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     const scripts = ['profiles.js', 'word-quest-settings.js',
       'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
       'counting-session.js', 'counting-decode.js', 'tap-speech-dedupe.js',
-      'counting-voices.js',
+      'counting-chant.js', 'counting-prompt.js', 'counting-voices.js',
       'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
       'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
       'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -241,7 +241,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
       'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
       'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js',
       'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js',
-      'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js']
+      'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-prompt.js', 'count-quest.js']
       .map(f => read(f));
     const from = FakeAudioContext.instances.length;
     const dom = new JSDOM(html, {

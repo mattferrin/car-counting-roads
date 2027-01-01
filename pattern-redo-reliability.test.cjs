@@ -71,7 +71,7 @@ const countHtml = fs.readFileSync(
   path.join(__dirname, 'count-quest.html'), 'utf8');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'counting-chant.js', 'counting-prompt.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js',
   'pattern-play.js', 'little-treasures-registry.js',
   'little-treasures-controls.js', 'little-treasures-quest.js',
@@ -83,7 +83,7 @@ const countScripts = ['profiles.js', 'word-quest-settings.js',
   'solve-sound.js', 'solve-party.js', 'solve-framing.js',
   'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js',
   'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js',
-  'solve-session.js', 'solve-stage.js', 'count-quest.js',
+  'solve-session.js', 'solve-stage.js', 'count-prompt.js', 'count-quest.js',
   /* The page's seasonal stack, in its page order (2026-12-31):
    * the pattern palette's atomic-reveal gate settles on the
    * loader's marker, so a boot without the loader would leave

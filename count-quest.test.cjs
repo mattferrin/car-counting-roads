@@ -3,8 +3,8 @@
  * numbers as the subject of the shared machinery. Encoding
  * shows a quantity of cars and asks for its numeral on the
  * digit pad (Word Solve's keyboard grammar); decoding shows
- * the numeral and asks which car group IS that many. The
- * chant is whole → counted → whole, spoken only. Pattern is
+ * the numeral and asks which car group IS that many. The chant
+ * is whole → counted → whole, spoken only. Pattern is
  * the shared session's strand, hosted exactly as Word Solve
  * hosts it (count-quest-pattern.test.cjs pins the weave); the
  * shared victory chip is the page's counter. Entry model:
@@ -23,18 +23,17 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'counting-chant.js', 'counting-prompt.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js',
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-prompt.js', 'count-quest.js',
   /* The page's seasonal stack, in its page order (2026-12-31):
-   * the pattern palette's atomic-reveal gate settles on the
-   * loader's marker, so a boot without the loader would leave
-   * the palette waiting on a season that can never settle. */
+   * the palette's atomic-reveal gate settles on the loader's
+   * marker, so a boot without it leaves the palette waiting. */
   'seasonal-calendar.js', 'holiday-engine.js', 'holiday-effects.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const controllerSrc = scripts[scripts.length - 1];
@@ -184,6 +183,8 @@ function answerEncoding(doc, digits) {
   eq(chipLabel(doc), '1 victories this session',
     'the shared counter counts the completed exercise');
   eq(doc.querySelector('#question-box .q.revealed').textContent, '1', 'the answer stands revealed in the question box, where the question was asked');
+  eq(doc.getElementById('question-prompt').hidden, false, 'the question STAYS standing over the answer');
+  eq(doc.getElementById('question-prompt').textContent, 'How many?', 'the standing line is the question itself');
   eq(doc.getElementById('count-equation').hidden, true, 'the bar stays hidden at the reveal — no tenant outside the song phase');
   eq(actKey(doc, 'ok'), null,
     'settled: the check is absent once the exercise is complete — Next is the live control (submit-visibility)');

@@ -20,12 +20,23 @@
  *
  * Consumers declare only their variant: hero (the inverse
  * diagram's direct arrows, a larger head) or ordinary
- * (hops, annotations). Shaft shapes: a quadratic arc
- * (quadD) or a polyline through routed points (polyD);
- * both end in the same head. A caller that drives its own
- * draw-on (the inverse's riding dot, the word trace's
- * staggered hops) takes headFragment and the head's share
- * of the dash length, and keeps its own timing.
+ * (hops, annotations). Shaft shapes: one quadratic arc, or
+ * a chain of quadratic arcs through routed waypoints
+ * (quadChainD); every shape ends in the same head.
+ *
+ * THE one drawn behaviour (drawArc, below): an arrow is
+ * DRAWN, not faded in — a dot lands at the shaft's start
+ * and travels, the line grows behind it, and the dot
+ * stays down at the tip while the head pencils in, one
+ * continuous movement. This is the inverse diagram's own
+ * animator, lifted here unchanged in feel (Matt,
+ * 2027-01-01: the drawn arrows everywhere run this one
+ * mechanism; a second animator with a different feel is
+ * the bug he rejected in the big-10 callout's first drawn
+ * build). The inverse diagram and the Power big-10
+ * callout both consume it; the word trace's staggered
+ * hops still take headFragment and keep their own timing
+ * until they adopt drawArc too.
  *
  * THE one arrow ink (INK, below): a deep violet — the
  * app's own Power purple (#6633a1, power-of-ten.css's
@@ -78,30 +89,22 @@
       len: 2 * Math.hypot(HL, HW) * 1.12 + 2 * HW * 1.08 };
   }
 
-  /* A quadratic shaft from `from` through `ctrl` to the
-   * tip `to`, with the head appended in the same path. */
-  function quadD(from, ctrl, to, hero) {
-    var head = headFragment(to, ctrl, hero);
-    return { d: 'M ' + from.x + ' ' + from.y +
-        ' Q ' + ctrl.x + ' ' + ctrl.y + ' ' + to.x + ' ' + to.y + head.d,
-      len: head.len };
-  }
-
-  /* A polyline shaft through routed points (at least
-   * two), with the head appended in the same path; the
-   * head takes its direction from the last segment. */
-  function polyD(points, hero) {
-    var tip = points[points.length - 1];
-    var ctrl = points[points.length - 2];
-    var head = headFragment(tip, ctrl, hero);
-    var d = 'M ' + points[0].x + ' ' + points[0].y;
-    var len = head.len;
-    for (var i = 1; i < points.length; i++) {
-      d += ' L ' + points[i].x + ' ' + points[i].y;
-      len += Math.hypot(points[i].x - points[i - 1].x,
-        points[i].y - points[i - 1].y);
+  /* A shaft of one or more quadratic arcs through
+   * continuous segments ({from, ctrl, to} each, every
+   * segment starting where the last ended), with the
+   * head appended in the same path; the head takes its
+   * direction from the last segment. len is the head's
+   * share of the dash length (the shaft's share is the
+   * matching sampler's len). */
+  function quadChainD(segments, hero) {
+    var last = segments[segments.length - 1];
+    var head = headFragment(last.to, last.ctrl, hero);
+    var d = 'M ' + segments[0].from.x + ' ' + segments[0].from.y;
+    for (var i = 0; i < segments.length; i++) {
+      d += ' Q ' + segments[i].ctrl.x + ' ' + segments[i].ctrl.y +
+        ' ' + segments[i].to.x + ' ' + segments[i].to.y;
     }
-    return { d: d + head.d, len: len };
+    return { d: d + head.d, len: head.len };
   }
 
   /* The shared arrow ink (see the header): deep violet,
@@ -133,87 +136,104 @@
     } };
   }
 
-  /* The arc-length walk of a polyline shaft: exact
-   * segment lengths, and the point at a walked distance
-   * (clamped to the tip past the end). */
-  function polySampler(points) {
-    var segs = [];
-    var total = 0;
-    for (var i = 1; i < points.length; i++) {
-      var l = Math.hypot(points[i].x - points[i - 1].x,
-        points[i].y - points[i - 1].y);
-      segs.push({ from: points[i - 1], to: points[i], start: total, len: l });
-      total += l;
+  /* The arc-length walk of a chain of quadratic arcs:
+   * each segment's own walk, composed with offsets; the
+   * point at a walked distance, clamped to the final
+   * tip past the end. */
+  function quadChainSampler(segments) {
+    var parts = [], total = 0;
+    for (var i = 0; i < segments.length; i++) {
+      var s = quadSampler(segments[i].from, segments[i].ctrl, segments[i].to);
+      parts.push(s);
+      total += s.len;
     }
     return { len: total, pointAt: function (dist) {
-      for (var j = 0; j < segs.length; j++) {
-        var s = segs[j];
-        if (dist <= s.start + s.len) {
-          var f = s.len ? (dist - s.start) / s.len : 0;
-          return { x: s.from.x + (s.to.x - s.from.x) * f,
-            y: s.from.y + (s.to.y - s.from.y) * f };
-        }
+      for (var j = 0; j < parts.length; j++) {
+        if (dist <= parts[j].len) return parts[j].pointAt(dist);
+        dist -= parts[j].len;
       }
-      return points[points.length - 1];
+      return segments[segments.length - 1].to;
     } };
   }
 
-  /* The drawn stroke (Matt, 2026-12-31): an arrow is
-   * DRAWN, not faded in — a dot lands at the shaft's
-   * start and travels, the line grows behind it, and the
-   * dot stays down at the tip while the head's strokes
-   * pencil in, one continuous movement in the one path.
-   * This is the inverse diagram's draw, shared: `path`
-   * already carries its full d (a shaft + head built by
-   * this module); `sampler` walks the shaft; `headLen`
-   * is the head's share of the dash length, so the head
-   * draws in after the shaft at the same hand speed.
-   * The dot is the caller's own element (its class is
-   * the caller's styling); it starts on the shaft's
-   * first point and is removed when the draw completes.
-   * Duration 0 (or absent) draws the arrow whole and
-   * dotless — the reduced-motion form. Returns a cancel
-   * function: stops the draw where it stands, for a
+  /* THE drawn arrow (the inverse diagram's animator,
+   * shared): builds the arrow's path in `svg` (a chain of
+   * quadratic arcs + the hand-drawn head, one path), then
+   * — for a nonzero duration — draws it the way a hand
+   * does: a dot (r=5, the caller's class) lands at the
+   * shaft's start and travels the growing end, the line
+   * grows behind it, and the dot stays down at the tip
+   * while the head's strokes pencil in; at completion
+   * the dot lifts (is removed) and onDone fires. The
+   * progress is linear in time over the whole dash
+   * length, head included, so the head draws at the same
+   * hand speed as the shaft. Duration 0 (or absent)
+   * stands the arrow whole and dotless and fires onDone
+   * at once — the reduced-motion form. spec.isDead, when
+   * given, is consulted every frame (the inverse diagram
+   * stops a draw when its owning state dies). Returns
+   * the handle {dot, raf, path, cancel}: dot and raf are
+   * kept current as the draw runs, exactly as the
+   * inverse's own bookkeeping has always read them;
+   * cancel stops the draw and removes the dot, for a
    * caller that is clearing or re-rendering. */
-  function drawOn(path, dot, sampler, headLen, duration, onDone) {
-    var total = sampler.len + headLen;
+  function drawArc(svg, spec) {
+    var segments = spec.segments ||
+      [{ from: spec.from, ctrl: spec.ctrl, to: spec.to }];
+    var built = quadChainD(segments, spec.hero);
+    var sampler = quadChainSampler(segments);
+    var total = sampler.len + built.len;
+    var doc = svg.ownerDocument;
+    var NS = svg.namespaceURI || 'http://www.w3.org/2000/svg';
+    var path = doc.createElementNS(NS, 'path');
+    path.setAttribute('d', built.d);
+    if (spec.pathClass) path.setAttribute('class', spec.pathClass);
+    svg.appendChild(path);
     var raf = typeof requestAnimationFrame === 'function'
       ? requestAnimationFrame
-      : function (cb) { return setTimeout(function () { cb(Date.now()); }, 16); };
+      : function (cb) { return setTimeout(function () {
+          cb(typeof performance !== 'undefined' ? performance.now() : Date.now());
+        }, 16); };
     var caf = typeof cancelAnimationFrame === 'function'
       ? cancelAnimationFrame : clearTimeout;
+    var dead = false;
+    var handle = { dot: null, raf: 0, path: path, cancel: function () {
+      dead = true;
+      if (handle.raf) caf(handle.raf);
+      if (handle.dot) { handle.dot.remove(); handle.dot = null; }
+    } };
+    if (!spec.duration || !(total > 0)) {
+      if (spec.onDone) spec.onDone();
+      return handle;
+    }
+    var dot = doc.createElementNS(NS, 'circle');
+    dot.setAttribute('r', '5');
+    if (spec.dotClass) dot.setAttribute('class', spec.dotClass);
+    svg.appendChild(dot);
+    handle.dot = dot;
     path.style.strokeDasharray = String(total);
-    if (!duration || !(total > 0)) {
-      path.style.strokeDashoffset = '0';
-      if (dot) dot.remove();
-      if (onDone) onDone();
-      return function () {};
-    }
     path.style.strokeDashoffset = String(total);
-    if (dot) {
-      var start = sampler.pointAt(0);
-      dot.setAttribute('cx', String(start.x));
-      dot.setAttribute('cy', String(start.y));
-    }
-    var id = 0, t0 = null, dead = false;
+    var start = sampler.pointAt(0);
+    dot.setAttribute('cx', String(start.x));
+    dot.setAttribute('cy', String(start.y));
+    var t0 = null;
     var frame = function (now) {
-      if (dead) return;
+      if (dead || (spec.isDead && spec.isDead())) return;
       if (t0 == null) t0 = now;
-      var t = Math.min(1, (now - t0) / duration);
+      var t = Math.min(1, (now - t0) / spec.duration);
       path.style.strokeDashoffset = String(total * (1 - t));
-      if (dot) {
-        var p = sampler.pointAt(Math.min(total * t, sampler.len));
-        dot.setAttribute('cx', String(p.x));
-        dot.setAttribute('cy', String(p.y));
-      }
-      if (t < 1) { id = raf(frame); return; }
-      if (dot) dot.remove();
-      if (onDone) onDone();
+      var p = sampler.pointAt(total * t);
+      dot.setAttribute('cx', String(p.x));
+      dot.setAttribute('cy', String(p.y));
+      if (t < 1) { handle.raf = raf(frame); return; }
+      dot.remove();
+      handle.dot = null;
+      if (spec.onDone) spec.onDone();
     };
-    id = raf(frame);
-    return function () { dead = true; caf(id); };
+    handle.raf = raf(frame);
+    return handle;
   }
 
-  return { headFragment: headFragment, quadD: quadD, polyD: polyD, INK: INK,
-    quadSampler: quadSampler, polySampler: polySampler, drawOn: drawOn };
+  return { headFragment: headFragment, quadChainD: quadChainD,
+    quadChainSampler: quadChainSampler, drawArc: drawArc, INK: INK };
 });

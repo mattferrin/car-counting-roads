@@ -313,7 +313,7 @@ function countMatches(src, re) { return (src.match(re) || []).length; }
 const countHtml = read('count-quest.html');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'counting-chant.js', 'counting-prompt.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -443,7 +443,7 @@ const shapeScripts = ['profiles.js', 'word-quest-settings.js',
   'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
+  'solve-session.js', 'counting-chant.js', 'counting-prompt.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
   'solve-stage.js', 'shape-stage.js', 'shape-quest.js'].map(read);
 function bootShape(url, plan) {
   const dom = new JSDOM(shapeHtml, { url, runScripts: 'dangerously',
