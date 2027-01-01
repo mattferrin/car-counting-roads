@@ -209,7 +209,8 @@ async function main() {
     doc.getElementById('new-mystery').click();
     await settle();
     eq(doc.getElementById('encounter').hidden, false, 'the exercise is dealt at the visit exit');
-    eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'the first shape is Circle, and find-shape prompts Tap + its name');
+    eq(doc.getElementById('shape-prompt').textContent, 'circle', 'the first shape is Circle, and find-shape prompts Tap + its name');
+    eq(doc.getElementById('shape-prompt').getAttribute('aria-label'), 'Tap circle', 'find-shape: the prompt line carries no period, written or in its aria-label');
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
     ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'), 'the rival Oval is absent before its introduction');
@@ -431,7 +432,7 @@ async function prodArrival() {
       'production: the entry visit stands — the fragment seeded nothing');
     doc.getElementById('new-mystery').click();
     await settle();
-    eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'production plays the ordinary session from Circle');
+    eq(doc.getElementById('shape-prompt').textContent, 'circle', 'production plays the ordinary session from Circle');
     dom.window.close();
 }
 
@@ -447,7 +448,7 @@ async function main3() {
       await settle();
       const rivalIn = ORDER.indexOf(RIVALS[id]) <= ORDER.indexOf(id);
       if (dir === 'find-shape') {
-        eq(doc.getElementById('shape-prompt').textContent, id + '.', id + ' find-shape: the prompt names the target (Tap + name)');
+        eq(doc.getElementById('shape-prompt').textContent, id, id + ' find-shape: the prompt names the target (Tap + name, no period)');
         eq(choices(doc).length, 3, id + ' find-shape: three choices');
         ok(choices(doc).every((b) => {
           const svg = b.querySelector('svg');

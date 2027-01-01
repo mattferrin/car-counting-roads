@@ -11,7 +11,8 @@
  * question waits behind the shared framing gate (solve-framing.js).
  *
  * The two directions: find-shape (A) — the prompt speaks and shows
- * "Tap <name>."; three shape choices appear: the target, its true
+ * "Tap <name>" (no period — a short instruction, not a sentence);
+ * three shape choices appear: the target, its true
  * rival, and one other, drawn only from shapes already introduced.
  * find-name (B) — the shape is shown with no name given; the prompt
  * speaks and shows "Tap the name."; three NAME CHIPS appear,
@@ -34,7 +35,7 @@
  * name. Matt's catch: in find-shape BOTH the prompt and every
  * choice tap spoke it, so the child could match sounds instead of
  * recognising shapes. In FIND-SHAPE the name is the PROMPT's alone
- * — the full written sentence, on arrival and on Hear again — and
+ * — the prompt's spoken line, on arrival and on Hear again — and
  * a choice tap speaks NO name: it answers with the door's one
  * identical non-verbal pop and a brief outline pulse on the tapped
  * card, target, rivals and spent alike — the recorded, named
@@ -366,8 +367,8 @@
     var trio = Bank.trioFor(id, session.introducedIds(), Math.random);
     if (dir === 'find-shape') {
       $('eq-prompt').textContent = 'Tap';
-      $('shape-prompt').textContent = shape.name + '.';
-      $('shape-prompt').setAttribute('aria-label', 'Tap ' + shape.name + '.');
+      $('shape-prompt').textContent = shape.name;
+      $('shape-prompt').setAttribute('aria-label', 'Tap ' + shape.name);
       hideDisplay();
       buildShapeChoices(trio);
     } else {

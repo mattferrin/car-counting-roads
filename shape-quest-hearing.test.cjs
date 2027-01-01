@@ -232,7 +232,7 @@ async function hearingFindShape() {
   const tap = (b, l) => tapPops(rec, b, l);
   /* The written prompt is unchanged: 'Tap' + the name. */
   eq(doc.getElementById('eq-prompt').textContent, 'Tap', 'find-shape: the written prompt still opens with Tap');
-  eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'find-shape: the written prompt still names the target');
+  eq(doc.getElementById('shape-prompt').textContent, 'circle', 'find-shape: the written prompt still names the target (no period)');
   /* The arrival prompt speaks the full sentence, once;
    * wait for it so the tap deltas below are the taps'
    * alone. The bare name is NOT spoken by the prompt. */
