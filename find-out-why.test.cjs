@@ -746,27 +746,29 @@ async function drives() {
     ok(claimKeys(t).length === 0, 'transfer: no claim written');
     t.close();
   }
-  /* (e) The guided Power of Ten lesson itself (31-3): the
-   * standard opening song sounds at its beginning, fetched,
-   * started and claimed like any other exercise's arrival.
-   * Until 2026-12-31 this section pinned the opposite —
-   * the PR #67 withholding ("its own spoken questions own
-   * the beginning"); Matt's 2026-12-31 direction gives
-   * every exercise kind the same opening and closing
-   * songs, so the lesson sings. The lesson still reaches
-   * its first question underneath the song. */
+  /* (e) The guided Power of Ten lesson itself (31-3):
+   * silent at its beginning (Arrival Phases, 2026-12-31 —
+   * the opening song's home is the pattern visit, and the
+   * lesson's first question arrives already open in
+   * quiet). The same-day Power-frame-songs direction (the
+   * kind's opening song at the lesson's start) is
+   * superseded for the opening by the Arrival Phases rule
+   * Matt approved later that day; the frame table's
+   * closing-song reading stands (the celebration binding
+   * reads it in initQuest). No song, no claim at the
+   * lesson's start — and the first question still
+   * reaches its standing presentation. */
   {
     const t = bootQuestPage('cancellation',
       { kind: 'power', operation: 'cancellation', a: 31, b: 3 },
       { kind: 'power', operation: 'cancellation',
         problem: { operation: 'cancellation', a: 31, b: 3 } });
     const panel = () => t.d.querySelector('.power-ten');
-    await until(t, () => t.songs.length >= 1,
-      'guided lesson: the opening song sounds at its beginning');
-    ok(t.songs.length === 1, 'guided Power of Ten lesson: the song sounds exactly once');
-    ok(claimKeys(t).length === 1, 'guided lesson: the start-song claim is written under its own identity');
     await until(t, () => panel() && !panel().hidden && panel().dataset.beat === 'question1',
       'guided lesson reaches its first question');
+    await pump(t, 600);
+    ok(t.songs.length === 0, 'guided Power of Ten lesson: no song at its beginning');
+    ok(claimKeys(t).length === 0, 'guided lesson: no start-song claim is written');
     t.close();
   }
   /* (f) Display/presentation boards are not beginnings: a
