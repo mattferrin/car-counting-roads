@@ -251,12 +251,14 @@ async function settle(promise, limit) {
     w.close();
   }
 
-  /* ---- every present draws fresh (One Sing, Matt Jan 1) ----
-   * The celebration carries no Sing seat and no replay door
-   * survives, so nothing re-presents a standing composition:
-   * each present consults the selector, whose recents are
-   * excluded — two successive presents never stage the same
-   * composition back to back. */
+  /* ---- every FRESH present draws fresh ----
+   * A fresh present consults the selector, whose recents
+   * are excluded — two successive fresh presents never
+   * stage the same composition back to back. (A REPLAY
+   * present — the subject party Sing's door, Matt's
+   * 2027-01-01 15:05 ruling — is the one exception: it
+   * re-stages the standing snapshot, pinned in
+   * sing-replay-identity.test.cjs.) */
   {
     const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
       '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol>' +

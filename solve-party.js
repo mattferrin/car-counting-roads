@@ -89,6 +89,13 @@
        * solve-sound-judge.js judgeVisit/clearVisit. */
       visitJudge: deps.visitJudge,
       visitJudgeClear: deps.visitJudgeClear,
+      /* The celebration Sing's two-silences readings ride
+       * the page's sound state through to the party: the
+       * soft kinds (muted face), the parent's hard silence
+       * (absence), and the one unmute/recovery door. */
+      songMuted: deps.songMuted,
+      songHardMuted: deps.songHardMuted,
+      songUnmute: deps.songUnmute,
       theme: currentTheme, reducedMotion: reducedMotion
     });
     root.addEventListener('pagehide', function () {

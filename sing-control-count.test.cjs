@@ -180,19 +180,17 @@ async function countVisitSing() {
   await countVisitMuteCycle(ctx);
 }
 
-/* The celebration seat (Count): Sing beside the party's
- * Next; a tap stops the closing song while the party stands;
- * a second tap replays the whole celebration and its song. */
-/* One Sing at the Count celebration (Matt, Jan 1): the
- * closing song still sounds at the party — it has NO
- * Sing seat any more. The celebration-Sing pins this
- * function used to carry (seat, stop face, replay
- * identity, muted-face un-mute) are retired WITH the
- * seat by the ruling; the replay door they measured no
- * longer exists. What remains pinned: the party presents,
- * the closing song sounds, no celebration Sing exists,
- * and Next leaves to the pattern visit. */
-async function countCelebrationNoSing() {
+/* The celebration seat (Count) — restored by Matt's
+ * 2027-01-01 15:05 ruling ("Keep it — stop or replay the
+ * party song"): on the subject party screens the party
+ * song is the only song the screen has, so the Sing in
+ * the standard seat is the PARTY song's — it stands
+ * beside Next, wears the Stop face while the party song
+ * sounds, a tap stops the song while the party stands,
+ * and a tap when stopped replays the party song AND its
+ * celebration — the same celebration (replay identity:
+ * the re-staged composition is the one that stood). */
+async function countCelebrationSing() {
   const from = FakeAudioContext.instances.length;
   const dom = bootCount('https://mathachoo.com/test/count-quest.html', null);
   const doc = dom.window.document;
@@ -213,10 +211,57 @@ async function countCelebrationNoSing() {
   await until(() => liveOf(closingOf(from)).length === 1, 'the closing song sounds at the party');
   const stage = doc.querySelector('#celebrate-banner .qc-stage');
   ok(!!stage, 'the party stage stands');
-  eq(celebSingOf(doc), null,
-    'One Sing: the Count celebration carries NO Sing seat');
-  eq(doc.querySelector('.qc-sing-celebration'), null,
-    'One Sing: no celebration Sing element exists on the page');
+  const composition = stage.dataset.composition;
+  ok(!!composition, 'the party stage names its composition');
+
+  /* The seat: the party Sing stands in the standard seat,
+   * the only Sing standing at the party. */
+  const sing = celebSingOf(doc);
+  ok(!!sing, 'Party Sing: the celebration carries its Sing seat again');
+  ok(!absent(sing), 'Party Sing: the seat stands while the party stands');
+  ok(banner(doc).contains(sing), 'Party Sing: the seat stands in the banner row');
+  ok(!!sing.nextElementSibling &&
+    (sing.nextElementSibling.id === 'review-next' ||
+     sing.nextElementSibling.id === 'new-mystery'),
+    'Party Sing: the seat stands immediately before the banner\u2019s Next (the standard seat)');
+  ok(!sing.classList.contains('qc-sing-inviting'),
+    'Party Sing: NO invitation pulse at the party seat');
+  const standing = [...doc.querySelectorAll('#celebrate-banner .qc-sing')]
+    .filter((b) => !b.classList.contains('qc-sing-absent'));
+  eq(standing.length, 1, 'Party Sing: exactly one Sing stands at the party');
+  eq(standing[0], sing, 'Party Sing: the standing Sing is the party seat');
+
+  /* Stop face while the party song sounds. */
+  await until(() => faceOf(sing) === 'singing', 'Party Sing: the face sings with the party song');
+  eq(iconOf(sing), '#lt-controls-sing-stop',
+    'Party Sing: the stop face while the party song sounds');
+  eq(sing.querySelector('.qc-sing-label').textContent, 'Stop',
+    'Party Sing: the label reads Stop while the party song sounds');
+
+  /* Tap: the song stops; the party stands; the face
+   * settles quiet and the control stands. */
+  sing.click();
+  await until(() => liveOf(closingOf(from)).length === 0, 'Party Sing: the tap stops the party song');
+  ok(banner(doc).hidden === false && !!doc.querySelector('#celebrate-banner .qc-stage'),
+    'Party Sing: the party stands after the stop');
+  await until(() => faceOf(sing) === 'quiet', 'Party Sing: the face settles quiet after the stop');
+  ok(!absent(celebSingOf(doc)), 'Party Sing: the control stands after a tap-stop');
+
+  /* Tap again: the party song AND its celebration replay
+   * from the top — the re-staged composition is the one
+   * that stood (replay identity). */
+  const closingsBefore = closingOf(from).length;
+  sing.click();
+  await until(() => closingOf(from).length > closingsBefore &&
+    liveOf(closingOf(from)).length === 1,
+    'Party Sing: the second tap replays the party song from the top');
+  await until(() => {
+    const s = doc.querySelector('#celebrate-banner .qc-stage');
+    return !!s && s.dataset.composition === composition;
+  }, 'Party Sing: the replay re-stages the SAME composition (replay identity)');
+  await until(() => faceOf(celebSingOf(doc)) === 'singing',
+    'Party Sing: the face sings again with the replayed song');
+
   /* Next leaves the party for the pattern visit. */
   doc.getElementById('new-mystery').click();
   await until(() => visitStands(doc), 'the pattern visit follows the party');
@@ -380,7 +425,7 @@ async function countFailedNoSing() {
 
 (async () => {
   await countVisitSing();
-  await countCelebrationNoSing();
+  await countCelebrationSing();
   await countPadTapUnmute();
   await countPadTapHardSilence();
   await countSecondVisitSeat();

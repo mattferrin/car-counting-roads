@@ -1675,6 +1675,95 @@
     var songRetired = false;
     var songTimer = null;
     var presentSeq = 0;
+    /* The celebration's Sing (Matt, approved 2026-12-31;
+     * restored for the SUBJECT party screens by Matt's
+     * 2027-01-01 15:05 ruling — "Keep it — stop or replay
+     * the party song"): the shared song control seated in
+     * the banner before its Next, riding the celebrationSong
+     * hooks. Its two presses are the celebration's own:
+     * while the party song sounds, a press stops the SONG
+     * only (the owner's stop hook) — the party visuals stand
+     * and the moment does not re-run for a stop; while
+     * quiet, a press REPLAYS the whole celebration from the
+     * top — this presentation again, identical (the replay
+     * snapshot below), and its song with it. It stands
+     * exactly while a presentation stands (a stage is set
+     * and no pattern visit stands over it — the visit
+     * carries its own Sing), and retires when the
+     * presentation is cancelled (Next, by leaving).
+     * The two silences (Matt, 2027-01-01) apply as to every
+     * Sing: ABSENT under the owner's hard silence
+     * (hooks.singHardMuted), the muted face under a soft
+     * mute or a failed verdict (hooks.singMuted), and a
+     * muted press runs the owner's unmute/recovery door
+     * (hooks.singUnmute). No invitation pulse: the pulse
+     * belongs to the two lesson-completion seats.
+     * OWNERSHIP GATE: the seat is built only for an owner
+     * that offers the party replay door
+     * (hooks.celebrationReplay) — the Solve subject pages'
+     * binding is the one such owner. The arithmetic
+     * controllers pass celebrationSong but no replay door:
+     * their completion screens carry exactly ONE Sing (the
+     * lesson seat, whose facade already covers the closing
+     * song), and no second seat stands here for them.
+     * Built once, at the controller's birth; the component's
+     * poll keeps its face true. */
+    var lastPresentOpts = null;
+    var celebSing = null;
+    if (hooks.celebrationSong && hooks.banner &&
+        typeof hooks.celebrationReplay === 'function') {
+      celebSing = buildSing(doc, {
+        className: 'qc-sing-celebration',
+        ariaLabel: 'Play the celebration song',
+        song: {
+          playing: function () {
+            try { return !!hooks.celebrationSong.isPlaying(); }
+            catch (e) { return false; }
+          },
+          start: function () {
+            /* The replay goes through the owner's own
+             * present door: re-presenting is the owner's act
+             * (its interrupt latch re-arms and the song's
+             * claim resets there — a raw present() here would
+             * sing nothing). The door re-presents through
+             * the replay snapshot, so the party that returns
+             * is THIS party — same composition, same
+             * background, same song, from the top. */
+            try { hooks.celebrationReplay(); } catch (e) {}
+          },
+          stop: function () {
+            if (hooks.celebrationSong.stop) {
+              try { hooks.celebrationSong.stop(); } catch (e) {}
+            }
+          }
+        },
+        muted: function () {
+          try { return !!(hooks.singMuted && hooks.singMuted()); }
+          catch (e) { return false; }
+        },
+        hardMuted: function () {
+          try { return !!(hooks.singHardMuted && hooks.singHardMuted()); }
+          catch (e) { return false; }
+        },
+        unmute: function () {
+          try { if (hooks.singUnmute) hooks.singUnmute(); }
+          catch (e) { /* the door's own contract decides */ }
+        },
+        active: function () {
+          return !!stage &&
+            !(doc.body && doc.body.classList.contains('pattern-entry'));
+        }
+      });
+      seatSing(doc, celebSing, null);
+    }
+    /* The replay snapshot: what the standing presentation
+     * DREW — the ordinary branch's composition, or the
+     * pattern branches' motif — recorded by every present()
+     * and re-used only by a replay present (opts.replay),
+     * so a replay re-stages this celebration itself, never
+     * a fresh draw. A fresh present always draws new and
+     * replaces the snapshot. */
+    var lastDraw = null;
 
     function stopBeatDance() {
       if (songTimer) { root.clearTimeout(songTimer); songTimer = null; }
@@ -2360,11 +2449,17 @@
      * presentRequired() observes the meaningful beat. */
     function present(opts) {
       opts = opts || {};
-      /* Every present draws fresh from the selector (One
-       * Sing, Matt Jan 1: the celebration carries no Sing
-       * seat and no replay door survives, so there is no
-       * re-presentation to keep identical — a present is a
-       * new win's celebration, drawn new). */
+      lastPresentOpts = opts;
+      /* The stage this presentation builds may land in the
+       * banner after the Sing's birth seat; re-seat so the
+       * control stands immediately before Next in the
+       * presented row, as the completion seats do. */
+      if (celebSing) seatSing(doc, celebSing, null);
+      /* A fresh present draws fresh from the selector and
+       * replaces the replay snapshot; a replay present
+       * (opts.replay — the party Sing's door, subject pages
+       * only) re-uses the snapshot's draw, so the party
+       * that returns is the party that stood. */
       cancelStage();
       songRetired = false;
       songAttempted = false;
@@ -2405,8 +2500,11 @@
           opts.patternPlay.core.length) {
         var ppTheme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
         lastAchievement = opts.achievement || null;
-        var ppMotif = selector.nextMotif(opts.personality
-          ? [opts.personality] : ['triumphant', 'magical']);
+        var ppMotif = (opts.replay && lastDraw && lastDraw.motif)
+          ? lastDraw.motif
+          : selector.nextMotif(opts.personality
+            ? [opts.personality] : ['triumphant', 'magical']);
+        lastDraw = { motif: ppMotif };
         var ppComp = { motif: ppMotif.id,
           personality: ppMotif.personality,
           durationMs: motifDurationMs(ppMotif) };
@@ -2475,10 +2573,13 @@
         /* Discovery is gentler than completion: magical/gentle
          * motif even when the caller asked for triumphant (the
          * repair hook does); completion is unchanged. */
-        var pMotif = selector.nextMotif(pCompletion
-          ? (opts.personality ? [opts.personality]
-              : ['triumphant', 'magical'])
-          : ['magical', 'gentle']);
+        var pMotif = (opts.replay && lastDraw && lastDraw.motif)
+          ? lastDraw.motif
+          : selector.nextMotif(pCompletion
+            ? (opts.personality ? [opts.personality]
+                : ['triumphant', 'magical'])
+            : ['magical', 'gentle']);
+        lastDraw = { motif: pMotif };
         var pComp = { motif: pMotif.id,
           personality: pMotif.personality,
           durationMs: motifDurationMs(pMotif) };
@@ -2524,7 +2625,10 @@
       }
       var theme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
       lastAchievement = opts.achievement || null;
-      var composition = selector.next(theme, { personality: opts.personality });
+      var composition = (opts.replay && lastDraw && lastDraw.composition)
+        ? lastDraw.composition
+        : selector.next(theme, { personality: opts.personality });
+      lastDraw = { composition: composition };
       current = composition;
       var accent = getSeasonalAccent();
       var still = !!(hooks.reducedMotion && hooks.reducedMotion());

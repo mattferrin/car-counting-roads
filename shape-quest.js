@@ -159,7 +159,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }
   });
   var party = solveParty.party;
   function hideCelebration() { solveParty.hideCelebration(); }

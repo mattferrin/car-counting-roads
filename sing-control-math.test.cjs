@@ -319,10 +319,20 @@ function wiring() {
   ok(pot.includes("className: 'visit-sing'") || pot.includes('visit-sing'),
     'Wiring: the pattern visit builds its Sing in power-of-ten');
   const qc = read('quest-celebration.js');
-  ok(!qc.includes('qc-sing-celebration'),
-    'Wiring: the celebration controller seats NO Sing (One Sing, Matt Jan 1)');
-  ok(!qc.includes('celebrationReplay') && !qc.includes('lastPresentOpts'),
-    'Wiring: the celebration replay door is removed with its seat');
+  /* The party seat, re-scoped (Matt, 2027-01-01 15:05 —
+   * "Keep it — stop or replay the party song"): the
+   * celebration controller seats its Sing ONLY for an
+   * owner offering the party replay door (the Solve
+   * subject pages' binding). The arithmetic controllers
+   * offer none, so no celebration seat stands on their
+   * completions — their ONE Sing is the lesson seat. */
+  ok(qc.includes('qc-sing-celebration') &&
+     qc.includes("typeof hooks.celebrationReplay === 'function'"),
+    'Wiring: the celebration seat is gated on the owner\u2019s party replay door (subject pages only)');
+  for (const twin of ['addition-quest.js', 'cancellation-quest.js']) {
+    ok(!read(twin).includes('celebrationReplay'),
+      'Wiring: ' + twin + ' offers no party replay door — no celebration seat, exactly one Sing (the lesson seat)');
+  }
   /* Ruling A wiring: the arithmetic keypad's sound-making
    * keys carry the shared sound-tap marker in the static
    * HTML of both twin pages, and the shared transport

@@ -214,15 +214,18 @@ async function mathCelebrationWin() {
   ok(!!stage, 'Arithmetic: the win celebration stage stands');
   return { t, doc, stage };
 }
-/* One Sing at the Arithmetic celebration (Matt, Jan 1):
- * the closing song still sounds at the party — it has NO
- * Sing seat any more. The seat this suite used to pin is
- * removed by the ruling, and the replay-identity pins
- * that rode it are retired with it (the replay door they
- * measured no longer exists; see sing-replay-identity's
- * removal note in SING-DESIGN.md). What remains pinned:
- * the stage stands, the closing song sounds, and no
- * celebration Sing exists. */
+/* One Sing at the Arithmetic celebration (Matt, Jan 1;
+ * re-scoped by the 15:05 ruling): the closing song still
+ * sounds at the party — and the arithmetic celebration
+ * carries NO Sing seat of its own, because the surface's
+ * ONE Sing is the lesson seat (its facade covers the
+ * closing song). The party seat and its replay-identity
+ * pins live on the SUBJECT pages only
+ * (sing-replay-identity.test.cjs, sing-control-count) —
+ * the arithmetic controllers offer the celebration
+ * controller no party replay door, so no seat is built
+ * here. What remains pinned: the stage stands, the
+ * closing song sounds, and no celebration Sing exists. */
 async function mathCelebrationNoSing() {
   const { t, doc, stage } = await mathCelebrationWin();
   ok(!!stage, 'One Sing: the Arithmetic celebration stage stands');
