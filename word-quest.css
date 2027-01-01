@@ -385,6 +385,37 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * the only paint. */
 .wq-chip.wq-chip-preview { outline: 3px dashed var(--mh-control-line); outline-offset: 2px; }
 
+/* The selected-picture check (Matt, 2026-12-31): a small
+ * FLAT check standing centred under the previewed chip's
+ * card, so the standing choice is unmistakable — above all
+ * while a spent picture is tapped to hear its word, which
+ * must never blur which picture is really chosen. Each chip
+ * stands in its own cell over a shallow slot reserved in
+ * every state (Count's per-chip submit slot is the
+ * precedent), so the mark painting moves no card, key or
+ * trace arrow. The mark is a status mark, never a control:
+ * the registry check's flat twin in the board's neutral
+ * control line — the dashed outline's own colour, one
+ * statement with it — never the confirm green (a preview
+ * has earned neither of green's claims), with no plate, no
+ * border, no shadow and no animation: the pulse is the
+ * armed ✓'s invitation, and this mark invites nothing. It
+ * is pure paint (aria-hidden in the markup, pointer-events
+ * none here); the chip stays the only control. Painted by
+ * reading-decode.js's paintPreview, the one derivation that
+ * also paints the dashed outline, from the standing
+ * preview alone. */
+.wq-chip-cell { flex: none; display: flex; flex-direction: column; align-items: center; }
+.wq-chip-mark-slot {
+  height: 30px; padding-top: 4px;
+  display: flex; align-items: flex-start; justify-content: center;
+  pointer-events: none;
+}
+.wq-chip-mark {
+  width: 26px; height: 26px; color: var(--mh-control-line);
+  pointer-events: none;
+}
+
 /* The spent chip (the universal submit rule, 2026-12-30):
  * a wrong submit spends the picture for the rest of the
  * exercise — it wears the locked keys' muted face (opacity
