@@ -40,6 +40,7 @@ const AREA = {
       'word-quest-keyboard.test.cjs', 'word-quest-pattern.test.cjs',
       'reading-bank.test.cjs',
       'reading-decode.test.cjs', 'reading-decode-check.test.cjs', 'reading-trace.test.cjs',
+      'song-yield.test.cjs',
     ],
   };
 
