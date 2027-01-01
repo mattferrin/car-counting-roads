@@ -1004,8 +1004,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-sounds.js",
-  "sharedHash": "f52232b6c1e4dacc",
-  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): popSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "56d0f5fbf57a5722",
+  "reason": "Single-source in quest-sounds.js since the 2026-12-24 twin-controller unification (slice 2, sound one-liners): popSound was byte-identical in both controllers; it now lives in the QuestSounds factory and reaches the quest-audio transport only through the one deps.audio() accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Hash re-pinned 2026-12-31: popSound now delegates to the factory's woodTick (the wood-tick tap sound picked by ear that day); the tick's synthesis lives in woodTick's body in the same factory."
  },
  {
   "name": "predictRouteShown",

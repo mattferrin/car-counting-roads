@@ -140,8 +140,8 @@ function wiringLifecycle() {
   /* The move sounds' own gates, at their sources: the little
    * sounds and the lesson's tones read the same predicate. */
   const qs = read('quest-sounds.js');
-  ok((qs.match(/audio\.questAudio\.powerSounding && audio\.questAudio\.powerSounding\(\)\) return;/g) || []).length === 2,
-    'blip and whooshSound both refuse to start while the song is dominant');
+  ok((qs.match(/audio\.questAudio\.powerSounding && audio\.questAudio\.powerSounding\(\)\) return;/g) || []).length === 3,
+    'blip, whooshSound and the wood tick (popSound, since 2026-12-31) all refuse to start while the song is dominant');
   const pot = read('power-of-ten.js');
   ok((pot.match(/if \(!soundOn\(\) \|\| songDominant\(\)\) return;/g) || []).length === 2,
     'the lesson\'s tone and gliss both refuse to start while the song is dominant');
