@@ -14,7 +14,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 /* 1. Exact bytes: every manifest hash matches the copied asset. */
 const manifest = JSON.parse(read('art/little-treasures/manifest.json'));
-assert.equal(manifest.assets.length, 92, '92 assets in the package');
+assert.equal(manifest.assets.length, 93, '93 assets in the package');
 for (const asset of manifest.assets) {
   const rel = asset.path.replace(/^assets\//, '');
   const bytes = fs.readFileSync(
@@ -89,8 +89,8 @@ function assertSpriteFidelity(file, parsed) {
   }
 }
 const legacy = parseSprite('little-treasures.js');
-assert.equal(legacy.names.length, 92,
-  'legacy standalone sprite carries all 92 assets');
+assert.equal(legacy.names.length, 93,
+  'legacy standalone sprite carries all 93 assets');
 assertSpriteFidelity('little-treasures.js', legacy);
 const subsets = {
   'holiday-christmas': parseSprite('little-treasures-holiday-christmas.js'),
@@ -120,6 +120,25 @@ assert(subsets.controls.sprite.includes('<symbol id="lt-controls-arrow-up"'),
   'controls sprite has a resolvable #lt-controls-arrow-up symbol');
 assert(subsets.controls.names.includes('controls/speak'),
   'controls subset carries the new speak icon');
+/* The flat check (2026-12-31): the selected-picture status
+ * mark in Word decoding — the check's own silhouette as a
+ * plain currentColor path, deliberately NOT the dressed
+ * teal check the ✓ buttons wear. */
+assert(subsets.controls.names.includes('controls/check-flat'),
+  'controls subset carries the flat check');
+assert(subsets.controls.sprite.includes('<symbol id="lt-controls-check-flat"'),
+  'controls sprite has a resolvable #lt-controls-check-flat symbol');
+{
+  const flat = read('art/little-treasures/controls/check-flat.svg');
+  const dressed = read('art/little-treasures/controls/check.svg');
+  const silhouette = /d="(M9 34[^"]*)"/.exec(dressed)[1];
+  assert(flat.includes('d="' + silhouette + '"'),
+    'flat check carries the check’s own silhouette path');
+  assert(flat.includes('fill="currentColor"'),
+    'flat check is a plain currentColor path, like the cross');
+  assert(!flat.includes('linearGradient') && !flat.includes('#57d2c1'),
+    'flat check wears none of the button’s teal dress');
+}
 assert(subsets.controls.sprite.includes('<symbol id="lt-controls-speak"'),
   'controls sprite has a resolvable #lt-controls-speak symbol');
 for (const name of ['arrow-right', 'cross']) {
@@ -166,8 +185,8 @@ assert(subsets.quest.names.every(n =>
   !n.startsWith('holidays/') && !n.startsWith('controls/')),
   'quest subset contains neither holiday nor control artwork');
 const partitioned = Object.values(subsets).flatMap(x => x.names);
-assert.equal(partitioned.length, 92, 'subsets cover all assets');
-assert.equal(new Set(partitioned).size, 92, 'subsets are disjoint');
+assert.equal(partitioned.length, 93, 'subsets cover all assets');
+assert.equal(new Set(partitioned).size, 93, 'subsets are disjoint');
 assert.deepEqual([...partitioned].sort(), [...legacy.names].sort(),
   'subsets and legacy sprite name the same canonical assets');
 
@@ -304,7 +323,7 @@ for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
     page + ': quest sprite injected');
   assert.equal(d.querySelectorAll('[id^="lt-sprite-"]').length, 2,
     page + ': exactly one holder per loaded subset');
-  assert.equal(w.LittleTreasures.names.length, 59,
+  assert.equal(w.LittleTreasures.names.length, 60,
     page + ': only core subsets registered');
   const sound = d.querySelector('#sound-toggle');
   assert(sound.querySelector('use[href^="#lt-controls-"]'),
