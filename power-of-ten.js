@@ -3004,16 +3004,24 @@
      * availability, so no page or branch can reopen it. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
-    /* The current slot's settled flag: set the moment a
-     * counted win settles the slot (the landing, in
+    /* The current slot's settled flag: set the moment the
+     * slot's exercise is SUBMITTED (settlePatternSlot,
+     * called by the shared submit doors — the prediction
+     * submit and the solved-exercise commit on the Solve
+     * pages, the committed-answer door on the host pages —
+     * Matt, 2026-12-31: the strip return still stood,
+     * visible but unusable, through the whole celebration
+     * that followed his Super submit, because the flag
+     * waited for the win presentation), and set again when
+     * a counted win settles the slot (the landing, in
      * presentWin for the journey and in settleSharedWin
      * for a host page's win), cleared the moment the next
      * exercise is presented (shelfToStrip — the seat every
      * exercise draw passes through, Solve clear() and host
      * presentExercise alike). While it stands, the slot's
-     * exercise is completed/celebrated: its pick — or its
-     * absence — is final, landed 1:1 with the win, and the
-     * strip offers NEITHER return face for it. The flag is
+     * exercise is submitted/completed/celebrated: its pick
+     * — or its absence — is final, and the strip offers
+     * NEITHER return face for it. The flag is
      * what closes the completed-state hole the other gates
      * could not see (Matt, 2026-12-30, build 603475c): on
      * a subject page the journey branch of the gates below
@@ -7238,6 +7246,24 @@
        * patternVisitDue reports whether that settle planned
        * the pattern step to follow it. */
       settleSharedWin: settleSharedWin,
+      /* The submit door (Matt, 2026-12-31): the instant an
+       * exercise's answer is submitted — a correct guess, a
+       * solving move's commit, a host page's committed
+       * answer — its pattern slot is settled, exactly as
+       * the win landing will settle it again at the
+       * presentation: the strip's return (either face)
+       * leaves the screen at the submit, not seconds later
+       * when the celebration presents, because a control
+       * that can no longer be used must not stay visible
+       * (hide, don't disable). This call counts nothing,
+       * lands nothing and plans nothing — the win doors
+       * above keep all of that — it only closes the return
+       * window and re-renders the surface on the settled
+       * truth, so no stale strip render can outlive it. */
+      settlePatternSlot: function () {
+        patternSlotSettled = true;
+        renderPatternSurface();
+      },
       patternVisitDue: function () {
         return patternPlayEnabled() && !!patternVisitKey;
       },
