@@ -547,6 +547,8 @@ const pending = [];
   eq(doc.getElementById('naked').hidden, false, 'decode-naked: the naked screen shows');
   eq(doc.getElementById('word-equation').textContent, 'cat',
     'decode-naked: CAT alone — no light, no pictures, no arrow');
+  eq(doc.getElementById('pic-zone').hidden, true, 'decode-naked: the card\u2019s picture is put away — the bare word means bare');
+  ok(fs.readFileSync(path.join(__dirname, 'reading-naked.js'), 'utf8').includes("$('pic-zone').hidden = true"), 'decode-naked: the naked start itself hides the card\u2019s picture, so a word dealt after a normal encounter cannot inherit it');
   dom.window.close();
 }
 {
