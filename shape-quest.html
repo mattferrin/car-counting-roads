@@ -238,8 +238,17 @@ body.startup-blocked .page{visibility:hidden}
          in the bar (encoding's stands over its cars, in the
          question box below): one prompt treatment, the
          content where each operation keeps it. -->
-    <p class="sq-question-prompt" id="eq-prompt"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-point-up"></use></svg><span id="eq-prompt-word">Tap</span></p>
-    <div class="equation" id="shape-prompt" role="heading" aria-label="Shape question"></div>
+    <!-- The shape string: a decorative string of the target
+         shape in varied sizes across the bar's background
+         (shape-quest.js renderShapeString fills it per
+         encounter; aria-hidden decoration, never a control). -->
+    <div class="sq-string" id="sq-string" aria-hidden="true"></div>
+    <!-- The prompt: ONE line, both directions — the point-up
+         icon and the verb small, the name (or "the name") big,
+         centred as a unit on one baseline. The written text
+         carries no period; the aria-label carries the same
+         short line; the full sentence is spoken. -->
+    <p class="sq-prompt" id="eq-prompt" role="heading" aria-label="Tap circle"><span class="sq-prompt-verb" id="eq-prompt-word"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-point-up"></use></svg>Tap</span> <span class="sq-prompt-name" id="sq-prompt-name">circle</span></p>
     <div class="toggles">
       <button type="button" id="chant-replay" class="pill" data-seat="lower" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
       <!-- The muted rendering's passive note (the shared
@@ -261,6 +270,10 @@ body.startup-blocked .page{visibility:hidden}
            for the chant, tracing its outline as the count
            runs. Hidden until one of those moments. -->
       <div class="sq-display" id="display-zone" hidden>
+        <!-- Find-name's shape string lives here, behind the
+             pictured shape (the question itself); find-shape's
+             lives in the bar above. Only one is ever filled. -->
+        <div class="sq-string sq-string-display" id="sq-string-display" aria-hidden="true"></div>
         <div class="sq-display-art" id="display-art"></div>
       </div>
       <!-- The board: the answer surface. In find-shape it is

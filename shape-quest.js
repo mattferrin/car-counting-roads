@@ -10,14 +10,15 @@
  * canonical clips or silence, never a device voice), and the first
  * question waits behind the shared framing gate (solve-framing.js).
  *
- * The two directions: find-shape (A) — the prompt speaks and shows
- * "Tap <name>" (no period — a short instruction, not a sentence);
- * three shape choices appear: the target, its true
- * rival, and one other, drawn only from shapes already introduced.
- * find-name (B) — the shape is shown with no name given; the prompt
- * speaks and shows "Tap the name" (no period); three NAME CHIPS
- * appear, carrying the name text only, never shape artwork (a shape inside
- * a choice would give the answer away).
+ * The two directions: find-shape (A) — the prompt speaks the
+ * sentence "Tap <name>." and shows ONE written line, "Tap <name>"
+ * (no period on screen or in its aria-label — the sentence lives
+ * in the spoken clips); three choices appear: target, true
+ * rival, one other, drawn only from shapes already introduced.
+ * find-name (B) — the shape is shown unnamed; the prompt speaks
+ * "Tap the name.", shows "Tap the name"; three NAME CHIPS
+ * appear, carrying the name text only, never shape artwork (a
+ * shape inside a choice would give the answer away).
  *
  * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, #312's model applied
  * here the same day): TAPS NEVER ANSWER, in either direction. A
@@ -335,6 +336,7 @@
     var node = cur.displayEl.querySelector(sel);
     if (node) node.classList.add('lit');
   }
+  var shapeString = window.ShapeStage ? window.ShapeStage.createShapeString({ $: $, el: el, svgFor: function (s) { return Bank.svgFor(s); } }) : null;
   function showDisplay(shape) {
     var zone = $('display-zone');
     var art = $('display-art');
@@ -361,18 +363,17 @@
     lastChant = '';
     var trio = Bank.trioFor(id, session.introducedIds(), Math.random);
     if (dir === 'find-shape') {
-      $('eq-prompt-word').textContent = 'Tap';
-      $('shape-prompt').textContent = shape.name;
-      $('shape-prompt').setAttribute('aria-label', 'Tap ' + shape.name);
+      $('sq-prompt-name').textContent = shape.name;
+      $('eq-prompt').setAttribute('aria-label', 'Tap ' + shape.name);
       hideDisplay();
       buildShapeChoices(trio);
     } else {
-      $('eq-prompt-word').textContent = 'Tap the name';
-      $('shape-prompt').textContent = '?';
-      $('shape-prompt').setAttribute('aria-label', 'Tap the name');
+      $('sq-prompt-name').textContent = 'the name';
+      $('eq-prompt').setAttribute('aria-label', 'Tap the name');
       showDisplay(shape);
       buildNameChoices(trio);
     }
+    if (shapeString) shapeString.render(shape, cur.dir);
     /* A state link's preview seed stands on arrival. */
     if (session.firstPreview) {
       var seedBtn = choiceEl(session.firstPreview);

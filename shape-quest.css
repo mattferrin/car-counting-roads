@@ -15,26 +15,82 @@
 .sq-muted-note { font-size: 13px; font-weight: 700; color: var(--ink-muted, #5b7186); align-self: center; white-space: nowrap; }
 .sq-muted-note[hidden] { display: none; }
 
-.sq-question-prompt {
+/* The question bar is the shape string's frame in
+ * find-shape: relative so the string anchors to it, and
+ * clipped so the string reads as backdrop, never as
+ * spillover into the page. */
+.eqbar { position: relative; overflow: hidden; }
+
+/* The prompt: ONE line in both directions and every state —
+ * the verb small, the name big, the phrase centred as a unit
+ * on one baseline. The name:verb ratio is 1.5:1 BY
+ * CONSTRUCTION (the verb is sized in em off the line's one
+ * font size), so it cannot drift with viewport width. The
+ * centring is this rule alone, unconditional: it borrows no
+ * .equation treatment, so nothing about the celebration
+ * banner's presence can move or resize it (the settled state
+ * rendered left-aligned under the borrowed rule — the
+ * 2026-12-31 device photos). Above the string (z-index),
+ * below nothing else in the bar. */
+.sq-prompt {
+  font-size: clamp(28px, 7.8vw, 36px);
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: .28em;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--ink-muted, #5b7186);
   text-align: center;
+  position: relative;
+  z-index: 1;
 }
-#shape-prompt {
-  text-align: center;
-  font-size: clamp(30px, 9vw, 44px);
+.sq-prompt-verb {
+  font-size: .67em;
+  font-weight: 700;
+  color: var(--ink-muted, #5b7186);
+}
+.sq-prompt-name {
   font-weight: 800;
   color: var(--ink, #23405c);
-  min-height: 1.2em;
 }
+/* The bar's second row (Hear again / the muted note) also
+ * stands above the string. */
+.eqbar .toggles { position: relative; z-index: 1; }
+
+/* ---- the shape string ----
+ * A decorative string of the target shape in varied sizes
+ * across the background of the question area (the bar in
+ * find-shape, the display zone in find-name — the controller
+ * fills exactly one host per encounter). Fill ONLY, in the
+ * shapes' own gold at backdrop strength: no outline segments,
+ * no point markers, no border, shadow or ledge, nothing that
+ * reads as a card or a button. Atmosphere, not furniture:
+ * pointer-events none, no animation, and the container is
+ * aria-hidden in the markup. */
+.sq-string {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.sq-string-item {
+  position: absolute;
+  display: block;
+}
+.sq-string-item svg { width: 100%; height: 100%; display: block; }
+.sq-string .sq-fill { fill: #e9a13b; opacity: .2; }
+.sq-string .sq-seg, .sq-string .sq-point { display: none; }
 
 .sq-display {
   display: flex;
   justify-content: center;
   padding: 10px 0 2px;
+  position: relative;
 }
+/* The pictured shape stands ABOVE its string. */
+.sq-display-art { position: relative; z-index: 1; }
 .sq-display[hidden] { display: none !important; }
 .sq-display-art {
   width: min(52vw, 220px);

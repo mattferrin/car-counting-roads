@@ -64,13 +64,15 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { scripts, SHAPES_VOICES_IDX, bootDom } =
+const { html, scripts, SHAPES_VOICES_IDX, bootDom } =
   require('./shape-quest-harness.cjs');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
+const css = fs.readFileSync(path.join(__dirname, 'shape-quest.css'), 'utf8');
+const controllerSrc = scripts[scripts.length - 1];
 /* Boot with the door wrapped: every name, every prompt
  * sentence and every pop the page speaks is recorded, in
  * order, and every correct response counted. (The boot
@@ -264,6 +266,37 @@ async function settledBoard(rec, tapFn, btns, pulseBtn, label) {
   eq(rec.pops(), popsBefore, label + ': settled taps speak names, never pop');
 }
 
+/* The shape string in the asking state: seven items in the
+ * direction's host, the other host empty, and no copy carries
+ * an accessible name. The settled state (after the correct
+ * submit) must render prompt and string exactly as asking
+ * did — the 2026-12-31 device photos showed the prompt jump
+ * left once the celebration banner stood. */
+function stringStands(doc, hostSel, label) {
+  const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
+  ok(doc.querySelectorAll(hostSel + ' .sq-string-item').length === 7 &&
+    doc.querySelectorAll(other + ' .sq-string-item').length === 0,
+    label + ': the shape string stands in its own host only');
+  ok([...doc.querySelectorAll(hostSel + ' .sq-string-item')].every((it) => {
+    const svg = it.querySelector('svg');
+    return svg && !svg.getAttribute('aria-label') && !svg.getAttribute('role');
+  }), label + ': string copies carry no accessible name');
+}
+
+/* The one-line find-shape prompt, identical in the asking
+ * and settled states: 'Tap' + the name on one element, no
+ * period, no second prompt line, the aria-label matching
+ * the written line, and the string standing in the bar. */
+function promptStands(doc, label) {
+  eq(doc.getElementById('eq-prompt').textContent, 'Tap circle',
+    label + ': the written prompt is one line naming the target, no period');
+  eq(doc.getElementById('shape-prompt'), null,
+    label + ': no second prompt line element stands');
+  eq(doc.getElementById('eq-prompt').getAttribute('aria-label'), 'Tap circle',
+    label + ': the aria-label matches the written line');
+  stringStands(doc, '#sq-string', label);
+}
+
 /* Direction A (find-shape), Circle: the prompt speaks the
  * SENTENCE (arrival + Hear again, never the bare name);
  * choice taps pop and preview, speaking nothing; a wrong
@@ -278,9 +311,8 @@ async function hearingFindShape() {
   const { dom, heard, sentences, correct } = rec;
   const doc = dom.window.document;
   const tap = (b, l) => tapPops(rec, b, l);
-  /* The written prompt is unchanged: 'Tap' + the name. */
-  eq(doc.getElementById('eq-prompt').textContent, 'Tap', 'find-shape: the written prompt still opens with Tap');
-  eq(doc.getElementById('shape-prompt').textContent, 'circle', 'find-shape: the written prompt still names the target (no period)');
+  /* The written prompt: ONE line, 'Tap' + the name, no period. */
+  promptStands(doc, 'find-shape');
   /* The arrival prompt speaks the full sentence, once;
    * wait for it so the tap deltas below are the taps'
    * alone. The bare name is NOT spoken by the prompt. */
@@ -326,6 +358,7 @@ async function hearingFindShape() {
     'find-shape: the spent tap leaves the standing preview alone');
   await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
   await completes(rec, tap, target, 'find-shape');
+  promptStands(doc, 'find-shape settled');
   /* After the answer the tiles speak their names, spent cards included. */
   await settledBoard(rec, (b, l) => tapSpeaks(heard, b, b.dataset.shapeId, l),
     [w1, target, w2], w2, 'find-shape post-correct');
@@ -365,6 +398,7 @@ async function hearingFindName() {
     'find-name: the prompt speaks only its own sentence');
   eq(heard.length, 0,
     'find-name: the prompt side never speaks the target name');
+  stringStands(doc, '#sq-string-display', 'find-name');
   /* The seat now stands in this direction too. */
   await until(() => !seat(doc).hidden && !seat(doc).disabled,
     'find-name: the Hear again seat opens');
@@ -398,6 +432,48 @@ async function hearingFindName() {
   dom.window.close();
 }
 
-(async () => { clipInventory(); await hearingFindShape(); await hearingFindName();
+/* The ONE-LINE prompt's structural pins (Matt, 2026-12-31):
+ * one element, centred as a unit in EVERY state, the name:verb
+ * ratio 1.5:1 by construction (the verb at .67em of the line's
+ * one size) — and no celebration-banner condition anywhere in
+ * the Shapes sheet, whose borrowed .equation centring used to
+ * switch off while the banner stood (the settled state's
+ * left-aligned rendering on device). */
+function promptContracts() {
+  ok(html.includes('class="sq-prompt" id="eq-prompt"') && html.includes('id="sq-prompt-name"') && !html.includes('id="shape-prompt"'),
+    'the prompt is one element: verb span + name span, no second line element');
+  ok(/\.sq-prompt\s*\{[^}]*justify-content:\s*center/.test(css) && /\.sq-prompt\s*\{[^}]*flex-wrap:\s*nowrap/.test(css),
+    'the prompt rule centres the phrase as one nowrap unit');
+  ok(/\.sq-prompt-verb\s*\{[^}]*font-size:\s*\.67em/.test(css),
+    'the verb is .67em of the name size: the 1.5:1 ratio holds at every width');
+  ok(!css.includes('celebrate-banner'), 'no celebration-banner condition in the Shapes sheet can move the prompt');
+  ok(html.includes('id="sq-string" aria-hidden="true"') && html.includes('id="sq-string-display" aria-hidden="true"'),
+    'both string hosts stand in the markup, aria-hidden');
+  ok(/\.sq-string\s*\{[^}]*pointer-events:\s*none/.test(css) && /\.sq-string \.sq-seg[^{]*\{[^}]*display:\s*none/.test(css) && /\.sq-string \.sq-fill\s*\{[^}]*fill:\s*#e9a13b/.test(css),
+    'the string is inert fill-only paint: no segments, no points, no taps');
+  ok(controllerSrc.includes('createShapeString'), 'the string is built by the one slot-table builder (shape-stage.js)');
+}
+
+/* The string's uniform rule: the slot layout is identical
+ * for every target; only the glyph changes. */
+async function stringUniformity() {
+  const layout = async (id) => {
+    const rec = bootHeard('https://mathachoo.com/test/shape-quest.html' +
+      '#v=1&kind=shapes&shape=' + id + '&dir=find-shape');
+    const doc = rec.dom.window.document;
+    await settle();
+    const items = [...doc.querySelectorAll('#sq-string .sq-string-item')];
+    const out = { styles: items.map((it) => it.getAttribute('style')),
+      glyphs: items.map((it) => it.querySelector('svg path').getAttribute('d')) };
+    rec.dom.window.close();
+    return out;
+  };
+  const circle = await layout('circle');
+  const square = await layout('square');
+  ok(circle.styles.join('|') === square.styles.join('|'), 'string uniformity: two targets share the exact slot layout');
+  ok(circle.glyphs.join() !== square.glyphs.join(), 'string uniformity: only the glyph differs between targets');
+}
+
+(async () => { promptContracts(); clipInventory(); await stringUniformity(); await hearingFindShape(); await hearingFindName();
   console.log(`shape-quest-hearing.test.cjs: ${checks} checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });
