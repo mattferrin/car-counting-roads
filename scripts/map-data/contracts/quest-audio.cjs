@@ -11,6 +11,10 @@
  *
  * The Quest audio contract: the canonical-or-silent counting transport (quest-audio.js) and the early clip preload (quest-clip-preload.js) — a counting sequence voices only from decoded canonical recordings inside the bounded start budget, otherwise counts visually in silence; device speech is never substituted.
  *
+ * Step 4 (2027-01-01): the remnant registration is now the
+ * audio family — the transport's own suites pin its behaviour
+ * at every consumer, so no other remnant family registers.
+ *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
  * `consumerAreas`); `logicFiles` carry the contract's checking
@@ -26,6 +30,6 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['quest-audio-recovery.test.cjs', 'audio-arbitration.test.cjs'],
-  consumerAreas: ['quest', 'word', 'count', 'shapes', 'explore', 'site'],
+  consumerAreas: ['audio', 'word', 'count', 'shapes', 'explore', 'site'],
   memberFiles: ['quest-audio.js', 'quest-clip-preload.js'],
 };

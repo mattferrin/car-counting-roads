@@ -11,6 +11,11 @@
  *
  * The Solve Stage contract: the Solve subject pages’ ONE paint door (the session layer resolves a fully-composed spec, the Stage commits it whole in one task, resume re-presents without re-dealing, and its first commit is the only gate release) plus the per-page Stage wiring of the math twins, Word and Shapes.
  *
+ * Step 4 (2027-01-01): the remnant registration is now the
+ * session family — the Stage's own machinery and suites; the
+ * twin pages' Stage wiring is pinned by the session family's
+ * stage suites driving the twin pages, as before.
+ *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
  * `consumerAreas`); `logicFiles` carry the contract's checking
@@ -26,7 +31,7 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['solve-stage.test.cjs', 'solve-stage-math.test.cjs'],
-  consumerAreas: ['quest', 'word', 'count', 'shapes'],
+  consumerAreas: ['session', 'word', 'count', 'shapes'],
   memberFiles: [
     'solve-stage.js', 'quest-stage.js', 'word-stage.js', 'shape-stage.js',
   ],
