@@ -322,9 +322,8 @@
   /* ---------- encounter state ---------- */
   var cur = null;
 
-  /* The chant dispatch: the voices module's clip chant — canonical recordings,
-   * or the paced visual count when the sprites are not in hand. No audio
-   * capability at all settles at once (the module-absent path). */
+  /* The chant dispatch: the voices module's clip chant (canonical
+   * recordings, or the paced visual count); no capability settles at once. */
   function chantWith(token, value, done, begin) {
     if (voices && voices.capable && voices.capable()) {
       voices.speakChantFor(token, value, voiceA(), voiceB(), {
@@ -333,9 +332,8 @@
       });
     } else { begin(); done(); }
   }
-  /* The count-aloud dispatch: the counted steps alone (counting-voices.js
-   * speakStepsFor) — never the whole bookends, never the bare name. No audio
-   * capability at all settles at once, chantWith's fallback. */
+  /* The count-aloud dispatch: the counted steps alone (speakStepsFor)
+   * — never the whole bookends, never the bare name. */
   function stepsWith(token, value, onStep, done) {
     if (voices && voices.capable && voices.capable()) {
       voices.speakStepsFor(token, value, voiceA(), voiceB(),
