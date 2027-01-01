@@ -88,11 +88,14 @@
 
 /* ---- the number ribbon (counting-alpha.js) ----
  * The alphabet line's analogue, in the word page's own
- * discipline: the wrap sits behind the equation's spans
- * (z-index 1 above) and every control, the card (.eqbar,
- * overflow hidden above) clips the stream's tails. Sizes
- * ride the --cq-num-u scale the module sets on the wrap,
- * exactly as the alphabet's ride --wq-alpha-u. */
+ * discipline: the wrap sits behind the answered box's
+ * spans (z-index 1 above) and every control, and the
+ * answered surface's own card clips the stream's tails —
+ * the question box for encoding (its overflow hidden,
+ * below), the .eqbar for decoding (overflow hidden
+ * above). Sizes ride the --cq-num-u scale the module
+ * sets on the wrap, exactly as the alphabet's ride
+ * --wq-alpha-u. */
 .cq-num { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: cq-num-fade 700ms ease both; }
 @keyframes cq-num-fade { from { opacity: 0; } to { opacity: 1; } }
 /* The whisper-faint path under the boxes, joining their
@@ -158,10 +161,16 @@
  * equation bar's own card language — the white ground,
  * the shared radius, the soft shadow — because it IS
  * the page's question, presented the way Solve presents
- * an equation; the bar above it carries no "?"-only
- * copy of the entry any more (the entry display lives
- * in the pad's strip alone until the reveal). */
+ * an equation; the bar above it carries no copy of the
+ * entry in any state (the entry display lives in the
+ * pad's strip while asking), and at the reveal the
+ * answer stands HERE, in the prompt's place, with the
+ * number ribbon behind the box's contents — so the box
+ * is also the ribbon's card: positioned, and clipping
+ * the stream's tails at its edges like the bar clips
+ * decoding's. */
 .cq-question {
+  position: relative; overflow: hidden;
   background: rgba(255, 255, 255, .96);
   border-radius: var(--radius);
   box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
@@ -172,6 +181,18 @@
   margin: 0; text-align: center;
   font-size: 26px; font-weight: 800; color: var(--mh-ink);
 }
+/* The box's contents paint above its ribbon: the stream
+ * runs behind the prompt, the revealed answer and the
+ * counted things alike (the answered span's own z-index
+ * rides the shared .equation > span rule). */
+.cq-question .cq-question-prompt,
+.cq-question .cq-reveal,
+.cq-question .cq-quantity { position: relative; z-index: 1; }
+.cq-question .cq-question-prompt[hidden] { display: none; }
+/* The reveal host wears the equation's own layout (the
+ * base sheet's .equation); the shared sheet's
+ * display:flex would otherwise defeat its hidden flag. */
+#question-reveal[hidden] { display: none; }
 .cq-question .cq-quantity { padding-top: 4px; }
 .eqbar .cq-question-prompt { margin: 0 0 2px; }
 .eqbar .cq-question-prompt[hidden] { display: none; }
