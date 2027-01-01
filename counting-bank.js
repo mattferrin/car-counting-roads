@@ -165,10 +165,45 @@
     return 'Examples: ' + picks.join(' · ');
   }
 
+  /* The difficulty ladder, declared once, in this subject's
+   * own terms: number bands. The age presets (age-presets.js)
+   * pick a rung per operation; the rung is the WORKING BAND —
+   * where in the span the child's piles live — while the span
+   * itself stays the eligibility ceiling. The two directions
+   * are not symmetric (the audit, 2026-12-31): counting a
+   * pile and naming it (encoding) is capped by how large a
+   * pile a child can count reliably, while finding the pile
+   * for a given numeral (decoding) leans on numeral reading
+   * and runs half a band ahead — each decoding rung is its
+   * encoding rung's upper half. Zero rides the first rung
+   * only: it is introduced there, and higher bands work
+   * above it. */
+  var LADDER_RUNGS = {
+    c1: { lo: 0, hi: 5 }, c2: { lo: 1, hi: 10 },
+    c3: { lo: 3, hi: 20 }, c4: { lo: 8, hi: 30 },
+    c5: { lo: 15, hi: 50 },
+    c1d: { lo: 3, hi: 5 }, c2d: { lo: 6, hi: 10 },
+    c3d: { lo: 12, hi: 20 }, c4d: { lo: 20, hi: 30 },
+    c5d: { lo: 33, hi: 50 }
+  };
+  var LADDER_ORDER = {
+    encoding: ['c1', 'c2', 'c3', 'c4', 'c5'],
+    decoding: ['c1d', 'c2d', 'c3d', 'c4d', 'c5d']
+  };
+  function ladderItems(id) {
+    var rung = LADDER_RUNGS[id];
+    if (!rung) return [];
+    var ids = [];
+    for (var v = rung.lo; v <= rung.hi; v++) ids.push(String(v));
+    return ids;
+  }
+  var LADDER = { rungs: LADDER_RUNGS, order: LADDER_ORDER,
+    itemsFor: ladderItems };
+
   var api = { MAX_NUMBER: MAX_NUMBER, numberName: numberName,
     countSteps: countSteps, chantText: chantText, chantPlan: chantPlan,
     digitsOf: digitsOf, swapDigits: swapDigits, rivalFor: rivalFor,
-    trioFor: trioFor, examplesLine: examplesLine };
+    trioFor: trioFor, examplesLine: examplesLine, LADDER: LADDER };
   root.CountingBank = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

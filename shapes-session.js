@@ -53,9 +53,10 @@
       return gate.encounters - gate.introducedAt[s.debutAfter] >= (s.debutGap || 0);
     }
 
-    var rotation = R.create({ wordIds: Bank.ids(), startStage: 1,
+    var opts = { wordIds: Bank.ids(), startStage: 1,
       freshFirst: true,
-      freshGate: function (id) { return debutEligible(id); } });
+      freshGate: function (id) { return debutEligible(id); } };
+    var rotation = R.create(opts);
     var dirIndex = 0;
 
     function introducedIds() {
@@ -105,8 +106,53 @@
       }
     };
 
-    seedSession(spec, rotation, gate, noteIntroduced, out);
+    var progress = bandProgress(spec, settings, rotation, opts, debutEligible);
+    seedSession(spec, rotation, gate, noteIntroduced, out, progress);
     return out;
+  }
+
+  /* The working band and the durable record, for one
+   * session (the age-presets audit, 2026-12-31) — the same
+   * bandProgress shape as the other rotation subjects: the
+   * preset's band steers the rotation (the opening trio is
+   * dealt from the band's entry rung; fresh draws stay
+   * inside the band), and the per-item record
+   * (rotation-progress.js) restores the last session's
+   * stages and graduations. The band gate COMPOSES with
+   * this subject's own freshGate — Diamond's debut spacing
+   * still decides first; a draw must satisfy both. Only
+   * ordinary sessions (no state link) restore or record. */
+  function bandProgress(spec, settings, rotation, opts, debutEligible) {
+    var band = null, plan = null;
+    /* A state link drops into its named encounter on its own
+     * terms; the band steers ordinary sessions only, so a
+     * link's refills deal from the whole introduced bank
+     * exactly as they did before bands. */
+    var bands = settings && settings.bands;
+    var rungs = !(spec && spec.shape) && bands && bands.shapes;
+    if (Array.isArray(rungs) && rungs.length) {
+      var candidate = R.bandPlan({ rotation: rotation,
+        order: Bank.LADDER.order, band: rungs, itemsOf: Bank.LADDER.itemsFor });
+      if (candidate.seedIds.length >= 3) {
+        band = rungs.slice();
+        plan = candidate;
+        var bandGate = plan.gate;
+        opts.freshGate = function (id) {
+          return debutEligible(id) && bandGate(id);
+        };
+      }
+    }
+    var progress = { plan: plan, restored: false };
+    if (window.RotationProgress) {
+      var begun = window.RotationProgress.begin(rotation, {
+        subject: 'shapes',
+        sig: window.RotationProgress.signature(Bank.ids(), band),
+        ordinary: !(spec && spec.shape),
+        pathname: window.location.pathname
+      });
+      progress.restored = begun.restored;
+    }
+    return progress;
   }
 
   /* The session's seeding: a state link seeds AT its shape
@@ -115,7 +161,7 @@
    * recorded as satisfied — the link is a deliberate drop
    * into that encounter); an ordinary session seeds the
    * whole bank and starts at the first shape. */
-  function seedSession(spec, rotation, gate, noteIntroduced, out) {
+  function seedSession(spec, rotation, gate, noteIntroduced, out, progress) {
     if (spec && spec.shape) {
       var order = Bank.ids();
       var upto = order.slice(0, order.indexOf(spec.shape) + 1);
@@ -132,6 +178,17 @@
        * the controller stands it only if the dealt trio
        * actually contains it, and consumes it once. */
       out.firstPreview = spec.preview || null;
+    } else if (progress.restored) {
+      /* A restored day: the rotation deals its own first
+       * exercise from the last session's working set — no
+       * opening is seeded over it. The introductions the
+       * spacing gate reads are re-stamped from the restored
+       * state, exactly as an ordinary seed stamps them. */
+      noteIntroduced();
+    } else if (progress.plan) {
+      rotation.seed(progress.plan.seedIds);
+      noteIntroduced();
+      rotation.seedOpening(progress.plan.seedIds[0]);
     } else {
       rotation.seed(Bank.ids());
       noteIntroduced();

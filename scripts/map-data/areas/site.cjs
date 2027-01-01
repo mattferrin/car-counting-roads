@@ -57,7 +57,7 @@ const AREA = {
       'solve-subtitle.test.cjs', 'solve-handoff.test.cjs',
       'word-quest-settings.test.cjs', 'word-quest-settings-harmony.test.cjs',
       'word-quest-settings-games.test.cjs', 'settings-groups.test.cjs',
-      'age-presets.test.cjs',
+      'age-presets.test.cjs', 'age-band-scheduler.test.cjs',
       'word-quest-integration.test.cjs', 'counting-settings.test.cjs',
       'theme-nouns.test.cjs', 'dual-range.test.cjs',
     ],
