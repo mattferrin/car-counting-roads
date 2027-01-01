@@ -67,7 +67,7 @@
      * was cut from. */
     ['make-a-ten', 'make-a-ten']
   ];
-  return ENTRIES.map(function (pair) {
+  var songs = ENTRIES.map(function (pair) {
     var key = pair[0];
     var stem = pair[1];
     return {
@@ -77,4 +77,31 @@
       claim: 'mathachoo:' + key + '-played:'
     };
   });
+  /* The frame songs (2026-12-31, Matt's direction): every
+   * exercise kind OPENS with its opening song and CLOSES
+   * with its closing song, named here — the one declared
+   * place a per-kind song choice lives. Today every kind
+   * names the standard pair (find-out-why to open,
+   * look-again to close), the guided Power of Ten lesson
+   * included: its start withheld the opening song until
+   * this decision (the withholding dated to PR #67; the
+   * end was never withheld — a lesson's win has always
+   * sung the standard closing song). A future customised
+   * frame is a one-line change to a kind's entry here;
+   * the two triggers (the deal's opening attempt in
+   * quest-song-dance.js, each controller's celebration
+   * song binding) read through frameFor and dispatch on
+   * the named key, which is where a new key's player is
+   * wired. There is deliberately no settings surface for
+   * this. Kinds: 'standard' — ordinary exercises and
+   * Power follow-up practice; 'power' — the guided
+   * Power of Ten lesson. */
+  songs.FRAME = {
+    standard: { opening: 'find-out-why', closing: 'look-again' },
+    power: { opening: 'find-out-why', closing: 'look-again' }
+  };
+  songs.frameFor = function (kind) {
+    return songs.FRAME[kind] || songs.FRAME.standard;
+  };
+  return songs;
 });

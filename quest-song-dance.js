@@ -101,7 +101,7 @@
      * exercise were new. A mid-exercise restore (any move or
      * any entered answer) passes false and stays silent, its
      * claim intact. */
-    function startExerciseSong(untouchedRestore) {
+    function startExerciseSong(untouchedRestore, kind) {
       if (!questAudio.playFindOutWhy) return;
       if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
       /* An inverse stage's introduction is its ordinary
@@ -114,7 +114,15 @@
       if (stage && questAudio.warmInverseCue) {
         questAudio.warmInverseCue('phrase', stage);
       }
-      singFindOutWhy(untouchedRestore);
+      /* The kind's opening song, from the one declared
+       * frame table (quest-songs.js FRAME, 2026-12-31):
+       * every kind names find-out-why today, the guided
+       * Power lesson included. A future kind naming
+       * another song wires its player at this dispatch. */
+      var frame = (typeof window !== 'undefined' && window.QuestSongs &&
+        window.QuestSongs.frameFor) ? window.QuestSongs.frameFor(kind) : null;
+      var openingKey = frame ? frame.opening : 'find-out-why';
+      if (openingKey === 'find-out-why') singFindOutWhy(untouchedRestore);
     }
 
     /* The opening song's attempt itself: the original
