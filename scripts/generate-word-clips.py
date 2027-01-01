@@ -222,6 +222,20 @@ PHRASES = [
     ("rel-swap", ["swaps", "the", "digits", "of"]),
 ]
 
+# The tap lines (Matt's go, 2027-01-01): "tap" alone is
+# Count decoding's first prompt beat (counting-voices'
+# speakPrompt loads audio/<voice>/tap.mp3 and collapses
+# to the name alone until it lands); "tap-letter-<letter>"
+# is Word decoding stage 4's spoken instruction, the line
+# the guide's phrase door and its Hear again replay have
+# been waiting on. The instruction names the letter —
+# its job is pointing at the key — and a line that uses
+# only the name gives it its title (Matt, 2027-01-01):
+# "Tap letter C", never bare "Tap C".
+PHRASES += [("tap", ["tap"])] + [
+    ("tap-letter-" + c, ["tap", "letter", c])
+    for c in "abcdefghijklmnopqrstuvwxyz"]
+
 # Documented spelling variants of a phrase's gate tokens:
 # pid -> further token lists check_phrase accepts, each one
 # measured, never assumed (the phrase gate's counterpart of
@@ -263,6 +277,7 @@ PHRASE_SLICES = {
 # run six words plus a held sound, and the slices are
 # single beats of their sources.
 PHRASE_WINDOWS = {
+    "tap": (0.25, 1.2),
     "praise-good": (0.3, 1.6),
     "praise-right": (0.3, 1.6),
     "almost": (0.3, 1.6),
@@ -545,6 +560,16 @@ def phrase_attempts(pid):
         return [("Almost! City — C can go sss too.", 100),
                 ("Almost! City. C can go sss too.", 100),
                 ("Almost! City — C can go sss, too!", 108)]
+    if pid == "tap":
+        return [("Tap.", 100), ("Tap!", 100), ("Tap.", 108)]
+    if pid.startswith("tap-letter-"):
+        # "Tap letter C": the letter wears its title (see
+        # the PHRASES note); the bare letter is fed as the
+        # capital it is, at the family's three speeds.
+        letter = pid[len("tap-letter-"):].upper()
+        return [("Tap letter %s." % letter, 100),
+                ("Tap letter %s!" % letter, 100),
+                ("Tap letter %s." % letter, 108)]
     if pid.startswith("rel-"):
         # A relation fragment, fed as the fragment it is: in
         # play it sits between two sprite number names, so

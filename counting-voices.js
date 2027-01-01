@@ -200,13 +200,17 @@
     /* This subject's essential set for one encounter, as the
      * sound judge's probe (solve-sound-judge.js): both number
      * sprites and the feedback pair (the praise phrases in
-     * the lead voice). Every load rides the bounded loader,
-     * so the probe always settles. */
+     * the lead voice). The prompt's tap clip rides the same
+     * loader so its latch is honest by encounter time, but
+     * it does not gate the verdict — the prompt collapses
+     * to the name alone without it, by design. Every load
+     * rides the bounded loader, so the probe always settles. */
       if (!capable()) return Promise.resolve(false);
       return Promise.all([
         transport.loadSprites(),
         transport.loadPhrase(voiceA, 'praise-good'),
-        transport.loadPhrase(voiceA, 'praise-right')
+        transport.loadPhrase(voiceA, 'praise-right'),
+        transport.loadPhrase(voiceA, 'tap')
       ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
     }
 
@@ -266,15 +270,14 @@
    * when it cannot, and at once when a newer utterance
    * cuts it (speakName's contract). The word "Tap" is
    * a phrase clip ('tap'), the praise pair's own kind
-   * of asset. NO such clip exists yet in either voice:
-   * until a vouched tap.mp3 lands in audio/{boy,girl}/,
-   * the load latches its genuine miss and the first
+   * of asset — landed in both voices with the 2027-01-01
+   * tap generation pass, so the two beats sound. The
+   * collapse below stands as the design's honesty: if
+   * the load ever latches a genuine miss, the first
    * beat COLLAPSES — the prompt speaks the name alone,
    * glows the numeral alone, and pretends to no word
    * it has no recording for (canonical-or-silent,
-   * exactly). The day the clip lands, the beat sounds
-   * with no code change; adding 'tap' to loadEssential's
-   * probe belongs to that asset change, not this one. */
+   * exactly). */
   function speakPrompt(token, value, voice, cbs) {
     var s = beginUtterance();
     cbs = cbs || {};

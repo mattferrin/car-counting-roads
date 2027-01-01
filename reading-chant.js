@@ -239,17 +239,19 @@
    * (the createReplay pattern): reading-guide.js owns the
    * sequence; these are its speech, on the same channel as
    * the chant's. The instruction phrase for one letter
-   * ("Tap C"), in the caller's pinned teaching voice —
-   * silent while no tap-<letter> phrase stands vouched, its
+   * ("Tap letter C"), in the caller's pinned teaching voice —
+   * silent while no tap-letter-<letter> phrase stands vouched, its
    * end still firing — and the per-step feedback plan (the
    * tapped letter's sound in the teaching voice, then the
    * congratulations in the praise voice). Each door takes
    * its OWN token, like every door on this page. */
   function createGuideDoors(env) {
     function speakInstruction(letter, voice, onend) {
-      if (env.voices && env.voices.speakPhrase) {
+      var P = window.ReadingPlans;
+      var id = P && P.tapInstructionId ? P.tapInstructionId(letter) : null;
+      if (id && env.voices && env.voices.speakPhrase) {
         env.voices.speakPhrase(env.bumpToken(),
-          'tap-' + letter, voice, onend || null, null);
+          id, voice, onend || null, null);
       } else if (onend) onend();
     }
     function speakGuidedTap(sound, teachVoice, praiseVoice, onend) {

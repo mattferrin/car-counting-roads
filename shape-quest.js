@@ -582,18 +582,17 @@
     } });
   var stage = shapeStage.stage;
 
-  /* Every turn is dealt through the Solve Stage (shape-stage.js):
-   * rotation.next() is the only deal, the Stage's commit the only paint. */
+  /* Every turn is dealt through the Solve Stage (shape-stage.js). */
   function beginTurn() { return stage.deal(); }
 
   /* ---------- boot: the entry visit, or straight in ----------
    * A session entry (no state link) presents the pattern
    * visit first; the first deal is then the visit's exit.
-   * A state link deals at once — no visit, no song, no
-   * gate. The deal commits through the Stage, whose first
-   * commit is the gate release (SolveStage's own). */
+   * A state link deals at once. The deal commits through
+   * the Stage, whose first commit is the gate release. */
   soundToggle.update();
   if (party && party.warmJingles) party.warmJingles();
   entryVisitStood = !!(patternHost && !spec && patternHost.presentEntryVisit());
-  if (!entryVisitStood) beginTurn();
+  if (entryVisitStood) stage.commitEntry(); /* the visit's entry commit releases the gate */
+  else beginTurn();
 })();
