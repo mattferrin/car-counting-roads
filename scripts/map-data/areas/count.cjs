@@ -40,7 +40,7 @@ const AREA = {
       'counting-alpha.js', 'counting-numbers.js',
       // Cross-claims (homes in word / the quest area; the Count
       // page loads all four — see the header).
-      'reading-rotation.js', 'word-quest-celebration.js',
+      'reading-rotation.js', 'rotation-progress.js', 'word-quest-celebration.js',
       'little-treasures.css', 'number-pad.css',
     ],
     suites: [
@@ -50,9 +50,18 @@ const AREA = {
       'count-submit-exclusion.test.cjs',
       'count-calculator-box.test.cjs',
       'counting-praise.test.cjs',
-      'count-arrival.test.cjs', 'counting-alpha.test.cjs',
+      'count-arrival.test.cjs', 'counting-alpha.test.cjs', 'age-band-scheduler.test.cjs',
       'song-yield.test.cjs',
       'counting-silent-settle.test.cjs',
+      // Cross-claim (home in the quest area): the tap-speech
+      // dedupe suite boots the Count page and drives the
+      // CountingVoices door and the Count pad, so a change to
+      // this area's chant/arrival modules (counting-voices,
+      // count-quest, count-next) must select it — the Repro 19
+      // follow-up (2027-01-01): PR #431 changed exactly those
+      // modules, the subset never ran this suite, and the
+      // interaction only failed in the full inventory on main.
+      'tap-speech-dedupe.test.cjs',
     ],
   };
 

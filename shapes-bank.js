@@ -259,9 +259,42 @@
       (label || cap(s.name)) + '">' + fill + segs + pts + '</svg>';
   }
 
+  /* The difficulty ladder, declared once, in this subject's
+   * own terms: stages. The age presets (age-presets.js) pick
+   * a band of rungs; the band is the WORKING SET — which of
+   * the eligible shapes the rotation introduces and works —
+   * while the bank itself stays the eligibility pool.
+   * Stage 1 comes in two bands: its first half (introduction
+   * orders 1–5, Circle → Oval) for the youngest, and the
+   * whole stage. Stage 2 is declared ahead of its content:
+   * no shape carries stage 2 yet (Hexagon opens it, per the
+   * header), so the rung stands empty until the Stage 2
+   * content build lands — an empty rung is a destination,
+   * not an error. A shape joins a rung by its `stage`
+   * (absent = 1) and its introduction `order`. */
+  var LADDER_RUNGS = {
+    'stage-1-first': { stage: 1, maxOrder: 5 },
+    'stage-1': { stage: 1, maxOrder: 9 },
+    'stage-2': { stage: 2, maxOrder: Infinity }
+  };
+  var LADDER_ORDER = ['stage-1-first', 'stage-1', 'stage-2'];
+  function ladderItems(rungIds) {
+    var wanted = (rungIds || []).map(function (id) {
+      return LADDER_RUNGS[id];
+    }).filter(Boolean);
+    return SHAPES.filter(function (s) {
+      return wanted.some(function (rung) {
+        return (s.stage || 1) === rung.stage && s.order <= rung.maxOrder;
+      });
+    }).map(function (s) { return s.id; });
+  }
+  var LADDER = { rungs: LADDER_RUNGS, order: LADDER_ORDER,
+    itemsFor: ladderItems };
+
   var api = { SHAPES: SHAPES, shape: shape, ids: ids,
     countSteps: countSteps, chantText: chantText,
-    chantPlan: chantPlan, trioFor: trioFor, svgFor: svgFor };
+    chantPlan: chantPlan, trioFor: trioFor, svgFor: svgFor,
+    LADDER: LADDER };
   root.ShapesBank = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -68,11 +68,66 @@
     if (pinned47) span = { lower: 41, upper: 54 };
     var bank = bankFor(span);
     if (bank.length < 3) { span = DEFAULT_SPAN; bank = bankFor(span); }
-    var rotation = R.create({ wordIds: bank, startStage: 1 });
+    var opts = { wordIds: bank, startStage: 1 };
+    var rotation = R.create(opts);
     var out = { bank: bank, span: span, rotation: rotation,
       skipChant: false };
-    seedPicks(spec, pinned, pinned47, bank, rotation, out);
+    var progress = bandProgress(spec, settings, mode, bank, rotation, opts);
+    seedPicks(spec, pinned, pinned47, bank, rotation, out, progress);
     return out;
+  }
+
+  /* The working band and the durable record, for one
+   * session (the age-presets audit, 2026-12-31). The
+   * preset's band for this operation steers the rotation:
+   * the opening deal comes from the band's rungs instead of
+   * the front of the span, and fresh draws stay inside the
+   * band (reading-rotation.js's bandPlan, riding the
+   * rotation's freshGate seam). The per-item record
+   * (rotation-progress.js) restores the last session's
+   * stages and graduations, so a new day resumes where the
+   * last one ended. Only ordinary sessions restore or
+   * record — the pinned and preview links are looks, not
+   * days of play. A band is in force only while its rungs
+   * hold at least a trio inside this span's bank; anything
+   * less (or no band at all — the defaults, a Custom record)
+   * and the session deals exactly as it did before bands. */
+  var ORDINARY = ['fresh', 'arrival', 'arrival-question', 'decode'];
+  function bandProgress(spec, settings, mode, bank, rotation, opts) {
+    var band = null, plan = null;
+    /* The pinned links override the span itself ("the link
+     * IS the range"), so they override the band too: their
+     * sessions deal from their own range, unsteered. */
+    var pinnedLink = spec.scenario === 'tens' ||
+      spec.scenario === 'decode-tens' || spec.scenario === 'ribbon-47';
+    var bands = settings && settings.bands;
+    var rung = !pinnedLink && bands && bands.counting && bands.counting[mode];
+    if (typeof rung === 'string' && Bank.LADDER.rungs[rung]) {
+      var candidate = R.bandPlan({ rotation: rotation,
+        order: Bank.LADDER.order[mode], band: [rung],
+        itemsOf: Bank.LADDER.itemsFor });
+      var inBank = candidate.seedIds.filter(function (id) {
+        return bank.indexOf(id) !== -1;
+      });
+      if (inBank.length >= 3) {
+        band = [rung];
+        /* The band's deal keeps this subject's own deal rule
+         * (dealFor): zero rides last, never as an opener. */
+        plan = { seedIds: dealFor(inBank), gate: candidate.gate };
+        opts.freshGate = plan.gate;
+      }
+    }
+    var progress = { plan: plan, restored: false };
+    if (window.RotationProgress) {
+      var begun = window.RotationProgress.begin(rotation, {
+        subject: 'counting:' + mode,
+        sig: window.RotationProgress.signature(bank, band),
+        ordinary: ORDINARY.indexOf(spec.scenario) !== -1,
+        pathname: window.location.pathname
+      });
+      progress.restored = begun.restored;
+    }
+    return progress;
   }
 
   /* The state links' seeding: each scenario deals its own
@@ -89,15 +144,23 @@
    * side channel on this session object — a snapshot
    * restore retires it, so a plan return's first exercise
    * is the restored rotation's own pick. */
-  function seedPicks(spec, pinned, pinned47, bank, rotation, out) {
+  function seedPicks(spec, pinned, pinned47, bank, rotation, out, progress) {
     if (pinned) {
       rotation.seed(['34', '21', '12']);
       rotation.seedOpening('34');
     } else if (pinned47) {
       rotation.seed(['47', '44', '51']);
       rotation.seedOpening('47');
+    } else if (progress.restored) {
+      /* A restored day: the rotation deals its own first
+       * exercise from Monday's working set — no opening is
+       * seeded over it (the word page's rotation scenario,
+       * the same rule). The decode link's own flag still
+       * applies: its first exercise is dealt, not chanted,
+       * exactly as on a fresh day. */
+      if (spec.scenario === 'decode') out.skipChant = true;
     } else {
-      var deal = dealFor(bank);
+      var deal = progress.plan ? progress.plan.seedIds : dealFor(bank);
       /* The zero links and the decoding ribbon link deal
        * their number first, ahead of the opening deal's own
        * order (which deals zero last). */
