@@ -464,4 +464,33 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   }
 }
 
+// 13. Contract-first Step 1 data (2026-12-31): report-only
+// declarations. They must name real files/suites/areas, and — the
+// point of Step 1 — they must NOT be wired into selection: a core
+// file still resolves through the ordinary map (page-loads and
+// all), and a registry file is still full-suite class.
+{
+  for (const f of map.CORE_SCOPE.files) {
+    check(trackedSet.has(f), `core scope: file exists: ${f}`);
+    check(map.resolveFile(f).matched.length > 0, `core scope: file resolves in the ordinary map: ${f}`);
+  }
+  for (const s of map.CORE_SCOPE.suites) check(suites.includes(s), `core scope: suite exists: ${s}`);
+  const contractNames = new Set();
+  for (const c of map.CONTRACT_SCOPES) {
+    check(!contractNames.has(c.name), `contract scope: name declared once: ${c.name}`);
+    contractNames.add(c.name);
+    for (const f of [...c.dataFiles, ...c.logicFiles, ...c.memberFiles]) {
+      check(trackedSet.has(f), `contract scope ${c.name}: file exists: ${f}`);
+    }
+    for (const s of c.suites) check(suites.includes(s), `contract scope ${c.name}: suite exists: ${s}`);
+    for (const a of c.consumerAreas) check(map.AREAS[a], `contract scope ${c.name}: consumer area exists: ${a}`);
+    for (const f of c.dataFiles) {
+      check(map.resolveFile(f).full === true, `contract scope ${c.name}: data file still full-suite class in the actual selector: ${f}`);
+    }
+  }
+  for (const f of map.CONTRACT_LOGIC_FILES) check(trackedSet.has(f), `contract logic file exists: ${f}`);
+  check(map.resolveChangeSet(['quest-storage.js']).suites.length > 100,
+    'contract-first data is report-only: quest-storage.js still selects its page-load consumer suites');
+}
+
 console.log(`Affected-tests map lock passed: ${checks} checks over ${tracked.length} tracked files, ${suites.length} suites`);

@@ -895,6 +895,190 @@ const TYPE_GATE_FILES = [
 ];
 
 // ---------------------------------------------------------------------
+// CONTRACT-FIRST STEP 1 — REPORT-ONLY DATA (2026-12-31).
+//
+// The declarations below are DATA for the contract-first design's
+// report mode (scripts/contract-report.cjs) ONLY. They are not read
+// by resolveFile / resolveChangeSet or by any selection path, and
+// they change no selection: the selector's behaviour is byte-for-
+// byte what it was before this section existed. Step 1 exists to
+// MEASURE, on real history, what contract-first selection would
+// pick, before any step-2 proposal may touch selection itself.
+//
+// CORE scope: the shared Solve core modules — the quest-* shared
+// factories, the solve-* shared machinery, win-sequence, the road-*
+// trio, grouping, the prediction engine and the quantity
+// annotations, exactly as the quest area above declares them — and
+// the suites that test those modules DIRECTLY (a suite whose
+// subject is a core module itself, not a page that loads it).
+//
+// CONTRACT scopes: one entry per registry contract. `dataFiles`
+// are the registry/data files a contract-first change would treat
+// as DATA (today they are full-suite class); `logicFiles` are the
+// files carrying that contract's checking LOGIC (its suite) — a
+// change there stays FULL, fail-safe; `suites` pin the contract;
+// `consumerAreas` are the map areas the contract registers (its
+// consumers, at area granularity); `memberFiles` are the files
+// whose behaviour the contract pins (its registered surface).
+// ---------------------------------------------------------------------
+const CORE_SCOPE = {
+  files: [
+    'grouping.js', 'prediction-engine.js',
+    'quantity-annotations.js', 'quantity-annotations.css',
+    'quest-attempt.js', 'quest-audio.js', 'quest-boot.js',
+    'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js',
+    'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js',
+    'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js',
+    'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js',
+    'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js',
+    'quest-progression.js', 'quest-range.js', 'quest-resize.js',
+    'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js',
+    'quest-songs.js', 'quest-sounds.js', 'quest-stage.js',
+    'quest-status.js', 'quest-storage.js', 'quest-super.js',
+    'road-controls.js', 'road-motion.js', 'road-transit.js',
+    'road-scene.css',
+    'solve-clarity.css', 'solve-framing.js', 'solve-party.js',
+    'solve-pattern-host.js', 'solve-plan.js', 'solve-planner-table.js',
+    'solve-planner.js', 'solve-session.js', 'solve-sound-judge.js',
+    'solve-sound.js', 'solve-stage.js', 'solve-submit-ledger.js',
+    'win-sequence.js', 'celebration-fallback.js',
+    'pattern-victories.js', 'pattern-units.js', 'pattern-state.js',
+    'pattern-play.js',
+  ],
+  suites: [
+    'adaptive-patterns.test.cjs', 'boundary-landings.test.cjs',
+    'celebration-container.test.cjs',
+    'celebration-next-at-start.test.cjs',
+    'celebration-reliability.test.cjs', 'durable-restore.test.cjs',
+    'floor-discard.test.cjs', 'gate-clear.test.cjs',
+    'grouping.test.cjs', 'grouping-transitions.test.cjs',
+    'here-to-stay.test.cjs', 'idle-restore.test.cjs',
+    'keypad-answer-speaker.test.cjs', 'keypad-digit-speech.test.cjs',
+    'keypad-modal.test.cjs', 'liveness-invariant.test.cjs',
+    'pattern-play.test.cjs', 'pattern-victories.test.cjs',
+    'phase-visibility.test.cjs', 'place-value-highlight.test.cjs',
+    'prediction-engine.test.cjs', 'quantity-annotations.test.cjs',
+    'quest-audio-policy.test.cjs', 'quest-celebration.test.cjs',
+    'quest-clip-preload.test.cjs', 'quest-geometry.test.cjs',
+    'quest-grouping.test.cjs', 'quest-prediction.test.cjs',
+    'quest-progression.test.cjs', 'quest-range.test.cjs',
+    'road-controls.test.cjs', 'road-motion.test.cjs',
+    'road-scene.test.cjs', 'road-transit-bounded-finish.test.cjs',
+    'solve-acceptance.test.cjs', 'solve-clarity.test.cjs',
+    'solve-handoff.test.cjs', 'solve-plan.test.cjs',
+    'solve-planner.test.cjs', 'solve-stage-math.test.cjs',
+    'solve-stage.test.cjs', 'song-list.test.cjs',
+    'still-ten.test.cjs', 'stuck-next-recovery.test.cjs',
+    'ten-in-one.test.cjs',
+  ],
+};
+
+// Files carrying SELECTOR / contract-checking logic: a change to
+// any of them is FULL under contract-first too (fail-safe).
+const CONTRACT_LOGIC_FILES = [
+  'scripts/test-map.cjs', 'scripts/affected-tests.cjs',
+  'scripts/run-tests.cjs', '.github/workflows/deploy-pages.yml',
+];
+
+const CONTRACT_SCOPES = [
+  {
+    name: 'twin-parity',
+    dataFiles: ['twin-parity-registry.cjs'],
+    logicFiles: ['twin-parity.test.cjs'],
+    suites: ['twin-parity.test.cjs'],
+    consumerAreas: ['addition', 'cancellation'],
+    // The two controllers, plus every shared module the registry
+    // names as a `shared` entry's home (sharedIn).
+    memberFiles: [
+      'addition-quest.js', 'cancellation-quest.js',
+      'quest-dom.js', 'quest-sounds.js', 'quest-resize.js',
+      'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js',
+      'quest-chest.js', 'quest-keypad.js', 'quest-counting.js',
+      'quest-boot.js', 'quest-planners.js', 'quest-super.js',
+      'quest-pattern-entry.js', 'quest-emphasis.js',
+      'quest-solve-routes.js', 'quest-status.js',
+      'quest-song-dance.js', 'win-sequence.js',
+    ],
+  },
+  {
+    name: 'stylesheet-parity',
+    dataFiles: ['stylesheet-parity-registry.cjs'],
+    logicFiles: ['stylesheet-parity.test.cjs'],
+    suites: ['stylesheet-parity.test.cjs'],
+    consumerAreas: ['addition', 'cancellation'],
+    memberFiles: [
+      'addition-quest.css', 'cancellation-quest.css',
+      'quest-shared.css',
+    ],
+  },
+  {
+    name: 'storage',
+    dataFiles: ['storage-registry.cjs'],
+    logicFiles: ['storage-registry.test.cjs'],
+    suites: ['storage-registry.test.cjs'],
+    // The registry's own site list spans every gameplay area plus
+    // the site and seasonal areas — this is the widest contract.
+    consumerAreas: [
+      'addition', 'cancellation', 'explore', 'power', 'quest',
+      'seasonal', 'site',
+    ],
+    // The registry entries' site/validator files, as declared in
+    // storage-registry.cjs itself.
+    memberFiles: [
+      'addition-quest.js', 'adult-nav.js', 'cancellation-quest.js',
+      'free-play-controller.js', 'holiday-engine.js', 'index.html',
+      'power-of-ten.js', 'prediction-engine.js', 'profiles.js',
+      'quest-attempt.js', 'quest-audio.js', 'quest-clip-preload.js',
+      'quest-progression.js', 'quest-storage.js', 'release-check.js',
+      'scripts/seasonal/error-trap.js',
+      'scripts/seasonal/seasonal-clock.js', 'solve-session.js',
+      'solve-sound-judge.js', 'telemetry.js',
+    ],
+  },
+  {
+    name: 'pressable',
+    dataFiles: ['pressable-registry.cjs'],
+    logicFiles: ['pressable-contract.test.cjs'],
+    suites: ['pressable-contract.test.cjs'],
+    // The registry's PAGES list: every user-facing page.
+    consumerAreas: [
+      'addition', 'cancellation', 'explore', 'quest', 'site',
+    ],
+    // The sheets whose selectors the registry claims, across the
+    // registered pages.
+    memberFiles: [
+      'addition-quest.css', 'adult-nav.css', 'brand-footer.css',
+      'cancellation-quest.css', 'count-quest.css',
+      'counting-worlds.css', 'depth.css', 'free-play.css',
+      'install.css', 'inverse-quest.css', 'keypad-modal.css',
+      'little-treasures.css', 'mathachoo-harmony.css',
+      'number-pad.css', 'power-of-ten.css', 'quest-shared.css',
+      'road-scene.css', 'shape-quest.css', 'solve-clarity.css',
+      'storybook.css', 'word-quest.css',
+    ],
+  },
+  {
+    name: 'ui-contracts',
+    dataFiles: ['ui-contracts.cjs'],
+    logicFiles: [],
+    // The suites that consume the shared navigation contract.
+    suites: [
+      'addition-rendered.test.cjs', 'addition-ui.test.cjs',
+      'cancellation-map.test.cjs',
+    ],
+    consumerAreas: ['addition', 'cancellation'],
+    // The shared navigation module and the pages whose navigation
+    // the contract asserts.
+    memberFiles: [
+      'adult-nav.js', 'adult-nav.css', 'index.html', 'games.html',
+      'addition-quest.html', 'cancellation-quest.html',
+      'free-play.html', 'word-quest.html', 'count-quest.html',
+      'shape-quest.html',
+    ],
+  },
+];
+
+// ---------------------------------------------------------------------
 // Workflow-step inventory (pipeline-principles enforcement, 2026-12-25).
 //
 // The one-inventory rule applies to the workflow itself, not just to
@@ -972,6 +1156,11 @@ const NON_WORKFLOW_CHECKS = [
     name: 'scripts/check-publication.cjs',
     scope: 'pre-push, manual (AGENTS.md publishing rule)',
     reason: 'scans the exact staged content and outbound text an agent is about to publish — a set CI never sees. Its behaviour is inventory-covered by publication-safety.test.cjs; the scan itself stays manual because its input is the act of publishing, not a tree',
+  },
+  {
+    name: 'scripts/contract-report.cjs',
+    scope: 'local, manual report (contract-first Step 1 proof)',
+    reason: 'report-only Step 1 tool: prints the actual selection beside the contract-first selection the CORE_SCOPE / CONTRACT_SCOPES data above would pick, for a given change set. It is never imported by the selector and changes no selection; its data declarations are inventory-covered by affected-tests.test.cjs, which is what CI runs',
   },
   {
     name: 'scripts/counting-lane-occlusion.cjs',
@@ -1116,4 +1305,8 @@ module.exports = {
   NON_WORKFLOW_CHECKS, TOP_LEVEL_ALLOWED, siloAreaFor, topLevelViolations,
   isSuiteFile, isDocsFile,
   resolveFile, resolveChangeSet,
+  // Report-only Step 1 data (see the section above): exported for
+  // scripts/contract-report.cjs and the map lock; NOT used by any
+  // selection path in this file.
+  CORE_SCOPE, CONTRACT_SCOPES, CONTRACT_LOGIC_FILES,
 };
