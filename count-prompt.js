@@ -7,9 +7,8 @@
  * exercise: the printed numeral lit exactly as its
  * spoken name arrives). The glow is the door's own
  * report (onPart fires only when a beat really starts),
- * so a beat with no recording glows nothing — the
- * prompt today speaks the name alone, there being no
- * vouched "tap" clip yet (see speakPrompt in
+ * so a beat with no recording glows nothing and its
+ * beat collapses (see speakPrompt in
  * counting-voices.js). The arrival's question and the
  * Hear again seat run this same path. Split from
  * count-quest.js at the size cap (2027-01-01); the
