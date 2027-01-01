@@ -138,14 +138,13 @@
       if (gen === feedbackGen) feedbackSounding = false;
     });
   }
-  function speakWrongName(value) {
-    trackFeedback(function (done) { speakDigitName(value, done); });
-  }
-  function speakCountAloud(value, onStep) {
-    trackFeedback(function (done) {
-      stepsWith(chantToken, value, onStep, done);
-    });
-  }
+  /* The tap-yield (Matt, 2026-12-31; the facade's rule,
+   * word-quest-celebration.js): these tap-hearing doors
+   * fadeMusic before speaking — songs only, never a clip.
+   * They were the gap: a pad tap or a chip's count-aloud
+   * sang over the closing song. */
+  function speakWrongName(value) { party.fadeMusic(); trackFeedback(function (done) { speakDigitName(value, done); }); }
+  function speakCountAloud(value, onStep) { party.fadeMusic(); trackFeedback(function (done) { stepsWith(chantToken, value, onStep, done); }); }
   function cutFeedback() {
     if (!feedbackSounding) return;
     feedbackGen++;
@@ -514,11 +513,10 @@
       questionDeferred: function () { return deferQuestion; },
       skipPrompt: function () { return !!session.skipChant; },
       noteChant: function (text) { lastChant = text; },
-      speakPromptName: function (value) {
-        if (voices && voices.speakName) {
-          voices.speakName(chantToken, value, voiceA(), null);
-        }
-      },
+      /* The prompt's name through the one digit door; a
+       * Hear again tap lands here too, so the yield rides
+       * along (the arrival question's own call stays plain). */
+      speakPromptName: function (value) { party.fadeMusic(); speakDigitName(value, null); },
       countAloud: speakCountAloud,
       ledger: function () { return window.SolveSubmitLedger.forCur(cur); },
       beginResult: beginResult,
