@@ -501,6 +501,17 @@ body.startup-blocked .page{visibility:hidden}
          box (.q). One renderer (renderEquation in word-quest.js)
          paints every encounter kind into this one element. -->
     <div class="equation" id="word-equation" role="heading" aria-label="Word problem"></div>
+    <!-- The stage-4 blend's instruction (Matt, 2026-12-31):
+         decoding stage 4 leads the child letter by letter —
+         "Tap C", then "Tap A", then "Tap T" — written here,
+         where this card's prompts live, and spoken through
+         the one speech door in the instruction voice (see
+         reading-decode.js's guide). The verb stands small,
+         the letter big, the way Shape Solve's prompt line
+         stands; the letter names the key exactly as the key
+         wears it. Hidden in every other encounter — only
+         stage 4 deals it, and its module owns its text. -->
+    <p class="wq-prompt" id="decode-prompt" role="heading" aria-label="Tap c" hidden><span class="wq-prompt-verb" aria-hidden="true">Tap</span> <span class="wq-prompt-letter" id="decode-prompt-letter">c</span></p>
     <!-- One larger question box (Matt, 2026-12-30): the
          picture lives INSIDE the question card, under the
          word — not floating between the card and the
@@ -640,7 +651,7 @@ body.startup-blocked .page{visibility:hidden}
   </main>
 </div>
 
-<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="resize-observers.js"></script><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1" defer></script><script src="profiles.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="reading-words.js" defer></script><script src="reading-rotation.js" defer></script><script src="reading-session.js" defer></script><script src="reading-glyph-centre.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="arrow-render.js" defer></script><script src="reading-trace-geometry.js" defer></script><script src="reading-decode.js" defer></script>
+<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="resize-observers.js"></script><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1" defer></script><script src="profiles.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="reading-words.js" defer></script><script src="reading-rotation.js" defer></script><script src="reading-session.js" defer></script><script src="reading-glyph-centre.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="arrow-render.js" defer></script><script src="reading-trace-geometry.js" defer></script><script src="reading-guide.js" defer></script><script src="reading-decode.js" defer></script>
 <script src="reading-naked.js" defer></script><script src="reading-alpha.js" defer></script><script src="reading-keyboard.js" defer></script><script src="reading-word-clips.js" defer></script><script src="reading-letter-clips.js" defer></script><script src="reading-voice-warm.js" defer></script><script src="reading-letter-channel.js" defer></script><script src="reading-plans.js" defer></script><script src="reading-voices.js" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
 <script src="quest-songs.js"></script>
 <script src="quest-clip-preload.js"></script>

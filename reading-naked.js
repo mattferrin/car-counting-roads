@@ -25,6 +25,10 @@
     }
     S.setCur(window.ReadingSession.encounterState(id, 5, S.W.wordById(id)));
     nakedLevel = 0;
+    /* The naked word stands alone — no guide prompt from
+     * any earlier encounter may stand over it. */
+    var guidePrompt = S.$('decode-prompt');
+    if (guidePrompt) guidePrompt.hidden = true;
     S.show('naked');
     S.hideCelebration();
     S.$('said-btn').disabled = false; S.$('notyet-btn').disabled = false;
