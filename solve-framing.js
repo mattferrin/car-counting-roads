@@ -1,47 +1,115 @@
-/* Solve framing — the ONE gate between an opening song and
- * the question utterance gated behind it, for every Solve
- * subject page (Word Solve's chant framing, Count Solve's
- * arrival). Before this module the sequencing lived as a
- * hand-rolled wait inside reading-chant.js alone, and Count
- * Solve's controller fired its opening song and its first
- * chant independently, joined only by the narration fade —
- * so the two sounded together (Matt's device play,
- * 2026-12-29: the song plays, and the number speech overlaps
- * it). His systemic direction the same evening: don't patch
- * the instance — prove there is one door, with one policy,
- * that a new exercise cannot quietly bypass. The doors
- * themselves (quest-audio.js for songs, each subject's voices
- * module for speech) already serialise WITHIN themselves;
- * this gate is the shared arbitration ACROSS them, and
- * audio-arbitration.test.cjs fails if a surface wires its
- * own playback or timing around it.
+/* Solve framing — the shared arrival machinery of the
+ * Solve subject pages: the one-shot gate the arrivals arm
+ * as their Ask sequencer, and the arrival controls (the
+ * one seat pattern) below. The rule it serves is the
+ * header that follows — read it first.
  *
- * A gate is one-shot: arm it with the opening attempt and a
- * run function, and run fires exactly once — at the settle
- * point the surface declares, at the safety bound, or when
- * release() settles it early (a Start tap). cancel() retires
- * it without running. Arming again supersedes the old arm.
+ * ============ THE ARRIVAL RULE: PICK → ASK → PLAY → PARTY
+ * (Matt, 2026-12-31.) One line: music where it's forgiving
+ * (pattern, celebration), quiet where it counts (question →
+ * answer).
  *
- * The settle point is the gate's ONE declared variant,
- * because the two subjects' settled models genuinely differ:
- *   'attempt'  — run when the song attempt settles (it
- *                started, or it died) or the bound passes.
- *                Word Solve's model: the chant then begins,
- *                and the transport's own narration fade
- *                retires the song as the chant takes the air.
- *   'finished' — run only when the song has FINISHED
- *                sounding: the attempt settled AND the
- *                facade reports nothing playing, or the
- *                started song's own duration bound passes.
- *                Count Solve's arrival (Matt, 2026-12-29):
- *                the song plays first and finishes, THEN
- *                the question speaks — no overlap, ever.
+ *   PHASE 1 · PICK. The pattern page is the universal arrival
+ *   for every Solve exercise. The opening song sings DURING
+ *   pattern selection — and only there. The next exercise is
+ *   NOT shown: no equation, no objects to count, no word, no
+ *   shapes. The pattern row dances; the page is the song's
+ *   animated home. Selection is forgiving and undoable,
+ *   nothing is scored, and Next works with no pick. Next is
+ *   Begin: the song stops that instant. If the child is slow
+ *   the song ends on its own and the pattern page waits
+ *   quietly — the song's length is a ceiling, never a floor.
+ *
+ *   PHASE 2 · ASK, IN QUIET. The exercise appears whole and
+ *   still, and its question is presented with no music under
+ *   it: spoken for Count, Word and Shapes; for Arithmetic
+ *   (ordinary, Power, inverse) the equation/diagram IS the
+ *   question, complete at first sight, controls live at
+ *   appearance. A Power lesson's first question arrives
+ *   already open — the pattern pick was the door; there is
+ *   no second door (no Start, no middle button) behind it.
+ *
+ *   PHASE 3 · PLAY, IN QUIET. Controls live. Hear again
+ *   replays the QUESTION, never a song. (Power's own lesson
+ *   song is teaching content, voluntary on Speak, and is not
+ *   an arrival song; it is untouched by this rule.)
+ *
+ *   PHASE 4 · PARTY. At completion the celebration song sings
+ *   (work done), the pattern pick lands, and the flow returns
+ *   to Phase 1 for the next exercise.
+ *
+ *   EDGES. Explore is untouched (no pattern, no question).
+ *   Resuming a half-finished exercise goes straight to Play —
+ *   no song, no pattern. Sound off or failed: the pattern
+ *   page is silent, the pick still begins, Ask is visual,
+ *   Play unchanged. There is no Start gate anywhere in this
+ *   design: where no pattern visit stands in front of an
+ *   exercise (pattern play disabled, a resume, a direct
+ *   entry), there is also no song — the exercise deals and
+ *   asks in quiet at once. No song, no gate.
+ *
+ * WHAT IS STRUCTURAL (the shared layers enforce it):
+ *   S-A. Phase 1 shows no exercise. The pattern visit is
+ *        presented by the shared pattern entry/host, and no
+ *        page deals its next exercise before the visit is
+ *        left — the deal exists only as the visit's exit.
+ *   S-B. The boundary is one-shot (carried from v1's P2):
+ *        leaving a visit settles it exactly once and deals
+ *        exactly once — Next, with or without a pick, is the
+ *        only advancing exit; the song ending is never an
+ *        exit.
+ *   S-C. No road back (carried from v1's P3, retargeted):
+ *        once Ask begins for an exercise, that exercise never
+ *        returns to a song phase; there is no Start to
+ *        resurrect. (The pattern strip's Undo return visit is
+ *        a Phase-1 visit for the SAME exercise, resumed — not
+ *        a re-deal — exactly as it works today.)
+ *   S-D. No-song rendering (carried from v1's S5): while the
+ *        shared effectiveMuted state holds, no song control
+ *        renders anywhere and the passive sound-off note
+ *        stands where a seat exists.
+ *   S-E. Never two Hear again; Hear again is replay-only and
+ *        can never invoke a song (the arrival-controls seat
+ *        invariant, carried from v1's S2).
+ * WHAT STAYS CONVENTION (pages own it; the pins watch it):
+ *   C-A. Each spoken subject asking in quiet and holding its
+ *        answer surface until the question finishes (the
+ *        question → open sequence each arrival already runs).
+ *   C-B. Arithmetic presenting its question whole at first
+ *        sight, Power with Q1 open, inverse with its diagram
+ *        complete — one declared presentation per kind, in
+ *        the per-kind phase spec (REVISED-PREP.md §4).
+ * WHAT v1 HAD THAT THIS REPLACES:
+ *   - v1 S1 (one live control, Start, in the song phase) is
+ *     replaced by S-A: in Phase 1 the live controls are the
+ *     palette and Next, and no exercise control exists at all.
+ *   - v1 C1 (the question visible during the song) is deleted,
+ *     not carried: during the song there is no question to
+ *     show; visibility belongs to Ask, where it is total.
+ *   - The framing gate's per-page song legs (Count/Word/Shapes
+ *     arrivals waiting on a song) are removed by the build;
+ *     the gate itself survives as the Ask sequencer (question
+ *     first, then open) with no song in it.
+ *
+ * THE GATE, as the Ask sequencer: a gate is one-shot — arm
+ * it with a run function and run fires exactly once, at the
+ * settle point the surface declares, at the safety bound,
+ * or when release() settles it early; cancel() retires it
+ * without running, and arming again supersedes the old arm.
+ * The arrivals arm it with NO song attempt (the song lives
+ * on the pattern visit now), so it fires at once: its
+ * one-shot discipline is the boundary the Ask sequence
+ * stands on — the question first, then open, exactly once,
+ * and a muted or failed exit cancels it rather than
+ * queueing behind it. The settle variants remain the
+ * gate's declared vocabulary:
+ *   'attempt'  — run when an attempt settles (it started,
+ *                or it died) or the bound passes.
+ *   'finished' — run only when an attempt has FINISHED
+ *                sounding: settled AND nothing playing, or
+ *                the started attempt's own duration bound.
  * The bound (boundMs, default 3500) governs only an attempt
- * that never starts: a cold or suspended context may hold a
- * song attempt pending, and the question may not wait on it
- * forever. A song that HAS started is governed by its own
- * duration in 'finished' mode, and by its start in 'attempt'
- * mode — never by the no-start bound. */
+ * that never starts. */
 (function (root) {
   'use strict';
 
@@ -106,9 +174,9 @@
         armFinished(state, attempt, opts, boundMs);
       } else armAttempt(state, attempt, boundMs);
     }
-    /* Settle the gate now (the Start tap's handoff): run
-     * fires at once; the caller fades the song through the
-     * door first, so the handoff never overlaps either. */
+    /* Settle the gate now: run fires at once. The Ask
+     * sequencer's early settle — a caller that has its
+     * question ready need not wait out an arm. */
     function release() { fire(); }
     function cancel() { disarm(); }
     function isArmed() { return !!armed; }
@@ -137,8 +205,11 @@
    *
    * The pattern, for every Solve page:
    *   - The TOP seat (the eqbar's button, where a page has
-   *     one) renders START, in the song phase only. It can
-   *     never render Hear again, in any phase.
+   *     one) is never stood by the arrival at all: Start is
+   *     retired (Arrival Phases, 2026-12-31 — the pattern
+   *     visit is the arrival), so the arrival renders no
+   *     top seat in any phase, and the button stays hidden
+   *     until the page's own post-arrival life claims it.
    *   - The LOWER seat (the exercise/entry area: Count's
    *     calculator strip for encoding, Count's decode zone
    *     for decoding, the question card's own button on the
@@ -146,16 +217,17 @@
    *     only — disabled while the question speaks, live
    *     after, under the page's own locks.
    *   - A page with only one seat (Word, Shapes) declares
-   *     it the lower seat: at arrival that seat carries
-   *     Start (the exercise is not dealt yet, so the seat
-   *     IS the arrival seat), and from the deal on it is
-   *     Hear again. The invariant is the same: one control,
-   *     one phase state, never two faces at once.
-   *   - The phase state has exactly three exits from the
-   *     song phase, and the gate above is their mechanism:
-   *     the song ends, Start is tapped (release), or the
-   *     song failed / the bounded wait expired (the gate
-   *     fires at its bound). No phase waits on a Hear again
+   *     it the lower seat: before the deal (a pattern visit
+   *     standing, or the deal not yet run) the seat stands
+   *     nothing — the visit's own controls are the arrival
+   *     — and from the deal on it is Hear again. The
+   *     invariant is the same: one control, one phase
+   *     state, never two faces at once.
+   *   - The phase state begins at the deal: 'question'
+   *     while the question speaks, then 'open'. The gate
+   *     above is the Ask sequencer the arrivals arm (with
+   *     no song attempt) to run that sequence exactly
+   *     once. No phase waits on a Hear again
    *     tap to reveal input — the model cannot express it:
    *     input opens from the question's own done, which the
    *     speech door always delivers (canonical clips, or
@@ -179,7 +251,7 @@
    *     button). A muted arrival never arms the gate: the
    *     page deals and opens at once (see each arrival's
    *     begin), so a muted child can never be stranded
-   *     behind a silent song.
+   *     behind a silent gate.
    *
    * deps: { top, lower, note } elements (top/note may be
    * null), muted() → effectiveMuted, applies() → whether
@@ -202,9 +274,10 @@
    * assertSeatInvariant(rootEl) is the build-time guard's
    * teeth, run by arrival-controls.test.cjs over the real
    * pages and over doctored fixtures: it throws when more
-   * than one visible Hear again exists under the root, or
-   * a visible top seat (data-seat="top") reads anything
-   * but Start. */
+   * than one visible Hear again exists under the root,
+   * when any visible control reads Start (retired), or
+   * when a visible top seat (data-seat="top") reads
+   * anything but Hear again. */
   function seatFace(btn, text) {
     if (!btn) return;
     var label = btn.querySelector('span');
@@ -212,7 +285,7 @@
     btn.setAttribute('aria-label', text);
   }
   function arrivalControls(deps) {
-    var phase = 'none'; // song | question | open | none
+    var phase = 'none'; // question | open | none
     var suspended = false;
     function mutedNow() {
       try { return !!(deps.muted && deps.muted()); }
@@ -227,10 +300,7 @@
     function plan(top, lower, isMuted) {
       var p = { top: null, lower: null };
       if (isMuted || suspended) return p;
-      if (phase === 'song') {
-        var start = { face: 'Start', disabled: false };
-        if (top) p.top = start; else p.lower = start;
-      } else if (phase === 'question') {
+      if (phase === 'question') {
         p.lower = { face: 'Hear again',
           disabled: !(deps.questionLive && deps.questionLive()) };
       } else { // open | none: the steady post-arrival state
@@ -305,10 +375,14 @@
       if (!visible(btn)) return;
       var label = (btn.textContent || '').trim();
       if (label === 'Hear again') hearAgains++;
+      if (label === 'Start') {
+        throw new Error('arrival seats: a visible Start control — ' +
+          'Start is retired; the pattern visit is the arrival');
+      }
       if (btn.getAttribute('data-seat') === 'top' &&
-          label !== 'Start') {
+          label !== 'Hear again') {
         throw new Error('arrival seats: the top seat renders "' +
-          label + '" — it may only ever render Start');
+          label + '" — it may only ever render Hear again');
       }
     });
     if (hearAgains > 1) {

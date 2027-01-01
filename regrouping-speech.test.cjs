@@ -163,13 +163,11 @@ const captions = (t) => t.w.document.querySelector('#captions').textContent;
     const heard = await aqCollect(t, 1);
     /* The solving move composes a ten (69 -> 70), so the Ten
      * in One song sounds at the move itself — after the counts,
-     * before the victory narration. The Let's Find Out Why
-     * start-of-exercise song heads the collection: it began
-     * this exercise (its deferred start landed after the boot
-     * settle's drains) and this collector is the first to drain
-     * its entry. Both songs are music, not speech: the spoken
-     * sequence is unchanged. */
-    assert.deepEqual(heard, ['audio/lets-find-out-why-a-major.mp3',
+     * before the victory narration. The exercise itself began
+     * in quiet (Arrival Phases, 2026-12-31): no start song
+     * heads the collection. The move song is music, not
+     * speech: the spoken sequence is unchanged. */
+    assert.deepEqual(heard, [
       'sixty-nine', 'one', 'seventy', 'zero',
       'audio/ten-in-one-smooth.mp3',
       'audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3',

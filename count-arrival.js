@@ -2,79 +2,63 @@
  * count-quest.js at the size cap; the behaviour is the
  * controller's, factored the way count-pad.js is).
  *
- * THE ARRIVAL (Matt, 2026-12-29, from his own play and
- * Aliya's): the page used to deal its first exercise with
- * the opening song and the first chant fired independently,
- * joined only by the narration fade — the song played and
- * the number speech overlapped it, because this exercise is
- * not fully visual: the child needs to hear the question.
- * His direction, weighed and settled: KEEP the opening
- * song, play it right away, wait until it FINISHES, then
- * say the question on its own. No overlap, ever.
+ * THE ARRIVAL (Arrival Phases, 2026-12-31): the pattern
+ * visit is this page's arrival — the opening song sings
+ * there, over pattern selection, and the first exercise
+ * is dealt only as the visit's exit (solve-framing.js
+ * carries the rule). This module is what remains of the
+ * old song-and-Start arrival: the arrival TURN's Ask
+ * sequencer. The deal lands in quiet; the encounter's
+ * question speaks on its own, run through the shared
+ * framing gate armed with no song attempt — the gate is
+ * the one-shot boundary, nothing waits on music — and
+ * when the question finishes, the input appears. Where
+ * no visit stood in front of the deal (a state link,
+ * pattern play off, a resume), the same sequence runs:
+ * no song, no gate.
  *
- * THE SEATS (Matt, 2026-12-30, superseding the one-button
- * lifecycle of that morning): the arrival renders through
- * the ONE shared arrival-controls pattern
+ * THE SEATS (Matt, 2026-12-30): the arrival renders
+ * through the ONE shared arrival-controls pattern
  * (solve-framing.js), driven by its single phase state:
- *
- *   'song'     — the TOP seat (the eqbar's chant-replay)
- *                reads START, shown exactly once, at this
- *                arrival. Tapping it hands off at once: the
- *                song fades through the door and the
- *                question plays. If the song ends
- *                naturally, the question follows it through
- *                the shared framing gate (the 'finished'
- *                settle). Either way Start is never seen
- *                again, and the top seat never renders
- *                anything else — Hear again does not exist
- *                there, in any phase.
- *   'question' — the top seat is gone; the LOWER seat
- *                (the calculator strip's entry-replay for
- *                encoding, the decode zone's own replay for
- *                decoding) reads HEAR AGAIN, inert under
- *                the speaking cue while the question
- *                sounds.
- *   'open'     — the question has finished (either path):
- *                the exercise's input appears — it is
- *                ABSENT, not disabled, until this moment —
- *                and the lower seat's Hear again is live,
- *                under the controller's replay lock.
- *
- * The two-seat pattern replaced a one-button model whose
- * second seat (the strip's repeat, added with the
- * calculator box) no arrival code drove: in a no-song
- * arrival both seats could stand reading Hear again at
- * once, the upper disabled, the lower live — Matt's
- * device defect of 2026-12-30. Now both seats render
- * from the one phase state in solve-framing.js, and
+ *   'question' — the top seat is gone (Start is retired;
+ *                the pattern never stands it); the LOWER
+ *                seat (the calculator strip's entry-replay
+ *                for encoding, the decode zone's own
+ *                replay for decoding) reads HEAR AGAIN,
+ *                inert under the speaking cue while the
+ *                question sounds.
+ *   'open'     — the question has finished: the exercise's
+ *                input appears — it is ABSENT, not
+ *                disabled, until this moment — and the
+ *                lower seat's Hear again is live, under
+ *                the controller's replay lock.
  * arrival-controls.test.cjs fails the build if two Hear
  * again controls can ever be visible at once.
  *
  * MUTED: when the shared effectiveMuted state holds (the
  * user muted, or the audio layer has marked this
  * exercise's sound failed — solve-sound.js), begin()
- * deals and opens at once: no song attempt, no gate, no
- * Start — and the controls render neither button, the
- * lower seat showing its passive sound-off note instead.
- * A muted child can never be stranded behind a silent
- * song.
+ * deals and opens at once: no gate, no question wait —
+ * and the controls render neither button, the lower seat
+ * showing its passive sound-off note instead. A muted
+ * child can never be stranded behind a silent gate.
  *
- * The song is a session-arrival event only: later turns
- * attempt no opening song and ask their questions at once,
- * exactly as they always have. The question is the
- * encounter's own opening utterance — encoding's chant at
- * the chanted stages, decoding's spoken numeral at the
- * scaffolded stages; an encounter whose stage speaks no
- * opening opens as soon as the song leg settles.
+ * The arrival runs on the session's first turn only:
+ * later turns ask their questions at once, exactly as
+ * they always have. The question is the encounter's own
+ * opening utterance — encoding's chant at the chanted
+ * stages, decoding's spoken numeral at the scaffolded
+ * stages; an encounter whose stage speaks no opening
+ * opens as soon as the sequence runs.
  *
- * The state-link holds (dev only — the scenarios exist only
- * on /test/, seeded by counting-session.js): hold 'song'
- * parks the arrival in the Start state after the song leg
- * settles, so the state can be looked at; hold 'question'
- * skips the song leg and LOOPS the question until the
- * lower seat is tapped, so the speaking state can be
- * looked at. Neither hold can occur in an ordinary
- * session. */
+ * The question hold (dev only — the scenarios exist only
+ * on /test/, seeded by counting-session.js): hold
+ * 'question' LOOPS the question until the lower seat is
+ * tapped, so the speaking state can be looked at. The
+ * old 'song' hold retired with Start: scenario 'arrival'
+ * now parks the pattern VISIT at entry (the controller's
+ * boot) — the Phase-1 state to look at. Neither hold can
+ * occur in an ordinary session. */
 (function () {
   'use strict';
 
@@ -101,18 +85,18 @@
     }) : null;
     function onSoundState() {
       /* A mute change re-renders the seats from the phase
-       * state. A FAILED verdict landing mid-song does
+       * state. A FAILED verdict landing mid-question does
        * more: the arrival takes the muted exit at once —
        * the gate is cancelled, the exercise opens
-       * silently — because the song it was waiting behind
+       * silently — because the sound it was asking with
        * is not coming, and a muted child is never stranded
-       * behind a silent song. (A user mute mid-song keeps
-       * the gate's own path: their tap already faded the
-       * music, and the gate settles the question in
-       * silence as it always has.) */
+       * behind a silent question. (A user mute
+       * mid-question keeps the sequence's own path: their
+       * tap already faded the music, and the question
+       * settles in silence as it always has.) */
       render();
       if (deps.soundToggle.soundFailed && deps.soundToggle.soundFailed() &&
-          phase() === 'song') {
+          phase() === 'question') {
         if (gate) gate.cancel();
         controls.setPhase('open');
         deps.setInput(true);
@@ -123,17 +107,14 @@
     function phase() { return controls ? controls.phase() : 'none'; }
     function render() { if (controls) controls.render(); }
 
-    /* The gate's run: the song leg has settled (finished,
-     * died, or been released by the Start tap). Under the
-     * song hold an unreleased settle parks instead — the
-     * Start state stays up for inspection. */
+    /* The gate's run: the Ask sequence's one shot — the
+     * question speaks, then the exercise opens. */
     function gateRun() {
-      if (deps.hold === 'song' && !startPressed) return;
       startQuestion();
     }
 
     function startQuestion() {
-      if (phase() !== 'song') return;
+      if (phase() === 'question' || phase() === 'open') return;
       controls.setPhase('question');
       deps.runQuestion(onQuestionDone);
     }
@@ -152,13 +133,18 @@
       deps.setInput(true);
     }
 
-    /* Arm the arrival over the encounter just dealt: the
-     * input goes away, the top seat becomes Start, and the
-     * opening song is attempted — scoped to the arrival, so
-     * the transport claims it for this exercise and no
-     * later turn attempts it again. Muted, none of that:
-     * the exercise presents at once, without Start. */
-    function begin() {
+    /* Run the arrival turn's Ask over the encounter just
+     * dealt: the input goes away, the question speaks,
+     * then the input appears. The opening argument is the
+     * pattern visit's song attempt (null when no visit
+     * stood) and arrivalStood says which: the sound judge
+     * reads the visit's own handle when a visit stood —
+     * never a scope lookup — and its ordinary probe set
+     * when none did (the Repro 9 rule: a null handle
+     * judged as an arrival would falsely fail the
+     * exercise). Muted, none of that: the exercise
+     * presents at once. */
+    function begin(opening, arrivalStood) {
       startPressed = false;
       if (deps.soundToggle && deps.soundToggle.effectiveMuted()) {
         if (gate) gate.cancel();
@@ -166,52 +152,25 @@
         deps.setInput(true);
         return;
       }
-      controls.setPhase('song');
+      if (deps.judgeSound) deps.judgeSound(opening, arrivalStood);
       deps.setInput(false);
       if (deps.hold === 'question') {
-        /* The question hold skips the song leg entirely:
-         * the question state stands from the start. */
+        /* The question hold stands the question state from
+         * the start: the loop above is its whole life. */
         startQuestion();
         return;
       }
-      /* A fresh entry's attempt (see playOpeningFresh in
-       * word-quest-celebration.js): a claim a previous
-       * document in this tab took must not refuse this
-       * arrival's song. Stub parties in suites may carry
-       * only playOpening; the fallback is theirs. */
-      var opening = deps.party.playOpeningFresh
-        ? deps.party.playOpeningFresh(deps.openingId())
-        : deps.party.playOpening(deps.openingId());
-      /* Judge THIS deal's essential sound (the detector,
-       * solve-sound-judge.js): the song through this very
-       * attempt handle — never a scope lookup — and the
-       * encounter's voice clips through the controller's
-       * probes. The verdict lands in the shared state
-       * (solve-sound.js); a failure flips the seats to the
-       * muted rendering and takes the failed exit above. */
-      if (deps.judgeSound) deps.judgeSound(opening);
       if (gate) {
-        gate.arm({ attempt: opening, settle: 'finished',
-          isPlaying: function () { return deps.party.openingPlaying(); },
-          boundMs: 6000, run: gateRun });
+        gate.arm({ attempt: null, run: gateRun });
       } else gateRun();
     }
 
     /* A press on either seat, while the arrival owns it:
-     * in the song state it is the Start handoff (the song
-     * fades through the door, the question plays at once);
      * under the question hold the lower seat's press ends
      * the loop (the question is cut at the door, and its
-     * done opens the exercise). Any other phase leaves the
-     * press to the controller. */
+     * done opens the exercise). Any other phase leaves
+     * the press to the controller. */
     function press() {
-      if (phase() === 'song') {
-        startPressed = true;
-        deps.party.fadeMusic();
-        if (gate && gate.isArmed()) gate.release();
-        else gateRun();
-        return true;
-      }
       if (phase() === 'question' && deps.hold === 'question') {
         startPressed = true;
         deps.stopSpeech();
@@ -225,8 +184,7 @@
         if (controls) controls.setSuspended(on);
       },
       active: function () {
-        var p = phase();
-        return p === 'song' || p === 'question';
+        return phase() === 'question';
       },
       state: function () { return phase(); } };
   }

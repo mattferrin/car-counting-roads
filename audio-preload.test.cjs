@@ -360,23 +360,27 @@ async function untouchedRestore() {
       'restore: journey:1 stays cleared after its own reset');
   }
   // Controller wiring (both Solve quests, mirrored): the
-  // newProblem tail resets ONLY on an untouched restore —
-  // a resume with no board progress restored and no answer
-  // entered — and the trigger stays the single call site.
+  // newProblem tail calls the start-of-exercise boundary
+  // exactly once. Arrival Phases (2026-12-31): the boundary
+  // takes no argument and attempts no song — the untouched-
+  // restore claim reset is retired with the arrival song;
+  // the claim reset now belongs to the visit attempt in the
+  // controllers' patternSong hooks.
   for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = read(f);
+    ok(src.includes('startExerciseSong()'),
+      f + ': the tail calls the boundary with no argument');
     ok(read('quest-keypad.js').includes('function answerEntered()'),
       f + ': the controller can tell an entered answer from an untouched exercise (answerEntered single-source in quest-keypad.js, slice 8)');
-    ok(src.includes('startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered(),'),
-      f + ': the tail trigger passes untouched-restore (resume + no board + no answer) to the song — since 2026-12-31 followed by the exercise kind for the frame table (Power frame songs)');
     /* startExerciseSong is single-source in quest-song-dance.js
-     * (slice 10); its claim-reset pin and definition count read
-     * that module, intent unchanged. */
-    ok(read('quest-song-dance.js').includes('questAudio.resetFindOutWhyClaim()'),
-      f + ': the song trigger performs the claim reset when told it is an untouched restore');
+     * (slice 10); its pins read that module. */
+    ok(!read('quest-song-dance.js').includes('resetFindOutWhyClaim'),
+      f + ': the boundary performs no claim reset — deals are quiet');
+    ok(src.includes('questAudio.resetFindOutWhyClaim()'),
+      f + ': the claim reset lives in the visit attempt (the patternSong hook)');
     ok(src.split('startExerciseSong(').length - 1 === 1 &&
        read('quest-song-dance.js').split('startExerciseSong(').length - 1 === 1,
-      f + ': one definition (in quest-song-dance.js), one call site for the song trigger');
+      f + ': one definition (in quest-song-dance.js), one call site for the boundary');
   }
 }
 
@@ -400,9 +404,8 @@ function soundToggle() {
     ok(handler.includes("tap === 'hurry'") || handler.includes('tap === "hurry"'),
       f + ': a hurry tap still returns early (never mutes)');
     const muteAt = handler.indexOf('stopSpeech()');
-    ok(muteAt !== -1 && handler.slice(muteAt, muteAt + 400).includes('stopSongDance') ||
-       handler.includes('stopSongDance'),
-      f + ': a real mute settles the song dance at once (the song ends via stopSpeech)');
+    ok(muteAt !== -1 && !handler.includes('stopSongDance'),
+      f + ': a real mute ends the song via stopSpeech — no dance remains to settle (Arrival Phases, 2026-12-31)');
   }
   // The inverse completion dance precedent this mirrors.
   ok(read('inverse-quest.js').includes("closest('#sound-toggle')"),

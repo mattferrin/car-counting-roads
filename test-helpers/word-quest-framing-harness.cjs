@@ -32,21 +32,20 @@ const CAT_CHANT = ['audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3',
  * transport's and the chant channel's alike): buffers carry
  * their URL, clips (short) end as soon as they start, songs
  * (long) sound until stopped, and resume() lands only when
- * the kit is unlocked — a gesture has happened. */
-function bootFraming(url, startState, opts) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: true });
-  const w = dom.window;
+ * the kit is unlocked — a gesture has happened. The kit is
+ * a factory so other suites (arrival-phases) stand up the
+ * same audio world without copying it. */
+function makeAudioKit(startState, opts) {
   const sounded = [];
   const sources = [];
   const kit = { unlocked: false };
-  w.fetch = (fetchUrl) => {
+  const fetchImpl = (fetchUrl) => {
     const ab = new ArrayBuffer(16);
     ab.__url = String(fetchUrl);
     return Promise.resolve({ ok: true,
       arrayBuffer: () => Promise.resolve(ab) });
   };
-  w.AudioContext = class {
+  const AudioContext = class {
     constructor() {
       this.state = startState;
       this.currentTime = 0;
@@ -113,8 +112,19 @@ function bootFraming(url, startState, opts) {
         connect() {}, disconnect() {} };
     }
   };
+  return { AudioContext, sounded, sources, kit, fetchImpl };
+}
+
+function bootFraming(url, startState, opts) {
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
+    pretendToBeVisual: true });
+  const w = dom.window;
+  const audio = makeAudioKit(startState, opts);
+  w.fetch = audio.fetchImpl;
+  w.AudioContext = audio.AudioContext;
   for (const src of scripts) w.eval(src);
-  return { dom, w, doc: w.document, sounded, sources, kit };
+  return { dom, w, doc: w.document, sounded: audio.sounded,
+    sources: audio.sources, kit: audio.kit };
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, what, cap) {
@@ -174,6 +184,6 @@ const newChantHeard = (clips) => {
 const songSrc = (sources, url) =>
   sources.find((s) => s.buffer && s.buffer.__url === url);
 
-module.exports = { bootFraming, sleep, until, clipsOf,
+module.exports = { bootFraming, makeAudioKit, sleep, until, clipsOf,
   chantShape, chantWindow, newChantHeard, songSrc, read,
   CAT_CHANT, SONG_OPEN, SONG_CLOSE };

@@ -31,21 +31,43 @@ const { JSDOM, read, sleep, until, FakeAudioContext, fakeFetch, flush,
   shapeHtml, shapeScripts, bootShape } =
   require('./test-helpers/sound-state-harness.cjs');
 
+
+/* Arrival Phases (2026-12-31): the Count arrival drives boot
+ * the dev arrival hold (scenario=arrival), whose pattern
+ * visit carries the opening song; leaving the visit deals
+ * the exercise and the arrival-turn judgement lands there.
+ * finishSpeech drains the question's sources so the arrival
+ * can complete. */
+async function finishSpeech(dom) {
+  for (let i = 0; i < 200 &&
+       dom.window.CountingQuest.arrivalState() !== 'open'; i++) {
+    for (const ctx of FakeAudioContext.instances) {
+      for (const src of ctx.sources) if (src.started && src.live) src.finish();
+    }
+    await sleep(20);
+  }
+}
+
 async function countHealthy() {
-  const dom = bootCount();
+  const dom = bootCount(null, { scenario: 'arrival' });
   const doc = dom.window.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'healthy: the pattern visit stands on entry');
   await until(() => songSources().some((x) => x.s.live),
-    'healthy: the opening song is sounding on entry');
+    'healthy: the opening song is sounding on the visit');
+  eq(doc.getElementById('chant-replay').hidden, true,
+    'healthy: no Start anywhere — the top seat never stands');
+  const song = songSources().find((x) => x.s.live);
+  doc.getElementById('new-mystery').click();
   await until(() => toggleState(dom) === 'ready',
     'healthy: the dealt exercise judges ready');
+  eq(song.s.stopped, true,
+    'healthy: leaving the visit stopped the song at the deal');
   eq(toggle(doc).dataset.soundState, 'ready',
     'healthy: the corner icon is on, in the ready state');
-  eq(doc.getElementById('chant-replay').hidden, false,
-    'healthy: Start stands while the song plays');
-  const song = songSources().find((x) => x.s.live);
-  song.s.finish();
-  await until(() => dom.window.CountingQuest.arrivalState() === 'open',
-    'healthy: the arrival completes through the question', 20000);
+  await finishSpeech(dom);
+  eq(dom.window.CountingQuest.arrivalState(), 'open',
+    'healthy: the arrival completes through the question');
   eq(doc.getElementById('entry-replay').hidden, false,
     'healthy: Hear again stands once the exercise is open');
   dom.window.close();
@@ -55,8 +77,11 @@ async function countHealthy() {
  * exercise, before any player interaction. */
 async function countSongMissing() {
   const dom = bootCount((url) => String(url).includes('lets-find-out-why')
-    ? Promise.resolve(notFound) : fakeFetch(url));
+    ? Promise.resolve(notFound) : fakeFetch(url), { scenario: 'arrival' });
   const doc = dom.window.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'song-missing: the pattern visit stands, silent');
+  doc.getElementById('new-mystery').click();
   await until(() => toggleState(dom) === 'failed',
     'song-missing: the exercise judges failed');
   eq(toggle(doc).querySelector('use').getAttribute('href'),
@@ -107,20 +132,21 @@ async function countFullFail() {
  * then freezes — the arrival must take the failed exit
  * WITHOUT the song ever ending. */
 async function countSuspended() {
-  const dom = bootCount();
+  const dom = bootCount(null, { scenario: 'arrival' });
   const doc = dom.window.document;
   await until(() => songSources().some((x) => x.s.live),
-    'suspended: the song starts');
+    'suspended: the song starts on the visit');
   const live = songSources().find((x) => x.s.live);
   live.ctx.suspend();
+  doc.getElementById('new-mystery').click();
   await until(() => toggleState(dom) === 'failed',
     'suspended: the suspended start judges failed on the bound');
-  eq(live.s.live, true,
-    'suspended: the song never ended — the exit did not wait for it');
+  eq(live.s.stopped, true,
+    'suspended: the song was faded by the deal itself — the exit never waited for its natural end');
   eq(dom.window.CountingQuest.arrivalState(), 'open',
     'suspended: the arrival took the failed exit');
   eq(doc.getElementById('chant-replay').hidden, true,
-    'suspended: Start is gone');
+    'suspended: no Start — the top seat never stands');
   eq(doc.getElementById('entry-muted-note').hidden, false,
     'suspended: the sound-off note stands');
   dom.window.close();
@@ -132,8 +158,11 @@ async function countRetry() {
   let failSong = true;
   const dom = bootCount((url) => failSong &&
       String(url).includes('lets-find-out-why')
-    ? Promise.resolve(notFound) : fakeFetch(url));
+    ? Promise.resolve(notFound) : fakeFetch(url), { scenario: 'arrival' });
   const doc = dom.window.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'retry: the pattern visit stands, silent');
+  doc.getElementById('new-mystery').click();
   await until(() => toggleState(dom) === 'failed',
     'retry: the exercise judges failed');
   failSong = false;
@@ -150,19 +179,62 @@ async function countRetry() {
 }
 
 /* ---------- Word: the same state on the chant page ---------- */
+
+/* The Word visit stands on a plan landing (the harness's
+ * fragment boots are direct entries): the same boot as
+ * bootWord, with the Solve plan's pendingWord mark seeded
+ * before the scripts run. */
+function bootWordVisit(failSong, opts) {
+  opts = opts || {};
+  WordCtx.sounded = [];
+  WordCtx.sources = [];
+  WordCtx.instances = [];
+  const dom = new JSDOM(wordHtml, {
+    url: 'https://mathachoo.com/test/word-quest.html',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  const w = dom.window;
+  w.AudioContext = opts.ctx || WordCtx;
+  w.fetch = (url) => {
+    if (failSong && String(url).includes('lets-find-out-why')) {
+      return Promise.resolve(notFound);
+    }
+    const ab = new ArrayBuffer(16);
+    ab.__url = String(url);
+    const res = { ok: true, arrayBuffer: () => Promise.resolve(ab) };
+    if (opts.slowWordClip && String(url).includes('word-cat')) {
+      return new Promise((resolve) => setTimeout(() => resolve(res), 900));
+    }
+    return Promise.resolve(res);
+  };
+  w.sessionStorage.setItem('solve-session:/test/', JSON.stringify({
+    v: 1, subjects: ['words'], turn: 0,
+    mathPage: 'addition-quest.html', theme: 'cars',
+    wordMode: 'encoding', wordSnapshot: null, pendingWord: true,
+    countMode: 'encoding', countSnapshot: null, pendingCount: false,
+    shapesSnapshot: null, pendingShapes: false }));
+  /* The harness's wordScripts list predates the pattern
+   * machinery (no host, no visit can stand on it): the
+   * visit drives eval the page's own document scripts. */
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') w.eval(read(filename));
+  }
+  return dom;
+}
+
 async function wordHealthy() {
-  const dom = bootWord(false);
+  const dom = bootWordVisit(false);
   const doc = dom.window.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'word healthy: the pattern visit stands on entry');
   await until(() => WordCtx.sounded
       .some((u) => u.includes('lets-find-out-why')),
-    'word healthy: the opening song sounds on entry');
+    'word healthy: the opening song sounds on the visit');
+  eq(doc.getElementById('chant-replay').hidden, true,
+    'word healthy: no Start anywhere — the top seat never stands');
+  doc.getElementById('new-mystery').click();
   await until(() => dom.window.ReadingQuest.soundState() === 'ready',
     'word healthy: the dealt exercise judges ready');
-  eq(doc.getElementById('chant-replay').hidden, false,
-    'word healthy: Start stands while the song plays');
-  eq(doc.getElementById('chant-replay')
-      .querySelector('span').textContent, 'Start',
-    'word healthy: and it reads Start');
   dom.window.close();
 }
 
@@ -178,19 +250,34 @@ async function wordLockedWindow() {
   WordCtx.sounded = [];
   WordCtx.sources = [];
   const dom = new JSDOM(wordHtml, {
-    url: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
+    url: 'https://mathachoo.com/test/word-quest.html',
     runScripts: 'dangerously', pretendToBeVisual: true });
   const w = dom.window;
   w.AudioContext = LockedCtx;
+  w.sessionStorage.setItem('solve-session:/test/', JSON.stringify({
+    v: 1, subjects: ['words'], turn: 0,
+    mathPage: 'addition-quest.html', theme: 'cars',
+    wordMode: 'encoding', wordSnapshot: null, pendingWord: true,
+    countMode: 'encoding', countSnapshot: null, pendingCount: false,
+    shapesSnapshot: null, pendingShapes: false }));
   w.fetch = (url) => {
     const ab = new ArrayBuffer(16);
     ab.__url = String(url);
     return Promise.resolve({ ok: true,
       arrayBuffer: () => Promise.resolve(ab) });
   };
-  for (const src of wordScripts) w.eval(src);
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') w.eval(read(filename));
+  }
   const doc = w.document;
   const t0 = Date.now();
+  /* The visit stands under the locked context; leaving it
+   * deals the encounter, whose judgement runs on the
+   * never-sounded visit attempt. */
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'locked window: the pattern visit stands');
+  doc.getElementById('new-mystery').click();
   await until(() => w.ReadingQuest.soundState() === 'failed',
     'locked window: the never-sounded song judges failed');
   ok(Date.now() - t0 < 15000,
@@ -198,7 +285,7 @@ async function wordLockedWindow() {
   eq(doc.getElementById('sound-toggle').dataset.soundState, 'failed',
     'locked window: the icon is off — NOT sound-on rendering');
   eq(doc.getElementById('chant-replay').hidden, true,
-    'locked window: Start is gone');
+    'locked window: no Start — the top seat never stands');
   eq(doc.getElementById('wq-muted-note').hidden, false,
     'locked window: the sound-off note stands in its seat');
   eq(doc.getElementById('word-equation').hidden, false,
@@ -207,8 +294,11 @@ async function wordLockedWindow() {
 }
 
 async function wordSongMissing() {
-  const dom = bootWord(true, { slowWordClip: true });
+  const dom = bootWordVisit(true, { slowWordClip: true });
   const doc = dom.window.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'word song-missing: the pattern visit stands, silent');
+  doc.getElementById('new-mystery').click();
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'word song-missing: the exercise judges failed');
   eq(doc.getElementById('chant-replay').hidden, true,
@@ -236,18 +326,32 @@ async function wordSongMissing() {
 }
 
 /* ---------- Shapes: the same wiring, third page ---------- */
+/* This harness boots Shapes on a state link — a DIRECT
+ * entry, in front of which no pattern visit stands. The
+ * song belongs to visits, so its absence cannot fail a
+ * direct-entry exercise: the exercise judges on its own
+ * essential set (its chant clips), which is healthy. The
+ * visit-side failure is pinned on Count and Word above
+ * and in arrival-phases.test.cjs. */
 async function shapeSongMissing() {
   const dom = bootShape((url) => String(url).includes('lets-find-out-why')
     ? Promise.resolve(notFound) : fakeFetch(url));
   const doc = dom.window.document;
-  await until(() => dom.window.ShapeQuest.soundState() === 'failed',
-    'shapes song-missing: the exercise judges failed');
-  eq(doc.getElementById('chant-replay').hidden, true,
-    'shapes song-missing: no Start, no Hear again');
-  eq(doc.getElementById('sq-muted-note').hidden, false,
-    'shapes song-missing: the sound-off note stands');
+  await until(() => dom.window.ShapeQuest.soundState() === 'ready',
+    'shapes song-missing: a direct entry judges on its own set — ready');
+  eq(doc.getElementById('sq-muted-note').hidden, true,
+    'shapes song-missing: no sound-off note — nothing essential failed');
+  /* The healthy arrival asks its question first: drain the
+   * chant's sources and the choices open behind it. */
+  for (let i = 0; i < 200 &&
+       doc.getElementById('shape-choices').style.visibility !== ''; i++) {
+    for (const ctx of FakeAudioContext.instances) {
+      for (const src of ctx.sources) if (src.started && src.live) src.finish();
+    }
+    await sleep(20);
+  }
   eq(doc.getElementById('shape-choices').style.visibility, '',
-    'shapes song-missing: the choices are open, silently');
+    'shapes song-missing: the choices open once the question has asked');
   dom.window.close();
 }
 

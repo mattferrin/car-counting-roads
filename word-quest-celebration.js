@@ -276,6 +276,15 @@
       if (!transport || !transport.findOutWhyPlaying) return false;
       return transport.findOutWhyPlaying();
     }
+    /* The opening song's targeted stop (Arrival Phases,
+     * 2026-12-31): leaving a pattern visit fades ONLY the
+     * opening song — the visit's song — through the
+     * transport's own fade, never the celebration family. */
+    function fadeOpening() {
+      if (transport && transport.fadeFindOutWhy) {
+        transport.fadeFindOutWhy();
+      }
+    }
     function songLoaded() {
       /* The judge's song probes: the opening song's load
        * (no play, no claim); celebrationSongLoaded is the
@@ -330,7 +339,7 @@
 
     return { present: present, cancel: cancel, cancelAudio: cancelAudio, scopeExercise: scopeExercise,
       playOpening: playOpening, playOpeningFresh: playOpeningFresh, openingAttempt: openingAttempt,
-      openingPlaying: openingPlaying, songLoaded: songLoaded, celebrationSongLoaded: celebrationSongLoaded, openingClock: openingClock, unlockAudio: unlockAudio, resetAudio: resetAudio, fadeMusic: fadeMusic, warmJingles: warmJingles };
+      openingPlaying: openingPlaying, fadeOpening: fadeOpening, songLoaded: songLoaded, celebrationSongLoaded: celebrationSongLoaded, openingClock: openingClock, unlockAudio: unlockAudio, resetAudio: resetAudio, fadeMusic: fadeMusic, warmJingles: warmJingles };
   }
 
   window.WordQuestCelebration = { create: create };

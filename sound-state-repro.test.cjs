@@ -68,12 +68,18 @@ async function countArrivalLockedRepeats() {
     const dom = bootCount(null,
       { scenario: 'arrival', ctx: LockedClockCtx, claim });
     const doc = dom.window.document;
+    /* Arrival Phases (2026-12-31): the arrival link parks
+     * the pattern visit; the locked attempt is the visit's,
+     * and the judgement lands at the deal (the visit exit). */
+    await until(() => doc.body.classList.contains('pattern-entry'),
+      'arrival repeats: claimed=' + claim + ' — the visit stands');
+    doc.getElementById('new-mystery').click();
     await until(() => toggleState(dom) === 'failed',
       'arrival repeats: claimed=' + claim + ' judges failed');
     eq(dom.window.CountingQuest.arrivalState(), 'open',
       'arrival repeats: claimed=' + claim + ' took the failed exit');
     eq(doc.getElementById('chant-replay').hidden, true,
-      'arrival repeats: claimed=' + claim + ' — no Start over silence');
+      'arrival repeats: claimed=' + claim + ' — no Start over silence (Start is retired)');
     eq(doc.getElementById('entry-muted-note').hidden, false,
       'arrival repeats: claimed=' + claim + ' — the note stands');
     const ghost = doc.getElementById('entry-muted-note')
@@ -86,14 +92,22 @@ async function countArrivalLockedRepeats() {
         ' — no song source ever sounded on a locked context');
     dom.window.close();
   }
-  /* And the plain fresh link under a stale claim: the
-   * same refusal, the same lie, the same fix. */
+  /* And the plain fresh link under a stale claim —
+   * Arrival Phases (2026-12-31): a direct entry attempts
+   * no song at all, so no claim is consulted and the song
+   * is not in the exercise's essential set; the exercise
+   * judges on its own set (its voices, which load fine
+   * even under a locked context) and its question paces
+   * visually. The locked-context failure verdict now
+   * lives where the song lives: on the visit, above. */
   const dom = bootCount(null, { scenario: 'fresh', ctx: LockedClockCtx, claim: true });
   const doc = dom.window.document;
-  await until(() => toggleState(dom) === 'failed',
-    'fresh claimed: judges failed, not load-ready');
-  eq(doc.getElementById('entry-muted-note').hidden, false,
-    'fresh claimed: the note stands');
+  await until(() => toggleState(dom) === 'ready',
+    'fresh claimed: a direct entry judges on its own set — ready');
+  eq(doc.getElementById('entry-muted-note').hidden, true,
+    'fresh claimed: no note — nothing essential failed');
+  await until(() => dom.window.CountingQuest.arrivalState() === 'open',
+    'fresh claimed: the arrival opens, its question paced visually');
   dom.window.close();
 }
 
@@ -110,8 +124,13 @@ async function countArrivalLockedRepeats() {
  * the tap's own clip sounding. */
 async function countTapRejudge() {
   UnlockableClockCtx.gesture = false;
-  const dom = bootCount(null, { ctx: UnlockableClockCtx });
+  const dom = bootCount(null, { scenario: 'arrival', ctx: UnlockableClockCtx });
   const doc = dom.window.document;
+  /* A natural entry stands the pattern visit; its locked
+   * attempt is judged at the deal. */
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'tap-rejudge: the entry visit stands');
+  doc.getElementById('new-mystery').click();
   await until(() => toggleState(dom) === 'failed',
     'tap-rejudge: locked natural entry judges failed');
   eq(doc.getElementById('entry-muted-note').hidden, false,
@@ -150,25 +169,75 @@ async function countTapRejudge() {
  * over silence. Now the arrival resets its claim and
  * attempts fresh, the locked attempt fails on its
  * bound, and every repetition lands the same verdict. */
+
+/* The Word visit stands on a plan landing, and the
+ * harness's wordScripts list predates the pattern
+ * machinery — so the visit drives boot the page's own
+ * document scripts with the plan seeded, as in
+ * sound-state-pages. */
+function bootWordVisit(ctx) {
+  WordCtx.sounded = [];
+  WordCtx.sources = [];
+  WordCtx.instances = [];
+  const dom = new JSDOM(wordHtml, {
+    url: 'https://mathachoo.com/test/word-quest.html',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  const w = dom.window;
+  w.AudioContext = ctx || WordCtx;
+  w.fetch = (url) => {
+    const ab = new ArrayBuffer(16);
+    ab.__url = String(url);
+    return Promise.resolve({ ok: true,
+      arrayBuffer: () => Promise.resolve(ab) });
+  };
+  w.sessionStorage.setItem(
+    'mathachoo:find-out-why-played:/test/#wq-arrival-1', '1');
+  w.sessionStorage.setItem('solve-session:/test/', JSON.stringify({
+    v: 1, subjects: ['words'], turn: 0,
+    mathPage: 'addition-quest.html', theme: 'cars',
+    wordMode: 'encoding', wordSnapshot: null, pendingWord: true,
+    countMode: 'encoding', countSnapshot: null, pendingCount: false,
+    shapesSnapshot: null, pendingShapes: false }));
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') w.eval(read(filename));
+  }
+  return dom;
+}
+
 async function wordClaimedLockedRepeats() {
-  for (const scenario of ['arrival', 'rival', 'arrival']) {
-    const dom = bootWord(false,
-      { scenario, ctx: LockedCtx, claim: true });
+  for (const round of [1, 2]) {
+    const dom = bootWordVisit(LockedCtx);
     const doc = dom.window.document;
+    await until(() => doc.body.classList.contains('pattern-entry'),
+      'word claimed arrival ' + round + ': the visit stands');
+    doc.getElementById('new-mystery').click();
     await until(() => dom.window.ReadingQuest.soundState() === 'failed',
-      'word claimed ' + scenario + ': judges failed, not load-ready');
+      'word claimed arrival ' + round + ': judges failed, not load-ready');
     eq(doc.getElementById('chant-replay').hidden, true,
-      'word claimed ' + scenario + ': no Start, no Hear again');
+      'word claimed arrival ' + round + ': no Start, no Hear again');
     eq(doc.getElementById('wq-muted-note').hidden, false,
-      'word claimed ' + scenario + ': the sound-off note stands');
+      'word claimed arrival ' + round + ': the sound-off note stands');
     ok(doc.getElementById('wq-muted-note').querySelector('.ss-ghost'),
-      'word claimed ' + scenario + ': the dashed ghost stands in the seat');
+      'word claimed arrival ' + round + ': the dashed ghost stands in the seat');
     eq(doc.getElementById('word-equation').hidden, false,
-      'word claimed ' + scenario + ': the encounter is dealt, silently');
+      'word claimed arrival ' + round + ': the encounter is dealt, silently');
     eq(WordCtx.sounded.some((u) => String(u).includes('lets-find-out-why')),
-      false, 'word claimed ' + scenario + ': no song sounded');
+      false, 'word claimed arrival ' + round + ': no song sounded');
     dom.window.close();
   }
+  /* The rival link is a DIRECT entry (Arrival Phases,
+   * 2026-12-31): no visit stands in front of it and no
+   * song is attempted, so a locked context cannot fail
+   * it through the song — it judges on its own set. */
+  const dom = bootWord(false,
+    { scenario: 'rival', ctx: LockedCtx, claim: true });
+  const doc = dom.window.document;
+  await until(() => dom.window.ReadingQuest.soundState() === 'ready',
+    'word claimed rival: a direct entry judges on its own set — ready');
+  eq(doc.getElementById('wq-muted-note').hidden, true,
+    'word claimed rival: no note — nothing essential failed');
+  dom.window.close();
 }
 
 /* Repro 10 on the word page: locked natural entry judges
@@ -184,8 +253,11 @@ async function wordClaimedLockedRepeats() {
  * the tap just made possible. */
 async function wordTapRejudge() {
   UnlockableWordCtx.gesture = false;
-  const dom = bootWord(false, { ctx: UnlockableWordCtx });
+  const dom = bootWordVisit(UnlockableWordCtx);
   const doc = dom.window.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'word tap-rejudge: the entry visit stands');
+  doc.getElementById('new-mystery').click();
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'word tap-rejudge: locked entry judges failed');
   eq(doc.getElementById('wq-muted-note').hidden, false,
@@ -207,8 +279,33 @@ async function wordTapRejudge() {
  * claim and a locked context — the same deterministic
  * outcome as its sibling pages. */
 async function shapeClaimedLocked() {
-  const dom = bootShape(null, { ctx: LockedClockCtx, claim: true });
-  const doc = dom.window.document;
+  /* A plan landing stands the Shapes visit (the harness's
+   * bootShape is a state link — a direct entry, which
+   * attempts no song): boot the page's document scripts
+   * with the plan seeded, the stale claim in place. */
+  const dom = new JSDOM(shapeHtml, {
+    url: 'https://mathachoo.com/test/shape-quest.html',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  const w = dom.window;
+  w.Math.random = () => 0;
+  w.AudioContext = LockedClockCtx;
+  w.fetch = fakeFetch;
+  w.sessionStorage.setItem(
+    'mathachoo:find-out-why-played:/test/#sq-arrival-circle', '1');
+  w.sessionStorage.setItem('solve-session:/test/', JSON.stringify({
+    v: 1, subjects: ['shapes'], turn: 0,
+    mathPage: 'addition-quest.html', theme: 'cars',
+    wordMode: 'encoding', wordSnapshot: null, pendingWord: false,
+    countMode: 'encoding', countSnapshot: null, pendingCount: false,
+    shapesSnapshot: null, pendingShapes: true }));
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') w.eval(read(filename));
+  }
+  const doc = w.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'shapes claimed: the entry visit stands');
+  doc.getElementById('new-mystery').click();
   await until(() => dom.window.ShapeQuest.soundState() === 'failed',
     'shapes claimed: judges failed, not load-ready');
   eq(doc.getElementById('chant-replay').hidden, true,
@@ -246,8 +343,11 @@ async function countUnmuteLoading() {
 }
 
 async function countRetryLoadingFallback() {
-  const dom = bootCount(null, { ctx: LockedClockCtx });
+  const dom = bootCount(null, { scenario: 'arrival', ctx: LockedClockCtx });
   const doc = dom.window.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    'retry-loading: the entry visit stands');
+  doc.getElementById('new-mystery').click();
   await until(() => toggleState(dom) === 'failed',
     'retry-loading: the locked entry judges failed');
   toggle(doc).click();

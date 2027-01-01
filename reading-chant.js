@@ -55,21 +55,14 @@
     function token() { return deps.token(); }
     function cur() { return deps.current(); }
 
-    /* The framing gate (arrival and rescue alike): the chant
-     * waits for the song to start or the attempt to settle,
-     * bounded by the defer window plus a cold-load allowance.
-     * The gate is the Solve pages' ONE shared framing gate
-     * (solve-framing.js), armed here at its 'attempt' settle. */
-    var framingGate = window.SolveFraming
-      ? window.SolveFraming.gate() : null;
-    function framedChant(tok, opening, armWatchdog) {
-      var begin = function () {
-        if (tok === token()) runChant(tok, armWatchdog);
-      };
-      if (opening && opening.promise && framingGate) {
-        framingGate.arm({ attempt: opening, settle: 'attempt',
-          boundMs: 3500, run: begin });
-      } else begin();
+    /* The framing door (the encounter opening and the
+     * first-tap rescue alike): the chant runs at once. It
+     * used to wait behind the encounter's opening song;
+     * the song's home is the pattern visit now (Arrival
+     * Phases, 2026-12-31) and Ask is quiet. One function,
+     * so both callers share the token check. */
+    function framedChant(tok, armWatchdog) {
+      if (tok === token()) runChant(tok, armWatchdog);
     }
 
     function playChant(frame, nameKey) {
@@ -106,9 +99,8 @@
      * begins stays pending, and the FIRST TAP ANYWHERE plays
      * it (below) — no "tap to start" element, ever. */
     var pendingChant = null;
-    /* The opening chant's token, awaiting its opening-song
-     * handle: playChant registers it, openEncounter runs it
-     * through the gate, after startEncounter's open cleanup. */
+    /* The opening chant's token: playChant registers it,
+     * openEncounter runs it once the encounter stands. */
     var awaitingFrame = null;
     /* The one chant dispatch: the voices module's clip chant
      * (canonical clips, or a visual-only settle). The chant
@@ -192,25 +184,17 @@
         pendingChant = { token: tok };
       }, 1200);
     }
-    /* Every encounter opens with the app's opening song,
-     * scoped to this turn's exercise id (once per encounter);
-     * the id is kept — the rescue re-attempts the song. */
+    /* Every encounter is judged under its own exercise id.
+     * Encounters attempt no opening song any more (the
+     * visit owns it), so the judge reads a null handle:
+     * its ordinary probe set, never a song claim. The
+     * first encounter's key is the arrival turn's own —
+     * the verdicts accumulate there by probe name. */
     var turnSeq = 0;
-    var openingId = null;
     function openEncounter(id) {
-      openingId = 'wq-' + (++turnSeq) + '-' + id;
-      var opening = party.playOpening(openingId);
-      /* Judge this encounter's essential sound under its
-       * OWN id (the key the arrival already used for the
-       * first encounter — the verdicts accumulate there by
-       * probe name). A null handle means this encounter's
-       * song was already claimed/attempted (the arrival's
-       * own attempt, for the first encounter): the
-       * controller's judge falls back to the song's load
-       * for the song probe, and the arrival's watched
-       * verdict, where one landed, stands. */
-      if (deps.judgeEncounter) deps.judgeEncounter(openingId, opening);
-      if (awaitingFrame) framedChant(awaitingFrame, opening, false);
+      var openingId = 'wq-' + (++turnSeq) + '-' + id;
+      if (deps.judgeEncounter) deps.judgeEncounter(openingId, null);
+      if (awaitingFrame) framedChant(awaitingFrame, false);
       awaitingFrame = null;
     }
     document.addEventListener('pointerdown', onFirstTap);
@@ -219,26 +203,13 @@
       var tok = pendingChant.token;
       pendingChant = null;
       if (tok !== token()) return;
-      /* The unlock tap is the session's real beginning, so the
-       * framing is re-attempted whole, through the same gate
-       * the arrival uses: the opening song first — its first
-       * attempt died inside its bounded window while the page
-       * waited for this tap, and an aborted attempt never
-       * claims its slot — then the held chant. The replay
-       * re-arms the watchdog: if the context is somehow still
-       * not running, the chant stays pending for the next tap,
-       * exactly as designed. */
-      var handle = openingId ? party.playOpening(openingId) : null;
-      /* The re-attempt is refused while the arrival's attempt
-       * is still in flight — the likeliest tap timing of all.
-       * Gate on that attempt instead: on the now-running
-       * context it starts within a poll, and the chant follows
-       * it; were the chant to begin at once, its fade would
-       * retire the song unheard. */
-      if (!handle && openingId && party.openingAttempt) {
-        handle = party.openingAttempt();
-      }
-      framedChant(tok, handle, true);
+      /* The unlock tap is the session's real beginning: the
+       * held chant replays through the same door the
+       * encounter opening uses — the chant only; no song
+       * is re-attempted (its home is the pattern visit).
+       * The replay re-arms the watchdog: a still-locked
+       * context leaves the chant pending for the next tap. */
+      framedChant(tok, true);
     }
 
     /* There is no chant skip (Matt, 2026-12-28): only the Next
@@ -263,52 +234,40 @@
       openEncounter: openEncounter };
   }
 
-  /* ============ the arrival: Start, once ============
-   * The session arrival (Matt, 2026-12-30), Count Solve's
-   * one-button lifecycle (count-arrival.js) carried to this
-   * page: the page opens behind its opening song with the
-   * one speech button reading START — the picture and the
-   * keyboard are not up, the question has not been dealt —
-   * and exactly one of two things begins the session: the
-   * song finishes (the shared framing gate at its 'finished'
-   * settle, the same gate Count arms), or the Start tap
-   * (the song fades through the door and the encounter is
-   * dealt at once). Start is never seen again: from the
-   * begin on, the button is Hear again in its seat under
-   * the picture, owned by the replay below.
-   *
-   * The song attempt is claimed under the FIRST encounter's
-   * own exercise id (the controller passes its playOpening
-   * for the id its first openEncounter will use), so the
-   * encounter's own opening attempt, when it comes, finds
-   * the claim already made and the chant follows at once —
-   * the song sounds once, at the arrival, and the per-
-   * encounter framing inside the session is untouched.
+  /* ============ the arrival: the deal door ============
+   * The session arrival (Arrival Phases, 2026-12-31): the
+   * pattern visit is this page's arrival — the opening
+   * song sings there, over the pick — and this module is
+   * what remains of the old Start arrival: the DEAL DOOR.
+   * begin() runs exactly once, when the visit is left (or
+   * at once, where no visit stood): the seat opens and the
+   * first encounter is dealt through deps.begin, its chant
+   * asking in quiet as it lands. There is no song leg, no
+   * Start, and no gate to wait behind — the shared framing
+   * gate is armed with no attempt, as the one-shot
+   * sequencer the deal stands on.
    *
    * The declared variant against Count's arrival: Count
    * deals its encounter first and defers only the question
    * utterance; Word's question IS its encounter (the chant
-   * is dealt with it), so this arrival defers the deal
-   * itself — deps.begin deals the first encounter. The
-   * state-link hold (dev only, seeded by reading-session.js)
-   * parks the arrival in the Start state after the song leg
-   * settles, so the state can be looked at; it cannot occur
-   * in an ordinary session. */
+   * is dealt with it), so this door defers the deal itself.
+   * Muted or failed, the door is the same: the encounter
+   * deals at once and the seats render the sound-off note
+   * (the shared state's effectiveMuted rendering owns
+   * them) — a muted child is never stranded. */
   function createArrival(deps) {
     var btn = deps.button;
     var gate = window.SolveFraming ? window.SolveFraming.gate() : null;
-    var startPressed = false;
     /* The seat renders through the ONE shared
      * arrival-controls pattern (solve-framing.js): this
-     * page's single seat is declared the LOWER seat — at
-     * arrival it carries Start (the encounter is not dealt
-     * yet, so the seat is the arrival seat), and from the
-     * deal on it is Hear again, its disabled state the
-     * controls' render of the replay lock below, which
-     * reaches the seat through the pattern's locked dep
-     * (deps.locked — the chant's one lock slot) and through
-     * nothing else. The phase state is the pattern's, not
-     * a local copy. */
+     * page's single seat is declared the LOWER seat — it
+     * stands nothing before the deal (the visit's own
+     * controls are the arrival), and from the deal on it
+     * is Hear again, its disabled state the controls'
+     * render of the replay lock below, which reaches the
+     * seat through the pattern's locked dep (deps.locked —
+     * the chant's one lock slot) and through nothing else.
+     * The phase state is the pattern's, not a local copy. */
     var controls = window.SolveFraming ? window.SolveFraming.arrivalControls({
       top: null, lower: btn, note: deps.note || null,
       muted: deps.muted, applies: deps.seatApplies,
@@ -317,77 +276,37 @@
     function phase() { return controls ? controls.phase() : 'none'; }
     function render() { if (controls) controls.render(); }
 
-    /* The gate's run: the song leg has settled (finished,
-     * died, or been released by the Start tap). Under the
-     * hold an unreleased settle parks instead — the Start
-     * state stays up for inspection. */
+    /* The gate's run: the deal's one shot — the seat opens
+     * and the first encounter is dealt. */
     function gateRun() {
-      if (phase() !== 'song') return;
-      if (deps.hold === 'song' && !startPressed) return;
+      if (phase() === 'open') return;
       controls.setPhase('open');
       deps.begin();
     }
 
-    /* The failed exit (the sound judge's verdict, landed
-     * mid-song): the song is not coming, so the arrival
-     * takes the muted path at once — gate cancelled, the
-     * encounter dealt, neither button rendered (the
-     * shared state's effectiveMuted rendering owns the
-     * seats). A muted child — or a failed one — is never
-     * stranded behind a silent song. */
-    function fail() {
-      if (phase() !== 'song') return;
-      if (gate) gate.cancel();
-      controls.setPhase('open');
-      deps.begin();
-    }
-
-    /* Open the arrival: the seat becomes Start and the
-     * opening song is attempted, claimed for the first
-     * encounter. The encounter is NOT dealt yet. Muted
-     * (effectiveMuted — solve-sound.js), there is no song
-     * leg at all: the encounter deals at once and neither
-     * button renders, the seat's sound-off note standing
-     * instead — a muted child is never stranded behind a
-     * silent song. */
-    function start() {
-      startPressed = false;
-      if (deps.muted && deps.muted()) {
-        if (gate) gate.cancel();
-        controls.setPhase('open');
-        deps.begin();
-        return;
-      }
-      controls.setPhase('song');
-      var opening = deps.playOpening();
-      /* Judge this deal's essential sound (the detector,
-       * solve-sound-judge.js) through this very attempt
-       * handle — never a scope lookup. */
-      if (deps.judgeSound) deps.judgeSound(opening);
+    /* Deal the first encounter: through the gate when the
+     * shared framing stands (armed with no song attempt,
+     * it fires at once), directly where it does not. */
+    function begin() {
       if (gate) {
-        gate.arm({ attempt: opening, settle: 'finished',
-          isPlaying: deps.isPlaying, boundMs: 6000, run: gateRun });
+        gate.arm({ attempt: null, run: gateRun });
       } else gateRun();
     }
 
-    /* The button's press, while the arrival owns it: the
-     * Start handoff (the song fades through the door, the
-     * encounter is dealt at once). Any other phase leaves
-     * the press to the replay. */
+    /* The button's press: the arrival owns none any more —
+     * before the deal the visit owns the screen, and from
+     * the deal on the press is the replay's. The door stays
+     * so the replay's first check has its answer in one
+     * place. */
     function press() {
-      if (phase() !== 'song') return false;
-      startPressed = true;
-      deps.fadeMusic();
-      if (gate && gate.isArmed()) gate.release();
-      else gateRun();
-      return true;
+      return false;
     }
 
-    return { start: start, press: press, render: render, fail: fail,
+    return { begin: begin, press: press, render: render,
       setSuspended: function (on) {
         if (controls) controls.setSuspended(on);
       },
-      active: function () { return phase() === 'song'; },
+      active: function () { return phase() !== 'open'; },
       state: function () { return phase(); } };
   }
 

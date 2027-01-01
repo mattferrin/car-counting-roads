@@ -76,9 +76,8 @@
     }
     function paintTurn(spec) {
       /* The session's first turn is the ARRIVAL: its
-       * question is deferred to the arrival module,
-       * behind the opening song. Later turns ask at
-       * once and attempt no song. */
+       * question is deferred to the arrival module (the
+       * quiet Ask sequencer). Later turns ask at once. */
       deps.setDefer(spec.arrival);
       deps.startEncounter(spec.exerciseId);
       deps.setDefer(false);
@@ -122,7 +121,8 @@
           itemId: deps.rotation.lastPlayed } }));
     }
 
-    $('new-mystery').addEventListener('click', function () {
+    $('new-mystery').addEventListener('click', onNext);
+    function onNext() {
       var patternHost = deps.patternHost();
       if (patternHost && patternHost.inVisit()) {
         /* Leaving the pattern screen settles the visit through
@@ -133,11 +133,21 @@
          * the strip re-seats over it, carrying the pick the
          * visit made or restored (before 2026-12-30 the strip
          * stayed hidden here until the next exercise). */
-        var wasReturn = patternHost.leaveVisit() === 'return';
+        var visitKind = patternHost.leaveVisit();
         deps.hideCelebration();
-        if (wasReturn) {
+        if (visitKind === 'return') {
           /* The resume rides the Stage: same spec, never re-dealt. */
           stage.resume();
+          return;
+        }
+        if (visitKind === 'entry') {
+          /* The ENTRY visit (Arrival Phases, 2026-12-31): the
+           * exercise this page was entered for has not been
+           * dealt yet — the deal boot deferred is the exit's
+           * whole job. No handoff: the turn that brought the
+           * session here is this page's to play, not the
+           * plan's to advance past. */
+          if (deps.dealEntry) deps.dealEntry(); else stage.deal();
           return;
         }
         /* The visit was this turn's pattern step, so the
@@ -163,7 +173,7 @@
       /* The same handoff at the plain boundary. */
       if (tryCountHandoff()) return;
       stage.deal();
-    });
+    }
 
     return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback };
   }

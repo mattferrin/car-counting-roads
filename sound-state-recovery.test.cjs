@@ -107,14 +107,78 @@ function wedgeAll() {
   }
 }
 
+
+/* Arrival Phases (2026-12-31): the wedged/locked FAILED
+ * verdict on Word and Shapes now lands where the song
+ * lives — on the pattern visit a plan landing stands.
+ * The harness's fragment boots are direct entries (and
+ * its wordScripts list predates the pattern machinery),
+ * so the visit drives boot the pages' document scripts
+ * with the plan seeded. */
+function seedPlan(w, subject) {
+  const plan = { v: 1, subjects: [subject], turn: 0,
+    mathPage: 'addition-quest.html', theme: 'cars',
+    wordMode: 'encoding', wordSnapshot: null, pendingWord: subject === 'words',
+    countMode: 'encoding', countSnapshot: null, pendingCount: subject === 'counting',
+    shapesSnapshot: null, pendingShapes: subject === 'shapes' };
+  w.sessionStorage.setItem('solve-session:/test/', JSON.stringify(plan));
+}
+function evalDocumentScripts(w) {
+  for (const script of w.document.querySelectorAll('script[src]')) {
+    const filename = new URL(script.src).pathname.split('/').pop();
+    if (filename !== 'release-check.js') w.eval(read(filename));
+  }
+}
+function bootWordVisit(ctx) {
+  WordCtx.sounded = [];
+  WordCtx.sources = [];
+  WordCtx.instances = [];
+  const dom = new JSDOM(wordHtml, {
+    url: 'https://mathachoo.com/test/word-quest.html',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  const w = dom.window;
+  w.AudioContext = ctx || WordCtx;
+  w.fetch = (url) => {
+    const ab = new ArrayBuffer(16);
+    ab.__url = String(url);
+    return Promise.resolve({ ok: true,
+      arrayBuffer: () => Promise.resolve(ab) });
+  };
+  seedPlan(w, 'words');
+  evalDocumentScripts(w);
+  return dom;
+}
+function bootShapeVisit(ctx, fetchImpl, opts) {
+  opts = opts || {};
+  FakeAudioContext.instances = [];
+  const dom = new JSDOM(shapeHtml, {
+    url: 'https://mathachoo.com/test/shape-quest.html',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  const w = dom.window;
+  w.Math.random = () => 0;
+  w.AudioContext = ctx || ClockCtx;
+  w.fetch = fetchImpl || fakeFetch;
+  if (opts.proof) w.sessionStorage.setItem('mathachoo:sound-proven', '1');
+  seedPlan(w, 'shapes');
+  evalDocumentScripts(w);
+  return dom;
+}
+async function leaveVisit(dom, what) {
+  const doc = dom.window.document;
+  await until(() => doc.body.classList.contains('pattern-entry'),
+    what + ': the entry visit stands');
+  doc.getElementById('new-mystery').click();
+}
+
 /* Repros 12/17, Count: from the wedged state, the
  * un-mute/retry gesture restores DEMONSTRATED playback
  * in-page — twice, the second time after a mid-page
  * re-wedge and a full mute cycle. */
 async function countWedgeRecovery() {
   WedgeCtx.replaced = false;
-  const dom = bootCount(null, { ctx: WedgeCtx });
+  const dom = bootCount(null, { scenario: 'arrival', ctx: WedgeCtx });
   const doc = dom.window.document;
+  await leaveVisit(dom, 'wedge count');
   await until(() => toggleState(dom) === 'failed',
     'wedge count: the wedged entry judges failed');
   toggle(doc).click();
@@ -146,8 +210,9 @@ async function countWedgeRecovery() {
  * the transport's; the one reset path clears both. */
 async function wordWedgeRecovery() {
   WedgeWordCtx.replaced = false;
-  const dom = bootWord(false, { ctx: WedgeWordCtx });
+  const dom = bootWordVisit(WedgeWordCtx);
   const doc = dom.window.document;
+  await leaveVisit(dom, 'wedge word');
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'wedge word: the wedged entry judges failed');
   doc.getElementById('sound-toggle').click();
@@ -167,8 +232,9 @@ async function wordWedgeRecovery() {
  * parity, not a per-page accident. */
 async function shapeWedgeRecovery() {
   WedgeCtx.replaced = false;
-  const dom = bootShape(null, { ctx: WedgeCtx });
+  const dom = bootShapeVisit(WedgeCtx);
   const doc = dom.window.document;
+  await leaveVisit(dom, 'wedge shapes');
   await until(() => dom.window.ShapeQuest.soundState() === 'failed',
     'wedge shapes: the wedged entry judges failed');
   doc.getElementById('sound-toggle').click();
@@ -189,8 +255,9 @@ async function shapeWedgeRecovery() {
  * demonstrated playback. */
 async function wordHealThenTap() {
   UnlockableWordCtx.gesture = false;
-  const dom = bootWord(false, { ctx: UnlockableWordCtx });
+  const dom = bootWordVisit(UnlockableWordCtx);
   const doc = dom.window.document;
+  await leaveVisit(dom, 'heal');
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'heal: the locked arrival judges failed');
   UnlockableWordCtx.gesture = true;
@@ -244,7 +311,7 @@ async function sessionFlow() {
   await until(() => dom.window.ShapeQuest.soundState() === 'ready',
     'session: page B presents WORKING on the inherited proof');
   await until(() => doc.getElementById('chant-replay').hidden === false,
-    'session: page B keeps its Start seat (no failed exit)', 15000);
+    'session: page B keeps its Hear again seat (no failed exit)', 15000);
   dom.window.close();
 }
 
@@ -253,8 +320,9 @@ async function sessionFlow() {
  * playback, first tap, on Shapes. */
 async function shapesFreshUnmute() {
   UnlockableClockCtx.gesture = false;
-  const dom = bootShape(null, { ctx: UnlockableClockCtx });
+  const dom = bootShapeVisit(UnlockableClockCtx);
   const doc = dom.window.document;
+  await leaveVisit(dom, 'fresh shapes');
   await until(() => dom.window.ShapeQuest.soundState() === 'failed',
     'fresh shapes: the locked entry judges failed');
   UnlockableClockCtx.gesture = true;
@@ -280,8 +348,9 @@ async function shapesFreshUnmute() {
  * running context clears the verdict, no icon tap. */
 async function shapesPopHeal() {
   UnlockableClockCtx.gesture = false;
-  const dom = bootShape(null, { ctx: UnlockableClockCtx });
+  const dom = bootShapeVisit(UnlockableClockCtx);
   const doc = dom.window.document;
+  await leaveVisit(dom, 'pop heal');
   await until(() => dom.window.ShapeQuest.soundState() === 'failed',
     'pop heal: the locked entry judges failed');
   UnlockableClockCtx.gesture = true;
