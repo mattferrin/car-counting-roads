@@ -32,6 +32,14 @@
  *     row; reduced motion draws the arrows whole (.still);
  *   - every arrow is one ArrowRender path (shaft and
  *     hand-drawn head in a single stroke);
+ *   - addition's first question also earns the panel-ten
+ *     arrow: once the ten completes and the bridge dance
+ *     settles, a dot draws from beside the panel's bridge
+ *     10 up to beside the focal box, through the same
+ *     shared draw, in the shared arrow ink; it stands
+ *     through the second question, retires at the second
+ *     answer, and does not return at the settle.
+ *     Subtraction draws none;
  *   - document coordinates: a scroll change plus a layout
  *     redraw leaves every coordinate untouched, and the
  *     module registers no scroll listener.
@@ -103,6 +111,12 @@ function stubGeometry(t, scroll, geo) {
     if (cls && cls.contains('count-lane')) {
       return R(geo.grid[0], geo.laneTop, geo.grid[1], 67);
     }
+    if (cls && cls.contains('power-ten-anchor')) {
+      /* The panel sits below the board: its bridge "10"
+       * reports a fixed rect down there, so the panel-ten
+       * arrow has real endpoints to draw between. */
+      return R(150, 1080, 34, 30);
+    }
     return orig.call(el);
   };
   Object.defineProperty(t.d.documentElement, 'clientWidth',
@@ -153,6 +167,33 @@ async function judgeDrawStart(t, opts, op) {
     op + ': no arrow is drawn before its moment — each starts un-drawn and grows');
 }
 
+function panelArrow(t) {
+  return t.d.querySelector('.power-ten-panel-arrow');
+}
+
+/* The panel-ten arrow at the second-question checkpoint:
+ * addition only — drawn once through the shared draw,
+ * in the shared ink, travelling upward from the panel
+ * to the board. */
+function panelArrowPins(t, op, opts, drawCalls) {
+  const pa = panelArrow(t);
+  if (op !== 'addition') {
+    ok(!pa, op + ': no panel-ten arrow (addition only)');
+    return;
+  }
+  ok(!!pa, 'addition: the panel-ten arrow stands through the second question');
+  ok(pa.getAttribute('stroke') === t.w.ArrowRender.INK,
+    'addition: the panel-ten arrow wears the shared arrow ink');
+  const nums = pa.getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
+  ok(nums[1] > nums[nums.length - 1],
+    'addition: the panel-ten arrow travels upward, panel to board (start y ' +
+      nums[1] + ', tip y ' + nums[nums.length - 1] + ')');
+  if (!opts.still) {
+    ok(drawCalls.filter((x) => x === 'power-ten-panel-arrow').length === 1,
+      'addition: the panel-ten arrow was drawn once, through the shared draw');
+  }
+}
+
 async function driveCallout(page, op, problem, opts) {
   const t = bootPowerQuest(page, op, problem);
   const scroll = { y: 0 };
@@ -161,6 +202,14 @@ async function driveCallout(page, op, problem, opts) {
     t.w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
   }
   t.w.scrollTo = () => {};
+  /* The shared draw is the only draw-on mechanism: spy
+   * on it so the drives can pin who drew what. */
+  const drawCalls = [];
+  const realDrawArc = t.w.ArrowRender.drawArc;
+  t.w.ArrowRender.drawArc = function (svg, spec) {
+    drawCalls.push(spec && spec.pathClass);
+    return realDrawArc.apply(null, arguments);
+  };
   const seen = [];
   try {
     await startLesson(t, seen, op);
@@ -198,6 +247,7 @@ async function driveCallout(page, op, problem, opts) {
         c.arrows.every((p) => p.style.strokeDashoffset === '0'),
         op + ': the draw completes — every arrow stands whole, the dots are gone');
     }
+    panelArrowPins(t, op, opts, drawCalls);
     await finishCallout(t, seen, spec, opts, scroll, c, op);
   } finally { t.close(); }
 }
@@ -219,11 +269,14 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
   btn.click();
   await tick(t, 800);
   ok(!callout(t).num, op + ': the second answer retires the callout');
+  ok(!panelArrow(t), op + ': the second answer retires the panel-ten arrow');
   const speak = t.d.querySelector('.power-ten-speak');
   await settle(t, seen, () => panelOf(t).classList.contains('power-ten-complete') &&
       speak && !speak.hidden, op + ': the lesson completes');
   c = callout(t);
     ok(!!c.num, op + ': the callout stands again at the settle');
+    ok(!panelArrow(t),
+      op + ': the panel-ten arrow does not return at the settle — it belongs to the first question');
     ok(c.arrows.length === opts.settleArrows,
       op + ': the settle draws ' + opts.settleArrows + ' arrows (got ' + c.arrows.length + ')');
     ok(c.shaftQs.every((q) => q >= 1),
