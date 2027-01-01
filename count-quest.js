@@ -212,7 +212,7 @@
   var entryVisitStood = false; // the boot's entry visit, when it stands
   var visitAttempt = null; // the visit song's attempt handle, captured at the attempt: the deal fades the song (clearing the transport's current handle), but the Ask judge still watches the attempt that stood
   var arrival = window.CountArrival ? window.CountArrival.create({
-    $: $, party: party, soundToggle: soundToggle,
+    $: $, party: party, soundToggle: soundToggle, bar: document.querySelector('.eqbar'),
     hold: spec.scenario === 'arrival-question' ? 'question' : null,
     mode: function () { return MODE; }, cur: function () { return cur; },
     locked: function () { return !!(resultLock || replayLock); },

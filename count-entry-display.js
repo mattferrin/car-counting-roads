@@ -19,9 +19,13 @@
  * home): the committed answer now stands IN the
  * question box, in the prompt's place, with the number
  * ribbon behind it, and the bar's equation stays hidden
- * and empty in every state — its only remaining tenant
- * is the arrival Start seat beside it, in the song
- * phase alone. While the question is open, the entry
+ * and empty in every state — its last tenant was the
+ * arrival Start seat beside it, retired with Start
+ * (Arrival Phases), and in encoding the shell itself
+ * now stands in no state at all (count-arrival.js
+ * drives the shell's flag; the empty card over the
+ * question is gone, not merely emptied). While the
+ * question is open, the entry
  * strip at the top of the pad's box is the display's
  * only host: the child types at the pad, so she sees
  * what she is typing where she is typing it, and the

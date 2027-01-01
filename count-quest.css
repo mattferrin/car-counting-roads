@@ -75,6 +75,15 @@
  * is open (count-entry-display.js): the shared sheet's
  * display:flex would otherwise defeat the hidden flag. */
 #count-equation[hidden] { display: none; }
+/* The bar's SHELL in encoding (count-arrival.js drives
+ * its hidden flag from the arrival phase): outside the
+ * song phase it renders no box at all — no card, no
+ * border, no empty strip over the question. The flag
+ * gets its own display rule for the same reason as the
+ * equation's above. Decoding never sets the flag: its
+ * bar is its question surface and stands in every
+ * state. */
+.eqbar[hidden] { display: none; }
 .eqbar { overflow: hidden; }
 .equation .q.revealed { font-size: 1.8em; }
 /* The preview slot (the separate-submit model): an

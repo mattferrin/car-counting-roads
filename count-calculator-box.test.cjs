@@ -70,13 +70,20 @@ const revealSlots = (doc) => slotsOf('#question-reveal', doc);
  * exactly one "?" (the strip's). At the reveal the
  * answer stands in the QUESTION BOX's reveal host, in
  * the prompt's place, and the strip carries it too; the
- * bar stays hidden and empty in EVERY state — it has no
- * tenant outside the song phase's Start seat. */
+ * bar stays hidden and empty in EVERY state. And the
+ * bar's SHELL renders no box in any of these states
+ * either (Matt's device verdict on the reveal build:
+ * the emptied card still stood over the question; with
+ * Start retired the shell has no tenant left in any
+ * encoding state): count-arrival.js drives the shell's
+ * hidden flag, set at every arrival render. */
 function syncEq(doc, step, revealed) {
   deep(eqSlots(doc), [],
     'the bar carries no slots in any state: ' + step);
   eq(doc.getElementById('count-equation').hidden, true,
     'the bar equation stays hidden in every state: ' + step);
+  eq(doc.querySelector('.eqbar').hidden, true,
+    'the bar SHELL renders no box in this state: ' + step);
   if (revealed) {
     deep(stripSlots(doc), revealSlots(doc),
       'strip == question reveal at the reveal: ' + step + ' (text and slot class, in order)');
@@ -245,6 +252,13 @@ function advance(dom) {
     'keys: no rule inside the calculator box restyles a key');
   ok(!/\.cq-calculator \{[^}]*height/.test(np),
     'keys: the box declares no height of its own — it grows to fit the pad');
+  /* The shell's hidden flag carries its own display
+   * rule in the page's sheet (the discipline the
+   * equation's flag already follows): without it, any
+   * sheet's display on the element would defeat the
+   * flag and the empty card would stand again. */
+  ok(/\.eqbar\[hidden\] \{ display: none; \}/.test(cq),
+    'shell: the bar\u2019s hidden flag has its display rule in count-quest.css');
 
   /* ---- containment arithmetic (Matt's device verdict,
    * 2026-12-30; the full-width Enter and the restored
