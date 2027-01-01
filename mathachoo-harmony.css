@@ -746,16 +746,25 @@ body:has(> .page .sq-board) #sq-submit {background:#fff;}
  * whites list on purpose: at equal specificity the later rule
  * wins, and these are the only wq states that repaint the face
  * (the listening mic's action fill; the decoding word keys'
- * minor repaint — enlarged by a geometry-only rule in
- * word-quest.css, they keep the minor keys' pale flat skin
- * here so the prompt never wears the answer's white-and-
- * raised language). Every other wq state rides border/ink/
- * ledge and sits with the state rules above. */
+ * repaint — enlarged by a geometry-only rule in
+ * word-quest.css, they keep the minor keys' pale track face
+ * and muted ink here, so their contrast against the white
+ * keys stands). The word keys DO wear the raised treatment
+ * (Matt, 2026-12-31): they are tapped to hear their sounds,
+ * so they look tappable like every other tappable thing —
+ * the shared raised ledge, which the pressable ownership
+ * rule above already gives every wq-key-small and which
+ * this rule must therefore NOT strip, and the picture
+ * cards' rim border, declared here. Their face stays the
+ * prompt's pale track — never the answer's white — so
+ * raised is the only language they borrow. Every other wq
+ * state rides border/ink/ledge and sits with the state
+ * rules above. */
 body:has(> .page .wq-board) .wq-mic.listening {
   background:var(--mh-action);color:#fff;border-color:var(--mh-action);
 }
 body:has(> .page .wq-board) .wq-key-small.wq-key-word {
-  background:var(--mh-track);color:var(--mh-muted);border-color:transparent;box-shadow:none;
+  background:var(--mh-track);color:var(--mh-muted);border-color:var(--pc-rim);
 }
 /* Count Solve's armed check ADOPTS the ✓ submit's ready
  * face (Matt, 2026-12-30, the white-background ruling

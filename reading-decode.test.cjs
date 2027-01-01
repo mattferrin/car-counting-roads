@@ -82,6 +82,27 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
   ok(!wordRule[1].includes('background') && !wordRule[1].includes('color') &&
      !wordRule[1].includes('box-shadow'),
     'decode keys: the word-key rule paints nothing — the minor skin shows through');
+  /* The raised treatment (Matt, 2026-12-31): a word key is
+   * TAPPED to hear its sound, so it must LOOK tappable like
+   * every other tappable thing — the shared raised ledge and
+   * the picture cards' rim border — while its pale track
+   * face and muted ink (its contrast against the white keys)
+   * and its geometry stay exactly as they were. The face
+   * lives in the harmony sheet's word-key rule, after the
+   * whites list; the ledge itself is NOT redeclared there —
+   * it comes from the shared pressable ownership rule, and
+   * the pressable contract resolves it against the registry's
+   * 'word' variant expect. */
+  const harmonyCss = fs.readFileSync(path.join(__dirname, 'mathachoo-harmony.css'), 'utf8');
+  const wordFace = /body:has\(> \.page \.wq-board\) \.wq-key-small\.wq-key-word \{([^}]*)\}/.exec(harmonyCss);
+  ok(wordFace, 'decode keys: the harmony word-key face rule exists');
+  ok(wordFace[1].includes('background:var(--mh-track)') &&
+     wordFace[1].includes('color:var(--mh-muted)'),
+    'decode keys: the word keys keep their pale track face and muted ink — the contrast stays');
+  ok(wordFace[1].includes('border-color:var(--pc-rim)'),
+    'decode keys: the word keys wear the picture cards\' rim border — the raised plate\'s border');
+  ok(!/box-shadow\s*:\s*none/.test(wordFace[1]),
+    'decode keys: the word keys are NOT flat — no rule strips the shared raised ledge');
   ok(!wqCss.includes('wq-key-lit'),
     'decode keys: no filled lit-key style remains anywhere');
   ok(wqCss.includes('.equation.wq-eq-centred { justify-content: center; }'),
@@ -196,15 +217,16 @@ function start(dom) {
   eq(doc.getElementById('chant-line'), null,
     'decode: the chant has no text element at all — it is spoken only');
   // The keyboard is the prompt: all 26 keys, the word's keys
-  // enlarged in place in the minor skin, none of them a live
-  // button, none wearing a filled "current" treatment.
+  // enlarged in place in the minor keys' pale raised skin,
+  // none of them a live (choice) button, none wearing a
+  // filled "current" treatment.
   eq(doc.querySelectorAll('#keyboard [data-letter]').length, 26,
     'decode: all 26 letters on the one keyboard');
   eq(doc.querySelectorAll('.wq-key-live').length, 0,
     'decode: no key is a live button — the keyboard is not the choices');
   const cKey = doc.querySelector('[data-letter="c"]');
   ok(cKey.classList.contains('wq-key-word') && cKey.classList.contains('wq-key-small'),
-    'decode: c is a word key — enlarged, in the minor keys\' skin');
+    'decode: c is a word key — enlarged, in the minor keys\' raised skin');
   ok(!cKey.classList.contains('wq-key-lit'),
     'decode: the stage\'s key wears no filled treatment — the trace does the pointing');
   eq(doc.querySelectorAll('.wq-key-lit').length, 0,

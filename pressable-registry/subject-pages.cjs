@@ -133,10 +133,14 @@ module.exports = [
     // Standardized (Matt, 2026-12-28): every keyboard key is a
     // standard app button — Button Whites with the raised
     // ledge; the small keys stay small and muted-inked. In
-    // decoding the same keys are the prompt: the word's keys
-    // are enlarged in place (geometry in word-quest.css) and
-    // repainted to the minor face by the declared variant
-    // below, so the prompt never wears the answer's language.
+    // decoding the word's keys are enlarged in place
+    // (geometry in word-quest.css) and repainted to the pale
+    // track face by the declared variant below — their
+    // contrast against the white keys — but they wear the
+    // SAME raised ledge and the picture cards' rim border
+    // (Matt, 2026-12-31): a word key is tapped to hear its
+    // sound, so it looks tappable like every other tappable
+    // thing; only its face colour stays the prompt's own.
     exception: null,
     expect: {
       rest: { background: '#ffffff', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'transparent', shadow: RAISED },
@@ -145,7 +149,7 @@ module.exports = [
     },
     variants: [
       { name: 'word', addClasses: ['wq-key-word'],
-        expect: { rest: { background: 'var(--mh-track)', color: 'var(--mh-muted)', borderColor: 'transparent', shadow: 'none' } } },
+        expect: { rest: { background: 'var(--mh-track)', color: 'var(--mh-muted)', borderColor: 'var(--pc-rim)', shadow: RAISED } } },
     ],
     claims: ['.wq-key-small',
       'body:has(> .page .wq-board) .wq-key-small.wq-key-word'],

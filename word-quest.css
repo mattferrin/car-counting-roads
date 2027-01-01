@@ -236,13 +236,16 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   font-size: 11px; font-weight: 500; padding: 0;
 }
 /* Decoding: the word's keys are enlarged in their true
- * places to the live keys' size — geometry only. The face
- * is repainted to the minor keys' own skin in the harmony
- * sheet (pale track, muted ink, no border, flat): white-
- * and-raised is the answer's language, and these keys are
- * the prompt, never the choices. No key wears a filled
- * "current" treatment; the trace and the lit letter in the
- * word do the pointing. */
+ * places to the live keys' size — geometry only, here.
+ * The face is repainted in the harmony sheet (pale track,
+ * muted ink — the contrast against the white keys stands),
+ * and there it also takes the raised treatment (Matt,
+ * 2026-12-31): the shared raised ledge and the picture
+ * cards' rim border, because these keys ARE tapped — to
+ * hear their sounds — so they look tappable like every
+ * other tappable thing. They are still never the choices:
+ * no key wears a filled "current" treatment; the trace
+ * and the lit letter in the word do the pointing. */
 .wq-key-small.wq-key-word {
   flex: none; width: 86px; height: 96px;
   border-radius: 18px; font-size: 54px;
