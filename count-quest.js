@@ -2,8 +2,10 @@
  *
  * A first-class Solve page: numbers as the subject, declared
  * to the shared machinery the way Word Solve declares words.
- * It wears the app's own chrome, presents its question in
- * the shared equation bar and celebrates through the shared
+ * It wears the app's own chrome, presents its questions
+ * where each operation keeps them — encoding's in the
+ * question box over the counted things, decoding's as the
+ * numeral in the equation bar — and celebrates through the shared
  * QuestCelebration binding, with the app's own songs — no
  * song, celebration or speech channel of its own. The chant
  * speaks from the canonical number recordings

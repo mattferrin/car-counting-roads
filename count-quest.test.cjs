@@ -133,8 +133,12 @@ function answerEncoding(doc, digits) {
   const cars = doc.querySelectorAll('#quantity-zone .cq-car');
   eq(cars.length, 1, 'one car for one');
   eq(cars[0].dataset.count, '1', 'the car carries its counting rank');
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
+    ['?'], 'the entry strip asks for the missing digit — where she types');
   deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
-    ['?'], 'the equation asks for the missing digit');
+    [], 'the bar carries no "?" copy of the question (2026-12-31: exactly one "?" on the page)');
+  eq(doc.getElementById('count-equation').hidden, true,
+    'the bar equation is hidden while the question is open');
   deep(liveDigits(doc).sort(), ['1', '2', '3'],
     'live keys: the target, its rival (2), and one near digit');
   eq(doc.querySelectorAll('#digit-pad [data-digit]').length, 10,
@@ -152,9 +156,9 @@ function answerEncoding(doc, digits) {
   small.click();
   eq(key(doc, smallDigit).disabled, false,
     'a small tap locks nothing — taps are exploration');
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['?'], 'a small tap composes nothing — the question stands');
-  ok(!doc.querySelector('#count-equation > span').classList.contains('cq-preview'),
+  ok(!doc.querySelector('#entry-slots > span').classList.contains('cq-preview'),
     'a small tap stands no preview in the answer place');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'a tap never completes the round');
@@ -163,7 +167,7 @@ function answerEncoding(doc, digits) {
   // The rival tap swaps the preview; the round continues.
   key(doc, '2').click();
   eq(key(doc, '2').disabled, false, 'the rival tap locks nothing either');
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['2'], 'the rival tap swaps the preview');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'the rival tap does not complete the round');
@@ -305,8 +309,10 @@ function answerEncoding(doc, digits) {
     'tens: the tens are gold — hue is place value');
   eq(doc.querySelectorAll('#quantity-zone .cq-car use[href="#car-blue"]').length, 4,
     'tens: the ones are blue');
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
-    ['?', '?'], 'tens: two missing digits, place by place');
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
+    ['?', '?'], 'tens: two missing digits, place by place, in the strip');
+  eq(doc.getElementById('count-equation').hidden, true,
+    'tens: the bar equation is hidden while the question is open');
   /* A two-digit answer takes STAGED entry (Matt, 2026-12-29):
    * the digits compose, backspace edits, the check submits —
    * nothing is judged per digit. Every digit stands full-size
@@ -320,15 +326,15 @@ function answerEncoding(doc, digits) {
     'tens: the backspace is absent while nothing is composed (delete-visibility) — its seat stands empty');
   eq(act('ok'), null,
     'tens: the Enter check is absent while nothing is composed (submit-visibility) — its seat stands empty');
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['?', '?'], 'tens: with no Enter on the pad there is nothing to submit — the question stands');
   key(doc, '3').click();
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['3', '?'], 'tens: the composed digit fills its place and stays');
   ok(act('ok') && act('ok').classList.contains('cq-armed'),
     'tens: the check stands lit once a number stands composed');
   key(doc, '5').click();
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['3', '5'], 'tens: the composition stands whole, unjudged');
   act('ok').click();
   eq(doc.getElementById('celebrate-banner').hidden, true,
@@ -339,17 +345,17 @@ function answerEncoding(doc, digits) {
    * #320's stands-for-editing): the wrong composition
    * clears to empty and the check disarms; the next tap
    * starts the entry fresh (auto-replace). */
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['?', '?'], 'tens: CLEAR — the wrong composition clears to empty');
   eq(act('ok'), null,
     'tens: the check leaves the pad on the cleared entry');
   eq(act('back'), null,
     'tens: the backspace leaves with the cleared entry too');
   key(doc, '3').click();
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['3', '?'], 'tens: a fresh tap starts a fresh entry');
   act('back').click();
-  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+  deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['?', '?'], 'tens: backspace takes the last digit back — manual clearing unchanged');
   key(doc, '3').click();
   key(doc, '4').click();
@@ -359,6 +365,8 @@ function answerEncoding(doc, digits) {
    * behind it as aria-hidden decoration. */
   eq(doc.querySelector('#count-equation .q.revealed').textContent, '34',
     'tens: the numeral stands revealed whole');
+  eq(doc.getElementById('count-equation').hidden, false,
+    'tens: the bar stands at the reveal — the answer lives there, with its ribbon');
   eq(chipLabel(doc), '1 victories this session',
     'tens: the exercise counts');
   eq(act('ok'), null,

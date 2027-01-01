@@ -71,6 +71,10 @@
 
 /* ---- the equation's number states ---- */
 .equation { position: relative; justify-content: center; }
+/* Encoding's bar equation is hidden while its question
+ * is open (count-entry-display.js): the shared sheet's
+ * display:flex would otherwise defeat the hidden flag. */
+#count-equation[hidden] { display: none; }
 .eqbar { overflow: hidden; }
 .equation .q.revealed { font-size: 1.8em; }
 /* The preview slot (the separate-submit model): an
@@ -146,17 +150,22 @@
 .equation.cq-eq-centred { justify-content: center; }
 
 /* ---- the question box ----
- * The question, boxed as a question (Matt, 2026-12-29): the
- * prompt line over the question's content — "How many?"
- * over encoding's cars here in the encounter; decoding's
- * "Find this many:" over its numeral in the bar, same class,
- * same treatment. The box wears the ten-frame's own card
- * language (the shared line colour, a translucent ground),
- * no new scenery. */
+ * THE question box (Matt, 2026-12-31): the prompt line
+ * over the question's content — "How many?" over
+ * encoding's cars here in the encounter; decoding's
+ * "Find this many:" over its numeral in the bar, same
+ * prompt class, same treatment. The box wears the
+ * equation bar's own card language — the white ground,
+ * the shared radius, the soft shadow — because it IS
+ * the page's question, presented the way Solve presents
+ * an equation; the bar above it carries no "?"-only
+ * copy of the entry any more (the entry display lives
+ * in the pad's strip alone until the reveal). */
 .cq-question {
-  border: 2px solid var(--mh-line); border-radius: 16px;
-  background: rgba(255, 255, 255, .45);
-  padding: 10px 8px 6px; margin-top: 10px;
+  background: rgba(255, 255, 255, .96);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 0 rgba(35, 63, 84, .08);
+  padding: 12px 8px 8px; margin-top: 10px;
 }
 .cq-question[hidden] { display: none; }
 .cq-question-prompt {

@@ -303,8 +303,12 @@ function padDrive(cur, lock) {
 
 /* ---- the page: a direct deal end to end ---- */
 const { bootSpan } = require('./test-helpers/count-span-boot.cjs');
+/* The preview stands in the entry strip — the display's
+ * only host while the question is open (2026-12-31);
+ * the bar's equation is hidden and empty until the
+ * reveal. */
 function eqSpans(doc) {
-  return [...doc.querySelectorAll('#count-equation > span')]
+  return [...doc.querySelectorAll('#entry-slots > span')]
     .map((s) => s.textContent);
 }
 {
@@ -318,6 +322,8 @@ function eqSpans(doc) {
     .find((b) => b.classList.contains('cq-key-small'));
   small.click();
   deep(eqSpans(doc), ['?'], 'page: a small key tap leaves the question standing — it composes nothing');
+  eq(doc.getElementById('count-equation').hidden, true,
+    'page: the bar equation is hidden while the question is open — the strip\u2019s "?" is the only one');
   eq(okKey(), null, 'page: a small key tap never arms the check — no check stands');
   /* A wrong choice: preview, submit, CLEAR + spent key. */
   const wrong = [...doc.querySelectorAll('#digit-pad [data-digit]')]
