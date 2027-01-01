@@ -210,7 +210,7 @@ async function main() {
     await settle();
     eq(doc.getElementById('encounter').hidden, false, 'the exercise is dealt at the visit exit');
     eq(doc.getElementById('shape-prompt').textContent, 'circle', 'the first shape is Circle, and find-shape prompts Tap + its name');
-    eq(doc.getElementById('shape-prompt').getAttribute('aria-label'), 'Tap circle', 'find-shape: the prompt line carries no period, written or in its aria-label');
+    eq(doc.getElementById('shape-prompt').getAttribute('aria-label'), 'Tap circle', 'find-shape: the prompt line carries no period, written or in its aria-label'); eq(doc.querySelector('#eq-prompt use').getAttribute('href'), '#lt-controls-point-up', 'find-shape: the point-up icon stands before the word Tap');
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
     ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'), 'the rival Oval is absent before its introduction');
@@ -265,9 +265,10 @@ async function transition(dom) {
       next.click();
       await settle(); await settle();
       arrived = !doc.getElementById('encounter').hidden &&
-        doc.getElementById('eq-prompt').textContent === 'Tap the name.';
+        doc.getElementById('eq-prompt').textContent === 'Tap the name';
     }
     ok(arrived, 'advancing via Next lands in the find-name exercise');
+    eq(doc.getElementById('shape-prompt').getAttribute('aria-label'), 'Tap the name', 'find-name: the prompt line carries no period, written or in its aria-label'); eq(doc.querySelector('#eq-prompt use').getAttribute('href'), '#lt-controls-point-up', 'find-name: the point-up icon stands before the word Tap');
     noStale(doc, 'transition arrival');
     eq(doc.getElementById('new-mystery').hidden, true, 'transition arrival: no Next button stands');
     eq(doc.getElementById('new-mystery').disabled, true, 'transition arrival: the Next button is disabled');
@@ -410,7 +411,7 @@ async function mainWrongA() {
     if (!next.hidden) next.click();
     await settle(); await settle();
     fresh = !doc.getElementById('encounter').hidden &&
-      doc.getElementById('eq-prompt').textContent === 'Tap the name.' &&
+      doc.getElementById('eq-prompt').textContent === 'Tap the name' &&
       chips(doc).length === 3;
   }
   ok(fresh, 'wrong-A: advancing lands in the next exercise');

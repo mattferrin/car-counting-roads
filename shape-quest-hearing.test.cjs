@@ -29,7 +29,7 @@
  * chips): the chips keep hearing-never-ends whole — a
  * chip tap speaks the chip's name on EVERY tap, spent
  * included. The prompt side gains the sentence too: a
- * canonical "Tap the name." clip on arrival and on the
+ * canonical "Tap the name" clip on arrival and on the
  * Hear again seat that now stands in this direction —
  * and it never speaks the target's name.
  *
@@ -334,7 +334,7 @@ async function hearingFindShape() {
 
 /* Direction B (find-name), Triangle: the chips speak
  * their names on every tap (hearing never ends, whole),
- * the prompt speaks "Tap the name." on arrival and on
+ * the prompt speaks "Tap the name" on arrival and on
  * its Hear again seat — which stands in this direction
  * once arrival opens and not during the song phase — and
  * the prompt side never speaks the target's name. */

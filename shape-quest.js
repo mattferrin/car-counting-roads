@@ -15,8 +15,8 @@
  * three shape choices appear: the target, its true
  * rival, and one other, drawn only from shapes already introduced.
  * find-name (B) — the shape is shown with no name given; the prompt
- * speaks and shows "Tap the name."; three NAME CHIPS appear,
- * carrying the name text only, never shape artwork (a shape inside
+ * speaks and shows "Tap the name" (no period); three NAME CHIPS
+ * appear, carrying the name text only, never shape artwork (a shape inside
  * a choice would give the answer away).
  *
  * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, #312's model applied
@@ -43,7 +43,7 @@
  * ever dead, but the name is not a tap's to speak here. In
  * FIND-NAME the rule flips with the direction and
  * hearing-never-ends stands whole: a chip tap speaks the chip's
- * name on every tap; the prompt speaks only "Tap the name.".
+ * name on every tap; the prompt speaks only "Tap the name".
  *
  * A wrong SUBMIT follows the shared Count rule (post-#294): the
  * submitted shape's own name speaks once, and nothing else. The
@@ -361,15 +361,15 @@
     lastChant = '';
     var trio = Bank.trioFor(id, session.introducedIds(), Math.random);
     if (dir === 'find-shape') {
-      $('eq-prompt').textContent = 'Tap';
+      $('eq-prompt-word').textContent = 'Tap';
       $('shape-prompt').textContent = shape.name;
       $('shape-prompt').setAttribute('aria-label', 'Tap ' + shape.name);
       hideDisplay();
       buildShapeChoices(trio);
     } else {
-      $('eq-prompt').textContent = 'Tap the name.';
+      $('eq-prompt-word').textContent = 'Tap the name';
       $('shape-prompt').textContent = '?';
-      $('shape-prompt').setAttribute('aria-label', 'Tap the name.');
+      $('shape-prompt').setAttribute('aria-label', 'Tap the name');
       showDisplay(shape);
       buildNameChoices(trio);
     }
