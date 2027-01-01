@@ -38,7 +38,14 @@
  *     area, a contract file its contract, the core file the core
  *     scope) + the map lock suite;
  *   - selector/contract LOGIC, a full-suite-class file, an
- *     UNCOVERED core file, or an unmapped file selects FULL.
+ *     UNCOVERED core file, or an unmapped file selects FULL;
+ *   - at the SET level, any subset-mode change set touching a
+ *     shipped root source also selects the floor engine-age scan
+ *     (floor-engine-age.test.cjs): the scan is whole-tree by
+ *     subject — it reads every shipped root *.js source — so no
+ *     area claim can scope it, and leaving it full-inventory-only
+ *     let PRs #410/#414 carry post-floor patterns to main uncaught
+ *     (2026-12-31). See resolveChangeSet.
  * Step 3 (2026-12-31) split the quest area into per-subject
  * consumer areas (word / count / shapes) plus the shared Solve
  * core that keeps the name quest: a subject file now selects its
@@ -215,6 +222,16 @@ const DOCS_PATTERNS = [/\.md$/, /\.txt$/, /^\.gitignore$/];
 function isSuiteFile(rel) {
   return !rel.includes('/') &&
     (rel.endsWith('.test.cjs') || rel === 'test.cjs' || rel === 'test-themes.cjs');
+}
+
+// A shipped root source: exactly the set floor-engine-age.test.cjs
+// scans — the root *.js files (test suites and .cjs tooling are
+// not shipped). The predicate is the scan's own filter, restated
+// here because the selector must know the scan's scope to select
+// it; the map lock pins the two to the same shape.
+function isShippedRootSource(rel) {
+  return !rel.includes('/') &&
+    rel.endsWith('.js') && !rel.endsWith('.test.js');
 }
 
 function isDocsFile(rel) {
@@ -466,6 +483,29 @@ function resolveChangeSet(files) {
       for (const g of r.gates) gates.add(g);
     }
   }
+  // The floor engine-age scan (floor-fire-hd8-v1) is whole-tree
+  // by subject — it reads every shipped root source — so no area
+  // claim can scope it: a change to ANY shipped root source can
+  // introduce a post-floor API use. It sat full-inventory-only in
+  // the tooling area, which shipped-source changes never select,
+  // and twice in one evening (PR #410's stale-selector break's
+  // tree, PR #414's `.at(` name collision) a post-floor pattern
+  // reached main uncaught and was found only by main's full run.
+  // So, at the set level like the hygiene gate below: a subset-
+  // mode change set that touches a shipped root source also
+  // selects the scan. The scan is a fast static text scan (its
+  // own work is well under a second), and it stays unselected
+  // for docs, tests-only, style, page-markup and tooling change
+  // sets, none of which can add a post-floor use to a shipped
+  // source the scan reads.
+  if (!full) {
+    const shipped = files.filter(isShippedRootSource);
+    if (shipped.length) {
+      suites.add('floor-engine-age.test.cjs');
+      reasons.push('floor-engine-age: shipped-source scan ' +
+        `(floor-fire-hd8-v1) — change touches shipped root source: ${shipped.join(', ')}`);
+    }
+  }
   // The hygiene gate's scope is the whole tree (a dead file or a
   // duplicate block can be created by any code/asset change), so
   // any non-docs change set selects it; docs-only sets skip it.
@@ -482,7 +522,7 @@ module.exports = {
   AREAS, DIRECTORY_RULES, FULL_SUITE_FILES, PER_FILE_EXCEPTIONS,
   DOCS_PATTERNS, PAGE_SUITES, PAGE_LOADS, GATES, WORKFLOW_STEPS,
   NON_WORKFLOW_CHECKS, TOP_LEVEL_ALLOWED, siloAreaFor, topLevelViolations,
-  isSuiteFile, isDocsFile,
+  isSuiteFile, isDocsFile, isShippedRootSource,
   resolveFile, resolveChangeSet,
   // Contract-first scopes (Step 1 data, wired into selection by
   // Step 2): exported for scripts/contract-report.cjs and the map

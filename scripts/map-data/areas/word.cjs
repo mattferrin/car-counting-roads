@@ -15,7 +15,9 @@
  * also loaded by other subject pages and are cross-claimed in
  * those subjects' areas as well, so their changes run those
  * subjects' suites too: reading-rotation.js (Count and Shape
- * Solve load the rotation engine) and word-quest-celebration.js
+ * Solve load the rotation engine), rotation-progress.js (the
+ * rotation\u2019s durable record; all three Solve pages load it,
+ * cross-claimed in Count and Shapes) and word-quest-celebration.js
  * (Count and Shape Solve load Word's celebration binding as
  * theirs). reading-submit.js is cross-claimed by Shapes only
  * (the Shape page loads Word's submit).
@@ -27,7 +29,7 @@ const AREA = {
     files: [
       'word-quest.html', 'word-quest.css', 'word-quest.js',
       'word-quest-celebration.js', 'word-quest-pattern.js', 'word-arrival.js', 'word-stage.js', 'reading-words.js',
-      'reading-rotation.js', 'reading-session.js',
+      'reading-rotation.js', 'reading-session.js', 'rotation-progress.js',
       'reading-decode.js', 'reading-trace-geometry.js', 'reading-naked.js', 'reading-alpha.js',
       'reading-glyph-centre.js',
       'reading-keyboard.js', 'reading-chant.js', 'reading-submit.js',
@@ -38,7 +40,7 @@ const AREA = {
       'word-quest.test.cjs', 'word-quest-page.test.cjs',
       'word-quest-chant.test.cjs', 'word-quest-framing.test.cjs',
       'word-quest-keyboard.test.cjs', 'word-quest-pattern.test.cjs',
-      'reading-bank.test.cjs',
+      'reading-bank.test.cjs', 'age-band-scheduler.test.cjs',
       'reading-decode.test.cjs', 'reading-decode-check.test.cjs', 'reading-trace.test.cjs',
       'song-yield.test.cjs',
     ],
@@ -80,6 +82,8 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'reading-decode.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (Word Solve decoding)' },
 { file: 'reading-decode-check.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the decoding selected-picture check, split from reading-decode.test.cjs at the size cap)' },
 { file: 'reading-trace.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the decoding arrow trace)' },
+{ file: 'rotation-progress.js', reason: 'word silo subject at the root: the rotation\u2019s durable per-item record (stage and retirement per subject, restored at seed), loaded by all three Solve pages at the slice root path; home here with the rotation engine it serves' },
+{ file: 'age-band-scheduler.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subjects (the age presets\u2019 working bands, the three session creators\u2019 band steering, and the durable record\u2019s two-day proof)' },
 { file: 'word-stage.js', reason: 'word silo subject at the root: Word Solve’s Solve Stage wiring + unified handoff (split from word-quest.js at the size cap), loaded by word-quest.html at the slice root path' },
 ];
 

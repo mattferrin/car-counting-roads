@@ -39,23 +39,13 @@
       return null;
     }
 
-    /* The arrival question waits for its voices (Arrival
-     * Phases, 2026-12-31): a chant started before its
-     * sprite lands marches in silence. Bounded (a stuck
-     * wait never strands the arrival); a mute ends it
-     * early — a paced settle by design. */
-    function whenVoices(run) {
+    /* The picked digit's own name, once (encoding's
+     * feedback voice; speakName's contract at the door). */
+    function speakDigitName(value, done) {
       var voices = deps.door();
-      var ready = function () {
-        return !voices || !voices.spritesReady || voices.spritesReady() ||
-          (voices.capable && !voices.capable()) || deps.muted();
-      };
-      if (ready()) { run(); return; }
-      var waited = 0;
-      var iv = setInterval(function () {
-        waited += 100;
-        if (ready() || waited >= 4000) { clearInterval(iv); run(); }
-      }, 100);
+      if (voices && voices.speakName) {
+        voices.speakName(deps.token(), value, deps.voice(), done);
+      } else if (done) done();
     }
 
     function speakPrompt(value, done) {
@@ -74,7 +64,7 @@
       } else if (done) done();
     }
 
-    return { speakPrompt: speakPrompt, clearGlow: clearGlow, whenVoices: whenVoices };
+    return { speakPrompt: speakPrompt, clearGlow: clearGlow, speakDigitName: speakDigitName };
   }
 
   root.CountPrompt = { create: create };

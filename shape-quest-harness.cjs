@@ -23,11 +23,11 @@ const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js',
   'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
+  'solve-session.js', 'counting-transport.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
   'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const SHAPES_VOICES_IDX = 7; // shapes-voices.js, in the list's order
-const COUNTING_VOICES_IDX = 32; // counting-voices.js, in the list's order
+const COUNTING_VOICES_IDX = 33; // counting-voices.js, in the list's order
 
 /* The one JSDOM every Shape Solve boot stands up. */
 function bootDom(url) {

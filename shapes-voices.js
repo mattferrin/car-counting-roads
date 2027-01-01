@@ -199,6 +199,7 @@
     deps = deps || {};
     var soundOn = deps.soundOn || function () { return true; };
     var getToken = deps.chantToken || function () { return 0; };
+    var popPending = false, popStamp = 0; // tapPop's first-tap deferral state
     var transport = root.CountingVoices.transport({
       soundOn: soundOn,
       chantToken: getToken,
@@ -254,13 +255,34 @@
     }
 
     /* The find-shape tap's pop (header carries why). */
+    /* The pop itself, on a context known running. */
+    function soundPop(ctx) {
+      woodTick(ctx);
+      /* Demonstrated playback, reported like any clip start (2026-12-31): the pop is real sound on the shared context, but as an oscillator sound it bypassed the transport's playBuffer choke point — the judge's heal feed — so a failed verdict never learned its commonest sound was working. On a RUNNING context the tick sounds by construction; a suspended context schedules silence and reports nothing. */
+      if (deps.onSound) deps.onSound();
+    }
+
     function tapPop() {
+      /* The find-shape tap's pop (header carries why). On a
+       * running context it pops at once. While the context is
+       * still resuming — the first-tap case, this tap being
+       * the unlocking tap — the pop defers through the
+       * transport's ONE wait (whenRunning, the first-tap rule
+       * in counting-transport.js) instead of scheduling the
+       * tick onto a suspended context as silence: one pending
+       * pop stands for a whole burst, and the door's stop /
+       * reset retires it through popStamp. */
       if (!soundOn()) return;
       var ctx = transport.ensureCtx();
       if (!ctx) return;
-      woodTick(ctx);
-      /* Demonstrated playback, reported like any clip start (2026-12-31): the pop is real sound on the shared context, but as an oscillator sound it bypassed the transport's playBuffer choke point — the judge's heal feed — so a failed verdict never learned its commonest sound was working. On a RUNNING context the tick sounds by construction; a suspended context schedules silence and reports nothing. */
-      if (ctx.state === 'running' && deps.onSound) deps.onSound();
+      if (ctx.state === 'running') { soundPop(ctx); return; }
+      if (popPending) return;
+      popPending = true; var stamp = popStamp;
+      transport.whenRunning().then(function (running) {
+        popPending = false;
+        if (!running || stamp !== popStamp || !soundOn()) return;
+        if (ctx.state === 'running') soundPop(ctx);
+      });
     }
 
     /* The chant (module-level chantWith, below): this
@@ -313,8 +335,8 @@
       speakChant: speakChant,
       speakCorrectResponse: speakCorrectResponse,
       loadEssential: loadEssential, audioClock: function () { return transport.audioClock(); },
-      resetCtx: function () { transport.resetCtx(); },
-      stop: function () { transport.stop(); },
+      resetCtx: function () { popStamp++; transport.resetCtx(); },
+      stop: function () { popStamp++; transport.stop(); },
       warm: function () { transport.warm(); },
       capable: function () { return transport.capable(); },
       spritesReady: function () { return transport.spritesReady(); },

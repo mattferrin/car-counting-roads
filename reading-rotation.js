@@ -345,7 +345,61 @@
       get lastPlayed() { return lastPlayed; } };
   }
 
-  var api = { create: create, ACTIVE_COUNT: ACTIVE_COUNT,
+  /* The working band's plan for one session, shared by every
+   * rotation subject (the age-presets audit, 2026-12-31).
+   * A band is a list of rungs on the subject bank's ladder;
+   * the plan answers the two questions a session asks of it:
+   *
+   *   seedIds — the band's items in the bank's own deal
+   *   order, entry rung first: the opening trio is dealt
+   *   from here, so a fresh session opens at the child's
+   *   working level, not at the front of the bank.
+   *
+   *   gate(id) — whether a FRESH draw may bring this id in.
+   *   The window starts as the band itself and widens rung
+   *   by rung up the ladder while the window's top rung
+   *   stands fully graduated (every one of its items
+   *   retired): a child who has finished the band's top
+   *   works into the next rung by design, while a band with
+   *   standing work never leaks draws outside it. Resting,
+   *   parked and never-dealt items all count as standing —
+   *   only graduation empties a rung. Empty rungs (declared
+   *   ahead of their content) are stepped over.
+   *
+   * The rotation itself is untouched by all of this: the
+   * plan only chooses the seed list and rides the existing
+   * freshGate seam, the same seam Shapes' introduction
+   * spacing already uses. */
+  function bandPlan(spec) {
+    var rotation = spec.rotation, order = spec.order || [];
+    var band = (spec.band || []).filter(function (id) {
+      return order.indexOf(id) !== -1;
+    });
+    function rungItems(rungId) { return spec.itemsOf([rungId]); }
+    var seedIds = spec.itemsOf(band);
+    function gate(id) {
+      var window = band.slice();
+      for (;;) {
+        if (spec.itemsOf(window).indexOf(id) !== -1) return true;
+        if (!window.length) return false;
+        var top = window[window.length - 1];
+        var topItems = rungItems(top);
+        var standing = topItems.some(function (item) {
+          return !rotation.retired[item];
+        });
+        if (standing || !topItems.length) return false;
+        var next = null;
+        for (var i = order.indexOf(top) + 1; i < order.length; i++) {
+          if (rungItems(order[i]).length) { next = order[i]; break; }
+        }
+        if (!next) return false;
+        window.push(next);
+      }
+    }
+    return { seedIds: seedIds, gate: gate };
+  }
+
+  var api = { create: create, bandPlan: bandPlan, ACTIVE_COUNT: ACTIVE_COUNT,
     PROMOTE_STREAK: PROMOTE_STREAK, REST_TENURE: REST_TENURE };
   root.ReadingRotation = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

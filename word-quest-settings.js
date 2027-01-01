@@ -2,10 +2,11 @@
  * The store (window.WordQuestSettings): the Words ranges — SOUNDS
  * (phonemes) per word, encoding and decoding alike — plus the
  * category state (masters, switches, sync), the Arithmetic
- * per-operation ranges and Count Solve's pair (its two spans,
- * 0–10 by default, and its operation switches, under `counting` /
+ * per-operation ranges, Count Solve's pair (its two spans, 0–10
+ * by default, and its operation switches, under `counting` /
  * `countOperations`; the counting operations default OFF — a
- * parent turns them on deliberately), all on the shared slider
+ * parent turns them on deliberately), and the age presets'
+ * working bands (under `bands`), all on the shared slider
  * (dual-range.js). Defaults carry the lag (decoding 3–4,
  * encoding 3–3) and Words OFF (a parent turns it on). The record
  * lives in the parent configuration (profiles.js) as its
@@ -24,10 +25,9 @@
  * toggle-group contract. Words holds decoding first, then encoding;
  * this script also owns the one canonical Solve description and its
  * state-aware badge. There is no flag: the cards are part of
- * Parental Settings for everyone; the legacy #wordQuest=session /
- * #countQuest=session fragments are harmless no-ops that still open
- * the panel. The settings panel's one EXPERIMENTAL tag stays the
- * Words header's, per the harmony rule. */
+ * Parental Settings for everyone; the legacy session fragments are
+ * harmless no-ops that still open the panel. The panel's one
+ * EXPERIMENTAL tag stays the Words header's, per the harmony rule. */
 (function (root) {
   'use strict';
   /* ---------- the settings store ---------- */
@@ -38,8 +38,7 @@
 
   /* Category keys are the registry's declared subjects: founders
    * keep their defaults; a later declaration joins, default off.
-   * Counting defaults ON, like the Numbers category it split from —
-   * its operations still default off, exactly as before. */
+   * Counting defaults ON (operations still off), as before. */
   function categoryDefaults() {
     var d = { arithmetic: true, counting: true, words: false };
     if (root.SolveSession && root.SolveSession.subjectMeta) {
@@ -52,10 +51,8 @@
 
   /* The four-subject split's migration (Matt, 2026-12-29):
    * records written while Counting lived inside Numbers carry
-   * a `numbers` category (and a `numbers` sync key). A stored
-   * Numbers state maps onto BOTH successors — on to both on,
-   * off to both off — so no parent's setup changes silently;
-   * a record already carrying `arithmetic` passes through. */
+   * a `numbers` category (and sync key); a stored Numbers state
+   * maps onto BOTH successors, so no setup changes silently. */
   function foldLegacySubjects(map, legacyKey, targetKeys) {
     if (!map || typeof map !== 'object') return map;
     if (!(legacyKey in map) || targetKeys[0] in map) return map;
@@ -101,9 +98,8 @@
     return { lower: lo, upper: hi };
   }
 
-  /* Count Solve's spans: a number range like the operations' own,
-   * defaulting to 0–10. A pre-counting record carries no counting
-   * fields — absence is the default, never invalid. */
+  /* Count Solve's spans, defaulting to 0–10: a pre-counting
+   * record carries no counting fields — absence is the default. */
   var COUNT_SPAN_DEFAULT = { lower: 0, upper: 10 };
   function rangeOr(value, fallback) {
     if (value == null) return { lower: fallback.lower, upper: fallback.upper };
@@ -115,6 +111,20 @@
     var dec = rangeOr(value && value.decoding, COUNT_SPAN_DEFAULT);
     if (!enc || !dec) return null;
     return { encoding: enc, decoding: dec };
+  }
+
+  /* The presets' working bands (age-presets.js), validated structurally —
+   * a rung's existence is its bank ladder's fact. Bands steer, not gate:
+   * a defective field reads as absent, never invalid. */
+  function bandsOr(value) {
+    if (!value || typeof value !== 'object') return null;
+    var w = value.words || {}, c = value.counting || {};
+    function list(v) { return Array.isArray(v) && v.every(function (x) {
+      return typeof x === 'string'; }) ? v.slice() : null; }
+    function str(v) { return typeof v === 'string' ? v : null; }
+    return { words: { encoding: list(w.encoding), decoding: list(w.decoding) },
+      counting: { encoding: str(c.encoding), decoding: str(c.decoding) },
+      shapes: list(value.shapes) };
   }
 
   function validSettings(value) {
@@ -146,17 +156,16 @@
     /* Shapes' two directions (default in shapes-settings-ui.js). */
     out.shapesOperations = flagsOr(value.shapesOperations, SHAPES_OPERATIONS);
     if (!out.shapesOperations) return null;
+    out.bands = bandsOr(value.bands);
     return out;
   }
 
   function defaults() {
     return { minSounds: ENCODING_DEFAULTS.minSounds, maxSounds: ENCODING_DEFAULTS.maxSounds,
-      decoding: { minSounds: DECODING_DEFAULTS.minSounds, maxSounds: DECODING_DEFAULTS.maxSounds },
-      categories: categoryDefaults(), operations: { decoding: true, encoding: true },
-      sync: { arithmetic: false, words: false, counting: false }, numbersRanges: null,
+      decoding: { minSounds: DECODING_DEFAULTS.minSounds, maxSounds: DECODING_DEFAULTS.maxSounds }, categories: categoryDefaults(),
+      operations: { decoding: true, encoding: true }, sync: { arithmetic: false, words: false, counting: false }, numbersRanges: null,
       counting: { encoding: { lower: 0, upper: 10 }, decoding: { lower: 0, upper: 10 } },
-      countOperations: { encoding: false, decoding: false },
-      shapesOperations: SHAPES_OPERATIONS };
+      countOperations: { encoding: false, decoding: false }, shapesOperations: SHAPES_OPERATIONS, bands: null };
   }
 
   function read() {
@@ -197,8 +206,7 @@
     catch (e) { return false; }
   })();
 
-  /* The panel's shared pieces live in the UI kit (settings-ui-kit.js):
-   * one switch, one slider grammar, one card grammar. */
+  /* The panel's shared pieces live in the UI kit (settings-ui-kit.js). */
   var uiKit = window.SettingsUIKit.create({ document: doc, read: read });
   var el = uiKit.el, switchInput = uiKit.switchInput, badgeEl = uiKit.badgeEl,
     categoryCard = uiKit.categoryCard, opRow = uiKit.opRow,
@@ -212,8 +220,7 @@
   }
 
   /* ----- shared pieces: one switch, one slider grammar ----- */
-  /* The sounds range lives in the kit now (settings-ui-kit.js),
-   * with the panel's other shared grammar; these two keep this
+  /* The sounds range lives in the kit; these two keep this
    * module's call sites speaking in its own span terms. */
   function buildSoundsRange(prefix, span) {
     return uiKit.buildSoundsRange(prefix, span, SOUND_MIN, SOUND_MAX);
@@ -246,8 +253,8 @@
     return label;
   }
 
-  /* The Subtraction slider: the kit clone builder, with Arithmetic's
-   * range declaration — its explanation, read from Addition's template. */
+  /* The Subtraction slider: the kit clone builder, its explanation
+   * read from Addition's template. */
   function buildSubtractionRange() {
     var note = rangeFieldset.querySelector('[data-range-explanation]');
     return uiKit.cloneRange(rangeFieldset, 'sub', { explanation: note ? note.textContent : null });
@@ -263,8 +270,7 @@
     r.numbersRanges = { addition: liveConfigRange(), subtraction: span }; write(r);
   }
 
-  /* Sync bridge, Subtraction → Addition: a synced move drives
-   * Addition's slider by pointer, through the kit's driver. */
+  /* Sync bridge, Subtraction → Addition, through the kit's driver. */
   function driveAddition(which, value) {
     uiKit.driveHandle(panel.querySelector('[data-range-line]'),
       panel.querySelector('[data-range-handle="' + which + '"]'), value, 100);
@@ -392,11 +398,9 @@
   /* ----- the operations groups -----
    * Each subject's operations are items of one toggle group
    * (the kit's contract): the guard, the off lines and the
-   * refusal notes are the mechanism's. Arithmetic's items
-   * live in the config's operations (written here through
-   * QuestProfiles, as the game toggles write the modes);
-   * Words' items live in this store. Counting's group is
-   * declared in counting-settings-ui.js, in its own card. */
+   * refusal notes are the mechanism's. Arithmetic's items live
+   * in the config's operations; Words' in this store; Counting's
+   * group is declared in counting-settings-ui.js. */
   /* The panel's live config (resolution draft included); writes
    * go through its update path — no early save. */
   function questOperations() {
@@ -481,9 +485,8 @@
     function (id) {
       var r = read();
       if (r.categories[id]) {
-        /* Turning a subject OFF is refused at the chip, with the reason
-         * beside it, when either guard holds: the last subject on, or
-         * the subject keeping the only on game in play (cross-layer). */
+        /* Turning a subject OFF is refused at the chip when either
+         * guard holds: the last subject on, or the only on game. */
         var note = fieldset.querySelector('[data-chip-note]');
         if (root.ParentGames.isLast(r.categories, id)) {
           root.ParentGames.refuseAt(note, 'One subject stays on.');
@@ -513,8 +516,7 @@
   function applyCategories() {
     var r = read();
     if (root.ParentGames) root.ParentGames.hideRefusals(fieldset);
-    /* Every declared subject with a card on this panel, from
-     * the registry — no second list. */
+    /* Every declared subject with a card here, from the registry. */
     subjectMetas.forEach(function (m) {
       var cat = m.id;
       var on = r.categories[cat];
@@ -531,9 +533,8 @@
     if (!bothOff.hidden && root.SolveSession) bothOff.textContent =
       root.SolveSession.pickerSummary(r.categories, root.ParentGames ? root.ParentGames.gameToggles() : null);
     if (root.ParentGames) root.ParentGames.render(r.categories);
-    /* Refresh the parent-settings draft too: its range floor reads
-     * Solve's effective on-ness, which a subject flip can change. */
-
+    /* Refresh the parent-settings draft too (its range floor
+     * reads Solve's effective on-ness). */
     if (root.ParentSettings && root.ParentSettings.refresh) root.ParentSettings.refresh();
   }
 
@@ -560,8 +561,7 @@
     r.categories[cat] = input.checked;
     write(r); applyCategories();
   });
-  /* The Words operation switches are bound by the Words
-   * toggle group (wordsOpSection), not here. */
+  /* The Words operation switches bind in wordsOpSection. */
   bindAll('[data-sync-for]', function (input) {
     var cat = input.dataset.syncFor;
     var r = read();

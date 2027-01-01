@@ -67,7 +67,11 @@ const FULL_DEFAULTS = {
   counting: { encoding: { lower: 0, upper: 10 },
     decoding: { lower: 0, upper: 10 } },
   countOperations: { encoding: false, decoding: false },
-  shapesOperations: { 'find-shape': true, 'find-name': true }
+  shapesOperations: { 'find-shape': true, 'find-name': true },
+  /* The presets' working bands ride the record (age-presets.js);
+   * the clean defaults carry none — no band steers until a
+   * preset writes one. */
+  bands: null
 };
 /* A complete valid record with Words deliberately ON — the
  * parent's state the panel blocks exercise (Words defaults OFF
