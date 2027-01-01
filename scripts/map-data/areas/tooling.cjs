@@ -30,7 +30,11 @@ const AREA = {
       'move-invitation-guard.test.cjs',
       // The floor engine-age gates (floor-fire-hd8-v1, 2026-12-31):
       // the static too-new-API scan and the absence boots are
-      // whole-tree by subject, like the glyph guard above.
+      // whole-tree by subject, like the glyph guard above. The
+      // scan additionally joins ANY subset-mode change set that
+      // touches a shipped root source, via the set-level rule in
+      // scripts/test-map.cjs (resolveChangeSet) — its home stays
+      // here; the absence boots remain fallback/full only.
       'floor-engine-age.test.cjs', 'floor-absence.test.cjs',
     ],
   };
