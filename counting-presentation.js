@@ -728,6 +728,17 @@
           e.segmentIndex !== speech[i - 1].segmentIndex ||
           e.beatIndex !== speech[i - 1].beatIndex) totalPairs++;
     });
+    /* The standing pair's events, kept whole for the one
+     * re-presentation below: the initial pair names both
+     * sides' standing counts, and nothing later in the
+     * sequence ever names them again. */
+    var initialEvents = speech.filter(function (e) {
+      return e.kind === 'initial';
+    });
+    /* How many words of the most recent pair actually
+     * voiced (a skipped word ends its pair early, so this
+     * is how a half- or never-voiced pair is seen). */
+    var pairVoicedCount = 0;
     function directionFor(kind, segmentIndex, beatIndex, side) {
       var beat = kind === 'initial'
         ? plan.segments[segmentIndex].beats[0]
@@ -740,14 +751,19 @@
      * onset only until it finishes, then the grid re-locks to
      * the next pulse (or to now if a whole pulse was lost).
      * Muted runs walk the same grid silently. */
-    async function speakPair(kind, segmentIndex, beatIndex, floorMs) {
+    async function speakPair(kind, segmentIndex, beatIndex, floorMs, explicitPair) {
       var pair = [];
-      while (speechAt < speech.length &&
-          speech[speechAt].kind === kind &&
-          speech[speechAt].segmentIndex === segmentIndex &&
-          speech[speechAt].beatIndex === beatIndex) {
-        pair.push(speech[speechAt++]);
+      if (explicitPair) {
+        pair = explicitPair.slice();
+      } else {
+        while (speechAt < speech.length &&
+            speech[speechAt].kind === kind &&
+            speech[speechAt].segmentIndex === segmentIndex &&
+            speech[speechAt].beatIndex === beatIndex) {
+          pair.push(speech[speechAt++]);
+        }
       }
+      pairVoicedCount = 0;
       /* Silent initial (continuation/segment change): no pulse
        * is spent, voiced or muted; the previous pair already
        * named these quantities. */
@@ -783,6 +799,7 @@
           if (outcome === 'skipped') { speechSkipped = true; break; }
           if (!outcome) break;
           speechVoiced = true;
+          pairVoicedCount++;
           if (cancelled()) return false;
         }
         pairIndex++;
@@ -831,6 +848,7 @@
       if (cancelled()) return false;
       var initialFloor = s === 0 ? timing.initialMs : timing.beatFloorMs;
       if (!await speakPair('initial', s, null, initialFloor)) return false;
+      var initialVoiced = pairVoicedCount;
       if (s === 0) {
         /* Preparation only: no fixed hold. The first beat waits
          * solely for reported visual readiness (subtraction
@@ -841,6 +859,24 @@
         var readiness = options.onPairing ? options.onPairing(plan) : null;
         if (cancelled()) return false;
         if (!await awaitPairingReady(readiness)) return false;
+        /* The standing pair, re-presented (Matt, 2027-01-01:
+         * on 12 + 7 the move "says seven but it doesn't say
+         * 12"). The initial pair is the ONLY seat that names
+         * the two standing counts, and a skipped word ends
+         * its pair — so a cold or interrupted first pass can
+         * leave one side's standing count, or both, forever
+         * unnamed while every later pair voices. Wherever a
+         * side's standing count is spoken, the other side's
+         * is spoken too: a first pass that did not voice the
+         * whole pair is presented once more, whole and in
+         * equation order, before the first beat. A hard
+         * failure is exempt — the sequence is silent by
+         * policy then, and its accounting below stands. */
+        if (voiced && !speechFailed && initialEvents.length &&
+            initialVoiced < initialEvents.length) {
+          if (!await speakPair('initial', 0, null,
+              timing.beatFloorMs, initialEvents)) return false;
+        }
         gridStart = null; /* beats start a fresh pulse after pairing */
       }
       for (var b = 0; b < segment.beats.length; b++) {

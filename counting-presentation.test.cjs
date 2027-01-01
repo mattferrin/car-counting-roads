@@ -290,6 +290,18 @@ CPres.run = async (opts) => {
   // consecutive first beat immediate, second on the next pulse).
   // If every pair skips and nothing ever voices, failure is
   // reported exactly once, at the end of the sequence.
+  //
+  // The standing pair is the one exception (Matt, 2027-01-01,
+  // device play on 12 + 7: "every time I click one it says seven
+  // but it doesn't say 12"): the initial pair names BOTH sides'
+  // standing counts, and nothing later ever re-names them — the
+  // beats name only changed counts. A first pass that does not
+  // voice BOTH standing counts (either word skipped) is therefore
+  // re-presented once, whole, in equation order, at the next
+  // pair boundary, before the first beat: wherever a side's
+  // standing count is spoken, the other side's is spoken too.
+  // Beat pairs keep the plain skip rule above — a skipped beat
+  // pair loses both its words together, never one side alone.
   {
     const saved = { ...CPres.TIMING.voice };
     Object.assign(CPres.TIMING.voice, {
@@ -321,17 +333,30 @@ CPres.run = async (opts) => {
         return { calls, beats, failures, cancels };
       }
       // Fresh: initial left skips (its right partner is not
-      // attempted), then every beat pair voices.
+      // attempted) — the standing pair is re-presented whole
+      // before the beats, so both standing counts are named;
+      // the first beat lands one extra period out, the price
+      // of establishing the pair, and only in this case.
       let r = await runSkipped({ skipCalls: [1] });
       assert.deepEqual(r.calls,
-        [['left', 18], ['left', 19], ['right', 11], ['left', 20], ['right', 10]],
-        'fresh: skipped initial pair, later pairs voice');
+        [['left', 18], ['left', 18], ['right', 12], ['left', 19], ['right', 11], ['left', 20], ['right', 10]],
+        'fresh: skipped initial pair is re-presented, both standing counts named before the beats');
       assert.equal(r.failures, 0, 'recovered sequence is not a failure');
       assert.equal(r.cancels, 0, 'a skip never cancels speech');
-      assert.ok(r.beats[0] >= 175 && r.beats[0] < 300,
-        'fresh first beat still one period out: ' + r.beats[0]);
+      assert.ok(r.beats[0] >= 375 && r.beats[0] < 500,
+        'fresh first beat one period after the re-presentation: ' + r.beats[0]);
       assert.ok(r.beats[1] - r.beats[0] >= 175 && r.beats[1] - r.beats[0] < 300,
         'fresh second beat still one period later: ' + (r.beats[1] - r.beats[0]));
+      // Half-voiced: initial left voices, its right partner
+      // skips — the pair is not established, so it is
+      // re-presented whole: the standing counts are a pair,
+      // and the pair is the unit that must land.
+      r = await runSkipped({ skipCalls: [2] });
+      assert.deepEqual(r.calls,
+        [['left', 18], ['right', 12], ['left', 18], ['right', 12], ['left', 19], ['right', 11], ['left', 20], ['right', 10]],
+        'half-voiced initial pair is re-presented whole, in equation order');
+      assert.equal(r.failures, 0, 'half-voiced then re-presented is not a failure');
+      assert.equal(r.cancels, 0, 'a skip never cancels speech');
       // Consecutive: first beat pair skips, second beat pair voices.
       const prev = CP.plan({ operation: 'addition', left: 17, right: 13, amount: 1, destSide: 'left' });
       r = await runSkipped({ continuation: prev.continuation, skipCalls: [1] });
@@ -351,10 +376,12 @@ CPres.run = async (opts) => {
         [['left', 18], ['right', 12], ['left', 19], ['right', 11], ['left', 20], ['right', 10]],
         'mid-sequence skip keeps the following pair');
       assert.equal(r.failures, 0, 'a voiced sequence with one skip is not failed');
-      // Never voices: one attempt per pair, failure once at end.
-      r = await runSkipped({ skipCalls: [1, 2, 3] });
-      assert.deepEqual(r.calls, [['left', 18], ['left', 19], ['left', 20]],
-        'all-skipped sequence tries exactly one word per pair');
+      // Never voices: one attempt per pair — the standing pair
+      // gets its one re-presentation attempt too — failure
+      // once at end.
+      r = await runSkipped({ skipCalls: [1, 2, 3, 4] });
+      assert.deepEqual(r.calls, [['left', 18], ['left', 18], ['left', 19], ['left', 20]],
+        'all-skipped sequence tries one word per pair, standing pair twice');
       assert.equal(r.failures, 1,
         'never-voiced sequence fails exactly once, at its end');
       assert.equal(r.cancels, 0, 'skips never cancel pending audio');
