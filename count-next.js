@@ -62,6 +62,11 @@
     }
     /* Demonstrated playback on this page (Repro 13): heal the standing verdict. */
     function notePlayback() { if (soundJudge) soundJudge.notePlayback(deps.soundKey()); }
+    /* A counting presentation settled silent (Repro 19): the channel's
+     * observation reaches the judge with its reason, and its loads
+     * settling re-derives the voices probe under a standing one. */
+    function noteSilentPresentation(reason) { if (soundJudge) soundJudge.noteSilent(deps.soundKey(), reason); }
+    function noteVoicesSettled() { if (soundJudge && soundJudge.noteVoicesSettled) soundJudge.noteVoicesSettled(deps.soundKey()); }
     function hurrySound() {
       if (deps.warmVoices) deps.warmVoices();
       if (deps.party && deps.party.warmJingles) deps.party.warmJingles();
@@ -185,7 +190,7 @@
       stage.deal();
     }
 
-    return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback, judgeVisitSound: judgeVisitSound, judgeClearVisit: judgeClearVisit };
+    return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback, judgeVisitSound: judgeVisitSound, judgeClearVisit: judgeClearVisit, noteSilentPresentation: noteSilentPresentation, noteVoicesSettled: noteVoicesSettled };
   }
 
   window.CountNext = { create: create };

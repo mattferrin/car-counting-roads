@@ -176,7 +176,7 @@
   var voices = window.CountingVoices ? window.CountingVoices.create({
     soundOn: soundOn,
     chantToken: function () { return chantToken; },
-    report: function (info) { window.CountingQuest.chantVoices = info; }, onSound: function () { if (countNext && countNext.notePlayback) countNext.notePlayback(); } // Repro 13: heal
+    report: function (info) { var prev = window.CountingQuest.chantVoices; window.CountingQuest.chantVoices = info; if (info.sprites !== (prev && prev.sprites) && (info.sprites === 'ready' || info.sprites === 'missing') && countNext && countNext.noteVoicesSettled) countNext.noteVoicesSettled(); }, onSound: function () { if (countNext && countNext.notePlayback) countNext.notePlayback(); }, onSilentSettle: function (info) { if (countNext && countNext.noteSilentPresentation) countNext.noteSilentPresentation(info && info.reason); } // Repro 13: heal; Repro 19: the silent settle reports, and the channel's loads settling re-derives its probe
   }) : null;
   if (voices && voices.warm) voices.warm();
   var stats = { encounters: 0, firstTaps: 0 };

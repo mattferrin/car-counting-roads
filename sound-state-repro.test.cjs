@@ -358,7 +358,190 @@ async function countRetryLoadingFallback() {
   dom.window.close();
 }
 
+/* Repro 19 (Matt, 2026-12-31 22:33): on the Count page
+ * the counting presentation ran THREE times before
+ * sound was heard — the first on its own, then two Hear
+ * again taps — twice in a row, identically. The loads
+ * were not the gate (the exercise judged ready); what
+ * raced was the context itself: a resume lands
+ * ASYNCHRONOUSLY, a beat after the call, and the chant
+ * channel sampled the context's state synchronously at
+ * the sequence start and locked the whole presentation
+ * silent on that one sample — then reported NOTHING, so
+ * the state stood at WORKING over two silent
+ * presentations. AsyncResumeCtx models the race:
+ * created suspended, resume() flips the state only
+ * after a beat, and only when the suite says a gesture
+ * stands behind it. Decodes are prompt (stock). */
+class AsyncResumeCtx extends ClockCtx {
+  constructor() {
+    super();
+    this.state = 'suspended';
+    this._frozen = 0;
+  }
+  resume() {
+    if (AsyncResumeCtx.gesture) {
+      const self = this;
+      setTimeout(() => {
+        if (self.state === 'suspended') self.state = 'running';
+      }, AsyncResumeCtx.flipMs);
+    }
+    return Promise.resolve();
+  }
+}
+AsyncResumeCtx.gesture = false;
+AsyncResumeCtx.flipMs = 150;
+
+/* Chant sources that actually started, across every
+ * context on the page (a slice buffer is a chant part;
+ * song buffers carry their file instead). */
+function chantStarted() {
+  return FakeAudioContext.instances.reduce(
+    (n, c) => n + c.sources.filter((s) =>
+      s.started && s.buffer && s.buffer.__slice).length, 0);
+}
+async function drainChant() {
+  for (let i = 0; i < 80; i++) {
+    await flush();
+    const live = [];
+    for (const c of FakeAudioContext.instances) {
+      for (const s of c.sources) {
+        if (s.live && s.buffer && s.buffer.__slice) live.push(s);
+      }
+    }
+    if (!live.length) return;
+    live[0].finish();
+  }
+  throw new Error('drainChant: the chant never settled');
+}
+
+async function countResumeRaceRepro19() {
+  for (const round of [1, 2]) {
+    AsyncResumeCtx.gesture = false;
+    const dom = bootCount(null, { ctx: AsyncResumeCtx });
+    const doc = dom.window.document;
+    /* Presentation 1: the arrival question, no gesture
+     * on this page yet — the context cannot run and the
+     * chant marches in silence. The state must not stand
+     * at WORKING over it: the channel has never sounded
+     * here, so the honest face is LOADING. */
+    await until(() => dom.window.CountingQuest.arrivalState() === 'open',
+      'repro19 race ' + round + ': the first presentation settles');
+    eq(chantStarted(), 0,
+      'repro19 race ' + round + ': presentation 1 sounded nothing');
+    eq(toggleState(dom), 'loading',
+      'repro19 race ' + round +
+        ': no WORKING face over a silent presentation');
+    /* Hear again — the gesture. Its resume lands a beat
+     * after the tap; the presentation's bounded start
+     * budget absorbs the beat, so THIS presentation
+     * voices: the hurry works, one presentation earlier
+     * than the device managed. */
+    AsyncResumeCtx.gesture = true;
+    doc.getElementById('entry-replay').click();
+    await until(() => chantStarted() > 0,
+      'repro19 race ' + round + ': the gesture presentation voices');
+    await drainChant();
+    await until(() => toggleState(dom) === 'ready',
+      'repro19 race ' + round + ': demonstrated playback lands WORKING');
+    AsyncResumeCtx.gesture = false;
+    dom.window.close();
+  }
+}
+
+/* Repro 19's other half — the slow decode (Evidence
+ * #18's shape): the sprite decode, issued on the locked
+ * context at page entry, completes only seconds after
+ * the unlock — here it is LATCHED, completing only when
+ * the suite releases it, so the three-presentation
+ * shape is deterministic however long the page's own
+ * boot and arrival sequencing take. A proven session
+ * (the proof stands at boot) inherits WORKING; the
+ * first two presentations march silent while the decode
+ * is in flight — the state must fall to LOADING on the
+ * first silent settle and stay there until a
+ * presentation actually sounds, with Hear again
+ * standing the whole time (the state never convicts
+ * the session to OFF). */
+class SlowDecodeCtx extends UnlockableClockCtx {
+  decodeAudioData(bytes) {
+    const file = (bytes && bytes.file) || '';
+    const buf = { __file: file, sampleRate: 100, length: 40000,
+      numberOfChannels: 1, duration: 400,
+      getChannelData: () => new Float32Array(40000) };
+    if (!file.includes('numbers-')) {
+      return Promise.resolve(buf);
+    }
+    if (SlowDecodeCtx.released) return Promise.resolve(buf);
+    return new Promise((resolve) => {
+      SlowDecodeCtx.waiting.push(() => resolve(buf));
+    });
+  }
+  static releaseSprites() {
+    SlowDecodeCtx.released = true;
+    for (const go of SlowDecodeCtx.waiting.splice(0)) go();
+  }
+}
+SlowDecodeCtx.released = false;
+SlowDecodeCtx.waiting = [];
+
+async function countSlowDecodeRepro19() {
+  UnlockableClockCtx.gesture = true;
+  SlowDecodeCtx.released = false;
+  SlowDecodeCtx.waiting = [];
+  const dom = bootCount(null, { ctx: SlowDecodeCtx, proof: true });
+  const doc = dom.window.document;
+  /* The inheritance stands first (Repro 16): the cold
+   * voices probe fails under the standing proof and the
+   * page presents WORKING. */
+  await until(() => toggleState(dom) === 'ready',
+    'repro19 slow: the proven session inherits WORKING');
+  /* Presentation 1 marches silent (the decode is still
+   * in flight past the arrival's own wait) — and the
+   * observation corrects the face to LOADING. */
+  await until(() => dom.window.CountingQuest.arrivalState() === 'open',
+    'repro19 slow: the first presentation settles');
+  eq(chantStarted(), 0,
+    'repro19 slow: presentation 1 sounded nothing');
+  eq(toggleState(dom), 'loading',
+    'repro19 slow: the silent settle drops WORKING to LOADING');
+  eq(doc.getElementById('entry-replay').hidden, false,
+    'repro19 slow: Hear again stands — the state never convicts to OFF');
+  /* Hear again while the decode is still in flight:
+   * the hurry re-kicks the channel (the decode is
+   * shared, still latched), the presentation still
+   * cannot sound, and the state says LOADING — not a
+   * silent finish under a ready face. */
+  doc.getElementById('entry-replay').click();
+  await until(() => doc.getElementById('entry-replay').disabled === true,
+    'repro19 slow: the second presentation is marching (the replay lock stands)');
+  await until(() => doc.getElementById('entry-replay').disabled === false,
+    'repro19 slow: the second presentation settles');
+  eq(chantStarted(), 0,
+    'repro19 slow: presentation 2 sounded nothing either');
+  eq(toggleState(dom), 'loading',
+    'repro19 slow: still LOADING — never WORKING over silence');
+  /* The decode lands now — and loads landing alone
+   * does not restore WORKING; only playback does. */
+  SlowDecodeCtx.releaseSprites();
+  await until(() => dom.window.CountingQuest.chantVoices &&
+    dom.window.CountingQuest.chantVoices.sprites === 'ready',
+    'repro19 slow: the sprite decode lands');
+  eq(toggleState(dom), 'loading',
+    'repro19 slow: loads landing alone does not restore WORKING');
+  doc.getElementById('entry-replay').click();
+  await until(() => chantStarted() > 0,
+    'repro19 slow: the first presentation after the decode sounds');
+  await drainChant();
+  await until(() => toggleState(dom) === 'ready',
+    'repro19 slow: demonstrated playback lands WORKING');
+  UnlockableClockCtx.gesture = false;
+  dom.window.close();
+}
+
 async function main() {
+  await countResumeRaceRepro19();
+  await countSlowDecodeRepro19();
   await countArrivalLockedRepeats();
   await countUnmuteLoading();
   await countRetryLoadingFallback();
