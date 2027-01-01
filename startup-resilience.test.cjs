@@ -149,8 +149,8 @@ function storageSnapshot(w) {
     for (const id of ['startup-retry', 'startup-wait', 'startup-back']) {
       ok(html.includes('id="' + id + '"'), file + ': has #' + id);
     }
-    ok(html.includes('<a href="games.html" id="startup-back">Back</a>'),
-      file + ': Back is a plain link to the game list');
+    ok(html.includes('<a href="games.html" id="startup-back"><span class="startup-back-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span>Back</a>'),
+      file + ': Back is a plain link to the game list, carrying the standard arrow badge');
     return html.slice(start, end);
   });
   ok(snippets[0] === snippets[1] && snippets[1] === snippets[2],
