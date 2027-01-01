@@ -386,31 +386,44 @@ async function countVisitRescue() {
 
 /* Symptom 2, subject pages: the toggle tap on a locked
  * visit must never turn the music ON (the owed retry is
- * gated on the gesture not being a button tap), the mute
- * lands as muted, and an un-mute during the visit — when
- * the judge has no exercise to judge yet — still fires
- * its reset and settles the face instead of wedging at
- * LOADING over a still-locked context. */
+ * gated on the gesture not being a button tap). With
+ * the visit judged (see countVisitFaceTruth), the face
+ * over the silent visit is the OFF face, so the first
+ * tap is the failed face's retry: it proves the channel
+ * on the tap's own gesture (the face settles WORKING on
+ * that demonstrated evidence) while the song itself —
+ * an order's answer — stays unstarted. The next tap,
+ * on a WORKING face with the context running, is a real
+ * mute and lands as muted; the un-mute after it settles
+ * back through the visit's own retry instead of
+ * wedging at LOADING. */
 async function countVisitToggle() {
   const from = FakeAudioContext.instances.length;
   const dom = bootCountLocked();
   const doc = await lockedVisitStands(dom, from);
   const btn = doc.getElementById('sound-toggle');
+  await until(() => btn.dataset.soundState === 'failed',
+    'symptom 2 setup: the silent visit stands judged failed');
   UnlockableClockCtx.gesture = true;
   pointerdown(dom, btn);
   btn.click();
   await new Promise((r) => setTimeout(r, 1200));
   eq(startedSongs(from).length, 0,
     'symptom 2: the toggle tap never starts the visit song');
+  eq(btn.dataset.soundState, 'ready',
+    'symptom 2: the retry tap proves the channel on its own gesture');
+  pointerdown(dom, btn);
+  btn.click();
+  await new Promise((r) => setTimeout(r, 400));
   eq(btn.dataset.soundState, 'muted',
-    'symptom 2: the mute tap lands as muted on the face');
+    'symptom 2: a tap on the WORKING face mutes, and lands as muted');
   pointerdown(dom, btn);
   btn.click();
   await new Promise((r) => setTimeout(r, 1200));
   eq(btn.dataset.soundState, 'ready',
     'symptom 2: an un-mute during the visit settles — no LOADING wedge');
   eq(startedSongs(from).length, 0,
-    'symptom 2: the un-mute does not start the visit song either');
+    'symptom 2: no toggle tap ever starts the visit song');
   dom.window.close();
 }
 
@@ -501,6 +514,56 @@ async function shapePickStopsSong() {
   dom.window.close();
 }
 
+/* THE NAMED SEQUENCE (Matt, 2026-12-31 21:42, device):
+ * open the app -> tap Play -> tap Solve -> the pattern
+ * page comes up. On the landed build the sound icon sat
+ * grey for about a second, then turned to its WORKING
+ * face — over total silence: the visit's song never
+ * played at any point, yet the icon claimed demonstrated
+ * sound. Nothing judged the visit: on the subject pages
+ * the detector keys its verdicts to dealt exercises, so
+ * before the first deal the toggle stood at its standing
+ * 'ready' whatever the visit's song had done. The rule
+ * this pins: on a visit, either the song actually plays,
+ * or the icon must not claim WORKING over the silence.
+ * Locked drive: the attempt dies against the locked
+ * context, the face falls to the OFF face (never settles
+ * WORKING), and the first background tap — the one that
+ * starts the owed song — heals it to WORKING on the
+ * demonstrated playback. */
+async function countVisitFaceTruth() {
+  const from = FakeAudioContext.instances.length;
+  const dom = bootCountLocked();
+  const doc = await lockedVisitStands(dom, from);
+  const btn = doc.getElementById('sound-toggle');
+  await until(() => btn.dataset.soundState === 'failed',
+    'visit face: the silent visit is judged — the face falls to OFF, never WORKING');
+  eq(startedSongs(from).length, 0,
+    'visit face: no song has sounded under the judged face');
+  UnlockableClockCtx.gesture = true;
+  pointerdown(dom, doc.getElementById('celebrate-banner'));
+  await until(() => startedSongs(from).some((s) => s.live),
+    'visit face: the background tap starts the owed song');
+  await until(() => btn.dataset.soundState === 'ready',
+    'visit face: demonstrated playback heals the face to WORKING');
+  dom.window.close();
+}
+
+/* The warm counterpart: a visit whose song demonstrably
+ * sounds keeps the WORKING face — the visit judgement
+ * must never demote a song that is playing. */
+async function countVisitFaceWarm() {
+  const from = FakeAudioContext.instances.length;
+  const dom = bootCount('https://mathachoo.com/test/count-quest.html', null);
+  const doc = dom.window.document;
+  await spritesReady(dom);
+  await until(() => liveSong(from).length === 1,
+    'warm visit face: the song sounds on the visit');
+  eq(doc.getElementById('sound-toggle').dataset.soundState, 'ready',
+    'warm visit face: WORKING while the song demonstrably sounds');
+  dom.window.close();
+}
+
 (async () => {
   await countEntryVisit(null, 'Count bare entry');
   await countEntryVisit(planSeed('counting'), 'Count handoff landing');
@@ -515,5 +578,7 @@ async function shapePickStopsSong() {
   await countPickStopsSong();
   await wordPickStopsSong();
   await shapePickStopsSong();
+  await countVisitFaceTruth();
+  await countVisitFaceWarm();
   console.log('arrival-phases: ' + checks + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

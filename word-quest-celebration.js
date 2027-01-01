@@ -282,7 +282,18 @@
       if (transport.resetFindOutWhyClaim) {
         transport.resetFindOutWhyClaim();
       }
-      return transport.playFindOutWhy();
+      var handle = transport.playFindOutWhy();
+      /* The visit judgement (Matt's device report,
+       * 2026-12-31 21:42): the visit's attempt is
+       * reported to the page's detector the moment it
+       * is made, with the handle the attempt itself
+       * returned — a pattern visit is a song attempt
+       * through this door only (every subject page's
+       * visitSong pair calls it), so the visit's face
+       * is judged on the visit's own song here, once,
+       * for all three pages. */
+      if (deps.visitJudge) deps.visitJudge(handle);
+      return handle;
     }
     /* The arrival attempt, still in flight: the rescue
      * gates on this handle when its re-attempt is refused. */
@@ -299,6 +310,14 @@
      * opening song — the visit's song — through the
      * transport's own fade, never the celebration family. */
     function fadeOpening() {
+      /* The visit's judgement ends where its song does:
+       * every visit leave (and the pick that silences
+       * the visit) reaches this fade through the visit's
+       * stop door, so the detector forgets the visit
+       * here — before the page deals or resumes, and
+       * the exercise that follows is judged on its own
+       * (see solve-sound-judge.js clearVisit). */
+      if (deps.visitJudgeClear) deps.visitJudgeClear();
       if (transport && transport.fadeFindOutWhy) {
         transport.fadeFindOutWhy();
       }

@@ -111,6 +111,16 @@
         entry ? deps.targetPos(entry) : 0, { arrival: !!stood });
     }
     function retrySound(reset) { if (soundJudge) soundJudge.retry(reset); }
+    /* The visit judgement (2026-12-31): the pattern
+     * host reports the entry visit's song attempt here
+     * before the first deal, and the visit's leave
+     * clears it — see solve-sound-judge.js. */
+    function judgeVisitSound(handle) {
+      if (soundJudge) soundJudge.judgeVisit(handle, deps.party);
+    }
+    function judgeClearVisit() {
+      if (soundJudge) soundJudge.clearVisit();
+    }
     /* Demonstrated playback on this page (Repro 13),
      * fed by the voices' start choke point through the
      * page: heal the standing verdict. */
@@ -158,7 +168,8 @@
 
     return { stage: stage, tryHandoff: tryHandoff, judgeWord: judgeWord,
       judgeEncounterSound: judgeEncounterSound, judgeArrivalSound: judgeArrivalSound,
-      retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback };
+      retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback,
+      judgeVisitSound: judgeVisitSound, judgeClearVisit: judgeClearVisit };
   }
 
   window.WordStage = { create: create };

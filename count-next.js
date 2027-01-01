@@ -50,6 +50,16 @@
         loadVoices: deps.loadVoices }));
     }
     function retrySound(reset) { if (soundJudge) soundJudge.retry(reset); }
+    /* The visit judgement (2026-12-31): the pattern
+     * host reports the entry visit's song attempt here
+     * before the first deal, and the visit's leave
+     * clears it — see solve-sound-judge.js. */
+    function judgeVisitSound(handle) {
+      if (soundJudge) soundJudge.judgeVisit(handle, deps.party);
+    }
+    function judgeClearVisit() {
+      if (soundJudge) soundJudge.clearVisit();
+    }
     /* Demonstrated playback on this page (Repro 13): heal the standing verdict. */
     function notePlayback() { if (soundJudge) soundJudge.notePlayback(deps.soundKey()); }
     function hurrySound() {
@@ -175,7 +185,7 @@
       stage.deal();
     }
 
-    return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback };
+    return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback, judgeVisitSound: judgeVisitSound, judgeClearVisit: judgeClearVisit };
   }
 
   window.CountNext = { create: create };

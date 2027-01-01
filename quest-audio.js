@@ -1610,6 +1610,16 @@ function create(options){
           handle.durationMs = Math.round((bufferReady.duration || 0) * 1000);
           if (!cueMode) markPlayed(attemptKey);
           markProven();
+          /* The arrival song's start is its visit's
+           * demonstrated playback: repaint the toggle at
+           * the moment it lands, so a face the visit cap
+           * (see visitSongUnproven) held at 'loading'
+           * lifts with the sound itself, not at the next
+           * unrelated repaint. Only the owed jingle — the
+           * arrival song — has a face waiting on its
+           * start; every other jingle's starts already
+           * ride their own paths' paints. */
+          if (owedOnUnlock) { updateSoundToggle(); paintStatus(); }
           src.onended = function () { settled = true; clearDefer(); release(); };
           state.clipSources.push(src);
           if (dominant) dominantSources.push(src);
@@ -1648,6 +1658,7 @@ function create(options){
       bufferReady: function () { return !!buffer; },
       played: played, playing: playing, sounding: sounding,
       attempt: function () { return current; },
+      scopedExercise: function () { return exerciseId; },
       floorEndEstimate: floorEndEstimate,
       scopeExercise: scopeExercise, unclaim: unclaim };
     allJingles.push(jingle);
@@ -2613,6 +2624,31 @@ function create(options){
   function unlockInFlight(){
     return !!(state.unlockPromise&&!state.unlockSettled);
   }
+  /* The visit truth (Matt's device report, 2026-12-31,
+   * 21:42 — open the app, tap Play, tap Solve, the
+   * pattern page comes up): the painted state below
+   * derives from the decoded voices alone, so a pattern
+   * visit whose song attempt had died against a locked
+   * context still painted 'ready' — the WORKING face
+   * over total silence, the visit's one sound never
+   * having entered the derivation. While a visit-scoped
+   * attempt stands unproven — never started, never
+   * played out — the visit has demonstrated nothing, and
+   * the state caps at 'loading' (the face that means
+   * "not yet", whose tap hurries): the song starting,
+   * playing out, or the scope moving on to the dealt
+   * exercise lifts the cap, and no other scope is ever
+   * capped. The proof watch above remains the demotion
+   * path for a context that wedges AFTER a gesture;
+   * this cap is the pre-gesture truth it cannot see. */
+  function visitSongUnproven(){
+    if(!findOutWhyJingle||!findOutWhyJingle.scopedExercise)return false;
+    var scope=findOutWhyJingle.scopedExercise();
+    if(!scope||scope.indexOf('visit-')!==0)return false;
+    if(findOutWhyJingle.played())return false;
+    var att=findOutWhyJingle.attempt();
+    return !(att&&att.started);
+  }
   function soundState(){
     if(options.isSoundAllowed&&!options.isSoundAllowed())return 'off';
     if(!options.isSoundOn())return 'off';
@@ -2622,7 +2658,7 @@ function create(options){
     if(state.audioDegradedShown||state.spriteMissing)return 'unavailable';
     if(!spritesDecoded())return (spritesLoading()||state.spriteRetryTimer||!state.loadFailed)?'loading':'ready';
     if(unlockInFlight())return 'loading';
-    return 'ready';
+    return visitSongUnproven()?'loading':'ready';
   }
   var SOUND_LABELS={off:'Sound off — tap to turn on',loading:'Getting sound ready — tap to hurry',ready:'Sound on — tap to turn off',readyPending:'Sound on',unavailable:'Sound unavailable — tap to retry'};
   function paintSoundButton(btn,iconHtml){
