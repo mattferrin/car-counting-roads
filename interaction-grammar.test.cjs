@@ -395,15 +395,15 @@ for (const [file, css] of quests) {
  * header row (whole row tappable, raised chevron affordance) and
  * every choice is a raised card. The world toggle is a raised
  * segmented track whose highlight carries the selection. */
-has(worlds, '.parent-settings summary', 'min-height:56px', 'counting-worlds.css');
+has(worlds, '.parent-settings > summary', 'min-height:56px', 'counting-worlds.css');
 has(worlds, '.parent-settings-chevron', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
 has(worlds, '.parent-choice', 'min-height:58px', 'counting-worlds.css');
 has(worlds, '.parent-choice', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
-has(worlds, '.parent-settings summary:active .parent-settings-chevron', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
+has(worlds, '.parent-settings > summary:active .parent-settings-chevron', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
 has(worlds, '.parent-choice:active', 'box-shadow:var(--tap-edge-pressed)', 'counting-worlds.css');
 has(worlds, '.world-toggle', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
 has(worlds, '.world-choice', 'min-height:58px', 'counting-worlds.css');
-has(worlds, '.parent-settings summary:focus-visible', 'outline:3px solid var(--mh-focus)', 'counting-worlds.css');
+has(worlds, '.parent-settings > summary:focus-visible', 'outline:3px solid var(--mh-focus)', 'counting-worlds.css');
 has(worlds, '.parent-resolution-confirm', 'box-shadow:var(--tap-shadow)', 'counting-worlds.css');
 has(worlds, '.parent-resolution-confirm', 'min-height:48px', 'counting-worlds.css');
 has(worlds, '.parent-resolution-confirm:focus-visible', 'outline:3px solid var(--mh-focus)', 'counting-worlds.css');
