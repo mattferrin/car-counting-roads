@@ -26,7 +26,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-arrival.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -294,6 +294,50 @@ const pending = [];
   planEnds.shift()();
   eq(completes, 1,
     'guide sequence: the completion begins exactly when the final step\u2019s plan ends — the third sound completes first');
+}
+{
+  /* The pair pulse's seating contract (Matt, 2027-01-01):
+   * a guided tap seats the pulse for the TAPPED index
+   * BEFORE the renders run — the pulse is rendered in the
+   * tap's own frame, never applied after — and the next
+   * issue/begin/finish clears it, so a pulse belongs to
+   * its tap alone. */
+  const w4 = new JSDOM('', { url: 'https://mathachoo.com/test/word-quest.html',
+    runScripts: 'dangerously' }).window;
+  w4.eval(fs.readFileSync(path.join(__dirname, 'reading-guide.js'), 'utf8'));
+  const enc4 = { decoding: true, stage: 4, done: false, seq: 0,
+    word: { units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }] } };
+  const els4 = {};
+  const calls = [];
+  const guide4 = w4.ReadingGuide.create({
+    $: (id) => (els4[id] = els4[id] || { hidden: true, textContent: '', setAttribute() {} }),
+    cur: () => enc4, displayCase: (g) => g,
+    renderSlots: () => { calls.push('slots'); },
+    rebuildBoard: () => { calls.push('board'); },
+    renderSeats: () => {},
+    pulsePair: (pos) => { calls.push('pulse:' + pos); },
+    clearPairPulse: () => { calls.push('clear'); },
+    speakInstruction: () => {},
+    speakGuidedTap: (sound, t, p, onend) => { if (onend) onend(); },
+    speakReplay: (l, s, v, d) => { if (d) d(); },
+    complete: () => {}
+  });
+  guide4.begin(enc4, true);
+  eq(calls.join(','), 'clear',
+    'pair seating: a fresh encounter clears any standing pulse');
+  calls.length = 0;
+  guide4.deal();
+  calls.length = 0;
+  guide4.tapped('c');
+  eq(calls.join(','), 'pulse:0,slots,board',
+    'pair seating: the tap seats the pulse for the tapped index BEFORE the renders — same frame as the tap and the sound\u2019s start');
+  calls.length = 0;
+  guide4.tapped('a');
+  eq(calls.join(','), 'pulse:1,slots,board',
+    'pair seating: the second tap pulses the second letter');
+  guide4.finish();
+  eq(calls[calls.length - 1], 'clear',
+    'pair seating: the completion clears the pulse with the guide');
 }
 {
   /* The guide is stage 4's alone: a stage-1 decoding deal

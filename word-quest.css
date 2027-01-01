@@ -69,6 +69,39 @@
   background: var(--mh-tint); border-radius: 8px;
   box-shadow: 0 0 0 3px var(--mh-tint);
 }
+/* ---- stage 4's live pair: the letter and its key ----
+ * (Matt, 2027-01-01: on the guided steps the word's
+ * current letter and its keyboard key must read as ONE
+ * live pair — kids tap fast, and unless this key visibly
+ * IS that letter, the association the exercise teaches
+ * never forms.) One pair token, the world's own action
+ * colour, worn by both ends: the lit letter trades its
+ * tint halo for the action ring and its glow; the key
+ * takes the same colour on its border seat and its glyph,
+ * with the same glow — its face stays the live white, the
+ * ring is an outline treatment, never a fill. On the tap,
+ * BOTH ends pulse in the tap's own frame: the object
+ * itself grows — Count's counted-object emphasis rule,
+ * with fitted measures as Count fits its own (1.14 at
+ * full size, 1.4 at mini): the word letter pops at the
+ * lit letter's established 1.4, the key at 1.18, one
+ * keyframes, one duration, one event. The classes are
+ * rendered by reading-decode.js from the guide's state;
+ * no other stage wears them. */
+.equation .wq-lit.wq-pair {
+  box-shadow: 0 0 0 3px var(--mh-action), 0 0 16px 3px var(--mh-action);
+}
+.wq-key-small.wq-key-word.wq-key-pair {
+  border-color: var(--mh-action); color: var(--mh-action);
+  filter: drop-shadow(0 0 6px var(--mh-action));
+}
+.wq-pair-pulse { animation: wq-pair-pop .45s ease; --wq-pair-grow: 1.4; }
+.wq-key-small.wq-pair-pulse { --wq-pair-grow: 1.18; }
+@keyframes wq-pair-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(var(--wq-pair-grow, 1.4)); }
+  100% { transform: scale(1); }
+}
 /* The treated glyph's inner span (reading-glyph-centre.js):
  * the module measures this span's ink in the rendered font
  * and translates the span — for a letter alone in a .q box,
@@ -564,4 +597,5 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   .wq-chip { transition: none; }
   .equation.wq-eq-won .wq-lit,
   .equation.wq-eq-won .wq-lit-pulse { animation: none; }
+  .wq-pair-pulse { animation: none; }
 }
