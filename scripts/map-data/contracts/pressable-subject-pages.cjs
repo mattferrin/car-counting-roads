@@ -26,7 +26,7 @@ module.exports = {
   dataFiles: ['pressable-registry/subject-pages.cjs'],
   logicFiles: ['pressable-contract.test.cjs'],
   suites: ['pressable-contract.test.cjs'],
-  consumerAreas: ['quest'],
+  consumerAreas: ['word', 'count', 'shapes'],
   memberFiles: [
     'counting-base.css', 'depth.css', 'word-quest.css', 'quest-shared.css',
     'brand-footer.css', 'quest-celebration.css', 'power-of-ten.css',

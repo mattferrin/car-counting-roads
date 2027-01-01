@@ -11,10 +11,35 @@
  */
 
 const AREA = {
-    prefixes: ['counting-'],
+    // STEP 3 (2026-12-31): the counting- prefix is retired. It
+    // claimed every counting-* file for this area — including
+    // Count Solve's own modules (bank/session/decode/voices/
+    // cars/alpha), which are now filed in the count area with
+    // their subject, and counting-numbers.js, which this area
+    // claimed ALONE, so a change to a Count+Shape module ran no
+    // subject page suites at all. This area's genuine files are
+    // enumerated instead: the legacy counting model and voice,
+    // and the counting-view modules the twin quests and Explore
+    // load (counting-plan / counting-presentation /
+    // counting-board), plus the shared base and worlds sheets
+    // (counting-worlds is also claimed by the site area, as
+    // before). A future counting-* file is unmapped until it is
+    // filed — the map lock fails on it, by the standing
+    // fail-safe design, instead of silently inheriting this
+    // area's suites.
+    prefixes: [],
     // game.js is the counting movement model: test.cjs/test-themes.cjs
     // are its suites, wherever else it is also loaded.
-    files: ['game.js'],
+    files: ['game.js', 'counting-voice.js', 'counting-plan.js',
+      'counting-presentation.js', 'counting-presentation.css',
+      'counting-board.css', 'counting-base.css',
+      'counting-worlds.css',
+      // Cross-claim (Step 3): counting-numbers.js is Count
+      // Solve's module (its home is the count area, cross-claimed
+      // by Shapes), but both twin quest pages load it for their
+      // counting view, whose suites live here — so its changes
+      // run this area's suites as well as its home subject's.
+      'counting-numbers.js'],
     suites: [
       'test.cjs', 'test-themes.cjs',
       'counting-layout.test.cjs', 'counting-plan.test.cjs',
@@ -28,16 +53,7 @@ const AREA = {
 // Top-level-allowed entries whose silo this is (the gate's
 // allowed list is assembled from every area file + shared.cjs).
 const TOP_LEVEL_ALLOWED = [
-{ file: 'counting-bank.js', reason: 'quest silo subject at the root: the Count Solve number bank (names, the counted sequence, the chant as data, rivals), loaded by count-quest.html and by the gate (for the settings examples) at the slice root path' },
-{ file: 'counting-session.js', reason: 'quest silo subject at the root: the Count Solve session setup and state-link parser, loaded by count-quest.html at the slice root path' },
-{ file: 'counting-decode.js', reason: 'quest silo subject at the root: the Count Solve decoding encounters, loaded by count-quest.html at the slice root path' },
-{ file: 'counting-voices.js', reason: 'quest silo subject at the root: the Count Solve chant voices (the Quests\u2019 canonical number sprites, alternating boy/girl), loaded by count-quest.html at the slice root path' },
-{ file: 'counting-cars.js', reason: 'quest silo subject at the root: the Count Solve car-group builder (one quantity of cars for the encoding given and decoding choices, hue by place value), loaded by count-quest.html at the slice root path' },
-{ file: 'counting-alpha.js', reason: 'quest silo subject at the root: the Count Solve number ribbon (the alphabet line\u2019s analogue: the neighbouring-numbers window behind a committed number, on reading-alpha.js\u2019s mirrored walk-and-nudge mechanism, negatives spun around zero), loaded by count-quest.html at the slice root path' },
-{ file: 'counting-alpha.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve number ribbon and zero-serving: the window, the mirrored signs, the loose walk and the nudge overlap rule under stubbed geometry, the empty scene and the empty chip)' },
 { file: 'counting-settings-ui.js', reason: 'site silo subject at the root: Count Solve\u2019s Parental Settings sections (the counting pair inside Numbers) as one factory over the settings UI kit, loaded by index.html and games.html at the slice root path' },
-{ file: 'counting-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve bank)' },
-{ file: 'counting-praise.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve praise rebalance: praise exclusive to the correct answer, a wrong pick\u2019s name the whole of its feedback, the vouched slices pinned byte-for-byte)' },
 { file: 'counting-settings.test.cjs', reason: 'site silo suite (the counting pair inside the Parental Settings Numbers category + its persisted spans and switches): root until the dedicated site silo move, with every other site suite' },
 ];
 

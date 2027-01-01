@@ -29,7 +29,7 @@ module.exports = {
     'addition-rendered.test.cjs', 'addition-ui.test.cjs',
     'cancellation-map.test.cjs', 'adult-nav.test.cjs',
   ],
-  consumerAreas: ['addition', 'cancellation', 'explore', 'quest', 'site'],
+  consumerAreas: ['addition', 'cancellation', 'explore', 'site', 'word', 'count', 'shapes'],
   memberFiles: [
     'adult-nav.js', 'adult-nav.css', 'index.html', 'games.html',
     'addition-quest.html', 'cancellation-quest.html', 'free-play.html',

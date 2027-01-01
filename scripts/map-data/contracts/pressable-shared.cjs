@@ -28,7 +28,7 @@ module.exports = {
   ],
   logicFiles: ['pressable-contract.test.cjs'],
   suites: ['pressable-contract.test.cjs'],
-  consumerAreas: ['site', 'addition', 'cancellation', 'explore', 'quest'],
+  consumerAreas: ['addition', 'cancellation', 'word', 'count', 'shapes', 'explore', 'site'],
   memberFiles: [
     'counting-base.css', 'depth.css', 'little-treasures.css', 'storybook.css',
     'brand-footer.css', 'counting-worlds.css', 'mathachoo-harmony.css',

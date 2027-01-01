@@ -26,6 +26,6 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['song-window.test.cjs', 'audio-preload.test.cjs'],
-  consumerAreas: ['quest', 'explore', 'site'],
+  consumerAreas: ['quest', 'word', 'count', 'shapes', 'explore', 'site'],
   memberFiles: ['quest-songs.js'],
 };

@@ -39,6 +39,14 @@
  *     scope) + the map lock suite;
  *   - selector/contract LOGIC, a full-suite-class file, an
  *     UNCOVERED core file, or an unmapped file selects FULL.
+ * Step 3 (2026-12-31) split the quest area into per-subject
+ * consumer areas (word / count / shapes) plus the shared Solve
+ * core that keeps the name quest: a subject file now selects its
+ * subject's suites plus the contracts it participates in, and a
+ * file loaded by another subject's page is cross-claimed in that
+ * subject's area, so cross-subject loads stay covered. The Shape
+ * page gained its PAGE_LOADS entry (it had none), booting its
+ * shapes area like the other subject pages boot theirs.
  * The page-loads table is retained as data (the lock still pins
  * it to the pages) but selection no longer escalates through it:
  * a page's consumers are pinned by the contracts and area scopes
@@ -61,7 +69,8 @@
 // matters for reason strings only).
 // ---------------------------------------------------------------------
 const AREA_ORDER = [
-  'addition', 'cancellation', 'counting', 'quest', 'explore',
+  'addition', 'cancellation', 'counting', 'quest', 'word',
+  'count', 'shapes', 'explore',
   'inverse', 'power', 'seasonal', 'site', 'tooling',
 ];
 const AREA_DATA = {
@@ -69,6 +78,9 @@ const AREA_DATA = {
   cancellation: require('./map-data/areas/cancellation.cjs'),
   counting: require('./map-data/areas/counting.cjs'),
   quest: require('./map-data/areas/quest.cjs'),
+  word: require('./map-data/areas/word.cjs'),
+  count: require('./map-data/areas/count.cjs'),
+  shapes: require('./map-data/areas/shapes.cjs'),
   explore: require('./map-data/areas/explore.cjs'),
   inverse: require('./map-data/areas/inverse.cjs'),
   power: require('./map-data/areas/power.cjs'),
@@ -97,6 +109,7 @@ const PAGE_LOADS = {
   'free-play.html': require('./map-data/pages/free-play.cjs'),
   'word-quest.html': require('./map-data/pages/word-quest.cjs'),
   'count-quest.html': require('./map-data/pages/count-quest.cjs'),
+  'shape-quest.html': require('./map-data/pages/shape-quest.cjs'),
 };
 
 const CORE_SCOPE = require('./map-data/core.cjs').CORE_SCOPE;

@@ -34,7 +34,7 @@ module.exports = {
     'pattern-seasonal-reliability.test.cjs', 'word-quest-pattern.test.cjs',
     'count-quest-pattern.test.cjs', 'quest-preview-pattern.test.cjs',
   ],
-  consumerAreas: ['quest'],
+  consumerAreas: ['quest', 'word', 'count', 'shapes'],
   memberFiles: [
     'pattern-victories.js', 'pattern-units.js', 'pattern-state.js',
     'pattern-play.js', 'solve-pattern-host.js', 'quest-pattern-entry.js',

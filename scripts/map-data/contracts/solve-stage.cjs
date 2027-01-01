@@ -26,7 +26,7 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['solve-stage.test.cjs', 'solve-stage-math.test.cjs'],
-  consumerAreas: ['quest'],
+  consumerAreas: ['quest', 'word', 'count', 'shapes'],
   memberFiles: [
     'solve-stage.js', 'quest-stage.js', 'word-stage.js', 'shape-stage.js',
   ],
