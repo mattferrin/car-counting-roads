@@ -189,7 +189,7 @@ function activeIds(doc) {
   live('s').click();
   eq(slots()[2].textContent, 's?', 'digraph: the tapped s stands in the slot, the h still blank');
   ok(slots()[2].querySelector('.wq-preview-letter'),
-    'digraph: the standing s is the preview — faint, not yet filled');
+    'digraph: the standing s is the preview — standing, not yet filled');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'digraph: half a grapheme is not a completion');
   doc.getElementById('wq-submit').click();
