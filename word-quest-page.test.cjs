@@ -237,6 +237,7 @@ function start(dom) {
   eq(doc.getElementById('word-equation').textContent, 'sun', 'naked: SUN alone, in the equation bar');
   ok(doc.body.classList.contains('wq-naked'), 'naked: the page wears the naked presentation');
   eq(doc.getElementById('scaffold-pic').hidden, true, 'naked: no picture yet');
+  eq(doc.getElementById('pic-zone').hidden, true, 'naked: the question card\u2019s picture is put away too — the word stands with nothing');
   doc.getElementById('notyet-btn').click();
   eq(doc.getElementById('scaffold-pic').hidden, false, 'naked: Not yet fades in the picture scaffold');
   dom.window.close();
