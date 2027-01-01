@@ -32,7 +32,12 @@
  *    a stale live arrow left over into the replay;
  *  - the ink: one shared colour (ArrowRender.INK, the
  *    deep Power purple) carried as --arrow-ink, at the
- *    prominent widths — no drawn arrow in the old slate.
+ *    prominent widths — no drawn arrow in the old slate;
+ *  - the shared draw's walk: every arrow is drawn by
+ *    ArrowRender.drawArc over an arc-length sampler — the
+ *    dot travels the shaft while the line grows behind
+ *    it, and the head's share of the dash pencils in at
+ *    the tip in the same continuous stroke.
  *
  * jsdom has no layout, so — like the dance suite — the
  * drives stub a fixed geometry (sequence pills 30 wide at
@@ -346,6 +351,49 @@ function inkTest() {
     'the direct carries at the prominent width');
 }
 
+/* The shared draw's walk (Matt, 2026-12-31): every
+ * arrow is drawn by ArrowRender.drawArc over an
+ * arc-length sampler — the dot travels the shaft while
+ * the dash grows behind it, and the head's share of
+ * the dash pencils in at the tip in the same stroke.
+ * The walk starts at the shaft's start and clamps at
+ * the tip. */
+function quadLen(p0, c, p1) {
+  let len = 0, prev = p0;
+  for (let i = 1; i <= 400; i++) {
+    const t = i / 400, u = 1 - t;
+    const p = { x: u * u * p0.x + 2 * u * t * c.x + t * t * p1.x,
+      y: u * u * p0.y + 2 * u * t * c.y + t * t * p1.y };
+    len += Math.hypot(p.x - prev.x, p.y - prev.y);
+    prev = p;
+  }
+  return len;
+}
+
+function pencilGeometryTest() {
+  const from = { x: 0, y: 0 }, ctrl = { x: 60, y: 90 }, tip = { x: 100, y: 40 };
+  const walk = ArrowRender.quadChainSampler([{ from: from, ctrl: ctrl, to: tip }]);
+  const expect1 = quadLen(from, ctrl, tip);
+  assert.ok(Math.abs(walk.len - expect1) < expect1 * 0.02,
+    'the chain walk measures the arc length');
+  const firstStep = walk.pointAt(0);
+  assert.ok(Math.hypot(firstStep.x - from.x, firstStep.y - from.y) < walk.len / 10,
+    'the walk starts at the shaft’s start (its first sample is one step along)');
+  assert.deepEqual(walk.pointAt(walk.len * 2), tip,
+    'the walk clamps at the tip past the end');
+  const mid = { x: 50, y: 0 }, c1 = { x: 25, y: 0 }, c2 = { x: 75, y: 20 };
+  const two = ArrowRender.quadChainSampler([
+    { from: from, ctrl: c1, to: mid },
+    { from: mid, ctrl: c2, to: tip }]);
+  const expect2 = quadLen(from, c1, mid) + quadLen(mid, c2, tip);
+  assert.ok(Math.abs(two.len - expect2) < expect2 * 0.02,
+    'a chain walk sums its arcs');
+  assert.deepEqual(two.pointAt(two.len * 2), tip,
+    'the chain walk clamps at the final tip');
+  assert.equal(typeof ArrowRender.drawArc, 'function',
+    'the one shared drawn stroke exists');
+}
+
 (async () => {
   await liveHopsUpTest();
   await liveHopsDownTest();
@@ -354,5 +402,6 @@ function inkTest() {
   await liveResumeTest();
   await settleAndReplayTest();
   inkTest();
+  pencilGeometryTest();
   console.log('inverse-live-arrows.test.cjs: all tests passed');
 })().catch(err => { console.error(err); process.exit(1); });
