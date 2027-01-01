@@ -44,7 +44,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
   ok(guardSrc.includes('TapSpeechDedupe'), 'the shared guard module exists');
   ok(read('quest-audio.js').includes('TapSpeechDedupe'),
      'the QuestAudio door consults the shared guard');
-  ok(read('counting-voices.js').includes('TapSpeechDedupe'),
+  ok(read('counting-transport.js').includes('TapSpeechDedupe'),
      'the CountingVoices door consults the shared guard');
   ok(read('reading-voices.js').includes('TapSpeechDedupe') &&
      read('reading-letter-channel.js').includes('tapGuard'),
@@ -177,6 +177,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     globalThis.AudioContext = FakeAudioContext;
     try {
       delete require.cache[require.resolve('./counting-voices.js')];
+      require('./counting-transport.js');
       require('./counting-voices.js');
       const voices = globalThis.CountingVoices.create({
         soundOn: () => true, chantToken: () => 0, report: () => {} });
@@ -231,7 +232,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     const scripts = ['profiles.js', 'word-quest-settings.js',
       'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
       'counting-session.js', 'counting-decode.js', 'tap-speech-dedupe.js',
-      'counting-voices.js',
+      'counting-transport.js', 'counting-voices.js',
       'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
       'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
       'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',

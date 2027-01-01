@@ -22,7 +22,14 @@
  * evidence: it drives the Shape page alone (its sibling
  * audio-load-retry, the twins' transport pin, stays in the
  * quest area), and its Count-side guarantee rides the
- * counting-voices cross-claim above.
+ * counting-voices cross-claim above. counting-transport.js
+ * (the shared speech transport split out of
+ * counting-voices.js, Count home) is cross-claimed here on
+ * the same terms: the Shape page loads it immediately
+ * before counting-voices.js. first-tap-speech is filed
+ * here following audio-load-settle: a shared-transport
+ * guarantee driven through the Shape door, its Count side
+ * riding the counting-voices cross-claim.
  */
 
 
@@ -35,14 +42,14 @@ const AREA = {
       'shape-quest-harness.cjs',
       // Cross-claims (homes in count / word / the quest area;
       // the Shape page loads all seven — see the header).
-      'counting-bank.js', 'counting-voices.js', 'counting-numbers.js',
+      'counting-bank.js', 'counting-transport.js', 'counting-voices.js', 'counting-numbers.js',
       'reading-rotation.js', 'reading-submit.js',
       'word-quest-celebration.js', 'little-treasures.css',
     ],
     suites: [
       'shapes-bank.test.cjs', 'shape-quest.test.cjs', 'shape-quest-hearing.test.cjs',
       'shape-quest-chant-voices.test.cjs',
-      'audio-load-settle.test.cjs',
+      'audio-load-settle.test.cjs', 'first-tap-speech.test.cjs',
       // Cross-claimed (homes in the quest/site areas): floor-absence
       // boots all three Solve subject pages, Shape Solve included —
       // the one-line prompt change (#410) removed the .equation
@@ -58,6 +65,7 @@ const AREA = {
 const TOP_LEVEL_ALLOWED = [
 { file: 'shape-quest-harness.cjs', reason: 'shapes silo suite harness at the root: the Shape Solve suites’ shared page boot (HTML, script sources in load order, the JSDOM), required by the hearing and chant-voices suites, beside the suites it serves' },
 { file: 'audio-load-settle.test.cjs', reason: 'shapes silo suite: root with every other shapes suite, co-located with its subject (the counting transport\'s load-settle guarantee under Count and Shape Solve)' },
+{ file: 'first-tap-speech.test.cjs', reason: 'shapes silo suite: root with every other shapes suite, co-located with its subject (the shared speech transport\'s first-tap guarantee — one tap on Hear again speaks, on the unlocking tap too — under Shape and Count Solve, driven with a resume that stays pending until released)' },
 { file: 'shape-quest.html', reason: 'pin-blocked: page URL — the Shape Solve page, reached on the test slice by its state links; the pinned assembler enumerates root pages and requires it at the slice root' },
 { file: 'shape-quest.css', reason: 'shapes silo subject at the root: the Shape Solve page sheet, loaded by shape-quest.html at the slice root path, beside every other quest sheet' },
 { file: 'shape-quest.js', reason: 'shapes silo subject at the root: the Shape Solve page controller, loaded by shape-quest.html at the slice root path, beside every other quest module' },
