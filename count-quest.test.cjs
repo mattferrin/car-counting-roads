@@ -7,10 +7,9 @@
  * chant is whole → counted → whole, spoken only. Pattern is
  * the shared session's strand, hosted exactly as Word Solve
  * hosts it (count-quest-pattern.test.cjs pins the weave); the
- * shared victory chip is the page's counter. The entry model
- * is Word Solve's: no flag — a well-formed /test/ state link
- * seeds the session, anything else plays the ordinary
- * session. Run with NODE_PATH=<jsdom>. */
+ * shared victory chip is the page's counter. Entry model:
+ * a state link seeds the session, anything else plays the
+ * ordinary session. Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -69,14 +68,10 @@ function answerEncoding(doc, digits) {
 }
 
 {
-  ok(!fs.existsSync(path.join(__dirname, 'product-flags.js')),
-    'there is no product-flags.js: Count Solve has no flag, like Word Solve');
-  ok(!controllerSrc.includes('ProductFlags'),
-    'the page consults no product flag — it boots on any arrival');
-  ok(!html.includes('test-only'),
-    'the page carries no test-only notice: every arrival plays');
-  ok(html.includes('quest-shared.css') && html.includes('mathachoo-harmony.css'),
-    'the page wears the shared quest sheets and the harmony token system');
+  ok(!fs.existsSync(path.join(__dirname, 'product-flags.js')), 'there is no product-flags.js: Count Solve has no flag, like Word Solve');
+  ok(!controllerSrc.includes('ProductFlags'), 'the page consults no product flag — it boots on any arrival');
+  ok(!html.includes('test-only'), 'the page carries no test-only notice: every arrival plays');
+  ok(html.includes('quest-shared.css') && html.includes('mathachoo-harmony.css'), 'the page wears the shared quest sheets and the harmony token system');
   ok(html.includes('little-treasures.css'),
     'the page links the icon sheet: its banner Next carries the shared ' +
     'sparkles lt-icon, whose size rule (.lt-icon, 1.15em) lives only in ' +
@@ -188,10 +183,8 @@ function answerEncoding(doc, digits) {
     'the banner presents through the shared celebration mechanics');
   eq(chipLabel(doc), '1 victories this session',
     'the shared counter counts the completed exercise');
-  eq(doc.querySelector('#question-box .q.revealed').textContent, '1',
-    'the answer stands revealed in the question box, where the question was asked');
-  eq(doc.getElementById('count-equation').hidden, true,
-    'the bar stays hidden at the reveal — no tenant outside the song phase');
+  eq(doc.querySelector('#question-box .q.revealed').textContent, '1', 'the answer stands revealed in the question box, where the question was asked');
+  eq(doc.getElementById('count-equation').hidden, true, 'the bar stays hidden at the reveal — no tenant outside the song phase');
   eq(actKey(doc, 'ok'), null,
     'settled: the check is absent once the exercise is complete — Next is the live control (submit-visibility)');
   ok(dom.window.CountingQuest.statText().includes('Encounters completed: 1'),
