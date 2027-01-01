@@ -1,0 +1,95 @@
+/* THE one arrow construction, shared by every drawn arrow
+ * in the app (Matt, 2026-12-31: one way arrows are drawn
+ * everywhere — unify toward the inverse diagram's arrows,
+ * never redesign them; no per-feature arrow forks).
+ *
+ * The reference is the inverse addition/subtraction
+ * diagram's arrow, and this module is that construction,
+ * extracted verbatim: a shaft that runs TO the tip point,
+ * with the head as part of the shaft's own path — the line
+ * curves back a little for one side of the point, dips
+ * across, then curves forward to the tip again. Three
+ * quick strokes without lifting the pencil, one continuous
+ * gesture, one stroke for line and tip alike (a filled
+ * marker can never match its line's shade; a head drawn in
+ * the same path cannot mismatch). The barbs are quadratic
+ * curves pulled gently inward, so the head reads as a
+ * hand-drawn dart, and the stroke across the back dips
+ * toward the tip, like the top of a heart. No filled
+ * marker anywhere.
+ *
+ * Consumers declare only their variant: hero (the inverse
+ * diagram's direct arrows, a larger head) or ordinary
+ * (hops, annotations). Shaft shapes: a quadratic arc
+ * (quadD) or a polyline through routed points (polyD);
+ * both end in the same head. A caller that drives its own
+ * draw-on (the inverse's riding dot, the word trace's
+ * staggered hops) takes headFragment and the head's share
+ * of the dash length, and keeps its own timing.
+ */
+(function (/** @type {*} */ root, /** @type {function(): *} */ factory) {
+  var api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.ArrowRender = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* The hand-drawn head, as a path fragment appended to a
+   * shaft whose last segment runs from ctrl toward to:
+   * tip, curve back one side, dip across, curve forward to
+   * the tip. Barb controls sit just off each barb's chord
+   * midpoint, pulled INWARD toward the shaft axis, so the
+   * head's sides are gently concave — a hand-drawn dart —
+   * and the stroke across the back dips toward the tip.
+   * (Bowing the barbs outward instead makes the whole head
+   * a convex leaf outline — a loop, not an arrowhead.)
+   * len is the head's share of the dash length, so a
+   * draw-on traces the head after the shaft at the same
+   * hand speed. */
+  function headFragment(to, ctrl, hero) {
+    var angH = Math.atan2(to.y - ctrl.y, to.x - ctrl.x);
+    var HL = hero ? 15 : 11, HW = hero ? 8.5 : 6.5;
+    var uxH = Math.cos(angH), uyH = Math.sin(angH);
+    var pxH = -uyH, pyH = uxH;
+    var bxH = to.x - uxH * HL, byH = to.y - uyH * HL;
+    var b1x = bxH + pxH * HW, b1y = byH + pyH * HW;
+    var b2x = bxH - pxH * HW, b2y = byH - pyH * HW;
+    var c1x = (to.x + b1x) / 2 - pxH * HW * 0.45,
+      c1y = (to.y + b1y) / 2 - pyH * HW * 0.45;
+    var c2x = bxH + uxH * HL * 0.3, c2y = byH + uyH * HL * 0.3;
+    var c3x = (to.x + b2x) / 2 + pxH * HW * 0.45,
+      c3y = (to.y + b2y) / 2 + pyH * HW * 0.45;
+    return { d: ' Q ' + c1x + ' ' + c1y + ' ' + b1x + ' ' + b1y +
+        ' Q ' + c2x + ' ' + c2y + ' ' + b2x + ' ' + b2y +
+        ' Q ' + c3x + ' ' + c3y + ' ' + to.x + ' ' + to.y,
+      len: 2 * Math.hypot(HL, HW) * 1.12 + 2 * HW * 1.08 };
+  }
+
+  /* A quadratic shaft from `from` through `ctrl` to the
+   * tip `to`, with the head appended in the same path. */
+  function quadD(from, ctrl, to, hero) {
+    var head = headFragment(to, ctrl, hero);
+    return { d: 'M ' + from.x + ' ' + from.y +
+        ' Q ' + ctrl.x + ' ' + ctrl.y + ' ' + to.x + ' ' + to.y + head.d,
+      len: head.len };
+  }
+
+  /* A polyline shaft through routed points (at least
+   * two), with the head appended in the same path; the
+   * head takes its direction from the last segment. */
+  function polyD(points, hero) {
+    var tip = points[points.length - 1];
+    var ctrl = points[points.length - 2];
+    var head = headFragment(tip, ctrl, hero);
+    var d = 'M ' + points[0].x + ' ' + points[0].y;
+    var len = head.len;
+    for (var i = 1; i < points.length; i++) {
+      d += ' L ' + points[i].x + ' ' + points[i].y;
+      len += Math.hypot(points[i].x - points[i - 1].x,
+        points[i].y - points[i - 1].y);
+    }
+    return { d: d + head.d, len: len };
+  }
+
+  return { headFragment: headFragment, quadD: quadD, polyD: polyD };
+});
