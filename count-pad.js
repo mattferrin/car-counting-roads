@@ -112,6 +112,23 @@
  * A correct submit reveals the number and completes
  * the encounter through the controller.
  *
+ * AFTER THE ANSWER (Matt, 2026-12-31, the Shapes
+ * post-correct rule brought to Count): completion does
+ * not deaden the pad. On the settled board every digit
+ * key — choice, small, or spent — speaks its digit's
+ * name on every tap, exactly the hearing its pre-answer
+ * taps already gave (a staged key, silent while it
+ * composed, speaks too: the answer is known now, and
+ * the name is the lesson's content). The settled tap
+ * changes nothing else: no preview, no composition, no
+ * re-arm, no submit, no re-score — the settled answer,
+ * the count, and the advance stand. The keys are never
+ * disabled on a settled board; the result lock alone
+ * still disables, and only on a board not yet settled.
+ * Delete keeps its settled treatment (it stands small
+ * and disabled: editing is over, and it has no hearing
+ * to give).
+ *
  * Live state (the encounter, the tap-result lock) arrives
  * through get deps accessors over the controller's own var
  * slots; the controller's response functions (the spoken
@@ -218,7 +235,10 @@
         if (resultLock && resultLock.digit === d) {
           b.classList.add('cq-result');
         }
-        if (cur.complete || resultLock) b.disabled = true;
+        /* The lock disables only a board not yet settled:
+         * a settled board's keys are never disabled (the
+         * header's AFTER THE ANSWER rule). */
+        if (resultLock && !cur.complete) b.disabled = true;
         b.addEventListener('click', function () { onDigit(d); });
         pad.appendChild(b);
       });
@@ -291,7 +311,17 @@
 
     function onDigit(d) {
       var cur = getCur();
-      if (cur.complete || getResultLock()) return;
+      /* The settled board (the header's AFTER THE ANSWER
+       * rule): the lock no longer gates hearing and no
+       * state is the tap's to move — every key speaks its
+       * digit's name, through the same spoken-name door
+       * as every pre-answer hearing, and that is all. */
+      if (cur.complete) {
+        cutFeedback();
+        speakWrongName(Number(d));
+        return;
+      }
+      if (getResultLock()) return;
       /* A tap that starts no utterance of its own still
        * cuts a sounding name at the door; speaking taps
        * supersede it there by construction. */

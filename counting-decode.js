@@ -61,6 +61,17 @@
  *   ledger's hear-once book briefly rationed this to
  *   one hearing; with this surface converted it had
  *   no consumers left and is retired.)
+ *
+ * AFTER THE ANSWER (Matt, 2026-12-31, the Shapes
+ * post-correct rule brought to Count): completion
+ * does not deaden the chips either. On the settled
+ * board every chip — target, rival, other, spent —
+ * keeps its pre-answer hearing: a tap counts its
+ * group aloud, each object lighting in turn, and
+ * changes nothing else — no preview, no submit, no
+ * re-score; the settled answer and the advance
+ * stand. The chips are never disabled on a settled
+ * board (the controller's lock sync exempts it).
  */
 (function () {
   'use strict';
@@ -224,7 +235,14 @@
   }
 
   function onDecodePick(btn, item) {
-    if (btn.disabled || S.cur().done || S.resultLocked()) return;
+    if (btn.disabled) return;
+    /* The settled board (the header's AFTER THE ANSWER
+     * rule): the lock no longer gates hearing — the tap
+     * counts the chip's group aloud, exactly its
+     * pre-answer hearing, and previews and submits
+     * nothing, so the settled result cannot move. */
+    if (S.cur().done) { countAloud(item); return; }
+    if (S.resultLocked()) return;
     /* A spent chip never previews again — but its
      * hearing survives the submit, and never ends
      * (Matt, 2026-12-30): in its non-choice role it

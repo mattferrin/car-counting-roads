@@ -360,5 +360,49 @@ const E=require('./addition-engine');
   assert.equal(d.querySelector('#eq-q').textContent,'80');
   checks++; t.close();
  }
+ // --- AFTER THE ANSWER (Matt, 2026-12-31): the settled board's
+ // choice buttons keep their hearing. A choice's pre-answer
+ // response is its move itself, so the settled tap gives the
+ // closest non-executing hearing: the choice's own amount as
+ // one whole number, in the counting voices. Nothing moves,
+ // nothing re-scores, the solved board stands. ---
+ {
+  const t=boot(9,5),d=t.w.document;
+  await settle(t);
+  for(let guard=0;guard<20 && d.body.dataset.phase!=='complete';guard++) {
+   const btn=[...d.querySelectorAll('.choice-btn')].find(b=>!b.disabled);
+   assert(btn, 'settled drive: a live choice stands while solving');
+   btn.click(); await settle(t);
+  }
+  assert.equal(d.body.dataset.phase,'complete', 'settled drive: 9+5 solves');
+  assert.equal(d.querySelector('#eq-q').textContent,'14');
+  await settleBanner(t);
+  const btns=[...d.querySelectorAll('.choice-btn')];
+  assert(btns.length>0, 'settled: the choice buttons stand on the solved board');
+  assert(btns.every(b=>!b.disabled), 'settled: no choice button is disabled on the solved board');
+  const leftBefore=d.querySelector('#left-num').textContent;
+  const rightBefore=d.querySelector('#right-num').textContent;
+  const objsBefore=d.querySelectorAll('.obj').length;
+  const drain=async()=>{for(let i=0;i<200;i++){const u=t.pending.shift(); if(u&&u.onend)u.onend(); await t.vt.advance(25); await flush(); if(!t.pending.length)break;}};
+  await drain();
+  const btn=btns[0], k=Number(btn.dataset.choiceK);
+  const word=require('./counting-plan.js').numberWord(k);
+  btn.click();
+  for(let i=0;i<200 && !t.pending.length;i++){await t.vt.advance(25); await flush();}
+  assert(t.pending.length>0, 'settled: the tap speaks');
+  assert.equal(t.pending[0].text,word, 'settled: the tap speaks the choice’s own amount as one whole number');
+  await drain();
+  btn.click();
+  for(let i=0;i<200 && !t.pending.length;i++){await t.vt.advance(25); await flush();}
+  assert(t.pending.length>0 && t.pending[0].text===word, 'settled: a second tap speaks again — hearing never ends');
+  await drain();
+  assert.equal(d.querySelector('#left-num').textContent,leftBefore, 'settled: the left quantity stands');
+  assert.equal(d.querySelector('#right-num').textContent,rightBefore, 'settled: the right quantity stands');
+  assert.equal(d.querySelectorAll('.obj').length,objsBefore, 'settled: no object moved');
+  assert.equal(d.querySelector('#eq-q').textContent,'14', 'settled: the answer stands');
+  assert.equal(d.body.dataset.phase,'complete', 'settled: the exercise stays complete');
+  assert.equal(d.querySelector('#celebrate-banner').hidden,false, 'settled: the celebration banner stands');
+  checks++; t.close();
+ }
  console.log(`UI: ${checks} move/recovery cases passed; both directions, exact traces, rapid taps, gating, theme, equal/zero/regroup cases, choice-button-only moves, source-tap does nothing, captions and failures verified.`);
 })().catch(e=>{console.error(e);process.exitCode=1});

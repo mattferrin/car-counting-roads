@@ -1413,7 +1413,13 @@
   function updateChoiceState() {
     if (powerTen) powerTen.sync(animating);
     $all('.choice-btn').forEach(function (b) {
-      b.disabled = animating || solved || !clipsReady || keypadOpen || autoCompleting || superHidden;
+      /* A SOLVED board's buttons are never disabled for
+       * being solved (Matt, 2026-12-31, AFTER THE ANSWER,
+       * as in addition-quest.js): a settled tap is answered
+       * by onChoice's settled branch with the choice's
+       * hearing, never a move — a move in flight still
+       * locks them. */
+      b.disabled = (animating && !solved) || !clipsReady || keypadOpen || autoCompleting || superHidden;
     });
     // The step-0 nudge lives on the row, not the buttons: the row is
     // what invites the first tap, and it never moves.
@@ -2213,9 +2219,55 @@
   // no button is tapped, so the two groups fly to meet each other
   // in the gap between the panels and collide there, quickly but
   // still visibly, and the counting afterwards is unchanged.
+  /* The settled board's choice hearing (Matt, 2026-12-31,
+   * AFTER THE ANSWER — the Shapes post-correct rule brought
+   * to the arithmetic twins, Inverse included: it shares
+   * this handler). A choice's pre-answer response IS its
+   * move — the counting voices count the board as the cars
+   * move — so that response is inseparable from executing
+   * the move and cannot be replayed on a settled board.
+   * The closest non-executing hearing, given instead: the
+   * choice's own amount spoken as one whole number by the
+   * counting voices, in the source side's voice (the side
+   * the move would have left), through speakCountWord —
+   * the one door every counting word uses. The button
+   * wears its speaking emphasis while the word sounds,
+   * as a moving tap's button does. Nothing moves, nothing
+   * is scored, the settled board stands exactly as the
+   * solving move left it. Power of Ten's own presentation
+   * never reaches here (onChoice's settled branch exempts
+   * an active Power lesson, whose choices commit by its
+   * own design). */
+  function settledChoiceHearing(btn) {
+    var k = Number(btn.dataset.choiceK);
+    if (!Number.isInteger(k) || k < 1) return;
+    /* The side the move would have left: a solution
+     * declares it (an addition, or an Inverse pair); a
+     * plain cancellation declares none — its cancel
+     * leaves the right side, the subtrahend. */
+    var side = solution && solution.sourceSide ? solution.sourceSide
+      : (PAGE_OPERATION === 'cancellation' ? 'right' : 'left');
+    btn.classList.add('speaking');
+    var heard = speakCountWord(side, k, 1, [], false, null);
+    if (heard && heard.then) heard.then(
+      function () { btn.classList.remove('speaking'); },
+      function () { btn.classList.remove('speaking'); });
+  }
+
   async function onChoice(btn, opts) {
     var auto = !!(opts && opts.auto);
     var powerAmount = opts && opts.powerAmount;
+    /* The settled board (the AFTER THE ANSWER rule above):
+     * a real tap on a solved exercise is answered with the
+     * choice's hearing and returns — it never reaches the
+     * move machinery below. Auto moves, Power amounts, a
+     * hidden (Super) board and an active Power lesson are
+     * not settled taps and keep their own paths. */
+    if (solved && btn && !auto && !powerAmount && !superHidden &&
+        !(powerTen && powerTen.active())) {
+      settledChoiceHearing(btn);
+      return;
+    }
     if (powerTen && powerTen.active() && !powerAmount) return;
     if ((!btn && !auto) || !clipsReady || animating || solved || !movesRemain()) return;
     if (superHidden && !auto) return; // nothing visible to cancel — peek or guess first

@@ -143,5 +143,46 @@ async function settle(t, errors=false){
  t.pending.shift().onend();await nextWord();
  assert.equal(t.pending[0].text,'twenty-five');
  await settle(t);assert.equal(d.querySelectorAll('.speaking').length,0);t.close();
+ // --- AFTER THE ANSWER (Matt, 2026-12-31): the settled board's
+ // choice buttons keep their hearing, as in Addition (the twins
+ // share the rule). A choice's pre-answer response is its move
+ // itself, so the settled tap gives the closest non-executing
+ // hearing: the choice's own amount as one whole number, in the
+ // counting voices. Nothing moves, the solved board stands. ---
+ {
+  const t=boot(7,3),d=t.w.document;
+  activeVt=t.vt;
+  await settle(t);
+  const E2=require('./cancellation-engine');const sol2=E2.solve(7,3);
+  for(let i=0;i<sol2.moves.length;i++) {
+   d.querySelector('.choice-btn').click();
+   await settle(t);
+  }
+  assert.equal(d.body.dataset.phase,'complete', 'settled drive: 7−3 solves');
+  assert.equal(d.querySelector('#eq-q').textContent,'4');
+  const drain=async()=>{for(let i=0;i<400;i++){await flush(); const u=t.pending.shift(); if(u&&u.onend)u.onend(); await sleep(30); if(!t.pending.length)break;}};
+  await drain();
+  const btns=[...d.querySelectorAll('.choice-btn')];
+  assert(btns.length>0, 'settled: the choice button stands on the solved board');
+  assert(btns.every(b=>!b.disabled), 'settled: no choice button is disabled on the solved board');
+  const leftBefore=d.querySelector('#left-num').textContent;
+  const objsBefore=d.querySelectorAll('.obj').length;
+  const btn=btns[0], k=Number(btn.dataset.choiceK);
+  const word=require('./counting-plan.js').numberWord(k);
+  btn.click();
+  for(let i=0;i<400 && !t.pending.length;i++){await t.vt.advance(25); await flush();}
+  assert(t.pending.length>0, 'settled: the tap speaks');
+  assert.equal(t.pending[0].text,word, 'settled: the tap speaks the choice’s own amount as one whole number');
+  await drain();
+  btn.click();
+  for(let i=0;i<400 && !t.pending.length;i++){await t.vt.advance(25); await flush();}
+  assert(t.pending.length>0 && t.pending[0].text===word, 'settled: a second tap speaks again — hearing never ends');
+  await drain();
+  assert.equal(d.querySelector('#left-num').textContent,leftBefore, 'settled: the left quantity stands');
+  assert.equal(d.querySelectorAll('.obj').length,objsBefore, 'settled: no object moved');
+  assert.equal(d.querySelector('#eq-q').textContent,'4', 'settled: the answer stands');
+  assert.equal(d.body.dataset.phase,'complete', 'settled: the exercise stays complete');
+  checks++; t.close();
+ }
  console.log(`UI: ${checks} move/recovery cases passed; duplicate taps, identity, speech highlights, locks, completion, banner placement and failures verified.`);
 })().catch(e=>{console.error(e);process.exitCode=1});

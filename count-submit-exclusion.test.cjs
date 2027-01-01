@@ -108,38 +108,10 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 }
 
 /* ---- the pad, driven as a factory over stub state ----
- * Speech is counted at the pad's own door (deps), so
- * hearing is pinned on the calls themselves. */
-function padDrive(cur, lock) {
-  const dom = new JSDOM('<!DOCTYPE html><body><div id="digit-pad"></div></body>',
-    { runScripts: 'dangerously' });
-  const doc = dom.window.document;
-  dom.window.eval(fs.readFileSync(path.join(__dirname, 'solve-submit-ledger.js'), 'utf8'));
-  dom.window.eval(fs.readFileSync(path.join(__dirname, 'count-pad.js'), 'utf8'));
-  const spoken = [];
-  let completed = 0;
-  const pad = dom.window.CountPad.create({
-    $: (id) => doc.getElementById(id),
-    el: (tag, cls) => {
-      const n = doc.createElement(tag);
-      if (cls) n.className = cls;
-      return n;
-    },
-    Bank: { digitsOf: (v) => String(v).split('') },
-    Ledger: dom.window.SolveSubmitLedger,
-    getCur: () => cur,
-    getResultLock: () => lock || null,
-    cutFeedback: () => {},
-    speakWrongName: (v) => spoken.push(v),
-    renderEquation: () => {},
-    completeEncounter: () => { completed++; },
-  });
-  pad.buildPad();
-  const key = (d) => doc.querySelector(`#digit-pad [data-digit="${d}"]`);
-  const act = (a) => doc.querySelector(`#digit-pad [data-action="${a}"]`);
-  return { dom, pad, key, act, spoken,
-    completed: () => completed };
-}
+ * The suites' ONE pad drive lives in
+ * test-helpers/count-pad-drive.cjs (shared with
+ * count-settled-taps.test.cjs). */
+const { padDrive } = require('./test-helpers/count-pad-drive.cjs');
 
 /* ---- direct (choice) deals ---- */
 {
@@ -369,94 +341,10 @@ function eqSpans(doc) {
  * The bare-name door is not stubbed at all: a call to
  * it would throw, which is itself a pin. The trio is
  * stubbed: 5 the target, 6 its rival, 3 the other. */
-function decodeDom() {
-  const dom = new JSDOM('<!DOCTYPE html><body>' +
-    '<button id="cq-submit" type="button"></button>' +
-    '<div id="cq-submit-home"></div>' +
-    '<button id="decode-replay" type="button"></button>' +
-    '<div id="digit-zone"></div><div id="quantity-zone"></div>' +
-    '<div id="question-box"></div><div id="eq-prompt"></div>' +
-    '<div id="count-equation"></div><div id="decode-choices"></div>' +
-    '<div id="decode-zone"></div></body>',
-    { runScripts: 'dangerously' });
-  const doc = dom.window.document;
-  dom.window.eval(fs.readFileSync(path.join(__dirname, 'solve-submit-ledger.js'), 'utf8'));
-  dom.window.eval(fs.readFileSync(path.join(__dirname, 'counting-bank.js'), 'utf8'));
-  dom.window.eval(fs.readFileSync(path.join(__dirname, 'counting-decode.js'), 'utf8'));
-  const Ledger = dom.window.SolveSubmitLedger;
-  const Bank = dom.window.CountingBank;
-  return { dom, doc, Ledger, Bank };
-}
-
-function decodeStub(doc, Bank, Ledger, opts, rec) {
-  let state = null;
-  let parties = 0;
-  const S = {
-    $: (id) => doc.getElementById(id),
-    el: (tag, cls, text) => {
-      const n = doc.createElement(tag);
-      if (cls) n.className = cls;
-      if (text != null) n.textContent = text;
-      return n;
-    },
-    Bank: {
-      trioFor: () => opts.trio || [
-        { value: 6, role: 'rival' },
-        { value: 5, role: 'target' },
-        { value: 3, role: 'other' }],
-      chantText: () => '',
-    },
-    span: () => 10,
-    theme: () => 'cars',
-    carGroup: (value) => {
-      const g = doc.createElement('span');
-      for (let r = 1; r <= value; r++) {
-        const c = doc.createElement('span');
-        c.className = 'cq-car';
-        c.dataset.count = String(r);
-        g.appendChild(c);
-      }
-      return g;
-    },
-    cur: () => state,
-    setCur: (c) => { state = c; },
-    ledger: () => Ledger.forCur(state),
-    resultLocked: () => false,
-    questionDeferred: () => false,
-    speakPromptName: (v) => rec.promptNames.push(v),
-    countAloud: (v, onStep) => {
-      rec.counts.push(v);
-      Bank.countSteps(v).forEach((s) => {
-        rec.spoken.push(s);
-        if (onStep) onStep(s);
-        rec.litSteps.push(doc.querySelectorAll('#decode-choices .cq-car-lit').length);
-      });
-    },
-    show: () => {}, hideCelebration: () => {}, noteChant: () => {},
-    rotation: { record: () => [] },
-    stats: { encounters: 0, firstTaps: 0 },
-    beginResult: () => {}, endResult: () => {},
-    playCorrectFor: (v, done) => done(),
-    showParty: () => { parties++; },
-  };
-  return { S, cur: () => state, parties: () => parties };
-}
-
-function decodeDrive(opts) {
-  opts = opts || {};
-  const env = decodeDom();
-  const rec = { counts: [], spoken: [], litSteps: [], promptNames: [] };
-  const stub = decodeStub(env.doc, env.Bank, env.Ledger, opts, rec);
-  env.dom.window.CountingDecode.start(stub.S,
-    { id: opts.id || '5', stage: opts.stage || 3 });
-  const chip = (v) => env.doc.querySelector(`.cq-chip[data-value="${v}"]`);
-  const submit = () => env.doc.getElementById('cq-submit');
-  return { dom: env.dom, chip, submit, counts: rec.counts,
-    spoken: rec.spoken, litSteps: rec.litSteps,
-    promptNames: rec.promptNames,
-    litOn: (v) => chip(v).querySelectorAll('.cq-car-lit').length,
-    cur: stub.cur, parties: stub.parties };
-}
+/* The suites' ONE decoding drive lives in
+ * test-helpers/count-decode-drive.cjs (shared with
+ * count-settled-taps.test.cjs). */
+const { decodeDrive } = require('./test-helpers/count-decode-drive.cjs');
 
 {
   const d = decodeDrive();

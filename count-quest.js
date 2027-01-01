@@ -91,7 +91,7 @@
    * disabled state and emphasis from this one state on every
    * render; the decoding chips are synced in place. A WRONG
    * pick never takes it (Matt, 2026-12-29): its feedback is
-   * spoken unlocked and every input stays live. */
+   * spoken unlocked and every input stays live. On a SETTLED board the lock no longer disables the choices (Matt, 2026-12-31): settled taps hear (count-pad.js, counting-decode.js). */
   var resultLock = null; // { digit } on the pad, { chipEl } in decoding
   var replayLock = false; // Hear again's own lock, for its replay's lifetime
   function beginResult(mark) {
@@ -107,7 +107,7 @@
     if (cur && cur.decoding) {
       var chips = document.querySelectorAll('.cq-chip');
       Array.prototype.forEach.call(chips, function (chip) {
-        chip.disabled = !!resultLock;
+        chip.disabled = !!resultLock && !cur.done; // a settled board's chips are never disabled (counting-decode.js)
         chip.classList.toggle('cq-result',
           !!(resultLock && resultLock.chipEl === chip));
       });
@@ -492,7 +492,7 @@
      * emphasis (the committing control in both entry
      * modes), releasing at the sequence's done. */
     beginResult({ ok: true });
-    buildPad(); // the finished board goes inert under its party
+    buildPad(); // the finished board stands settled under its party — its keys keep their hearing (count-pad.js)
     var firstTap = cur.clean;
     var events = rotation.record(cur.id, { firstTap: firstTap, naked: false });
     stats.encounters++;

@@ -238,8 +238,11 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     'staged: the bar stays hidden at the reveal — the answer lives in the question box');
   eq(act(doc, 'ok'), null,
     'staged: the finished board carries no check at all — absence, not inertness');
-  eq(key(doc, '6').disabled, true,
-    'staged: the finished board\u2019s digits are inert too');
+  eq(key(doc, '6').disabled, false,
+    'staged settled: the finished board\u2019s digits are NOT inert \u2014 a settled board is never disabled (Matt, 2026-12-31, AFTER THE ANSWER)');
+  key(doc, '6').click();
+  eq(doc.querySelector('#question-box .q.revealed').textContent, '60',
+    'staged settled: a settled tap moves nothing \u2014 the revealed answer stands');
   const statsAfter = dom.window.CountingQuest.statText();
   const count = (s) => Number(/Encounters completed: (\d+)/.exec(s)[1]);
   const firsts = (s) => Number(/First-tap completions: (\d+)/.exec(s)[1]);

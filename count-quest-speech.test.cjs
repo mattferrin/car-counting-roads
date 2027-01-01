@@ -32,12 +32,17 @@
  *     likewise UNLOCKED, its objects lighting in turn,
  *     and a new tap cuts the count at the door the same
  *     way. The tap-result LOCK holds for the correct
- *     answer's sequence alone: inputs disabled, the
- *     tapped key or chip wearing .cq-result, releasing
- *     from the sequence's own done — never a fixed
- *     delay. A wrong encoding key still retires itself
- *     (the ordinary wrong-tap rule); that is the key's
- *     own state, not the lock.
+ *     answer's sequence alone: the tapped key or chip
+ *     wearing .cq-result, releasing from the sequence's
+ *     own done — never a fixed delay. Since Matt's
+ *     AFTER THE ANSWER rule (2026-12-31) the lock no
+ *     longer disables a SETTLED board's choices: a
+ *     settled tap during the sequence speaks its name /
+ *     counts its group (superseding at the door, as
+ *     every speaking tap in Count does) and the recorded
+ *     completion stands. A wrong encoding key still
+ *     retires itself (the ordinary wrong-tap rule); that
+ *     is the key's own state, not the lock.
  *  3. THE TRANSITION: answering through to the party and
  *     taking Next leaves nothing of the outgoing exercise
  *     sounding or yet to start — beginTurn stops the
@@ -379,10 +384,20 @@ async function encodingRivalSection(doc, from) {
     'preview: the correct tap alone takes no lock — it is not the answer');
   doc.querySelector('#digit-pad [data-action="ok"]').click();
   await until(() => liveSpeech(from).length >= 1, 'correct: the ladder sounds');
-  ok(allKeysDisabled(doc),
-    'correct lock: every pad key is disabled during the correct sequence');
+  ok(!allKeysDisabled(doc),
+    'settled: no pad key is disabled during the correct sequence — a settled board is never disabled (Matt, 2026-12-31)');
   eq(doc.querySelector('#digit-pad [data-action="ok"]'), null,
     'correct lock: the check is absent during the result beat — its seat stands empty (submit-visibility)');
+  /* A settled tap during the sequence speaks its
+   * digit's name — the door supersedes, as every
+   * speaking tap in Count does — and the recorded
+   * completion stands: the party still presents. */
+  const settledBefore = speechSources(from).length;
+  key(doc, '8').click();
+  await until(() => speechSources(from).length > settledBefore,
+    'settled: a pad tap during the correct sequence speaks its digit’s name');
+  eq(doc.defaultView.CountingQuest.statText().includes('Encounters completed: 1'),
+    true, 'settled: the recorded completion stands under settled taps');
   await endAllSpeech(from);
   await flush();
   eq(doc.querySelectorAll('.cq-result').length, 0,
@@ -504,10 +519,20 @@ async function decodingInterruptSection(ctx) {
       'decoding preview: the target chip stands ringed as the preview');
     doc.getElementById('cq-submit').click();
     await flush();
-    ok(chips.every((c) => c.disabled),
-      'decoding lock: every choice is disabled during the correct sequence');
+    ok(chips.every((c) => !c.disabled),
+      'settled: no chip is disabled during the correct sequence — a settled board is never disabled (Matt, 2026-12-31)');
     ok(target.classList.contains('cq-result'),
       'decoding lock: the target chip wears the emphasis');
+    /* A settled tap during the sequence counts its
+     * group aloud — the door supersedes, as every
+     * speaking tap in Count does — and the recorded
+     * completion stands: the party still presents. */
+    rival.click();
+    await flush();
+    deep(lastPlan(), Bank.countSteps(Number(rival.dataset.value)),
+      'settled: a chip tap during the correct sequence counts its group aloud');
+    eq(doc.defaultView.CountingQuest.statText().includes('Encounters completed: 1'),
+      true, 'settled: the recorded completion stands under settled taps');
     await endAllSpeech(from);
     await flush();
     eq(doc.getElementById('celebrate-banner').hidden, false, 'decoding: the party presents after the correct sequence');
