@@ -188,28 +188,48 @@ const installHtml = read('install.html');
     'collapse: exactly one section chevron, on the Custom summary');
   const summaryRule = rule('.parent-section-start summary.parent-section-heading');
   for (const spec of ['display:flex', 'align-items:center',
-      'cursor:pointer', 'list-style:none']) {
+      'cursor:pointer', 'list-style:none', 'position:relative',
+      'padding-right:42px']) {
     ok(summaryRule.includes(spec), `collapse: the summary carries ${spec}`);
   }
   ok(worldsCss.includes('.parent-section-start summary::-webkit-details-marker{display:none}'),
     'collapse: the summary marker is hidden, like the panel summary');
+  /* The chevron rides ON the heading, never IN its measure
+   * (Matt, 2027-01-01, on his device screenshot): in flow, the
+   * 30px circle stretched the heading row past its neighbours'.
+   * It sits absolutely, centred on the heading's text line, so
+   * the heading measures exactly like Quick setup's and
+   * Additional settings' — open or closed — and never jumps
+   * between the two states. */
   const chevronRule = rule('.parent-section-chevron');
   for (const spec of ['border-radius:50%', 'display:grid',
       'place-items:center', 'box-shadow:var(--tap-shadow)',
-      'transition:transform .2s ease', 'margin-left:auto']) {
+      'transition:transform .2s ease', 'position:absolute',
+      'right:0', 'top:12px', 'transform:translateY(-50%)']) {
     ok(chevronRule.includes(spec),
       `collapse: the chevron mirrors the panel chevron (${spec})`);
   }
+  ok(!chevronRule.includes('margin-left:auto'),
+    'collapse: the chevron is out of flow — no auto margin pushing it in the row');
   ok(rule('.parent-section-chevron::before').includes('transform:rotate(45deg)'),
     'collapse: the chevron glyph is the panel chevron glyph');
-  ok(worldsCss.includes('.parent-section-start[open ] .parent-section-chevron{transform:rotate(180deg)}'),
-    'collapse: the chevron turns when the section opens, like the panel chevron');
+  ok(worldsCss.includes('.parent-section-start[open ] .parent-section-chevron{transform:translateY(-50%) rotate(180deg)}'),
+    'collapse: the chevron turns when the section opens, like the panel chevron, without leaving the text line');
   ok(worldsCss.includes('.parent-section-start summary:active .parent-section-chevron{box-shadow:var(--tap-edge-pressed)}'),
     'collapse: the chevron presses like the panel chevron');
   ok(rule('.parent-section-start summary:focus-visible').includes('outline:3px solid var(--mh-focus)'),
     'collapse: the summary focus ring matches the panel summary');
-  ok(rule('.parent-section-start:not([open]) .parent-section-heading').includes('margin-bottom:0'),
-    'collapse: closed, the heading keeps no gap to controls that are not shown');
+  /* Closed, the heading is a plain bar (Matt, 2027-01-01): the
+   * shared hairline separates a heading from the controls under
+   * it, so while those controls are hidden the line and its
+   * padding go too — nothing dangles under the bar. Open, the
+   * base heading rule restores both untouched. */
+  const closedHeading = rule('.parent-section-start:not([open]) .parent-section-heading');
+  for (const spec of ['margin-bottom:0', 'padding-bottom:0',
+      'border-bottom:0']) {
+    ok(closedHeading.includes(spec),
+      `collapse: closed, the heading drops ${spec} — a clean bar`);
+  }
   ok(read('mathachoo-harmony.css').includes('.parent-section-chevron'),
     'collapse: the harmony sheet themes the section chevron with the panel chevron');
   /* Install: last element in the panel, below the done line, a
