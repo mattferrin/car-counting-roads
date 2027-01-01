@@ -531,11 +531,12 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 .power-ten-tenbox { box-shadow: 0 0 0 4px #c9f7d4, 0 0 26px #2f9e63b3; }
 /* The big-10 callout (Matt, 2026-12-31): the ten's name-tag
  * — the ten's own green, still while the song performs;
- * its arrows draw on once, in the overlay lines'
- * pathLength technique, each a single ArrowRender path
- * (shaft and hand-drawn head in one stroke). Reduced
- * motion (and the .still class the renderer stamps then)
- * shows everything whole. */
+ * its arrows are drawn once at the standing moment by
+ * ArrowRender's shared draw — a dot (the callout's own
+ * green) travels each single ArrowRender path, the line
+ * growing behind it, the head pencilled in at the tip.
+ * Reduced motion (and the .still class the renderer
+ * stamps then) shows everything whole, dotless. */
 .power-ten-bignum {
   position: absolute;
   z-index: 6;
@@ -560,14 +561,10 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.power-ten-callout-arrow.draw {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation: power-ten-callout-draw .7s ease-out .1s forwards;
-}
-@keyframes power-ten-callout-draw { to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .power-ten-bignum, .power-ten-callout-arrow.draw { stroke-dashoffset: 0; }
+.power-ten-callout-dot {
+  fill: #17864e;
+  stroke: #eafaf0;
+  stroke-width: 1.5;
 }
 /* The settled final box rings the ANSWER, not a ten — its
  * glow is the base blue, never the ten's green (Matt,

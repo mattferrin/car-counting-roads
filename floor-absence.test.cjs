@@ -124,7 +124,7 @@ const EXCLUDE = [...DOCUMENT_SCRIPT_EXCLUSIONS, 'release-check.js'];
     ['word-quest.html', (d) =>
       (d.querySelector('.equation') || {}).textContent.trim().length > 0],
     ['shape-quest.html', (d) =>
-      (d.querySelector('.equation') || {}).textContent.trim().length > 0],
+      (d.querySelector('#eq-prompt') || {}).textContent.trim().length > 0],
   ]) {
     const t = bootQuest({
       page, url: 'https://example.org/test/' + page,
