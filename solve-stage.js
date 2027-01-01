@@ -177,6 +177,22 @@
         stage: null, arrival: true });
     }
 
+    /* The entry commit for a page whose entry visit
+     * precedes its deal (Count, Shapes): the pattern
+     * host has already presented the visit, so the
+     * visit stands as the page's first paint and
+     * committing the entry spec is what releases the
+     * gate — without it no spec ever commits while the
+     * visit stands, and the startup guard cycles its
+     * slow dialog forever over an inert page. The deal
+     * that follows replaces the entry spec, exactly as
+     * Word's arrival spec is replaced by its deal. */
+    function commitEntry() {
+      return commit({ subject: deps.subject, kind: 'entry',
+        exerciseId: null, mode: deps.mode || null,
+        stage: null, arrival: false });
+    }
+
     /* Re-present the current spec (the pattern strip's
      * return resume): no resolve, no deal, no counter
      * moves — the same exercise, presented again. */
@@ -186,7 +202,8 @@
     }
 
     return { commit: commit, deal: deal,
-      commitArrival: commitArrival, resume: resume,
+      commitArrival: commitArrival, commitEntry: commitEntry,
+      resume: resume,
       current: function () { return current; },
       released: function () { return released; } };
   }

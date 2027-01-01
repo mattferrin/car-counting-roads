@@ -584,15 +584,16 @@
     markArrivalDone: function () { arrivalDone = true; } }) : null;
 
   /* ---------- boot: the entry visit, or straight in ----------
-   * A session entry presents the pattern visit first (the dev 'arrival'
-   * scenario parks it despite its link); the first deal is then the visit's
-   * exit. Anything else deals at once — no visit, no song, no gate. */
+   * A session entry presents the pattern visit first; the first deal is its exit. */
   if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();
   entryVisitStood = !!(patternHost &&
     (!hasStateLink || spec.scenario === 'arrival') &&
     patternHost.presentEntryVisit());
-  if (entryVisitStood) { $('encounter').hidden = true; setArrivalInput(false); }
+  if (entryVisitStood) {
+    $('encounter').hidden = true; setArrivalInput(false);
+    if (stage) stage.commitEntry(); /* the visit's entry commit releases the gate */
+  }
   else if (seed) seed.boot(); else stage.deal();
 })();
