@@ -107,13 +107,24 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
  * never need it open. It carries no open attribute and nothing
  * stores its state, so every visit starts with it closed; the
  * other two sections are plain sections and never collapse.
- * Closed, the heading keeps no gap to the controls it hides. */
-.parent-section-start summary.parent-section-heading{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}
+ * Closed, the heading is a plain bar: no gap to the controls it
+ * hides, and no hairline either — the shared rule under a
+ * heading separates it from controls beneath it, so while
+ * those are hidden the line and its padding go too (Matt,
+ * 2027-01-01, device screenshot: the dangling line and dead
+ * space under the closed bar). The chevron likewise rides ON
+ * the heading, never in its measure: in flow its 30px circle
+ * stretched the heading row past its neighbours', so it sits
+ * absolutely, centred on the heading's text line (half the
+ * 19px/1.25 line, 12px), and the heading measures exactly
+ * like Quick setup's and Additional settings' in both
+ * states, with no jump between them. */
+.parent-section-start summary.parent-section-heading{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;position:relative;padding-right:42px}
 .parent-section-start summary::-webkit-details-marker{display:none}
-.parent-section-start:not([open]) .parent-section-heading{margin-bottom:0}
-.parent-section-chevron{flex:none;width:30px;height:30px;margin-left:auto;border-radius:50%;background:rgba(255,255,255,.75);border:1px solid #d7e3ef;box-shadow:var(--tap-shadow);display:grid;place-items:center;transition:transform .2s ease}
+.parent-section-start:not([open]) .parent-section-heading{margin-bottom:0;padding-bottom:0;border-bottom:0}
+.parent-section-chevron{position:absolute;right:0;top:12px;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.75);border:1px solid #d7e3ef;box-shadow:var(--tap-shadow);display:grid;place-items:center;transition:transform .2s ease}
 .parent-section-chevron::before{content:"";width:9px;height:9px;border-right:2.5px solid #33565e;border-bottom:2.5px solid #33565e;transform:rotate(45deg) translate(-1px,-1px)}
-.parent-section-start[open ] .parent-section-chevron{transform:rotate(180deg)}
+.parent-section-start[open ] .parent-section-chevron{transform:translateY(-50%) rotate(180deg)}
 .parent-section-start summary:active .parent-section-chevron{box-shadow:var(--tap-edge-pressed)}
 .parent-section-start summary:focus-visible{outline:3px solid var(--mh-focus);outline-offset:3px;border-radius:12px}
 /* The header is a band, not a card: a tinted region running
