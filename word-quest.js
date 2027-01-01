@@ -60,6 +60,15 @@
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
     party: function () { return party; },
+    /* The parent's hard silence (Parental settings →
+     * Allow sound): the toggle's allowed gate. */
+    allowed: function () {
+      try {
+        var cfg = window.QuestProfiles &&
+          window.QuestProfiles.loadConfig(location.pathname).config;
+        return !cfg || cfg.soundAllowed !== false;
+      } catch (e) { return true; }
+    },
     retry: function (reset) { if (wordStage) wordStage.retrySound(reset); },
     hurry: function () { if (wordStage) wordStage.hurrySound(); }
   });
@@ -117,7 +126,7 @@
    * anchors (Back, startup recovery). */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }
   });
   var party = solveParty.party;
   var reducedMotion = solveParty.reducedMotion;
@@ -204,6 +213,8 @@
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
     songMuted: function () { return soundToggle.effectiveMuted(); },
+    songHardMuted: function () { return soundToggle.hardMuted(); },
+    songUnmute: function () { soundToggle.unmuteOrRecover(); },
     /* The strip Undo's return visit (Count's page contract):
      * available while an encounter of this page's own is in
      * progress; leaving it resumes that encounter (Next). */

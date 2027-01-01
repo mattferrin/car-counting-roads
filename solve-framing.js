@@ -246,14 +246,23 @@
    *     restored from a saved visibility flag, so a restore
    *     cannot fight the phase state (the stale-restore
    *     hazard the Word fold-in removed, 2026-12-30).
-   *   - MUTED RENDERING: when the shared derived state
-   *     effectiveMuted (solve-sound.js: the user muted, OR
-   *     the shared audio layer has marked the current
-   *     exercise's sound failed/unavailable) holds, NEITHER
-   *     button renders in any seat — both are sound
-   *     controls — and the lower seat shows a small passive
-   *     "sound off" note instead (deps.note, never a
-   *     button). A muted arrival never arms the gate: the
+   *   - MUTED RENDERING (the two silences, Matt,
+   *     2027-01-01): when the shared derived state
+   *     effectiveMuted holds, WHICH silence it is decides
+   *     the seats. The parent's HARD silence
+   *     (deps.hardMuted — the Parental settings choice)
+   *     hides both buttons and shows the passive
+   *     "sound off" note (deps.note, never a button), as
+   *     before. A SOFT kid mute or a FAILED verdict
+   *     (deps.muted without hardMuted) keeps the seats
+   *     standing in their muted face (ss-seat-muted):
+   *     the tap is live — it runs the owner's unmute /
+   *     recovery door (deps.seatUnmute, the sound icon's
+   *     own path) and then does its job; under a failed
+   *     verdict the tap is swallowed, the recovery runs,
+   *     and the seat replays itself once the state heals
+   *     (the render the heal triggers fires the armed
+   *     seat). A muted arrival never arms the gate: the
    *     page deals and opens at once (see each arrival's
    *     begin), so a muted child can never be stranded
    *     behind a silent gate.
@@ -296,31 +305,46 @@
       try { return !!(deps.muted && deps.muted()); }
       catch (e) { return false; }
     }
+    function hardNow() {
+      try { return !!(deps.hardMuted && deps.hardMuted()); }
+      catch (e) { return false; }
+    }
+    function failedNow() {
+      try { return !!(deps.failed && deps.failed()); }
+      catch (e) { return false; }
+    }
     function hide(btn) { if (btn) btn.hidden = true; }
     /* The render as a PLAN first — which seat stands, with
      * which face, live or inert — then one uniform apply.
      * The plan is a pure function of the phase, the mute
      * state and the page's declared deps, so the seat
      * states can be reasoned about (and pinned) as data. */
-    function plan(top, lower, isMuted) {
+    function plan(top, lower, isMuted, isHard) {
       var p = { top: null, lower: null };
-      if (isMuted || suspended) return p;
+      if (isHard || suspended) return p;
       if (phase === 'question') {
-        p.lower = { face: 'Hear again',
-          disabled: !(deps.questionLive && deps.questionLive()) };
+        p.lower = { face: 'Hear again', muted: isMuted,
+          disabled: isMuted ? false
+            : !(deps.questionLive && deps.questionLive()) };
       } else { // open | none: the steady post-arrival state
         var applies = !deps.applies || deps.applies();
         if (lower && applies) {
-          p.lower = { face: 'Hear again',
-            disabled: deps.locked ? !!deps.locked() : null };
+          p.lower = { face: 'Hear again', muted: isMuted,
+            disabled: isMuted ? false
+              : (deps.locked ? !!deps.locked() : null) };
         }
       }
       return p;
     }
     function applySeat(btn, seatPlan) {
       if (!btn) return;
-      if (!seatPlan) { btn.hidden = true; return; }
+      if (!seatPlan) {
+        btn.hidden = true;
+        btn.classList.remove('ss-seat-muted');
+        return;
+      }
       btn.hidden = false;
+      btn.classList.toggle('ss-seat-muted', !!seatPlan.muted);
       seatFace(btn, seatPlan.face);
       if (seatPlan.disabled !== null) btn.disabled = seatPlan.disabled;
     }
@@ -338,28 +362,69 @@
       ghost.innerHTML = '<svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-off"></use></svg>';
       note.insertBefore(ghost, note.firstChild);
     }
+    /* The failed tap's armed replay: the recovery runs
+     * on the tap; when the state heals, the render the
+     * heal triggers fires the seat, so the question
+     * replays into working sound — never into the mute
+     * that was just lifted, never twice. */
+    var pendingReplay = null;
+    function onSeatTap(event) {
+      var btn = event.currentTarget;
+      if (hardNow()) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (!mutedNow()) return;
+      if (failedNow()) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (deps.seatUnmute) deps.seatUnmute();
+        pendingReplay = btn;
+        return;
+      }
+      /* Soft mute: the door lifts the one global state
+       * synchronously, so the page's own handler (this
+       * same click, bubbling on) replays into sound. */
+      if (deps.seatUnmute) deps.seatUnmute();
+    }
+    [deps.top, deps.lower].forEach(function (btn) {
+      if (btn) btn.addEventListener('click', onSeatTap, true);
+    });
     function render() {
       var top = deps.top || null;
       var lower = deps.lower || null;
       var note = deps.note || null;
       var isMuted = mutedNow();
+      var isHard = hardNow();
       if (note) {
-        note.hidden = !isMuted;
-        if (isMuted) ensureGhost(note);
+        note.hidden = !isHard;
+        if (isHard) ensureGhost(note);
       }
       if (deps.speakingClass && lower) {
         lower.classList.toggle(deps.speakingClass,
           !isMuted && phase === 'question');
       }
-      var p = plan(top, lower, isMuted);
+      var p = plan(top, lower, isMuted, isHard);
       applySeat(top, p.top);
       applySeat(lower, p.lower);
+      if (pendingReplay && !isMuted && !isHard) {
+        var seat = pendingReplay;
+        pendingReplay = null;
+        seat.click();
+      } else if (pendingReplay && isHard) pendingReplay = null;
     }
     return {
       render: render,
-      setPhase: function (next) { phase = next; render(); },
+      setPhase: function (next) {
+        phase = next; pendingReplay = null; render();
+      },
       phase: function () { return phase; },
-      setSuspended: function (on) { suspended = !!on; render(); },
+      setSuspended: function (on) {
+        suspended = !!on;
+        if (suspended) pendingReplay = null;
+        render();
+      },
       suspended: function () { return suspended; }
     };
   }

@@ -90,6 +90,9 @@
       lower: deps.$(decoding ? 'decode-replay' : 'entry-replay'),
       note: deps.$(decoding ? 'decode-muted-note' : 'entry-muted-note'),
       muted: function () { return deps.soundToggle.effectiveMuted(); },
+      hardMuted: function () { return deps.soundToggle.hardMuted(); },
+      failed: function () { return deps.soundToggle.soundFailed(); },
+      seatUnmute: function () { deps.soundToggle.unmuteOrRecover(); },
       locked: deps.locked,
       applies: decoding
         ? function () { var c = deps.cur(); return !!c && c.stage <= 2; }

@@ -42,6 +42,23 @@
  * from failure never un-mutes, and no auto-retry ever
  * overrides a user mute.
  *
+ * THE TWO SILENCES (Matt, 2027-01-01): silence is two
+ * kinds with opposite treatment. The PARENT's silence —
+ * the Parental settings "Allow sound" choice, read
+ * through deps.allowed — is HARD: it closes the one
+ * sound gate (on()) over everything on the page, the
+ * toggle hides, and noise affordances hide with it; no
+ * play-surface tap lifts it. The KID's in-play mute
+ * (muted, above) is SOFT: affordances stand in their
+ * muted face, and a tap on one un-mutes globally through
+ * unmuteOrRecover and does its job. FAILED is neither:
+ * the recovery contract in unmuteOrRecover. The three
+ * Solve pages wire deps.allowed from the parent config;
+ * before that wiring the parent's choice was honoured
+ * by the arithmetic pages and Explore but never read
+ * here, so a parent's silence leaked on every Solve
+ * page.
+ *
  * THE TAP, decided by the state (the Dec 19 unavailable
  * behaviour, generalised): in failed, a tap RETRIES the
  * load (deps.retry — the detector re-judges the current
@@ -184,6 +201,50 @@
       } else update();
       notify();
     }
+    /* The unmute/recovery door as ONE local function, so
+     * the toggle, the arrival affordances (through the
+     * returned API) and the Ruling A arm below all run the
+     * same code: under a soft mute it un-mutes globally
+     * (the one state, never partial); under a failed
+     * verdict it runs the RESET retry, resolving only on
+     * demonstrated playback; under the parent's hard
+     * silence it does nothing — only the parent, in
+     * settings, lifts that. */
+    function unmuteOrRecover() {
+      if (!allowed()) return;
+      if (judged === 'failed') {
+        setJudged('pending');
+        if (deps.retry) deps.retry(true);
+        return;
+      }
+      if (judged === 'pending') {
+        if (deps.hurry) deps.hurry();
+        return;
+      }
+      if (!soundOn) unmute();
+    }
+    /* RULING A (Matt, 2027-01-01): under a kid (soft)
+     * mute, ANY tap on anything that would make noise
+     * with sound on un-mutes — answer keys included, one
+     * rule, no categories. The marker (data-sound-tap) is
+     * set at each sound-making control's builder; this
+     * ONE capture-phase arm runs the shared door before
+     * the control's own handler, so the tap then makes
+     * its sound. The arm fires only in the soft-mute
+     * state itself: the parent's hard silence never
+     * un-mutes from a play surface (allowed() closes the
+     * arm), and a failed verdict already has its own
+     * first-tap re-judgement above. */
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('click', function (event) {
+        if (soundOn || !allowed()) return;
+        if (!event || !event.target ||
+            typeof event.target.closest !== 'function') return;
+        var marked = event.target.closest('[data-sound-tap]');
+        if (!marked || marked.disabled) return;
+        unmuteOrRecover();
+      }, true);
+    }
     var btn = deps.button();
     if (btn) btn.addEventListener('click', function () {
       var st = state();
@@ -210,10 +271,32 @@
       notify();
     });
     return {
-      on: function () { return soundOn; }, update: update, state: state,
+      /* on() is the ONE sound gate every consumer reads:
+       * the parent's hard silence (deps.allowed — the
+       * Parental settings "Allow sound" choice) closes it
+       * over the session preference, so no voice, song or
+       * affordance on the page can sound under it. */
+      on: function () { return allowed() && soundOn; },
+      update: update, state: state,
       /* effectiveMuted — the ONE shared derived state the
-       * arrival controls key their muted rendering on. */
-      effectiveMuted: function () { return !soundOn || judged === 'failed'; },
+       * arrival controls key their muted rendering on:
+       * the kid's soft mute, a failed verdict, or the
+       * parent's hard silence. hardMuted separates the
+       * hard kind: under it affordances hide; under the
+       * soft kinds they stand in their muted face. */
+      effectiveMuted: function () {
+        return !soundOn || judged === 'failed' || !allowed();
+      },
+      hardMuted: function () { return !allowed(); },
+      /* The unmute/recovery door the sound icon's own
+       * tap runs, exposed for the other noise affordances
+       * (Sing, Hear again): under a soft mute it un-mutes
+       * globally (the one state, never partial); under a
+       * failed verdict it runs the same RESET retry,
+       * resolving only on demonstrated playback; under
+       * the parent's hard silence it does nothing — only
+       * the parent, in settings, lifts that. */
+      unmuteOrRecover: unmuteOrRecover,
       /* The detector's one landing slot (solve-sound-
        * judge.js); setSoundFailed is its boolean face,
        * kept for the arrival-controls guard's pins. */

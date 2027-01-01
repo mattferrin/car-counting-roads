@@ -65,7 +65,16 @@
     /* The failed tap's retry and the loading tap's hurry
      * (solve-sound.js): both reach the ONE detector. */
     retry: function (reset) { if (countNext) countNext.retrySound(reset); },
-    hurry: function () { if (countNext) countNext.hurrySound(); }
+    hurry: function () { if (countNext) countNext.hurrySound(); },
+    /* The parent's hard silence (Parental settings →
+     * Allow sound): the toggle's allowed gate. */
+    allowed: function () {
+      try {
+        var cfg = window.QuestProfiles &&
+          window.QuestProfiles.loadConfig(location.pathname).config;
+        return !cfg || cfg.soundAllowed !== false;
+      } catch (e) { return true; }
+    }
   });
   function soundOn() { return soundToggle.on(); }
 
@@ -151,7 +160,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }
   });
   var party = solveParty.party;
   var currentTheme = solveParty.currentTheme;
@@ -188,6 +197,8 @@
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
     songMuted: function () { return soundToggle.effectiveMuted(); },
+    songHardMuted: function () { return soundToggle.hardMuted(); },
+    songUnmute: function () { soundToggle.unmuteOrRecover(); },
     /* The strip Undo's return visit: available while one of
      * this page's own exercises is in progress; leaving it
      * resumes this exercise. */

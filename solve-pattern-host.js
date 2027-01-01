@@ -94,6 +94,12 @@
       patternSongMuted: function () {
         return !!(deps.songMuted && deps.songMuted());
       },
+      patternSongHardMuted: function () {
+        return !!(deps.songHardMuted && deps.songHardMuted());
+      },
+      patternSongUnmute: function () {
+        if (deps.songUnmute) deps.songUnmute();
+      },
       /* The strip Undo's return visit, hosted: presenting
        * the visit is the binding's own entry — the same
        * contract the Solve controllers fulfil through

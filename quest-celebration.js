@@ -857,23 +857,41 @@
    * two faces driven by the song's REAL state through the
    * owner's facade (opts.song: playing / start / stop) —
    * never by tap bookkeeping:
-   *   singing (filled notes, a gentle pulse on the icon):
-   *     the song is really playing; a tap stops it.
-   *   quiet (outline notes): a tap plays the song from the
-   *     top — restart is always from the top; a start that
-   *     fails leaves this face standing, so the control
-   *     never wears a singing face over silence.
-   * While the owner's muted() holds (sound off or failed —
-   * the shared effectiveMuted where the surface has one)
-   * the control is ABSENT (.qc-sing-absent): it is never an
-   * un-mute path, and the failed-sound machinery owns the
-   * note. opts.active() is the owner's standing gate (the
-   * visit stands, the presentation stands); absence is a
-   * class, never the hidden attribute, so an owner's own
-   * parking (the Power pill's title-row park) composes with
-   * it instead of fighting it. The face re-derives on a
-   * light poll while the button is connected — the same
-   * poll discipline the framing gate keeps — and on every
+   *   singing (the STOP face — the same kid wearing a solid
+   *     stop square where the notes were, the label reading
+   *     Stop, a gentle pulse on the icon): the song is
+   *     really playing; a tap stops it. The face must say
+   *     "this stops it" to a child who cannot read — filled
+   *     vs outline notes did not (Matt's device,
+   *     2027-01-01: the singing face still read as Sing),
+   *     so the singing face differs in SHAPE, not just fill.
+   *   quiet (outline notes, the label reading Sing): a tap
+   *     plays the song from the top — restart is always
+   *     from the top; a start that fails leaves this face
+   *     standing, so the control never wears a stop face
+   *     over silence.
+   * PRESENCE (Matt, 2027-01-01, the two-silences rule):
+   * the control stands in EVERY sound state but one.
+   * Under the parent's HARD silence (opts.hardMuted —
+   * the Parental settings "Allow sound" choice) it is
+   * ABSENT (.qc-sing-absent), like every noise
+   * affordance. Under the kid's SOFT mute or a FAILED
+   * verdict (opts.muted) it stands in its MUTED face —
+   * the quiet icon dimmed flat, the label still Sing —
+   * and a tap runs the owner's unmute door (opts.unmute:
+   * the same unmute/recovery the sound icon performs):
+   * a soft mute lifts globally and the song starts from
+   * the top; a failed verdict retries, and the song
+   * starts if the state heals inside the judgement
+   * window. It never pretends: no heal, no song, and the
+   * muted face stands. opts.active() is the owner's
+   * standing gate (the visit stands, the presentation
+   * stands); absence is a class, never the hidden
+   * attribute, so an owner's own parking (the Power
+   * pill's title-row park) composes with it instead of
+   * fighting it. The face re-derives on a light poll
+   * while the button is connected — the same poll
+   * discipline the framing gate keeps — and on every
    * tap; singRefresh() lets an owner re-derive on demand.
    * The invitation pulse is a declared property of the two
    * lesson-completion seats only: a seat built with
@@ -895,20 +913,44 @@
     btn.type = 'button';
     btn.className = (opts.className ? opts.className + ' ' : '') + 'qc-sing';
     btn.innerHTML = singIconHtml() + '<span class="qc-sing-label">Sing</span>';
+    var labelEl = btn.querySelector('.qc-sing-label');
     function probe(fn) {
       try { return !!fn(); } catch (e) { return false; }
     }
+    var pendingStartUntil = 0;
     function refresh() {
-      var absentNow = probe(function () { return opts.muted && opts.muted(); }) ||
+      var absentNow =
+        probe(function () { return opts.hardMuted && opts.hardMuted(); }) ||
         (opts.active ? !probe(function () { return opts.active(); }) : false);
       btn.classList.toggle('qc-sing-absent', absentNow);
       var singing = !absentNow &&
         probe(function () { return song.playing && song.playing(); });
-      btn.dataset.singFace = singing ? 'singing' : 'quiet';
+      var mutedNow = !absentNow && !singing &&
+        probe(function () { return opts.muted && opts.muted(); });
+      /* A muted tap armed a start: if the state healed
+       * inside the window, sing from the top; if the
+       * window lapses unhealed, the arm drops — the
+       * muted face was the honest outcome. */
+      if (pendingStartUntil && !absentNow) {
+        if (singing) pendingStartUntil = 0;
+        else if (!mutedNow && Date.now() <= pendingStartUntil) {
+          pendingStartUntil = 0;
+          if (song.start) song.start();
+          singing = probe(function () {
+            return song.playing && song.playing();
+          });
+          mutedNow = !singing &&
+            probe(function () { return opts.muted && opts.muted(); });
+        } else if (Date.now() > pendingStartUntil) pendingStartUntil = 0;
+      }
+      btn.dataset.singFace = singing ? 'singing'
+        : mutedNow ? 'muted' : 'quiet';
       btn.classList.toggle('qc-sing-singing', singing);
+      btn.classList.toggle('qc-sing-muted', mutedNow);
       var use = btn.querySelector('use');
       if (use) use.setAttribute('href',
-        singing ? '#lt-controls-sing' : '#lt-controls-sing-quiet');
+        singing ? '#lt-controls-sing-stop' : '#lt-controls-sing-quiet');
+      if (labelEl) labelEl.textContent = singing ? 'Stop' : 'Sing';
       btn.setAttribute('aria-label',
         singing ? 'Stop the song' : (opts.ariaLabel || 'Play the song'));
     }
@@ -927,7 +969,14 @@
       if (btn.classList.contains('qc-sing-absent')) return;
       btn.classList.remove('qc-sing-inviting');
       if (probe(function () { return song.playing && song.playing(); })) {
+        pendingStartUntil = 0;
         if (song.stop) song.stop();
+      } else if (probe(function () { return opts.muted && opts.muted(); })) {
+        /* The muted tap: run the owner's unmute door —
+         * the sound icon's own path — and arm the start;
+         * refresh() sings if the state heals in window. */
+        if (opts.unmute) opts.unmute();
+        pendingStartUntil = Date.now() + 4000;
       } else if (song.start) song.start();
       refresh();
     });
@@ -1614,68 +1663,6 @@
     var songRetired = false;
     var songTimer = null;
     var presentSeq = 0;
-    /* The celebration's Sing (Matt, approved 2026-12-31):
-     * the shared song control seated in the banner before
-     * its Next, riding the celebrationSong hooks. Its two
-     * presses are the celebration's own: while the closing
-     * song sounds, a press stops the SONG only (the owner's
-     * stop hook) — the party visuals stand and the moment
-     * does not re-run for a stop; while quiet, a press
-     * replays the whole celebration from the top — this
-     * presentation again (present with the standing
-     * options) and its song with it. It stands exactly
-     * while a presentation stands (a stage is set and no
-     * pattern visit stands over it — the visit carries its
-     * own Sing), retires when the presentation is cancelled
-     * (Next, by leaving), and is absent under the owner's
-     * singMuted (sound off or failed). No invitation pulse:
-     * the pulse belongs to the two lesson-completion seats.
-     * Built once, at the controller's birth; the
-     * component's poll keeps its face true. */
-    var lastPresentOpts = null;
-    var celebSing = null;
-    if (hooks.celebrationSong && hooks.banner) {
-      celebSing = buildSing(doc, {
-        className: 'qc-sing-celebration',
-        ariaLabel: 'Play the celebration song',
-        song: {
-          playing: function () {
-            try { return !!hooks.celebrationSong.isPlaying(); }
-            catch (e) { return false; }
-          },
-          start: function () {
-            /* The replay goes through the owner's own
-             * present door when it offers one: re-presenting
-             * is the owner's act (its interrupt latch re-arms
-             * and the song's claim resets there — a raw
-             * present() here would sing nothing). The bare
-             * present + trigger is the fallback for an owner
-             * with no such door. */
-            if (hooks.celebrationReplay) {
-              try { hooks.celebrationReplay(); } catch (e) {}
-              return;
-            }
-            if (!lastPresentOpts) return;
-            present(lastPresentOpts);
-            playCelebrationSong();
-          },
-          stop: function () {
-            if (hooks.celebrationSong.stop) {
-              try { hooks.celebrationSong.stop(); } catch (e) {}
-            }
-          }
-        },
-        muted: function () {
-          try { return !!(hooks.singMuted && hooks.singMuted()); }
-          catch (e) { return false; }
-        },
-        active: function () {
-          return !!stage &&
-            !(doc.body && doc.body.classList.contains('pattern-entry'));
-        }
-      });
-      seatSing(doc, celebSing, null);
-    }
 
     function stopBeatDance() {
       if (songTimer) { root.clearTimeout(songTimer); songTimer = null; }
@@ -2361,12 +2348,11 @@
      * presentRequired() observes the meaningful beat. */
     function present(opts) {
       opts = opts || {};
-      lastPresentOpts = opts;
-      /* The stage this presentation builds may land in the
-       * banner after the Sing's birth seat; re-seat so the
-       * control stands immediately before Next in the
-       * presented row, as the completion seats do. */
-      if (celebSing) seatSing(doc, celebSing, null);
+      /* Every present draws fresh from the selector (One
+       * Sing, Matt Jan 1: the celebration carries no Sing
+       * seat and no replay door survives, so there is no
+       * re-presentation to keep identical — a present is a
+       * new win's celebration, drawn new). */
       cancelStage();
       songRetired = false;
       songAttempted = false;

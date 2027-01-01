@@ -114,6 +114,15 @@
     button: function () { return $('sound-toggle'); },
     voices: function () { return voices; },
     party: function () { return party; },
+    /* The parent's hard silence (Parental settings →
+     * Allow sound): the toggle's allowed gate. */
+    allowed: function () {
+      try {
+        var cfg = window.QuestProfiles &&
+          window.QuestProfiles.loadConfig(location.pathname).config;
+        return !cfg || cfg.soundAllowed !== false;
+      } catch (e) { return true; }
+    },
     retry: function (reset) { if (shapeStage) shapeStage.retrySound(reset); },
     hurry: function () { if (shapeStage) shapeStage.hurrySound(); }
   });
@@ -158,7 +167,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }
   });
   var party = solveParty.party;
   function hideCelebration() { solveParty.hideCelebration(); }
@@ -185,6 +194,8 @@
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
     songMuted: function () { return soundToggle.effectiveMuted(); },
+    songHardMuted: function () { return soundToggle.hardMuted(); },
+    songUnmute: function () { soundToggle.unmuteOrRecover(); },
     returnAvailable: function () { return !!cur && !cur.complete; },
     onReturnVisit: function () { $('encounter').hidden = true; $('chant-replay').hidden = true; }
   }) : null;
@@ -220,6 +231,9 @@
   var arrivalControls = window.SolveFraming ? window.SolveFraming.arrivalControls({
     top: null, lower: $('chant-replay'), note: $('sq-muted-note'),
     muted: function () { return soundToggle.effectiveMuted(); },
+    hardMuted: function () { return soundToggle.hardMuted(); },
+    failed: function () { return soundToggle.soundFailed(); },
+    seatUnmute: function () { soundToggle.unmuteOrRecover(); },
     locked: function () { return !!(resultLock || replayLock); },
     applies: function () {
       return !!(cur && !cur.complete);
@@ -397,6 +411,7 @@
       var s = Bank.shape(item.id);
       var b = el('button', 'sq-choice');
       b.type = 'button';
+      b.dataset.soundTap = '';
       b.dataset.shapeId = item.id;
       b.setAttribute('aria-label', cap(s.name));
       b.innerHTML = Bank.svgFor(s);
@@ -418,6 +433,7 @@
        * label, data-shape id and spoken name are the one trio item's. */
       var b = el('button', 'sq-chip', s.name);
       b.type = 'button';
+      b.dataset.soundTap = '';
       b.dataset.shapeId = item.id;
       b.setAttribute('aria-label', cap(s.name));
       b.addEventListener('click', function () { onNameTap(item.id, b); });

@@ -251,6 +251,39 @@ async function settle(promise, limit) {
     w.close();
   }
 
+  /* ---- every present draws fresh (One Sing, Matt Jan 1) ----
+   * The celebration carries no Sing seat and no replay door
+   * survives, so nothing re-presents a standing composition:
+   * each present consults the selector, whose recents are
+   * excluded — two successive presents never stage the same
+   * composition back to back. */
+  {
+    const dom = new JSDOM('<!DOCTYPE html><body><div id="celebrate-banner"></div>' +
+      '<svg><symbol id="car-gold" viewBox="0 0 44 26"></symbol>' +
+      '<symbol id="mermaid-teal" viewBox="0 0 460 266"></symbol></svg></body>',
+      { url: 'https://example.test/test/addition-quest.html', runScripts: 'outside-only' });
+    const w = dom.window, d = w.document;
+    activeVt = installVirtualTime(w);
+    w.eval(read('little-treasures.js'));
+    w.eval(read('quest-celebration.js'));
+    const QC = w.QuestCelebration;
+    const ctx = fakeCtx();
+    const controller = QC.createController({
+      banner: d.getElementById('celebrate-banner'),
+      soundOn: () => true,
+      audioContext: () => ctx,
+      reducedMotion: () => true,
+      seed: 11
+    });
+    const first = controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve() });
+    const second = controller.present({ kind: 'ordinary', theme: 'cars',
+      ready: Promise.resolve() });
+    assert(first && second && first !== second,
+      'fresh draw: successive presents stage new compositions');
+    w.close();
+  }
+
   /* ---- guaranteed seasonal-music slot ----
    * Holiday music always gets its own moment, sequenced after
    * the victory motif, exactly once, never overlapping. */
