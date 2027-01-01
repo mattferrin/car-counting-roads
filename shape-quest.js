@@ -159,7 +159,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }
   });
   var party = solveParty.party;
   function hideCelebration() { solveParty.hideCelebration(); }

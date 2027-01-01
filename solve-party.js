@@ -83,6 +83,12 @@
     var party = root.WordQuestCelebration.create({
       banner: deps.banner, cheer: deps.cheer, next: deps.next,
       soundOn: deps.soundOn,
+      /* The visit judgement's doors (2026-12-31): the
+       * page's detector, forwarded to the party that
+       * makes the visit's song attempt — see
+       * solve-sound-judge.js judgeVisit/clearVisit. */
+      visitJudge: deps.visitJudge,
+      visitJudgeClear: deps.visitJudgeClear,
       theme: currentTheme, reducedMotion: reducedMotion
     });
     root.addEventListener('pagehide', function () {

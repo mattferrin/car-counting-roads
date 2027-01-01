@@ -16,7 +16,12 @@
  *   shapes. The pattern row dances; the page is the song's
  *   animated home. Selection is forgiving and undoable,
  *   nothing is scored, and Next works with no pick. Next is
- *   Begin: the song stops that instant. If the child is slow
+ *   Begin: the song stops that instant. A pattern pick
+ *   stops it too (Matt, 2026-12-31): the pick is the
+ *   visit's quiet signal — a tap a child knows she can
+ *   undo, and the way to stop the music without muting
+ *   the whole app; unpicking does not restart it, and the
+ *   song never resumes on that visit. If the child is slow
  *   the song ends on its own and the pattern page waits
  *   quietly — the song's length is a ceiling, never a floor.
  *

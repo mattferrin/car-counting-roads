@@ -2758,6 +2758,18 @@
      * re-render — the flip is the feedback. */
     function onPatternPick(icon) {
       if (!patternVisitActive()) return;
+      /* A pick stops the visit's song (Matt, 2026-12-31):
+       * kids need a reliable way to stop the music that
+       * is not muting the whole app, and a pick is a tap
+       * they know they can undo — so the pick is the
+       * visit's quiet signal, here in the one pick handler
+       * every Solve page's visit shares. The stop rides
+       * the visit's own stop door (the transport fade
+       * claims the visit's scope and spends any owed
+       * attempt), so unpicking cannot restart the song
+       * and no later beat of this visit revives it; the
+       * next visit attempts fresh, as always. */
+      stopVisitSong();
       patternPlayMutate(function (play) {
         return PP.stashPick(play, icon, patternVisitKey);
       });

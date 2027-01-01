@@ -467,6 +467,56 @@ function world(opts) {
     checks++;
   }
 
+  // The visit truth (Matt's device report, 2026-12-31
+  // 21:42 — open the app, tap Play, tap Solve, the
+  // pattern page comes up): a visit whose song attempt
+  // died against a locked context still painted 'ready',
+  // WORKING over total silence, because the painted
+  // state derived from the decoded voices alone and the
+  // visit's song never entered it. While a visit-scoped
+  // attempt stands unproven (never started, never played
+  // out) the state caps at 'loading'; the unlock that
+  // starts the owed song lifts the cap on demonstrated
+  // playback, and a scope that is no longer a visit is
+  // never capped.
+  {
+    const w = world({});
+    const load = w.audio.preloadClips();
+    const ctx = w.audio.ensureAudioCtx();
+    let gesture = false;
+    const realResume = ctx.resume.bind(ctx);
+    /* The iOS refusal shape: resume() resolves and the
+     * state never changes, until a real gesture lands. */
+    ctx.resume = function () {
+      return gesture ? realResume() : Promise.resolve();
+    };
+    await Promise.all(load);
+    assert.equal(w.audio.spritesDecoded(), true);
+    w.audio.setJingleExercise('visit-face');
+    w.audio.resetFindOutWhyClaim();
+    const attempt = w.audio.playFindOutWhy();
+    await sleep(3200); // the defer window runs out: the attempt dies owed
+    assert.equal(attempt.started, false,
+      'visit cap: the attempt never started on the locked context');
+    assert.equal(w.audio.soundState(), 'loading',
+      'visit cap: the unproven visit caps the face at loading — never WORKING over silence');
+    gesture = true;
+    w.audio.resetUnlock(); // the tap's own door, as soundTap's hurry runs it
+    await w.audio.unlockAudio();
+    await sleep(300);
+    /* The owed retry is a NEW attempt handle (the dead
+     * one stays unstarted forever): the source start in
+     * the log is the song sounding. */
+    assert.equal(w.log.starts.length >= 1, true,
+      'visit cap: the first real unlock starts the owed song');
+    assert.equal(w.audio.soundState(), 'ready',
+      'visit cap: demonstrated playback lifts the cap');
+    w.audio.setJingleExercise('cq-1-2');
+    assert.equal(w.audio.soundState(), 'ready',
+      'visit cap: an exercise scope is never capped');
+    checks++;
+  }
+
   console.log('Quest audio policy passed: ' + checks + ' cases — cold/one-voice/' +
     'unlock/decode silence, mid-sequence lock, cache policy, missing/' +
     'transient recovery, interruption, mute/stale, early handoff, ' +
