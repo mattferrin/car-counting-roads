@@ -2478,7 +2478,15 @@
        * display-only. Landed icons on the strip are never
        * enlarged or ringed — their moment was the pattern
        * step. */
-      if (!visit && play.stash) {
+      /* The strip is a direct transcription of the ONE
+       * derived strip state (patternStripState, below):
+       * which slot stands, which return face — if any —
+       * sits beside it. The renderer asks no gate
+       * questions of its own, so what it draws and what
+       * the shelf's seat (shelfToStrip, reading the same
+       * state) keeps can never diverge. */
+      var stripState = visit ? null : patternStripState(play);
+      if (!visit && stripState.slot === 'pending') {
         var pending = patternPlaySlot();
         pending.classList.add('pattern-play-pending');
         pending.innerHTML = patternIconHtml(play.stash,
@@ -2496,38 +2504,28 @@
          * Redo arrow work exactly as they did on the first
          * visit. No palette and no control row ever render
          * on the strip. */
-        if (patternReturnVisitAvailable()) {
+        if (stripState.returnFace === 'undo') {
           seq.appendChild(patternStripUndoButton(play));
         }
-      } else if (!visit && play.redoIcon) {
+      } else if (!visit && stripState.slot === 'blank') {
+        /* The blank circle: a held landed redo, a held
+         * cancelled stash, or this exercise's unresolved
+         * slot — the state derivation has already decided
+         * which, and whether the Redo return stands beside
+         * it. The return face exists only as a field of
+         * that same state, so a circle can never render
+         * with the wrong control, and a state whose slot
+         * stands can never render as an empty row: on a
+         * Power lesson, whose challenge closes the return
+         * but not the display, the circle rides buttonless
+         * (Matt's device report, 2026-12-31 — before the
+         * derivation carried the display, the sequence
+         * rendered empty there and the seated shelf stood
+         * as a blank pale box). */
         seq.appendChild(patternPlaySlot());
-      } else if (!visit && patternRedoReturnAvailable()) {
-        /* The unresolved slot (Matt, 2026-12-30, superseding
-         * the 2026-12-26 no-stash-no-button pin): the
-         * circle stands EMPTY on the strip — she continued
-         * past this exercise's pattern visit without
-         * picking, or she picked and undid it, leaving a
-         * cancelled stash behind — and the return is
-         * symmetric: the same seat carries the button's
-         * other face, Redo, which takes her back to that
-         * visit to MAKE the pick (see onPatternStripRedo).
-         * An accidental Continue no longer costs the
-         * exercise its pattern slot while a made pick
-         * could be taken back, and neither does an undo
-         * that emptied the slot. A cancelled stash earns
-         * this button too: the visit it opens receives the
-         * held piece on its own put-back, as after a strip
-         * Undo. Only a held LANDED redo (the branch above)
-         * never earns it: that put-back waits for the next
-         * pattern step, as it always has. */
-        seq.appendChild(patternPlaySlot());
-        seq.appendChild(patternStripRedoButton(play));
-      } else if (!visit && play.stashHeld) {
-        /* A cancelled stash whose gates are closed right
-         * now (a presentation owns the screen, say): the
-         * blank circle still rides the strip, buttonless
-         * until the gates open again. */
-        seq.appendChild(patternPlaySlot());
+        if (stripState.returnFace === 'redo') {
+          seq.appendChild(patternStripRedoButton(play));
+        }
       }
       /* Controls live ONLY at the pattern step (Matt,
        * 2026-12-25 15:43, device report on c61c064): the
@@ -2850,7 +2848,8 @@
      * scheduler state — the only state it touches is the
      * pattern-play stash itself. Declared exclusions, each
      * the same shape as an existing visit gate, and shared
-     * by BOTH faces through the one gates function below:
+     * by BOTH faces through the one strip-state
+     * derivation below:
      * no return visit while a Power lesson/practice
      * challenge owns the screen (its panel is not a board
      * exercise), none inside an inverse pair (the visit
@@ -2870,8 +2869,9 @@
      * patternRedoReturnAvailable. And the window itself
      * closes at completion: once the slot's exercise has
      * completed/celebrated, neither face shows for it —
-     * that exclusion lives in the gates function itself
-     * (patternSlotSettled), not in either face's
+     * that exclusion lives in the derivation's gates
+     * themselves (patternSlotSettled, read once in
+     * patternStripGates), not in either face's
      * availability, so no page or branch can reopen it. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
@@ -2897,65 +2897,112 @@
      * A soft-lock. The next pattern visit is one Continue
      * away, so closing the window costs no opportunity. */
     var patternSlotSettled = false;
-    function patternJourneyReturnable() {
-      return !!(session && session.journey && session.journey.active &&
-        !session.journey.active.inverse &&
+    /* The strip state's gates, computed ONCE (Matt,
+     * 2026-12-30/31): every consumer of the pattern strip —
+     * the renderer, the shelf's seat, and both return
+     * handlers — reads the single derivation below, so the
+     * questions "does the slot stand?", "may a return run
+     * from it?" and "does it earn the strip?" can never be
+     * answered in two places and drift. The gates come in
+     * exactly two strengths, differing in exactly one
+     * clause:
+     *   displayOpen — an exercise stands under the strip
+     *     (pattern play live, the slot not settled by a
+     *     completed/celebrated exercise — patternSlotSettled,
+     *     above — and, on the Solve pages, the journey's
+     *     own active exercise outside an inverse pair, a
+     *     presentation or a review; on a subject page
+     *     hosting the shared session, the page's own
+     *     declaration of an in-progress exercise through
+     *     the host hook instead);
+     *   returnOpen — displayOpen, plus the one clause
+     *     that is about the SURFACE rather than the slot:
+     *     no return visit while a Power challenge owns
+     *     the screen (its panel is not a board exercise).
+     * A Power lesson therefore closes the return but not
+     * the display: its slot is as real as any exercise's
+     * (a Power landing lands a stash like any other win),
+     * and it rides the strip buttonless rather than
+     * vanishing — Matt's device report, 2026-12-31, build
+     * 445b602, where the lesson's strip rendered as a
+     * blank pale box beside the same bar's empty circle
+     * on every sibling page. */
+    function patternStripGates() {
+      var journey = session && session.journey;
+      var active = journey && journey.active;
+      var journeyStanding = !!(active && !active.inverse &&
         !(root.InverseQuest && root.InverseQuest.preview) &&
-        !challenge && !session.journey.presentation &&
-        !reviewPending());
-    }
-    /* The gates EVERY strip return passes, whichever face
-     * it wears (Matt, 2026-12-30: the gates that exclude
-     * the stash Undo apply identically to the empty slot's
-     * Redo — one gates function, so the two faces can never
-     * diverge): pattern play live, the slot not settled by
-     * a completed/celebrated exercise (patternSlotSettled,
-     * above), and a resumable exercise standing under the
-     * strip — on the Solve pages the journey's own active
-     * exercise, outside a Power challenge, an inverse
-     * pair, a presentation or a review; on a subject page
-     * hosting the shared session (Solve Pattern Host),
-     * which has no journey exercise to resume, the page's
-     * own declaration of an in-progress exercise through
-     * the host hook instead. */
-    function patternReturnGatesOpen() {
-      var hostOk = !!(hooks.hostPatternReturnAvailable &&
+        !journey.presentation && !reviewPending());
+      var hostStanding = !!(hooks.hostPatternReturnAvailable &&
         hooks.hostPatternReturnAvailable());
-      return !!(patternPlayEnabled() && !patternSlotSettled &&
-        (patternJourneyReturnable() || hostOk));
+      var live = patternPlayEnabled() && !patternSlotSettled;
+      return {
+        displayOpen: !!(live && (journeyStanding || hostStanding)),
+        returnOpen: !!(live &&
+          ((journeyStanding && !challenge) || hostStanding))
+      };
+    }
+    /* The ONE derived strip state: a closed outcome —
+     * which slot stands ('pending' with the stash inside
+     * it, 'blank', or none), which return face sits beside
+     * it ('undo', 'redo', or none), and whether the play
+     * state earns the strip its seat (hasContent). Every
+     * branch is decided here and nowhere else:
+     *   a standing stash fills its circle, and earns the
+     *     Undo return exactly when the return gates stand
+     *     and no landed redo is held;
+     *   a held landed redo leaves the circle blank and
+     *     earns NO face — its put-back waits for the next
+     *     pattern step, as it always has;
+     *   an unresolved slot (no stash, no landed redo —
+     *     she continued past the visit without picking, or
+     *     picked and undid it, leaving a cancelled stash
+     *     behind) earns the Redo return exactly when the
+     *     return gates stand: a cancelled stash is NOT an
+     *     exclusion (Matt, 2026-12-30 device report — the
+     *     visit the return opens receives the held piece
+     *     on its own put-back, as after a strip Undo);
+     *   a held cancelled stash whose gates are closed
+     *     still leaves the circle standing, buttonless;
+     *   and an unresolved slot whose only closed gate is
+     *     the Power challenge stands the same way, through
+     *     displayOpen — the state, not a renderer branch,
+     *     is what keeps a seated strip from ever rendering
+     *     empty in that state. */
+    function patternStripState(play) {
+      if (!play) {
+        return { slot: 'none', returnFace: null, hasContent: false };
+      }
+      if (play.stash) {
+        return { slot: 'pending',
+          returnFace: !play.redoIcon &&
+            patternStripGates().returnOpen ? 'undo' : null,
+          hasContent: true };
+      }
+      if (play.redoIcon) {
+        return { slot: 'blank', returnFace: null, hasContent: true };
+      }
+      var gates = patternStripGates();
+      if (gates.returnOpen) {
+        return { slot: 'blank', returnFace: 'redo', hasContent: true };
+      }
+      if (play.stashHeld || gates.displayOpen) {
+        return { slot: 'blank', returnFace: null, hasContent: true };
+      }
+      return { slot: 'none', returnFace: null,
+        hasContent: play.icons.length > 0 };
     }
     function patternReturnVisitAvailable() {
-      var play = patternPlayState();
-      return !!(play && play.stash && !play.redoIcon &&
-        patternReturnGatesOpen());
+      return patternStripState(patternPlayState()).returnFace === 'undo';
     }
-    /* The empty slot's return (Matt, 2026-12-30): no stash
-     * stands for this exercise — its slot is unresolved,
-     * however it got that way: she continued past its
-     * pattern visit without picking, OR she picked and
-     * undid it, at the visit or inside a return visit,
-     * leaving a cancelled stash (stashHeld) behind. A
-     * cancelled stash is NOT an exclusion: it is this
-     * exercise's own pick set aside, and the return visit
-     * it opens already knows how to receive it — the
-     * visit's own button wears the put-back for the held
-     * piece on arrival, exactly as after a strip Undo.
-     * (The earlier draft excluded stashHeld alongside the
-     * landed redo, and Matt's device report caught it:
-     * pick, return, pick differently, undo, leave empty —
-     * and the resumed exercise offered no return at all,
-     * because the undo's cancelled stash swallowed it.)
-     * The one held state that stays excluded is the
-     * landed redo (redoIcon): an undone LANDED icon is
-     * one of the return's four declared gates — its
-     * put-back waits for the next pattern step, exactly
-     * as it did before this amendment. Wherever the stash
-     * case passes these gates, the empty case passes the
-     * very same ones. */
+    /* The empty slot's return is the same derivation's
+     * other face — not a second availability rule: wherever
+     * the stash case earns its Undo, the empty case earns
+     * its Redo, and wherever either is excluded, both are.
+     * Parity is not a convention here; there is only the
+     * one state to read. */
     function patternRedoReturnAvailable() {
-      var play = patternPlayState();
-      return !!(play && !play.stash && !play.redoIcon &&
-        patternReturnGatesOpen());
+      return patternStripState(patternPlayState()).returnFace === 'redo';
     }
     /* The strip Undo: the pattern step's own button face
      * (patternUndoButton, Undo mode — a standing stash is
@@ -3663,28 +3710,23 @@
        * with nothing earned and nothing chosen shows nothing
        * during an unplanned/forced problem: its examples and
        * holes would claim this win continues the pattern. */
+      var stripPlay = patternPlayState();
       var hasContext = PV.activeEvents(session.pattern).length > 0 ||
         !!session.pattern.pendingChoice ||
-        (patternPlayState() && (patternPlayState().icons.length > 0 ||
-          /* A standing stash IS strip context (decision B):
-           * the pending symbol rides its circle during the
-           * exercise it was chosen for — including the very
-           * first cycle, before anything has landed. A held
-           * redo (landed or stash) likewise keeps the strip:
-           * its blank circle and Redo button live there. */
-          !!patternPlayState().stash || !!patternPlayState().stashHeld ||
-          !!patternPlayState().redoIcon ||
-          /* The unresolved slot is strip context too (Matt,
-           * 2026-12-30): no stash stands and nothing is held,
-           * but this exercise's pattern slot is still open —
-           * its blank circle and the Redo return ride the
-           * strip, including the very first cycle, before
-           * anything has landed, exactly as a standing stash
-           * does. The availability predicate carries the
-           * return's gates, so states where no return may
-           * show (a Power challenge, an inverse pair, a
-           * presentation) earn no strip from this clause. */
-          patternRedoReturnAvailable()));
+        /* The play state's strip context is the derived
+         * state's own hasContent (patternStripState): landed
+         * icons, a standing stash in its circle (decision B —
+         * including the very first cycle, before anything
+         * has landed), a held redo's blank circle, and the
+         * unresolved slot while it stands — including on a
+         * Power lesson, whose challenge closes the return
+         * but not the display (Matt, 2026-12-30/31). The
+         * seat is earned by exactly what the renderer will
+         * transcribe from that same state, never by a
+         * second reading of the raw fields that could
+         * drift from it: a strip this seat keeps is a strip
+         * with something in it, by construction. */
+        (stripPlay && patternStripState(stripPlay).hasContent);
       if (!hasContext) { shelfToBanner(); return; }
       patternStrip.hidden = false;
       if (shelf.parentNode !== patternStrip) patternStrip.appendChild(shelf);
