@@ -71,7 +71,7 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh' },
   { id: 'reading-stage4', label: 'Word Solve — PIG stage 4, whole word',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=stage4' },
-  { id: 'reading-naked', label: 'Word Solve — naked word, SUN mastered',
+  { id: 'reading-naked', label: 'Word Solve — naked word, SUN mastered, bare word to say',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=naked' },
   { id: 'reading-shift', label: 'Word Solve — Shift armed',
     link: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=shift' },

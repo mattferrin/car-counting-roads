@@ -35,6 +35,14 @@
     S.$('mic-btn').disabled = false;
     S.$('captions').textContent = '';
     S.$('scaffold-pic').hidden = true;
+    /* The question card's own picture (#pic-zone) belongs
+     * to the encounter surface: a normal encounter leaves
+     * it standing, and the naked word must stand with
+     * NOTHING — no picture — so the naked start puts it
+     * away too, whatever stood before. (The scaffold
+     * picture above is this surface's own, and it alone
+     * may fade in, on a "Not yet".) */
+    S.$('pic-zone').hidden = true;
     S.$('scaffold-use').setAttribute('href', '#' + S.cur().word.pic);
     S.renderEquation(false);
   }
