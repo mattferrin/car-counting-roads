@@ -62,20 +62,25 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
  * find and a child has no reason to tap. Opening it restores the
  * full polished card above. */
 .parent-settings:not([open]){background:transparent;border-color:transparent;box-shadow:none;padding:0 20px;margin-top:34px;overflow:visible}
-.parent-settings:not([open]) summary{width:fit-content;margin:0 auto;justify-content:center;min-height:44px;padding:4px 10px;gap:6px}
+.parent-settings:not([open]) > summary{width:fit-content;margin:0 auto;justify-content:center;min-height:44px;padding:4px 10px;gap:6px}
 .parent-settings:not([open]) .parent-settings-title{font-size:15px;font-weight:700;color:#5b737b;letter-spacing:0}
 .parent-settings:not([open]) .parent-settings-hint{display:none}
 .parent-settings:not([open]) .parent-settings-chevron{width:22px;height:22px;margin-left:0;background:transparent;border-color:transparent;box-shadow:none}
 .parent-settings:not([open]) .parent-settings-chevron::before{width:7px;height:7px;border-color:#8aa0a8}
-.parent-settings summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 2px;color:var(--mh-ink)}
-.parent-settings summary::-webkit-details-marker{display:none}
+/* The panel's OWN summary only (direct child): its 56px header
+ * row and padding must never leak into a nested summary — the
+ * Custom setup section's summary inherited both through the
+ * descendant selector and stretched its closed bar (Matt,
+ * 2027-01-01). The section summary has its own rules below. */
+.parent-settings > summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 2px;color:var(--mh-ink)}
+.parent-settings > summary::-webkit-details-marker{display:none}
 .parent-settings-title{font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-.3px}
 .parent-settings-hint{margin-left:auto;font-size:12.5px;line-height:1.35;font-weight:600;color:var(--mh-muted);text-align:right}
 .parent-settings-chevron{flex:none;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.75);border:1px solid #d7e3ef;box-shadow:var(--tap-shadow);display:grid;place-items:center;transition:transform .2s ease}
 .parent-settings-chevron::before{content:"";width:9px;height:9px;border-right:2.5px solid #33565e;border-bottom:2.5px solid #33565e;transform:rotate(45deg) translate(-1px,-1px)}
 .parent-settings[open ] .parent-settings-chevron{transform:rotate(180deg)}
-.parent-settings summary:active .parent-settings-chevron{box-shadow:var(--tap-edge-pressed)}
-.parent-settings summary:focus-visible{outline:3px solid var(--mh-focus);outline-offset:3px;border-radius:12px}
+.parent-settings > summary:active .parent-settings-chevron{box-shadow:var(--tap-edge-pressed)}
+.parent-settings > summary:focus-visible{outline:3px solid var(--mh-focus);outline-offset:3px;border-radius:12px}
 .parent-settings fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}
 .parent-settings legend{font-size:17px;line-height:1.25;font-weight:800;letter-spacing:-.2px;color:var(--mh-ink);padding:0;margin:0 0 10px}
 .parent-settings p{font-size:14px;line-height:1.5;font-weight:500;color:#3a565e;margin:8px 0}

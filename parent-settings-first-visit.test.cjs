@@ -230,6 +230,19 @@ const installHtml = read('install.html');
     ok(closedHeading.includes(spec),
       `collapse: closed, the heading drops ${spec} — a clean bar`);
   }
+  /* The closed bar must also not inherit the PANEL summary's
+   * height (Matt, 2027-01-01, second screenshot round): the
+   * panel's own summary is a 56px header row, and a descendant
+   * selector (.parent-settings summary) silently handed that
+   * min-height and padding to the section's summary too, so
+   * the closed card measured ~90px against the neighbours'
+   * ~35px heading rows. Every panel-summary rule in this sheet
+   * is scoped to the panel's own direct summary; the section
+   * summary keeps only the shared heading rule and its own. */
+  ok(!/\.parent-settings(?::not\(\[open\]\))?\s+summary/.test(worldsCss),
+    'bar height: no descendant panel-summary rule reaches the section summary');
+  ok(rule('.parent-settings > summary').includes('min-height:56px'),
+    'bar height: the 56px header row belongs to the panel\u2019s own summary only');
   ok(read('mathachoo-harmony.css').includes('.parent-section-chevron'),
     'collapse: the harmony sheet themes the section chevron with the panel chevron');
   /* Install: last element in the panel, below the done line, a
