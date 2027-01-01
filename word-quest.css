@@ -237,15 +237,14 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 }
 /* Decoding: the word's keys are enlarged in their true
  * places to the live keys' size — geometry only, here.
- * The face is repainted in the harmony sheet (pale track,
- * muted ink — the contrast against the white keys stands),
- * and there it also takes the raised treatment (Matt,
- * 2026-12-31): the shared raised ledge and the picture
- * cards' rim border, because these keys ARE tapped — to
- * hear their sounds — so they look tappable like every
- * other tappable thing. They are still never the choices:
- * no key wears a filled "current" treatment; the trace
- * and the lit letter in the word do the pointing. */
+ * The face is NOT repainted anywhere (Matt, 2026-12-31):
+ * the word keys wear the same live face as every other
+ * key — white, raised ledge, muted ink — because they
+ * can't be grey (grey reads as disabled) and they ARE
+ * tapped, to hear their sounds. What marks them as the
+ * prompt is the enlargement itself, the trace, and the
+ * lit letter in the word; no key wears a filled "current"
+ * treatment. */
 .wq-key-small.wq-key-word {
   flex: none; width: 86px; height: 96px;
   border-radius: 18px; font-size: 54px;

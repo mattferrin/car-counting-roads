@@ -54,10 +54,10 @@
  * - The whole word is GIVEN, fully spelled — no picture and
  *   no chant before the answer; both arrive as the reward.
  * - The keyboard is the PROMPT, not the choices: the word's
- *   keys are enlarged in their true places (the minor keys'
- *   pale face, wearing the shared raised treatment — they
- *   are tapped to hear, so they look tappable; never the
- *   choices' white face), the
+ *   keys are enlarged in their true places and wear the
+ *   same live white raised face as every other key (never
+ *   grey — grey reads as disabled — since they are tapped
+ *   to hear), the
  *   stage's letter is lit in the word, and a glowing dot
  *   draws the spelling path across the keys (see drawTrace);
  *   the arrows stay up for the whole encounter. Tapping any
@@ -126,16 +126,14 @@ function renderDecodeSlots() {
 }
 
 /* The decoding keyboard: the same one QWERTY surface, but no
- * key is a choice — the word's keys are enlarged in place and
- * keep the minor keys' pale face, and they wear the shared
- * raised treatment (the raised ledge and rim border declared
- * for their face in the harmony sheet): a tap on any key
- * hears its sound, so a word key looks tappable like every
- * other tappable thing, while its pale face — never the
- * choices' white — keeps it the prompt, never a choice.
- * No key wears a filled "current" treatment either — the
- * pointing is carried by the trace and the lit letter in
- * the word. Shift/Caps keep their real places, free
+ * key is a choice — the word's keys are enlarged in place
+ * and wear the same live white raised face as every other
+ * key (Matt, 2026-12-31: they can't be grey, and they must
+ * be raised — a tap on any key hears its sound). Their size
+ * keeps them the prompt, never a choice; no key wears a
+ * filled "current" treatment either — the pointing is
+ * carried by the trace and the lit letter in the word.
+ * Shift/Caps keep their real places, free
  * to press; case play changes only the labels, never a sound;
  * the ✓ keeps its Enter seat, hidden until a preview arms it. */
 function buildDecodeKeyboard() {

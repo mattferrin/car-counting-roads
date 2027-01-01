@@ -81,28 +81,25 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
     'decode keys: word keys take the live keys\' size (86x96) — prominence by size');
   ok(!wordRule[1].includes('background') && !wordRule[1].includes('color') &&
      !wordRule[1].includes('box-shadow'),
-    'decode keys: the word-key rule paints nothing — the minor skin shows through');
-  /* The raised treatment (Matt, 2026-12-31): a word key is
-   * TAPPED to hear its sound, so it must LOOK tappable like
-   * every other tappable thing — the shared raised ledge and
-   * the picture cards' rim border — while its pale track
-   * face and muted ink (its contrast against the white keys)
-   * and its geometry stay exactly as they were. The face
-   * lives in the harmony sheet's word-key rule, after the
-   * whites list; the ledge itself is NOT redeclared there —
-   * it comes from the shared pressable ownership rule, and
-   * the pressable contract resolves it against the registry's
-   * 'word' variant expect. */
+    'decode keys: the word-key rule paints nothing — the shared live face shows through');
+  /* The live raised treatment (Matt, 2026-12-31, Drop 9):
+   * a word key is TAPPED to hear its sound and it is the
+   * live path of the exercise, so it wears the LIVE face —
+   * "they can't be grey and they need to be raised": grey
+   * reads as disabled in this app's language. There is
+   * therefore NO word-key face rule anywhere: no grey
+   * variant in the harmony sheet, no variant in the
+   * pressable registry — the word keys resolve to the
+   * wq-key-small base face (white, raised ledge, muted
+   * ink), which the pressable contract resolves for every
+   * state. Their geometry, the trace and the sounds are
+   * unchanged. */
   const harmonyCss = fs.readFileSync(path.join(__dirname, 'mathachoo-harmony.css'), 'utf8');
-  const wordFace = /body:has\(> \.page \.wq-board\) \.wq-key-small\.wq-key-word \{([^}]*)\}/.exec(harmonyCss);
-  ok(wordFace, 'decode keys: the harmony word-key face rule exists');
-  ok(wordFace[1].includes('background:var(--mh-track)') &&
-     wordFace[1].includes('color:var(--mh-muted)'),
-    'decode keys: the word keys keep their pale track face and muted ink — the contrast stays');
-  ok(wordFace[1].includes('border-color:var(--pc-rim)'),
-    'decode keys: the word keys wear the picture cards\' rim border — the raised plate\'s border');
-  ok(!/box-shadow\s*:\s*none/.test(wordFace[1]),
-    'decode keys: the word keys are NOT flat — no rule strips the shared raised ledge');
+  ok(!harmonyCss.includes('.wq-key-small.wq-key-word'),
+    'decode keys: NO grey word-key variant rule in the harmony sheet — the word keys wear the live whites face');
+  ok(!wqCss.includes('wq-key-word {') ||
+     !/\.wq-key-small\.wq-key-word \{[^}]*background/.test(wqCss),
+    'decode keys: no sheet repaints the word keys\' face');
   ok(!wqCss.includes('wq-key-lit'),
     'decode keys: no filled lit-key style remains anywhere');
   ok(wqCss.includes('.equation.wq-eq-centred { justify-content: center; }'),
