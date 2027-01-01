@@ -30,6 +30,7 @@ module.exports = {
     'pattern-display.test.cjs', 'pattern-undo-return.test.cjs',
     'pattern-strip-face.test.cjs', 'pattern-redo-reliability.test.cjs',
     'pattern-celebration.test.cjs', 'pattern-power.test.cjs',
+    'pattern-power-strip.test.cjs',
     'pattern-inverse-visit.test.cjs', 'pattern-single-celebration.test.cjs',
     'pattern-seasonal-reliability.test.cjs', 'word-quest-pattern.test.cjs',
     'count-quest-pattern.test.cjs', 'quest-preview-pattern.test.cjs',
