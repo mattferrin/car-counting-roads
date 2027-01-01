@@ -225,106 +225,16 @@ function onDecodeKey(letter) {
  * and the choices simply appear. The choices wait for the
  * trace; a keyboard tap finishes the draw early (the arrows
  * themselves remain). */
-var TRACE_GAP = 6; // px of clear air kept between ink and stroke
 var traceArt = null; // { paths, dot, raf, done } of the live trace
 
-/* Where the ray from a glyph's centre along dir leaves its
- * ink box, pushed TRACE_GAP further along the ray — the
- * hop's anchor, just off the letter it belongs to. */
-function traceExit(p, dir) {
-  var t = Infinity;
-  if (dir.x > 0) t = Math.min(t, (p.r - p.x) / dir.x);
-  else if (dir.x < 0) t = Math.min(t, (p.l - p.x) / dir.x);
-  if (dir.y > 0) t = Math.min(t, (p.b - p.y) / dir.y);
-  else if (dir.y < 0) t = Math.min(t, (p.t - p.y) / dir.y);
-  if (!isFinite(t) || t < 0) t = 0;
-  return { x: p.x + dir.x * (t + TRACE_GAP),
-    y: p.y + dir.y * (t + TRACE_GAP) };
-}
-function traceDir(a, b, fallback) {
-  var dx = b.x - a.x, dy = b.y - a.y;
-  var len = Math.sqrt(dx * dx + dy * dy);
-  if (len < 0.5) return fallback;
-  return { x: dx / len, y: dy / len };
-}
-function traceFmt(p) {
-  return (Math.round(p.x * 10) / 10) + ' ' + (Math.round(p.y * 10) / 10);
-}
-
-/* Edge anchors for every glyph in the word: the way out
- * toward the next letter and the way in from the previous
- * one, each just off the glyph's ink — see traceExit. */
-function traceAnchors(pts) {
-  var exits = [], entries = [];
-  var lastDir = { x: 1, y: 0 };
-  for (var i = 0; i < pts.length; i++) {
-    var p = pts[i];
-    if (i > 0) entries[i] = traceExit(p,
-      traceDir(p, pts[i - 1], { x: -lastDir.x, y: -lastDir.y }));
-    if (i < pts.length - 1) {
-      var dOut = traceDir(p, pts[i + 1], lastDir);
-      exits[i] = traceExit(p, dOut);
-      lastDir = dOut;
-    }
-  }
-  return { exits: exits, entries: entries };
-}
-
-/* The hops (edge to edge, bowed like a hand-drawn stroke):
- * the whole trace as one path string — a Q per hop, an M
- * lift across each letter — AND each hop on its own (its
- * own path string, its own sampled polyline with cumulative
- * lengths), because every hop is drawn as its own path
- * element with its own arrowhead and staggered start (see
- * drawTrace). The sampling drives the draw and the dot. */
-function tracePath(exits, entries) {
-  var hops = [];
-  for (var j = 1; j < entries.length; j++) {
-    var from = exits[j - 1], to = entries[j];
-    var seg = Math.sqrt(Math.pow(to.x - from.x, 2) +
-      Math.pow(to.y - from.y, 2));
-    var h = { p0: from, p1: to, c: {
-      x: (from.x + to.x) / 2,
-      y: (from.y + to.y) / 2 - Math.min(14, seg / 4) } };
-    h.d = 'M ' + traceFmt(h.p0) + ' Q ' + traceFmt(h.c) + ' ' +
-      traceFmt(h.p1);
-    hops.push(h);
-  }
-  var d = 'M ' + traceFmt(hops[0].p0);
-  hops.forEach(function (h, hi) {
-    d += ' Q ' + traceFmt(h.c) + ' ' + traceFmt(h.p1);
-    if (hi < hops.length - 1) d += ' M ' + traceFmt(hops[hi + 1].p0);
-  });
-  var line = [hops[0].p0], cum = [0], len = 0;
-  hops.forEach(function (h) {
-    h.line = [h.p0]; h.cum = [0]; h.len = 0;
-    for (var s = 1; s <= 12; s++) {
-      var t = s / 12, u = 1 - t;
-      var pt = {
-        x: u * u * h.p0.x + 2 * u * t * h.c.x + t * t * h.p1.x,
-        y: u * u * h.p0.y + 2 * u * t * h.c.y + t * t * h.p1.y };
-      var prev = line[line.length - 1];
-      len += Math.sqrt(Math.pow(pt.x - prev.x, 2) +
-        Math.pow(pt.y - prev.y, 2));
-      line.push(pt); cum.push(len);
-      var hprev = h.line[h.line.length - 1];
-      h.len += Math.sqrt(Math.pow(pt.x - hprev.x, 2) +
-        Math.pow(pt.y - hprev.y, 2));
-      h.line.push(pt); h.cum.push(h.len);
-    }
-  });
-  return { d: d, line: line, cum: cum, len: len, hops: hops };
-}
-
-/* The point at drawn length L along a sampled polyline. */
-function tracePointAt(tp, L) {
-  var k = 1;
-  while (k < tp.cum.length - 1 && tp.cum[k] < L) k++;
-  var span = tp.cum[k] - tp.cum[k - 1];
-  var f = span > 0 ? (L - tp.cum[k - 1]) / span : 0;
-  return { x: tp.line[k - 1].x + (tp.line[k].x - tp.line[k - 1].x) * f,
-    y: tp.line[k - 1].y + (tp.line[k].y - tp.line[k - 1].y) * f };
-}
+/* The trace's pure geometry — the glyphs' edge anchors, the
+ * bowed hop paths over them, the point at a drawn length —
+ * lives in reading-trace-geometry.js (split at the size cap,
+ * 2026-12-31, the reading-glyph-centre.js shape); the draw
+ * below consumes it under the same local names. */
+var traceAnchors = window.ReadingTraceGeometry.traceAnchors;
+var tracePath = window.ReadingTraceGeometry.tracePath;
+var tracePointAt = window.ReadingTraceGeometry.tracePointAt;
 
 function drawTrace() {
   var token = ++traceToken;
@@ -496,10 +406,77 @@ function revealDecodeChoices() {
     svg.appendChild(use);
     b.appendChild(svg);
     b.addEventListener('click', function () { onDecodePreview(b, item); });
-    host.appendChild(b);
+    /* Every chip stands in its own cell over a shallow slot
+     * — the seat of the selected-picture check (see
+     * paintPreview). The slot is reserved in every state
+     * (Count's per-chip slot is the precedent), so the mark
+     * painting under the chosen one moves nothing. */
+    var cell = S.el('div', 'wq-chip-cell');
+    cell.appendChild(b);
+    var slot = S.el('span', 'wq-chip-mark-slot');
+    slot.setAttribute('aria-hidden', 'true');
+    cell.appendChild(slot);
+    host.appendChild(cell);
   });
   paintExcludedChips();
+  paintPreview();
   S.$('decode-zone').hidden = false;
+}
+
+/* The standing preview's two paints, derived from the
+ * encounter state alone — the ✓'s discipline (reading-
+ * submit.js): the dashed outline on the previewed chip and
+ * the flat check standing in that chip's slot. One
+ * derivation, run at every render of the choice row, so the
+ * two paints can never disagree, and a state change from
+ * any door — a tap, the submit's consumption, a fresh deal
+ * — repaints both together.
+ * The check is a STATUS mark (Matt, 2026-12-31): the
+ * registry check's flat twin, in the board's neutral
+ * control line — the dashed outline's own colour, claiming
+ * only "standing, not yet real". Never the confirm green:
+ * green's claims are "press me to go" (the armed ✓'s ring
+ * and glow) and "that was right" (the correct ring), and a
+ * preview has earned neither. No plate, no border, no
+ * shadow, no animation — the pulse is the armed button's
+ * invitation, and this mark invites nothing. It is pure
+ * paint: aria-hidden, pointer-events none, never a control;
+ * the chip remains the only thing a tap can land on. A
+ * spent picture can never hold a preview, so the mark can
+ * never land on one, and hearing a spent word — which sets
+ * no preview — never moves it: the true choice keeps its
+ * check, unmoved. */
+function paintPreview() {
+  var c = S.cur();
+  var id = c && !c.done && c.preview ? c.preview.id : null;
+  S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
+    var chosen = chip.dataset.word === id;
+    chip.classList.toggle('wq-chip-preview', chosen);
+    var slot = chip.parentElement ?
+      chip.parentElement.querySelector('.wq-chip-mark-slot') : null;
+    if (!slot) return;
+    if (chosen && !slot.firstChild) slot.appendChild(decodeMark());
+    if (!chosen && slot.firstChild) slot.textContent = '';
+  });
+}
+
+/* The flat check itself: the registry check's silhouette as
+ * an SVG use of its flat twin (#lt-controls-check-flat — a
+ * plain currentColor path in the controls sprite, the way
+ * the registry's cross already works), never the ✓ button's
+ * teal-dressed version and never a text glyph (the
+ * Android/SVG rule). Same shape, deliberately plainer dress:
+ * the shape carries "the check belongs to the chosen one";
+ * the flatness carries "status, not a button". */
+function decodeMark() {
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'wq-chip-mark');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#lt-controls-check-flat');
+  svg.appendChild(use);
+  return svg;
 }
 
 /* A picture's tap (Matt, 2026-12-30 — the separate-submit
@@ -517,18 +494,15 @@ function onDecodePreview(btn, item) {
   if (S.cur().done || S.ledger().excluded(item.id)) { S.speakWord(item.id); return; }
   if (S.noteInterest) S.noteInterest(item.id); /* a tap is interest, not an attempt */
   S.speakWord(item.id);
-  S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
-    chip.classList.toggle('wq-chip-preview', chip === btn);
-  });
   S.cur().preview = { id: item.id };
+  paintPreview();
   S.syncSubmit();
 }
 
-/* The preview's removal: state and outline clear together. */
+/* The preview's removal: state and paints clear together. */
 function clearDecodePreview() {
   if (S.cur()) S.cur().preview = null;
-  S.$('decode-choices').querySelectorAll('.wq-chip-preview')
-    .forEach(function (chip) { chip.classList.remove('wq-chip-preview'); });
+  paintPreview();
 }
 
 /* The spent face, from the ledger at every render: a
