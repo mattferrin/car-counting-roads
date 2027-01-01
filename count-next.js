@@ -76,9 +76,8 @@
     }
     function paintTurn(spec) {
       /* The session's first turn is the ARRIVAL: its
-       * question is deferred to the arrival module,
-       * behind the opening song. Later turns ask at
-       * once and attempt no song. */
+       * question is deferred to the arrival module (the
+       * quiet Ask sequencer). Later turns ask at once. */
       deps.setDefer(spec.arrival);
       deps.startEncounter(spec.exerciseId);
       deps.setDefer(false);
@@ -122,7 +121,8 @@
           itemId: deps.rotation.lastPlayed } }));
     }
 
-    $('new-mystery').addEventListener('click', function () {
+    $('new-mystery').addEventListener('click', onNext);
+    function onNext() {
       var patternHost = deps.patternHost();
       if (patternHost && patternHost.inVisit()) {
         /* Leaving the pattern screen settles the visit through
@@ -173,7 +173,7 @@
       /* The same handoff at the plain boundary. */
       if (tryCountHandoff()) return;
       stage.deal();
-    });
+    }
 
     return { showParty: showParty, stage: stage, judgeSound: judgeSound, retrySound: retrySound, hurrySound: hurrySound, notePlayback: notePlayback };
   }

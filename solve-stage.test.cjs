@@ -459,9 +459,8 @@ async function shapeDrives() {
   const dom = bootShape('https://mathachoo.com/test/shape-quest.html');
   const doc = dom.window.document;
   await settle();
-  /* Arrival Phases (2026-12-31): the ordinary entry stands
-   * its pattern visit first; the first commit is the deal
-   * at the visit's exit, and the gate releases there. */
+  /* Arrival Phases (2026-12-31): the ordinary entry stands its
+   * pattern visit first; the first commit is the deal at its exit. */
   ok(doc.body.classList.contains('pattern-entry'),
     'shapes: the entry visit stands on an ordinary entry');
   doc.getElementById('new-mystery').click();
@@ -489,19 +488,15 @@ async function shapeDrives() {
    * belonging to Counting, the visit exit forwards, and
    * no new shape is dealt on this page. */
   const planDom = bootShape('https://mathachoo.com/test/shape-quest.html', {
-    v: 1, subjects: ['shapes', 'counting'], turn: 0,
-    mathPage: 'addition-quest.html', theme: 'cars',
+    v: 1, subjects: ['shapes', 'counting'], turn: 0, mathPage: 'addition-quest.html', theme: 'cars',
     wordMode: 'encoding', wordSnapshot: null, pendingWord: false,
-    countMode: 'encoding', countSnapshot: null, pendingCount: false,
-    shapesSnapshot: null, pendingShapes: true });
+    countMode: 'encoding', countSnapshot: null, pendingCount: false, shapesSnapshot: null, pendingShapes: true });
   const pdoc = planDom.window.document;
   await settle();
-  /* Arrival Phases (2026-12-31): the plan arrival stands the
-   * entry visit first — leave it to reach the dealt Circle. */
+  /* Arrival Phases: the plan arrival stands the entry visit first. */
   pdoc.getElementById('new-mystery').click();
   await settle();
-  const target = [...pdoc.querySelectorAll('.sq-choice')]
-    .find((b) => b.dataset.shapeId === 'circle');
+  const target = [...pdoc.querySelectorAll('.sq-choice')].find((b) => b.dataset.shapeId === 'circle');
   target.click();
   await settle();
   pdoc.getElementById('sq-submit').click();

@@ -1,19 +1,16 @@
 'use strict';
 /* Count Solve (count-quest.html): a first-class Solve page —
- * numbers as the subject of the shared machinery. The page
- * boots straight onto the exercise: encoding shows a
- * quantity of cars and asks for its numeral on the digit pad
- * (live keys blown up in place, Word Solve's keyboard grammar);
- * decoding shows the numeral and asks which car group IS that
- * many. The chant is whole → counted → whole, spoken only.
- * Pattern is the shared session's strand, hosted exactly as
- * Word Solve hosts it (count-quest-pattern.test.cjs pins the
- * weave state-by-state against Numbers); the shared victory
- * chip is the page's counter.
- * The entry model is Word Solve's: no flag — the page boots on
- * any arrival; a well-formed /test/ state link seeds its
- * session, anything else plays the ordinary session. Run with
- * NODE_PATH=<jsdom>. */
+ * numbers as the subject of the shared machinery. Encoding
+ * shows a quantity of cars and asks for its numeral on the
+ * digit pad (Word Solve's keyboard grammar); decoding shows
+ * the numeral and asks which car group IS that many. The
+ * chant is whole → counted → whole, spoken only. Pattern is
+ * the shared session's strand, hosted exactly as Word Solve
+ * hosts it (count-quest-pattern.test.cjs pins the weave); the
+ * shared victory chip is the page's counter. The entry model
+ * is Word Solve's: no flag — a well-formed /test/ state link
+ * seeds the session, anything else plays the ordinary
+ * session. Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -100,8 +97,7 @@ function answerEncoding(doc, digits) {
   // Arrival Phases (2026-12-31): an ordinary session entry
   // opens on the pattern visit — the exercise waits behind it.
   const dom = boot('https://mathachoo.com/count-quest.html#v=1&kind=counting&scenario=fresh');
-  eq(dom.window.document.getElementById('encounter').hidden, true,
-    'production: the ordinary session opens on the pattern visit');
+  eq(dom.window.document.getElementById('encounter').hidden, true, 'production: the ordinary session opens on the pattern visit');
   ok(dom.window.document.body.classList.contains('pattern-entry'),
     'production: the pattern visit stands at entry');
   dom.window.close();
@@ -318,12 +314,10 @@ function answerEncoding(doc, digits) {
     'tens: the ones are blue');
   deep([...doc.querySelectorAll('#entry-slots > span')].map((s) => s.textContent),
     ['?', '?'], 'tens: two missing digits, place by place, in the strip');
-  eq(doc.getElementById('count-equation').hidden, true,
-    'tens: the bar equation is hidden while the question is open');
+  eq(doc.getElementById('count-equation').hidden, true, 'tens: the bar equation is hidden while the question is open');
   /* A two-digit answer takes STAGED entry (Matt, 2026-12-29):
    * the digits compose, backspace edits, the check submits —
-   * nothing is judged per digit. Every digit stands full-size
-   * (any may be composed), and the Enter check appears in
+   * nothing is judged per digit; the Enter check appears in
    * its seat only once a number stands composed. */
   const act = (a) => doc.querySelector(`#digit-pad [data-action="${a}"]`);
   deep([...doc.querySelectorAll('#digit-pad [data-digit]')]
