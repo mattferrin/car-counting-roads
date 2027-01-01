@@ -230,17 +230,19 @@ body.startup-blocked .page{visibility:hidden}
     </div>
   </div>
   <header class="eqbar">
-    <!-- The bar's seats and, at the commit, the revealed
-         answer: encoding's question is NOT here — it stands
-         in the question box below ("How many?" over the
-         counted things), and the bar's equation stays
-         hidden while the question is open, so the only
-         "?" on the page is the entry strip's, where she
-         types. At the reveal the committed answer stands
-         here, solid, with the number ribbon behind it.
-         Decoding's question DOES stand here: its prompt
-         line over its numeral, centred — the numeral is
-         the question. -->
+    <!-- The bar's seats, and decoding's question: encoding's
+         question is NOT here — it stands in the question
+         box below ("How many?" over the counted things),
+         and its answer stands there too, in the question's
+         place, with the number ribbon behind it — so the
+         bar's equation stays hidden and empty in EVERY
+         encoding state, and the only "?" on the page is
+         the entry strip's, where she types. The bar's one
+         remaining tenant is the arrival Start seat in the
+         toggles, during the song phase only. Decoding's
+         question DOES stand here: its prompt line over
+         its numeral, centred — the numeral is the
+         question, and its ribbon paints behind it here. -->
     <!-- Decoding's question line, standing over its numeral
          in the bar (encoding's stands over its cars, in the
          question box below): one prompt treatment, the
@@ -264,9 +266,16 @@ body.startup-blocked .page{visibility:hidden}
            "How many?" over the quantity itself — the child
            sees what she is answering, in the equation
            bar's own card language. Hidden in decoding,
-           where the numeral in the bar is the question. -->
+           where the numeral in the bar is the question.
+           At the reveal the answer takes the question's
+           place IN THIS BOX: the prompt gives way to the
+           committed number in the reveal host, solid, with
+           the number ribbon running behind the box's
+           contents — one question surface per page, the
+           answer's home where the question was asked. -->
       <div class="cq-question" id="question-box">
-        <p class="cq-question-prompt">How many?</p>
+        <p class="cq-question-prompt" id="question-prompt">How many?</p>
+        <div class="cq-reveal equation" id="question-reveal" hidden></div>
         <div class="cq-quantity" id="quantity-zone"></div>
       </div>
       <!-- The board: the answer surface of the encounter. In

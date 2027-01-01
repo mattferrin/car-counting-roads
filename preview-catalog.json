@@ -191,7 +191,7 @@
     },
     {
       "id": "reading-fresh",
-      "label": "Word Solve — fresh start, CAT stage 1 (opens on Start, like every arrival)",
+      "label": "Word Solve — fresh start, CAT stage 1 (dealt at once, like every direct entry — no song, no gate)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh"
     },
     {
@@ -296,7 +296,7 @@
     },
     {
       "id": "reading-arrival",
-      "label": "Word Solve — the arrival: Start on the question card while the opening song plays (picture and keyboard wait for Start)",
+      "label": "Word Solve — the arrival: the pattern page stands with the opening song over the pick (the word and picture wait behind Next)",
       "link": "https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=arrival"
     },
     {
@@ -391,12 +391,12 @@
     },
     {
       "id": "counting-arrival",
-      "label": "Count Solve — the arrival, parked in the Start state (the opening-song state: Start button up, input away; tap Start to hand off)",
+      "label": "Count Solve — the arrival: the pattern page stands with the opening song over the pick (the exercise waits behind Next)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival"
     },
     {
       "id": "counting-arrival-question",
-      "label": "Count Solve — the arrival’s question state (the question loops with Hear again up under its speaking cue; tap Hear again to open the exercise)",
+      "label": "Count Solve — the arrival’s question state (dealt at once; the question loops with Hear again up under its speaking cue; tap Hear again to open the exercise)",
       "link": "https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=arrival-question"
     },
     {

@@ -103,12 +103,12 @@
       var cur = deps.cur();
       judgeWord(key, handle, cur ? cur.word : null, cur ? cur.pos : 0);
     }
-    function judgeArrivalSound(opening) {
+    function judgeArrivalSound(opening, stood) {
       var openingId = rotation.openingId;
       if (!openingId) return;
       var entry = rotation.entry(openingId);
       judgeWord('wq-1-' + openingId, opening, deps.wordById(openingId),
-        entry ? deps.targetPos(entry) : 0, { arrival: true });
+        entry ? deps.targetPos(entry) : 0, { arrival: !!stood });
     }
     function retrySound(reset) { if (soundJudge) soundJudge.retry(reset); }
     /* Demonstrated playback on this page (Repro 13),

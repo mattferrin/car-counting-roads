@@ -101,7 +101,7 @@ const CQ_SCRIPTS = AQ_SCRIPTS.map((s) => s === 'addition-quest.js' ? 'cancellati
 CQ_SCRIPTS.splice(CQ_SCRIPTS.indexOf('inverse-quest.js'), 0, 'cancellation-board.js');
 CQ_SCRIPTS.splice(CQ_SCRIPTS.indexOf('addition-layout.js') + 1, 0, 'cancellation-layout.js');
 
-function boot(page, CtxClass) {
+function boot(page, CtxClass, opts) {
   const html = fs.readFileSync(path.join(__dirname, page + '.html'), 'utf8');
   const dom = new JSDOM(html, { url: 'https://example.org/test/' + page + '.html',
     runScripts: 'outside-only', pretendToBeVisual: true });
@@ -124,8 +124,22 @@ function boot(page, CtxClass) {
   w.fetch = fakeFetch;
   const quest = page === 'addition-quest' ? 'addition' : 'cancellation';
   /* The seeds the pages' own suites boot with (a plain
-   * ordinary exercise, no Power/inverse obligation). */
-  if (quest === 'addition') {
+   * ordinary exercise, no Power/inverse obligation).
+   * The seed's active exercise makes the boot a RESUME
+   * (straight to Play under Arrival Phases); opts.fresh
+   * skips the seed so the boot is a genuine first entry
+   * and the pattern visit stands. */
+  if (opts && opts.fresh) {
+    /* Config and a fresh session (no active exercise,
+     * nothing due): a genuine first entry. */
+    if (quest === 'addition') {
+      seedQuest(w, { path: '/test/', quest,
+        range: { lower: 10, upper: 50 }, dueIn: 99 });
+    } else {
+      seedQuest(w, { path: '/test/', quest,
+        range: { lower: 0, upper: 100 }, independentAnswers: true, dueIn: 99 });
+    }
+  } else if (quest === 'addition') {
     seedQuest(w, { path: '/test/', quest,
       range: { lower: 10, upper: 50 },
       active: { operation: 'addition', a: 47, b: 26, mode: null } });
@@ -142,6 +156,18 @@ function boot(page, CtxClass) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function settle(t) {
   for (let i = 0; i < 600 && t.w.document.body.dataset.phase !== 'ready'; i++) {
+    await flush();
+    await sleep(50);
+  }
+  await flush();
+}
+
+/* A fresh entry settles on the pattern visit, not on the
+ * ready phase (the visit is the arrival — no board phase
+ * follows until Next), so the fresh drives wait for the
+ * visit itself instead of burning settle's whole bound. */
+async function settleVisit(t) {
+  for (let i = 0; i < 300 && !t.w.document.body.classList.contains('pattern-entry'); i++) {
     await flush();
     await sleep(50);
   }
@@ -245,16 +271,21 @@ async function wedgedRecovery(page) {
   t.close();
 }
 
-/* The opening song on a locked arrival: the load-time
- * attempt dies against the suspended context, and the
- * first gesture — the tap that unlocks the page — must
- * sound it (the owed attempt), demonstrably: a started
- * source on a running context, claimed for the
- * exercise. */
+/* The opening song on a locked arrival (Arrival
+ * Phases): the song's home is the pattern visit, so a
+ * fresh entry stands the visit and its load-time attempt
+ * dies against the suspended context; the first gesture
+ * — the tap that unlocks the page — must sound it (the
+ * owed attempt), demonstrably: a started source on a
+ * running context, claimed for the visit. (A resume
+ * boot owes nothing: it goes straight to Play, no song
+ * and no visit — that is the design, not a gap.) */
 async function owedOpeningSong(page) {
   UnlockableCtx.gesture = false;
-  const t = boot(page, UnlockableCtx);
-  await settle(t);
+  const t = boot(page, UnlockableCtx, { fresh: true });
+  await settleVisit(t);
+  ok(t.w.document.body.classList.contains('pattern-entry'),
+    page + ' owed: the fresh entry stands the pattern visit');
   await pump(t, 6000); // the defer window and the gate bound both lapse
   eq(songSources().filter((s) => s.started).length, 0,
     page + ' owed: no song source started while the context was locked');
@@ -337,26 +368,41 @@ async function pumpKeepSong(t, ms) {
   }
   await flush();
 }
+/* The visit's tap rules (Arrival Phases): the opening
+ * song sings over the Pick, so a tap on the pattern
+ * surface is a pick, not an ending — the song sings
+ * through it. The sound toggle is the one tap that
+ * always ends a sounding song, on the visit exactly as
+ * everywhere else (the 2026-12-24 first-exercise rule:
+ * the toggle must never read as a dead button while a
+ * song sounds). */
 async function boardTapEndsSong(page) {
-  const t = boot(page, ClockCtx);
-  await settle(t);
+  const t = boot(page, ClockCtx, { fresh: true });
+  await settleVisit(t);
   const d = t.w.document;
-  /* Let the arrival counting drain and the opening
-   * song actually start, keeping it sounding. */
+  ok(d.body.classList.contains('pattern-entry'),
+    page + ' tap rules: the fresh entry stands the pattern visit');
+  /* Let the visit song actually start, keeping it
+   * sounding. */
   let song = null;
   for (let i = 0; i < 160 && !song; i++) {
     await pumpKeepSong(t, 120);
     song = songSources().find((s) => s.live) || null;
   }
-  ok(!!song, page + ' tap-to-end: the opening song is sounding before the tap');
-  /* A tap on the board's own surface: a car / counting
-   * card element — never a button. */
-  const target = d.querySelector('#left-grid *, #right-grid *, .road-scene *, .lane *');
-  ok(!!target, page + ' tap-to-end: a non-button board element exists to tap');
-  ok(!target.closest('button'), page + ' tap-to-end: the tap target is not inside a button');
+  ok(!!song, page + ' tap rules: the opening song is sounding on the visit before the taps');
+  /* A tap on the visit's own surface: the victory shelf
+   * on the pattern banner — never a button. On the visit
+   * this is a pattern pick: the song keeps singing. */
+  const target = d.querySelector('#celebrate-banner .victory-shelf, #celebrate-banner .victory-shelf *');
+  ok(!!target, page + ' tap rules: a non-button pattern-surface element exists to tap');
+  ok(!target.closest('button'), page + ' tap rules: the tap target is not inside a button');
   target.dispatchEvent(new t.w.MouseEvent('click', { bubbles: true, cancelable: true }));
   await pumpKeepSong(t, 1400);
-  ok(!song.live, page + ' tap-to-end: the first board tap fades the sounding opening song on its standard fade');
+  ok(song.live, page + ' tap rules: a board tap on the visit leaves the song singing (the Pick is forgiving)');
+  /* The toggle tap ends it, on its standard fade. */
+  toggleOf(t).dispatchEvent(new t.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await pumpKeepSong(t, 1400);
+  ok(!song.live, page + ' tap rules: the sound-toggle tap fades the sounding visit song');
   t.close();
 }
 

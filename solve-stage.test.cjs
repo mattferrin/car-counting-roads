@@ -386,6 +386,12 @@ async function countDrives() {
       parked: [], lastPlayed: '6', debutId: null, log: [] },
     shapesSnapshot: null, pendingShapes: false });
   const pdoc = planDom.window.document;
+  /* Arrival Phases (2026-12-31): a plan arrival stands the
+   * entry pattern visit first; the restored pick deals at
+   * its exit. */
+  ok(pdoc.body.classList.contains('pattern-entry'),
+    'count plan return: the entry visit stands on the plan arrival');
+  pdoc.getElementById('new-mystery').click();
   ok(planDom.window.CountingQuest.rotationText().includes('last played: 5'),
     'count plan return: the restored rotation\u2019s rescue (5) deals first');
   eq(pdoc.querySelectorAll('#quantity-zone .cq-car').length, 5,
@@ -453,6 +459,12 @@ async function shapeDrives() {
   const dom = bootShape('https://mathachoo.com/test/shape-quest.html');
   const doc = dom.window.document;
   await settle();
+  /* Arrival Phases (2026-12-31): the ordinary entry stands its
+   * pattern visit first; the first commit is the deal at its exit. */
+  ok(doc.body.classList.contains('pattern-entry'),
+    'shapes: the entry visit stands on an ordinary entry');
+  doc.getElementById('new-mystery').click();
+  await settle();
   ok(!doc.body.classList.contains('quest-initializing'),
     'shapes: the gate is released at the first commit');
   eq(doc.getElementById('shape-prompt').textContent, 'circle.',
@@ -476,15 +488,15 @@ async function shapeDrives() {
    * belonging to Counting, the visit exit forwards, and
    * no new shape is dealt on this page. */
   const planDom = bootShape('https://mathachoo.com/test/shape-quest.html', {
-    v: 1, subjects: ['shapes', 'counting'], turn: 0,
-    mathPage: 'addition-quest.html', theme: 'cars',
+    v: 1, subjects: ['shapes', 'counting'], turn: 0, mathPage: 'addition-quest.html', theme: 'cars',
     wordMode: 'encoding', wordSnapshot: null, pendingWord: false,
-    countMode: 'encoding', countSnapshot: null, pendingCount: false,
-    shapesSnapshot: null, pendingShapes: true });
+    countMode: 'encoding', countSnapshot: null, pendingCount: false, shapesSnapshot: null, pendingShapes: true });
   const pdoc = planDom.window.document;
   await settle();
-  const target = [...pdoc.querySelectorAll('.sq-choice')]
-    .find((b) => b.dataset.shapeId === 'circle');
+  /* Arrival Phases: the plan arrival stands the entry visit first. */
+  pdoc.getElementById('new-mystery').click();
+  await settle();
+  const target = [...pdoc.querySelectorAll('.sq-choice')].find((b) => b.dataset.shapeId === 'circle');
   target.click();
   await settle();
   pdoc.getElementById('sq-submit').click();
@@ -510,21 +522,20 @@ const SONG_OPEN = 'audio/lets-find-out-why-a-major.mp3';
 async function wordDrive() {
   const { dom, doc, sounded } = bootFraming(
     'https://mathachoo.com/test/word-quest.html', 'running');
-  /* The arrival commit precedes the deal on this page:
-   * the gate is already released while the encounter is
-   * still under its cover, undealt. */
+  /* Arrival Phases: a direct entry deals at once in
+   * quiet — the arrival commit IS the deal (no Start, no
+   * song; the song lives only on a pattern visit, and
+   * this harness boots no visit). The gate is released
+   * with the encounter already dealt. */
   ok(!doc.body.classList.contains('quest-initializing'),
-    'word: the gate released at the ARRIVAL commit, before any deal');
-  eq(doc.getElementById('encounter').hidden, true,
-    'word: at the arrival commit the encounter is not dealt yet');
-  await untilF(() => sounded.includes(SONG_OPEN), 'the opening song sounds');
-  doc.getElementById('chant-replay').click(); // Start: the deal follows
+    'word: the gate released at the ARRIVAL commit');
+  eq(doc.getElementById('encounter').hidden, false,
+    'word: at the arrival commit the encounter is already dealt');
   await untilF(() => clipsOf(sounded).length >= 4, 'the chant follows the deal');
   ok(dom.window.ReadingQuest.rotationText().includes('last played: cat'),
     'word: the deal is the recorded opening (cat), dealt by next()');
-  eq(sounded.filter((u) => u === SONG_OPEN).length, 1,
-    'word: the opening sounded once — the arrival claim and the dealt ' +
-    'encounter\u2019s claim are the same claim');
+  eq(sounded.filter((u) => u === SONG_OPEN).length, 0,
+    'word: no opening song sounds at a direct entry');
   dom.window.close();
 }
 

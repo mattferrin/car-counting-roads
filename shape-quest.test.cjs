@@ -4,20 +4,15 @@
  * is shown and spoken, three shapes stand as choices (target + true rival
  * + one other, introduced only). Direction B (find-name): the shape is
  * shown, three NAME chips (name text only, no artwork) stand as choices,
- * and NO tap answers: taps hear + preview, the ✓ alone submits
- * (the separate-submit model, Word Solve #312's, applied 2026-12-30) —
- * the first shipped build's speak-and-select / second-tap model, its shape
- * zone left populated under a [hidden] state the sheet defeated, and the
- * previous exercise's banner surviving the pattern-visit leave were
- * Matt's 2026-12-30 device verdict ("all messed up"); the pins below are
- * that verdict's. A wrong submit speaks the picked shape's name once and
- * nothing else (the shared Count rule) and spends that item for the
- * exercise in the shared submit ledger (locked/greyed, un-previewable,
- * un-submittable — never disabled: hearing never ends, the spent item
- * speaks on every re-tap; its speech pins live in the hearing suite);
- * the ✓ ready face is the shared white face with a green
- * ring; the correct answer takes the praise + chant sequence under the
- * tap-result lock, then the shared party. Run with NODE_PATH=<jsdom>. */
+ * and NO tap answers: taps hear + preview, the ✓ alone submits (the
+ * separate-submit model, Word Solve #312's, applied 2026-12-30) — the
+ * first shipped build's speak-and-select model and its surviving banner
+ * were Matt's 2026-12-30 device verdict ("all messed up"); the pins below
+ * are that verdict's. A wrong submit speaks the picked shape's name once
+ * and spends that item in the shared submit ledger (locked/greyed, never
+ * disabled: hearing never ends); the correct answer takes the praise +
+ * chant sequence under the tap-result lock, then the shared party.
+ * Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -57,8 +52,7 @@ function boot(url) {
 /* Dead audio (Matt, 2026-12-30, build b048142): a context that exists but
  * never runs, and a fetch that never answers — every speech await in the
  * praise chain hangs forever (the post-submit soft-lock's device state).
- * The shared bounds are shortened through their exposed seams so the
- * suite can assert the rescue, not wait it out in full. */
+ * The shared bounds are shortened through their exposed seams. */
 function bootDead(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });
@@ -100,12 +94,10 @@ function noStale(doc, label) {
 }
 
 /* The ✓ ready face (Matt, 2026-12-30 09:00): Shapes ADOPTS Word's white-face
- * treatment from the shared source (#321) — its ready rule, like Word's,
- * declares no face at all (the whites list paints it; the green ring is its
- * border rule; the glow is the shared pulse keyframes), the check asset is
- * never recoloured, and no filled-green ready variant survives. Plus the
- * spent treatment's static half: Word's `locked` class and grey, and the
- * shared-ledger spend. */
+ * treatment from the shared source (#321) — its ready rule declares no face
+ * at all (the whites list paints it; the green ring is its border rule),
+ * the check asset is never recoloured, and no filled-green ready variant
+ * survives. Plus the spent treatment's static half. */
 function submitFaceContracts() {
   const readyRule = harmony.slice(
     harmony.indexOf('#sq-submit.wq-submit-ready'),
@@ -210,7 +202,13 @@ async function main() {
     const dom = boot('https://mathachoo.com/test/shape-quest.html');
     const doc = dom.window.document;
     await settle();
-    eq(doc.getElementById('encounter').hidden, false, 'the ordinary session opens on the exercise');
+    /* Arrival Phases (2026-12-31): an ordinary entry opens on
+     * the pattern visit; the exercise is dealt at its exit. */
+    eq(doc.getElementById('encounter').hidden, true, 'the ordinary session opens on the pattern visit');
+    ok(doc.body.classList.contains('pattern-entry'), 'the entry visit stands');
+    doc.getElementById('new-mystery').click();
+    await settle();
+    eq(doc.getElementById('encounter').hidden, false, 'the exercise is dealt at the visit exit');
     eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'the first shape is Circle, and find-shape prompts Tap + its name');
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
@@ -376,11 +374,9 @@ async function main2Finish(dom) {
 
 /* ---- Direction A wrong submit: the spent treatment ----
  * Preview taps are free and unlimited; a wrong ✓ submit spends exactly
- * that shape card in the shared ledger (locked/greyed, un-previewable,
- * un-submittable — never disabled) for the rest of the exercise; the
- * rest stay live, the correct submit after a wrong one completes
- * normally with its credit spent, and the NEXT exercise starts with
- * a clean ledger. */
+ * that shape card in the shared ledger (locked/greyed — never disabled)
+ * for the rest of the exercise; the rest stay live, and the NEXT
+ * exercise starts with a clean ledger. */
 async function mainWrongA() {
   const dom = boot('https://mathachoo.com/test/shape-quest.html' +
     '#v=1&kind=shapes&shape=circle&dir=find-shape');
@@ -427,6 +423,13 @@ async function prodArrival() {
     const dom = boot('https://mathachoo.com/shape-quest.html' +
       '#v=1&kind=shapes&shape=pentagon&dir=find-name');
     const doc = dom.window.document;
+    await settle();
+    /* The fragment seeds nothing on production: the ordinary
+     * session opens on its entry visit (Arrival Phases,
+     * 2026-12-31), and leaving it deals Circle first. */
+    ok(doc.body.classList.contains('pattern-entry'),
+      'production: the entry visit stands — the fragment seeded nothing');
+    doc.getElementById('new-mystery').click();
     await settle();
     eq(doc.getElementById('shape-prompt').textContent, 'circle.', 'production plays the ordinary session from Circle');
     dom.window.close();
@@ -513,21 +516,16 @@ async function deadAudio() {
 
 /* ---- the moving ✓: it stands under the PREVIEWED choice
  * (Matt, 2026-12-30). jsdom has no layout, so the drive
- * stubs measured geometry: choices at fixed rects (cards
- * uniform, chips uneven — alignment is measured, never
- * thirds) and the button as a REAL browser renders it: its
- * rect INCLUDES the translate it currently renders at, its
- * computed transform reports that same translate (matrix
- * form in one drive, the translateX string in the other),
- * and the rendered translate LAGS the applied one by one
- * settle — the .18s travel means a tap-time read sees the
- * OLD seat, the condition the first build mis-measured (it
- * read the raw rect and set the delta as the absolute seat,
- * so each re-seat landed at target − previous seat: live
- * drive of build 3fa36e7, centres 106/270/438, L→M→R→L
- * seated 106/438/270/106, and a far previous seat walked
- * the ✓ off screen). The seat must be computed from the
- * UNTRANSFORMED centre, absolutely, so re-seats never drift. ---- */
+ * stubs measured geometry: choices at fixed rects and the
+ * button as a REAL browser renders it — its rect INCLUDES
+ * the translate it currently renders at, and the rendered
+ * translate LAGS the applied one by one settle (the .18s
+ * travel means a tap-time read sees the OLD seat, the
+ * condition the first build mis-measured: it read the raw
+ * rect and set the delta as the absolute seat, so each
+ * re-seat landed at target − previous seat and a far
+ * previous seat walked the ✓ off screen). The seat must be
+ * computed from the UNTRANSFORMED centre, absolutely. ---- */
 function stubRect(el, left, width) {
   el.getBoundingClientRect = () => ({ left, width, right: left + width, top: 0, bottom: 64, height: 64 });
   Object.defineProperty(el, 'offsetWidth', { value: width, configurable: true });

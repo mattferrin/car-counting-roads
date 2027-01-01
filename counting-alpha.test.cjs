@@ -4,7 +4,9 @@
  * on the SAME mechanism (reading-alpha.js's walk-and-nudge
  * layout, mirrored as a numbers provider): at a completion,
  * a subdued window of neighbouring numbers streams behind
- * the committed number in the equation bar — neighbours a
+ * the committed number in its question's home — the
+ * question box for encoding, the equation bar for
+ * decoding — neighbours a
  * step more present, tens deeper landmarks, boxes sized to
  * their digits, a gentle climb on a loose walk, and past
  * zero the negatives, spun a half-turn around the station
@@ -81,8 +83,9 @@ function tiltOf(el) {
       'parity: ' + name + ' is one constant across both ribbons');
     ok(grab(alphaSrc, name) !== null, 'parity: the number ribbon declares ' + name);
   }
-  ok(alphaSrc.includes("closest('.eqbar')") && wordAlphaSrc.includes("closest('.eqbar')"),
-    'parity: both ribbons measure against the eqbar card');
+  ok(alphaSrc.includes("closest('.eqbar')") && alphaSrc.includes("closest('.cq-question')") &&
+    wordAlphaSrc.includes("closest('.eqbar')"),
+    'parity: both ribbons measure against their question\u2019s card — the eqbar, or counting\u2019s question box');
   ok(alphaSrc.includes('offsetWidth') && wordAlphaSrc.includes('offsetWidth'),
     'parity: both ribbons take the box size from its layout size');
   ok(/setProperty\('--cq-num-u',/.test(alphaSrc) &&
@@ -139,15 +142,17 @@ function tiltOf(el) {
 {
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=ribbon-zero', 0);
   const doc = dom.window.document;
-  eq(doc.querySelector('#count-equation .q.revealed').textContent, '0',
-    'ribbon-zero: the finished 0 stands revealed');
+  eq(doc.querySelector('#question-box .q.revealed').textContent, '0',
+    'ribbon-zero: the finished 0 stands revealed — in the question box');
+  eq(doc.getElementById('count-equation').hidden, true,
+    'ribbon-zero: the bar stays hidden at the reveal — it never carries the answer');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'ribbon-zero: the completion presents its party');
   const wrap = doc.querySelector('.cq-num');
   ok(wrap, 'ribbon-zero: the ribbon paints');
   eq(wrap.getAttribute('aria-hidden'), 'true', 'ribbon: decorative only');
-  eq(wrap.closest('#count-equation') !== null, true,
-    'ribbon: the stream lives in the equation bar, behind the number');
+  eq(wrap.closest('#question-box') !== null, true,
+    'ribbon: the stream lives in the question box, behind the number');
   deep(stations(doc).map((s) => s.textContent),
     ['-7', '-6', '-5', '-4', '-3', '-2', '-1', '1', '2', '3', '4', '5', '6', '7'],
     'ribbon-zero: the window runs -7..7, the answer itself never duplicated');
@@ -209,9 +214,9 @@ function stubGeometry(dom, cardW, cardH, box) {
   const doc = dom.window.document;
   const rect = (x, y, w, h) => ({ left: x, top: y, width: w, height: h,
     right: x + w, bottom: y + h, x, y, toJSON() { return {}; } });
-  const station = doc.querySelector('#count-equation .q.revealed');
-  const host = doc.getElementById('count-equation');
-  const card = doc.querySelector('.eqbar');
+  const station = doc.querySelector('#question-box .q.revealed');
+  const host = doc.getElementById('question-box');
+  const card = doc.querySelector('.cq-question');
   station.getBoundingClientRect = () => rect(box.x, box.y, box.w, box.h);
   Object.defineProperty(station, 'offsetWidth', { configurable: true, get: () => box.w });
   Object.defineProperty(station, 'offsetHeight', { configurable: true, get: () => box.h });
@@ -248,8 +253,8 @@ function stubGeometry(dom, cardW, cardH, box) {
 {
   const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=ribbon-47', 0);
   const doc = dom.window.document;
-  eq(doc.querySelector('#count-equation .q.revealed').textContent, '47',
-    'ribbon-47: the finished 47 stands revealed');
+  eq(doc.querySelector('#question-box .q.revealed').textContent, '47',
+    'ribbon-47: the finished 47 stands revealed — in the question box');
   deep(stations(doc).map((s) => s.textContent),
     ['40', '41', '42', '43', '44', '45', '46', '48', '49', '50', '51', '52', '53', '54'],
     'ribbon-47: the window runs 40..54 around the answer');
@@ -274,6 +279,8 @@ function stubGeometry(dom, cardW, cardH, box) {
   ok(dom.window.CountingQuest.statText().includes('Encounters completed: 1'),
     'decode-ribbon: the seeded decoding completes on arrival');
   ok(doc.querySelector('.cq-num'), 'decode-ribbon: the ribbon paints behind the numeral');
+  eq(doc.querySelector('.cq-num').closest('#count-equation') !== null, true,
+    'decode-ribbon: decoding\u2019s stream stays in the bar, behind its numeral — its question\u2019s home');
   deep(stations(doc).map((s) => s.textContent),
     ['0', '1', '2', '3', '4', '5', '6', '8', '9', '10', '11', '12', '13', '14'],
     'decode-ribbon: the window runs 0..14 around 7');
@@ -298,11 +305,11 @@ function stubGeometry(dom, cardW, cardH, box) {
     'zero: the 0 key is a live choice in this exercise');
   eq(doc.querySelector('.cq-num'), null, 'zero: no ribbon while the question is open');
   zeroKey.click();
-  eq(doc.querySelector('#count-equation .q.revealed'), null,
+  eq(doc.querySelector('#question-box .q.revealed'), null,
     'zero: tapping 0 only previews it — the tap is not the answer');
   doc.querySelector('#digit-pad [data-action="ok"]').click();
-  eq(doc.querySelector('#count-equation .q.revealed').textContent, '0',
-    'zero: the check commits the previewed 0');
+  eq(doc.querySelector('#question-box .q.revealed').textContent, '0',
+    'zero: the check commits the previewed 0 — in the question box');
   eq(dom.window.CountingQuest.chantText(), 'Zero — zero.',
     'zero: its chant is the name twice — the canonical zero, spoken whole');
   ok(doc.querySelector('.cq-num'), 'zero: the completion earns the ribbon');
@@ -342,6 +349,8 @@ function stubGeometry(dom, cardW, cardH, box) {
     'fresh: a preview is not a completion — no ribbon yet');
   doc.querySelector('#digit-pad [data-action="ok"]').click();
   ok(doc.querySelector('.cq-num'), 'fresh: the completion paints the ribbon');
+  eq(doc.querySelector('.cq-num').closest('#question-box') !== null, true,
+    'fresh: the stream lives in the question box, behind the finished number');
   doc.getElementById('new-mystery').click();
   ok(doc.body.classList.contains('pattern-entry'),
     'fresh: the pattern step follows the win, as ever');

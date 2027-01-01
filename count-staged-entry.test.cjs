@@ -230,12 +230,12 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   eq(act(doc, 'ok'), null,
     'staged settled: no check stands once the exercise completes');
   /* The revealed span is the read (the word page's own for
-   * completed states): the number ribbon shares the bar
-   * behind it as aria-hidden decoration. */
-  eq(doc.querySelector('#count-equation .q.revealed').textContent, '60',
-    'staged: the numeral stands revealed whole');
-  eq(doc.getElementById('count-equation').hidden, false,
-    'staged: the bar stands at the reveal');
+   * completed states): the number ribbon shares the
+   * question box behind it as aria-hidden decoration. */
+  eq(doc.querySelector('#question-box .q.revealed').textContent, '60',
+    'staged: the numeral stands revealed whole — in the question box');
+  eq(doc.getElementById('count-equation').hidden, true,
+    'staged: the bar stays hidden at the reveal — the answer lives in the question box');
   eq(act(doc, 'ok'), null,
     'staged: the finished board carries no check at all — absence, not inertness');
   eq(key(doc, '6').disabled, true,

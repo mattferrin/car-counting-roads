@@ -15,15 +15,9 @@
  * step, hosted exactly as Word Solve hosts it
  * (count-quest-pattern.js over solve-pattern-host.js); no
  * pattern presentation of its own (its former fork was
- * removed on Matt's 2026-12-29 verdict).
- *
- * The entry model is Word Solve's: the page boots on any
- * arrival — a well-formed /test/ state link seeds its
- * session; a plan-driven arrival (the one unified Solve
- * session, solve-session.js) names its own operation and
- * carries the counting rotation across the page change;
- * anything else plays the ordinary session the Parental
- * Settings describe. There is no flag.
+ * removed on Matt's 2026-12-29 verdict). The entry model is
+ * Word Solve's: a well-formed /test/ state link seeds its
+ * session; a plan-driven arrival (solve-session.js) names its own operation; anything else plays the ordinary session the Parental Settings describe — no flag.
  */
 (function () {
   'use strict';
@@ -47,8 +41,7 @@
    * and always wins — it never touches the plan. A plan
    * arrival (the picker's Play, or another page's handoff)
    * carries no fragment; the plan door names its operation
-   * instead. Every other arrival plays the ordinary
-   * session (below). */
+   * instead. Every other arrival plays the ordinary session. */
   function countOpsInForce() {
     var settings = (window.WordQuestSettings && window.WordQuestSettings.read)
       ? window.WordQuestSettings.read() : null;
@@ -90,21 +83,15 @@
   }
 
   /* ---------- the tap-result lock ----------
-   * The lock holds for ONE result only: the correct
-   * answer's sequence ("Good job! You're right." + the
-   * number's chant). While it plays, the inputs are
-   * disabled and the tapped key or chip wears the result
-   * emphasis, so the celebration is heard whole; the
-   * lock is the sequence's own lifetime, never a fixed
-   * delay — it releases from the speech door's done.
-   * The pad derives disabled state and emphasis from
-   * this one state on every render (the board-done
-   * pattern); the decoding chips are synced in place.
-   * A WRONG pick never takes it (Matt's near-miss
-   * correction, 2026-12-29): its feedback is spoken
-   * unlocked — encoding's the picked digit's name,
-   * decoding's the picked group counted aloud — and
-   * every input stays live. */
+   * The lock holds for ONE result only: the correct answer's
+   * sequence ("Good job! You're right." + the chant) — inputs
+   * disabled, the tapped key/chip wearing the result emphasis,
+   * for the sequence's own lifetime (never a fixed delay; it
+   * releases from the speech door's done). The pad derives
+   * disabled state and emphasis from this one state on every
+   * render; the decoding chips are synced in place. A WRONG
+   * pick never takes it (Matt, 2026-12-29): its feedback is
+   * spoken unlocked and every input stays live. */
   var resultLock = null; // { digit } on the pad, { chipEl } in decoding
   var replayLock = false; // Hear again's own lock, for its replay's lifetime
   function beginResult(mark) {
@@ -132,20 +119,16 @@
   }
 
   /* ---------- tap feedback ----------
-   * The feedback sound — an encoding pick's name, a
-   * decoding pick's count-aloud — tracked only so a
-   * later tap that starts no utterance of its own (an
-   * intermediate correct digit) can still cut it at the
-   * door: every speaking tap supersedes it there by
-   * construction, so this flag is the silent tap's cut,
-   * nothing more. The generation guards the race where
-   * a superseded sound's done lands after its
-   * replacement started. No input is ever disabled by
-   * this. Both shapes take the one bookkeeping
-   * (trackFeedback); the count-aloud is decoding's
-   * shape of it — the picked quantity counted aloud,
-   * never named (Matt, 2026-12-30: the bare name let
-   * the child echo-match the spoken prompt). */
+   * The feedback sound — an encoding pick's name, a decoding
+   * pick's count-aloud — tracked only so a later tap that
+   * starts no utterance of its own (an intermediate correct
+   * digit) can still cut it at the door: every speaking tap
+   * supersedes it there by construction, so this flag is the
+   * silent tap's cut, nothing more. The generation guards the
+   * race where a superseded sound's done lands after its
+   * replacement started. No input is ever disabled by this.
+   * The count-aloud is decoding's shape: the picked quantity
+   * counted aloud, never named (Matt, 2026-12-30). */
   var feedbackGen = 0;
   var feedbackSounding = false;
   function trackFeedback(run) {
@@ -200,16 +183,15 @@
   var exercisesDone = 0;
 
   /* ---------- the shared Solve session: Pattern in the mix ----------
-   * The binding lives in count-quest-pattern.js (the host
-   * over the shared session, the win settlement, the
-   * pattern entry): completions settle there at the party,
-   * and the post-win pattern step is presented and left
-   * through it from the Next handler below. Absent the
-   * binding, the page plays as before. */
+   * The binding lives in count-quest-pattern.js: completions
+   * settle there at the party; the pattern steps — entry
+   * visit and post-win — are presented and left through it. */
   var patternHost = window.CountQuestPattern ? window.CountQuestPattern.create({
     eqbar: document.querySelector('.eqbar'), $: $, doc: document,
     soundOn: function () { return soundOn; },
     reducedMotion: solveParty.reducedMotion,
+    visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
+      stop: function () { party.fadeOpening(); } },
     /* The strip Undo's return visit: available while one of
      * this page's own exercises is in progress, and the
      * encounter steps aside for it exactly as it does for a
@@ -225,34 +207,51 @@
     }
   }) : null;
 
-  /* ---------- the session arrival (count-arrival.js) ----------
-   * The first turn's framing: song, then question, then input,
-   * through the shared framing gate; later turns never see it. */
+  /* ---------- the session arrival: the first turn's Ask sequencer (count-arrival.js) ---------- */
   var arrivalDone = false;
+  var entryVisitStood = false; // the boot's entry visit, when it stands
+  var visitAttempt = null; // the visit song's attempt handle, captured at the attempt: the deal fades the song (clearing the transport's current handle), but the Ask judge still watches the attempt that stood
   var arrival = window.CountArrival ? window.CountArrival.create({
     $: $, party: party, soundToggle: soundToggle,
-    hold: spec.scenario === 'arrival' ? 'song'
-      : spec.scenario === 'arrival-question' ? 'question' : null,
+    hold: spec.scenario === 'arrival-question' ? 'question' : null,
     mode: function () { return MODE; }, cur: function () { return cur; },
     locked: function () { return !!(resultLock || replayLock); },
-    /* The arrival opening's scope is the Stage's current spec:
-     * the dealt exercise, never a specimen. */
-    openingId: function () { var s = stage.current(); return 'cq-arrival-' + (s ? s.exerciseId : '0'); },
-    judgeSound: function (opening) { if (countNext) countNext.judgeSound(opening, true); },
+    judgeSound: function (opening, stood) { if (countNext) countNext.judgeSound(opening, stood); },
     runQuestion: function (done) { runArrivalQuestion(done); },
     setInput: function (open) { setArrivalInput(open); },
     stopSpeech: stopSpeech
   }) : null;
   /* The arrival's question: the encounter's own opening
    * utterance (see count-arrival.js for the sequence). */
+  /* The arrival question waits for its voices (Arrival Phases,
+   * 2026-12-31): the old song leg gave the sprites their decode
+   * time before the question ran; a boot-time deal can now reach
+   * it first, and a chant started before its sprite lands
+   * marches in silence. Bounded (a stuck wait never strands the
+   * arrival); a mute ends it early — a paced settle by design. */
+  function whenChantVoices(run) {
+    var ready = function () {
+      return !voices || !voices.spritesReady || voices.spritesReady() ||
+        (voices.capable && !voices.capable()) || soundToggle.effectiveMuted();
+    };
+    if (ready()) { run(); return; }
+    var waited = 0;
+    var iv = setInterval(function () {
+      waited += 100;
+      if (ready() || waited >= 4000) { clearInterval(iv); run(); }
+    }, 100);
+  }
   function runArrivalQuestion(done) {
     if (!cur) { done(); return; }
     if (MODE === 'decoding') {
-      if (cur.stage <= 2) speakDigitName(cur.value, done);
+      if (cur.stage <= 2) whenChantVoices(function () { speakDigitName(cur.value, done); });
       else done();
       return;
     }
-    if (cur.stage <= 3) playChant(done);
+    if (cur.stage <= 3) {
+      lastChant = Bank.chantText(cur.value); // the question is fixed at the deal, voices or not
+      whenChantVoices(function () { playChant(done); });
+    }
     else { lastChant = ''; done(); }
   }
   function setArrivalInput(open) {
@@ -382,9 +381,8 @@
        * retire a "wrong" digit the answer still needs later
        * (the 0 of 60). Both are previews under the
        * separate-submit model (2026-12-30): the pad's check
-       * is the only answer, and pos/filled stay at the
-       * first digit's scaffold for the pad's live set.
-       * Declared by the digit count — never a setting. */
+       * is the only answer. Declared by the digit count —
+       * never a setting. */
       staged: Bank.digitsOf(value).length > 1, entry: '',
       preview: null,
       clean: true, complete: false,
@@ -426,15 +424,13 @@
 
   /* Hear again is AUDIO ONLY (the word page's rule): it
    * replays the chant and touches nothing else. During
-   * the arrival the button is the arrival module's (Start
-   * until the first question, Hear again ever after);
-   * after it, the replay LOCKS for its own lifetime
-   * (Word Solve's rule, Matt, 2026-12-29): a mash press
-   * inside it is ignored whole, and the chain's own done
-   * frees it. One handler for the pressable seats — the
-   * top seat's Start (the arrival intercepts it) and the
-   * encoding lower seat's Hear again; decoding's lower
-   * seat binds its own press in counting-decode.js. */
+   * the arrival's question hold the press is the arrival
+   * module's exit; after it, the replay LOCKS for its own
+   * lifetime (Word Solve's rule, Matt, 2026-12-29): a mash
+   * press inside it is ignored whole, and the chain's own
+   * done frees it. One handler for the pressable seats —
+   * the encoding seat's Hear again; decoding's seat binds
+   * its own press in counting-decode.js. */
   function onReplayPress() {
     if (arrival && arrival.press()) return;
     if (!cur || MODE !== 'encoding' || resultLock || replayLock) return;
@@ -460,11 +456,11 @@
 
   /* ---------- the number ribbon (counting-alpha.js) ----------
    * The alphabet line's analogue: created for every
-   * session; it paints only over a committed number,
-   * behind the equation. Rendered after every equation
-   * render (the word page's discipline: paint only when
-   * the equation shows the committed number, clear on any
-   * other render), at the decoding commit, and on resize. */
+   * session; it paints only over a committed number, in
+   * its question's home — the question box for encoding,
+   * the bar for decoding. Rendered after every equation
+   * render (paint only at a committed number, clear on
+   * any other render), at the decoding commit, on resize. */
   var numRibbon = window.CountingAlpha ? window.CountingAlpha.create({
     $: $, el: el, cur: function () { return cur; } }) : null;
   function renderEquation(revealed) {
@@ -474,9 +470,8 @@
 
   /* ---------- the digit pad (count-pad.js) ----------
    * The pad's construction and tap handling are the
-   * CountPad factory's: both entry modes (direct preview,
-   * staged composition) and the one check submit, over
-   * this controller's live state. */
+   * CountPad factory's: both entry modes and the one
+   * check submit, over this controller's live state. */
   var countPad = window.CountPad.create({
     $: $, el: el, Bank: Bank, Ledger: window.SolveSubmitLedger,
     getCur: function () { return cur; },
@@ -555,7 +550,8 @@
     arrivalDone: function () { return arrivalDone; },
     markArrivalDone: function () { arrivalDone = true; },
 
-    beginArrival: function () { if (arrival) arrival.begin(); },
+    beginArrival: function () { if (arrival) arrival.begin(visitAttempt || party.openingAttempt(), entryVisitStood); },
+    dealEntry: function () { if (seed) seed.boot(); else stage.deal(); },
     renderRibbon: function () { if (numRibbon) numRibbon.renderLine(); },
     noteDeal: function () { encountersStarted++; },
     suspendSeats: function () { if (arrival) arrival.setSuspended(true); },
@@ -572,11 +568,9 @@
    * Every turn opens directly on its exercise; the pattern
    * step belongs to the win before it, never to the turn.
    * The turns are dealt through the Solve Stage
-   * (solve-stage.js), wired in count-next.js with the Next
-   * door it serves: rotation.next() is the only deal (a
-   * recorded opening the seed made is consumed inside it),
-   * the Stage's commit is the only paint, and its first
-   * commit is the only gate release. */
+   * (solve-stage.js), wired in count-next.js: rotation.next()
+   * is the only deal, the Stage's commit the only paint,
+   * and its first commit the only gate release. */
 
   /* ---------- the completion seed (count-seed.js) ---------- */
   var seed = window.CountSeed ? window.CountSeed.create({
@@ -589,11 +583,17 @@
     markArrivalDone: function () { arrivalDone = true; } }) : null;
 
 
-  /* ---------- boot: straight into the first exercise ----------
-   * The deal commits through the Stage, whose first commit
-   * is the gate release (the Stage's dep, nowhere else). */
+  /* ---------- boot: the entry visit, or straight in ----------
+   * A session entry presents the pattern visit first (the
+   * dev 'arrival' scenario parks it despite its link); the
+   * first deal is then the visit's exit. Anything else
+   * deals at once — no visit, no song, no gate. */
   if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();
-  if (seed) seed.boot(); else stage.deal();
+  entryVisitStood = !!(patternHost &&
+    (!hasStateLink || spec.scenario === 'arrival') &&
+    patternHost.presentEntryVisit());
+  if (entryVisitStood) { $('encounter').hidden = true; setArrivalInput(false); }
+  else if (seed) seed.boot(); else stage.deal();
 })();

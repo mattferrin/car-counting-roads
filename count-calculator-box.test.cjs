@@ -63,22 +63,34 @@ function slotsOf(sel, doc) {
 }
 const eqSlots = (doc) => slotsOf('#count-equation', doc);
 const stripSlots = (doc) => slotsOf('#entry-slots', doc);
-/* The two hosts' contract (2026-12-31): while the
- * question is open the strip alone carries the slots —
- * the bar's equation is hidden and empty, so the page
- * carries exactly one "?" (the strip's). At the reveal
- * the bar stands again and both hosts carry the answer. */
+const revealSlots = (doc) => slotsOf('#question-reveal', doc);
+/* The hosts' contract (2026-12-31): while the question
+ * is open the strip alone carries the slots — the bar's
+ * equation is hidden and empty, so the page carries
+ * exactly one "?" (the strip's). At the reveal the
+ * answer stands in the QUESTION BOX's reveal host, in
+ * the prompt's place, and the strip carries it too; the
+ * bar stays hidden and empty in EVERY state — it has no
+ * tenant outside the song phase's Start seat. */
 function syncEq(doc, step, revealed) {
+  deep(eqSlots(doc), [],
+    'the bar carries no slots in any state: ' + step);
+  eq(doc.getElementById('count-equation').hidden, true,
+    'the bar equation stays hidden in every state: ' + step);
   if (revealed) {
-    deep(stripSlots(doc), eqSlots(doc),
-      'strip == equation at the reveal: ' + step + ' (text and slot class, in order)');
-    eq(doc.getElementById('count-equation').hidden, false,
-      'the bar stands at the reveal: ' + step);
+    deep(stripSlots(doc), revealSlots(doc),
+      'strip == question reveal at the reveal: ' + step + ' (text and slot class, in order)');
+    eq(doc.getElementById('question-reveal').hidden, false,
+      'the question box stands the answer at the reveal: ' + step);
+    eq(doc.getElementById('question-prompt').hidden, true,
+      'the prompt gives way to the answer at the reveal: ' + step);
   } else {
-    deep(eqSlots(doc), [],
-      'the bar carries no slots while asking: ' + step);
-    eq(doc.getElementById('count-equation').hidden, true,
-      'the bar equation is hidden while asking: ' + step);
+    deep(revealSlots(doc), [],
+      'the question reveal carries no slots while asking: ' + step);
+    eq(doc.getElementById('question-reveal').hidden, true,
+      'the question reveal is hidden while asking: ' + step);
+    eq(doc.getElementById('question-prompt').hidden, false,
+      'the prompt stands while asking: ' + step);
   }
 }
 function served(doc) { return doc.querySelectorAll('#quantity-zone .cq-car').length; }
@@ -196,7 +208,7 @@ function advance(dom) {
   deep(stripSlots(doc), [{ text: '1', cls: 'q cq-preview' }],
     'direct: even the answer digit stands as a preview until the check');
   act(doc, 'ok').click();
-  syncEq(doc, 'the check reveals the direct answer in both hosts', true);
+  syncEq(doc, 'the check reveals the direct answer in the strip and the question box', true);
   deep(stripSlots(doc), [{ text: '1', cls: 'q revealed' }],
     'direct: the revealed slot stands in the box');
   dom.window.close();
@@ -324,7 +336,8 @@ async function replaySection() {
   await until(() => dom.window.CountingQuest.chantVoices &&
     dom.window.CountingQuest.chantVoices.sprites === 'ready',
     'replay: sprites ready');
-  doc.getElementById('chant-replay').click(); // the arrival's Start handoff
+  /* Arrival Phases: no Start handoff — the dealt question
+   * sounds on its own once the voices are ready. */
   await until(() => liveSpeech(from).length === 1, 'replay: the question sounds');
   await endAllSpeech(from);
   await flush();

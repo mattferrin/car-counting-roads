@@ -3,17 +3,20 @@
  * controller's, factored the way count-arrival.js is for
  * Count's page).
  *
- * The page opens behind its opening song, the question
- * card showing Start alone (reading-chant.js's arrival —
- * Count's one-button lifecycle on the shared framing
- * gate): the first exercise is dealt when the song
- * finishes or Start is hit, never before. The cover is
- * the card's own contents stepped aside — the word and
- * the picture hidden, the one button in its seat under
- * where the picture will stand, reading Start. The song
- * is claimed under the first encounter's own exercise id,
- * the id its openEncounter will use, so the song sounds
- * once and the chant follows the deal at once.
+ * The pattern visit is the page's arrival (Arrival
+ * Phases, 2026-12-31): the opening song sings over the
+ * pick, and the first exercise is dealt only as the
+ * visit's exit — through this binding's begin(), the
+ * deal door reading-chant.js's arrival owns. Where no
+ * visit stands (a state link, pattern play off), start()
+ * runs the same door at once: no song, no gate. The
+ * cover is the card's own contents stepped aside — the
+ * word and the picture hidden until the deal lifts it.
+ *
+ * The arrival turn's sound is judged at start() through
+ * the visit's own attempt handle when a visit stood —
+ * never a scope lookup — and through the ordinary probe
+ * set when none did (the Repro 9 rule).
  *
  * The controller's live state reaches the deal through
  * the deps accessors below; the deal itself — the first
@@ -25,6 +28,7 @@
   function create(deps) {
     var $ = deps.$;
     var session = deps.session;
+    var visitStood = false;
     function cover(on) {
       $('word-equation').hidden = on;
       $('pic-zone').hidden = on;
@@ -35,32 +39,6 @@
       muted: function () { return deps.soundToggle.effectiveMuted(); },
       seatApplies: deps.seatApplies,
       locked: deps.locked,
-      hold: session.holdStart ? 'song' : null,
-      playOpening: function () {
-        /* The claim names the rotation's recorded opening
-         * — the deal next() is bound to make, read from the
-         * same source that deals it, so claim and deal
-         * agree by construction. With no recorded opening
-         * (a restored rotation's plan return) there is no
-         * pre-claim at all: the gate settles at once, the
-         * deal happens, and the encounter's own opening
-         * attempt (chant.openEncounter) claims the song
-         * under the DEALT exercise's id. A specimen is
-         * never named — the old session firstPick named
-         * one, and it survived restore. */
-        var openingId = session.rotation.openingId;
-        if (!openingId) return null;
-        /* A fresh entry's attempt (see playOpeningFresh
-         * in word-quest-celebration.js): a claim a
-         * previous document in this tab took must not
-         * refuse this arrival's song. */
-        return deps.party.playOpeningFresh
-          ? deps.party.playOpeningFresh('wq-1-' + openingId)
-          : deps.party.playOpening('wq-1-' + openingId);
-      },
-      judgeSound: deps.judgeSound,
-      isPlaying: function () { return deps.party.openingPlaying(); },
-      fadeMusic: function () { deps.party.fadeMusic(); },
       begin: beginFirstEncounter
     });
     /* The deal: the cover lifts, the first turn runs, and
@@ -84,32 +62,49 @@
     }
     /* A mute change re-renders the seat from the same
      * phase state (the muted rendering is the controls').
-     * A FAILED verdict landing mid-song takes the
-     * arrival's failed exit: the encounter deals at once,
-     * silently — no Start stands over a song that isn't
-     * there. */
+     * A failed verdict needs no exit of its own: dealt,
+     * the seats render muted; undealt, the visit stands
+     * silent and the pick still begins (the rule's
+     * sound-off edge). */
     if (deps.soundToggle) {
       deps.soundToggle.subscribe(function () {
         arrival.render();
-        if (deps.soundToggle.soundFailed &&
-            deps.soundToggle.soundFailed() &&
-            arrival.state() === 'song') arrival.fail();
       });
     }
     function start() {
       /* The arrival is the Stage's first commit on this
        * page (solve-stage.js): the spec carries the
        * recorded opening the deal will make, and the
-       * commit releases the page's gate — the deal itself
-       * follows when the song leg settles, as that same
-       * spec's second transition. */
+       * commit releases the page's gate. The entry visit
+       * is then presented over the covered card; if it
+       * stands, the deal waits for its exit (the Next
+       * door calls begin() below) — the visit's song
+       * attempt is already the facade's current attempt,
+       * and the arrival turn is judged through it. */
       if (deps.beginArrival) {
         deps.beginArrival(session.rotation.openingId);
       }
       cover(true);
-      arrival.start();
+      visitStood = !!(deps.presentEntryVisit &&
+        deps.presentEntryVisit());
+      if (visitStood) {
+        if (deps.judgeSound) {
+          deps.judgeSound(deps.party.openingAttempt(), true);
+        }
+        return;
+      }
+      if (deps.judgeSound && !(deps.soundToggle &&
+          deps.soundToggle.effectiveMuted())) {
+        deps.judgeSound(null, false);
+      }
+      arrival.begin();
     }
-    return { start: start,
+    /* The entry visit's exit (the controller's Next
+     * handler, on leaveVisit's 'entry'): the deal door. */
+    function begin() {
+      arrival.begin();
+    }
+    return { start: start, begin: begin,
       renderSeats: function () { arrival.render(); },
       setSuspended: function (on) { arrival.setSuspended(on); },
       press: function () { return arrival.press(); } };

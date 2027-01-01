@@ -137,7 +137,17 @@ const EXCLUDE = [...DOCUMENT_SCRIPT_EXCLUSIONS, 'release-check.js'];
       scripts: { mode: 'document', exclude: EXCLUDE },
     });
     assertAbsent(t, page);
-    await settle(t, () => alive(t.d), page + ' first exercise');
+    /* Arrival Phases (2026-12-31): a subject page's first
+     * exercise now stands behind its entry pattern visit —
+     * leave the visit (its Next) as part of reaching it. */
+    await settle(t, () => {
+      if (t.d.body.classList.contains('pattern-entry')) {
+        const next = t.d.querySelector('#new-mystery');
+        if (next && !next.disabled) next.click();
+        return false;
+      }
+      return alive(t.d);
+    }, page + ' first exercise');
     ok(true, page + ': first exercise presents under the floor engine');
     t.close();
   }

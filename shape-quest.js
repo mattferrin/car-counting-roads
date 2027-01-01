@@ -173,6 +173,8 @@
     eqbar: document.querySelector('.eqbar'), $: $, doc: document,
     soundOn: function () { return soundOn; },
     reducedMotion: solveParty.reducedMotion,
+    visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
+      stop: function () { party.fadeOpening(); } },
     returnAvailable: function () { return !!cur && !cur.complete; },
     onReturnVisit: function () { $('encounter').hidden = true; $('chant-replay').hidden = true; }
   }) : null;
@@ -196,14 +198,14 @@
   };
 
   /* ---------- the arrival (the session's first turn) ----------
-   * Song first, finished, then the question — through the shared
-   * framing gate, and the seat through the ONE shared
-   * arrival-controls pattern (solve-framing.js), whose single
-   * phase state this block drives. This page's seat is the
-   * pattern's single (lower) seat, standing in BOTH directions
-   * since 2026-12-31 (find-name gained its sentence and its
-   * Hear again with it); the retired 'Listen' face is the
-   * pattern's, not this page's. */
+   * The pattern visit is the arrival (solve-framing.js carries
+   * the rule); this block is the arrival turn's Ask sequencer —
+   * the question, then open, through the shared framing gate
+   * armed with no song attempt — and the seat renders through
+   * the ONE shared arrival-controls pattern, whose single phase
+   * state this block drives. This page's seat is the pattern's
+   * single (lower) seat, standing in BOTH directions since
+   * 2026-12-31; the retired 'Listen' face is the pattern's. */
   var arrivalGate = window.SolveFraming ? window.SolveFraming.gate() : null;
   var arrivalControls = window.SolveFraming ? window.SolveFraming.arrivalControls({
     top: null, lower: $('chant-replay'), note: $('sq-muted-note'),
@@ -220,6 +222,8 @@
     $('name-choices').style.visibility = open ? '' : 'hidden';
     $('submit-row').style.visibility = open ? '' : 'hidden';
   }
+  var entryVisitStood = false; // the boot's entry visit, when it stands
+  var visitAttempt = null; // the visit song's attempt handle, captured at the attempt (the deal's fade clears the transport's current handle; the Ask judge still watches the attempt that stood)
   function arrivalBegin() {
     if (!arrivalControls) { setInput(true); return; }
     if (soundToggle.effectiveMuted()) {
@@ -228,30 +232,25 @@
       setInput(true);
       return;
     }
-    arrivalControls.setPhase('song');
+    /* Judge this deal's essential sound: the visit's own attempt handle when a visit stood — never a scope lookup — and the ordinary probe set when none did (the Repro 9 rule). */
+    if (shapeStage) shapeStage.judgeSound(visitAttempt || (party ? party.openingAttempt() : null), entryVisitStood);
     setInput(false);
-    /* The opening's scope is the Stage's current spec; a fresh entry attempts fresh (playOpeningFresh — a previous document's claim must not refuse it). */
-    var openingId = 'sq-arrival-' + (stage.current() ? stage.current().exerciseId : '0');
-    var opening = party && party.playOpeningFresh ? party.playOpeningFresh(openingId) : party && party.playOpening ? party.playOpening(openingId) : null;
-    if (shapeStage) shapeStage.judgeSound(opening, true);
     if (arrivalGate) {
-      arrivalGate.arm({ attempt: opening, settle: 'finished',
-        isPlaying: function () {
-          return !!(party && party.openingPlaying && party.openingPlaying());
-        },
-        boundMs: 6000,
-        run: function () {
-          if (arrivalPhase() !== 'song') return;
-          arrivalControls.setPhase('question');
-          runArrivalQuestion(function () {
-            if (arrivalPhase() !== 'question') return;
-            arrivalControls.setPhase('open');
-            setInput(true);
-          });
-        } });
+      arrivalGate.arm({ attempt: null, run: function () {
+        if (arrivalPhase() === 'open') return;
+        arrivalControls.setPhase('question');
+        runArrivalQuestion(function () {
+          if (arrivalPhase() !== 'question') return;
+          arrivalControls.setPhase('open');
+          setInput(true);
+        });
+      } });
     } else {
-      arrivalControls.setPhase('open');
-      setInput(true);
+      arrivalControls.setPhase('question');
+      runArrivalQuestion(function () {
+        arrivalControls.setPhase('open');
+        setInput(true);
+      });
     }
   }
   function runArrivalQuestion(done) {
@@ -259,11 +258,6 @@
     speakPromptSentence(done);
   }
   $('chant-replay').addEventListener('click', function () {
-    if (arrivalPhase() === 'song') {
-      if (party && party.fadeMusic) party.fadeMusic();
-      if (arrivalGate && arrivalGate.isArmed()) arrivalGate.release();
-      return;
-    }
     if (arrivalPhase() !== 'open' && arrivalPhase() !== 'none') return;
     if (!cur || resultLock || replayLock) return;
     replayLock = true;
@@ -356,7 +350,7 @@
     if (cur) cur.displayEl = null;
   }
 
-  function startEncounter(id) {
+  function startEncounter(id, arrivalTurn) {
     var shape = Bank.shape(id);
     if (!shape) { beginTurn(); return; }
     /* A planner plan's standing deal names the direction. */
@@ -392,7 +386,7 @@
     if (patternHost) patternHost.presentExercise();
     syncSubmit(); // a fresh encounter never inherits a preview
     arrivalRender();
-    if (arrivalPhase() !== 'song') speakPromptSentence();
+    if (!arrivalTurn) speakPromptSentence();
   }
 
   function buildShapeChoices(trio) {
@@ -543,9 +537,10 @@
 
   $('new-mystery').addEventListener('click', function () {
     if (patternHost && patternHost.inVisit()) {
-      var wasReturn = patternHost.leaveVisit() === 'return';
+      var visitKind = patternHost.leaveVisit();
       hideCelebration();
-      if (wasReturn) { stage.resume(); return; }
+      if (visitKind === 'return') { stage.resume(); return; }
+      if (visitKind === 'entry') { beginTurn(); return; }
       /* The visit was this turn's pattern step, so the turn is
        * complete: the handoff gets its chance BEFORE the next shape
        * is dealt (shape-stage.js); this exit once dealt directly (M3). */
@@ -569,7 +564,6 @@
   var shapeStage = window.ShapeStage.create({
     rotation: rotation, stopSpeech: stopSpeech,
     startEncounter: startEncounter, arrivalPhase: arrivalPhase,
-    songPhase: function () { if (arrivalControls) arrivalControls.setPhase('song'); },
     openPhase: function () { if (arrivalControls) arrivalControls.setPhase('open'); },
     beginArrival: arrivalBegin,
     noteDeal: function () { encountersStarted++; },
@@ -591,9 +585,14 @@
    * rotation.next() is the only deal, the Stage's commit the only paint. */
   function beginTurn() { return stage.deal(); }
 
-  /* ---------- boot: the first deal commits through the Stage,
-   * whose first commit is the gate release (SolveStage's own). */
+  /* ---------- boot: the entry visit, or straight in ----------
+   * A session entry (no state link) presents the pattern
+   * visit first; the first deal is then the visit's exit.
+   * A state link deals at once — no visit, no song, no
+   * gate. The deal commits through the Stage, whose first
+   * commit is the gate release (SolveStage's own). */
   soundToggle.update();
   if (party && party.warmJingles) party.warmJingles();
-  beginTurn();
+  entryVisitStood = !!(patternHost && !spec && patternHost.presentEntryVisit());
+  if (!entryVisitStood) beginTurn();
 })();
