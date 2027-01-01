@@ -460,19 +460,23 @@ function activeOf(game) {
   }
 
   /* Gate parity (Matt, 2026-12-30: wherever Undo is
-   * excluded, Redo is excluded): both faces' availability
-   * is decided by the ONE gates function, and the journey
-   * branch of those gates carries the declared exclusions
-   * — no return inside an inverse pair, none while a Power
-   * challenge owns the screen, none while a presentation
-   * or a review is pending. This pin is construction-level
-   * on purpose: those states live inside the Power module
-   * and the journey record's inverse flag, which the
-   * harness cannot seed from outside (the same reason the
-   * Undo's own exclusions were never behaviourally seeded),
-   * so the guarantee is that there is exactly one place
-   * the gates are written and both faces read it — a
-   * second, diverging gates copy fails here. The
+   * excluded, Redo is excluded; unified 2026-12-31): both
+   * faces are fields of the ONE derived strip state
+   * (patternStripState, over the one gates computation
+   * patternStripGates), and the journey branch of those
+   * gates carries the declared exclusions — no return
+   * inside an inverse pair, none while a Power challenge
+   * owns the screen, none while a presentation or a review
+   * is pending. This pin is construction-level on purpose:
+   * those states live inside the Power module and the
+   * journey record's inverse flag, which the harness
+   * cannot seed from outside (the same reason the Undo's
+   * own exclusions were never behaviourally seeded), so
+   * the guarantee is that there is exactly one place the
+   * gates and the state are written, every consumer —
+   * renderer, shelf seat, both handlers — reads that one
+   * state, and the retired per-face predicates are gone:
+   * a second, diverging derivation fails here. The
    * behaviourally reachable exclusions (a landed redo
    * held, a visit already open) are pinned by the blocks
    * above. */
@@ -480,40 +484,57 @@ function activeOf(game) {
     const src = fs.readFileSync(path.join(__dirname, 'power-of-ten.js'),
       'utf8');
     const bodyOf = (name) => {
-      const m = new RegExp('function ' + name + '\\(\\) \\{([\\s\\S]*?)' +
-        '\\n    \\}').exec(src);
+      const m = new RegExp('function ' + name + '\\([^)]*\\) \\{' +
+        '([\\s\\S]*?)' + '\\n    \\}').exec(src);
       assert(m, name + ' exists in power-of-ten.js');
       return m[1];
     };
-    const gates = bodyOf('patternReturnGatesOpen');
-    assert(gates.includes('patternJourneyReturnable()'),
-      'the gates read the journey branch');
+    const gates = bodyOf('patternStripGates');
     assert(gates.includes('hooks.hostPatternReturnAvailable'),
       'the gates read the host branch');
-    const journey = bodyOf('patternJourneyReturnable');
     for (const exclusion of ['active.inverse', 'InverseQuest',
-        '!challenge', 'journey.presentation', 'reviewPending()']) {
-      assert(journey.includes(exclusion),
+        'journey.presentation', 'reviewPending()']) {
+      assert(gates.includes(exclusion),
         'the journey gates exclude: ' + exclusion);
     }
+    assert((gates.match(/!challenge/g) || []).length === 1,
+      'the Power challenge clause is written exactly once: ' +
+      'display and return differ in that clause alone, so the ' +
+      'lesson closes the return but never the slot display');
     assert(gates.includes('!patternSlotSettled'),
       'the gates close at completion: a slot settled by a ' +
       'completed/celebrated exercise earns neither face ' +
       '(Matt, 2026-12-30 — the completed-state soft-lock)');
-    assert(bodyOf('patternReturnVisitAvailable')
-        .includes('patternReturnGatesOpen()'),
-      'the Undo face reads the one gates function');
-    assert(bodyOf('patternRedoReturnAvailable')
-        .includes('patternReturnGatesOpen()'),
-      'the Redo face reads the SAME gates function — parity by construction');
-    assert(bodyOf('patternRedoReturnAvailable').includes('!play.stash') &&
-      bodyOf('patternRedoReturnAvailable').includes('!play.redoIcon') &&
-      !bodyOf('patternRedoReturnAvailable').includes('stashHeld'),
-      'the Redo face requires the slot genuinely unresolved: ' +
-      'no stash standing, no landed redo held — and a cancelled ' +
-      'stash must NOT swallow it (Matt, 2026-12-30 device report: ' +
-      'reintroducing that condition fails here and in the ' +
-      'behavioural blocks above)');
+    const state = bodyOf('patternStripState');
+    assert(state.includes('patternStripGates()'),
+      'the strip state reads the one gates computation');
+    assert(state.includes('gates.returnOpen') &&
+      state.includes('gates.displayOpen'),
+      'the state carries both gate strengths: return for the ' +
+      'faces, display for the slot itself');
+    assert(state.indexOf('gates.returnOpen') <
+        state.indexOf('play.stashHeld || gates.displayOpen'),
+      'the Redo face is decided BEFORE the cancelled-stash ' +
+      'fallback: a cancelled stash must NOT swallow it ' +
+      '(Matt, 2026-12-30 device report: reintroducing that ' +
+      'condition fails here and in the behavioural blocks above)');
+    assert(bodyOf('patternReturnVisitAvailable').includes(
+        "patternStripState(patternPlayState()).returnFace === 'undo'"),
+      'the Undo handler reads the one state');
+    assert(bodyOf('patternRedoReturnAvailable').includes(
+        "patternStripState(patternPlayState()).returnFace === 'redo'"),
+      'the Redo handler reads the SAME state — parity by construction');
+    assert(bodyOf('renderPatternPlayArea')
+        .includes('patternStripState(play)'),
+      'the renderer transcribes the one state');
+    assert(bodyOf('shelfToStrip')
+        .includes('patternStripState(stripPlay).hasContent'),
+      'the shelf seat is earned by the same state the renderer draws');
+    for (const retired of ['patternJourneyReturnable',
+        'patternReturnGatesOpen', 'patternSlotDisplayAvailable']) {
+      assert(!src.includes('function ' + retired),
+        'no competing derivation survives: ' + retired + ' is gone');
+    }
   }
 
   console.log('pattern-undo-return.test.cjs: all scenarios passed');
