@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike — naked word, on-device Whisper</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px; max-width: 640px; }
+  button { font-size: 18px; padding: 10px 18px; margin: 4px; }
+  #log { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 13px; margin-top: 16px; }
+  .pass { color: #17643F; font-weight: 700; }
+  .fail { color: #B3261E; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>Naked-word spike: Whisper in the browser</h1>
+<p>Research page (spike branch only, never shipped). The model —
+whisper-tiny.en, quantized — loads <strong>only when you press
+Listen</strong>, runs entirely on this device (transformers.js +
+ONNX Runtime Web, WASM), and nothing you say leaves it.</p>
+<p>Target word: <input id="target" value="cat" size="8">
+<button id="listen" disabled>🎤 Listen</button>
+<span id="state">model not loaded</span></p>
+<div id="log"></div>
+
+<script type="module">
+// Pinned to the version the measurements were taken with.
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.1/dist/transformers.js';
+
+const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
+const state = (m) => { document.getElementById('state').textContent = m; };
+let asr = null;
+
+// The gate: too short or too quiet never reaches the
+// recognizer — Whisper invents text on silence (measured:
+// 0.8s of silence transcribes as "you").
+const GATE_MIN_SECONDS = 0.35, GATE_MIN_RMS = 0.01;
+function gate(audio) {
+  let sum = 0;
+  for (let i = 0; i < audio.length; i++) sum += audio[i] * audio[i];
+  const rms = Math.sqrt(sum / audio.length);
+  return { ok: audio.length / 16000 >= GATE_MIN_SECONDS && rms >= GATE_MIN_RMS, rms };
+}
+
+// Matt's matching rule: the target, appearing as a word in
+// the recognized series (case-insensitive), counts.
+function matches(text, target) {
+  const tokens = text.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean);
+  return tokens.includes(target.toLowerCase());
+}
+
+async function ensureModel() {
+  if (asr) return asr;
+  state('loading model (~43 MB, cached after first load)…');
+  const t0 = performance.now();
+  asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', { dtype: 'q8' });
+  state('model ready');
+  log(`model load: ${((performance.now() - t0) / 1000).toFixed(1)}s (download + init; init alone repeats every visit)`);
+  return asr;
+}
+
+async function recognize(audio) {
+  const g = gate(audio);
+  if (!g.ok) { log(`gate: rejected before the recognizer (rms ${g.rms.toFixed(4)})`); return; }
+  const t0 = performance.now();
+  const out = await asr(audio);
+  const secs = ((performance.now() - t0) / 1000).toFixed(2);
+  const target = document.getElementById('target').value;
+  const hit = matches(out.text, target);
+  log(`heard: "${out.text.trim()}" in ${secs}s → ${hit ? 'PASS' : 'no match'} (target "${target}")`);
+}
+
+document.getElementById('listen').addEventListener('click', async () => {
+  await ensureModel();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const rec = new MediaRecorder(stream);
+  const chunks = [];
+  rec.ondataavailable = (e) => chunks.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop());
+    const blob = new Blob(chunks);
+    const buf = await blob.arrayBuffer();
+    const ctx = new OfflineAudioContext(1, 16000 * 30, 16000);
+    const decoded = await new AudioContext().decodeAudioData(buf);
+    const src = ctx.createBufferSource();
+    src.buffer = decoded;
+    src.connect(ctx.destination);
+    src.start();
+    const rendered = await ctx.startRendering();
+    recognize(rendered.getChannelData(0).slice(0, 16000 * 5));
+  };
+  state('listening — say the word (3s)…');
+  rec.start();
+  setTimeout(() => rec.stop(), 3000);
+});
+ensureModel().then(() => { document.getElementById('listen').disabled = false; });
+</script>
+</body>
+</html>
