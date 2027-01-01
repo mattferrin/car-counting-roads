@@ -99,6 +99,23 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
 .parent-age-chip .parent-chip-name{font-size:19px}
 .parent-age-state{margin:10px 0 0;font-size:14.5px;font-weight:800;color:var(--mh-ink)}
 .parent-section-start fieldset:first-of-type{margin-top:0}
+/* Custom setup is the panel's one collapsible section: a
+ * details in the panel's own disclosure dialect — its summary
+ * is the tier heading above, carrying a chevron built like the
+ * panel summary's own (same circle, glyph, shadow, rotation and
+ * press), because the section is big enough that most visits
+ * never need it open. It carries no open attribute and nothing
+ * stores its state, so every visit starts with it closed; the
+ * other two sections are plain sections and never collapse.
+ * Closed, the heading keeps no gap to the controls it hides. */
+.parent-section-start summary.parent-section-heading{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}
+.parent-section-start summary::-webkit-details-marker{display:none}
+.parent-section-start:not([open]) .parent-section-heading{margin-bottom:0}
+.parent-section-chevron{flex:none;width:30px;height:30px;margin-left:auto;border-radius:50%;background:rgba(255,255,255,.75);border:1px solid #d7e3ef;box-shadow:var(--tap-shadow);display:grid;place-items:center;transition:transform .2s ease}
+.parent-section-chevron::before{content:"";width:9px;height:9px;border-right:2.5px solid #33565e;border-bottom:2.5px solid #33565e;transform:rotate(45deg) translate(-1px,-1px)}
+.parent-section-start[open ] .parent-section-chevron{transform:rotate(180deg)}
+.parent-section-start summary:active .parent-section-chevron{box-shadow:var(--tap-edge-pressed)}
+.parent-section-start summary:focus-visible{outline:3px solid var(--mh-focus);outline-offset:3px;border-radius:12px}
 /* The header is a band, not a card: a tinted region running
  * edge-to-edge across the top of the panel (negative margins cancel
  * the panel padding), carrying the no-wrong-way line in larger type
@@ -130,7 +147,7 @@ body[data-theme="mermaids"] .road{stroke:#3b9eb0;stroke-width:31;stroke-opacity:
 .world-toggle .segment-highlight{position:absolute;z-index:-1;box-sizing:border-box;left:var(--selector-inset);top:var(--selector-inset);bottom:var(--selector-inset);width:calc((100% - (var(--selector-inset) * 2)) / 2);border-radius:var(--selector-thumb-radius);background:#cfe0f8;border:1px solid #a3c4ec;transform:translateX(calc(var(--segment-preview,var(--segment-step,0))*100%));transition:transform .24s cubic-bezier(.2,.8,.2,1),background .18s ease,border-color .18s ease;pointer-events:none}
 .world-toggle.is-dragging .segment-highlight{transition:none}
 .world-toggle[data-preview="mermaids"] .segment-highlight{background:#c0e5df;border-color:#93cfca}
-@media (prefers-reduced-motion:reduce){.world-toggle .segment-highlight,.world-choice-content,.parent-settings-chevron{transition:none}}
+@media (prefers-reduced-motion:reduce){.world-toggle .segment-highlight,.world-choice-content,.parent-settings-chevron,.parent-section-chevron{transition:none}}
 .world-choice{display:flex;align-items:center;justify-content:center;min-height:58px;padding:8px 6px;border:0;border-radius:var(--selector-thumb-radius);background:transparent;font-family:inherit;font-size:16px;font-weight:800;line-height:1.2;color:#6b7a80;cursor:pointer}
 .world-choice-content{display:flex;align-items:center;justify-content:center;gap:9px;transform:scale(var(--selector-unselected-scale));transition:transform .18s cubic-bezier(.2,.8,.2,1)}
 .world-choice[aria-pressed="true"] .world-choice-content{transform:scale(var(--selector-selected-scale))}
