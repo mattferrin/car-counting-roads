@@ -81,7 +81,25 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
     'decode keys: word keys take the live keys\' size (86x96) — prominence by size');
   ok(!wordRule[1].includes('background') && !wordRule[1].includes('color') &&
      !wordRule[1].includes('box-shadow'),
-    'decode keys: the word-key rule paints nothing — the minor skin shows through');
+    'decode keys: the word-key rule paints nothing — the shared live face shows through');
+  /* The live raised treatment (Matt, 2026-12-31, Drop 9):
+   * a word key is TAPPED to hear its sound and it is the
+   * live path of the exercise, so it wears the LIVE face —
+   * "they can't be grey and they need to be raised": grey
+   * reads as disabled in this app's language. There is
+   * therefore NO word-key face rule anywhere: no grey
+   * variant in the harmony sheet, no variant in the
+   * pressable registry — the word keys resolve to the
+   * wq-key-small base face (white, raised ledge, muted
+   * ink), which the pressable contract resolves for every
+   * state. Their geometry, the trace and the sounds are
+   * unchanged. */
+  const harmonyCss = fs.readFileSync(path.join(__dirname, 'mathachoo-harmony.css'), 'utf8');
+  ok(!harmonyCss.includes('.wq-key-small.wq-key-word'),
+    'decode keys: NO grey word-key variant rule in the harmony sheet — the word keys wear the live whites face');
+  ok(!wqCss.includes('wq-key-word {') ||
+     !/\.wq-key-small\.wq-key-word \{[^}]*background/.test(wqCss),
+    'decode keys: no sheet repaints the word keys\' face');
   ok(!wqCss.includes('wq-key-lit'),
     'decode keys: no filled lit-key style remains anywhere');
   ok(wqCss.includes('.equation.wq-eq-centred { justify-content: center; }'),
@@ -196,15 +214,16 @@ function start(dom) {
   eq(doc.getElementById('chant-line'), null,
     'decode: the chant has no text element at all — it is spoken only');
   // The keyboard is the prompt: all 26 keys, the word's keys
-  // enlarged in place in the minor skin, none of them a live
-  // button, none wearing a filled "current" treatment.
+  // enlarged in place in the minor keys' pale raised skin,
+  // none of them a live (choice) button, none wearing a
+  // filled "current" treatment.
   eq(doc.querySelectorAll('#keyboard [data-letter]').length, 26,
     'decode: all 26 letters on the one keyboard');
   eq(doc.querySelectorAll('.wq-key-live').length, 0,
     'decode: no key is a live button — the keyboard is not the choices');
   const cKey = doc.querySelector('[data-letter="c"]');
   ok(cKey.classList.contains('wq-key-word') && cKey.classList.contains('wq-key-small'),
-    'decode: c is a word key — enlarged, in the minor keys\' skin');
+    'decode: c is a word key — enlarged, in the minor keys\' raised skin');
   ok(!cKey.classList.contains('wq-key-lit'),
     'decode: the stage\'s key wears no filled treatment — the trace does the pointing');
   eq(doc.querySelectorAll('.wq-key-lit').length, 0,
