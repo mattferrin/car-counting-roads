@@ -4,9 +4,10 @@
  * (twin-controller unification slice 2).
  *
  * What lives here, single-source: blip (the one oscillator
- * primitive) and the six one-liners built on it — popSound,
- * boomSound, whooshSound, cheerSound, bigCheerSound,
- * treasureSound. These were byte-identical in both controllers.
+ * primitive) and the little sounds built in this factory —
+ * popSound, boomSound, whooshSound, cheerSound,
+ * bigCheerSound, treasureSound. These were byte-identical
+ * in both controllers.
  *
  * The quest-audio transport arrives via ONE deps accessor:
  * deps.audio() returns the quest's stable transport bundle
@@ -38,6 +39,26 @@
  * declares these functions shared (hash-pinned in
  * quest-sounds.js) and its suite fails if a controller
  * re-introduces a private copy of any of them.
+ *
+ * popSound is the wood tick picked by ear on 2026-12-31
+ * from locally synthesised candidates — a 90ms soft
+ * wooden thock: sine partials at 210Hz (gain .198) and
+ * 420Hz (gain .055) under one envelope (4ms
+ * raised-cosine attack, 18ms exponential decay,
+ * last-10ms fade; see WOOD_TICK_ENVELOPE in woodTick
+ * below). Shapes' find-shape tap pop (shapes-voices.js
+ * tapPop) carries the same synthesis as a copy: the two
+ * doors run on different pages over different
+ * transports, so no module is loaded by both, and the
+ * copies are kept parameter-identical. The approved
+ * render's faint smoothed-noise tick layer is not
+ * reproduced: buffer sources are the speech doors'
+ * registered primitive (see audio-arbitration.test.cjs)
+ * and these effects doors are oscillator-only — the
+ * pitched body and the envelope, which carry the
+ * thock, are exact. boomSound calls popSound as it
+ * always has, so its pop component is the tick too,
+ * exactly as it carried the old pop before.
  */
 (function (root) {
   'use strict';
@@ -66,7 +87,53 @@
         o.start(); o.stop(audio.questAudio.state.audioCtx.currentTime + dur);
       } catch (e) {}
     }
-    function popSound() { blip(520, 0.12, 'triangle', 0.09); setTimeout(function () { blip(760, 0.14, 'triangle', 0.07); }, 90); }
+    /* The wood tick's envelope, sampled from the approved
+     * synthesis (header carries the story): each entry is
+     * [milliseconds after the tap, gain], the gain being
+     * attack(t) x exp(-t / 18ms) x fade(t) — a 4ms
+     * raised-cosine attack, an 18ms exponential decay and
+     * a linear fade over the last 10ms of the 90ms tick.
+     * Exponential ramps between points that lie on an
+     * exponential curve reproduce that curve, so the
+     * table IS the envelope. shapes-voices.js carries the
+     * identical table for the Shapes tap pop. */
+    var WOOD_TICK_ENVELOPE = [[1, 0.138], [2, 0.447], [3, 0.723],
+      [4, 0.801], [10, 0.574], [20, 0.329], [40, 0.108],
+      [60, 0.036], [80, 0.012], [85, 0.0045], [90, 0.0005]];
+    /* The tick's two sine partials, [Hz, gain]: the
+     * fundamental and its octave at the approved
+     * synthesis's weights (0.9 and 0.25 of its 0.22 body
+     * gain). */
+    var WOOD_TICK_PARTIALS = [[210, 0.198], [420, 0.055]];
+    /* The wood tick: both partials together under the one
+     * envelope, nothing scheduled past 90ms, gated exactly
+     * as blip is — sound on, and never while the Power
+     * lesson's song is dominant. */
+    function woodTick() {
+      var audio = deps.audio();
+      if (!audio.isSoundOn()) return;
+      if (audio.questAudio.powerSounding && audio.questAudio.powerSounding()) return;
+      try {
+        audio.questAudio.state.audioCtx = audio.ensureAudioCtx(); if (!audio.questAudio.state.audioCtx) return;
+        var ctx = audio.questAudio.state.audioCtx;
+        if (ctx.state === 'suspended') ctx.resume();
+        var t0 = ctx.currentTime;
+        var master = ctx.createGain();
+        master.gain.setValueAtTime(0.001, t0);
+        WOOD_TICK_ENVELOPE.forEach(function (point) {
+          master.gain.exponentialRampToValueAtTime(point[1], t0 + point[0] / 1000);
+        });
+        master.connect(ctx.destination);
+        WOOD_TICK_PARTIALS.forEach(function (partial) {
+          var o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sine'; o.frequency.value = partial[0];
+          g.gain.setValueAtTime(partial[1], t0);
+          o.connect(g); g.connect(master);
+          o.start(t0); o.stop(t0 + 0.09);
+        });
+      } catch (e) {}
+    }
+    function popSound() { woodTick(); }
     function boomSound() { blip(170, 0.3, 'sine', 0.12); setTimeout(function () { blip(95, 0.35, 'sine', 0.12); }, 110); popSound(); }
     /* A rising whoosh as the objects leave — the sound of the flight. */
     function whooshSound() {
