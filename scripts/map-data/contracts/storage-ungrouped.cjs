@@ -26,7 +26,7 @@ module.exports = {
   dataFiles: ['storage-registry/ungrouped.cjs'],
   logicFiles: ['storage-registry.test.cjs'],
   suites: ['storage-registry.test.cjs'],
-  consumerAreas: ['count', 'quest', 'seasonal', 'shapes', 'site', 'word'],
+  consumerAreas: ['records', 'word', 'count', 'shapes', 'seasonal', 'site'],
   memberFiles: [
     'release-check.js', 'telemetry.js', 'scripts/seasonal/seasonal-clock.js',
     'scripts/seasonal/error-trap.js', 'index.html', 'quest-attempt.js',

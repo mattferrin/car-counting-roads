@@ -11,6 +11,10 @@
  *
  * The Pattern contract: the pattern step that follows every counted win in every Solve subject — the pattern data and unit mathematics, the pattern state and serialization, the play surface, and the shared Pattern host binding with its per-page wrappers. (The pattern suites whose subject is the core modules themselves — pattern-play, pattern-victories, adaptive-patterns — ride the core scope; this contract carries the remaining pattern suites.)
  *
+ * Step 4 (2027-01-01): the remnant registration is now the
+ * pattern family itself — the strand's own area, split out of
+ * the quest remnant; the subject registrations are unchanged.
+ *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
  * `consumerAreas`); `logicFiles` carry the contract's checking
@@ -36,7 +40,7 @@ module.exports = {
     'pattern-seasonal-reliability.test.cjs', 'word-quest-pattern.test.cjs',
     'count-quest-pattern.test.cjs', 'quest-preview-pattern.test.cjs',
   ],
-  consumerAreas: ['quest', 'word', 'count', 'shapes'],
+  consumerAreas: ['pattern', 'word', 'count', 'shapes'],
   memberFiles: [
     'pattern-victories.js', 'pattern-units.js', 'pattern-state.js',
     'pattern-play.js', 'solve-pattern-host.js', 'quest-pattern-entry.js',

@@ -26,7 +26,7 @@ module.exports = {
   dataFiles: ['storage-registry/parent-config.cjs'],
   logicFiles: ['storage-registry.test.cjs'],
   suites: ['storage-registry.test.cjs'],
-  consumerAreas: ['site', 'quest', 'seasonal'],
+  consumerAreas: ['audio', 'records', 'seasonal', 'site'],
   memberFiles: [
     'profiles.js', 'quest-storage.js', 'holiday-engine.js',
     'quest-clip-preload.js',

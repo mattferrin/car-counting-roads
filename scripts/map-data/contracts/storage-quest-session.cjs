@@ -27,7 +27,8 @@ module.exports = {
   logicFiles: ['storage-registry.test.cjs'],
   suites: ['storage-registry.test.cjs'],
   consumerAreas: [
-    'site', 'power', 'quest', 'addition', 'cancellation', 'explore',
+    'site', 'power', 'records', 'geometry', 'addition', 'cancellation',
+    'explore', 'audio',
   ],
   memberFiles: [
     'adult-nav.js', 'power-of-ten.js', 'quest-progression.js',

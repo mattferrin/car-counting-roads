@@ -58,6 +58,16 @@
  * it to the pages) but selection no longer escalates through it:
  * a page's consumers are pinned by the contracts and area scopes
  * above, and the post-merge full inventory remains the backstop.
+ * Step 4 (2027-01-01) split the quest remnant Step 3 left — the
+ * shared Solve core's 106 suites — into its machinery families
+ * (preview, pattern, audio, celebration, geometry, road,
+ * session, twins, records; see scripts/map-data/areas/), each
+ * family its own area, and re-registered the contracts that
+ * named the remnant onto the families they actually consume:
+ * the storage pieces' registrations are re-derived from their
+ * members' new claims by the contract lock, exactly as before.
+ * The twin pages boot the twins area. No selection logic
+ * changed: the families are data, resolved by the same rules.
  *
  * FAIL-SAFE, by construction (enforced by affected-tests.test.cjs):
  *   - a changed file that resolves to nothing here selects the
@@ -76,7 +86,9 @@
 // matters for reason strings only).
 // ---------------------------------------------------------------------
 const AREA_ORDER = [
-  'addition', 'cancellation', 'counting', 'quest', 'word',
+  'addition', 'cancellation', 'counting',
+  'preview', 'pattern', 'audio', 'celebration', 'geometry',
+  'road', 'session', 'twins', 'records', 'word',
   'count', 'shapes', 'explore',
   'inverse', 'power', 'seasonal', 'site', 'tooling',
 ];
@@ -84,7 +96,15 @@ const AREA_DATA = {
   addition: require('./map-data/areas/addition.cjs'),
   cancellation: require('./map-data/areas/cancellation.cjs'),
   counting: require('./map-data/areas/counting.cjs'),
-  quest: require('./map-data/areas/quest.cjs'),
+  preview: require('./map-data/areas/preview.cjs'),
+  pattern: require('./map-data/areas/pattern.cjs'),
+  audio: require('./map-data/areas/audio.cjs'),
+  celebration: require('./map-data/areas/celebration.cjs'),
+  geometry: require('./map-data/areas/geometry.cjs'),
+  road: require('./map-data/areas/road.cjs'),
+  session: require('./map-data/areas/session.cjs'),
+  twins: require('./map-data/areas/twins.cjs'),
+  records: require('./map-data/areas/records.cjs'),
   word: require('./map-data/areas/word.cjs'),
   count: require('./map-data/areas/count.cjs'),
   shapes: require('./map-data/areas/shapes.cjs'),

@@ -11,6 +11,9 @@
  *
  * The preview contract: the preview scenario catalog’s state links (the VCR-like click-and-go links into exact exercise states, /test/ only) — the shared Quest preview module and its early fragment parser, driven against the real pages by the five preview suites.
  *
+ * Step 4 (2027-01-01): the remnant registration is now the
+ * preview family — exactly the five driving suites' home.
+ *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
  * `consumerAreas`); `logicFiles` carry the contract's checking
@@ -30,7 +33,7 @@ module.exports = {
     'quest-preview-planner.test.cjs', 'quest-preview-catalog.test.cjs',
     'quest-preview-solved.test.cjs',
   ],
-  consumerAreas: ['quest'],
+  consumerAreas: ['preview'],
   memberFiles: ['quest-preview.js', 'quest-preview-early.js',
     'quest-preview-solved.js'],
 };
