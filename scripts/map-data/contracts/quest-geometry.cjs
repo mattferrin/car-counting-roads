@@ -11,6 +11,9 @@
  *
  * The geometry + grouping contract: the shared board geometry, the grouping model and its transitions’ geometry, the prediction engine, and the quantity annotations the Solve pages and Explore lay out with — placement derived from the board’s own records, no per-unit measurement during a move.
  *
+ * Step 4 (2027-01-01): the remnant registration is now the
+ * geometry family, where these modules' own suites live.
+ *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
  * `consumerAreas`); `logicFiles` carry the contract's checking
@@ -26,7 +29,7 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['selector-geometry.test.cjs'],
-  consumerAreas: ['quest', 'explore'],
+  consumerAreas: ['geometry', 'explore'],
   memberFiles: [
     'quest-geometry.js', 'quest-grouping.js', 'grouping.js',
     'prediction-engine.js', 'quantity-annotations.js',
