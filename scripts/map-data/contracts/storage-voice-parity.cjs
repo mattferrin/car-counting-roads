@@ -26,6 +26,6 @@ module.exports = {
   dataFiles: ['storage-registry/voice-parity.cjs'],
   logicFiles: ['storage-registry.test.cjs'],
   suites: ['storage-registry.test.cjs'],
-  consumerAreas: ['quest'],
+  consumerAreas: ['records'],
   memberFiles: ['quest-attempt.js'],
 };

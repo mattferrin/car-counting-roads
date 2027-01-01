@@ -11,6 +11,9 @@
  *
  * The song-set contract: the song set is enumerated ONCE in quest-songs.js (key, stem, and the url and claim derived from them) and the preload, the quest-audio transport and the suites all build from that table — adding a song is adding one entry there.
  *
+ * Step 4 (2027-01-01): the remnant registration is now the
+ * audio family, where the song suites live.
+ *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
  * `consumerAreas`); `logicFiles` carry the contract's checking
@@ -26,6 +29,6 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['song-window.test.cjs', 'audio-preload.test.cjs'],
-  consumerAreas: ['quest', 'word', 'count', 'shapes', 'explore', 'site'],
+  consumerAreas: ['audio', 'word', 'count', 'shapes', 'explore', 'site'],
   memberFiles: ['quest-songs.js'],
 };

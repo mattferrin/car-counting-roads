@@ -11,6 +11,9 @@
  *
  * The celebration contract: the shared QuestCelebration system, its container sheet and the illustrated fallback — praise before the celebration song on every Solve page, the celebration framed and scrolled to, on the commit contract the Solve pages share.
  *
+ * Step 4 (2027-01-01): the remnant registration is now the
+ * celebration family, where the shared doors live.
+ *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
  * `consumerAreas`); `logicFiles` carry the contract's checking
@@ -26,7 +29,7 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['celebration-sequence.test.cjs', 'celebration-scroll.test.cjs'],
-  consumerAreas: ['quest', 'word', 'count', 'shapes', 'explore'],
+  consumerAreas: ['celebration', 'word', 'count', 'shapes', 'explore'],
   memberFiles: [
     'quest-celebration.js', 'quest-celebration.css',
     'celebration-fallback.js',

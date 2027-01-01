@@ -11,6 +11,9 @@
  *
  * The Solve Planner contract: the unified Solve session’s ONE scheduling policy (the share/deadline table and the deal), the planner’s table, the session’s planner half, and the session plan / picker capability registry the game list and every Solve page load. The promise: eligibility, hard guards, deadline pressure, chains, interest and the deficit ledger behave as the planner proof pins them, for every subject at once.
  *
+ * Step 4 (2027-01-01): the remnant registration is now the
+ * session family — the planner's own machinery and suites.
+ *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
  * `consumerAreas`); `logicFiles` carry the contract's checking
@@ -30,7 +33,7 @@ module.exports = {
     'solve-acceptance.test.cjs', 'solve-handoff.test.cjs',
     'unified-solve.test.cjs', 'solve-subtitle.test.cjs',
   ],
-  consumerAreas: ['quest', 'word', 'count', 'shapes', 'site'],
+  consumerAreas: ['session', 'word', 'count', 'shapes', 'site'],
   memberFiles: [
     'solve-planner.js', 'solve-planner-table.js', 'solve-plan.js',
     'solve-session.js',
