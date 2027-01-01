@@ -17,6 +17,18 @@
  *     it never writes to the console, and when no error has
  *     occurred it changes nothing — no element, no styling,
  *     no behaviour.
+ *
+ * Precision build (2026-12-31): a browser-generated message —
+ * "ResizeObserver loop completed with undelivered notifications"
+ * on iPhone, 2026-12-31 — carries no stack and no source, so an
+ * entry now also records the context that CAN name the culprit:
+ * the address's query string, file/line/column when the browser
+ * offers them, a state breadcrumb (exercise phase/stage, theme,
+ * viewport, the last interaction), and a snapshot of the named
+ * ResizeObserver registry (resize-observers.js) — which watchers
+ * are alive, how often each has fired, and which fired most
+ * recently. The panel shows all of it plus the previous few
+ * errors, so one screenshot carries the evidence.
  */
 (function () {
   'use strict';
@@ -55,23 +67,88 @@
     } catch (_) {}
   }
 
+  function sourcePosition(event) {
+    var pos = { file: null, line: null, col: null };
+    if (!event) return pos;
+    if (typeof event.filename === 'string' && event.filename) {
+      pos.file = event.filename;
+    }
+    if (typeof event.lineno === 'number' && event.lineno) {
+      pos.line = event.lineno;
+    }
+    if (typeof event.colno === 'number' && event.colno) {
+      pos.col = event.colno;
+    }
+    return pos;
+  }
+
   function describe(event) {
-    var message = 'Unknown error';
-    var stack = null;
+    var found = { message: 'Unknown error', stack: null,
+      file: null, line: null, col: null };
     try {
-      if (event && typeof event.message === 'string' && event.message) {
-        message = event.message;
-      }
       var err = event && (event.error || event.reason);
-      if (err) {
-        if (typeof err.message === 'string' && err.message) message = err.message;
-        else if (typeof err === 'string' && err) message = err;
-        if (typeof err.stack === 'string' && err.stack) {
-          stack = err.stack.split('\n').slice(0, 4).join('\n');
-        }
+      var msg = (err && typeof err.message === 'string' && err.message) ||
+        (event && typeof event.message === 'string' && event.message) ||
+        (typeof err === 'string' ? err : null);
+      if (msg) found.message = String(msg);
+      if (err && typeof err.stack === 'string' && err.stack) {
+        found.stack = err.stack.split('\n').slice(0, 4).join('\n');
+      }
+      var pos = sourcePosition(event);
+      found.file = pos.file;
+      found.line = pos.line;
+      found.col = pos.col;
+    } catch (_) {}
+    return found;
+  }
+
+  /* The last thing the player did before the error, so an entry
+   * can say the error came moments after a tap instead of
+   * floating in time. Recorded on capture, never acted on. */
+  var lastAction = null;
+  ['pointerdown', 'keydown'].forEach(function (type) {
+    try {
+      window.addEventListener(type, function () {
+        lastAction = { type: type, at: Date.now() };
+      }, true);
+    } catch (_) {}
+  });
+
+  function breadcrumb() {
+    var crumb = {};
+    try {
+      crumb.view = [window.innerWidth, window.innerHeight,
+        window.devicePixelRatio];
+    } catch (_) {}
+    try {
+      var bodyData = (document.body && document.body.dataset) || {};
+      if (bodyData.phase) crumb.phase = bodyData.phase;
+      if (bodyData.theme) crumb.theme = bodyData.theme;
+      var board = document.querySelector('.quantities');
+      var boardData = (board && board.dataset) || {};
+      if (boardData.inverseStage) crumb.stage = boardData.inverseStage;
+      if (boardData.inverseOp) crumb.op = boardData.inverseOp;
+    } catch (_) {}
+    try {
+      if (lastAction) {
+        crumb.lastAction = lastAction.type + ' ' +
+          Math.max(0, Math.round((Date.now() - lastAction.at) / 100) / 10) +
+          's before';
       }
     } catch (_) {}
-    return { message: message, stack: stack };
+    return crumb;
+  }
+
+  function watcherSnapshot() {
+    try {
+      var api = window.ResizeObservers;
+      if (!api || typeof api.snapshot !== 'function') return null;
+      var snap = api.snapshot();
+      if (!snap || !Array.isArray(snap.observers)) return null;
+      return { lastFired: snap.lastFired || null, observers: snap.observers };
+    } catch (_) {
+      return null;
+    }
   }
 
   function ensureBadge() {
@@ -87,7 +164,7 @@
       document.body.appendChild(badge);
       panel = document.createElement('div');
       panel.style.cssText = 'position:fixed;right:10px;bottom:48px;z-index:2147483000;'
-        + 'max-width:82vw;background:#fff;color:#1c1b1f;border:1px solid #b3261e;'
+        + 'max-width:82vw;max-height:62vh;overflow-y:auto;background:#fff;color:#1c1b1f;border:1px solid #b3261e;'
         + 'border-radius:10px;padding:10px 12px;font:12px/1.5 -apple-system,system-ui,sans-serif;'
         + 'white-space:pre-wrap;word-break:break-word;display:none;';
       document.body.appendChild(panel);
@@ -104,6 +181,52 @@
     'stroke-linecap="round"/>' +
     '<circle cx="12" cy="17" r="1.4" fill="#7a1f1a"/></svg>';
 
+  function stateLine(crumb) {
+    var state = [];
+    if (crumb.phase) state.push('phase=' + crumb.phase);
+    if (crumb.stage) state.push('stage=' + crumb.stage);
+    if (crumb.op) state.push('op=' + crumb.op);
+    if (crumb.theme) state.push('theme=' + crumb.theme);
+    if (crumb.view) {
+      state.push('view=' + crumb.view[0] + 'x' + crumb.view[1] +
+        '@' + crumb.view[2]);
+    }
+    if (crumb.lastAction) state.push('last ' + crumb.lastAction);
+    return state.join(' · ');
+  }
+
+  function watcherLines(watchers) {
+    var lines = [];
+    if (!watchers || !watchers.observers || !watchers.observers.length) {
+      return lines;
+    }
+    lines.push('watchers: last fired ' + (watchers.lastFired || 'none'));
+    watchers.observers.forEach(function (w) {
+      lines.push('  ' + w.name + ' ×' + w.calls +
+        (w.alive ? '' : ' (done)') +
+        (w.targets && w.targets.length
+          ? ' on ' + w.targets.join(', ') : ''));
+    });
+    return lines;
+  }
+
+  function entryLines(entry) {
+    var lines = [];
+    lines.push(entry.t);
+    lines.push(entry.page + (entry.search || '') + (entry.hash || ''));
+    lines.push(entry.msg);
+    if (entry.file) {
+      lines.push('at ' + entry.file +
+        (entry.line ? ':' + entry.line : '') +
+        (entry.col ? ':' + entry.col : ''));
+    }
+    if (entry.stack) lines.push(entry.stack);
+    lines.push('build ' + (entry.sha ? String(entry.sha).slice(0, 10) : 'unknown'));
+    var state = stateLine(entry.crumb || {});
+    if (state) lines.push(state);
+    return lines.concat(watcherLines(entry.watchers));
+  }
+
   function render() {
     try {
       if (!badge) return;
@@ -111,9 +234,18 @@
         (entries.length === 1 ? ' error' : ' errors') + '</span>';
       if (panel) {
         var latest = entries[entries.length - 1];
-        panel.textContent = latest
-          ? latest.t + '\n' + latest.page + (latest.hash || '') + '\n' + latest.msg
-          : '';
+        if (!latest) {
+          panel.textContent = '';
+        } else {
+          var lines = entryLines(latest);
+          if (entries.length > 1) {
+            lines.push('— earlier —');
+            entries.slice(0, -1).slice(-4).reverse().forEach(function (entry) {
+              lines.push(String(entry.t).slice(11, 19) + '  ' + entry.msg);
+            });
+          }
+          panel.textContent = lines.join('\n');
+        }
         panel.style.display = expanded ? 'block' : 'none';
       }
     } catch (_) {}
@@ -131,9 +263,15 @@
         t: new Date().toISOString(),
         page: String(location.pathname || ''),
         hash: String(location.hash || ''),
+        search: String(location.search || ''),
         msg: d.message,
         stack: d.stack,
         sha: releaseSha(),
+        file: d.file,
+        line: d.line,
+        col: d.col,
+        crumb: breadcrumb(),
+        watchers: watcherSnapshot(),
       };
       entries.push(entry);
       record(entry);

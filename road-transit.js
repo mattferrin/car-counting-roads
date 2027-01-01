@@ -145,13 +145,15 @@
     if (view && view.requestAnimationFrame) {
       view.requestAnimationFrame(sync);
     }
-    if (view && view.ResizeObserver) {
-      var observer = new view.ResizeObserver(sync);
-      observer.observe(host);
-      gates.forEach(function (gate) { observer.observe(gate.slot); });
-      /* Garland insertion / page growth shifts the scene without
-       * resizing host or slots; body growth is the signal. */
-      if (doc.body) observer.observe(doc.body);
+    if (view && view.ResizeObservers) {
+      var observer = view.ResizeObservers.create('road-scene', sync);
+      if (observer) {
+        observer.observe(host);
+        gates.forEach(function (gate) { observer.observe(gate.slot); });
+        /* Garland insertion / page growth shifts the scene without
+         * resizing host or slots; body growth is the signal. */
+        if (doc.body) observer.observe(doc.body);
+      }
     }
     if (view && view.addEventListener) {
       view.addEventListener('load', sync);

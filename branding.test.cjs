@@ -84,8 +84,9 @@ const FOOTER = '<footer class="brand-footer"><div class="brand-footer-inner">'
 for (const page of ['addition-quest.html', 'cancellation-quest.html']) {
   const html = read(page);
   assert.equal((html.match(/mathachoo-brand\.svg/g) || []).length, 1, `${page}: one mark`);
-  assert(html.includes(FOOTER + '<script src="brand-footer.js"></script>'),
-    `${page}: footer mark with hash beneath it, brand script follows`);
+  assert(html.includes(FOOTER + '<script src="resize-observers.js"></script>' +
+    '<script src="brand-footer.js"></script>'),
+    `${page}: footer mark with hash beneath it, registry then brand script follows`);
   assert(html.includes('<link rel="stylesheet" href="brand-footer.css">'),
     `${page}: shared brand stylesheet`);
   assert(!/<a[^>]*>\s*<img class="brand-mark/.test(html), `${page}: mark is not a link`);

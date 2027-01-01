@@ -1944,9 +1944,10 @@
       /* Body child, like the All-games footer: fixed elements
        * inside the scrolling column repaint late on iOS. */
       doc.body.appendChild(downCue);
-      if (root.ResizeObserver && hooks.banner) {
-        downCueObserver = new root.ResizeObserver(scheduleDownCueRefresh);
-        downCueObserver.observe(hooks.banner);
+      if (root.ResizeObservers && hooks.banner) {
+        downCueObserver = root.ResizeObservers.create(
+          'celebration-down-cue', scheduleDownCueRefresh);
+        if (downCueObserver) downCueObserver.observe(hooks.banner);
       }
       return downCue;
     }
