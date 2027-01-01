@@ -90,6 +90,12 @@
     return { load: load };
   }
 
+  /* The bounded wait on a resume() attempt (the
+   * quest-audio transport's own unlock budget): an
+   * attempt older than this is given up on wherever it
+   * is consulted — see resumeLive in createTransport. */
+  var RESUME_WAIT_MS = 800;
+
   /* The transport: the audio context, the decoded sprites
    * and phrases, and the one-buffer player. The speech
    * policy (create, below) composes chants and responses
@@ -116,10 +122,26 @@
     }
     function resumeLive() {
       /* A resume attempt is usable while it is started,
-       * not yet settled, and not yet given up on by a
-       * bounded wait (whenRunning's expiry, below). */
-      return !!(resumeAttempt && !resumeAttempt.settled &&
-        !resumeAttempt.expired);
+       * not yet settled, and not yet given up on. The
+       * giving-up is a property of the ATTEMPT, not of
+       * whoever happens to wait on it: an attempt older
+       * than the bounded wait is stale wherever it is
+       * consulted. (Repro 20, Matt, 2027-01-01: expiry
+       * used to be marked only by whenRunning's race,
+       * which only playBuffer reaches — and a silent
+       * march never calls playBuffer. A resume() issued
+       * gesture-lessly at boot can pend indefinitely on
+       * iOS, so the boot attempt stayed "live" for the
+       * page's whole life: ensureCtx never issued a
+       * fresh resume(), not even inside the un-mute tap
+       * or a Hear again tap, the context never ran, and
+       * every presentation marched in silence under the
+       * LOADING cap. Ageing the attempt here means the
+       * next entry point after the bound — a tap's
+       * ensureCtx — issues the fresh resume() a gesture
+       * can actually land.) */
+      return !!(resumeAttempt && !resumeAttempt.settled && !resumeAttempt.expired &&
+        Date.now() - resumeAttempt.beganAt <= RESUME_WAIT_MS);
     }
 
     function ensureCtx() {
@@ -136,7 +158,7 @@
         try {
           var r = ctx.resume();
           if (r && typeof r.then === 'function') {
-            var attempt = { settled: false, expired: false, promise: null };
+            var attempt = { settled: false, expired: false, beganAt: Date.now(), promise: null };
             attempt.promise = r.then(function () {
               attempt.settled = true;
               return !!(ctx && ctx.state === 'running');
@@ -148,7 +170,7 @@
           } else {
             /* No promise (older engines): the attempt is
              * whatever the state already says. */
-            resumeAttempt = { settled: true, expired: false,
+            resumeAttempt = { settled: true, expired: false, beganAt: Date.now(),
               promise: Promise.resolve(!!(ctx && ctx.state === 'running')) };
           }
         } catch (e) {}
@@ -176,8 +198,10 @@
        * silence. A lapsed attempt is marked expired: later
        * plays in the same chain fail fast instead of each
        * paying the bound, and the next entry point (the
-       * next tap) starts a fresh attempt. */
-      var RESUME_WAIT_MS = 800;
+       * next tap) starts a fresh attempt. The bound is
+       * the shared RESUME_WAIT_MS — the same one
+       * resumeLive ages attempts by, so an attempt
+       * nobody waited on goes stale too (Repro 20). */
       if (!ctx) return Promise.resolve(false);
       if (ctx.state === 'running') return Promise.resolve(true);
       if (!resumeLive()) return Promise.resolve(false);
@@ -254,6 +278,14 @@
 
     function warm() {
       if (!capable()) return;
+      /* Warming the channel kicks its unlock too, not
+       * only its loads: once both sprites are cached,
+       * loadSprite returns without ever reaching
+       * ensureCtx, and a warm that cannot resume is a
+       * hurry that cannot hurry (Repro 20 — the sound
+       * toggle's LOADING tap is exactly this warm, and
+       * on the latched load it changed nothing). */
+      ensureCtx();
       loadSprite('boy'); loadSprite('girl');
     }
 
