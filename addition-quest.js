@@ -520,36 +520,21 @@
   var updateSoundToggle = questStatus.updateSoundToggle;
   var paintStatus = questStatus.paintStatus;
   var renderEquation = questStatus.renderEquation;
-  /* Start-of-exercise song trigger + its equation beat dance
-   * are single-source in quest-song-dance.js
+  /* The start-of-exercise boundary and the inverse cue
+   * moments are single-source in quest-song-dance.js
    * (QuestSongDance.create, twin-controller unification
-   * slice 10): bound to the same local names, so no call site
-   * changed — newProblem's tail, the mute/pagehide paths and
-   * the tap-to-end listener call the aliases exactly as
-   * before, and no jingle trigger or cancellation semantics
-   * moved. The song-dance state and the 574ms beat constant
-   * moved into the factory, as only these four functions ever
-   * touched them; the QuestAudio transport and this
-   * controller's QuestAttempt currentExerciseId and QuestDom
-   * reducedMotion functions are passed as stable values, and
-   * the equation DOM slots (eqA / eqB / eqQ) stay THIS
-   * controller's var slots, read by the factory through deps
-   * getters at call time. */
+   * slice 10): bound to the same local names, so no call
+   * site changed. The QuestAudio transport and this
+   * controller's QuestAttempt currentExerciseId function
+   * are passed as stable values. */
   var questSongDance = window.QuestSongDance.create({
     questAudio: questAudio,
     currentExerciseId: currentExerciseId,
-    reducedMotion: reducedMotion,
-    inverseOperation: function () { return pair && exercise ? exercise.operation : null; },
-    getEqA: function () { return eqA; },
-    getEqB: function () { return eqB; },
-    getEqQ: function () { return eqQ; }
+    inverseOperation: function () { return pair && exercise ? exercise.operation : null; }
   });
   var startExerciseSong = questSongDance.startExerciseSong;
   var inversePhraseMoment = questSongDance.inversePhraseMoment;
   var inverseStageEndMoment = questSongDance.inverseStageEndMoment;
-  var beginSongDance = questSongDance.beginSongDance;
-  var stopSongDance = questSongDance.stopSongDance;
-  var applySongDanceBeat = questSongDance.applySongDanceBeat;
   /* Solve-route state is single-source in quest-solve-routes.js
    * (QuestSolveRoutes.create, twin-controller unification
    * slice 11): bound to the same local names, so no call site
@@ -1118,8 +1103,6 @@
   /* answerEntered is single-source in quest-keypad.js (slice 8). */
   /* startExerciseSong is single-source in quest-song-dance.js
    * (QuestSongDance.create, twin-controller unification slice 10). */
-  /* applySongDanceBeat / beginSongDance / stopSongDance are
-   * single-source in quest-song-dance.js (slice 10). */
   /* Ten in One eligibility, from the move's own CountingPlan:
    * some beat genuinely composes ten ones (a grouping event
    * { type: 'compose', size: 10 } on the destination side) AND
@@ -3342,6 +3325,11 @@
   function newProblem(a, b, opts) {
     if (animating) return false;
     opts = opts || {};
+    /* A pattern visit standing as this deal begins is the
+     * deal's door (Arrival Phases, 2026-12-31): a Power
+     * lesson dealt out of it opens its first question at
+     * once (the start call below passes it as immediate). */
+    var fromPatternVisit = patternEntry;
     var requestedMode = opts.mode || chosenMode;
     if (b === 0 || a === 0) requestedMode = 'normal';
     var authorized = powerTen && !opts.display
@@ -3392,7 +3380,6 @@
       if (questAudio.setJingleExercise) questAudio.setJingleExercise(currentExerciseId());
       if (questAudio.warmLookAgain) questAudio.warmLookAgain();
     }
-    stopSongDance(); // a new problem ends any previous exercise's beat dance
     // A new problem is a clean slate for prediction too: no remembered
     // guess, no open keypad, nothing auto-playing. Attempt state is
     // the exercise's: a resumed exercise restores its persisted
@@ -3537,7 +3524,8 @@
        * question 2 over it (see PowerOfTen start's
        * atAnchor), never re-asking the played move. */
       powerTen.start(PowerOfTen.plan('addition', a, b),
-        { atAnchor: restoredBoard && stepIndex === 1 });
+        { atAnchor: restoredBoard && stepIndex === 1,
+          immediate: fromPatternVisit });
       setCaption([]);
       updateChoiceState();
     } else if (authorized && authorized.mode === 'super' && !authorized.assisted) {
@@ -3546,27 +3534,20 @@
        * committed resume. No visit-level mode leaks in. */
       applySuperToCurrentProblem();
     }
-    /* A genuinely new exercise beginning sings the start
-     * song once. Excluded: display/presentation boards
-     * (opts.display returned above — a replayed win is not a
-     * beginning) and a mid-exercise restore (board progress
-     * restored above left stepIndex past the start, and the
-     * exercise's claim covers the rest). A restore with NO
-     * progress — no board progress restored and no answer
-     * entered — is not mid-exercise: the exercise is in its
-     * initial state, so its claim resets and it sings on the
-     * return as if new (see startExerciseSong). An inverse
-     * pair's in-place stage change is a new exercise under
-     * its own identity and sings again, like any other new
-     * exercise. The guided Power of Ten lesson sings too
-     * (2026-12-31, Matt's direction): every exercise kind
-     * gets the standard frame songs — the kind's opening
-     * song from the one declared table (quest-songs.js
-     * FRAME) — where the lesson's start withheld its song
-     * from PR #67 until this decision. */
-    if (stepIndex === 0) {
-      startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered(),
-        opts.powerChallenge ? 'power' : 'standard');
+    /* The start-of-exercise boundary (Arrival Phases,
+     * 2026-12-31): no presentation sings at its start any
+     * more — the opening song's home is the pattern visit,
+     * and a deal (fresh, resumed, or an inverse pair's
+     * in-place stage change) arrives in quiet, its equation
+     * the whole question. Excluded, as ever: display /
+     * presentation boards (opts.display returned above — a
+     * replayed win is not a beginning) and the guided Power
+     * of Ten lesson (its own spoken questions own that
+     * moment). startExerciseSong is the boundary's
+     * remaining act: the identity pointing every later
+     * claim reads, and the inverse stage's cue warm. */
+    if (!opts.powerChallenge && stepIndex === 0) {
+      startExerciseSong();
     }
     return true;
   }
@@ -3832,6 +3813,25 @@
           fadeSong: function () { return questAudio.fadePowerSong ? questAudio.fadePowerSong('addition') : null; },
           sounding: function () { return questAudio.powerSounding ? questAudio.powerSounding() : false; }
         },
+        /* The opening song's home (Arrival Phases,
+         * 2026-12-31): a pattern visit is presented or
+         * settled — the song is attempted for the visit
+         * under a visit-scoped claim (fresh each visit, so
+         * a previous document's claim never silences it)
+         * and faded the instant the visit is left. */
+        patternSong: function (key) {
+          if (!questAudio.playFindOutWhy) return null;
+          if (questAudio.setJingleExercise) {
+            questAudio.setJingleExercise('visit-' + key);
+          }
+          if (questAudio.resetFindOutWhyClaim) {
+            questAudio.resetFindOutWhyClaim();
+          }
+          return questAudio.playFindOutWhy();
+        },
+        patternSongStop: function () {
+          if (questAudio.fadeFindOutWhy) questAudio.fadeFindOutWhy();
+        },
         anchors: function (spec) {
           var dest = solution.destSide === 'left' ? leftGrid : rightGrid;
           var source = solution.sourceSide === 'left' ? leftGrid : rightGrid;
@@ -3917,7 +3917,6 @@
       try { localStorage.setItem('cq-sound', soundOn ? 'on' : 'off'); } catch (e) {}
       if (!soundOn) {
         stopSpeech();
-        stopSongDance(); // muting ends the opening song (via stopSpeech): its dance settles with it, at once
         if (celebration) celebration.cancelAudio();
         // Muting ends the wait: there is no audio to load any more.
         if (!clipsReady) { clipsReady = true; document.body.dataset.audio = 'ready'; updateChoiceState(); paintStatus(); }
@@ -4037,7 +4036,7 @@
     });
     window.addEventListener('resize', scheduleResize);
     document.addEventListener('visibilitychange', function () { if (document.hidden) { lastCounting = null; stopSpeech(); if (celebration) celebration.cancelAudio(); } else { /* Return from idle: release a final-move song wait whose timers died with the backgrounded page, and let PowerOfTen settle any win presentation or review whose beats died too, so continuation can never stay disabled. */ reviveTenInOneMoment(); if (powerTen && powerTen.recoverOnReturn) powerTen.recoverOnReturn(); if (soundOn) { questAudio.state.audioDegradedShown = false; if (questAudio.state.unlockRefused) resetUnlock(); unlockAudio(); retrySpritesNow(); } } });
-    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); if (questAudio.leaveSongWindows) questAudio.leaveSongWindows(); stopSongDance(); if (celebration) celebration.cancelAudio(); });
+    window.addEventListener('pagehide', function () { countingToken++; stopSpeech(); if (questAudio.leaveSongWindows) questAudio.leaveSongWindows(); if (celebration) celebration.cancelAudio(); });
     window.addEventListener('online', function () { if (soundOn) { unlockAudio(); retrySpritesNow(); } });
     // Warm audio on the first tap anywhere, so the choice-button tap
     // that follows is not the first gesture the context ever sees. A
@@ -4083,14 +4082,28 @@
      * PREFERENCE on its own terms — a hurry-state tap fades
      * the song here without muting the game, and a genuine
      * mute still ends the song through the handler's
-     * stopSpeech as well, which settles the dance there. */
+     * stopSpeech as well.
+     * The pattern visit is exempt (Arrival Phases,
+     * 2026-12-31): the visit is the song's home, and taps
+     * there are pattern selection — the song sings through
+     * them, and only leaving the visit (the deal's own
+     * leave door) or muting ends it. The ONE case that
+     * still fades on the visit is the toggle tap above:
+     * while the song is SOUNDING a toggle tap must end it
+     * even there, or the 2026-12-24 first-exercise bug
+     * returns on the visit (the entry visit is precisely a
+     * fresh page: song sounding, sprites undecided). */
     document.addEventListener('click', function (e) {
       var t = e && e.target;
       if (t && questAudio.fadeFindOutWhy) {
         if (t.closest && t.closest('#sound-toggle') &&
-            !(questAudio.findOutWhySounding && questAudio.findOutWhySounding())) return;
+            questAudio.findOutWhySounding && questAudio.findOutWhySounding()) {
+          questAudio.fadeFindOutWhy();
+          return;
+        }
+        if (document.body.classList.contains('pattern-entry')) return;
+        if (t.closest && t.closest('#sound-toggle')) return;
         questAudio.fadeFindOutWhy();
-        stopSongDance(); // the tap ends the dance with the song, settling inside its fade
       }
     }, true);
 

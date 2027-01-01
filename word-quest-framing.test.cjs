@@ -111,34 +111,29 @@ registerArrivalDrives(pending, { eq, deep, ok, bootFraming,
   sleep, until, clipsOf, songSrc, CAT_CHANT, SONG_OPEN });
 
 /* ---- Drive B: warm entry, and Hear again interrupts ---------
- * The context runs from the start: the opening song plays
- * first, on its own — the encounter is not dealt and the
- * chant does not announce over it — and when the song
- * finishes the encounter is dealt and the chant follows,
- * no tap at all. After the completion, Hear again stops
- * the celebration song and the chant replays in the clear —
- * banner untouched, the song never restarting. */
+ * The context runs from the start: a direct entry deals at
+ * once in quiet (Arrival Phases — the opening song lives
+ * only on the pattern visit, and this harness boots no
+ * visit), and the dealt chant plays whole, no tap at all.
+ * After the completion, Hear again stops the celebration
+ * song and the chant replays in the clear — banner
+ * untouched, the song never restarting. */
 pending.push(async () => {
   const { dom, doc, sounded, sources } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
-  await until(() => sounded.includes(SONG_OPEN), 'the opening song sounds');
-  eq(doc.getElementById('encounter').hidden, true,
-    'warm entry: while the song plays, the encounter is not dealt');
+  eq(doc.getElementById('encounter').hidden, false,
+    'warm entry: the encounter is dealt at once — no Start gate');
   eq(doc.getElementById('chant-replay').querySelector('span').textContent,
-    'Start', 'warm entry: the button reads Start while the song plays');
-  deep(clipsOf(sounded), [],
-    'warm entry: no chant announces over the song');
+    'Hear again', 'warm entry: the button is Hear again from the deal');
   await until(() => clipsOf(sounded).length >= 4,
-    'the chant follows the finished song', 25000);
+    'the dealt chant plays', 25000);
   deep(clipsOf(sounded), CAT_CHANT,
-    'warm entry: the song finished, the encounter was dealt, and its chant plays whole');
-  ok(sounded.indexOf(SONG_OPEN) < sounded.indexOf(CAT_CHANT[0]),
-    'warm entry: the song leads, the chant follows — the session\u2019s order');
+    'warm entry: the dealt chant plays whole');
+  ok(!sounded.includes(SONG_OPEN),
+    'warm entry: no opening song sounds at a direct entry');
   await until(() => doc.getElementById('trio-zone').hidden === false,
     'the choices reveal when the arrival chant ends');
   ok(true, 'warm entry: the choices reveal when the arrival chant ends');
-  eq(doc.getElementById('chant-replay').querySelector('span').textContent,
-    'Hear again', 'warm entry: Start is gone for the session');
   const cKey = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === 'c');
   cKey.click();
@@ -186,8 +181,6 @@ pending.push(async () => {
   const { dom, doc, sounded } = bootFraming(
     'https://mathachoo.com/test/word-quest.html', 'running',
     { slowCloseMs: 6000 });
-  await until(() => sounded.includes(SONG_OPEN), 'the opening song sounds');
-  doc.getElementById('chant-replay').click();
   await until(() => clipsOf(sounded).length >= 4, 'the arrival chant plays');
   await until(() => doc.getElementById('trio-zone').hidden === false,
     'the choices reveal when the arrival chant ends');
@@ -225,8 +218,6 @@ pending.push(async () => {
 pending.push(async () => {
   const { dom, doc, sounded, sources } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
-  await until(() => sounded.includes(SONG_OPEN), 'the opening song sounds');
-  doc.getElementById('chant-replay').click();
   await until(() => clipsOf(sounded).length >= 4, 'the arrival chant plays');
   await until(() => doc.getElementById('trio-zone').hidden === false,
     'the choices reveal when the arrival chant ends');
@@ -281,8 +272,6 @@ pending.push(async () => {
 pending.push(async () => {
   const { dom, doc, sounded } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
-  await until(() => sounded.includes(SONG_OPEN), 'the opening song sounds');
-  doc.getElementById('chant-replay').click();
   await until(() => clipsOf(sounded).length >= 4, 'the arrival chant plays');
   await until(() => doc.getElementById('trio-zone').hidden === false,
     'the choices reveal when the arrival chant ends');
@@ -316,8 +305,6 @@ pending.push(async () => {
 pending.push(async () => {
   const { dom, doc, sounded } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
-  await until(() => sounded.includes(SONG_OPEN), 'the opening song sounds');
-  doc.getElementById('chant-replay').click();
   await until(() => clipsOf(sounded).length >= 4, 'the arrival chant plays');
   await until(() => doc.getElementById('trio-zone').hidden === false,
     'the choices reveal when the arrival chant ends');
@@ -350,12 +337,10 @@ pending.push(async () => {
   const { dom, doc, sounded } = bootFraming(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode',
     'running');
-  await until(() => sounded.includes(SONG_OPEN), 'the opening song sounds');
-  eq(doc.getElementById('decode-zone').hidden, true,
-    'decode arrival: the choices wait for Start too');
-  doc.getElementById('chant-replay').click();
+  ok(!sounded.includes(SONG_OPEN),
+    'decode arrival: no opening song sounds at a direct entry');
   await until(() => doc.getElementById('decode-zone').hidden === false,
-    'the decode choices appear');
+    'the decode choices appear — dealt at once, no Start tap');
   const target = doc.querySelector('.wq-chip[data-role="target"]');
   target.click();
   doc.getElementById('wq-submit').click();
@@ -388,8 +373,6 @@ pending.push(async () => {
 pending.push(async () => {
   const { dom, w, doc, sounded, sources } =
     bootFraming('https://mathachoo.com/test/word-quest.html', 'running');
-  await until(() => sounded.includes(SONG_OPEN), 'the opening song sounds');
-  doc.getElementById('chant-replay').click();
   await until(() => clipsOf(sounded).length >= 4, 'the arrival chant plays');
   await until(() => doc.getElementById('trio-zone').hidden === false,
     'the choices reveal when the arrival chant ends');
@@ -503,11 +486,13 @@ pending.push(async () => {
     'wiring: Hear again stops the celebration\u2019s audio before replaying');
   const rescueAt = chant.indexOf("addEventListener('pointerdown'");
   ok(rescueAt !== -1 &&
-     chant.slice(rescueAt, rescueAt + 1800).includes('party.playOpening(openingId)'),
-    'wiring: the first-tap rescue re-attempts the opening song for the encounter');
+     chant.slice(rescueAt, rescueAt + 1800).includes('framedChant(tok, true)') &&
+     !chant.slice(rescueAt, rescueAt + 1800).includes('playOpening'),
+    'wiring: the first-tap rescue replays the held chant only — no song is re-attempted (its home is the pattern visit)');
   ok(rescueAt !== -1 &&
-     chant.slice(rescueAt, rescueAt + 1800).includes('party.openingAttempt()'),
-    'wiring: a rescue refused by an in-flight arrival attempt gates on that attempt');
+     chant.slice(rescueAt, rescueAt + 1800).includes('tok !== token()') &&
+     !chant.slice(rescueAt, rescueAt + 1800).includes('openingAttempt'),
+    'wiring: the rescue gates on the pending chant\u2019s own token, never on an arrival song attempt');
   const controller = read('quest-celebration.js');
   const cancelAt = controller.indexOf('function cancel()');
   ok(cancelAt !== -1 &&
@@ -550,9 +535,10 @@ pending.push(async () => {
      !chant.includes("el('chant-replay').disabled"),
     'wiring: the replay chain\u2019s own finish releases the lock, and the seat\u2019s disabled state is the arrival controls\u2019 render of the one lock slot through their locked dep \u2014 no direct write of it remains in the chant module');
   ok(chant.includes('function createArrival') &&
-     chant.includes("settle: 'finished'") &&
+     chant.includes('gate.arm({ attempt: null, run: gateRun })') &&
+     chant.includes('top: null, lower: btn') &&
      chant.includes('SolveFraming.arrivalControls'),
-    'wiring: the arrival is the chant module\u2019s own factory, arming the shared gate at its finished settle its seat rendered by the ONE shared arrival-controls pattern (solve-framing.js owns the Start face now)');
+    'wiring: the arrival is the chant module\u2019s own factory, arming the shared gate with NO song attempt (the gate survives only as the Ask sequencer), its one seat the lower Hear again rendered by the ONE shared arrival-controls pattern \u2014 Start is retired, no top seat stands');
   ok(chant.includes('if (env.arrivalPress && env.arrivalPress()) return;') &&
      chant.indexOf('if (env.arrivalPress && env.arrivalPress()) return;') <
        chant.indexOf("env.mode() !== 'encoding'"),

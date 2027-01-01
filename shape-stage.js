@@ -8,12 +8,12 @@
  * deal; a recorded opening the seed made is consumed
  * inside it) and the Stage's commit paints it through
  * paintTurn. The session's first turn is the arrival:
- * its spec carries arrival: true, the song phase opens
- * in resolve (before the paint, as the page has always
- * sequenced it), and paintTurn runs the arrival's begin
- * after the encounter stands — later turns open at once.
- * The Stage's first commit is the page's only gate
- * release.
+ * its spec carries arrival: true, startEncounter stands
+ * the encounter without asking (the arrival turn's
+ * question is the arrival's to run), and paintTurn runs
+ * the arrival's begin after the encounter stands —
+ * later turns open at once. The Stage's first commit is
+ * the page's only gate release.
  *
  * THE HANDOFF: the unified Solve plan's Next-boundary
  * door, one for BOTH of the controller's Next paths —
@@ -26,8 +26,8 @@
  * lives beside the deal here so no Next path can grow a
  * second, lesser exit again.
  *
- * deps: { rotation, stopSpeech(), startEncounter(id),
- *   arrivalPhase(), songPhase(), openPhase(),
+ * deps: { rotation, stopSpeech(), startEncounter(id, arrivalTurn),
+ *   arrivalPhase(), openPhase(),
  *   beginArrival(), noteDeal(), showEncounter(),
  *   patternHost(), theme(), soundToggle, party,
  *   soundKey(), loadVoices(), warmVoices(), renderArrival(), failedExit() }.
@@ -66,14 +66,13 @@
       if (!pick) return null;
       deps.noteDeal();
       var isArrival = deps.arrivalPhase() === 'none';
-      if (isArrival) deps.songPhase();
       var entry = rotation.entry(pick.id);
       return { subject: 'shapes', exerciseId: pick.id,
         kind: 'ordinary', mode: null,
         stage: entry ? entry.stage : null, arrival: isArrival };
     }
     function paintTurn(spec) {
-      deps.startEncounter(spec.exerciseId);
+      deps.startEncounter(spec.exerciseId, spec.arrival);
       if (spec.arrival) deps.beginArrival();
       else deps.openPhase();
       /* Later turns are judged too — every deal, never
@@ -113,10 +112,10 @@
     }
     /* The toggle's verdict watch: a mute change
      * re-renders the seats; a FAILED verdict landing
-     * mid-song takes the arrival's muted exit at once. */
+     * mid-question takes the arrival's muted exit at once. */
     if (deps.soundToggle) deps.soundToggle.subscribe(function () {
       deps.renderArrival();
-      if (deps.soundToggle.soundFailed() && deps.arrivalPhase() === 'song') {
+      if (deps.soundToggle.soundFailed() && deps.arrivalPhase() === 'question') {
         deps.failedExit();
       }
     });

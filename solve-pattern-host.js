@@ -74,6 +74,18 @@
           .effectiveIndependentAnswers(config, 'default');
       },
       canStartChoice: function () { return true; },
+      /* The opening song's home (Arrival Phases,
+       * 2026-12-31): a visit presented on this page sings
+       * through the page's own facade — attempted fresh
+       * under a visit-scoped claim, faded the instant the
+       * visit is left. The page supplies the pair (its
+       * party facade); absent it, visits are silent. */
+      patternSong: function (key) {
+        return deps.visitSong ? deps.visitSong.attempt(key) : null;
+      },
+      patternSongStop: function () {
+        if (deps.visitSong) deps.visitSong.stop();
+      },
       /* The strip Undo's return visit, hosted: the page
        * declares an in-progress exercise of its own (there
        * is no journey exercise on a subject page), and
@@ -111,7 +123,7 @@
   function create(deps) {
     var host = null;
     var state = { entryUi: null, visitDue: false,
-      inVisit: false, returnVisit: false };
+      inVisit: false, returnVisit: false, entryVisit: false };
     if (window.PowerOfTen && window.QuestProfiles && window.QuestPatternEntry) {
       host = createHost(deps, {
         returnAvailable: function () {
@@ -161,6 +173,24 @@
       state.inVisit = true;
       return true;
     }
+    /* The ENTRY visit (Arrival Phases, 2026-12-31): the
+     * pattern page is the universal arrival, so a session
+     * entry on a subject page — the picker's Play, a
+     * cross-page planner handoff landing — presents the
+     * visit BEFORE any exercise exists on the page, exactly
+     * as the arithmetic pages' boot fork does. Leaving it
+     * reports 'entry': the page then deals its first
+     * exercise through its arrival, never a second deal.
+     * Refused (no shared stack, pattern play disabled, no
+     * opportunity) the page deals at once — no visit, no
+     * song, no gate. */
+    function presentEntryVisit() {
+      if (!state.entryUi ||
+          !state.entryUi.showPatternEntry()) return false;
+      state.inVisit = true;
+      state.entryVisit = true;
+      return true;
+    }
     /* Leaving the pattern screen settles the visit through
      * the shared door the Solve pages leave it by.
      * (The controllers clear the pattern-entry phase in
@@ -171,8 +201,10 @@
      * instead of dealing the next one. */
     function leaveVisit() {
       var wasReturn = state.returnVisit;
+      var wasEntry = state.entryVisit;
       state.inVisit = false;
       state.returnVisit = false;
+      state.entryVisit = false;
       if (host && host.closePatternReturnVisit) {
         host.closePatternReturnVisit();
       }
@@ -198,7 +230,7 @@
         next.classList.remove('show');
       }
       deps.doc.body.classList.remove('pattern-entry');
-      return wasReturn ? 'return' : 'next';
+      return wasReturn ? 'return' : wasEntry ? 'entry' : 'next';
     }
     /* An exercise of the page's own begins: seat the shelf
      * on the pattern strip, as a Solve exercise's draw
@@ -214,6 +246,7 @@
       if (host && host.showPatternStrip) host.showPatternStrip();
     }
     return { settle: settle, presentVisit: presentVisit,
+      presentEntryVisit: presentEntryVisit,
       leaveVisit: leaveVisit, presentExercise: presentExercise,
       /* The shared session's state, read through the host —
        * subject pages never construct the session key

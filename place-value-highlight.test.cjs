@@ -68,9 +68,10 @@ async function aqSettle(t) {
   await flush();
   assert(['ready', 'complete'].includes(t.w.document.body.dataset.phase));
 }
-/* The start-of-exercise song is music, not speech: drain its
- * entry wherever a speech accessor would otherwise meet it
- * (its deferred start can land after the boot settle drains). */
+/* Retained drain guard: under Arrival Phases (2026-12-31)
+ * no song starts at an exercise, so this never matches —
+ * it stays as a safety net for any music entry a speech
+ * accessor would otherwise meet. */
 function skipSong(t) {
   while (t.pending[0] && t.pending[0].text === 'audio/lets-find-out-why-a-major.mp3') {
     const u = t.pending.shift(); if (u.onend) u.onend();
@@ -235,13 +236,11 @@ async function cqPlayMove(t) {
     await aqSettle(t);
     /* The solving move composes a ten (99 -> 100), so the Ten
      * in One song sounds at the move itself — after the counts,
-     * before the victory narration. The Let's Find Out Why
-     * start-of-exercise song heads the collection: it began
-     * this exercise (its deferred start landed after the boot
-     * settle's drains) and this collector is the first to drain
-     * its entry. Both songs are music, not speech: the spoken
-     * sequence is unchanged. */
-    assert.deepEqual(heard, ['audio/lets-find-out-why-a-major.mp3',
+     * before the victory narration. The exercise itself began
+     * in quiet (Arrival Phases, 2026-12-31): no start song
+     * heads the collection. The move song is music, not
+     * speech: the spoken sequence is unchanged. */
+    assert.deepEqual(heard, [
       'ninety-six', 'four', 'ninety-seven', 'three',
       'ninety-eight', 'two', 'ninety-nine', 'one', 'one hundred', 'zero',
       'audio/ten-in-one-smooth.mp3',
@@ -296,12 +295,9 @@ async function cqPlayMove(t) {
       }
       await cqSettle(t);
     }
-    /* The Let's Find Out Why start-of-exercise song heads the
-     * collection: it began this exercise (its deferred start
-     * landed after the boot settle's drains) and this collector
-     * is the first to drain its entry. It is music, not speech:
-     * the spoken sequence is unchanged. */
-    assert.deepEqual(heard, ['audio/lets-find-out-why-a-major.mp3',
+    /* The exercise began in quiet (Arrival Phases,
+     * 2026-12-31): no start song heads the collection. */
+    assert.deepEqual(heard, [
       'one hundred twenty-four', 'thirty',
       'one hundred fourteen', 'twenty', 'one hundred four', 'ten',
       'ninety-four', 'zero',

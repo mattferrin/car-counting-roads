@@ -676,16 +676,15 @@ function assertHorizontalGrammar(stage) {
       const source = d.querySelector(dest === '#left-grid' ? '#right-grid' : '#left-grid');
       assert(!panel.hidden && d.querySelector('#choice-row').hidden);
       assert(d.body.classList.contains('power-identity-power'), 'Power identity frame on');
-      // Establish beat first (lines from top equation to both
-      // groups, lesson undisclosed), then the need question.
-      assert.equal(panel.dataset.beat, 'establish');
-      assert.equal(panel.dataset.disclose, 'none');
-      await waitFor(() => d.querySelectorAll('.power-ten-line').length >= 2);
-      assert(d.querySelectorAll('.power-ten-line').length >= 2, 'establish draws connecting lines');
-      assert(d.querySelectorAll('.power-ten-groupbox').length >= 2, 'establish outlines both groups');
-      await waitFor(() => panel.dataset.beat === 'question1');
+      // Arrival Phases (2026-12-31): the lesson is entered
+      // from the pattern visit, so its first question arrives
+      // ALREADY OPEN — the establish composition (framing,
+      // boxes, lines) stands complete at first appearance,
+      // with no timed beat to wait through.
+      assert.equal(panel.dataset.beat, 'question1');
       assert.equal(panel.dataset.disclose, 'bridge');
       assert(d.querySelectorAll('.power-ten-line').length >= 1, 'question line ties need to ? tile');
+      assert(d.querySelectorAll('.power-ten-groupbox').length >= 2, 'the composition outlines both groups');
       assert.equal(d.querySelector('#progress-status').textContent, '', 'ordinary status silent during Power');
       assert.equal(d.querySelector('#captions').textContent, '', 'ordinary captions silent during Power');
       assert.equal(choices.getAttribute('aria-label'),

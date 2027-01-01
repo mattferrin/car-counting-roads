@@ -6,17 +6,21 @@
  * in a no-song arrival. The pattern's promises, pinned:
  *
  *   1. ONE phase state renders every seat. The top seat
- *      renders Start in the song phase only and can never
- *      render Hear again, in any phase, muted or not. The
- *      lower seat renders Hear again post-arrival only.
- *      No state — driven here through every phase × muted
- *      × seat configuration — ever shows two visible Hear
- *      again controls at once.
+ *      is never stood by the arrival at all — Start is
+ *      retired (Arrival Phases, 2026-12-31: the pattern
+ *      visit is the arrival) — and no visible control
+ *      anywhere reads Start. The lower seat renders Hear
+ *      again from the question phase on. No state —
+ *      driven here through every phase × muted × seat
+ *      configuration — ever shows two visible Hear again
+ *      controls at once.
  *   2. The phase model's exits need no Hear again tap:
- *      the framing gate fires when the song attempt
- *      settles dead, and at its bound when an attempt
- *      never starts — input revelation is never gated on
- *      a replay press (the model has no such state).
+ *      the framing gate fires at once armed with no
+ *      attempt (the Ask sequencer's shape), and its
+ *      framed settles — a dead attempt, the bound — fire
+ *      without any press: input revelation is never
+ *      gated on a replay press (the model has no such
+ *      state).
  *   3. Muted rendering keys on the ONE derived state,
  *      effectiveMuted (solve-sound.js): user-muted OR the
  *      audio layer's sound-failed mark. While it holds,
@@ -78,13 +82,6 @@ const label = (b) => b.querySelector('span').textContent;
     locked: () => lockedNow,
     applies: () => appliesNow });
 
-  c.setPhase('song');
-  eq(top.hidden, false, 'song: the top seat stands');
-  eq(label(top), 'Start', 'song: the top seat reads Start');
-  eq(top.disabled, false, 'song: Start is live');
-  eq(lower.hidden, true, 'song: the lower seat is away — no second face');
-  SF.assertSeatInvariant(dom.window.document.body); checks++;
-
   c.setPhase('question');
   eq(top.hidden, true, 'question: the top seat is gone');
   eq(lower.hidden, false, 'question: the lower seat stands');
@@ -105,9 +102,9 @@ const label = (b) => b.querySelector('span').textContent;
   SF.assertSeatInvariant(dom.window.document.body); checks++;
 
   /* Muted, in every phase: neither button, the note stands. */
-  for (const p of ['song', 'question', 'open']) {
+  for (const p of ['question', 'open', 'none']) {
     muted = true; c.setPhase(p);
-    eq(top.hidden, true, 'muted/' + p + ': no Start anywhere');
+    eq(top.hidden, true, 'muted/' + p + ': the top seat never stands');
     eq(lower.hidden, true, 'muted/' + p + ': no Hear again anywhere');
     eq(note.hidden, false, 'muted/' + p + ': the passive sound-off note stands');
     SF.assertSeatInvariant(dom.window.document.body); checks++;
@@ -126,9 +123,9 @@ const label = (b) => b.querySelector('span').textContent;
   let muted = false;
   const c = SF.arrivalControls({ top: null, lower, note,
     muted: () => muted });
-  c.setPhase('song');
-  eq(lower.hidden, false, 'single-seat/song: the seat stands');
-  eq(label(lower), 'Start', 'single-seat/song: the seat carries Start at arrival');
+  c.setPhase('none');
+  eq(label(lower) === 'Start', false,
+    'single-seat/none: no Start stands before the deal — Start is retired');
   c.setPhase('open');
   eq(label(lower), 'Hear again', 'single-seat/open: Hear again from the deal on');
   muted = true; c.render();
@@ -191,6 +188,15 @@ const label = (b) => b.querySelector('span').textContent;
 async function gateExits() {
   const dom = boot();
   const SF = dom.window.SolveFraming;
+  /* Armed with NO attempt (the Ask sequencer's shape —
+   * the arrivals' only arm since the song moved to the
+   * pattern visit): the gate fires at once, synchronously. */
+  {
+    const g = SF.gate();
+    let fired = false;
+    g.arm({ attempt: null, run: () => { fired = true; } });
+    eq(fired, true, 'gate: armed with no attempt, it fires at once');
+  }
   /* A song attempt that DIES (settled, never started):
    * the gate fires — the question, and with it the input,
    * is never gated on a replay press. */
@@ -209,7 +215,7 @@ async function gateExits() {
       settle: 'finished', isPlaying: () => false, boundMs: 25,
       run: () => { checks++; resolve(); } });
   });
-  /* The Start tap: release fires at once. */
+  /* An early settle: release fires at once. */
   await new Promise((resolve) => {
     const g = SF.gate();
     g.arm({ attempt: { promise: new Promise(() => {}), started: true,
@@ -282,13 +288,14 @@ function mutedDerivation() {
   checks++;
   b.hidden = true;
   const top = seat(dom, 't', 'top');
+  a.hidden = true;
   top.hidden = false;
   top.querySelector('span').textContent = 'Hear again';
-  assert.throws(() => SF.assertSeatInvariant(dom.window.document.body),
-    /top seat/, 'negative control: a top seat reading Hear again fails the guard');
+  SF.assertSeatInvariant(dom.window.document.body);
   checks++;
   top.querySelector('span').textContent = 'Start';
-  SF.assertSeatInvariant(dom.window.document.body);
+  assert.throws(() => SF.assertSeatInvariant(dom.window.document.body),
+    /Start/, 'negative control: a visible Start fails the guard — Start is retired');
   checks++;
 }
 

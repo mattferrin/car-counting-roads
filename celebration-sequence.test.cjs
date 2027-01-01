@@ -158,8 +158,13 @@ async function countMain() {
   await until(() => dom.window.CountingQuest.chantVoices &&
     dom.window.CountingQuest.chantVoices.sprites === 'ready',
     'count: sprites ready');
-  /* The arrival: Start hands off, the chant plays out. */
-  doc.getElementById('chant-replay').click();
+  /* The arrival (Arrival Phases): a state-link entry is
+   * dealt at once in quiet — no Start, no gate — and the
+   * question chant plays out on its own once the voices
+   * are ready; drain it to its finish. */
+  await until(() => FakeAudioContext.instances.slice(from)
+      .some((c) => c.sources.some((s) => s.started)),
+    'count: the question chant sounds');
   await endAllSpeech(from);
   await flush();
   eq(dom.window.CountingQuest.arrivalState(), 'open',
@@ -187,7 +192,11 @@ async function countRapidTap() {
   await until(() => dom.window.CountingQuest.chantVoices &&
     dom.window.CountingQuest.chantVoices.sprites === 'ready',
     'rapid: sprites ready');
-  doc.getElementById('chant-replay').click();
+  /* Arrival Phases: no Start handoff — the dealt question
+   * sounds on its own; drain it to its finish. */
+  await until(() => FakeAudioContext.instances.slice(from)
+      .some((c) => c.sources.some((s) => s.started)),
+    'rapid: the question chant sounds');
   await endAllSpeech(from);
   await flush();
   key(doc, '1').click(); // the correct digit previews (fresh value is 1)
@@ -196,13 +205,14 @@ async function countRapidTap() {
   doc.querySelector('#digit-pad [data-action="ok"]').click(); // the check answers
   await flush();
   ok(liveSpeech(from).length >= 1, 'rapid: the praise chain is sounding');
-  /* The mash: pad keys, both Hear again seats, repeatedly. */
+  /* The mash: pad keys and the Hear again seat, repeatedly.
+   * (The top seat is hidden in the arrival's steady state —
+   * Start is retired — so it is not a tappable surface.) */
   for (let r = 0; r < 3; r++) {
     for (const d of ['2', '5', '9', '1']) {
       const k = key(doc, d);
       if (k) k.click();
     }
-    doc.getElementById('chant-replay').click();
     const strip = doc.getElementById('entry-replay');
     if (strip) strip.click();
     await flush();

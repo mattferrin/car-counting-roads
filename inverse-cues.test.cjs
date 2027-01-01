@@ -129,9 +129,11 @@ function wiringSequencing() {
   ok(sd.includes("questAudio.warmInverseCue('phrase', stage)"),
     'the phrase is warmed at the stage introduction through the shared warm surface');
   const introBody = sd.slice(sd.indexOf('function startExerciseSong'),
-    sd.indexOf('function singFindOutWhy'));
+    sd.indexOf('function inversePhraseMoment'));
   ok(!introBody.includes('playInverseCue'),
     'no cue is attempted at a stage introduction — the phrase is only warmed there; the label belongs to the stage end');
+  ok(!introBody.includes('playFindOutWhy'),
+    'no opening song is attempted at a stage introduction either (Arrival Phases: the boundary attempts no song — deals are quiet)');
   ok(sd.includes('function inversePhraseMoment(operation)'),
     'the shared factory owns the per-beat phrase moment');
   ok(sd.includes('function inverseStageEndMoment(operation)'),
@@ -155,7 +157,7 @@ function wiringSequencing() {
 
 function controllerCueSites(f) {
   const src = read(f);
-  ok(src.includes('inverseOperation: function () { return pair && exercise ? exercise.operation : null; },'),
+  ok(src.includes('inverseOperation: function () { return pair && exercise ? exercise.operation : null; }'),
     f + ': the song-dance dep reports the hosted pair stage\'s operation');
   ok(src.includes('var inversePhraseMoment = questSongDance.inversePhraseMoment;'),
     f + ': the shared inversePhraseMoment is bound to the same local name');

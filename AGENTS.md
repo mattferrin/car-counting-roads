@@ -502,6 +502,16 @@ cancellation semantics changed: the dance still begins only
 from the transport handle's start resolution inside
 startExerciseSong, and every stopSongDance call site in the
 controllers calls the same local alias.
+Arrival Phases amendment (2026-12-31): the exercise-start
+song attempt and the equation dance are RETIRED — the
+opening song's only home is the pattern visit (Pick), and
+an exercise is dealt in quiet. beginSongDance,
+applySongDanceBeat, stopSongDance and the dance state are
+deleted; startExerciseSong remains as the deal's quiet
+scoping step (it sets the jingle exercise and warms the
+inverse cue, and attempts no song). The paragraph above
+stands as the slice-10 record of what was unified before
+the retirement.
 Privacy opens a nondestructive modal overlay fetched from the same
 slice's `privacy.html` (one source; the standalone URL and its
 allowlisted returns keep working, with the same inviting themed
