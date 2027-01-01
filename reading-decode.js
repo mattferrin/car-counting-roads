@@ -38,7 +38,7 @@
       $: function (id) { return S.$(id); }, cur: function () { return S.cur(); },
       displayCase: function (g) { return S.displayCase(g); },
       renderSlots: renderDecodeSlots, rebuildBoard: function () { buildDecodeKeyboard(); S.syncMods(); },
-      speakInstruction: function (l, v, d) { S.speakInstruction(l, v, d); }, speakGuidedTap: function (s, t, p, d) { S.speakGuidedTap(s, t, p, d); },
+      speakInstruction: function (l, v, d) { S.speakInstruction(l, v, d); }, speakGuidedTap: function (s, t, p, d) { S.speakGuidedTap(s, t, p, d); }, speakReplay: function (l, s, v, d) { S.speakReplay(l, s, v, d); },
       renderSeats: function () { if (S.renderSeats) S.renderSeats(); }
     });
   }

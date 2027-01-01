@@ -427,7 +427,7 @@
    * shared machinery both operations run on (one source). */
   function decodeShared() {
     return { W: W, $: $, el: el, mode: MODE, targetPos: targetPos,
-      speakSound: speakSound, speakBlend: speakBlend, speakWord: speakWordClip, speakInstruction: chant.speakInstruction, speakGuidedTap: chant.speakGuidedTap,
+      speakSound: speakSound, speakBlend: speakBlend, speakWord: speakWordClip, speakInstruction: chant.speakInstruction, speakGuidedTap: chant.speakGuidedTap, speakReplay: chant.speakReplay,
       show: show, renderSeats: function () { if (arrival) arrival.renderSeats(); },
       syncMods: function () { kb.syncMods(); },
       syncKeyboardState: function () { kb.syncState(); },

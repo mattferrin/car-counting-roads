@@ -179,9 +179,36 @@
       });
       shared.startClipChant(token, plan, onend, onstart);
     }
+    /* Hear again on the guide's screen: the replay of the
+     * CURRENT instruction. While no tap-<letter> phrase
+     * stands vouched, the instruction itself cannot sound
+     * (Matt's device, 2027-01-01: the seat made no sound,
+     * however often tapped) — so the replay sounds the
+     * current letter's SOUND in the teaching voice
+     * instead: the step's given content, named in writing
+     * on the card, whose sound is what the step teaches.
+     * A Hear again seat is never dead. The vouched phrase
+     * is consulted FIRST, so the day the tap clips land
+     * the replay speaks the instruction itself with no
+     * change here. The guide's ISSUED instruction is not
+     * this door: it stays phrase-or-silent (speakPhrase). */
+    function speakReplay(token, letter, soundKey, voice, onend, onstart) {
+      var P = plans();
+      if (P && P.hasPhrase(shared.registry(), 'tap-' + letter) && canPlay()) {
+        shared.startClipChant(token, [[voice, 'tap-' + letter, 'phrase']],
+          onend, onstart);
+        return;
+      }
+      if (P && P.soundVouched(soundKey) && canPlay()) {
+        shared.startClipChant(token, [[voice, 'letter-sound-' + soundKey, 'phrase']],
+          onend, onstart);
+        return;
+      }
+      shared.visualChant(onend, onstart);
+    }
     return { speakLetter: speakLetter, speakBlend: speakBlend,
       speakWord: speakWord, speakPhrase: speakPhrase,
-      speakGuidedTap: speakGuidedTap };
+      speakGuidedTap: speakGuidedTap, speakReplay: speakReplay };
   }
 
   window.ReadingLetterChannel = { create: createLetterChannel };
