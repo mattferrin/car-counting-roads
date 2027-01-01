@@ -66,6 +66,7 @@ const catalog = JSON.parse(fs.readFileSync(
       'https://mathachoo.com/test/index.html#wordQuest=session',
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add',
       'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub',
+      'https://mathachoo.com/test/addition-quest.html#v=1&kind=solved&op=add',
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add',
       'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=super&op=sub',
       'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add&stage=dialog',
@@ -88,7 +89,7 @@ const catalog = JSON.parse(fs.readFileSync(
       'https://mathachoo.com/test/index.html#agePreset=4',
       'https://mathachoo.com/test/index.html#agePreset=4-6',
       'https://mathachoo.com/test/index.html#agePreset=custom'],
-      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the pattern strip-return links, then the Count Solve links, then the Shape Solve links, then the age-preset settings links)');
+      'pre-existing entries listed unchanged (inverse first, then the Word Quest prototype links, then the Any tap is good fresh Solve views, then the solved-standing link, then the Super Mystery promise/dialog links, then the landing-on-a-ten links, then the pattern strip-return links, then the Count Solve links, then the Shape Solve links, then the age-preset settings links)');
   }
 
 

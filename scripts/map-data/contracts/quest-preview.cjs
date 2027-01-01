@@ -9,7 +9,7 @@
  * map lock — never the full inventory. A change to the selector
  * logic itself (scripts/test-map.cjs) selects FULL, forever.
  *
- * The preview contract: the preview scenario catalog’s state links (the VCR-like click-and-go links into exact exercise states, /test/ only) — the shared Quest preview module and its early fragment parser, driven against the real pages by the four preview suites.
+ * The preview contract: the preview scenario catalog’s state links (the VCR-like click-and-go links into exact exercise states, /test/ only) — the shared Quest preview module and its early fragment parser, driven against the real pages by the five preview suites.
  *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
@@ -28,7 +28,9 @@ module.exports = {
   suites: [
     'quest-preview.test.cjs', 'quest-preview-pattern.test.cjs',
     'quest-preview-planner.test.cjs', 'quest-preview-catalog.test.cjs',
+    'quest-preview-solved.test.cjs',
   ],
   consumerAreas: ['quest'],
-  memberFiles: ['quest-preview.js', 'quest-preview-early.js'],
+  memberFiles: ['quest-preview.js', 'quest-preview-early.js',
+    'quest-preview-solved.js'],
 };
