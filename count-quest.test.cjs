@@ -188,6 +188,10 @@ function answerEncoding(doc, digits) {
     'the banner presents through the shared celebration mechanics');
   eq(chipLabel(doc), '1 victories this session',
     'the shared counter counts the completed exercise');
+  eq(doc.querySelector('#question-box .q.revealed').textContent, '1',
+    'the answer stands revealed in the question box, where the question was asked');
+  eq(doc.getElementById('count-equation').hidden, true,
+    'the bar stays hidden at the reveal — no tenant outside the song phase');
   eq(actKey(doc, 'ok'), null,
     'settled: the check is absent once the exercise is complete — Next is the live control (submit-visibility)');
   ok(dom.window.CountingQuest.statText().includes('Encounters completed: 1'),
@@ -362,12 +366,14 @@ function answerEncoding(doc, digits) {
   key(doc, '4').click();
   act('ok').click();
   /* The revealed span is the read (the word page's own for
-   * completed states): the number ribbon shares the bar
-   * behind it as aria-hidden decoration. */
-  eq(doc.querySelector('#count-equation .q.revealed').textContent, '34',
-    'tens: the numeral stands revealed whole');
-  eq(doc.getElementById('count-equation').hidden, false,
-    'tens: the bar stands at the reveal — the answer lives there, with its ribbon');
+   * completed states): the number ribbon shares the
+   * question box behind it as aria-hidden decoration. */
+  eq(doc.querySelector('#question-box .q.revealed').textContent, '34',
+    'tens: the numeral stands revealed whole — in the question box, where the question was asked');
+  eq(doc.getElementById('count-equation').hidden, true,
+    'tens: the bar stays hidden at the reveal — the answer lives in the question box, with its ribbon');
+  deep([...doc.querySelectorAll('#count-equation > span')].map((s) => s.textContent),
+    [], 'tens: the bar carries no copy of the answer');
   eq(chipLabel(doc), '1 victories this session',
     'tens: the exercise counts');
   eq(act('ok'), null,

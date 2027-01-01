@@ -456,11 +456,11 @@
 
   /* ---------- the number ribbon (counting-alpha.js) ----------
    * The alphabet line's analogue: created for every
-   * session; it paints only over a committed number,
-   * behind the equation. Rendered after every equation
-   * render (the word page's discipline: paint only when
-   * the equation shows the committed number, clear on any
-   * other render), at the decoding commit, and on resize. */
+   * session; it paints only over a committed number, in
+   * its question's home — the question box for encoding,
+   * the bar for decoding. Rendered after every equation
+   * render (paint only at a committed number, clear on
+   * any other render), at the decoding commit, on resize. */
   var numRibbon = window.CountingAlpha ? window.CountingAlpha.create({
     $: $, el: el, cur: function () { return cur; } }) : null;
   function renderEquation(revealed) {
