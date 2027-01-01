@@ -230,9 +230,44 @@
     function presentCommitted(win, fallback) {
       if (!fallback) deps.newProblem(win.a, win.b, { display: true, stageSource: 'win-replay' });
       deps.openContinuation('');
+      /* The finishing moment's own seating, in showVictory's
+       * order: the banner stands open BEFORE the collection
+       * presentation measures its flights, so the +1 flyer
+       * starts exactly at the final answer — presentWin's own
+       * contract is that origin rects are captured after the
+       * banner and stage layout settle, and a banner that only
+       * opens mid-measurement (the pattern-entry unhide inside
+       * presentWin) leaves the flyer starting above the answer
+       * instead of out of it (device report, 2027-01-01). */
+      var banner = deps.celebrateBanner && deps.celebrateBanner();
+      if (banner) { banner.hidden = false; banner.classList.add('show'); }
+      /* A committed win re-presented IS the win's final
+       * celebration, presented as one: same lifecycle
+       * generation, same finalCelebration music model (the
+       * celebration song is the only music — no synthesized
+       * motif, no seasonal slot), same pattern-completion
+       * carriage read in the beat after presentWin, exactly
+       * as showVictory presents it. Anything less made the
+       * replay a lesser ceremony than the win it stood for:
+       * the stage reached its standing frame without the
+       * performance's music model, and the celebration Sing
+       * re-armed a motif instead of the song, because the
+       * replay's stored presentation was not a final
+       * celebration for the Sing to re-present. The song
+       * itself is still never attempted by the replay — the
+       * attempt remains showVictory's and the Sing's. */
+      var lifeGen = window.QuestCelebration
+        ? QuestCelebration.lifecycle.begin(win.kind === 'power' ? 'power' : 'ordinary') : null;
       var ready = fallback ? Promise.resolve() : deps.powerTen().presentWin(win, deps.eqQ());
+      if (lifeGen != null && window.QuestCelebration) {
+        QuestCelebration.lifecycle.mark('collection', lifeGen);
+      }
+      var patternPlay = (!fallback && deps.powerTen() && deps.powerTen().patternCompletion)
+        ? deps.powerTen().patternCompletion() : null;
       presentRequired({ id: win.id, kind: win.kind, theme: deps.theme(), ready: ready,
-        fallback: fallback, priority: !!(win.completion || win.discovery), achievement: win.achievement,
+        fallback: fallback, finalCelebration: true, lifeGen: lifeGen,
+        priority: !!(win.completion || win.discovery), achievement: win.achievement,
+        patternPlay: patternPlay,
         math: deps.completedMath(win) });
     }
     /* Commit a solved exercise to Power exactly once. Verbatim

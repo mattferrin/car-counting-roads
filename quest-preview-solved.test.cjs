@@ -9,6 +9,8 @@
  * on boot by the win-replay path.
  * Run: NODE_PATH=<jsdom> node quest-preview-solved.test.cjs */
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const QP = require('./quest-preview.js');
 const Profiles = require('./profiles.js');
 const drive = require('./preview-scenario-drive.cjs');
@@ -144,6 +146,40 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
       eq(loaded.sentinels.config, 'REAL-CONFIG-SENTINEL',
         'solved-add: real parent config untouched');
     } finally { loaded.game.close(); }
+  }
+
+  /* ---- the replay presents the win as its final celebration ----
+   * The device verdict on the first drop (2027-01-01): the
+   * re-presented win was a lesser ceremony than the win itself —
+   * the collection flyer started above the answer, and the
+   * celebration Sing re-armed a synthesized motif instead of the
+   * song — because win-sequence's presentCommitted presented a
+   * NON-final celebration from a banner that only opened
+   * mid-measurement. These pins hold the repaired contract in
+   * the shared door itself, so every committed-win replay (the
+   * drop, a journey re-entry, the celebrate() fallback) stands
+   * as the finishing moment: banner open before presentWin
+   * measures, finalCelebration carried, the pattern completion
+   * read in presentWin's own beat. (The Sing's composition
+   * re-pick on replay is the celebration controller's present()
+   * behaviour on EVERY win, natural ones included — probed
+   * against the real controller 2027-01-01 — and belongs to
+   * the Sing build, not to this door.) */
+  {
+    const ws = fs.readFileSync(path.join(__dirname, 'win-sequence.js'), 'utf8');
+    const body = ws.slice(ws.indexOf('function presentCommitted'),
+      ws.indexOf('/* Commit a solved exercise'));
+    ok(body.includes("banner.hidden = false; banner.classList.add('show');"),
+      'fidelity: presentCommitted opens the banner itself');
+    ok(body.indexOf('banner.hidden = false') <
+        body.indexOf('presentWin(win'),
+      'fidelity: the banner opens before presentWin measures its flights');
+    ok(body.includes('finalCelebration: true'),
+      'fidelity: the replayed win is presented as a final celebration');
+    ok(body.includes('lifecycle.begin(') && body.includes('lifeGen: lifeGen'),
+      'fidelity: the replay carries a lifecycle generation like showVictory');
+    ok(body.includes('patternCompletion()') && body.includes('patternPlay: patternPlay'),
+      'fidelity: the replay carries the win\'s pattern completion');
   }
 
   console.log('quest-preview-solved: ' + checks + ' checks passed');
