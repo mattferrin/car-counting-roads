@@ -36,6 +36,9 @@
  * split from shape-quest.js at its size cap in the
  * 2026-12-31 tap-sound build, the same reason this file
  * exists): deps { $, previewId(), rowHidden(), choiceEl(id) }.
+ * The tap answers (createTapAnswers) split here in the
+ * post-correct build for the same reason: deps
+ * { dir(), speakItemName(id), tapPop() }.
  *
  * THE SOUND DETECTOR (solve-sound-judge.js) lives here
  * too, with the deal: judgeSound and the toggle's
@@ -195,5 +198,38 @@
     return { sync: sync };
   }
 
-  window.ShapeStage = { create: create, createSubmitSeat: createSubmitSeat };
+  /* ---------- the tap answers (pre-answer and settled) ----------
+   * What a choice tap answers with, per direction (the
+   * settled decision in shape-quest.js's header): BEFORE
+   * the answer, find-name's chip speaks its name and
+   * find-shape's card pops and pulses its own outline —
+   * the name is the prompt's alone there. The pulse class
+   * is removed on a timer just past its animation, so a
+   * re-tap restarts it. ON THE SETTLED BOARD (the header's
+   * AFTER THE ANSWER rule) a tap in either direction
+   * speaks the tapped shape's name — find-shape's card
+   * pulses too — and nothing else: the settled branch
+   * stands no preview, arms no ✓ and records nothing, so
+   * the settled result cannot move under it. */
+  function createTapAnswers(deps) {
+    function pulseCard(btn) {
+      if (!btn) return;
+      btn.classList.remove('sq-tap-pulse');
+      void btn.offsetWidth;
+      btn.classList.add('sq-tap-pulse');
+      setTimeout(function () { btn.classList.remove('sq-tap-pulse'); }, 450);
+    }
+    function respond(id, btn) {
+      if (deps.dir() === 'find-shape') { pulseCard(btn); deps.tapPop(); }
+      else deps.speakItemName(id);
+    }
+    function respondSettled(id, btn) {
+      if (deps.dir() === 'find-shape') pulseCard(btn);
+      deps.speakItemName(id);
+    }
+    return { respond: respond, respondSettled: respondSettled };
+  }
+
+  window.ShapeStage = { create: create, createSubmitSeat: createSubmitSeat,
+    createTapAnswers: createTapAnswers };
 })();

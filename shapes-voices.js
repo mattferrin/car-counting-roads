@@ -43,11 +43,16 @@
  * find-shape the shape's name is the prompt's alone — a
  * choice tap speaking it would let the child match the
  * prompt's sound instead of recognising the shape — so
- * every find-shape choice tap answers with one identical
- * non-verbal pop, target, rivals and spent alike. That
- * is the recorded, named exception to hearing-never-
- * ends, that direction only: no tap is ever dead, but
- * the name is not a tap's to speak there. The pop is
+ * every find-shape choice tap BEFORE the answer is
+ * settled answers with one identical non-verbal pop,
+ * target, rivals and spent alike. That is the recorded,
+ * named exception to hearing-never-ends, that direction
+ * only: no tap is ever dead, but the name is not a tap's
+ * to speak there — while it is still the unknown. Once
+ * the correct submit settles the exercise the name is
+ * the lesson's content, and a settled board's tap speaks
+ * it through speakShapeName instead (shape-quest.js's
+ * AFTER THE ANSWER rule). The pop is
  * built over the transport's OWN context (ensureCtx
  * returns it; no second context is created, no file is
  * fetched): two triangle blips at the math quests'

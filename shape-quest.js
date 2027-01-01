@@ -62,6 +62,15 @@
  * whole while the outline traces one side per number — is the one
  * result the tap-result lock holds for.
  *
+ * AFTER THE ANSWER (Matt, 2026-12-31, from his Drop 6
+ * play): the one-side rule protects the name only while
+ * it is unknown. Once the correct submit settles the
+ * exercise, the name is the lesson's content — so every
+ * post-correct tap, during the celebration and for as
+ * long as the tiles remain, speaks the tapped shape's
+ * name (cards pulse too): memorisation, hearing-never-
+ * ends' post-answer form. Nothing else changes — no
+ * preview, no ✓ arm, no re-score, the advance stands — and pre-answer taps are untouched.
  * The pattern step is the shared session's, hosted exactly as Count
  * Solve hosts it (shape-quest-pattern.js over solve-pattern-host.js).
  * The entry model is Count Solve's: the page boots on any arrival —
@@ -129,15 +138,14 @@
   }
   /* The choices' pressable state as a pure reflection of the
    * encounter state (Word Solve's keyboard sync): disabled
-   * exactly when the result lock holds — never for a spent
-   * choice, which wears the `locked` face and stays tappable
-   * so its tap can be answered on every tap (hearing never
-   * ends); only its preview and submit are gone. */
+   * exactly when the result lock holds AND the exercise is
+   * not yet settled — never for a spent choice (the `locked`
+   * face, tappable) and never on a settled board. */
   function syncChoiceStates() {
     Array.prototype.forEach.call(
       document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {
         var spent = !!(cur && ledger().excluded(b.dataset.shapeId));
-        b.disabled = !!resultLock;
+        b.disabled = !!resultLock && !(cur && cur.complete);
         b.classList.toggle('locked', spent);
       });
   }
@@ -282,26 +290,13 @@
       voices.speakPromptSentence(chantToken, kind, voiceA(), done || function () {});
     } else if (done) done();
   }
-  function speakItemName(id) {
-    if (voices && voices.speakShapeName) voices.speakShapeName(chantToken, id, voiceA(), null);
-  }
+  function speakItemName(id) { if (voices && voices.speakShapeName) voices.speakShapeName(chantToken, id, voiceA(), null); }
   function tapPop() { if (voices && voices.tapPop) voices.tapPop(); }
-  /* What a choice tap answers with, per direction (the
-   * header's settled decision): find-name's chip speaks
-   * its name; find-shape's card pops and pulses its own
-   * outline. The pulse class is removed on a timer just
-   * past its animation, so a re-tap restarts it. */
-  function tapResponse(id, btn) {
-    if (cur.dir === 'find-shape') {
-      if (btn) {
-        btn.classList.remove('sq-tap-pulse');
-        void btn.offsetWidth;
-        btn.classList.add('sq-tap-pulse');
-        setTimeout(function () { btn.classList.remove('sq-tap-pulse'); }, 450);
-      }
-      tapPop();
-    } else speakItemName(id);
-  }
+  var tapAnswers = window.ShapeStage ? window.ShapeStage.createTapAnswers({
+    dir: function () { return cur ? cur.dir : null; },
+    speakItemName: speakItemName, tapPop: tapPop }) : null; // pre-answer + settled
+  var tapResponse = tapAnswers ? tapAnswers.respond : function () {},
+    postAnswerTap = tapAnswers ? tapAnswers.respondSettled : function () {};
 
   /* ---------- encounter state ---------- */
   var cur = null;
@@ -433,9 +428,13 @@
   /* A tap, either direction: HEAR + PREVIEW only — it answers
    * (tapResponse: find-name's name, find-shape's pop + pulse)
    * and stands the dashed preview; tapping another swaps it.
-   * The ✓ alone answers. */
+   * The ✓ alone answers; a settled board's tap hears the
+   * name instead and previews nothing. */
   function onPreviewTap(id, btn) {
-    if (btn.disabled || !cur || cur.complete || resultLock) return;
+    if (btn.disabled || !cur) return;
+    /* The settled board (AFTER THE ANSWER): the lock does not gate it. */
+    if (cur.complete) { postAnswerTap(id, btn); return; }
+    if (resultLock) return;
     /* A spent item keeps its answer (hearing never ends, Word
      * decoding's spent-picture branch): its tap is answered
      * the same way as any tap in its direction, and that is
