@@ -108,5 +108,112 @@
    * the app's Power purple. */
   var INK = '#6633a1';
 
-  return { headFragment: headFragment, quadD: quadD, polyD: polyD, INK: INK };
+  /* The arc-length walk of a quadratic shaft: 24 samples
+   * with cumulative lengths, and the point at a walked
+   * distance (clamped to the tip past the end). The
+   * inverse diagram's riding dot walks this table — no
+   * SVG geometry APIs, so the walk behaves identically
+   * in every environment that can run the page. */
+  function quadSampler(from, ctrl, to) {
+    var samples = [];
+    var len = 0, prev = from;
+    for (var i = 1; i <= 24; i++) {
+      var t = i / 24, u = 1 - t;
+      var p = { x: u * u * from.x + 2 * u * t * ctrl.x + t * t * to.x,
+        y: u * u * from.y + 2 * u * t * ctrl.y + t * t * to.y };
+      len += Math.hypot(p.x - prev.x, p.y - prev.y);
+      samples.push({ p: p, at: len });
+      prev = p;
+    }
+    return { len: len, pointAt: function (dist) {
+      for (var j = 0; j < samples.length; j++) {
+        if (samples[j].at >= dist) return samples[j].p;
+      }
+      return to;
+    } };
+  }
+
+  /* The arc-length walk of a polyline shaft: exact
+   * segment lengths, and the point at a walked distance
+   * (clamped to the tip past the end). */
+  function polySampler(points) {
+    var segs = [];
+    var total = 0;
+    for (var i = 1; i < points.length; i++) {
+      var l = Math.hypot(points[i].x - points[i - 1].x,
+        points[i].y - points[i - 1].y);
+      segs.push({ from: points[i - 1], to: points[i], start: total, len: l });
+      total += l;
+    }
+    return { len: total, pointAt: function (dist) {
+      for (var j = 0; j < segs.length; j++) {
+        var s = segs[j];
+        if (dist <= s.start + s.len) {
+          var f = s.len ? (dist - s.start) / s.len : 0;
+          return { x: s.from.x + (s.to.x - s.from.x) * f,
+            y: s.from.y + (s.to.y - s.from.y) * f };
+        }
+      }
+      return points[points.length - 1];
+    } };
+  }
+
+  /* The drawn stroke (Matt, 2026-12-31): an arrow is
+   * DRAWN, not faded in — a dot lands at the shaft's
+   * start and travels, the line grows behind it, and the
+   * dot stays down at the tip while the head's strokes
+   * pencil in, one continuous movement in the one path.
+   * This is the inverse diagram's draw, shared: `path`
+   * already carries its full d (a shaft + head built by
+   * this module); `sampler` walks the shaft; `headLen`
+   * is the head's share of the dash length, so the head
+   * draws in after the shaft at the same hand speed.
+   * The dot is the caller's own element (its class is
+   * the caller's styling); it starts on the shaft's
+   * first point and is removed when the draw completes.
+   * Duration 0 (or absent) draws the arrow whole and
+   * dotless — the reduced-motion form. Returns a cancel
+   * function: stops the draw where it stands, for a
+   * caller that is clearing or re-rendering. */
+  function drawOn(path, dot, sampler, headLen, duration, onDone) {
+    var total = sampler.len + headLen;
+    var raf = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : function (cb) { return setTimeout(function () { cb(Date.now()); }, 16); };
+    var caf = typeof cancelAnimationFrame === 'function'
+      ? cancelAnimationFrame : clearTimeout;
+    path.style.strokeDasharray = String(total);
+    if (!duration || !(total > 0)) {
+      path.style.strokeDashoffset = '0';
+      if (dot) dot.remove();
+      if (onDone) onDone();
+      return function () {};
+    }
+    path.style.strokeDashoffset = String(total);
+    if (dot) {
+      var start = sampler.pointAt(0);
+      dot.setAttribute('cx', String(start.x));
+      dot.setAttribute('cy', String(start.y));
+    }
+    var id = 0, t0 = null, dead = false;
+    var frame = function (now) {
+      if (dead) return;
+      if (t0 == null) t0 = now;
+      var t = Math.min(1, (now - t0) / duration);
+      path.style.strokeDashoffset = String(total * (1 - t));
+      if (dot) {
+        var p = sampler.pointAt(Math.min(total * t, sampler.len));
+        dot.setAttribute('cx', String(p.x));
+        dot.setAttribute('cy', String(p.y));
+      }
+      if (t < 1) { id = raf(frame); return; }
+      if (dot) dot.remove();
+      if (onDone) onDone();
+    };
+    id = raf(frame);
+    return function () { dead = true; caf(id); };
+  }
+
+  return { headFragment: headFragment, quadD: quadD, polyD: polyD, INK: INK,
+    quadSampler: quadSampler, polySampler: polySampler, drawOn: drawOn };
 });

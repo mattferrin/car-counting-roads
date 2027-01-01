@@ -43,6 +43,12 @@ const AREA = {
       'shapes-bank.test.cjs', 'shape-quest.test.cjs', 'shape-quest-hearing.test.cjs',
       'shape-quest-chant-voices.test.cjs',
       'audio-load-settle.test.cjs',
+      // Cross-claimed (homes in the quest/site areas): floor-absence
+      // boots all three Solve subject pages, Shape Solve included —
+      // the one-line prompt change (#410) removed the .equation
+      // element its Shape aliveness check read, and the silo missed
+      // it because this suite was not claimed here.
+      'floor-absence.test.cjs',
     ],
   };
 

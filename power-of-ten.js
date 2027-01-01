@@ -1321,14 +1321,27 @@
      * numeral and the arrowheads with the board — no scroll
      * handler, recomputed only on layout change (redraw),
      * exactly like the boxes and lines it stands with. The
-     * arrowheads are the inverse diagram's hand-drawn
-     * two-barb construction; the draw-on is the overlay
-     * lines' pathLength technique. The numeral wears the
-     * ten's own green: it is the ten's name-tag, the same
-     * referent as the green focal box. */
+     * arrows are DRAWN (Matt, 2026-12-31): at the callout's
+     * standing moment, once everything has settled, a dot
+     * lands by the numeral and draws each arrow as one
+     * continuous stroke — line growing behind the dot, the
+     * dot staying down at the tip while the hand-drawn
+     * head pencils in — through ArrowRender's shared draw,
+     * the inverse diagram's own. A re-render (resize, the
+     * settle's syncs) shows the arrows whole: the drawing
+     * belongs to the moment's arrival, not to geometry
+     * refreshes. The numeral wears the ten's own green: it
+     * is the ten's name-tag, the same referent as the green
+     * focal box. */
     var calloutState = null;
     var calloutSvg = null, calloutNum = null;
+    var calloutDraws = [];
+    function cancelCalloutDraws() {
+      calloutDraws.forEach(function (cancel) { cancel(); });
+      calloutDraws = [];
+    }
     function clearTenCallout() {
+      cancelCalloutDraws();
       calloutState = null;
       if (calloutSvg) { calloutSvg.remove(); calloutSvg = null; }
       if (calloutNum) { calloutNum.remove(); calloutNum = null; }
@@ -1493,38 +1506,82 @@
         overlay.appendChild(calloutNum);
       }
       calloutSvg.setAttribute('viewBox', '0 0 ' + dims.width + ' ' + dims.height);
+      cancelCalloutDraws();
       while (calloutSvg.firstChild) calloutSvg.removeChild(calloutSvg.firstChild);
       calloutNum.style.left = numLeft + 'px';
       calloutNum.style.top = numTop + 'px';
       calloutNum.style.fontSize = fontSize + 'px';
-      drawCalloutArrows(band, seat, extras);
+      /* The arrows draw on the showing's first render
+       * only; a re-render of the same showing (the
+       * settle's syncs, a resize) stands them whole. */
+      var animate = !calloutState.drawn;
+      calloutState.drawn = true;
+      drawCalloutArrows(band, seat, extras, animate);
     }
-    /* The callout's arrows (crack seat only — the lane
-     * seat is arrowless by design): two bracketing the
-     * focal band's ends (routed through the crack between
-     * the rows and down the board's left gutter), plus one
-     * per extra group (the settle's corridor cluster),
-     * routed down the right margin — never across the
-     * board. Every arrow is ONE path from ArrowRender:
-     * shaft and hand-drawn head in a single stroke. */
-    function drawCalloutArrows(band, seat, extras) {
-      if (seat.kind !== 'crack' || !root.ArrowRender) return;
+    /* The callout's arrows, drawn at the standing moment
+     * through ArrowRender's shared draw (a dot lands by
+     * the numeral and draws each arrow in one continuous
+     * stroke, head pencilled in at the tip). On the crack
+     * seat: two bracketing the focal band's ends (routed
+     * through the crack between the rows and down the
+     * board's left gutter), plus one per extra group (the
+     * settle's corridor cluster), routed down the right
+     * margin — never across the board; a moment's arrows
+     * all start together. On the lane seat: ONE short
+     * arrow, from the numeral's top up to the focal band's
+     * bottom edge at the end the numeral stands under —
+     * the ten is directly above the numeral there, and
+     * nothing else is local enough to point at: the
+     * settle's corridor cluster stands across the board,
+     * and a routed line to it is the seam design Matt
+     * rejected, so it gets no arrow on this seat. A gap
+     * too small to read as an arrow (the ten effectively
+     * touching the numeral) draws none. Every arrow is
+     * ONE path from ArrowRender: shaft and hand-drawn
+     * head in a single stroke. Reduced motion — and any
+     * re-render after the showing's first — stands the
+     * arrows whole, dotless. */
+    function drawCalloutArrows(band, seat, extras, animate) {
+      if (!root.ArrowRender) return;
       var bandCy = band.top + band.height / 2;
       var crackY = seat.crackY;
       var numLeft = seat.left, numTop = seat.top;
       var numW = seat.numW, numH = seat.numH;
       var numCx = numLeft + numW / 2;
-      var still = reduced();
+      var still = reduced() || !animate;
       function arrow(pts) {
         var points = pts.map(function (pt) {
           return { x: Math.round(pt[0] * 10) / 10, y: Math.round(pt[1] * 10) / 10 };
         });
+        var built = root.ArrowRender.polyD(points, false);
         var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', root.ArrowRender.polyD(points, false).d);
+        path.setAttribute('d', built.d);
         path.setAttribute('class', 'power-ten-callout-arrow' + (still ? ' still' : ' draw'));
-        path.setAttribute('pathLength', '100');
         calloutSvg.appendChild(path);
+        if (still) return;
+        var sampler = root.ArrowRender.polySampler(points);
+        var dot = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('r', '5');
+        dot.setAttribute('class', 'power-ten-callout-dot');
+        calloutSvg.appendChild(dot);
+        /* One hand speed for every arrow: the draw lasts
+         * as long as the line is long, within a beat. */
+        var duration = Math.max(280, Math.min(760,
+          Math.round(built.len * 1.6)));
+        calloutDraws.push(root.ArrowRender.drawOn(path, dot, sampler,
+          built.len - sampler.len, duration, null));
       }
+      if (seat.kind === 'lane') {
+        var tipX = Math.max(numLeft + 12,
+          Math.min(numLeft + numW - 12, band.right - 12));
+        var startY = numTop - 4, tipY = band.bottom + 2;
+        if (startY - tipY >= 24) {
+          arrow([[tipX, startY], [tipX - 6, (startY + tipY) / 2],
+            [tipX, tipY]]);
+        }
+        return;
+      }
+      if (seat.kind !== 'crack') return;
       arrow([[numLeft - 6, bandCy], [band.right + 4, bandCy]]);
       arrow([[numLeft - 6, crackY], [band.left - 12, crackY],
         [band.left - 12, bandCy], [band.left + 4, bandCy]]);
@@ -2701,6 +2758,18 @@
      * re-render — the flip is the feedback. */
     function onPatternPick(icon) {
       if (!patternVisitActive()) return;
+      /* A pick stops the visit's song (Matt, 2026-12-31):
+       * kids need a reliable way to stop the music that
+       * is not muting the whole app, and a pick is a tap
+       * they know they can undo — so the pick is the
+       * visit's quiet signal, here in the one pick handler
+       * every Solve page's visit shares. The stop rides
+       * the visit's own stop door (the transport fade
+       * claims the visit's scope and spends any owed
+       * attempt), so unpicking cannot restart the song
+       * and no later beat of this visit revives it; the
+       * next visit attempts fresh, as always. */
+      stopVisitSong();
       patternPlayMutate(function (play) {
         return PP.stashPick(play, icon, patternVisitKey);
       });
