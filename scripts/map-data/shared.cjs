@@ -93,6 +93,11 @@ const PER_FILE_EXCEPTIONS = [
     suites: ['quest-preview.test.cjs', 'quest-preview-pattern.test.cjs', 'quest-preview-planner.test.cjs', 'quest-preview-catalog.test.cjs'],
     reason: 'the preview catalog driver shared by the preview suites and the regeneration script; no prefix claims the preview- root files',
   },
+  {
+    file: 'arrow-render.js',
+    suites: ['power-big-ten.test.cjs'],
+    reason: 'the one shared arrow construction (the inverse diagram\'s hand-drawn head in the shaft\'s own path); consumed by the Power big-10 callout in this change — the inverse diagram and Word trace adoptions are the declared sibling change, which widens this scope',
+  },
 ];
 
 const GATES = ['seasonal', 'telemetry', 'hygiene', 'types'];
@@ -185,6 +190,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'pressable-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
 { file: 'ui-contracts.cjs', reason: 'truly shared: shared UI contracts used across silos' },
 { file: 'resize-observers.js', reason: 'truly shared: the one ResizeObserver creation wrapper — every page loads it at the slice root beside brand-footer.js, and the /test/ error trap reads its in-page registry' },
+{ file: 'arrow-render.js', reason: 'truly shared: the one arrow construction — the inverse diagram\'s hand-drawn head drawn in the shaft\'s own path, consumed across silos (Power callout, inverse diagram, Word trace); no per-feature arrow forks' },
 { file: 'depth.css', reason: 'truly shared: the one depth-motion sheet — every gameplay surface (both Solve pages, Explore, gate, install, Word Solve) links it at the slice root, beside counting-base.css' },
 { file: 'holiday-pack-battery.cjs', reason: 'truly shared: cross-pack test battery tooling, not one pack\u2019s silo' },
 { file: 'android-glyph-guard.test.cjs', reason: 'truly shared: whole-tree glyph guard — scans every silo\u2019s UI source, no single silo owns it' },
