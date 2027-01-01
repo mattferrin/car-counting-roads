@@ -136,6 +136,29 @@ const Rotation = require('./reading-rotation.js');
     'stage: an arrival behind a restored rotation carries no specimen');
 }
 {
+  /* The entry commit (2027-01-01): a page whose entry
+   * visit precedes its deal (Count, Shapes) commits the
+   * visit as its first spec — the commit paints through
+   * the page's paint door and releases the gate exactly
+   * once; without it a standing visit releases nothing
+   * and the startup guard cycles forever. */
+  const painted = [];
+  let releases = 0;
+  const stage = SolveStage.create({
+    subject: 'counting',
+    resolve: () => null,
+    paint: (s) => painted.push(s),
+    releaseGate: () => { releases++; }
+  });
+  const entry = stage.commitEntry();
+  eq(entry.kind, 'entry', 'stage: the entry commit is its own kind');
+  eq(entry.exerciseId, null, 'stage: the entry spec carries no exercise');
+  eq(painted.length, 1, 'stage: the entry commit paints');
+  eq(releases, 1, 'stage: the entry commit releases the gate');
+  eq(stage.current(), entry, 'stage: the entry spec stands as current');
+  eq(stage.released(), true, 'stage: the stage reports released');
+}
+{
   /* PR 2, the math contract: a refused paint commits
    * nothing (whole or not at all, at the door), and the
    * review and entry kinds commit as declared
