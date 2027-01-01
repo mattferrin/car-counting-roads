@@ -292,11 +292,16 @@
     function onDigit(d) {
       var cur = getCur();
       if (cur.complete || getResultLock()) return;
-      /* A tap that starts no utterance of its own still
-       * cuts a sounding name at the door; speaking taps
-       * supersede it there by construction. */
-      cutFeedback();
       if (cur.staged) {
+        /* The silent tap's cut (the controller's own rule:
+         * cutFeedback exists for a tap that starts no
+         * utterance of its own; speaking taps supersede at
+         * the door by construction, so they never needed
+         * this call — and since the tap dedupe (Matt,
+         * 2026-12-31) a speaking re-tap must not be cut
+         * here either, or the cut would restart the very
+         * sound the door is holding for it). */
+        cutFeedback();
         /* A full composition ignores further digits, as a
          * calculator's display does — nothing is judged
          * yet. A leading zero is replaced, not kept — the

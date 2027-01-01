@@ -79,6 +79,13 @@ const AREA = {
       // consumed by Count Solve's pad and decoding,
       // Word Solve's decoding and Shape Solve.
       'solve-submit-ledger.js',
+      // The ONE shared tap-speech dedupe guard (Matt,
+      // 2026-12-31): a key re-tapped while its own sound is
+      // still sounding does not restart it. Loaded by both
+      // quest pages and both subject pages ahead of
+      // quest-audio.js; each speech door creates its own
+      // instance of the one guard.
+      'tap-speech-dedupe.js',
       // The Solve subject pages' shared sound toggle and
       // celebration/exit-duties module (Word Solve + Count
       // Solve controllers both create them).
@@ -117,6 +124,7 @@ const AREA = {
       'celebration-reliability.test.cjs',
       'celebration-container.test.cjs',
       'keypad-answer-speaker.test.cjs', 'keypad-digit-speech.test.cjs', 'keypad-modal.test.cjs',
+      'tap-speech-dedupe.test.cjs',
       'song-list.test.cjs', 'song-window.test.cjs',
       'sound-spinner.test.cjs', 'opening-song-first-tap.test.cjs',
       'audio-load-retry.test.cjs',
@@ -210,6 +218,8 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'solve-pattern-host.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared Pattern host binding (the PowerTen host over the shared session + the shared pattern entry), loaded by word-quest.html and count-quest.html at the slice root path' },
 { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
 { file: 'keypad-digit-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the arithmetic keypad\u2019s digit speech: every digit tap speaks its own name through the canonical door, repeats and capped taps included, Delete silent, Enter unchanged)' },
+{ file: 'tap-speech-dedupe.js', reason: 'quest silo subject at the root: the ONE shared tap-speech dedupe guard (Matt, 2026-12-31: a key re-tapped while its own sound still sounds does not restart it — the burst makes one sound, every tap still registers, different keys still cut in, nothing is queued), loaded by addition-quest.html, cancellation-quest.html, count-quest.html and word-quest.html ahead of quest-audio.js at the slice root path; each speech door (QuestAudio, CountingVoices, the ReadingVoices letter channel) creates its own instance' },
+{ file: 'tap-speech-dedupe.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (tap speech dedupe at the three speech doors: the guard\u2019s claim/release pins, the arithmetic keypad burst on both twins, the Count door and Count pad, and the Word keyboard — one sound per burst, input registering on every tap)' },
 { file: 'solve-framing.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared framing gate (song\u2192question arbitration: arm, settle, bound, release), loaded by word-quest.html and count-quest.html at the slice root path' },
 { file: 'solve-stage.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE paint door (the Solve Stage: the session layer resolves a fully-composed spec, the Stage commits it whole in one task, resume re-presents without re-dealing, and its first commit is the only gate release), loaded by count-quest.html, word-quest.html and shape-quest.html at the slice root path' },
 { file: 'solve-planner.js', reason: 'quest silo subject at the root: the unified Solve session\u2019s ONE scheduling policy (the share/deadline table and the deal: eligibility, hard guards, deadline pressure, chains, interest, deficit ledger), loaded by games.html and every Solve page ahead of solve-session.js at the slice root path' },

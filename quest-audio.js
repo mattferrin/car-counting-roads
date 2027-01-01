@@ -23,6 +23,26 @@
 function create(options){
   var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,sequencePolicy:null,sequenceVoiced:false,sequenceSkipped:false,audioNeverStarted:false,loadFailed:false,spriteMissing:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false,hadGesture:false,proofWatchTimer:null,proofWatchFails:0};
   var sliceKeys=[]; // bounded FIFO of sliced-number buffers (see sliceNumberClip)
+  /* The tap-speech dedupe claim (tap-speech-dedupe.js, Matt,
+   * 2026-12-31): this transport's instance of the ONE shared
+   * guard. playFragment claims the fragment it starts and
+   * releases the claim in its finish, so the claim names the
+   * fragment actually sounding (or starting) through this
+   * door; the keypad's tap entry (quest-keypad.js) reads the
+   * claim through the exported tapDedupe and skips its cut +
+   * restart when the tapped digit's own claim is still held.
+   * Resolved lazily, and a miss is never cached: the module
+   * loads ahead of this file on every page that loads both,
+   * but a host that evals it after this transport (a test
+   * harness) still gets the guard from its first tap on.
+   * Absent the module, there is no claim and tap speech keeps
+   * its pre-dedupe behaviour. */
+  var tapGuardInst=null;
+  function tapGuard(){
+    if(!tapGuardInst&&window.TapSpeechDedupe)tapGuardInst=window.TapSpeechDedupe.create();
+    return tapGuardInst;
+  }
+  var tapDedupeFacade={active:function(key){var g=tapGuard();return !!g&&g.active(key);}};
   var CountingNumbers=window.CountingNumbers, CountingPlan=window.CountingPlan;
   function updateSoundToggle(){if(options.updateSoundToggle)return options.updateSoundToggle.apply(null,arguments);}
   function paintStatus(){if(options.paintStatus)return options.paintStatus.apply(null,arguments);}
@@ -364,6 +384,13 @@ function create(options){
       return spareDominant && dominantSources.indexOf(s) !== -1;
     });
     if (state.cancelPlayback) state.cancelPlayback();
+    /* The tap-dedupe claim drops with the speech this stop
+     * just cut (its waiters fire; the cut playback's own
+     * finish release is then a stale-handle no-op). The
+     * keypad's tap entry checks the claim BEFORE its
+     * stopSpeech, so a deduped re-tap never reaches this
+     * clear; every other stop frees the next tap to speak. */
+    var stopGuard=tapGuard(); if (stopGuard) stopGuard.clear();
     clearEmphasis();
     updateSoundToggle(); paintStatus();
   }
@@ -2332,6 +2359,17 @@ function create(options){
     if (counting && state.sequencePolicy === 'silent') {
       return Promise.resolve({ started: false, failed: true, retryNextPair: false });
     }
+    /* The tap-dedupe claim moves to this fragment: any prior
+     * fragment's claim is superseded (its release waiters
+     * fire), and this fragment's claim is held until the
+     * finish below — natural end, cut, or failure to start
+     * (a fragment that never sounded releases at once there,
+     * so a silent tap never latches the claim). Callers who
+     * dedupe (the keypad's tap entry) never reach this call
+     * for a fragment whose claim is already held. */
+    var fragKey = p.kind + ':' + frag;
+    var fragGuard = tapGuard();
+    var tapClaim = fragGuard ? fragGuard.claim(fragKey) : null;
     return new Promise(function (resolve) {
       var finished = false, started = false, src = null;
       var watchdog = null, retryNextPair = false;
@@ -2340,6 +2378,7 @@ function create(options){
       function finish(failed, abort) {
         if (finished) return;
         finished = true;
+        if (fragGuard) fragGuard.release(tapClaim);
         if (watchdog) clearTimeout(watchdog);
         if (abort && src) { try { src.stop(); } catch (e) {} }
         if (src) {
@@ -2594,7 +2633,7 @@ function create(options){
     if(!spritesDecoded()||!ctx||ctx.state!=='running'){resetUnlock();unlockAudio();retrySpritesNow();updateSoundToggle();return 'hurry';}
     return 'mute';
   }
-  return {state:state,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,resetAudio:resetAudio,recoverSound:recoverSound,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,findOutWhyLoaded:findOutWhyLoaded,lookAgainLoaded:lookAgainLoaded,audioClock:audioClock,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyAttempt:findOutWhyAttempt,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,leaveSongWindows:leaveSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
+  return {state:state,tapDedupe:tapDedupeFacade,beginMove:beginMove,ensureAudioCtx:ensureAudioCtx,unlockAudio:unlockAudio,resetUnlock:resetUnlock,resetAudio:resetAudio,recoverSound:recoverSound,warmClips:warmClips,waitFor:waitFor,markProven:markProven,markDegraded:markDegraded,stopSpeech:stopSpeech,spritesDecoded:spritesDecoded,anyDecoded:anyDecoded,preloadClips:preloadClips,scheduleSpriteRetry:scheduleSpriteRetry,retrySpritesNow:retrySpritesNow,sliceNumberClip:sliceNumberClip,loadNumberClip:loadNumberClip,loadClip:loadClip,playFragment:playFragment,fragmentBuffer:fragmentBuffer,prepareFragments:prepareFragments,soundState:soundState,paintSoundButton:paintSoundButton,soundTap:soundTap,markSequenceSpeechFailed:markSequenceSpeechFailed,playTenInOne:playTenInOne,warmTenInOne:warmTenInOne,fadeTenInOne:fadeTenInOne,tenInOnePlayed:tenInOnePlayed,tenInOnePlaying:tenInOnePlaying,TEN_IN_ONE_URL:TEN_IN_ONE_URL,playStillTen:playStillTen,warmStillTen:warmStillTen,fadeStillTen:fadeStillTen,stillTenPlayed:stillTenPlayed,stillTenPlaying:stillTenPlaying,STILL_TEN_URL:STILL_TEN_URL,playHereToStay:playHereToStay,warmHereToStay:warmHereToStay,fadeHereToStay:fadeHereToStay,hereToStayPlayed:hereToStayPlayed,hereToStayPlaying:hereToStayPlaying,HERE_TO_STAY_URL:HERE_TO_STAY_URL,playLookAgain:playLookAgain,warmLookAgain:warmLookAgain,fadeLookAgain:fadeLookAgain,lookAgainPlayed:lookAgainPlayed,lookAgainPlaying:lookAgainPlaying,LOOK_AGAIN_URL:LOOK_AGAIN_URL,playFindOutWhy:playFindOutWhy,warmFindOutWhy:warmFindOutWhy,findOutWhyLoaded:findOutWhyLoaded,lookAgainLoaded:lookAgainLoaded,audioClock:audioClock,fadeFindOutWhy:fadeFindOutWhy,findOutWhyPlayed:findOutWhyPlayed,findOutWhyAttempt:findOutWhyAttempt,findOutWhyPlaying:findOutWhyPlaying,findOutWhySounding:findOutWhySounding,resetFindOutWhyClaim:resetFindOutWhyClaim,FIND_OUT_WHY_URL:FIND_OUT_WHY_URL,FIND_OUT_WHY_FADE_SEC:FIND_OUT_WHY_FADE_SEC,closeTenInOne:closeTenInOne,closeStillTen:closeStillTen,closeHereToStay:closeHereToStay,closeFindOutWhy:closeFindOutWhy,closeSongWindows:closeSongWindows,interruptSongWindows:interruptSongWindows,leaveSongWindows:leaveSongWindows,setJingleExercise:setJingleExercise,playInverseCue:playInverseCue,warmInverseCue:warmInverseCue,inverseCuePlayed:inverseCuePlayed,inverseCuePlaying:inverseCuePlaying,playInverseSong:playInverseSong,inverseSongPlaying:inverseSongPlaying,fadeInverseSong:fadeInverseSong,playPowerCue:playPowerCue,warmPowerCue:warmPowerCue,powerCuePlayed:powerCuePlayed,powerCuePlaying:powerCuePlaying,playPowerSong:playPowerSong,powerSongPlaying:powerSongPlaying,powerCues:powerCues,fadePowerSong:fadePowerSong,powerSounding:powerSounding,START_BUDGET_MS:START_BUDGET_MS};
 }
 return {create:create};
 });
