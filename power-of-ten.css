@@ -305,11 +305,11 @@ body[data-theme="mermaids"] .power-ten { background: #f8f6ff; }
 .power-ten button { font: inherit; font-weight: 800; border-radius: 8px; cursor: pointer; }
 .power-ten-title button { min-height: 32px; border: 1px solid #c9bad8; background: white; color: #492078; box-shadow: var(--tap-shadow); }
 .power-ten-title button:active { box-shadow: var(--tap-edge-pressed); filter: brightness(.97); }
-/* The completed lesson's speak pill carries no rules of its
- * own any more: it is the shared completion Speak component
- * (QuestCelebration.buildSpeak), and its face, pulse and
- * banner seat live in quest-celebration.css's .qc-speak
- * rules — the same source the inverse pair's Speak uses. */
+/* The completed lesson's song pill carries no rules of its
+ * own any more: it is the shared Sing component
+ * (QuestCelebration.buildSing), and its face, pulse and
+ * banner seat live in quest-celebration.css's .qc-sing
+ * rules — the same source the inverse pair's Sing uses. */
 
 .power-ten-lesson {
   display: grid;

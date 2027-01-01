@@ -89,6 +89,9 @@
        * solve-sound-judge.js judgeVisit/clearVisit. */
       visitJudge: deps.visitJudge,
       visitJudgeClear: deps.visitJudgeClear,
+      /* The celebration Sing's absence rule rides the
+       * page's sound state through to the party. */
+      songMuted: deps.songMuted,
       theme: currentTheme, reducedMotion: reducedMotion
     });
     root.addEventListener('pagehide', function () {

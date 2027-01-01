@@ -88,24 +88,28 @@ async function driveSpeakScroll(page, op, problem, destSel) {
         Math.abs(scrollCalls[0].top - 1590) < 2,
       op + ': the Speak tap scrolls once, to the focal ten (dest ' +
         (scrollCalls[0] && scrollCalls[0].top) + ', ten at document 1600 − margin)');
-    /* A second press while the song sounds (no time has
-     * passed — the harness's drain would end it artificially)
-     * takes the fade-and-restart path: no scroll until the
-     * restart actually starts the song again (550ms later),
-     * then exactly one more framing. The song-start evidence
-     * is gathered at the end: buffer starts surface in the
-     * harness only as virtual time advances. */
+    /* A second press while the song sounds is the Sing
+     * STOP: it fades the song, scrolls nothing, and never
+     * becomes a restart, however long the old restart
+     * window (550ms) is given. A third press, on the quiet
+     * face, sings from the top — and that start frames the
+     * stage again, exactly one more framing. The song-start
+     * evidence is gathered at the end: buffer starts surface
+     * in the harness only as virtual time advances. */
     speak.click();
     ok(scrollCalls.length === 1,
-      op + ': a press that only fades/restarts does not scroll yet');
+      op + ': a stop press does not scroll');
     await tick(t, 700);
+    ok(scrollCalls.length === 1,
+      op + ': the stop never becomes a restart (no framing follows it)');
+    speak.click();
     ok(scrollCalls.length === 2 && Math.abs(scrollCalls[1].top - 1590) < 2,
-      op + ': the restart frames the stage again when the song restarts');
+      op + ': the fresh press frames the stage again when the song restarts from the top');
     /* The first press's song start surfaces in the harness
-     * as time advances (the restarted song's start rides the
-     * transport's fade bookkeeping, which the mock clock
+     * as time advances (the fresh press's song start rides
+     * the transport's fade bookkeeping, which the mock clock
      * does not reproduce — its framing above is the pin;
-     * that Speak sings at all is power-song's own pin). */
+     * that Sing sings at all is power-song's own pin). */
     await settle(t, seen, () => seen.filter((x) => isSong(x, op)).length > songsBefore,
       op + ': the first press sang');
   } finally { t.close(); }

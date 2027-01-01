@@ -137,7 +137,25 @@
         QC.scrollToCelebration(banner, null, deps.reducedMotion);
       } catch (e) { /* framing never breaks a presentation */ }
     }
+    /* The last presentation this door committed, kept for
+     * the celebration Sing's replay (2026-12-31): a replay
+     * re-presents the same celebration WITHOUT its win
+     * identity — the receipt was settled by the original
+     * presentRequired and must never settle twice — and
+     * re-triggers its song through the controller. */
+    var lastInfo = null;
+    function replayCelebration() {
+      var celebration = deps.celebration();
+      if (!celebration || !lastInfo) return;
+      var info = Object.assign({}, lastInfo);
+      delete info.id;
+      celebration.present(info);
+      if (celebration.playCelebrationSong) {
+        celebration.playCelebrationSong();
+      }
+    }
     function presentRequired(info) {
+      lastInfo = info;
       var celebration = deps.celebration();
       if (!celebration) {
         cancelFallbackCelebration();
@@ -240,6 +258,7 @@
       narrateVictory: narrateVictory,
       celebrate: celebrate,
       presentRequired: presentRequired,
+      replayCelebration: replayCelebration,
       presentCommitted: presentCommitted,
       cancelFallbackCelebration: cancelFallbackCelebration,
       commitSolvedExercise: commitSolvedExercise

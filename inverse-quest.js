@@ -811,14 +811,11 @@
      * arrowDance (declared with the arrow engine below) holds
      * the replay's sequencer state. */
     let colourSettledAt = 0, danceStartTimer = 0;
-    /* Speak restart + presence-gate state (Matt, 2026-12-27):
-     * replayRestartTimer holds the one pending graceful
-     * restart while a re-press fades the sounding replay out
-     * (a press during the fade is absorbed by it — exactly one
-     * restart); replayGate watches the page's view state so
-     * the speak button leaves with the completed board it
-     * belongs to (see syncReplayGate). */
-    let replayRestartTimer = 0, replayGate = null;
+    /* Sing presence-gate state (Matt, 2026-12-27): replayGate
+     * watches the page's view state so the song button leaves
+     * with the completed board it belongs to (see
+     * syncReplayGate). */
+    let replayGate = null;
     /* The compare colouring's duration, derived from the
      * board's own step data — inverse-quest.css staggers every
      * term's colouring animations (iv-match / iv-shift) by
@@ -994,11 +991,10 @@
         /* The sound toggle is exempt: its hurry/retry tap is how
          * a parent REVIVES the audio this dance rides on, so it
          * must never kill the dance it is trying to save. The
-         * speak button is exempt for the mirror reason: its
-         * press handler owns the dance's fate (a re-press is a
-         * graceful fade-and-restart, sequenced by pressReplay
-         * itself) — a freeze here first would fight the
-         * restart and scroll the view home under it. Every
+         * Sing button is exempt for the mirror reason: its own
+         * press doors own the dance's fate (stop fades it,
+         * start re-runs it) — a freeze here first would fight
+         * the press and scroll the view home under it. Every
          * other button tap still stops the dance at once. */
         if (event.target.closest && event.target.closest('#sound-toggle')) return;
         if (event.target.closest && event.target.closest('.iv-replay')) return;
@@ -1573,17 +1569,9 @@
       }
     }
 
-    /* A re-press's restart beat: long enough for the faded
-     * song's tail (the transport's own 0.15s fade plus its
-     * stop tail) to land and the arrow picture to be well
-     * into its .85s fade, short enough that the restart
-     * still reads as one gesture. */
-    const REPLAY_RESTART_MS = 550;
     /* Start the replay's song; the dance begins when the
      * song actually starts sounding (the handle's start
-     * resolution anchors the choreography to that moment).
-     * The one start path: a first press and a re-press's
-     * restart both arrive here. */
+     * resolution anchors the choreography to that moment). */
     function startReplay(lead) {
       const handle = songHooks.play(lead);
       if (handle && handle.promise) {
@@ -1592,49 +1580,39 @@
         });
       }
     }
-    /* The Speak press: settle the invitation, then sing the
-     * full inverse song and dance to it (see showReplay). A
-     * press while the replay is still sounding is a graceful
-     * RESTART (Matt, 2026-12-27): the song fades out on the
-     * transport's own fade, the arrow picture fades with it,
-     * and the song starts again from the top — a press during
-     * that fade is absorbed, so the restart happens exactly
-     * once. (Before this, the press simply died: the
-     * transport refuses a second play() while one is in
-     * flight, so the song played on and nothing restarted.) */
-    function pressReplay() {
-      /* The invitation's settle is the shared component's:
-       * buildSpeak's press wrapper stamps .qc-speak-seen
-       * before this handler runs. */
-      /* Colour forever (Matt, 2026-12-27): the replay dances
-       * on the board exactly as the completion coloured it.
-       * This handler used to remove and re-add .iv-compare
-       * to re-run the colouring — the colouring is never
-       * removed or re-applied now, so it can neither flash
-       * nor clear, and the dance that follows starts on
-       * fully coloured numbers (beginSongDance's gate). */
-      if (!songHooks) { stopDance(false); return; }
-      /* The exercise's order: the stage that led the pair
-       * leads the song — an addition-led pair hears the
-       * recording as recorded, a subtraction-led pair hears
-       * the reversed arrangement. */
-      const lead = second
+    /* The exercise's order: the stage that led the pair
+     * leads the song — an addition-led pair hears the
+     * recording as recorded, a subtraction-led pair hears
+     * the reversed arrangement. */
+    function leadOf() {
+      return second
         ? (add ? 'cancellation' : 'addition')
         : (add ? 'addition' : 'cancellation');
-      if (replayRestartTimer) return;
-      if (songHooks.playing(lead)) {
-        if (songHooks.fade) songHooks.fade(lead);
-        stopDance(false, 'fade');
-        replayRestartTimer = setTimeout(() => {
-          replayRestartTimer = 0;
-          startReplay(lead);
-        }, REPLAY_RESTART_MS);
-        return;
-      }
-      stopDance(false);
-      startReplay(lead);
     }
-    /* The speak button's presence gate (Matt, 2026-12-27):
+    /* The Sing presses (the shared component routes by the
+     * song's real state; these are its two doors). START:
+     * sing the full inverse song from the top and dance to
+     * it. Colour forever (Matt, 2026-12-27): the replay
+     * dances on the board exactly as the completion coloured
+     * it — the colouring is never removed or re-applied, so
+     * it can neither flash nor clear, and the dance starts
+     * on fully coloured numbers (beginSongDance's gate).
+     * STOP: the song fades on the transport's own fade and
+     * the arrow picture fades with it — and nothing
+     * restarts: hearing it again is a fresh press on the
+     * quiet face (the Sing rule, Matt 2026-12-31, retiring
+     * the 2026-12-27 press-while-sounding restart). */
+    function startReplayPress() {
+      if (!songHooks) { stopDance(false); return; }
+      stopDance(false);
+      startReplay(leadOf());
+    }
+    function stopReplayPress() {
+      if (!songHooks) { stopDance(false); return; }
+      if (songHooks.fade) songHooks.fade(leadOf());
+      stopDance(false, 'fade');
+    }
+    /* The song button's presence gate (Matt, 2026-12-27):
      * the button belongs to the inverse completed board ONLY.
      * It is seated in the shared celebration banner, and the
      * banner outlives the board — the pattern view that
@@ -1646,20 +1624,15 @@
      * the page's view state removes it the moment the
      * pattern view takes the page (body.pattern-entry — the
      * class its owners, advanceReview and enterPatternView,
-     * always land), and a pending restart is cancelled with
-     * it, so nothing of the replay survives into the view
-     * that replaced the board. The phase review is NOT a
-     * takeover: the completed board stays on screen through
-     * it by design, so the button stays — it leaves with
-     * the board, not before it. Pair teardown (remove())
+     * always land), so nothing of the replay survives into
+     * the view that replaced the board. The phase review is
+     * NOT a takeover: the completed board stays on screen
+     * through it by design, so the button stays — it leaves
+     * with the board, not before it. Pair teardown (remove())
      * disconnects the watcher. */
     function syncReplayGate() {
       if (!replay) return;
       if (!document.body.classList.contains('pattern-entry')) return;
-      if (replayRestartTimer) {
-        clearTimeout(replayRestartTimer);
-        replayRestartTimer = 0;
-      }
       replay.remove();
       replay = null;
     }
@@ -1671,28 +1644,37 @@
     }
     function showReplay() {
       if (replay) return;
-      /* The button and its seat are the shared completion
-       * Speak component (QuestCelebration.buildSpeak /
-       * seatSpeak): the labelled pill, seated in the
-       * celebration banner directly beside its Next — the
-       * Power of Ten lesson's Speak consumes the same
-       * component as its declared variant, and the face, the
-       * invitation pulse and the banner's pair layout live
-       * with the component, in quest-celebration.css. What
-       * the press does stays the pair's own (pressReplay:
-       * the compare animation and the dance replayed to the
-       * FULL inverse song, both segments in the exercise's
-       * order). One button only: the strip keeps the
-       * medallion during play and remains the fallback seat
-       * if a page ever lacks the banner. */
+      /* The button and its seat are the shared Sing
+       * component (QuestCelebration.buildSing / seatSing):
+       * the labelled pill in the banner's right cluster,
+       * immediately before its Next — the Power of Ten
+       * lesson's completion pill is the same component, and
+       * the face and the banner's pair layout live with the
+       * component, in quest-celebration.css. This is one of
+       * the two lesson-completion seats, so it declares the
+       * invitation and gives its ONE pulse as it appears.
+       * What the presses do stays the pair's own
+       * (startReplayPress / stopReplayPress: the dance
+       * replayed to the FULL inverse song, both segments in
+       * the exercise's order). One button only: the strip
+       * keeps the medallion during play and remains the
+       * fallback seat if a page ever lacks the banner. */
       const QC = window.QuestCelebration;
-      if (!QC || !QC.buildSpeak || !QC.seatSpeak) return;
-      replay = QC.buildSpeak(document, {
+      if (!QC || !QC.buildSing || !QC.seatSing) return;
+      replay = QC.buildSing(document, {
         className: 'iv-replay',
         ariaLabel: 'Play the inverse song',
-        onPress: pressReplay
+        invite: true,
+        song: {
+          playing: () => !!(songHooks && songHooks.playing &&
+            songHooks.playing(leadOf())),
+          start: startReplayPress,
+          stop: stopReplayPress
+        },
+        muted: () => !!(songHooks && songHooks.muted && songHooks.muted())
       });
-      QC.seatSpeak(document, replay, progress);
+      QC.seatSing(document, replay, progress);
+      replay.singInvite();
       /* Seated: arm the presence gate and run it once — the
        * button exists only while the completed board does. */
       watchReplayGate();
@@ -1820,10 +1802,6 @@
       remove() {
         stopDance(false);
         dropLiveArrows();
-        if (replayRestartTimer) {
-          clearTimeout(replayRestartTimer);
-          replayRestartTimer = 0;
-        }
         if (replayGate) { replayGate.disconnect(); replayGate = null; }
         if (layoutFrame) {
           if (window.cancelAnimationFrame) window.cancelAnimationFrame(layoutFrame);

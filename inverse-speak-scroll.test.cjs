@@ -102,9 +102,10 @@ function parkView(t, docTop, height) {
 
 (async () => {
   /* Board taller than the view, cut at the top: a starting
-   * press frames it once (dest = scrollY + top − 8); a
-   * re-press during the song scrolls only when its restart
-   * actually sings, 550ms later. */
+   * press frames it once (dest = scrollY + top − 8); a press
+   * during the song is the Sing stop (no scroll, and no
+   * restart follows it); a fresh press on the quiet face
+   * sings from the top and frames it again. */
   {
     const t = completedPair();
     await driveToCompletion(t);
@@ -125,11 +126,16 @@ function parkView(t, docTop, height) {
     checks++;
     t.doc.querySelector('.iv-replay').click();
     await flush();
-    assert.deepEqual(view.calls, [92], 'the re-press alone scrolls nothing (fade window)');
+    assert.deepEqual(view.calls, [92], 'the stop press alone scrolls nothing');
     checks++;
     t.clock.tick(600);
     await flush();
-    assert.deepEqual(view.calls, [92, 92], 'the restart frames the board when the song restarts');
+    assert.deepEqual(view.calls, [92], 'a stop never becomes a restart: no framing follows it');
+    checks++;
+    t.doc.querySelector('.iv-replay').click();
+    await flush();
+    ok(t.board.classList.contains('iv-dancing'), 'the fresh press dances the replay again');
+    assert.deepEqual(view.calls, [92, 92], 'the fresh press frames the board as the song restarts from the top');
     checks++;
     t.view.remove();
     t.w.close();

@@ -316,16 +316,16 @@ module.exports = [
     anchors: ['power-ten-title'],
   },
 {
-    /* The completed lesson's speak pill (2026-12-28): the
-     * shared completion Speak component
-     * (QuestCelebration.buildSpeak) wearing the lesson's own
+    /* The completed lesson's song pill (2026-12-28; the
+     * Sing build, 2026-12-31): the shared Sing component
+     * (QuestCelebration.buildSing) wearing the lesson's own
      * class as its declared variant, seated in the
-     * celebration banner beside the banner's Next — the seat
-     * modelled here. Between lessons the same button is
-     * parked hidden in the lesson's title row, where it
-     * renders nothing. */
+     * celebration banner's right cluster immediately before
+     * the banner's Next — the seat modelled here. Between
+     * lessons the same button is parked hidden in the
+     * lesson's title row, where it renders nothing. */
     id: 'power-speak-button', kind: 'pressable', pages: QUESTS,
-    element: { tag: 'button', classes: ['power-ten-speak', 'qc-speak'] },
+    element: { tag: 'button', classes: ['power-ten-speak', 'qc-sing'] },
     ancestors: [{ id: 'celebrate-banner', classes: ['celebrate-banner'] }],
     exception: null,
     expect: {
@@ -333,10 +333,47 @@ module.exports = [
       active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
     },
     // No claims of its own: the pill's face is the shared
-    // '.qc-speak' face the inverse-replay entry claims — one
+    // '.qc-sing' face the inverse-replay entry claims — one
     // component, one face source, two declared variants.
     claims: [],
-    anchors: ['power-ten-speak', 'qc-speak'],
+    anchors: ['power-ten-speak', 'qc-sing'],
+  },
+{
+    /* The pattern visit's Sing (the Sing build,
+     * 2026-12-31): the shared Sing component wearing its
+     * visit class, seated in the celebration banner's right
+     * cluster immediately before the banner's Next, standing
+     * exactly while a pattern visit stands on either quest
+     * page. Its face is the shared '.qc-sing' face the
+     * inverse-replay entry claims. */
+    id: 'visit-sing-button', kind: 'pressable', pages: QUESTS,
+    element: { tag: 'button', classes: ['visit-sing', 'qc-sing'] },
+    ancestors: [{ id: 'celebrate-banner', classes: ['celebrate-banner'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
+      active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
+    },
+    claims: [],
+    anchors: ['visit-sing', 'qc-sing'],
+  },
+{
+    /* The celebration's own Sing (the Sing build,
+     * 2026-12-31): the shared Sing component seated by the
+     * celebration controller in the banner's right cluster
+     * immediately before its Next, standing exactly while a
+     * presentation stands. Its face is the shared
+     * '.qc-sing' face the inverse-replay entry claims. */
+    id: 'celebration-sing-button', kind: 'pressable', pages: QUESTS,
+    element: { tag: 'button', classes: ['qc-sing-celebration', 'qc-sing'] },
+    ancestors: [{ id: 'celebrate-banner', classes: ['celebrate-banner'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
+      active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
+    },
+    claims: [],
+    anchors: ['qc-sing-celebration', 'qc-sing'],
   },
 {
     id: 'power-choices-button', kind: 'pressable', pages: QUESTS,
@@ -377,21 +414,21 @@ module.exports = [
     anchors: ['qc-down-cue'],
   },
 {
-    /* The inverse pair's Speak: the shared completion Speak
-     * component (QuestCelebration.buildSpeak) wearing the
-     * pair's own class as its declared variant — this entry
-     * claims the component's one face source, which the
-     * Power lesson's Speak (power-speak-button) resolves
-     * through unchanged. */
+    /* The inverse pair's Sing: the shared Sing component
+     * (QuestCelebration.buildSing) wearing the pair's own
+     * class as its declared variant — this entry claims the
+     * component's one face source, which the Power lesson's
+     * Sing (power-speak-button), the visit's Sing and the
+     * celebration's Sing resolve through unchanged. */
     id: 'inverse-replay', kind: 'pressable', pages: QUESTS,
-    element: { tag: 'button', classes: ['iv-replay', 'qc-speak'] },
+    element: { tag: 'button', classes: ['iv-replay', 'qc-sing'] },
     ancestors: [],
     exception: null,
     expect: {
       rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
       active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
     },
-    claims: ['.qc-speak', '.qc-speak:active', '.qc-speak.qc-speak-seen'],
-    anchors: ['iv-replay', 'qc-speak'],
+    claims: ['.qc-sing', '.qc-sing:active', '.qc-sing.qc-sing-singing'],
+    anchors: ['iv-replay', 'qc-sing'],
   },
 ];

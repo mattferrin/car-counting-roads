@@ -3474,7 +3474,10 @@
         song: {
           play: function (lead) { return questAudio.playInverseSong ? questAudio.playInverseSong(lead) : null; },
           playing: function (lead) { return questAudio.inverseSongPlaying ? questAudio.inverseSongPlaying(lead) : false; },
-          fade: function (lead) { return questAudio.fadeInverseSong ? questAudio.fadeInverseSong(lead) : null; }
+          fade: function (lead) { return questAudio.fadeInverseSong ? questAudio.fadeInverseSong(lead) : null; },
+          /* The pair's Sing absence rule: no control stands
+           * while sound is off. */
+          muted: function () { return !soundOn; }
         },
         /* The in-place advance's deferred stage start
          * releases the 'restoring' phase the Next handler
@@ -3832,6 +3835,21 @@
         patternSongStop: function () {
           if (questAudio.fadeFindOutWhy) questAudio.fadeFindOutWhy();
         },
+        /* The visit Sing's truth (the shared component's
+         * facade): the transport's own sounding report, and
+         * the absence rule — while sound is off no control
+         * stands (a failed start reads through the same
+         * face the toggle paints, via the judge's verdict
+         * on the attempt). */
+        patternSongPlaying: function () {
+          return !!(questAudio.findOutWhyPlaying &&
+            questAudio.findOutWhyPlaying());
+        },
+        patternSongMuted: function () {
+          if (!soundOn) return true;
+          var st = questAudio.soundState && questAudio.soundState();
+          return st === 'off' || st === 'unavailable';
+        },
         anchors: function (spec) {
           var dest = solution.destSide === 'left' ? leftGrid : rightGrid;
           var source = solution.sourceSide === 'left' ? leftGrid : rightGrid;
@@ -3880,7 +3898,31 @@
             var closingKey = frame ? frame.closing : 'look-again';
             return closingKey === 'look-again' ? questAudio.playLookAgain() : null;
           },
-          isPlaying: function () { return questAudio.lookAgainPlaying(); }
+          isPlaying: function () { return questAudio.lookAgainPlaying(); },
+          /* The celebration Sing's stop: fade the closing
+           * song; the party visuals are the controller's,
+           * and they stand. */
+          stop: function () { questAudio.fadeLookAgain(); }
+        },
+        /* The celebration Sing's absence rule: no control
+         * stands while sound is off or unavailable. */
+        singMuted: function () {
+          if (!soundOn) return true;
+          var st = questAudio.soundState && questAudio.soundState();
+          return st === 'off' || st === 'unavailable';
+        },
+        /* The celebration Sing's replay door: the closing
+         * song's claim resets (a deliberate replay is a
+         * fresh attempt), and the win sequence re-presents
+         * the celebration it committed — without its win
+         * identity, so no receipt settles twice. */
+        celebrationReplay: function () {
+          if (questAudio.resetLookAgainClaim) {
+            questAudio.resetLookAgainClaim();
+          }
+          if (winSeq && winSeq.replayCelebration) {
+            winSeq.replayCelebration();
+          }
         }
       });
     }

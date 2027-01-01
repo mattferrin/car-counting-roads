@@ -617,6 +617,44 @@
       shelf.after(fusionLive);
       bannerButton.after(regroupButton);
     }
+    /* The visit's Sing (Matt, approved 2026-12-31): the
+     * shared song control seated in the visit row's right
+     * cluster, immediately before the banner's Next. It
+     * rides the visit-song facade — a press while quiet is
+     * attemptVisitSong itself (a fresh claim, from the top,
+     * on every surface), a press while singing is
+     * stopVisitSong — and its face reads the surface's own
+     * reports: the host's patternSongPlaying for "is it
+     * really sounding" and patternSongMuted for the
+     * absence rule (sound off or failed: no control stands,
+     * and the sound-off note owns the corner). It stands
+     * exactly while a pattern visit stands
+     * (patternVisitActive — which already excludes a
+     * standing celebration presentation, whose own Sing is
+     * the celebration's), and it never pulses an
+     * invitation: the pattern page is calm utility. Built
+     * once here; the component's poll keeps the face true
+     * as the visit comes and goes. */
+    var visitSing = null;
+    var visitQC = root.QuestCelebration;
+    if (banner && bannerButton && visitQC && visitQC.buildSing) {
+      visitSing = visitQC.buildSing(doc, {
+        className: 'visit-sing',
+        ariaLabel: 'Play the pattern song',
+        song: {
+          playing: function () {
+            return !!(hooks.patternSongPlaying && hooks.patternSongPlaying());
+          },
+          start: function () { attemptVisitSong(); },
+          stop: function () { stopVisitSong(); }
+        },
+        muted: function () {
+          return !!(hooks.patternSongMuted && hooks.patternSongMuted());
+        },
+        active: function () { return patternVisitActive(); }
+      });
+      bannerButton.before(visitSing);
+    }
     var superButton = doc.querySelector('#super-mystery');
     var normalButton = doc.querySelector('#normal-mystery');
     /* Pattern presentation state. plannedChoices maps stamp ->
@@ -868,10 +906,6 @@
     var returnRecoveryTimer = null;
     var returnRecoveryKey = null;
     var returnRecoveryDeadline = 0;
-    /* The speak button's graceful restart window: a re-press
-     * fades the sounding song, then starts it again after the
-     * fade has had its moment (the inverse Speak's 550ms). */
-    var POWER_SPEAK_RESTART_MS = 550;
     var RETURN_RECOVERY_GRACE_MS = 5000;
     var RETURN_RECOVERY_RECHECK_MS = 3000;
     var RETURN_RECOVERY_BOUND_MS = 30000;
@@ -1062,63 +1096,71 @@
       operationCueTimer = root.setTimeout(dismissCue, 2400);
       return true;
     }
-    /* The lesson's speak button (Matt, 2026-12-28): the
-     * shared completion Speak component
-     * (QuestCelebration.buildSpeak) — the same labelled pill
-     * the inverse pair offers — wearing the lesson's own
-     * class as its declared variant. Between lessons it is
-     * PARKED in the lesson panel's own title row, hidden; when
-     * the lesson completes it seats in the celebration banner
-     * beside the banner's Next (QuestCelebration.seatSpeak),
-     * in the same central, prominent arrangement as the
-     * inverse pair's completion controls, so the song is
-     * found where the completing hand already travels. A
-     * press sings the full "Make a Ten" through the
-     * transport hook the quest supplies. A re-press while it
-     * sounds fades it and starts it again, as the inverse
-     * Speak does; the song itself is preempting, so a press
-     * also fades whatever else is sounding and starts at
-     * once. With no song hook (a surface that never supplied
-     * one) a press is inert, exactly as before. With no
-     * shared component (a harness boot that never loaded
-     * quest-celebration.js) the lesson has no speak button
+    /* The lesson's song button (Matt, 2026-12-28; Sing,
+     * 2026-12-31): the shared Sing component
+     * (QuestCelebration.buildSing) — the same pill the
+     * inverse pair offers — wearing the lesson's own class
+     * as its declared variant. Between lessons it is PARKED
+     * in the lesson panel's own title row, hidden; when the
+     * lesson completes it seats in the celebration banner's
+     * right cluster, immediately before the banner's Next
+     * (QuestCelebration.seatSing), so the song is found
+     * where the completing hand already travels. This is
+     * one of the two lesson-completion seats, so it
+     * declares the invitation and pulses once as it seats.
+     * The component routes the presses by the song's real
+     * state: START sings the full "Make a Ten" from the top
+     * through the transport hook the quest supplies (the
+     * song is preempting, so a start also fades whatever
+     * else is sounding); STOP fades it and stills the
+     * dance — hearing it again is a fresh press on the
+     * quiet face (the Sing rule, retiring the 2026-12-28
+     * press-while-sounding restart). With no song hook, or
+     * sound off, the control is absent (the component's
+     * muted rule) rather than inert. With no shared
+     * component (a harness boot that never loaded
+     * quest-celebration.js) the lesson has no song button
      * at all, exactly as it has no celebration controller
      * there — the button is that module's furniture. */
     var QC = root.QuestCelebration;
-    var speakRestartTimer = null;
-    /* Speak-scroll (Matt, 2026-12-31): the button seats
+    /* Sing-scroll (Matt, 2026-12-31): the button seats
      * beside Next at the bottom of the page, but the song's
      * show — the dancing cars, the green ten — plays up on
-     * the board, and a child who taps Speak from down at
+     * the board, and a child who taps Sing from down at
      * Next hears the song and sees none of it: nothing in
      * the replay path ever scrolled. A press that actually
      * starts the song first frames the song's stage — the
      * panel and the focal ten, through the lesson's own
      * frameFocal — once, at the tap. A press that starts
-     * nothing (no song hook, a restart already pending)
-     * never moves the view, and the song's choreography
-     * itself is untouched. */
+     * nothing never moves the view, and the song's
+     * choreography itself is untouched. */
     function frameSpeakStage() {
       var A = anchors();
       frameFocal([panel].concat(focalTenCars(A.anchorCars)));
     }
-    var speakBtn = QC && QC.buildSpeak ? QC.buildSpeak(doc, {
+    var speakBtn = QC && QC.buildSing ? QC.buildSing(doc, {
       className: 'power-ten-speak',
       ariaLabel: 'Play the Make a Ten song',
-      onPress: function () {
-        if (!hooks.song || !hooks.song.playSong) return;
-        if (speakRestartTimer) return;
-        if (hooks.song.playingSong && hooks.song.playingSong()) {
-          if (hooks.song.fadeSong) hooks.song.fadeSong();
-          speakRestartTimer = root.setTimeout(function () {
-            speakRestartTimer = null;
-            if (speakBtn.isConnected && !speakBtn.hidden) { frameSpeakStage(); hooks.song.playSong(); startSongDance('song'); }
-          }, POWER_SPEAK_RESTART_MS);
-          return;
+      invite: true,
+      song: {
+        playing: function () {
+          return !!(hooks.song && hooks.song.playingSong &&
+            hooks.song.playingSong());
+        },
+        start: function () {
+          if (!hooks.song || !hooks.song.playSong) return;
+          frameSpeakStage();
+          hooks.song.playSong();
+          startSongDance('song');
+        },
+        stop: function () {
+          if (hooks.song && hooks.song.fadeSong) hooks.song.fadeSong();
+          stopSongDance();
         }
-        frameSpeakStage();
-        hooks.song.playSong();
-        startSongDance('song');
+      },
+      muted: function () {
+        if (!hooks.song || !hooks.song.playSong) return true;
+        return !!(hooks.soundOn && !hooks.soundOn());
       }
     }) : null;
     if (speakBtn) {
@@ -2077,10 +2119,6 @@
      * view. */
     function parkSpeak() {
       stopSongDance();
-      if (speakRestartTimer) {
-        root.clearTimeout(speakRestartTimer);
-        speakRestartTimer = null;
-      }
       if (!speakBtn) return;
       speakBtn.hidden = true;
       var title = panel.querySelector('.power-ten-title');
@@ -6546,17 +6584,20 @@
             (songFinalSnap && songFinalSnap.anchor.length)
               ? songFinalSnap.anchor : completionTenAnchor)));
           panel.classList.add('power-ten-complete');
-          /* The lesson is complete: its speak button seats
-           * in the celebration banner beside the banner's
-           * Next (the shared completion seat), offering the
-           * whole song again where the completing hand is
-           * already headed. The banner itself is presented by
-           * the ordinary celebration below; the seat is in
-           * place before it shows. */
+          /* The lesson is complete: its Sing seats in the
+           * celebration banner's right cluster, immediately
+           * before the banner's Next (the shared completion
+           * seat), offering the whole song again where the
+           * completing hand is already headed, with its one
+           * invitation pulse at the completion moment. The
+           * banner itself is presented by the ordinary
+           * celebration below; the seat is in place before
+           * it shows. */
           if (speakBtn) {
-            QC.seatSpeak(doc, speakBtn,
+            QC.seatSing(doc, speakBtn,
               panel.querySelector('.power-ten-title'));
             speakBtn.hidden = false;
+            speakBtn.singInvite();
           }
           MUSIC.final();
           await frameFocal([A.eqResult, result], t);

@@ -847,77 +847,127 @@
     echo.appendChild(tiles);
     return echo;
   }
-  /* ---------------- completion Speak ----------------
-   * The one completion Speak component: the labelled pill an
-   * exercise offers when its work completes — the
-   * controls/speak artwork beside the word "Speak" — and the
-   * celebration-banner seat that puts it beside the banner's
-   * Next. Two exercises consume it as declared variants,
-   * never as copies: the inverse pair (its own family class;
-   * a press replays its board dance to the full inverse
-   * song) and the Power of Ten lesson (its own family class;
-   * a press sings the full "Make a Ten"). The face, the
-   * invitation pulse and the banner's pair layout are
-   * quest-celebration.css's .qc-speak rules; what a press
-   * DOES stays each exercise's own, behind opts.onPress. */
-  function buildSpeak(doc, opts) {
+  /* ---------------- the Sing control ----------------
+   * The ONE song control (Matt, approved 2026-12-31): the
+   * Speak kid with musical notes instead of speech marks,
+   * offered by every surface that owns a song — the pattern
+   * visit, the finished boards (inverse pair, Power lesson)
+   * and the celebration itself. One component, one seat
+   * (seatSing: the right cluster, immediately before Next),
+   * two faces driven by the song's REAL state through the
+   * owner's facade (opts.song: playing / start / stop) —
+   * never by tap bookkeeping:
+   *   singing (filled notes, a gentle pulse on the icon):
+   *     the song is really playing; a tap stops it.
+   *   quiet (outline notes): a tap plays the song from the
+   *     top — restart is always from the top; a start that
+   *     fails leaves this face standing, so the control
+   *     never wears a singing face over silence.
+   * While the owner's muted() holds (sound off or failed —
+   * the shared effectiveMuted where the surface has one)
+   * the control is ABSENT (.qc-sing-absent): it is never an
+   * un-mute path, and the failed-sound machinery owns the
+   * note. opts.active() is the owner's standing gate (the
+   * visit stands, the presentation stands); absence is a
+   * class, never the hidden attribute, so an owner's own
+   * parking (the Power pill's title-row park) composes with
+   * it instead of fighting it. The face re-derives on a
+   * light poll while the button is connected — the same
+   * poll discipline the framing gate keeps — and on every
+   * tap; singRefresh() lets an owner re-derive on demand.
+   * The invitation pulse is a declared property of the two
+   * lesson-completion seats only: a seat built with
+   * invite:true may call singInvite() at the completion
+   * moment for ONE gentle pulse; any other seat's
+   * singInvite() is inert, and a press settles a standing
+   * invitation. What a press DOES stays each surface's own,
+   * behind the facade: start is the surface's fresh start
+   * (a new claim, position zero), stop its own fade. */
+  function singIconHtml() {
+    var LT = root.LittleTreasures;
+    return LT && LT.has && LT.has('controls/sing-quiet')
+      ? LT.html('controls/sing-quiet', 'qc-sing-icon') : '';
+  }
+  function buildSing(doc, opts) {
     opts = opts || {};
+    var song = opts.song || {};
     var btn = doc.createElement('button');
     btn.type = 'button';
-    btn.className = (opts.className ? opts.className + ' ' : '') + 'qc-speak';
-    /* The speak button (Matt, 2026-12-26; widened 2026-12-27):
-     * the button wears the boy-speaking icon — the same
-     * controls/speak artwork the speak-the-number button
-     * uses — because it SINGS. It is a wide pill carrying the
-     * word "Speak" beside the icon (Matt, 2026-12-27): a
-     * round icon alone can sit in the same strip, in the same
-     * round shape, as a medallion icon, and a child may tap
-     * that icon as if it were this button — a labelled button
-     * reads unmistakably as a button, and "Speak" is the
-     * early-reader word for it even though it sings. The word
-     * is also the fallback: with no sprite the button is the
-     * word alone, never a glyph. */
-    var LT = root.LittleTreasures;
-    var icon = LT && LT.has && LT.has('controls/speak')
-      ? LT.html('controls/speak', 'qc-speak-icon') : '';
-    btn.innerHTML = icon + '<span class="qc-speak-label">Speak</span>';
-    if (opts.ariaLabel) btn.setAttribute('aria-label', opts.ariaLabel);
-    if (opts.onPress) btn.addEventListener('click', function () {
-      /* Pressed once, the invitation settles: the pulse
-       * stops and the button keeps its static gold ring
-       * (the .qc-speak-seen face in quest-celebration.css). */
-      btn.classList.add('qc-speak-seen');
-      opts.onPress();
+    btn.className = (opts.className ? opts.className + ' ' : '') + 'qc-sing';
+    btn.innerHTML = singIconHtml() + '<span class="qc-sing-label">Sing</span>';
+    function probe(fn) {
+      try { return !!fn(); } catch (e) { return false; }
+    }
+    function refresh() {
+      var absentNow = probe(function () { return opts.muted && opts.muted(); }) ||
+        (opts.active ? !probe(function () { return opts.active(); }) : false);
+      btn.classList.toggle('qc-sing-absent', absentNow);
+      var singing = !absentNow &&
+        probe(function () { return song.playing && song.playing(); });
+      btn.dataset.singFace = singing ? 'singing' : 'quiet';
+      btn.classList.toggle('qc-sing-singing', singing);
+      var use = btn.querySelector('use');
+      if (use) use.setAttribute('href',
+        singing ? '#lt-controls-sing' : '#lt-controls-sing-quiet');
+      btn.setAttribute('aria-label',
+        singing ? 'Stop the song' : (opts.ariaLabel || 'Play the song'));
+    }
+    var inviteTimer = null;
+    btn.singInvite = function () {
+      if (!opts.invite) return;
+      btn.classList.add('qc-sing-inviting');
+      if (inviteTimer) root.clearTimeout(inviteTimer);
+      inviteTimer = root.setTimeout(function () {
+        inviteTimer = null;
+        btn.classList.remove('qc-sing-inviting');
+      }, 1700);
+    };
+    btn.singRefresh = refresh;
+    btn.addEventListener('click', function () {
+      if (btn.classList.contains('qc-sing-absent')) return;
+      btn.classList.remove('qc-sing-inviting');
+      if (probe(function () { return song.playing && song.playing(); })) {
+        if (song.stop) song.stop();
+      } else if (song.start) song.start();
+      refresh();
     });
+    refresh();
+    var wasConnected = false;
+    var poll = root.setInterval(function () {
+      if (btn.isConnected) wasConnected = true;
+      else if (wasConnected) {
+        root.clearInterval(poll);
+        poll = null;
+        return;
+      }
+      refresh();
+    }, 150);
+    /* The poll is page-lifetime UI refresh; in a Node host
+     * (the test harnesses) it must not keep the process
+     * alive on its own — the guarded unref the transport's
+     * own timers use (quest-audio.js). Inert in browsers,
+     * where setInterval returns a number. */
+    if (poll && typeof poll.unref === 'function') poll.unref();
     return btn;
   }
-  /* The seat (Matt, 2026-12-27): directly beside the
-   * celebration banner's Next button, on its right — the
-   * exact spot the completing hand already travels to, so
-   * the song is found by the reaching hand instead of hunted
-   * for. The banner carries two Nexts across a completion's
-   * life: its own #new-mystery, and the phase review's
-   * #review-next, which is the visible one in the settled
-   * review state (the banner's own sits display:none there)
-   * and already waits in the banner, after it. The button
-   * follows the review Next when it is present, so in every
-   * state it stands directly right of the Next the child
-   * actually sees; a hidden Next in between renders nothing,
-   * so the preference costs nothing. One button only: with
-   * no banner Next to sit beside, the caller's fallback
-   * parent takes it (the inverse pair's strip; the Power
-   * lesson's title row). Returns the parent the button
-   * landed in, or null when neither exists. The banner's row
-   * layout for the pair is quest-celebration.css's
-   * :has(> .qc-speak) rules. */
-  function seatSpeak(doc, button, fallbackParent) {
+  /* The seat (the layout rule, Matt 2026-12-31): in every
+   * control row the go-forward control is rightmost and
+   * biggest, and the replay sits in the right cluster
+   * immediately BEFORE it — the first of the row's two
+   * actions. (The retired Speak seat placed its pill AFTER
+   * Next; Sing's seat is that seat mirrored to the rule's
+   * side.) The button precedes the Next the child actually
+   * sees — the review Next when the banner carries one —
+   * with the caller's fallback parent when the banner
+   * holds no Next of its own. */
+  function seatSing(doc, button, fallbackParent) {
     var banner = doc.getElementById('celebrate-banner');
     var next = [doc.getElementById('review-next'),
       doc.getElementById('new-mystery')]
       .find(function (el) {
         return el && banner && el.parentElement === banner;
       });
-    if (next) { next.after(button); return banner; }
+    if (next) { next.before(button); return banner; }
     if (fallbackParent) {
       fallbackParent.appendChild(button);
       return fallbackParent;
@@ -1564,6 +1614,68 @@
     var songRetired = false;
     var songTimer = null;
     var presentSeq = 0;
+    /* The celebration's Sing (Matt, approved 2026-12-31):
+     * the shared song control seated in the banner before
+     * its Next, riding the celebrationSong hooks. Its two
+     * presses are the celebration's own: while the closing
+     * song sounds, a press stops the SONG only (the owner's
+     * stop hook) — the party visuals stand and the moment
+     * does not re-run for a stop; while quiet, a press
+     * replays the whole celebration from the top — this
+     * presentation again (present with the standing
+     * options) and its song with it. It stands exactly
+     * while a presentation stands (a stage is set and no
+     * pattern visit stands over it — the visit carries its
+     * own Sing), retires when the presentation is cancelled
+     * (Next, by leaving), and is absent under the owner's
+     * singMuted (sound off or failed). No invitation pulse:
+     * the pulse belongs to the two lesson-completion seats.
+     * Built once, at the controller's birth; the
+     * component's poll keeps its face true. */
+    var lastPresentOpts = null;
+    var celebSing = null;
+    if (hooks.celebrationSong && hooks.banner) {
+      celebSing = buildSing(doc, {
+        className: 'qc-sing-celebration',
+        ariaLabel: 'Play the celebration song',
+        song: {
+          playing: function () {
+            try { return !!hooks.celebrationSong.isPlaying(); }
+            catch (e) { return false; }
+          },
+          start: function () {
+            /* The replay goes through the owner's own
+             * present door when it offers one: re-presenting
+             * is the owner's act (its interrupt latch re-arms
+             * and the song's claim resets there — a raw
+             * present() here would sing nothing). The bare
+             * present + trigger is the fallback for an owner
+             * with no such door. */
+            if (hooks.celebrationReplay) {
+              try { hooks.celebrationReplay(); } catch (e) {}
+              return;
+            }
+            if (!lastPresentOpts) return;
+            present(lastPresentOpts);
+            playCelebrationSong();
+          },
+          stop: function () {
+            if (hooks.celebrationSong.stop) {
+              try { hooks.celebrationSong.stop(); } catch (e) {}
+            }
+          }
+        },
+        muted: function () {
+          try { return !!(hooks.singMuted && hooks.singMuted()); }
+          catch (e) { return false; }
+        },
+        active: function () {
+          return !!stage &&
+            !(doc.body && doc.body.classList.contains('pattern-entry'));
+        }
+      });
+      seatSing(doc, celebSing, null);
+    }
 
     function stopBeatDance() {
       if (songTimer) { root.clearTimeout(songTimer); songTimer = null; }
@@ -2249,6 +2361,12 @@
      * presentRequired() observes the meaningful beat. */
     function present(opts) {
       opts = opts || {};
+      lastPresentOpts = opts;
+      /* The stage this presentation builds may land in the
+       * banner after the Sing's birth seat; re-seat so the
+       * control stands immediately before Next in the
+       * presented row, as the completion seats do. */
+      if (celebSing) seatSing(doc, celebSing, null);
       cancelStage();
       songRetired = false;
       songAttempted = false;
@@ -2750,8 +2868,8 @@
     scrollToCelebration: scrollToCelebration,
     mathEchoModel: mathEchoModel,
     buildMathEcho: buildMathEcho,
-    buildSpeak: buildSpeak,
-    seatSpeak: seatSpeak,
+    buildSing: buildSing,
+    seatSing: seatSing,
     createController: createController
   };
   root.QuestCelebration = api;

@@ -87,11 +87,11 @@ async function verify(add, second, moves, ones = 3) {
   if (second) {
     const rows = [...doc.querySelectorAll('.iv-compare .iv-row')];
     // At pair completion the medallion flies off to become the reward
-    // (immediate under reduced motion): Speak stands beside Next.
+    // (immediate under reduced motion): Sing stands beside Next.
     assert.equal(doc.querySelectorAll('.iv-medal').length, 0,
       'strip medallion flew off at completion');
     const replayEl = doc.querySelector('.iv-replay');
-    assert.ok(replayEl && replayEl.previousElementSibling === doc.querySelector('#new-mystery'), 'speak sits in the banner, directly right of Next');
+    assert.ok(replayEl && replayEl.nextElementSibling === doc.querySelector('#new-mystery'), 'Sing sits in the banner, directly before Next (the right-cluster seat)');
     doc.querySelector('.iv-replay').click();
     assert.ok(rows.every(line => line.isConnected));
     for (const line of rows) {
@@ -164,9 +164,9 @@ async function verify(add, second, moves, ones = 3) {
     assert.ok(/\.iv-lane \{[^}]*padding-block:5px/.test(css), 'lane keeps a clear strip inside its edges');
     assert.ok(/\.iv-lane \{[^}]*z-index:70/.test(css), 'lane paints above the count lane background');
     // Strip fly-off + replay attention cue: the replay face
-    // itself is the shared completion Speak component's
-    // (.qc-speak in quest-celebration.css) since the Power
-    // lesson's Speak unified onto it — its face pins (rim,
+    // itself is the shared Sing component's
+    // (.qc-sing in quest-celebration.css) since the Power
+    // lesson's song pill unified onto it — its face pins (rim,
     // ledge, pulse, halo) live with the component's pins in
     // power-song.test.cjs. What stays here: this sheet
     // carries no copy of the face.

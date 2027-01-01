@@ -304,7 +304,7 @@ async function drivesPairs() {
   await pairDrive('cancellation', 'sub', DOWN, UP, 'subtract-first');
 }
 
-/* The completed pair's speak button: it wears the speaking
+/* The completed pair's Sing button: it wears the notes
  * icon, and a press sings the FULL inverse song in the
  * exercise's order — the recording itself for an
  * addition-led pair, the rendered reversal for a
@@ -330,10 +330,10 @@ async function drivesSpeak() {
     await stageIntro(t, second, 0, label + ' stage 2');
     await finishStage(t, second, 1, label + ' stage 2');
     await until(t, () => !!t.d.querySelector('.iv-replay'),
-      label + ': the speak button appears at pair completion', 60000);
+      label + ': the song button appears at pair completion', 60000);
     const replay = t.d.querySelector('.iv-replay');
     ok(replay.getAttribute('aria-label') === 'Play the inverse song',
-      label + ': the button is the speak button now');
+      label + ': the button is the song button now');
     /* End every held closing song (the harness holds them
      * past their real length): the press below is the clean
      * case — the transport-level preempt of a sounding song
@@ -345,7 +345,7 @@ async function drivesSpeak() {
       }
     }
     await pump(t, 300);
-    /* The speaking icon itself is pinned at source level in
+    /* The notes icon itself is pinned at source level in
      * inverse-cues.test.cjs: this harness excludes the
      * Little Treasures scripts, so the button correctly
      * carries its glyph fallback here. */

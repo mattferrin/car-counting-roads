@@ -151,7 +151,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }
   });
   var party = solveParty.party;
   var currentTheme = solveParty.currentTheme;
@@ -179,18 +179,18 @@
   var exercisesDone = 0;
 
   /* ---------- the shared Solve session: Pattern in the mix ----------
-   * The binding lives in count-quest-pattern.js: completions
-   * settle there at the party; the pattern steps — entry
-   * visit and post-win — are presented and left through it. */
+   * Binding: count-quest-pattern.js — completions settle there at the
+   * party; the pattern steps are presented and left through it. */
   var patternHost = window.CountQuestPattern ? window.CountQuestPattern.create({
     eqbar: document.querySelector('.eqbar'), $: $, doc: document,
     soundOn: function () { return soundOn; },
     reducedMotion: solveParty.reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
-      stop: function () { party.fadeOpening(); } },
-    /* The strip Undo's return visit: available while one of this page's own
-     * exercises is in progress, and the encounter steps aside for it exactly as
-     * it does for a post-win visit. Leaving it resumes this exercise. */
+      stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
+    songMuted: function () { return soundToggle.effectiveMuted(); },
+    /* The strip Undo's return visit: available while one of
+     * this page's own exercises is in progress; leaving it
+     * resumes this exercise. */
     returnAvailable: function () {
       return !!cur && !cur.complete;
     },

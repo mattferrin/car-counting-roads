@@ -310,13 +310,13 @@ function wiring() {
   // pair exercise's finish (the mirror's compare display included)
   // reaches the song solely through the controllers' showVictory.
   // Its one reach into the celebration module is the shared
-  // completion Speak COMPONENT (a button builder and its seat),
+  // Sing COMPONENT (a button builder and its seat),
   // which presents nothing.
   const iq = read('inverse-quest.js');
   ok(!/presentRequired|createController/.test(iq),
     'the inverse pair layer presents no celebration of its own');
-  ok([...iq.matchAll(/QC\.(\w+)/g)].every((m) => m[1] === 'buildSpeak' || m[1] === 'seatSpeak'),
-    'the pair layer reaches QuestCelebration only for the shared completion Speak component');
+  ok([...iq.matchAll(/QC\.(\w+)/g)].every((m) => m[1] === 'buildSing' || m[1] === 'seatSing'),
+    'the pair layer reaches QuestCelebration only for the shared Sing component');
 }
 
 /* ================= playback (mocked transport) ================= */

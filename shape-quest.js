@@ -158,7 +158,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }
   });
   var party = solveParty.party;
   function hideCelebration() { solveParty.hideCelebration(); }
@@ -183,7 +183,8 @@
     soundOn: function () { return soundOn; },
     reducedMotion: solveParty.reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
-      stop: function () { party.fadeOpening(); } },
+      stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
+    songMuted: function () { return soundToggle.effectiveMuted(); },
     returnAvailable: function () { return !!cur && !cur.complete; },
     onReturnVisit: function () { $('encounter').hidden = true; $('chant-replay').hidden = true; }
   }) : null;

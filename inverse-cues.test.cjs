@@ -181,10 +181,10 @@ function wiringControllerSites() {
 
 function wiringSpeakButton() {
   const iq = read('inverse-quest.js');
-  ok(iq.includes('QC.buildSpeak(document,'),
-    'the replay button is built by the shared completion Speak component');
+  ok(iq.includes('QC.buildSing(document,'),
+    'the replay button is built by the shared Sing component');
   ok(iq.includes("className: 'iv-replay'"),
-    'the replay button wears the pair\'s own class as the component\'s declared variant (its controls/speak icon and Speak word come from the builder)');
+    'the replay button wears the pair\'s own class as the component\'s declared variant (its notes icon and Sing word come from the builder)');
   ok(iq.includes("ariaLabel: 'Play the inverse song'"),
     'the button is named for what it now does');
   ok(iq.includes('const INVERSE_SONG_LINES ='), 'the replay dance is timed by the inverse song\'s own line table (the arrow sequencer)');

@@ -76,22 +76,28 @@
       canStartChoice: function () { return true; },
       /* The opening song's home (Arrival Phases,
        * 2026-12-31): a visit presented on this page sings
-       * through the page's own facade — attempted fresh
-       * under a visit-scoped claim, faded the instant the
-       * visit is left. The page supplies the pair (its
-       * party facade); absent it, visits are silent. */
+       * through the page's own facade — attempted fresh under
+       * a visit-scoped claim, faded the instant the visit is
+       * left; absent the facade, visits are silent. */
       patternSong: function (key) {
         return deps.visitSong ? deps.visitSong.attempt(key) : null;
       },
       patternSongStop: function () {
         if (deps.visitSong) deps.visitSong.stop();
       },
-      /* The strip Undo's return visit, hosted: the page
-       * declares an in-progress exercise of its own (there
-       * is no journey exercise on a subject page), and
-       * presenting the visit is the binding's own entry —
-       * the same contract the Solve controllers fulfil
-       * through their onPatternReturnVisit. */
+      /* The visit Sing's truth, relayed from the page's facade:
+       * real sounding state, and effectiveMuted for absence. */
+      patternSongPlaying: function () {
+        return !!(deps.visitSong && deps.visitSong.playing &&
+          deps.visitSong.playing());
+      },
+      patternSongMuted: function () {
+        return !!(deps.songMuted && deps.songMuted());
+      },
+      /* The strip Undo's return visit, hosted: presenting
+       * the visit is the binding's own entry — the same
+       * contract the Solve controllers fulfil through
+       * their onPatternReturnVisit. */
       hostPatternReturnAvailable: hostHooks.returnAvailable,
       onPatternReturnVisit: hostHooks.presentReturnVisit,
       soundOn: deps.soundOn,
