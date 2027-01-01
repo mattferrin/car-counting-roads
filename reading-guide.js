@@ -9,7 +9,7 @@
  * written or spoken, and no Hear again. The guide leads her
  * letter by letter:
  * - for the current letter, an instruction that is WRITTEN
- *   in the question card ("Tap C" — the decode-prompt line
+ *   in the question card ("Tap letter C" — the decode-prompt line
  *   in word-quest.html) and SPOKEN through the one speech
  *   door, in the encounter's TEACHING voice, replayable
  *   through the screen's Hear again seat, which this stage
@@ -36,12 +36,12 @@
  * underline (the encounter's seq, advanced by tapped()
  * itself) records her taps the moment they land.
  *
- * The spoken instruction is a phrase clip (tap-<letter>,
- * reading-plans.js): none stands vouched in the canonical
- * bank today, so until the generation path produces and
- * gates them the spoken instruction is silent — canonical
- * or silent, never a substitute voice — and the written
- * instruction, the praise and the sounds carry the stage.
+ * The spoken instruction is a phrase clip
+ * (tap-letter-<letter>, reading-plans.js): it speaks
+ * only when the canonical generation path has produced
+ * and Whisper-gated it — canonical or silent, never a
+ * substitute voice — and the written instruction, the
+ * praise and the sounds carry the stage either way.
  * The decode module owns the encounter; this factory owns
  * the sequence, over deps that reach back into it. */
 (function () {
@@ -70,7 +70,7 @@
       if (!active()) { p.hidden = true; return; }
       var shown = deps.displayCase(cur().word.units[cur().guidePos].g);
       deps.$('decode-prompt-letter').textContent = shown;
-      p.setAttribute('aria-label', 'Tap ' + shown);
+      p.setAttribute('aria-label', 'Tap letter ' + shown);
       p.hidden = false;
     }
 

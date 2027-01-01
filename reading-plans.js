@@ -45,17 +45,19 @@
     return !!(reg && reg.phrases && id && reg.phrases[id]);
   }
   /* The stage-4 guide's instruction phrase id for one
-   * letter: "Tap C" is a whole spoken sentence per letter,
+   * letter: "Tap letter C" is a whole spoken sentence per letter,
    * a phrase clip like Shape Solve's tap-shape sentences —
    * it counts only when the word manifest vouches for it
-   * (hasPhrase), exactly like every other phrase. No
-   * tap-<letter> phrase stands vouched today: the guide
-   * speaks it only when the canonical generation path
+   * (hasPhrase), exactly like every other phrase. The
+   * line names the letter with its title (Matt,
+   * 2027-01-01): "Tap letter C", never bare "Tap C" —
+   * the tap itself supplies the sound. The guide speaks
+   * it only when the canonical generation path
    * (scripts/generate-word-clips.py) has produced and
    * gated it, and is silent — never a substitute voice —
    * until then. The written instruction always stands. */
   function tapInstructionId(letter) {
-    return letter ? 'tap-' + letter : null;
+    return letter ? 'tap-letter-' + letter : null;
   }
   /* The encoding rival's teaching line, from the rival
    * letter and the sound it shares with the target: the
