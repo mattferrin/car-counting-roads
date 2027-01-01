@@ -13,12 +13,11 @@
  * The two directions: find-shape (A) — the prompt speaks the
  * sentence "Tap <name>." and shows ONE written line, "Tap <name>"
  * (no period on screen or in its aria-label — the sentence lives
- * in the spoken clips); three choices appear: target, true
- * rival, one other, drawn only from shapes already introduced.
+ * in the spoken clips); three choices appear: target, true rival,
+ * one other, drawn only from shapes already introduced.
  * find-name (B) — the shape is shown unnamed; the prompt speaks
- * "Tap the name.", shows "Tap the name"; three NAME CHIPS
- * appear, carrying the name text only, never shape artwork (a
- * shape inside a choice would give the answer away).
+ * "Tap the name.", shows "Tap the name"; three NAME CHIPS appear, carrying
+ * name text only, never shape artwork (artwork would give the answer away).
  *
  * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, #312's model applied
  * here the same day): TAPS NEVER ANSWER, in either direction. A
@@ -495,6 +494,7 @@
     beginResult();
     if (btn) btn.classList.add('sq-result');
     if (cur.dir === 'find-shape') showDisplay(cur.shape);
+    if (shapeString) shapeString.landing(cur.dir, Bank.shape('circle')); // the answer lands: the gray-circle sprinkle takes the string's seat
     /* The scored signal is the first SUBMIT (the rotation's field
      * keeps its shared name): only a wrong submit could spend it. */
     var firstSubmit = cur.clean;
