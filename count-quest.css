@@ -272,7 +272,16 @@
 }
 .cq-cars-mini .cq-onesrow .cq-car { min-width: 0; width: 100%; }
 .cq-cars-mini .cq-onesrow .cq-car-svg { width: 100%; height: auto; aspect-ratio: 25 / 15; }
-.cq-cars-mini .cq-car-lit { transform: none; }
+/* The counted object grows at the mini measure too —
+ * larger, so the grow stays obvious on a 25px object
+ * (Matt's device verdict, 2027-01-01: with the lit
+ * transform zeroed here, a card's count-off left every
+ * mermaid the same size and only the card itself moved
+ * — the emphasis belongs on the object being counted,
+ * never on its container). The scale is a transform:
+ * it reflows nothing, so the frame's grid and the
+ * card's width are untouched. */
+.cq-cars-mini .cq-car-lit { transform: scale(1.4); }
 
 /* ---- the digit pad ----
  * A real numpad in calculator order (7-8-9 on top, the

@@ -153,4 +153,32 @@ for (const viewport of [320, 360, 390]) {
     'word decode at ' + viewport + 'px: the three chips and their gaps fit the column');
 }
 
+/* ---- The count-off's emphasis: the counted OBJECT
+ * grows (Matt's device verdict, 2027-01-01, on the build
+ * #424 shipped): tapping a decoding card counted its
+ * group aloud with each object lighting — but the lit
+ * objects in the cards' mini frames did not grow: a
+ * standing rule zeroed the lit transform at the mini
+ * measure, so the only emphasis left was the CONTAINER's
+ * (the previewed card's own scale), and the count read
+ * as the boxes wiggling while the mermaids stayed the
+ * same size. The settled design (the count-aloud build,
+ * PR #363) is the opposite: the emphasis belongs on the
+ * object being counted, never on its container. Pinned
+ * here as the declared transform in both measures: the
+ * lit rule must scale the object UP, at the full measure
+ * and at the cards' mini measure alike — 'none' or a
+ * missing rule fails this suite, not a lucky viewport. */
+const litScale = (sel) => {
+  const body = rule(cq, sel);
+  const hit = /transform: scale\(([\d.]+)\)/.exec(body);
+  assert.ok(hit, sel + ': the lit object carries a growing scale, not ' +
+    JSON.stringify(body.trim().slice(0, 60)));
+  return Number(hit[1]);
+};
+ok(litScale('.cq-car-lit') > 1,
+  'count-off emphasis: a lit object grows at the full measure');
+ok(litScale('.cq-cars-mini .cq-car-lit') > 1,
+  'count-off emphasis: a lit object grows at the cards\u2019 mini measure too — the emphasis is on the object being counted, never its container');
+
 console.log('choice-width.test.cjs: ' + checks + ' checks passed');
