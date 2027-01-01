@@ -155,12 +155,14 @@ function headerSign(t, stage, label) {
      sign.dataset.operation === (up ? 'addition' : 'subtraction'),
     label + ': the header sign is the current stage\u2019s own operation sign, glyph and colour key together');
 }
-/* A stage's introduction: the ordinary opening song, and no
- * inverse song of any kind before the first counted move. */
+/* A stage's introduction (Arrival Phases, 2026-12-31):
+ * quiet — no opening song (its home is the pattern visit,
+ * and a pair's stages are dealt in place), and no inverse
+ * song of any kind before the first counted move. */
 async function stageIntro(t, stage, fowyBefore, label) {
-  await until(t, () => count(t, FOWY) >= fowyBefore + 1,
-    label + ': the stage is introduced by its opening song');
   await pump(t, 1000);
+  ok(count(t, FOWY) === fowyBefore,
+    label + ': the stage is introduced in quiet — no opening song at its beginning');
   for (const name of [stage.phrase, stage.label, stage.segment]) {
     ok(count(t, name) === 0,
       label + ': no ' + name + ' at the introduction — the label belongs to the stage end now');
@@ -244,7 +246,7 @@ async function finishStage(t, stage, lookAgainBefore, label) {
   await until(t, () => count(t, LOOK_AGAIN) >= lookAgainBefore + 1,
     label + ': the closing song follows the stage end');
 }
-/* One full pair, either order: stage 1 (opening-song intro,
+/* One full pair, either order: stage 1 (quiet intro,
  * phrase-cued beats, a label-only ending), then stage 2
  * mirrors it with the other stage's songs on the same board. */
 async function pairDrive(page, param, first, second, label) {
@@ -283,7 +285,7 @@ async function pairDrive(page, param, first, second, label) {
   await until(t, () => t.d.querySelector('.quantities').dataset.inverseStage === '2',
     label + ': stage 2 on the same board', 60000);
   headerSign(t, second, label + ' stage 2');
-  await stageIntro(t, second, 1, label + ' stage 2');
+  await stageIntro(t, second, 0, label + ' stage 2');
   t.hold = t.hold.concat([second.phrase]);
   await firstMoveCue(t, second, label + ' stage 2');
   t.hold = t.hold.filter((n) => n !== second.phrase);
@@ -325,7 +327,7 @@ async function drivesSpeak() {
     await advanceToStage2(t, label);
     await until(t, () => t.d.querySelector('.quantities').dataset.inverseStage === '2',
       label + ': stage 2 on the same board', 60000);
-    await stageIntro(t, second, 1, label + ' stage 2');
+    await stageIntro(t, second, 0, label + ' stage 2');
     await finishStage(t, second, 1, label + ' stage 2');
     await until(t, () => !!t.d.querySelector('.iv-replay'),
       label + ': the speak button appears at pair completion', 60000);
@@ -385,8 +387,12 @@ async function drivesOrdinary() {
     scripts: { mode: 'document', exclude: DOCUMENT_SCRIPT_EXCLUSIONS },
   });
   t.log = []; t.held = []; t.hold = [];
-  await until(t, () => t.d.body.dataset.phase === 'ready' && count(t, FOWY) >= 1,
-    'ordinary: exercise rests ready with the opening song');
+  /* Arrival Phases: this boot is a resume (a seeded active
+   * exercise) — straight to Play, no song and no visit. */
+  await until(t, () => t.d.body.dataset.phase === 'ready',
+    'ordinary: exercise rests ready');
+  ok(count(t, FOWY) === 0,
+    'ordinary: no opening song at a resume — the song lives on the pattern visit only');
   const btn = t.d.querySelector('.choice-btn');
   ok(!!btn, 'ordinary: a move choice is offered');
   btn.click();
@@ -413,8 +419,10 @@ async function drivesOrdinary() {
 async function drivesResume() {
   let t = bootPair('addition', 'add', undefined);
   t.log = []; t.held = []; t.hold = [];
-  await until(t, () => t.d.body.dataset.phase === 'ready' && count(t, FOWY) >= 1,
+  await until(t, () => t.d.body.dataset.phase === 'ready',
     'resume: stage 1 rests ready');
+  ok(count(t, FOWY) === 0,
+    'resume: no opening song at the pair\'s introduction (Arrival Phases — quiet deals)');
   ok(count(t, UP.label) === 0, 'resume: no label at the introduction (new spec)');
   clickChoice(t, '1', 'resume');
   await until(t, () => count(t, UP.phrase) >= 1, 'resume: the first move is cued in the first window');
@@ -447,20 +455,23 @@ async function drivesResume() {
 /* Re-entering through the pair entry URL in the same session
  * restarts the pair by design (the controllers' fresh-entry
  * rule for inverse.first): the abandoned stage is dropped
- * and a genuinely new stage begins — introduced by its
- * opening song (no label), its first counted move cued by
- * its phrase. Nothing double-plays within the new stage. */
+ * and a genuinely new stage begins — in quiet (Arrival
+ * Phases: no opening song at a deal; no label), its first
+ * counted move cued by its phrase. Nothing double-plays
+ * within the new stage. */
 async function drivesReentry() {
   let t = bootPair('addition', 'add', undefined);
   t.log = []; t.held = []; t.hold = [];
-  await until(t, () => t.d.body.dataset.phase === 'ready' && count(t, FOWY) >= 1,
+  await until(t, () => t.d.body.dataset.phase === 'ready',
     'reentry: stage 1 rests ready');
   const snap = dumpStorage(t.w);
   t.close();
   t = bootPair('addition', 'add', snap);
   t.log = []; t.held = []; t.hold = [];
-  await until(t, () => count(t, FOWY) >= 1,
-    'reentry: the new stage is introduced by its opening song');
+  await until(t, () => t.d.body.dataset.phase === 'ready',
+    'reentry: the new stage rests ready');
+  ok(count(t, FOWY) === 0,
+    'reentry: the new stage is introduced in quiet — no opening song');
   ok(count(t, UP.label) === 0, 'reentry: no label at the new introduction');
   clickChoice(t, '1', 'reentry');
   await until(t, () => count(t, UP.phrase) >= 1,

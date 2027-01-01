@@ -208,75 +208,25 @@ async function countSoundFailed() {
  * handoff landing are the same boot on this page: the
  * plan's pendingWord mark is in force. */
 const wordHtml = read('word-quest.html');
+const { makeAudioKit } =
+  require('./test-helpers/word-quest-framing-harness.cjs');
 function bootWord(plan) {
   const dom = new JSDOM(wordHtml, {
     url: 'https://mathachoo.com/test/word-quest.html',
     runScripts: 'dangerously', pretendToBeVisual: true });
   const w = dom.window;
-  const sounded = [];
-  const sources = [];
-  const kit = { unlocked: true };
-  w.fetch = (fetchUrl) => {
-    const ab = new ArrayBuffer(16);
-    ab.__url = String(fetchUrl);
-    return Promise.resolve({ ok: true,
-      arrayBuffer: () => Promise.resolve(ab) });
-  };
-  w.AudioContext = class {
-    constructor() {
-      this.state = 'running';
-      this.currentTime = 0;
-      this.destination = {};
-      this._listeners = {};
-    }
-    addEventListener(type, fn) {
-      (this._listeners[type] = this._listeners[type] || []).push(fn);
-    }
-    removeEventListener() {}
-    resume() {
-      if (kit.unlocked && this.state !== 'running') {
-        this.state = 'running';
-        const ls = (this._listeners.statechange || []).slice();
-        setTimeout(() => ls.forEach((f) => f()), 0);
-      }
-      return Promise.resolve();
-    }
-    decodeAudioData(ab) {
-      const u = (ab && ab.__url) || '';
-      const song = /lets-find-out-why|look-again/.test(u);
-      return Promise.resolve({ duration: song ? 19 : 0.4, __url: u });
-    }
-    createBufferSource() {
-      const src = { buffer: null, onended: null, stopped: false,
-        connect() {}, disconnect() {},
-        start() {
-          sounded.push(this.buffer.__url);
-          sources.push(this);
-          if (this.buffer.duration < 1) {
-            setTimeout(() => { if (this.onended) this.onended(); },
-              this.buffer.duration * 1000);
-          }
-        },
-        stop() {
-          this.stopped = true;
-          const s = this;
-          setTimeout(() => { if (s.onended) s.onended(); }, 0);
-        } };
-      return src;
-    }
-    createGain() {
-      return { gain: { value: 1, setValueAtTime() {},
-          cancelScheduledValues() {}, exponentialRampToValueAtTime() {} },
-        connect() {}, disconnect() {} };
-    }
-  };
+  const audio = makeAudioKit('running');
+  audio.kit.unlocked = true;
+  w.fetch = audio.fetchImpl;
+  w.AudioContext = audio.AudioContext;
   if (plan) w.sessionStorage.setItem('solve-session:/test/', plan);
   const doc = w.document;
   for (const script of doc.querySelectorAll('script[src]')) {
     const filename = new URL(script.src).pathname.split('/').pop();
     if (filename !== 'release-check.js') w.eval(read(filename));
   }
-  return { dom, w, doc, sounded, sources, kit };
+  return { dom, w, doc, sounded: audio.sounded,
+    sources: audio.sources, kit: audio.kit };
 }
 const songOf = (sounded) => sounded.filter((u) => /lets-find-out-why/.test(u));
 const clipsOf = (sounded) => sounded.filter((u) => /audio\/(girl|boy)\//.test(u));
