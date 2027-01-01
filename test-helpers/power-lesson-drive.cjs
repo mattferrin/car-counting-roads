@@ -137,32 +137,35 @@ async function tapAnswer(t, seen, value, label) {
 async function speakAtCompletion(t, seen, op) {
   const speak = t.d.querySelector('.power-ten-speak');
   await settle(t, seen, () => panelOf(t).classList.contains('power-ten-complete') &&
-      speak && !speak.hidden, op + ': the completed lesson offers its speak button');
-  ok(speak.textContent.includes('Speak'),
-    op + ': the speak button carries its label');
+      speak && !speak.hidden, op + ': the completed lesson offers its song button');
+  /* The Sing build (Matt, approved 2026-12-31): the
+   * completion pill is the shared Sing component now — the
+   * word Sing, the notes icon, the quiet face at rest. */
+  ok(speak.textContent.includes('Sing'),
+    op + ': the song button carries its Sing label');
   ok(speak.getAttribute('aria-label') === 'Play the Make a Ten song',
-    op + ': the speak button names the song');
-  /* The seat (the completion-controls unification): at
-   * completion the button sits in the celebration banner,
-   * directly after the banner's Next, wearing the shared
-   * component's class — the inverse pair's arrangement — and
-   * NOT in the lesson panel, where it used to sit apart from
-   * the continue control. */
+    op + ': the song button names the song');
+  /* The seat (the layout rule, Matt 2026-12-31): at
+   * completion the button sits in the celebration banner's
+   * right cluster, immediately BEFORE the banner's Next —
+   * the inverse pair's arrangement — and NOT in the lesson
+   * panel, where it used to sit apart from the continue
+   * control. */
   const banner = t.d.getElementById('celebrate-banner');
-  ok(speak.classList.contains('qc-speak'),
-    op + ': the speak button wears the shared completion component\'s class');
+  ok(speak.classList.contains('qc-sing'),
+    op + ': the song button wears the shared Sing component\'s class');
   ok(!!banner && banner.contains(speak),
-    op + ': the speak button is seated in the celebration banner');
+    op + ': the song button is seated in the celebration banner');
   ok(!panelOf(t).contains(speak),
-    op + ': the speak button no longer sits in the lesson panel');
-  const prev = speak.previousElementSibling;
-  ok(!!prev && (prev.id === 'review-next' || prev.id === 'new-mystery'),
-    op + ': the speak button stands directly beside the banner\'s Next');
+    op + ': the song button no longer sits in the lesson panel');
+  const nextSibling = speak.nextElementSibling;
+  ok(!!nextSibling && (nextSibling.id === 'review-next' || nextSibling.id === 'new-mystery'),
+    op + ': the song button stands immediately before the banner\'s Next');
   const songsBefore = seen.filter((b) => isSong(b, op)).length;
   speak.click();
   await settle(t, seen, () => seen.filter((b) => isSong(b, op)).length > songsBefore,
-    op + ': the speak tap starts this operation\'s part of the song');
-  ok(true, op + ': the speak button sang this operation\'s part of the song — its own verses only');
+    op + ': the Sing tap starts this operation\'s part of the song');
+  ok(true, op + ': the song button sang this operation\'s part of the song — its own verses only');
   /* Leaving the completed lesson: the presented banner's
    * Next starts the follow-up practice, the new-problem draw
    * clears the lesson, and the speak button must be parked

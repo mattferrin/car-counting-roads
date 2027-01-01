@@ -86,6 +86,16 @@
       patternSongStop: function () {
         if (deps.visitSong) deps.visitSong.stop();
       },
+      /* The visit Sing's truth, relayed from the page's
+       * facade: the opening song's real sounding state, and
+       * the page's effectiveMuted for the absence rule. */
+      patternSongPlaying: function () {
+        return !!(deps.visitSong && deps.visitSong.playing &&
+          deps.visitSong.playing());
+      },
+      patternSongMuted: function () {
+        return !!(deps.songMuted && deps.songMuted());
+      },
       /* The strip Undo's return visit, hosted: the page
        * declares an in-progress exercise of its own (there
        * is no journey exercise on a subject page), and

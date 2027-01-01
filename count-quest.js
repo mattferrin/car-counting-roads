@@ -156,7 +156,8 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); },
+    songMuted: function () { return soundToggle.effectiveMuted(); }
   });
   var party = solveParty.party;
   var currentTheme = solveParty.currentTheme;
@@ -191,7 +192,9 @@
     soundOn: function () { return soundOn; },
     reducedMotion: solveParty.reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
-      stop: function () { party.fadeOpening(); } },
+      stop: function () { party.fadeOpening(); },
+      playing: function () { return party.openingPlaying(); } },
+    songMuted: function () { return soundToggle.effectiveMuted(); },
     /* The strip Undo's return visit: available while one of
      * this page's own exercises is in progress, and the
      * encounter steps aside for it exactly as it does for a

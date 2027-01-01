@@ -502,4 +502,46 @@ module.exports = [
     ],
     anchors: ['id="sq-submit"'],
   },
+/* ---------------- the Sing control (all three Solve pages) ---------------- */
+{
+    /* The pattern visit's Sing (the Sing build,
+     * 2026-12-31): the shared Sing component
+     * (QuestCelebration.buildSing) wearing its visit class,
+     * seated in the celebration banner's right cluster
+     * immediately before the banner's Next on every Solve
+     * subject page, standing exactly while a pattern visit
+     * stands. Its face is the shared '.qc-sing' face the
+     * quest-twins piece's inverse-replay entry claims. */
+    id: 'subject-visit-sing-button', kind: 'pressable',
+    pages: ['word-quest', 'count-quest', 'shape-quest'],
+    element: { tag: 'button', classes: ['visit-sing', 'qc-sing'] },
+    ancestors: [{ id: 'celebrate-banner', classes: ['celebrate-banner'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
+      active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
+    },
+    claims: [],
+    anchors: ['visit-sing', 'qc-sing'],
+  },
+{
+    /* The celebration's own Sing (the Sing build,
+     * 2026-12-31): the shared Sing component seated by the
+     * celebration controller in the banner's right cluster
+     * immediately before its Next on every Solve subject
+     * page, standing exactly while a presentation stands.
+     * Its face is the shared '.qc-sing' face the quest-twins
+     * piece's inverse-replay entry claims. */
+    id: 'subject-celebration-sing-button', kind: 'pressable',
+    pages: ['word-quest', 'count-quest', 'shape-quest'],
+    element: { tag: 'button', classes: ['qc-sing-celebration', 'qc-sing'] },
+    ancestors: [{ id: 'celebrate-banner', classes: ['celebrate-banner'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
+      active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
+    },
+    claims: [],
+    anchors: ['qc-sing-celebration', 'qc-sing'],
+  },
 ];

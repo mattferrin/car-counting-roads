@@ -117,7 +117,8 @@
    * anchors (Back, startup recovery). */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); },
+    songMuted: function () { return soundToggle.effectiveMuted(); }
   });
   var party = solveParty.party;
   var reducedMotion = solveParty.reducedMotion;
@@ -202,7 +203,9 @@
     soundOn: function () { return soundOn; },
     reducedMotion: reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
-      stop: function () { party.fadeOpening(); } },
+      stop: function () { party.fadeOpening(); },
+      playing: function () { return party.openingPlaying(); } },
+    songMuted: function () { return soundToggle.effectiveMuted(); },
     /* The strip Undo's return visit (Count's page contract):
      * available while an encounter of this page's own is in
      * progress; leaving it resumes that encounter (Next). */

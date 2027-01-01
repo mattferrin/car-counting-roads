@@ -104,6 +104,15 @@
         if (t.closest('#sound-toggle') &&
             !(transport.findOutWhySounding &&
               transport.findOutWhySounding())) return;
+        /* The Sing control is exempt for the mirror reason
+         * (the Sing build, 2026-12-31): its own press doors
+         * own the opening song's fate — a press while it
+         * sounds is a deliberate stop, a press while quiet a
+         * deliberate start. This capture fade runs BEFORE
+         * the control's handler, so fading here would make
+         * every stop read as a start: the handler would find
+         * the song already faded and sing it again. */
+        if (t.closest('.qc-sing')) return;
         transport.fadeFindOutWhy();
       }
     }, true);
@@ -117,7 +126,7 @@
    * the celebration controller retries a failed song attempt
    * once, and the retry must not sing over a chant the child
    * asked to hear, or over the encounter Next advanced to. */
-  function createController(deps, transport, ensureAudioCtx, isInterrupted) {
+  function createController(deps, transport, ensureAudioCtx, isInterrupted, replay) {
     if (!window.QuestCelebration) return null;
     return window.QuestCelebration.createController({
       banner: deps.banner,
@@ -126,13 +135,24 @@
       unlock: transport
         ? function () { return transport.unlockAudio(); }
         : ensureAudioCtx,
+      /* The celebration Sing's replay door, supplied by
+       * the binding below (its own present, re-armed). */
+      celebrationReplay: replay || null,
       celebrationSong: transport ? {
         play: function () {
           if (isInterrupted()) return null;
           return transport.playLookAgain();
         },
-        isPlaying: function () { return transport.lookAgainPlaying(); }
+        isPlaying: function () { return transport.lookAgainPlaying(); },
+        /* The celebration Sing's stop: fade the closing
+         * song; the party visuals stand. */
+        stop: function () { transport.fadeLookAgain(); }
       } : null,
+      /* The celebration Sing's absence rule, from the
+       * page's own sound state (its effectiveMuted). */
+      singMuted: function () {
+        return !!(deps.songMuted && deps.songMuted());
+      },
       reducedMotion: deps.reducedMotion,
       seed: 7
     });
@@ -188,8 +208,22 @@
      * audio is stopped, cleared at the next present();
      * while latched, the song's play surface refuses. */
     var songInterrupted = false;
+    /* The celebration Sing's replay: the closing song's
+     * claim resets (a deliberate replay is a fresh
+     * attempt) and this binding's present runs again with
+     * the standing presentation's own arguments — its
+     * interrupt latch re-arms there, as at any present. */
+    var lastPresentArgs = null;
     var celebration = createController(deps, transport, ensureAudioCtx,
-      function () { return songInterrupted; });
+      function () { return songInterrupted; },
+      function () {
+        if (transport && transport.resetLookAgainClaim) {
+          transport.resetLookAgainClaim();
+        }
+        if (lastPresentArgs) {
+          present(lastPresentArgs[0], lastPresentArgs[1]);
+        }
+      });
 
     function showBanner() {
       banner.hidden = false;
@@ -205,6 +239,7 @@
      * an interrupted presentation: the song latch is set,
      * never cleared; the trigger never pulled. */
     function present(patternCompletion, opts) {
+      lastPresentArgs = [patternCompletion, opts];
       songInterrupted = false; // a new presentation re-arms its song
       showBanner();
       if (celebration) {
