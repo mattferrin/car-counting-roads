@@ -33,6 +33,20 @@
  * Hear again seat that now stands in this direction —
  * and it never speaks the target's name.
  *
+ * AFTER THE ANSWER (Matt, 2026-12-31, later the same
+ * day): the one-side rule protects the name only while
+ * it is the unknown being tested. Once the correct
+ * submit settles an exercise, the name is the lesson's
+ * content — so in FIND-SHAPE a settled tile's tap now
+ * SPEAKS the tapped shape's name (and pulses, as its
+ * taps always have; it no longer pops), and in FIND-NAME
+ * a settled chip's tap goes on speaking its name exactly
+ * as before. The pins below land in the celebration
+ * window and after it: the tile is never disabled, the
+ * tap stands no preview, arms no ✓, runs no second
+ * correct response and moves no recorded result.
+ * Pre-answer pins above are untouched by this rule.
+ *
  * Speech is counted AT THE DOOR (the page's one voice,
  * shapes-voices.js, wrapped at create: every
  * speakShapeName, speakPromptSentence and tapPop call
@@ -216,6 +230,40 @@ async function completes(rec, tap, target, label) {
     label + ': the wrong submits spent the first-submit credit');
 }
 
+/* The settled board, both directions (the header's AFTER
+ * THE ANSWER rule): every tile goes on answering — each
+ * tap speaks the tapped shape's name exactly once (the
+ * caller's tapFn is tapSpeaks) — the tile is never
+ * disabled, and nothing else moves: no preview stands,
+ * no ✓ arms, the correct response does not run again
+ * and the recorded completion stands. These taps land
+ * while the praise + chant sequence may still be
+ * playing out: the celebration window is part of the
+ * rule, not an exception to it. */
+async function postCorrectTaps(rec, tapFn, btns, label) {
+  const doc = rec.dom.window.document;
+  for (const btn of btns) {
+    await tapFn(btn, label + ': a settled tile tap');
+    ok(!btn.disabled, label + ': the settled tile is never disabled');
+    ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden,
+      label + ': a settled tap stands no preview and arms no ✓');
+    eq(rec.correct.length, 1, label + ': the correct response does not run again');
+    ok(stat(rec.dom).includes('Encounters completed: 1'),
+      label + ': the recorded completion stands');
+  }
+}
+
+/* A whole settled board, either direction: the taps
+ * speak (postCorrectTaps), a settled tap never pops,
+ * and a find-shape card (pulseBtn, when given) pulses. */
+async function settledBoard(rec, tapFn, btns, pulseBtn, label) {
+  const popsBefore = rec.pops();
+  await postCorrectTaps(rec, tapFn, btns, label);
+  if (pulseBtn) ok(pulseBtn.classList.contains('sq-tap-pulse'),
+    label + ': the settled tap pulses the card');
+  eq(rec.pops(), popsBefore, label + ': settled taps speak names, never pop');
+}
+
 /* Direction A (find-shape), Circle: the prompt speaks the
  * SENTENCE (arrival + Hear again, never the bare name);
  * choice taps pop and preview, speaking nothing; a wrong
@@ -278,6 +326,9 @@ async function hearingFindShape() {
     'find-shape: the spent tap leaves the standing preview alone');
   await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
   await completes(rec, tap, target, 'find-shape');
+  /* After the answer the tiles speak their names, spent cards included. */
+  await settledBoard(rec, (b, l) => tapSpeaks(heard, b, b.dataset.shapeId, l),
+    [w1, target, w2], w2, 'find-shape post-correct');
   dom.window.close();
 }
 
@@ -317,16 +368,13 @@ async function hearingFindName() {
   /* The seat now stands in this direction too. */
   await until(() => !seat(doc).hidden && !seat(doc).disabled,
     'find-name: the Hear again seat opens');
-  eq(seat(doc).textContent.trim(), 'Hear again',
-    'find-name: the seat wears the Hear again face');
+  eq(seat(doc).textContent.trim(), 'Hear again', 'find-name: the seat wears the Hear again face');
   oneHearAgain(doc, 'find-name: arrival open');
   const sentenceCount = sentences.length;
   seat(doc).click();
   await settle();
-  eq(sentences.length, sentenceCount + 1,
-    'find-name: Hear again replays the sentence');
-  eq(heard.length, 0,
-    'find-name: Hear again still speaks no target name');
+  eq(sentences.length, sentenceCount + 1, 'find-name: Hear again replays the sentence');
+  eq(heard.length, 0, 'find-name: Hear again still speaks no target name');
   const list = chips(doc);
   eq(list.length, 3, 'find-name: three chips stand');
   const target = list.find((b) => b.dataset.shapeId === 'triangle');
@@ -344,6 +392,8 @@ async function hearingFindName() {
     'find-name: the spent tap leaves the standing preview alone');
   await wrongSubmit(rec, w2, 'find-name: the second wrong submit');
   await completes(rec, tap, target, 'find-name');
+  /* After the answer the chips go on speaking, exactly as before it. */
+  await settledBoard(rec, tap, [w1, target, w2], null, 'find-name post-correct');
   oneHearAgain(doc, 'find-name: settled');
   dom.window.close();
 }
