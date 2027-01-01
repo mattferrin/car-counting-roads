@@ -39,7 +39,7 @@ const AREA = {
       'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js',
       'count-entry-display.js', 'count-quest-pattern.js',
       'counting-bank.js', 'counting-session.js',
-      'counting-decode.js', 'counting-transport.js', 'counting-voices.js', 'counting-cars.js',
+      'counting-decode.js', 'counting-transport.js', 'counting-voices.js', 'count-prompt.js', 'counting-cars.js',
       'counting-alpha.js', 'counting-numbers.js',
       // Cross-claims (homes in word / the quest area; the Count
       // page loads all four — see the header).
@@ -81,7 +81,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'count-quest.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve page, its unified-plan arrival/handoff, and the one-Solve game list)' },
 { file: 'count-quest-speech.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve speech door: one utterance at a time, the tap-result lock and the transition stop)' },
 { file: 'count-staged-entry.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (Count Solve staged big-number entry, serving legality against the configured span, and the one keypad language shared with the arithmetic keypad)' },
-{ file: 'count-calculator-box.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve calculator box: the boxed pad, the entry strip repeating the equation’s slots from the same state, the strip’s Hear again seat on the one replay, the keys’ unshrunk scale, exploratory taps staying free)' },
+{ file: 'count-calculator-box.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve calculator box: the boxed pad, the entry strip repeating the equation’s slots from the same state, the question box’s Hear again seat on the one replay, the keys’ unshrunk scale, exploratory taps staying free)' },
 { file: 'count-submit-exclusion.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count entry package: clear-on-wrong-submit and auto-replace as separate pins, wrong-value exclusion in both deal shapes and decoding, hearing never ends on the pad keys and the spent decoding chip, the ledger exclusion-only with the hear-once book retired, Delete and first-submit scoring unchanged)' },
 { file: 'count-arrival.js', reason: 'count silo subject at the root: Count Solve’s session arrival (the opening song, then the question, then the input — Start once, then Hear again on the one question button), loaded by count-quest.html at the slice root path' },
 { file: 'count-arrival.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve arrival drives: song→question ordering on the sources, the Start handoff, the speaking cue, the input reveal, the replay lock, the state-link holds)' },
@@ -91,6 +91,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'counting-session.js', reason: 'count silo subject at the root: the Count Solve session setup and state-link parser, loaded by count-quest.html at the slice root path' },
 { file: 'counting-decode.js', reason: 'count silo subject at the root: the Count Solve decoding encounters, loaded by count-quest.html at the slice root path' },
 { file: 'counting-voices.js', reason: 'count silo subject at the root: the Count Solve chant voices (the Quests’ canonical number sprites, alternating boy/girl), loaded by count-quest.html at the slice root path' },
+{ file: 'count-prompt.js', reason: 'count silo subject at the root: the Count Solve decoding prompt’s controller voice (the two-beat speaker’s glow wiring and the digit-name delegate), split from count-quest.js at the size cap, loaded by count-quest.html at the slice root path' },
 { file: 'counting-transport.js', reason: 'count silo subject at the root: the shared speech transport (context, bounded loader, sprites, phrases, the one-buffer player) under Count Solve’s and Shape Solve’s speech doors, split out of counting-voices.js at the size cap, loaded by count-quest.html and shape-quest.html immediately before counting-voices.js at the slice root path' },
 { file: 'counting-cars.js', reason: 'count silo subject at the root: the Count Solve car-group builder (one quantity of cars for the encoding given and decoding choices, hue by place value), loaded by count-quest.html at the slice root path' },
 { file: 'counting-alpha.js', reason: 'count silo subject at the root: the Count Solve number ribbon (the alphabet line’s analogue: the neighbouring-numbers window behind a committed number, on reading-alpha.js’s mirrored walk-and-nudge mechanism, negatives spun around zero), loaded by count-quest.html at the slice root path' },

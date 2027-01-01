@@ -27,7 +27,7 @@
  *   objects lighting in turn, and the chip stands ringed
  *   as the preview; tapping another chip moves the preview.
  *   It never speaks its bare number name: the prompt
- *   already says the name ("Find this many: three"), so a
+ *   already says the name ("Tap" + "three"), so a
  *   chip answering "three" would let her match echo to
  *   echo and never count at all (Matt, 2026-12-30, the
  *   answer-giveaway ruling: a tap may speak a label, never
@@ -72,12 +72,13 @@
     if (!submitBound) {
       submitBound = true;
       S.$('cq-submit').addEventListener('click', onDecodeSubmit);
-      /* The decode zone's own Hear again seat (the shared
+      /* The question bar's own Hear again seat (the shared
        * arrival-controls pattern's lower seat for this
-       * operation): the arrival intercepts its press while
-       * it owns the seats; after that, the press repeats
-       * the spoken numeral — the scaffolded stages' question
-       * — and nothing else. */
+       * operation, homed inside the bar under the numeral,
+       * Matt, 2026-12-31): the arrival intercepts its press
+       * while it owns the seats; after that, the press
+       * repeats the spoken prompt — the scaffolded stages'
+       * question — and nothing else. */
       S.$('decode-replay').addEventListener('click', function () {
         if (S.arrivalPress && S.arrivalPress()) return;
         var cur = S.cur();
@@ -130,16 +131,17 @@
     /* The numeral is one group, not a left-reading problem:
      * it sits centred in the bar, asking and answered alike.
      * Its question line stands directly over it in the bar —
-     * "Find this many:" — the parallel of encoding's boxed
-     * "How many?": prompt line and question content in one
-     * visual region, the content where this operation keeps
-     * it. */
+     * "Tap", the one word (Matt, 2026-12-31): the number
+     * under it is the instruction — the parallel of
+     * encoding's boxed "How many?": prompt line and
+     * question content in one visual region, the content
+     * where this operation keeps it. */
     S.$('eq-prompt').hidden = false;
     var host = S.$('count-equation');
     host.classList.add('cq-eq-centred');
     host.textContent = '';
     host.appendChild(S.el('span', null, String(value)));
-    host.setAttribute('aria-label', 'Number: ' + value + ' — find this many');
+    host.setAttribute('aria-label', 'Tap: ' + value);
     buildDecodeChoices();
     /* The spoken name, at the scaffolded stages only: the
      * question said aloud, never counted out. On the arrival

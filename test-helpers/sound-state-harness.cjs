@@ -92,7 +92,7 @@ const countScripts = ['profiles.js', 'word-quest-settings.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-sound-judge.js',
   'solve-party.js', 'solve-framing.js',
   'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js',
-  'count-arrival.js', 'count-seed.js', 'solve-stage.js', 'count-next.js', 'solve-session.js', 'count-quest.js']
+  'count-arrival.js', 'count-seed.js', 'solve-stage.js', 'count-next.js', 'solve-session.js', 'count-prompt.js', 'count-quest.js']
   .map(read);
 function bootCount(fetchImpl, opts) {
   opts = opts || {};

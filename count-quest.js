@@ -75,6 +75,7 @@
   function stopSpeech() {
     chantToken++;
     endResult(); // a stop ends any tap result: its lock goes with it
+    clearPromptGlow(); // a cut prompt leaves no part lit
     if (voices && voices.stop) voices.stop();
   }
 
@@ -173,6 +174,7 @@
     report: function (info) { var prev = window.CountingQuest.chantVoices; window.CountingQuest.chantVoices = info; if (info.sprites !== (prev && prev.sprites) && (info.sprites === 'ready' || info.sprites === 'missing') && countNext && countNext.noteVoicesSettled) countNext.noteVoicesSettled(); }, onSound: function () { if (countNext && countNext.notePlayback) countNext.notePlayback(); }, onSilentSettle: function (info) { if (countNext && countNext.noteSilentPresentation) countNext.noteSilentPresentation(info && info.reason); } // Repro 13: heal; Repro 19: the silent settle reports, and the channel's loads settling re-derives its probe
   }) : null;
   if (voices && voices.warm) voices.warm();
+  var promptSpeaker = window.CountPrompt ? window.CountPrompt.create({ byId: $, door: function () { return voices; }, token: function () { return chantToken; }, voice: voiceA }) : null;
   var stats = { encounters: 0, firstTaps: 0 };
   var exercisesDone = 0;
 
@@ -250,11 +252,12 @@
     if (!chantVoicesWait) return false;
     chantVoicesWait();
     return true;
+
   }
   function runArrivalQuestion(done) {
     if (!cur) { done(); return; }
     if (MODE === 'decoding') {
-      if (cur.stage <= 2) whenChantVoices(function () { speakDigitName(cur.value, done); });
+      if (cur.stage <= 2) whenChantVoices(function () { speakPrompt(cur.value, done); });
       else done();
       return;
     }
@@ -347,11 +350,10 @@
       });
     } else { begin(); done(); }
   }
-  function speakDigitName(d, done) {
-    if (voices && voices.speakName) {
-      voices.speakName(chantToken, d, voiceA(), done);
-    } else if (done) done();
-  }
+  function speakDigitName(d, done) { if (promptSpeaker) promptSpeaker.speakDigitName(d, done); else if (done) done(); }
+
+  function clearPromptGlow() { if (promptSpeaker) promptSpeaker.clearGlow(); }
+  function speakPrompt(value, done) { if (promptSpeaker) promptSpeaker.speakPrompt(value, done); else if (done) done(); }
 
   function lightCars(upto) {
     if (!cur || !cur.carEls) return;
@@ -518,10 +520,8 @@
       questionDeferred: function () { return deferQuestion; },
       skipPrompt: function () { return !!session.skipChant; },
       noteChant: function (text) { lastChant = text; },
-      /* The prompt's name through the one digit door; a
-       * Hear again tap lands here too, so the yield rides
-       * along (the arrival question's own call stays plain). */
-      speakPromptName: function (value) { party.fadeMusic(); speakDigitName(value, null); },
+      /* The prompt (“Tap” + the name); a Hear again tap lands here too, so the song yield rides along. */
+      speakPromptName: function (value) { party.fadeMusic(); speakPrompt(value, null); },
       countAloud: speakCountAloud,
       ledger: function () { return window.SolveSubmitLedger.forCur(cur); },
       beginResult: beginResult,

@@ -242,7 +242,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
       'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
       'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js',
       'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js',
-      'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js']
+      'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-prompt.js', 'count-quest.js']
       .map(f => read(f));
     const from = FakeAudioContext.instances.length;
     const dom = new JSDOM(html, {

@@ -9,12 +9,12 @@
  * language, and the entry display is REPEATED at the top
  * of the box: the same slots, rendered from the same
  * encounter state by the same render pass, so the two
- * strips can never drift. The strip also carries the
- * question's Hear again in a second seat of the same
- * control (one handler, one replay through the speech
- * door) — and NO speaker for the typed number, which he
- * considered and rejected: digit taps already speak
- * their names.
+ * strips can never drift. The strip at first also carried
+ * the question's Hear again in a second seat of the same
+ * control — that seat moved into the question box itself
+ * (Matt, 2026-12-31, below) — and NO speaker for the
+ * typed number, which he considered and rejected: digit
+ * taps already speak their names.
  *
  * Superseded in part (Matt, 2026-12-31): the equation
  * bar's own copy of the slots is gone — stacked over the
@@ -154,15 +154,11 @@ function advance(dom) {
     'structure: the strip stands at the TOP of the box, above the pad');
   ok(strip.querySelector('#entry-slots'),
     'structure: the strip carries the entry slots');
-  const replay = strip.querySelector('#entry-replay');
-  ok(replay, 'structure: the strip carries the Hear again seat');
-  eq(replay.textContent.trim(), 'Hear again',
-    'structure: the strip seat is the Hear again control, same words');
-  ok(replay.querySelector('use').getAttribute('href').includes('speak'),
-    'structure: the strip seat wears the speaker artwork');
+  eq(strip.querySelector('#entry-replay'), null,
+    'structure: the strip carries no replay — the question\u2019s Hear again stands in the question box (Matt, 2026-12-31; its seat is pinned in count-arrival)');
   eq(box.querySelectorAll('button').length,
-    doc.querySelectorAll('#digit-pad button').length + 1,
-    'structure: the box adds exactly one control — no speaker for the typed number, no extra buttons');
+    doc.querySelectorAll('#digit-pad button').length,
+    'structure: the box adds no control of its own — no speaker for the typed number, no extra buttons');
   dom.window.close();
 }
 
@@ -367,7 +363,7 @@ function advance(dom) {
   }
 }
 
-/* ---- the strip's Hear again: the same replay, through the door ---- */
+/* ---- the question box's Hear again: the same replay, through the door ---- */
 const { FakeAudioContext, fakeFetch, flush, until,
   makeEndAllSpeech } = require('./test-helpers/count-fake-audio.cjs');
 function speechSources(from) {
@@ -406,14 +402,14 @@ async function replaySection() {
   await flush();
   eq(dom.window.CountingQuest.arrivalState(), 'open', 'replay: the exercise is open');
 
-  const stripBtn = doc.getElementById('entry-replay');
+  const stripBtn = doc.getElementById('entry-replay'); // the question-box seat, post-2026-12-31
   const mainBtn = doc.getElementById('chant-replay');
-  eq(stripBtn.disabled, false, 'replay: the strip seat is live when the exercise is');
+  eq(stripBtn.disabled, false, 'replay: the question-box seat is live when the exercise is');
   stripBtn.click();
   await until(() => liveSpeech(from).length >= 1,
-    'replay: the strip seat replays the question through the speech door');
+    'replay: the question-box seat replays the question through the speech door');
   eq(stripBtn.disabled, true,
-    'replay: the strip seat locks for its own replay (the one replay lock)');
+    'replay: the question-box seat locks for its own replay (the one replay lock)');
   eq(mainBtn.hidden, true,
     'replay: the top seat is simply away — the Start seat never carries the replay');
   const started = speechSources(from).length;
@@ -423,7 +419,7 @@ async function replaySection() {
     'replay: a press during the replay starts nothing new');
   await endAllSpeech(from);
   await flush();
-  eq(stripBtn.disabled, false, 'replay: the strip seat frees with the replay');
+  eq(stripBtn.disabled, false, 'replay: the question-box seat frees with the replay');
   eq(mainBtn.hidden, true, 'replay: the top seat stays away');
 
   /* Exploratory taps stay free beside the box: a digit's

@@ -324,12 +324,20 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 .wq-decode-zone[hidden] { display: none; }
 .wq-chips { display: flex; gap: 10px; justify-content: center; }
 .wq-chip {
-  font: inherit; cursor: pointer; flex: none; width: 112px; padding: 10px 6px 8px;
+  /* One share of the row (its cell below carries the share),
+   * capped at the historical 112px: the fixed 112px width
+   * was the same phone-width overflow as Count's decode
+   * cards (three chips + gaps = 356px on a 336px content
+   * column at 360px wide, worse at 320px — measured
+   * 2026-12-31); as a share with min-width 0 the chip, and
+   * the picture inside it, scale as one unit instead of
+   * pushing the row off-screen. */
+  font: inherit; cursor: pointer; width: 100%; min-width: 0; max-width: 112px; padding: 10px 6px 8px;
   color: var(--mh-ink);
   border: 2px solid var(--pc-rim); border-radius: 16px;
   display: flex; align-items: center; justify-content: center;
 }
-.wq-chip-svg { width: 92px; height: 70px; }
+.wq-chip-svg { width: 100%; max-width: 92px; height: auto; aspect-ratio: 92 / 70; }
 /* A wrong TAP is never locked or dimmed: the tap only hears
  * and previews, and the choice stays live. A wrong SUBMIT
  * spends the chip (the universal submit rule): it takes the
@@ -407,7 +415,10 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * reading-decode.js's paintPreview, the one derivation that
  * also paints the dashed outline, from the standing
  * preview alone. */
-.wq-chip-cell { flex: none; display: flex; flex-direction: column; align-items: center; }
+/* The cell is the row's flex item: one shrinkable share,
+ * capped where the chip is capped, so the mark slot below
+ * stays centred over the chip at every width. */
+.wq-chip-cell { flex: 1 1 0; min-width: 0; max-width: 112px; display: flex; flex-direction: column; align-items: center; }
 .wq-chip-mark-slot {
   height: 30px; padding-top: 4px;
   display: flex; align-items: flex-start; justify-content: center;

@@ -193,9 +193,8 @@
       });
     }
 
-    var responses = makeResponses({ transport: transport,
-      getToken: getToken, beginUtterance: beginUtterance,
-      alive: alive, runPlan: runPlan });
+    var responses = makeResponses({ transport: transport, getToken: getToken,
+      beginUtterance: beginUtterance, alive: alive, runPlan: runPlan });
 
     function loadEssential(voiceA) {
     /* This subject's essential set for one encounter, as the
@@ -211,11 +210,12 @@
       ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
     }
 
-    return { create: null, capable: capable, warm: warm,
+    var promptVoice = makePromptVoice({ transport: transport, beginUtterance: beginUtterance,
+      alive: alive, capable: capable, ensureCtx: ensureCtx, playBuffer: playBuffer, slice: slice, warm: warm });
+    return { create: null, capable: capable, warm: promptVoice.warmVoices,
       speakChantFor: speakChantFor, speakStepsFor: speakStepsFor,
-      speakName: speakName, loadEssential: loadEssential,
-      speakCorrectResponse: responses.speakCorrectResponse,
-      stop: transport.stop, resetCtx: transport.resetCtx,
+      speakName: speakName, speakPrompt: promptVoice.speakPrompt, loadEssential: loadEssential,
+      speakCorrectResponse: responses.speakCorrectResponse, stop: transport.stop, resetCtx: transport.resetCtx,
       spritesReady: transport.spritesReady,
       audioClock: transport.audioClock,
       info: transport.info };
@@ -249,6 +249,71 @@
    * count-aloud (speakStepsFor) — and this function is
    * deleted rather than emptied, so the ceremony cannot
    * be re-wired by accident. Word's is untouched. */
+  /* The prompt's voice, composed over the door's session
+   * machinery (passed in as env, the makeResponses pattern). */
+  function makePromptVoice(env) {
+    var transport = env.transport;
+    var beginUtterance = env.beginUtterance, alive = env.alive;
+    var capable = env.capable, ensureCtx = env.ensureCtx;
+    var playBuffer = env.playBuffer, slice = env.slice, warm = env.warm;
+
+  /* The DECODING prompt's voice: "Tap" + the number's
+   * name, spoken as it is written (Matt, 2026-12-31) —
+   * two beats, and cbs.onPart names each beat AS IT
+   * SOUNDS ('tap', then 'name'), so the controller can
+   * glow each written part while its word is spoken;
+   * done fires when the prompt has sounded, at once
+   * when it cannot, and at once when a newer utterance
+   * cuts it (speakName's contract). The word "Tap" is
+   * a phrase clip ('tap'), the praise pair's own kind
+   * of asset. NO such clip exists yet in either voice:
+   * until a vouched tap.mp3 lands in audio/{boy,girl}/,
+   * the load latches its genuine miss and the first
+   * beat COLLAPSES — the prompt speaks the name alone,
+   * glows the numeral alone, and pretends to no word
+   * it has no recording for (canonical-or-silent,
+   * exactly). The day the clip lands, the beat sounds
+   * with no code change; adding 'tap' to loadEssential's
+   * probe belongs to that asset change, not this one. */
+  function speakPrompt(token, value, voice, cbs) {
+    var s = beginUtterance();
+    cbs = cbs || {};
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (cbs.done) cbs.done();
+    }
+    if (!capable() || !transport.spriteReady(voice)) { finish(); return; }
+    ensureCtx();
+    transport.loadPhrase(voice, 'tap').then(function (tapBuf) {
+      if (!alive(s, token)) { finish(); return; }
+      var name = function () {
+        if (!alive(s, token)) { finish(); return; }
+        if (!transport.spriteReady(voice)) { finish(); return; }
+        playBuffer(token, slice(voice, value), function () {
+          if (cbs.onPart) cbs.onPart('name');
+        }).then(finish);
+      };
+      if (tapBuf) {
+        playBuffer(token, tapBuf, function () {
+          if (cbs.onPart) cbs.onPart('tap');
+        }).then(name);
+      } else name();
+    });
+  }
+
+  /* Warming is the sprites' own, plus the prompt's
+   * word: fire-and-forget — a miss latches quietly in
+   * the phrase cache and the first beat stays collapsed. */
+  function warmVoices() {
+    warm();
+    transport.loadPhrase('boy', 'tap');
+    transport.loadPhrase('girl', 'tap');
+  }
+    return { speakPrompt: speakPrompt, warmVoices: warmVoices };
+  }
+
   function makeResponses(env) {
     var transport = env.transport;
     var loadPhrase = transport.loadPhrase;
