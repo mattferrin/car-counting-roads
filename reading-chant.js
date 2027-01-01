@@ -229,7 +229,7 @@
       noteChant: noteChant, runChant: runChant });
     var guideDoors = createGuideDoors({ voices: voices, bumpToken: deps.bumpToken });
     return { playChant: playChant, runChant: runChant,
-      chantWith: chantWith, correctWith: correctWith, speakInstruction: guideDoors.speakInstruction, speakGuidedTap: guideDoors.speakGuidedTap,
+      chantWith: chantWith, correctWith: correctWith, speakInstruction: guideDoors.speakInstruction, speakGuidedTap: guideDoors.speakGuidedTap, speakReplay: guideDoors.speakReplay,
       playRivalResponse: playRivalResponse, replayLocked: function () { return replay.locked(); },
       openEncounter: openEncounter };
   }
@@ -258,8 +258,14 @@
           teachVoice, praiseVoice, onend || null, null);
       } else if (onend) onend();
     }
+    function speakReplay(letter, sound, voice, onend) {
+      if (env.voices && env.voices.speakReplay) {
+        env.voices.speakReplay(env.bumpToken(), letter, sound,
+          voice, onend || null, null);
+      } else if (onend) onend();
+    }
     return { speakInstruction: speakInstruction,
-      speakGuidedTap: speakGuidedTap };
+      speakGuidedTap: speakGuidedTap, speakReplay: speakReplay };
   }
 
   /* ============ the arrival: the deal door ============

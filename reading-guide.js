@@ -170,16 +170,17 @@
       deps.renderSeats();
     }
 
-    /* Hear again on this screen replays the CURRENT
-     * instruction, written as it stands and spoken in the
-     * teaching voice; done fires when the chain ends,
-     * played or silent, so the replay lock always
-     * releases. */
+    /* Hear again replays the CURRENT instruction through
+     * the replay door: the phrase itself when vouched,
+     * otherwise the letter's sound (the interim) — the
+     * seat is never dead; done always fires, so the
+     * replay lock always releases. */
     function replay(done) {
       var c = cur();
       if (!active()) { if (done) done(); return; }
       paint();
-      deps.speakInstruction(c.word.units[c.guidePos].g, c.guideTeach,
+      deps.speakReplay(c.word.units[c.guidePos].g,
+        c.word.units[c.guidePos].sound, c.guideTeach,
         function () { if (done) done(); });
     }
 

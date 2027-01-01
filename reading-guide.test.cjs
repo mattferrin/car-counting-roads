@@ -157,6 +157,33 @@ const pending = [];
     ok(!fetched.some((u) => u.includes('tap-c')),
       'guide clips: no tap-<letter> instruction clip stands vouched — the door fetches nothing and settles silent, never a substitute');
   }));
+  /* Hear again's own door (Matt's device, 2027-01-01: the
+   * seat made no sound, however often tapped): while the
+   * instruction phrase is unvouched, the replay sounds the
+   * current letter's SOUND in the teaching voice — the
+   * seat is never dead. The unvouched phrase itself is
+   * never fetched, and the replay's end still fires. */
+  const replayP = new Promise((resolve) => {
+    voices.speakReplay(3, 'c', 'kuh', 'girl', function () { resolve(); });
+  });
+  pending.push(replayP.then(() => {
+    ok(fetched.includes('audio/girl/letter-sound-kuh.mp3'),
+      'guide replay: with no tap-<letter> clip vouched, Hear again sounds the current letter\u2019s sound in the teaching voice');
+    ok(!fetched.some((u) => u.includes('tap-c')),
+      'guide replay: the unvouched instruction phrase itself is never fetched');
+  }));
+}
+{
+  /* The replay door consults the vouched instruction
+   * phrase FIRST: the day the tap-<letter> clips land,
+   * the replay speaks the instruction itself with no
+   * code change — the letter sound is the interim only. */
+  const src = fs.readFileSync(path.join(__dirname, 'reading-letter-channel.js'), 'utf8');
+  const door = /function speakReplay\([\s\S]*?\n    \}/.exec(src);
+  ok(door, 'guide replay: the replay door exists on the letter channel');
+  ok(door[0].indexOf('hasPhrase') > -1 &&
+     door[0].indexOf('hasPhrase') < door[0].indexOf('letter-sound-'),
+    'guide replay: the vouched tap-<letter> phrase is consulted before the letter-sound interim');
 }
 {
   /* The guide is stage 4's alone: a stage-1 decoding deal
