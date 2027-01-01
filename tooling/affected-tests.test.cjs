@@ -162,6 +162,31 @@ check(!powerShared.suites.includes('addition-rendered.test.cjs'),
 const model = map.resolveChangeSet(['game.js']);
 check(model.mode === 'subset' && model.suites.includes('test.cjs'),
   'game.js is the counting model and selects test.cjs');
+// Floor engine-age set-level rule (2026-12-31): the scan reads
+// every shipped root *.js source, so any subset-mode change set
+// touching one selects it — the hole that let PR #410's tree and
+// PR #414's `.at(` name collision reach main uncaught when the
+// scan sat full-inventory-only in the tooling area. Change sets
+// that cannot add a post-floor use to a shipped source (docs,
+// tests-only, styles, page markup, nested tooling) do not.
+check(map.isShippedRootSource('arrow-render.js'), 'floor rule: a root .js is a shipped root source');
+check(!map.isShippedRootSource('floor-engine-age.test.cjs'), 'floor rule: a root .cjs suite is not a shipped root source');
+check(!map.isShippedRootSource('some.test.js'), 'floor rule: a root .test.js is not a shipped root source');
+check(!map.isShippedRootSource('scripts/floor-profile.cjs'), 'floor rule: a nested tooling file is not a shipped root source');
+for (const files of [['arrow-render.js'], ['addition-engine.js'],
+  ['arrow-render.js', 'power-big-ten.test.cjs', 'power-of-ten.css', 'power-of-ten.js']]) {
+  const r = map.resolveChangeSet(files);
+  check(r.mode === 'subset' && r.suites.includes('floor-engine-age.test.cjs'),
+    `floor rule: shipped-source change selects the scan: ${files.join(', ')}`);
+}
+for (const files of [['power-range.test.cjs'],
+  ['floor-absence.test.cjs', 'scripts/map-data/areas/shapes.cjs'],
+  ['quest-shared.css'], ['shape-quest.html'],
+  ['scripts/seasonal/seasonal-clock.js']]) {
+  const r = map.resolveChangeSet(files);
+  check(r.mode === 'subset' && !r.suites.includes('floor-engine-age.test.cjs'),
+    `floor rule: non-shipped-source change does not select the scan: ${files.join(', ')}`);
+}
 
 // 7. Page-loads tables are pinned to the pages themselves: re-derive
 // each page's local .js/.css reference set and compare.

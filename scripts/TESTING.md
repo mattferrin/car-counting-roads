@@ -532,7 +532,13 @@ change is a change there, versioned — no per-suite improvisation.
   shipped sources for post-floor APIs (the profile's denylist;
   declared exceptions are exact, reasoned, shrink-only), and
   `floor-absence.test.cjs` boots every game page with those
-  globals deleted. Honest limits: Silk's modified copy of a
+  globals deleted. The scan is whole-tree by subject, so the
+  selector adds it at the set level to the pre-merge subset of
+  any change touching a shipped root source (`*.js` at the
+  root — the exact set the scan reads); docs, tests-only,
+  style, page-markup and tooling changes do not select it.
+  (Before 2026-12-31 it ran only in the full inventory, and
+  post-floor patterns from PRs #410/#414 reached main uncaught.) Honest limits: Silk's modified copy of a
   page cannot be simulated in-page, throttling is a model of
   the tablet (calibration anchor in the profile module), and
   the 2 GB memory ceiling is reported, not gated.
