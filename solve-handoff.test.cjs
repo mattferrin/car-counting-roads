@@ -103,7 +103,12 @@ const shapeScripts = ['profiles.js', 'word-quest-settings.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
   'solve-session.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
-  'solve-stage.js', 'shape-stage.js', 'shape-quest.js'].map(read);
+  'solve-stage.js', 'shape-stage.js', 'shape-quest.js',
+  /* The page's seasonal stack, in its page order (2026-12-31):
+   * the pattern palette's atomic-reveal gate settles on the
+   * loader's marker, so a boot without the loader would leave
+   * the palette waiting on a season that can never settle. */
+  'seasonal-calendar.js', 'holiday-engine.js', 'holiday-effects.js'].map(read);
 function bootShape(url, seedStorage) {
   const dom = new JSDOM(shapeHtml, { url, runScripts: 'dangerously',
     pretendToBeVisual: true });

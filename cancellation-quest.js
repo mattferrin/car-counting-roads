@@ -73,6 +73,14 @@
   var setCaption = questDom.setCaption;
   var setIntroCaption = questDom.setIntroCaption;
   var enteredNumberFrags = questDom.enteredNumberFrags;
+  /* The retained-scene write door (quest-dom.js, Stage 2):
+   * layout passes write styles, dataset values and child
+   * order only when they actually change, so stationary
+   * pieces are never dirtied by a pass that leaves them
+   * standing where they stood. */
+  var setStyle = questDom.setStyle;
+  var setData = questDom.setData;
+  var retainOrder = questDom.retainOrder;
 
   /* ---------- themes ---------- */
   var THEMES = {
@@ -1044,6 +1052,38 @@
   function geometryFor(grid) {
     return QuestGeometry.create(grid.clientWidth, theme);
   }
+
+  /* The rest rects of the given objects on one side, derived
+   * from the layout plan at the current step instead of measured
+   * node by node: layoutPools positions every object purely
+   * from the plan's active slots (QuestGeometry.slotRect over
+   * the board projection), and a move only starts from rest
+   * (input is locked while anything animates), so the derived
+   * rect is the rect the browser would report. One grid-origin
+   * read serves the whole batch; the per-object
+   * getBoundingClientRect calls this replaces were forcing a
+   * whole-scene style recalculation per object per move on the
+   * floor tablet. An id the plan does not place (never
+   * expected — a plan/DOM mismatch) falls back to a live read
+   * rather than inventing a position. */
+  function restRectsFor(grid, side, ids) {
+    var plan = window.CancellationLayout.plan(solution, stepIndex);
+    var positions = window.CancellationBoard.activeSlots(plan[side], side);
+    var projection = window.CancellationBoard.activeGeometry(
+      geometryFor(grid), side, window.CancellationBoard.rowCount(positions));
+    var posById = new Map(positions.map(function (p) { return [p.id, p]; }));
+    var origin = grid.getBoundingClientRect();
+    var byId = new Map($all('.obj', grid).map(function (n) {
+      return [Number(n.dataset.id), n];
+    }));
+    var out = new Map();
+    ids.forEach(function (id) {
+      var pos = posById.get(id), node = byId.get(id);
+      out.set(id, pos ? QuestGeometry.slotRect(projection, pos, origin)
+        : node ? node.getBoundingClientRect() : null);
+    });
+    return out;
+  }
   function layoutPools(animate, durMs) {
     var layout = window.CancellationLayout.plan(solution, stepIndex);
     var jobs = [];
@@ -1058,10 +1098,10 @@
        * pairs live in the central corridor, so no history space is
        * reserved inside either garage. */
       var floorRows = Math.max(1, rowCount);
-      grid.parentElement.style.height =
-        (geometry.rows(0, floorRows).height + 8) + 'px';
+      setStyle(grid.parentElement, 'height',
+        (geometry.rows(0, floorRows).height + 8) + 'px');
       var width = geometry.objectWidth, height = geometry.objectHeight;
-      grid.style.height = geometry.rows(0, Math.max(1, rowCount)).height + 'px';
+      setStyle(grid, 'height', geometry.rows(0, Math.max(1, rowCount)).height + 'px');
       grid.classList.toggle('empty', positions.length === 0);
       // Storybook scene (A★): repaint the backdrop + one band per row
       // from the current plan, behind the objects. A row of intact
@@ -1111,10 +1151,10 @@
         var old = n.style.transform;
         var slot = projection.slot(pos.x, pos.y);
         var target = 'translate(' + slot.left + 'px,' + slot.top + 'px)';
-        n.style.width = width + 'px'; n.style.height = height + 'px';
-        if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, height) * 0.9)) + 'px';
-        n.dataset.x = pos.x; n.dataset.y = pos.y;
-        n.style.transform = target;
+        setStyle(n, 'width', width + 'px'); setStyle(n, 'height', height + 'px');
+        if (n.classList.contains('emoji')) setStyle(n, 'fontSize', Math.max(10, Math.round(Math.min(width, height) * 0.9)) + 'px');
+        setData(n, 'x', pos.x); setData(n, 'y', pos.y);
+        setStyle(n, 'transform', target);
         if (animate && old && old !== target && n.animate) {
           var flipDur = durMs != null ? durMs : (fastSettle ? 120 : 620);
           var flipAnim = n.animate([{ transform: old }, { transform: target }], {
@@ -1525,12 +1565,35 @@
         .forEach(function (n) { n.classList.toggle('road-pending', pending); });
     });
   }
+  /* The lifting objects' source rects, from the remembered
+   * layout (restRectsFor) — the objects stand at their plan
+   * slots (plus any separation offset, which applySeparation
+   * recorded) until they lift. A node the plan does not place
+   * falls back to the live read. */
+  function liftSourceRects(side, nodes) {
+    var grid = side === 'left' ? leftGrid : rightGrid;
+    var restRects = restRectsFor(grid, side,
+      nodes.map(function (n) { return Number(n.dataset.id); }));
+    return nodes.map(function (n) {
+      var id = Number(n.dataset.id);
+      var r = restRects.get(id) || n.getBoundingClientRect();
+      var off = side === 'left' ? liftSeparationOffsets[id] : null;
+      if (off) {
+        delete liftSeparationOffsets[id];
+        r = { left: r.left + off.dx, top: r.top + off.dy, width: r.width,
+          height: r.height, right: r.right + off.dx,
+          bottom: r.bottom + off.dy, x: r.left + off.dx, y: r.top + off.dy };
+      }
+      return r;
+    });
+  }
+
   function liftObjects(side, nodes, slots, board, timing, holdMs, defer) {
     var origin = board.getBoundingClientRect();
     var archive = corridorEl();
     var archiveRect = archive.getBoundingClientRect();
     var metrics = corridorMetrics();
-    var sources = nodes.map(function (n) { return n.getBoundingClientRect(); });
+    var sources = liftSourceRects(side, nodes);
     var targets = slots.map(function (slot) {
       return QuestGeometry.inViewport(
         corridorSlotBox(side, slot, metrics), archiveRect);
@@ -1904,19 +1967,29 @@
    * before the lift, so the return to no transform is instant, not
    * a second animation. Returns the nodes, or null. Guarded: any
    * failure degrades to the band-only beat, never a broken move. */
+  /* The separation offsets applySeparation last applied, by
+   * object id (left side only — separation only ever applies
+   * to the picked left objects): liftObjects adds them to the
+   * plan-derived rest rects, since the separated objects stand
+   * offset from their slots when they lift. Recorded only when
+   * the separation fully applies, and consumed by the lift. */
+  var liftSeparationOffsets = {};
   function applySeparation(nodes, offset, holdMs) {
     try {
       var geometry = geometryFor(leftGrid);
       var lastRow = Math.max.apply(null, nodes.map(function (n) { return Number(n.dataset.y); }));
       var dy = offset.dyRows * (geometry.row(lastRow + 1) - geometry.row(lastRow));
+      var applied = {};
       nodes.forEach(function (n) {
         var column = Number(n.dataset.x);
         var dx = geometry.column(column + offset.dxCells) - geometry.column(column);
+        applied[Number(n.dataset.id)] = { dx: dx, dy: dy };
         var old = n.style.transform || '';
         n.style.transition = 'transform ' + holdMs + 'ms ease';
         n.style.transform = old ? old + ' translate(' + dx + 'px,' + dy + 'px)'
           : 'translate(' + dx + 'px,' + dy + 'px)';
       });
+      liftSeparationOffsets = applied;
       return true;
     } catch (e) { return false; }
   }
@@ -2075,8 +2148,23 @@
     var from = btn.getBoundingClientRect();
     var sx = from.left + from.width / 2, sy = from.top + from.height / 2;
     var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    /* The picked objects' union from the remembered layout
+     * (restRectsFor per side), not a measurement per object:
+     * the signal fires at move start, while every picked
+     * object stands at its plan slot. */
+    var pickedRects = new Map();
+    ['left', 'right'].forEach(function (side) {
+      var grid = side === 'left' ? leftGrid : rightGrid;
+      var mine = picked.filter(function (n) { return grid.contains(n); });
+      if (!mine.length) return;
+      var rects = restRectsFor(grid, side,
+        mine.map(function (n) { return Number(n.dataset.id); }));
+      mine.forEach(function (n) {
+        pickedRects.set(n, rects.get(Number(n.dataset.id)));
+      });
+    });
     picked.forEach(function (n) {
-      var r = n.getBoundingClientRect();
+      var r = pickedRects.get(n) || n.getBoundingClientRect();
       if (r.left < left) left = r.left;
       if (r.top < top) top = r.top;
       if (r.right > right) right = r.right;
@@ -3770,7 +3858,18 @@
          * transport lives in quest-audio under its own
          * per-exercise claim. */
         celebrationSong: {
-          play: function () { return questAudio.playLookAgain(); },
+          /* The kind's closing song, from the one declared
+           * frame table (quest-songs.js FRAME, 2026-12-31):
+           * every kind names look-again today, the guided
+           * Power lesson included, as it always has at the
+           * end. A future kind naming another song wires
+           * its player at this dispatch. */
+          play: function () {
+            var frame = (typeof window !== 'undefined' && window.QuestSongs &&
+              window.QuestSongs.frameFor) ? window.QuestSongs.frameFor(powerChallenge ? 'power' : 'standard') : null;
+            var closingKey = frame ? frame.closing : 'look-again';
+            return closingKey === 'look-again' ? questAudio.playLookAgain() : null;
+          },
           isPlaying: function () { return questAudio.lookAgainPlaying(); }
         }
       });

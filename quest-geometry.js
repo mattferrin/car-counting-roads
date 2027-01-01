@@ -65,6 +65,26 @@
     return { left: rect.left + origin.left, top: rect.top + origin.top, width: rect.width, height: rect.height };
   }
 
+  /* The viewport rect of one object at rest in its layout slot:
+   * the slot box the layout plan assigns it, offset by the grid's
+   * own viewport origin. Both boards position objects purely from
+   * geometry slots (their layout writes translate(slot.left,
+   * slot.top) at the geometry's object size and nothing else), so
+   * an object at rest has exactly this rect — move/flight code
+   * takes positions from the plan instead of measuring nodes,
+   * because every mid-move getBoundingClientRect forces the
+   * browser to re-style the whole scene on a weak tablet (the
+   * floor-profile finding, 2026-12-31). The caller supplies the
+   * origin: one grid read per batch, never one per object.
+   * `geometry` is anything with slot(x, y) — a QuestGeometry or a
+   * board projection of one. */
+  function slotRect(geometry, pos, origin) {
+    var box = geometry.slot(pos.x, pos.y);
+    var left = box.left + origin.left, top = box.top + origin.top;
+    return { left: left, top: top, width: box.width, height: box.height,
+      right: left + box.width, bottom: top + box.height, x: left, y: top };
+  }
+
   /* Fit nodes to a new slot pattern within the flight's existing clock.
    * The wrapper still supplies the trajectory and landing centre. */
   function aimObject(node, left, top, timing) {
@@ -92,6 +112,6 @@
     return 0;
   }
 
-  return { create: create, inViewport: inViewport, aimObject: aimObject,
-    frameScrollDelta: frameScrollDelta };
+  return { create: create, inViewport: inViewport, slotRect: slotRect,
+    aimObject: aimObject, frameScrollDelta: frameScrollDelta };
 });

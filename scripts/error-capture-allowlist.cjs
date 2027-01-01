@@ -33,6 +33,15 @@ module.exports = [
   // prove it badges, expands and logs; the errors are the stimulus
   // the section exists to exercise, asserted on directly there.
   { suite: "assemble-pages.test.cjs", pattern: "error-trap deliberate probe", reason: "Deliberate probe errors dispatched by the suite itself to verify the /test/ error trap (badge, panel, local log); asserted on directly in that section, not an app error." },
+  // error-trap.test.cjs: the precision suite deliberately dispatches
+  // the two errors it exists to examine at the trap window — the
+  // device ResizeObserver message verbatim (no error object, as the
+  // browser delivers it) and a script error carrying a real stack —
+  // and asserts on the entries they produce. Same deliberate-probe
+  // shape as the assemble-pages entry above; the trap's on-device
+  // behaviour is unchanged (nothing is excused or ignored there).
+  { suite: "error-trap.test.cjs", pattern: "ResizeObserver loop completed with undelivered notifications.", reason: "Deliberate probe dispatched by the suite itself: the 2026-12-31 device error verbatim, fired at the trap to prove the entry records file/line, breadcrumb and watcher names; asserted on directly in the suite, not an app error." },
+  { suite: "error-trap.test.cjs", pattern: "boom from a script", reason: "Deliberate probe dispatched by the suite itself: a script error with a real stack, fired at the trap to prove stacks are still recorded and shown; asserted on directly in the suite, not an app error." },
   // jsdom not-implemented: window.scrollTo
   { suite: "addition-rendered.test.cjs", pattern: "Not implemented: Window's scrollTo() method", reason: "jsdom does not implement window.scrollTo; browsers do. The app calls it legitimately during play - environment limitation, not an app error." },
   { suite: "arrival-phases-math.test.cjs", pattern: "Not implemented: Window's scrollTo() method", reason: "jsdom does not implement window.scrollTo; browsers do. The app calls it legitimately during play - environment limitation, not an app error." },

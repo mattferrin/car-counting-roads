@@ -78,6 +78,14 @@
   var setCaption = questDom.setCaption;
   var setIntroCaption = questDom.setIntroCaption;
   var enteredNumberFrags = questDom.enteredNumberFrags;
+  /* The retained-scene write door (quest-dom.js, Stage 2):
+   * layout passes write styles, dataset values and child
+   * order only when they actually change, so stationary
+   * pieces are never dirtied by a pass that leaves them
+   * standing where they stood. */
+  var setStyle = questDom.setStyle;
+  var setData = questDom.setData;
+  var retainOrder = questDom.retainOrder;
 
   /* ---------- themes ---------- */
   var THEMES = {
@@ -977,6 +985,69 @@
       { onesLabelRows: labelRows });
   }
 
+  /* The rest rects of the given objects on one side, derived
+   * from the layout plan at the current step instead of measured
+   * node by node: layoutPools positions every object purely
+   * from the plan's display slots (QuestGeometry.slotRect), and
+   * a move only starts from rest (input is locked while anything
+   * animates), so the derived rect is the rect the browser
+   * would report. One grid-origin read serves the whole batch;
+   * the per-object getBoundingClientRect calls this replaces
+   * were forcing a whole-scene style recalculation per object
+   * per move on the floor tablet. An id the plan does not place
+   * (never expected — a plan/DOM mismatch) falls back to a live
+   * read rather than inventing a position. */
+  function restRectsFor(grid, side, ids) {
+    var plan = window.AdditionLayout.plan(solution, stepIndex);
+    var positions = plan[side];
+    var display = displaySlots(side, positions.length, plan.rows, positions);
+    var posById = new Map(display.map(function (p) { return [p.id, p]; }));
+    var geometry = geometryFor(grid, false, positions.length, side);
+    var origin = grid.getBoundingClientRect();
+    var byId = new Map($all('.obj', grid).map(function (n) {
+      return [Number(n.dataset.id), n];
+    }));
+    var out = new Map();
+    ids.forEach(function (id) {
+      var pos = posById.get(id), node = byId.get(id);
+      out.set(id, pos ? QuestGeometry.slotRect(geometry, pos, origin)
+        : node ? node.getBoundingClientRect() : null);
+    });
+    return out;
+  }
+
+  /* Rects for the quantity-annotation view's spatial draw, from
+   * the same remembered layout positions the flights use: the
+   * annotation module otherwise measures every board object to
+   * place its bond labels, and its draws happen at move finish,
+   * settle and geometry-watch redraws — all moments when the
+   * board stands at the current plan, so the derived rects are
+   * the live ones. One origin read per grid serves a whole
+   * draw; a node the plan does not place (a retained annotation
+   * redrawing over the next deal) falls back to a live read. */
+  function annotationRects(nodes) {
+    var plan = window.AdditionLayout.plan(solution, stepIndex);
+    var cache = {};
+    var out = new Map();
+    nodes.forEach(function (node) {
+      var side = rightGrid && rightGrid.contains(node) ? 'right' : 'left';
+      if (!cache[side]) {
+        var grid = side === 'right' ? rightGrid : leftGrid;
+        var display = displaySlots(side, plan[side].length, plan.rows, plan[side]);
+        cache[side] = {
+          origin: grid.getBoundingClientRect(),
+          geometry: geometryFor(grid, false, plan[side].length, side),
+          posById: new Map(display.map(function (p) { return [p.id, p]; }))
+        };
+      }
+      var c = cache[side];
+      var pos = c.posById.get(Number(node.dataset.id));
+      out.set(node, pos ? QuestGeometry.slotRect(c.geometry, pos, c.origin)
+        : node.getBoundingClientRect());
+    });
+    return out;
+  }
+
   /* ---------- group boundaries (Unified Reversible Mathematical
    * UX, §8) ----------
    * The in-grid outlines (ten rowbands, hundred-bands, the ones
@@ -1216,7 +1287,7 @@
       var displayRows = displayRowCount(positions.length);
       var geometry = geometryFor(grid, false, positions.length, side);
       var width = geometry.objectWidth, height = geometry.objectHeight;
-      grid.style.height = geometry.rows(0, displayRows).height + 'px';
+      setStyle(grid, 'height', geometry.rows(0, displayRows).height + 'px');
       grid.classList.toggle('empty', positions.length === 0);
       // Storybook scene (A★): repaint the backdrop + one band per row
       // from the current plan, behind the objects. A row holding ten
@@ -1253,19 +1324,20 @@
       }
       window.CountingPresentation.paintGarageDecorations(grid, theme, bands, hundreds);
 
+      var ordered = [];
       positions.forEach(function (pos, posIndex) {
         var n = byId.get(pos.id);
         if (!n) return;
         /* Canonical layout wins over any stale transit fill. */
         if (window.RoadTransit) window.RoadTransit.cancelAnimations(n);
-        grid.appendChild(n); // keep DOM order canonical, so slices name the right objects
+        ordered.push(n);
         var old = n.style.transform;
         var slot = geometry.slot(display[posIndex].x, display[posIndex].y);
         var target = 'translate(' + slot.left + 'px,' + slot.top + 'px)';
-        n.style.width = width + 'px'; n.style.height = height + 'px';
-        if (n.classList.contains('emoji')) n.style.fontSize = Math.max(10, Math.round(Math.min(width, height) * 0.9)) + 'px';
-        n.dataset.x = pos.x; n.dataset.y = pos.y;
-        n.style.transform = target;
+        setStyle(n, 'width', width + 'px'); setStyle(n, 'height', height + 'px');
+        if (n.classList.contains('emoji')) setStyle(n, 'fontSize', Math.max(10, Math.round(Math.min(width, height) * 0.9)) + 'px');
+        setData(n, 'x', pos.x); setData(n, 'y', pos.y);
+        setStyle(n, 'transform', target);
         if (animate && old && old !== target && n.animate) {
           var flipDur = durMs != null ? durMs : (reducedMotion() ? 100 : (fastSettle ? 120 : 620));
           var flipAnim = n.animate([{ transform: old }, { transform: target }], {
@@ -1283,6 +1355,10 @@
             : flipAnim.finished.catch(function () {}));
         }
       });
+      /* Keep DOM order canonical, so slices name the right
+       * objects — through the retained-scene door, so a pass
+       * whose order already stands writes nothing at all. */
+      retainOrder(grid, ordered);
     });
     // The need cue tracks the current state only: a preview layout
     // for the next state clears it (the flying cars own those
@@ -1677,15 +1753,18 @@
    * ones group in the row before composing. The ones row is
    * bottom-anchored at y = R-1 in both pools at every state, so this
    * is stable for the whole problem. */
-  function onesRowRect(grid) {
+  function onesRowRect(grid, origin) {
     /* The ring sits on the ones row as it stands before the move —
      * where the existing ones are — not the post-move row count
-     * (a completed ten would shift it a row past them). */
+     * (a completed ten would shift it a row past them). The
+     * caller passes the destination origin it already holds when
+     * it has a current one (the move's refreshed dstOrigin), so
+     * placing the ring costs no extra layout read. */
     var current = solution.states[stepIndex][solution.destSide];
     var geometry = geometryFor(grid, false, current, solution.destSide);
     var y = displayOnesRow(solution.destSide, current);
     return QuestGeometry.inViewport(geometry.bounds([{ x: 0, y: y }, { x: 9, y: y }]),
-      grid.getBoundingClientRect());
+      origin || grid.getBoundingClientRect());
   }
 
   /* In-place roll write: mutate the existing place spans' textContent —
@@ -1813,17 +1892,31 @@
    * opacity all the way into the slots — the objects arrive and stay,
    * so nothing shrinks, fades, or pops on arrival. Nothing ever
    * vanishes from one side and appears on the other. */
-  function liftObjects(grid, amount, moving) {
+  function liftObjects(grid, amount, moving, knownRects) {
     var glow = glowClassFor(amount);
     var byId = new Map($all('.obj', grid).map(function (n) { return [Number(n.dataset.id), n]; }));
     var picked = moving.map(function (id) { return byId.get(id); }).filter(Boolean);
     if (!picked.length) return null;
-    var rects = picked.map(function (n) { return n.getBoundingClientRect(); });
+    /* Rest positions come from the caller's plan-derived rects
+     * (restRectsFor) — measuring every picked node here was one
+     * of the per-object layout reads the floor profile indicts.
+     * A missing entry falls back to the live read. */
+    var rects = picked.map(function (n) {
+      var known = knownRects && knownRects.get(Number(n.dataset.id));
+      return known || n.getBoundingClientRect();
+    });
     var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
     var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
     var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
     var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
     var wrap = el('div', 'flying telegraph ' + glow);
+    /* The wrap's union rect in DOCUMENT coordinates: scroll
+     * cannot move it, and the preview shift below updates it, so
+     * beat flights can place their units from it (plus the
+     * current scroll) instead of measuring the wrap's children
+     * again on every beat. */
+    wrap.__docRect = { left: left + window.scrollX, top: top + window.scrollY,
+      width: right - left, height: bottom - top };
     var overlay = boardOverlay();
     wrap.style.left = (left - overlay.left) + 'px';
     wrap.style.top = (top - overlay.top) + 'px';
@@ -2139,7 +2232,8 @@
       var nextPlan = window.AdditionLayout.plan(solution, stepIndex + 1);
       if (!rm && !superHidden && !powerAmount && quantities && window.QuestGrouping) {
         var event = QuestGrouping.additionBond(solution, stepIndex);
-        if (event) annotation = quantities.move(event, dstGrid, nextPlan[dstSide], srcGrid);
+        if (event) annotation = quantities.move(event, dstGrid, nextPlan[dstSide], srcGrid,
+          { measureObjects: annotationRects });
       }
       // Reserve the annotation lane before clearing the footer and
       // capturing flight geometry. The lane stays through both bonds.
@@ -2232,10 +2326,25 @@
       var beatIds = countPlan ? window.CountingPlan.partitionIds(countPlan, moving)
         : [moving];
       var slotById = new Map(flightSlots.map(function (p) { return [p.id, p]; }));
-      var srcRectById = new Map(moving.map(function (id) {
-        var n = srcById.get(id);
-        return [id, n ? n.getBoundingClientRect() : null];
-      }));
+      /* Source rects from the remembered layout (restRectsFor),
+       * not per-object measurement — see the helper. The rects
+       * are kept current through the preview/scroll shifts below
+       * by translating them with the same deltas that move the
+       * wrappers, which is exactly what re-measuring would
+       * report (the objects' own transforms never change there). */
+      var srcRectById = restRectsFor(srcGrid, srcSide, moving);
+      var shiftRectBy = function (r, dx, dy) {
+        return r ? { left: r.left + dx, top: r.top + dy, width: r.width,
+          height: r.height, right: r.right + dx, bottom: r.bottom + dy,
+          x: r.left + dx, y: r.top + dy } : r;
+      };
+      /* Where each flown unit's flight ends, recorded by
+       * startBeatFlight: the road's final keyframe lands the
+       * unit's centre exactly on its destination centre, so the
+       * landing offset is derivable from the recorded end point
+       * (plus the two scroll positions) instead of measuring
+       * every arrived node. */
+      var flightLanding = new Map();
       /* Source floor height before the preview: the preview layout
        * collapses the source garage to its survivors, but the lifted
        * travellers wait at their original edge rows (below the bottom
@@ -2249,7 +2358,7 @@
       var srcFloorH = parseFloat(srcGrid.style.height) ||
         srcGrid.getBoundingClientRect().height;
       var wraps = rm ? [] : beatIds.map(function (ids) {
-        return liftObjects(srcGrid, ids.length, ids);
+        return liftObjects(srcGrid, ids.length, ids, srcRectById);
       });
       var wrap = wraps[0] || null;
       /* A composition normally withholds the preview so the group
@@ -2311,10 +2420,13 @@
             if (!w) return;
             w.style.left = (parseFloat(w.style.left) + shiftX) + 'px';
             w.style.top = (parseFloat(w.style.top) + shiftY) + 'px';
+            if (w.__docRect) {
+              w.__docRect.left += shiftX;
+              w.__docRect.top += shiftY;
+            }
           });
           moving.forEach(function (id) {
-            var n = srcById.get(id);
-            if (n) srcRectById.set(id, n.getBoundingClientRect());
+            srcRectById.set(id, shiftRectBy(srcRectById.get(id), shiftX, shiftY));
           });
         }
         if (!rm && wraps.length &&
@@ -2338,8 +2450,20 @@
        * are board-relative, so they travel with the page; refresh
        * the viewport-coordinate geometry after scrolling. */
       if (!superHidden && window.innerHeight) {
+        /* The wrappers' rects come from their remembered
+         * document rects (liftObjects, kept current by the
+         * preview shift) less the current scroll — measuring
+         * each wrapper here was another per-move layout read. */
         var srcRects = wraps.length
-          ? wraps.map(function (w) { return w.getBoundingClientRect(); })
+          ? wraps.map(function (w) {
+              return w.__docRect
+                ? { left: w.__docRect.left - window.scrollX,
+                    top: w.__docRect.top - window.scrollY,
+                    width: w.__docRect.width, height: w.__docRect.height,
+                    right: w.__docRect.left - window.scrollX + w.__docRect.width,
+                    bottom: w.__docRect.top - window.scrollY + w.__docRect.height }
+                : w.getBoundingClientRect();
+            })
           : moving.map(function (id) { return srcRectById.get(id); })
               .filter(Boolean);
         if (srcRects.length && flightRect) {
@@ -2357,18 +2481,24 @@
               displaySlots(dstSide, nextState[dstSide], nextPlan.rows, movingSlots)), dstOrigin);
             flightRect = QuestGeometry.inViewport(
               flightGeometry.bounds(flightSlots), dstOrigin);
+            /* Scrolling moves every viewport rect up by the
+             * scroll delta; the remembered source rects shift
+             * with it instead of being re-measured. */
             moving.forEach(function (id) {
-              var n = srcById.get(id);
-              if (n) srcRectById.set(id, n.getBoundingClientRect());
+              srcRectById.set(id, shiftRectBy(srcRectById.get(id), 0, -frameDelta));
             });
           }
         }
       }
       if (!rm) {
         var ringClass = ringClassFor(compSizes);
-        ring = powerAmount ? null : showDestRing(regroup ? onesRowRect(dstGrid) : targetRect, ringClass, glow);
+        ring = powerAmount ? null : showDestRing(regroup ? onesRowRect(dstGrid, dstOrigin) : targetRect, ringClass, glow);
         if (btn && amount !== 1 && !powerAmount) {
-          var wr0 = wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+          var wr0 = wrap && wrap.__docRect
+            ? { left: wrap.__docRect.left - window.scrollX,
+                top: wrap.__docRect.top - window.scrollY,
+                width: wrap.__docRect.width, height: wrap.__docRect.height }
+            : wrap ? wrap.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
           showSignal(btn, btn.getBoundingClientRect(), wr0, glow, variant);
         }
       }
@@ -2393,14 +2523,33 @@
           var slotPos = slotById.get(Number(node.dataset.id));
           if (!slotPos) return;
           var slot = flightGeometry.slot(slotPos.x, slotPos.y);
-          var r = node.getBoundingClientRect();
-          units.push({
-            node: node,
-            from: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
-            to: { x: freshOrigin.left + slot.left + slot.width / 2,
-                  y: freshOrigin.top + slot.top + slot.height / 2 },
-            width: r.width
-          });
+          /* The unit's centre from the wrapper's remembered
+           * document rect plus the offset liftObjects wrote
+           * into the unit's own style — measuring every unit on
+           * every beat was the counting sync's per-beat layout
+           * read. A wrapper without a remembered rect (never
+           * expected) falls back to the live read. */
+          var from, unitW;
+          if (beatWrap.__docRect) {
+            unitW = parseFloat(node.style.width);
+            from = {
+              x: beatWrap.__docRect.left - window.scrollX +
+                parseFloat(node.style.left) + unitW / 2,
+              y: beatWrap.__docRect.top - window.scrollY +
+                parseFloat(node.style.top) +
+                parseFloat(node.style.height) / 2
+            };
+          } else {
+            var r = node.getBoundingClientRect();
+            unitW = r.width;
+            from = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          }
+          var to = { x: freshOrigin.left + slot.left + slot.width / 2,
+                     y: freshOrigin.top + slot.top + slot.height / 2 };
+          flightLanding.set(node, { toX: to.x, toY: to.y,
+            scrollX: window.scrollX, scrollY: window.scrollY,
+            w: unitW, h: parseFloat(node.style.height) || unitW });
+          units.push({ node: node, from: from, to: to, width: unitW });
         });
         var flight = flyRoad(units, srcSide === 'left' ? 'down' : 'up',
           ids.length, beatVariant);
@@ -2508,7 +2657,21 @@
         : wraps.reduce(function (all, w) {
             return all.concat(w ? Array.prototype.slice.call(w.childNodes) : []);
           }, []);
+      /* Landed offsets from the recorded flight ends (see
+       * flightLanding): the unit's centre in document space is
+       * its recorded destination centre plus the scroll at its
+       * beat; the destination grid's document position is its
+       * fresh rect plus the scroll now — board-level shifts
+       * between beat and landing move both and cancel. A unit
+       * with no recorded flight (one the beat skipped) keeps
+       * the live read. */
       var landed = arrived.map(function (n) {
+        var rec = !rm ? flightLanding.get(n) : null;
+        if (rec) {
+          return { node: n, ok: true,
+            x: rec.toX + rec.scrollX - rec.w / 2 - dstRect.left - window.scrollX,
+            y: rec.toY + rec.scrollY - rec.h / 2 - dstRect.top - window.scrollY };
+        }
         var r = (!rm && n.isConnected) ? n.getBoundingClientRect() : null;
         return { node: n, x: r ? r.left - dstRect.left : 0, y: r ? r.top - dstRect.top : 0, ok: !!r };
       });
@@ -3705,7 +3868,18 @@
          * transport lives in quest-audio under its own
          * per-exercise claim. */
         celebrationSong: {
-          play: function () { return questAudio.playLookAgain(); },
+          /* The kind's closing song, from the one declared
+           * frame table (quest-songs.js FRAME, 2026-12-31):
+           * every kind names look-again today, the guided
+           * Power lesson included, as it always has at the
+           * end. A future kind naming another song wires
+           * its player at this dispatch. */
+          play: function () {
+            var frame = (typeof window !== 'undefined' && window.QuestSongs &&
+              window.QuestSongs.frameFor) ? window.QuestSongs.frameFor(powerChallenge ? 'power' : 'standard') : null;
+            var closingKey = frame ? frame.closing : 'look-again';
+            return closingKey === 'look-again' ? questAudio.playLookAgain() : null;
+          },
           isPlaying: function () { return questAudio.lookAgainPlaying(); }
         }
       });

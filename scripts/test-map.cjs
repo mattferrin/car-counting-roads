@@ -111,7 +111,7 @@ const AREAS = {
       'word-quest.html', 'word-quest.css', 'word-quest.js',
       'word-quest-celebration.js', 'word-quest-pattern.js', 'word-arrival.js', 'word-stage.js', 'reading-words.js',
       'reading-rotation.js', 'reading-session.js',
-      'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
+      'reading-decode.js', 'reading-trace-geometry.js', 'reading-naked.js', 'reading-alpha.js',
       'reading-glyph-centre.js',
       'reading-keyboard.js', 'reading-chant.js', 'reading-submit.js',
       'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'reading-word-clips.js',
@@ -198,7 +198,7 @@ const AREAS = {
       'celebration-next-at-start.test.cjs',
       'celebration-reliability.test.cjs',
       'celebration-container.test.cjs',
-      'keypad-answer-speaker.test.cjs', 'keypad-modal.test.cjs',
+      'keypad-answer-speaker.test.cjs', 'keypad-digit-speech.test.cjs', 'keypad-modal.test.cjs',
       'song-list.test.cjs', 'song-window.test.cjs',
       'sound-spinner.test.cjs', 'opening-song-first-tap.test.cjs',
       'audio-load-retry.test.cjs', 'audio-load-settle.test.cjs',
@@ -231,7 +231,7 @@ const AREAS = {
       'word-quest-chant.test.cjs', 'word-quest-framing.test.cjs',
       'word-quest-keyboard.test.cjs', 'word-quest-pattern.test.cjs',
       'reading-bank.test.cjs',
-      'reading-decode.test.cjs', 'reading-trace.test.cjs',
+      'reading-decode.test.cjs', 'reading-decode-check.test.cjs', 'reading-trace.test.cjs',
       'count-quest.test.cjs', 'counting-bank.test.cjs',
       'theme-leak-guard.test.cjs',
       'count-quest-pattern.test.cjs', 'count-quest-speech.test.cjs',
@@ -310,7 +310,7 @@ const AREAS = {
       'holiday-effects.test.cjs', 'holiday-new-year.test.cjs',
       'holiday-lunar-new-year.test.cjs',
       'seasonal-calendar.test.cjs', 'seasonal-lifecycle.test.cjs',
-      'little-treasures.test.cjs',
+      'little-treasures.test.cjs', 'error-trap.test.cjs',
       // environment/startup-resilience verify seasonal state on the
       // pages the seasonal engine decorates.
       'environment.test.cjs', 'startup-resilience.test.cjs',
@@ -329,7 +329,7 @@ const AREAS = {
       'subject-badges.js',
       'parent-settings.js', 'dual-range.js', 'age-presets.js', 'parent-age.js',
       'adult-nav.css', 'adult-nav.js',
-      'brand-footer.css', 'brand-footer.js', 'install.css',
+      'brand-footer.css', 'brand-footer.js', 'resize-observers.js', 'install.css',
       'install.html', 'install.js', 'privacy.html', 'no-zoom.js',
       'theme-switch.js', 'theme-vocab.js', 'play-controls.js', 'counting-worlds.css',
       'mathachoo-harmony.css', 'storybook.css', 'telemetry.js',
@@ -342,6 +342,7 @@ const AREAS = {
     ],
     suites: [
       'adult-nav.test.cjs', 'brand-footer.test.cjs',
+      'resize-observers.test.cjs',
       'floor-absence.test.cjs',
       'branding.test.cjs', 'install.test.cjs',
       'level-picker.test.cjs', 'parent-config.test.cjs',
@@ -569,6 +570,9 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'storage-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
   { file: 'pressable-registry.cjs', reason: 'truly shared: whole-tree registry, read across silos' },
   { file: 'ui-contracts.cjs', reason: 'truly shared: shared UI contracts used across silos' },
+  { file: 'resize-observers.js', reason: 'truly shared: the one ResizeObserver creation wrapper — every page loads it at the slice root beside brand-footer.js, and the /test/ error trap reads its in-page registry' },
+  { file: 'resize-observers.test.cjs', reason: 'site silo suite: root with every other site suite, co-located with its subject (the named ResizeObserver registry and its no-raw-observer guard)' },
+  { file: 'error-trap.test.cjs', reason: 'seasonal silo suite: root with every other suite, co-located with the /test/ error trap it boots from scripts/seasonal' },
   { file: 'depth.css', reason: 'truly shared: the one depth-motion sheet — every gameplay surface (both Solve pages, Explore, gate, install, Word Solve) links it at the slice root, beside counting-base.css' },
   { file: 'holiday-pack-battery.cjs', reason: 'truly shared: cross-pack test battery tooling, not one pack\u2019s silo' },
   { file: 'android-glyph-guard.test.cjs', reason: 'truly shared: whole-tree glyph guard — scans every silo\u2019s UI source, no single silo owns it' },
@@ -622,6 +626,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'reading-rotation.js', reason: 'quest silo subject at the root: the Word Solve rotation engine, loaded by word-quest.html at the slice root path' },
   { file: 'reading-session.js', reason: 'quest silo subject at the root: the Word Solve session setup and state-link parser, loaded by word-quest.html at the slice root path' },
   { file: 'reading-decode.js', reason: 'quest silo subject at the root: the Word Solve decoding encounters, loaded by word-quest.html at the slice root path' },
+  { file: 'reading-trace-geometry.js', reason: 'quest silo subject at the root: the Word Solve decoding trace’s pure geometry (glyph edge anchors, bowed hop paths, points along them), split from reading-decode.js at the size cap in the reading-glyph-centre.js shape, loaded by word-quest.html at the slice root path' },
   { file: 'reading-naked.js', reason: 'quest silo subject at the root: the Word Solve naked-word capstone, loaded by word-quest.html at the slice root path' },
   { file: 'reading-alpha.js', reason: 'quest silo subject at the root: the Word Solve post-answer alphabet line, loaded by word-quest.html at the slice root path' },
   { file: 'reading-glyph-centre.js', reason: 'quest silo subject at the root: the Word Solve glyph centring (boxed letters centred on their measured ink, one treatment for the .q boxes and the decoding lit highlight), loaded by word-quest.html at the slice root path' },
@@ -644,6 +649,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'celebration-container.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the shared celebration container in quest-celebration.css — no page sheet may grow its own)' },
   { file: 'reading-bank.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Word Solve bank)' },
   { file: 'reading-decode.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Word Solve decoding)' },
+  { file: 'reading-decode-check.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding selected-picture check, split from reading-decode.test.cjs at the size cap)' },
   { file: 'reading-trace.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the decoding arrow trace)' },
   { file: 'count-quest.html', reason: 'pin-blocked: page URL — the Count Solve page, reached on the test slice by its state links; the pinned assembler enumerates root pages and requires it at the slice root' },
   { file: 'count-quest.css', reason: 'quest silo subject at the root: the Count Solve page sheet, loaded by count-quest.html at the slice root path, beside every other quest sheet' },
@@ -683,6 +689,7 @@ const TOP_LEVEL_ALLOWED = [
   { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
   { file: 'count-quest-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve speech door: one utterance at a time, the tap-result lock and the transition stop)' },
   { file: 'count-staged-entry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Count Solve staged big-number entry, serving legality against the configured span, and the one keypad language shared with the arithmetic keypad)' },
+  { file: 'keypad-digit-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the arithmetic keypad\u2019s digit speech: every digit tap speaks its own name through the canonical door, repeats and capped taps included, Delete silent, Enter unchanged)' },
   { file: 'count-calculator-box.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Count Solve calculator box: the boxed pad, the entry strip repeating the equation\u2019s slots from the same state, the strip\u2019s Hear again seat on the one replay, the keys\u2019 unshrunk scale, exploratory taps staying free)' },
   { file: 'solve-framing.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared framing gate (song\u2192question arbitration: arm, settle, bound, release), loaded by word-quest.html and count-quest.html at the slice root path' },
   { file: 'solve-stage.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE paint door (the Solve Stage: the session layer resolves a fully-composed spec, the Stage commits it whole in one task, resume re-presents without re-dealing, and its first commit is the only gate release), loaded by count-quest.html, word-quest.html and shape-quest.html at the slice root path' },
@@ -827,12 +834,12 @@ const PAGE_LOADS = {
   'addition-quest.html': {
     bootArea: 'quest',
     bootSuites: QUEST_BOOT_EXTRAS,
-    loads: ['addition-engine.js', 'addition-layout.js', 'addition-moves.js', 'addition-quest.css', 'addition-quest.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'number-pad.css', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-stage.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-session.js', 'solve-plan.js', 'solve-planner-table.js', 'solve-planner.js', 'solve-stage.js', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
+    loads: ['addition-engine.js', 'addition-layout.js', 'addition-moves.js', 'addition-quest.css', 'addition-quest.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'number-pad.css', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-stage.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'resize-observers.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-session.js', 'solve-plan.js', 'solve-planner-table.js', 'solve-planner.js', 'solve-stage.js', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
   },
   'cancellation-quest.html': {
     bootArea: 'quest',
     bootSuites: QUEST_BOOT_EXTRAS,
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-engine.js', 'cancellation-layout.js', 'cancellation-quest.css', 'cancellation-quest.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'number-pad.css', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-stage.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-session.js', 'solve-plan.js', 'solve-planner-table.js', 'solve-planner.js', 'solve-stage.js', 'storybook.css', 'strategic-moves.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-engine.js', 'cancellation-layout.js', 'cancellation-quest.css', 'cancellation-quest.js', 'celebration-fallback.js', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'grouping.js', 'holiday-effects.js', 'holiday-engine.js', 'inverse-quest.css', 'inverse-quest.js', 'number-pad.css', 'keypad-modal.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js', 'power-of-ten.css', 'power-of-ten.js', 'prediction-engine.js', 'profiles.js', 'quantity-annotations.css', 'quantity-annotations.js', 'quest-attempt.js', 'quest-audio.js', 'quest-boot.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js', 'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js', 'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js', 'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js', 'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js', 'quest-progression.js', 'quest-range.js', 'quest-resize.js', 'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js', 'quest-songs.js', 'quest-stage.js', 'quest-sounds.js', 'quest-status.js', 'quest-storage.js', 'quest-super.js', 'release-check.js', 'resize-observers.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-session.js', 'solve-plan.js', 'solve-planner-table.js', 'solve-planner.js', 'solve-stage.js', 'storybook.css', 'strategic-moves.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js', 'win-sequence.js'],
   },
   'free-play.html': {
     bootArea: 'explore',
@@ -847,17 +854,17 @@ const PAGE_LOADS = {
       'still-ten.test.cjs', 'ten-in-one.test.cjs',
       'little-treasures.test.cjs', 'telemetry.test.cjs',
     ],
-    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-quest.css', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'free-play-board.js', 'free-play-controller.js', 'free-play-state.js', 'free-play.css', 'holiday-effects.js', 'holiday-engine.js', 'little-treasures-controls.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'power-of-ten.css', 'profiles.js', 'quantity-annotations.css', 'quest-audio.js', 'quest-celebration.css', 'quest-clip-preload.js', 'quest-geometry.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'release-check.js', 'road-controls.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js'],
+    loads: ['adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-board.js', 'cancellation-quest.css', 'counting-base.css', 'counting-board.css', 'counting-numbers.js', 'counting-plan.js', 'counting-presentation.css', 'counting-presentation.js', 'depth.css', 'free-play-board.js', 'free-play-controller.js', 'free-play-state.js', 'free-play.css', 'holiday-effects.js', 'holiday-engine.js', 'little-treasures-controls.js', 'little-treasures-registry.js', 'little-treasures.css', 'mathachoo-harmony.css', 'no-zoom.js', 'power-of-ten.css', 'profiles.js', 'quantity-annotations.css', 'quest-audio.js', 'quest-celebration.css', 'quest-clip-preload.js', 'quest-geometry.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'release-check.js', 'resize-observers.js', 'road-controls.js', 'road-motion.js', 'road-scene.css', 'road-transit.js', 'seasonal-calendar.js', 'storybook.css', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'theme-switch.js'],
   },
   'word-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-clip-preload.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-chant.js', 'reading-decode.js', 'reading-glyph-centre.js', 'reading-keyboard.js', 'reading-letter-channel.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-plans.js', 'reading-rotation.js', 'reading-session.js', 'reading-submit.js', 'reading-voice-warm.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-plan.js', 'solve-planner-table.js', 'solve-planner.js', 'solve-sound.js', 'solve-sound-judge.js', 'solve-stage.js', 'solve-submit-ledger.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-arrival.js', 'word-quest-celebration.js', 'word-quest-pattern.js', 'word-quest-settings.js', 'word-quest.css', 'solve-stage.js', 'word-stage.js', 'word-quest.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'counting-base.css', 'depth.css', 'holiday-effects.js', 'holiday-engine.js', 'little-treasures-controls.js', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-clip-preload.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-alpha.js', 'reading-chant.js', 'reading-decode.js', 'reading-glyph-centre.js', 'reading-keyboard.js', 'reading-letter-channel.js', 'reading-letter-clips.js', 'reading-naked.js', 'reading-plans.js', 'reading-rotation.js', 'reading-session.js', 'reading-submit.js', 'reading-trace-geometry.js', 'reading-voice-warm.js', 'reading-voices.js', 'reading-word-clips.js', 'reading-words.js', 'release-check.js', 'resize-observers.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-plan.js', 'solve-planner-table.js', 'solve-planner.js', 'solve-sound.js', 'solve-sound-judge.js', 'solve-stage.js', 'solve-submit-ledger.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-arrival.js', 'word-quest-celebration.js', 'word-quest-pattern.js', 'word-quest-settings.js', 'word-quest.css', 'solve-stage.js', 'word-stage.js', 'word-quest.js'],
   },
   'count-quest.html': {
     bootArea: 'quest',
     bootSuites: [],
-    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-arrival.js', 'count-entry-display.js', 'count-next.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'count-seed.js', 'counting-alpha.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-clip-preload.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-plan.js', 'solve-planner-table.js', 'solve-planner.js', 'solve-sound.js', 'solve-sound-judge.js', 'solve-stage.js', 'solve-submit-ledger.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
+    loads: ['addition-engine.js', 'adult-nav.css', 'adult-nav.js', 'brand-footer.css', 'brand-footer.js', 'cancellation-engine.js', 'celebration-fallback.js', 'count-arrival.js', 'count-entry-display.js', 'count-next.js', 'count-quest-pattern.js', 'count-pad.js', 'count-quest.css', 'count-quest.js', 'count-seed.js', 'counting-alpha.js', 'counting-bank.js', 'counting-base.css', 'counting-cars.js', 'counting-decode.js', 'counting-numbers.js', 'counting-session.js', 'counting-voices.js', 'depth.css', 'holiday-effects.js', 'holiday-engine.js', 'little-treasures-controls.js', 'little-treasures.css', 'little-treasures-quest.js', 'little-treasures-registry.js', 'mathachoo-harmony.css', 'no-zoom.js', 'number-pad.css', 'pattern-play.js', 'pattern-state.js', 'pattern-units.js', 'pattern-victories.js', 'power-of-ten.css', 'power-of-ten.js', 'profiles.js', 'quest-audio.js', 'quest-celebration.css', 'quest-celebration.js', 'quest-clip-preload.js', 'quest-pattern-entry.js', 'quest-progression.js', 'quest-range.js', 'quest-shared.css', 'quest-songs.js', 'reading-rotation.js', 'release-check.js', 'resize-observers.js', 'seasonal-calendar.js', 'solve-clarity.css', 'solve-framing.js', 'solve-party.js', 'solve-pattern-host.js', 'solve-session.js', 'solve-plan.js', 'solve-planner-table.js', 'solve-planner.js', 'solve-sound.js', 'solve-sound-judge.js', 'solve-stage.js', 'solve-submit-ledger.js', 'telemetry-registry.js', 'telemetry-ui.js', 'telemetry.js', 'word-quest-celebration.js', 'word-quest-settings.js'],
   },
 };
 
@@ -888,6 +895,190 @@ const TYPE_GATE_FILES = [
   'scripts/tsconfig.quest-range.json',
   'scripts/tsconfig.profiles.json',
   'scripts/check-types.cjs',
+];
+
+// ---------------------------------------------------------------------
+// CONTRACT-FIRST STEP 1 — REPORT-ONLY DATA (2026-12-31).
+//
+// The declarations below are DATA for the contract-first design's
+// report mode (scripts/contract-report.cjs) ONLY. They are not read
+// by resolveFile / resolveChangeSet or by any selection path, and
+// they change no selection: the selector's behaviour is byte-for-
+// byte what it was before this section existed. Step 1 exists to
+// MEASURE, on real history, what contract-first selection would
+// pick, before any step-2 proposal may touch selection itself.
+//
+// CORE scope: the shared Solve core modules — the quest-* shared
+// factories, the solve-* shared machinery, win-sequence, the road-*
+// trio, grouping, the prediction engine and the quantity
+// annotations, exactly as the quest area above declares them — and
+// the suites that test those modules DIRECTLY (a suite whose
+// subject is a core module itself, not a page that loads it).
+//
+// CONTRACT scopes: one entry per registry contract. `dataFiles`
+// are the registry/data files a contract-first change would treat
+// as DATA (today they are full-suite class); `logicFiles` are the
+// files carrying that contract's checking LOGIC (its suite) — a
+// change there stays FULL, fail-safe; `suites` pin the contract;
+// `consumerAreas` are the map areas the contract registers (its
+// consumers, at area granularity); `memberFiles` are the files
+// whose behaviour the contract pins (its registered surface).
+// ---------------------------------------------------------------------
+const CORE_SCOPE = {
+  files: [
+    'grouping.js', 'prediction-engine.js',
+    'quantity-annotations.js', 'quantity-annotations.css',
+    'quest-attempt.js', 'quest-audio.js', 'quest-boot.js',
+    'quest-celebration.css', 'quest-celebration.js', 'quest-chest.js',
+    'quest-clip-preload.js', 'quest-counting.js', 'quest-dom.js',
+    'quest-emphasis.js', 'quest-geometry.js', 'quest-grouping.js',
+    'quest-keypad.js', 'quest-pattern-entry.js', 'quest-planners.js',
+    'quest-prediction.js', 'quest-preview-early.js', 'quest-preview.js',
+    'quest-progression.js', 'quest-range.js', 'quest-resize.js',
+    'quest-shared.css', 'quest-solve-routes.js', 'quest-song-dance.js',
+    'quest-songs.js', 'quest-sounds.js', 'quest-stage.js',
+    'quest-status.js', 'quest-storage.js', 'quest-super.js',
+    'road-controls.js', 'road-motion.js', 'road-transit.js',
+    'road-scene.css',
+    'solve-clarity.css', 'solve-framing.js', 'solve-party.js',
+    'solve-pattern-host.js', 'solve-plan.js', 'solve-planner-table.js',
+    'solve-planner.js', 'solve-session.js', 'solve-sound-judge.js',
+    'solve-sound.js', 'solve-stage.js', 'solve-submit-ledger.js',
+    'win-sequence.js', 'celebration-fallback.js',
+    'pattern-victories.js', 'pattern-units.js', 'pattern-state.js',
+    'pattern-play.js',
+  ],
+  suites: [
+    'adaptive-patterns.test.cjs', 'boundary-landings.test.cjs',
+    'celebration-container.test.cjs',
+    'celebration-next-at-start.test.cjs',
+    'celebration-reliability.test.cjs', 'durable-restore.test.cjs',
+    'floor-discard.test.cjs', 'gate-clear.test.cjs',
+    'grouping.test.cjs', 'grouping-transitions.test.cjs',
+    'here-to-stay.test.cjs', 'idle-restore.test.cjs',
+    'keypad-answer-speaker.test.cjs', 'keypad-digit-speech.test.cjs',
+    'keypad-modal.test.cjs', 'liveness-invariant.test.cjs',
+    'pattern-play.test.cjs', 'pattern-victories.test.cjs',
+    'phase-visibility.test.cjs', 'place-value-highlight.test.cjs',
+    'prediction-engine.test.cjs', 'quantity-annotations.test.cjs',
+    'quest-audio-policy.test.cjs', 'quest-celebration.test.cjs',
+    'quest-clip-preload.test.cjs', 'quest-geometry.test.cjs',
+    'quest-grouping.test.cjs', 'quest-prediction.test.cjs',
+    'quest-progression.test.cjs', 'quest-range.test.cjs',
+    'road-controls.test.cjs', 'road-motion.test.cjs',
+    'road-scene.test.cjs', 'road-transit-bounded-finish.test.cjs',
+    'solve-acceptance.test.cjs', 'solve-clarity.test.cjs',
+    'solve-handoff.test.cjs', 'solve-plan.test.cjs',
+    'solve-planner.test.cjs', 'solve-stage-math.test.cjs',
+    'solve-stage.test.cjs', 'song-list.test.cjs',
+    'still-ten.test.cjs', 'stuck-next-recovery.test.cjs',
+    'ten-in-one.test.cjs',
+  ],
+};
+
+// Files carrying SELECTOR / contract-checking logic: a change to
+// any of them is FULL under contract-first too (fail-safe).
+const CONTRACT_LOGIC_FILES = [
+  'scripts/test-map.cjs', 'scripts/affected-tests.cjs',
+  'scripts/run-tests.cjs', '.github/workflows/deploy-pages.yml',
+];
+
+const CONTRACT_SCOPES = [
+  {
+    name: 'twin-parity',
+    dataFiles: ['twin-parity-registry.cjs'],
+    logicFiles: ['twin-parity.test.cjs'],
+    suites: ['twin-parity.test.cjs'],
+    consumerAreas: ['addition', 'cancellation'],
+    // The two controllers, plus every shared module the registry
+    // names as a `shared` entry's home (sharedIn).
+    memberFiles: [
+      'addition-quest.js', 'cancellation-quest.js',
+      'quest-dom.js', 'quest-sounds.js', 'quest-resize.js',
+      'quest-storage.js', 'quest-attempt.js', 'quest-prediction.js',
+      'quest-chest.js', 'quest-keypad.js', 'quest-counting.js',
+      'quest-boot.js', 'quest-planners.js', 'quest-super.js',
+      'quest-pattern-entry.js', 'quest-emphasis.js',
+      'quest-solve-routes.js', 'quest-status.js',
+      'quest-song-dance.js', 'win-sequence.js',
+    ],
+  },
+  {
+    name: 'stylesheet-parity',
+    dataFiles: ['stylesheet-parity-registry.cjs'],
+    logicFiles: ['stylesheet-parity.test.cjs'],
+    suites: ['stylesheet-parity.test.cjs'],
+    consumerAreas: ['addition', 'cancellation'],
+    memberFiles: [
+      'addition-quest.css', 'cancellation-quest.css',
+      'quest-shared.css',
+    ],
+  },
+  {
+    name: 'storage',
+    dataFiles: ['storage-registry.cjs'],
+    logicFiles: ['storage-registry.test.cjs'],
+    suites: ['storage-registry.test.cjs'],
+    // The registry's own site list spans every gameplay area plus
+    // the site and seasonal areas — this is the widest contract.
+    consumerAreas: [
+      'addition', 'cancellation', 'explore', 'power', 'quest',
+      'seasonal', 'site',
+    ],
+    // The registry entries' site/validator files, as declared in
+    // storage-registry.cjs itself.
+    memberFiles: [
+      'addition-quest.js', 'adult-nav.js', 'cancellation-quest.js',
+      'free-play-controller.js', 'holiday-engine.js', 'index.html',
+      'power-of-ten.js', 'prediction-engine.js', 'profiles.js',
+      'quest-attempt.js', 'quest-audio.js', 'quest-clip-preload.js',
+      'quest-progression.js', 'quest-storage.js', 'release-check.js',
+      'scripts/seasonal/error-trap.js',
+      'scripts/seasonal/seasonal-clock.js', 'solve-session.js',
+      'solve-sound-judge.js', 'telemetry.js',
+    ],
+  },
+  {
+    name: 'pressable',
+    dataFiles: ['pressable-registry.cjs'],
+    logicFiles: ['pressable-contract.test.cjs'],
+    suites: ['pressable-contract.test.cjs'],
+    // The registry's PAGES list: every user-facing page.
+    consumerAreas: [
+      'addition', 'cancellation', 'explore', 'quest', 'site',
+    ],
+    // The sheets whose selectors the registry claims, across the
+    // registered pages.
+    memberFiles: [
+      'addition-quest.css', 'adult-nav.css', 'brand-footer.css',
+      'cancellation-quest.css', 'count-quest.css',
+      'counting-worlds.css', 'depth.css', 'free-play.css',
+      'install.css', 'inverse-quest.css', 'keypad-modal.css',
+      'little-treasures.css', 'mathachoo-harmony.css',
+      'number-pad.css', 'power-of-ten.css', 'quest-shared.css',
+      'road-scene.css', 'shape-quest.css', 'solve-clarity.css',
+      'storybook.css', 'word-quest.css',
+    ],
+  },
+  {
+    name: 'ui-contracts',
+    dataFiles: ['ui-contracts.cjs'],
+    logicFiles: [],
+    // The suites that consume the shared navigation contract.
+    suites: [
+      'addition-rendered.test.cjs', 'addition-ui.test.cjs',
+      'cancellation-map.test.cjs',
+    ],
+    consumerAreas: ['addition', 'cancellation'],
+    // The shared navigation module and the pages whose navigation
+    // the contract asserts.
+    memberFiles: [
+      'adult-nav.js', 'adult-nav.css', 'index.html', 'games.html',
+      'addition-quest.html', 'cancellation-quest.html',
+      'free-play.html', 'word-quest.html', 'count-quest.html',
+      'shape-quest.html',
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------
@@ -968,6 +1159,11 @@ const NON_WORKFLOW_CHECKS = [
     name: 'scripts/check-publication.cjs',
     scope: 'pre-push, manual (AGENTS.md publishing rule)',
     reason: 'scans the exact staged content and outbound text an agent is about to publish — a set CI never sees. Its behaviour is inventory-covered by publication-safety.test.cjs; the scan itself stays manual because its input is the act of publishing, not a tree',
+  },
+  {
+    name: 'scripts/contract-report.cjs',
+    scope: 'local, manual report (contract-first Step 1 proof)',
+    reason: 'report-only Step 1 tool: prints the actual selection beside the contract-first selection the CORE_SCOPE / CONTRACT_SCOPES data above would pick, for a given change set. It is never imported by the selector and changes no selection; its data declarations are inventory-covered by affected-tests.test.cjs, which is what CI runs',
   },
   {
     name: 'scripts/counting-lane-occlusion.cjs',
@@ -1112,4 +1308,8 @@ module.exports = {
   NON_WORKFLOW_CHECKS, TOP_LEVEL_ALLOWED, siloAreaFor, topLevelViolations,
   isSuiteFile, isDocsFile,
   resolveFile, resolveChangeSet,
+  // Report-only Step 1 data (see the section above): exported for
+  // scripts/contract-report.cjs and the map lock; NOT used by any
+  // selection path in this file.
+  CORE_SCOPE, CONTRACT_SCOPES, CONTRACT_LOGIC_FILES,
 };

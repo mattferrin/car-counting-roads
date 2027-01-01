@@ -274,8 +274,9 @@ function wiring() {
   for (const game of ['addition', 'cancellation']) {
     const js = read(game + '-quest.js');
     ok(js.includes('celebrationSong: {'), game + ': createController receives the celebrationSong hook');
-    ok(js.includes('play: function () { return questAudio.playLookAgain(); }'),
-      game + ': hook play is the Look Again transport');
+    ok(js.includes("window.QuestSongs.frameFor(powerChallenge ? 'power' : 'standard')") &&
+       js.includes("closingKey === 'look-again' ? questAudio.playLookAgain() : null"),
+      game + ': hook play is the Look Again transport, read through the frame table (quest-songs.js FRAME, 2026-12-31 — every kind names look-again today)');
     ok(js.includes('isPlaying: function () { return questAudio.lookAgainPlaying(); }'),
       game + ': hook isPlaying is the Look Again transport');
     ok(js.split('celebration.playCelebrationSong()').length - 1 === 1,

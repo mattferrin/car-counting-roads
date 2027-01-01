@@ -1268,6 +1268,7 @@ function assertHorizontalGrammar(stage) {
       node.getBoundingClientRect = () =>
         rect(40 + shiftX + (i % 2) * 32, 100 + shiftY + Math.floor(i / 2) * 36, 30, 30);
     });
+    w.eval(fs.readFileSync('resize-observers.js', 'utf8'));
     w.eval(fs.readFileSync('quantity-annotations.js', 'utf8'));
     const event = { direction: 'decompose',
       parts: [{ value: 2, ids: [0, 1] }, { value: 2, ids: [2, 3] }],

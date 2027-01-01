@@ -164,6 +164,15 @@ const ENTRIES = [
   "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): $all was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "annotationRects",
+  "kind": "addition-only",
+  "counts": {
+   "addition": 1,
+   "cancellation": 0
+  },
+  "reason": "Cached board geometry (Stage 1, 2026-12-31): derives the quantity-annotation view's board-object rects from the remembered AdditionLayout plan for its measureObjects hook. Addition-only because cancellation's annotation is the membership-lanes view, whose marks track members through flights and keep live measurement by design (declared in quantity-annotations.js)."
+ },
+ {
   "name": "answerEntered",
   "kind": "shared",
   "counts": {
@@ -803,8 +812,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-keypad.js",
-  "sharedHash": "2499d47a22384b12",
-  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): keypadPress was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash re-pinned for the 2026-12-24 dialog rule: the 'ok' branch now lands the closeSongWindows claim at the commitment itself (a parseable guess from a manually opened visit; the factory's keypadVisitAutoOpen slot, written only by openKeypad, carries how the visit began), so an uncommitted keypad visit consumes no song while a committed answer's flow is unchanged. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "0a560b94c8a03298",
+  "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): keypadPress was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash re-pinned for the 2026-12-24 dialog rule: the 'ok' branch now lands the closeSongWindows claim at the commitment itself (a parseable guess from a manually opened visit; the factory's keypadVisitAutoOpen slot, written only by openKeypad, carries how the visit began), so an uncommitted keypad visit consumes no song while a committed answer's flow is unchanged. Hash re-pinned 2026-12-31 for digit speech: the digit branch now calls speakTappedDigit (registered shared in this file) on every tap, before the length-cap check, so repeats and capped taps speak the tapped digit's name while composition, Delete and Enter behaviour are byte-for-byte the bodies they were. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "lifeMark",
@@ -1194,6 +1203,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): replenishAttemptsAfterSuccessfulMove was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "restRectsFor",
+  "kind": "declared-difference",
+  "counts": {
+   "addition": 1,
+   "cancellation": 1
+  },
+  "reason": "Cached board geometry (Stage 1, 2026-12-31): both bodies derive a batch of objects' rest rects from the current step's layout plan plus one grid-origin read — the per-object getBoundingClientRect calls they replace were forcing whole-scene style recalculations per move on the floor tablet. The bodies differ because the board modules differ: addition projects AdditionLayout.plan through its displaySlots and geometryFor (ones-label rows); cancellation projects CancellationLayout.plan through CancellationBoard.activeSlots/activeGeometry. An id the plan does not place falls back to a live read in both.",
+  "addHash": "5ec3c17c1a3a9b2b",
+  "canHash": "ae89f7cfd8ac3843"
+ },
+ {
   "name": "resetCounting",
   "kind": "shared",
   "counts": {
@@ -1203,6 +1223,17 @@ const ENTRIES = [
   "sharedIn": "quest-counting.js",
   "sharedHash": "ee65dbfe068eccbe",
   "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): resetCounting was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
+  "name": "retainOrder",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "c63aef80702653ea",
+  "reason": "Single-source in quest-dom.js (retained scene, Stage 2, 2026-12-31): the write-on-change child-order keeper both controllers' board layouts route through, so a layout pass leaves stationary pieces standing — no remove/re-insert churn on the retained scene. It lives in the QuestDom factory (leaf DOM, no live state). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "roadScene",
@@ -1260,6 +1291,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): setCaption was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "setData",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "127ffef11856094c",
+  "reason": "Single-source in quest-dom.js (retained scene, Stage 2, 2026-12-31): the write-on-change dataset door both controllers' board layouts route through, so a layout pass never dirties a stationary piece's style with a value it already carries. It lives in the QuestDom factory (leaf DOM, no live state). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
   "name": "setIntroCaption",
   "kind": "shared",
   "counts": {
@@ -1269,6 +1311,17 @@ const ENTRIES = [
   "sharedIn": "quest-dom.js",
   "sharedHash": "847aff55f571b272",
   "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): setIntroCaption was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
+  "name": "setStyle",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "6e68939bc63c859e",
+  "reason": "Single-source in quest-dom.js (retained scene, Stage 2, 2026-12-31): the write-on-change inline-style door both controllers' board layouts route through, so a layout pass never dirties a stationary piece's style with a value it already carries. It lives in the QuestDom factory (leaf DOM, no live state). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "setPhase",
@@ -1390,6 +1443,17 @@ const ENTRIES = [
   "sharedIn": "quest-keypad.js",
   "sharedHash": "2736c0b946fa2183",
   "reason": "Single-source in quest-keypad.js since the 2026-12-24 twin-controller unification (slice 8, keypad + speaker): speakEnteredNumber was byte-identical in both controllers; it now lives in the QuestKeypad factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored bodies, so no call timing changes — with the PredictionEngine, the hosting controller's QuestAttempt and QuestPrediction instances and its QuestAudio transport passed as stable values, the QuestDom helpers (iconHtml, enteredNumberFrags) passed as values, and updateChoiceState apply-wrapped; speakerSpeaking and speakerAudioToken are factory instance state, read and written only by these functions (the resizeFrame/attemptAudioToken precedent). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
+  "name": "speakTappedDigit",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-keypad.js",
+  "sharedHash": "9b987deaaecfb641",
+  "reason": "Single-source in quest-keypad.js since 2026-12-31 (digit speech, Matt: the Arithmetic keypad was silent while the Count pad speaks every tapped number — hearing-never-ends closed on this pad): speakTappedDigit is new code born in the QuestKeypad factory, never a controller body; keypadPress (its only caller) invokes it on every digit tap, before the length-cap check, and it speaks the single num-<digit> clip in the exercise's attempt voice through the same playFragment door and noSpeechFallback contract as speakEnteredNumber, after a stopSpeech cut at the shared door so a tap supersedes whatever is sounding (including the speaker's whole-number utterance, whose latch the cut releases). It reads live state only through the factory's existing deps accessors and the QuestAudio transport passed as stable values, and holds no state of its own. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "stale",
@@ -1761,7 +1825,7 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten dominance fix: the song hook gained a sounding entry (the transport's powerSounding, read by the lesson's own tone gate) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten cue dance: the song hook gained a cues entry (the transport's declared POWER_CUES choreography data) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Super Mystery promise screen: the attempt view gained the identical peekBtn (#keypad-peek) option in both bodies, and the keypad Peek button wiring (revealSuperObjects while superHidden) landed identically in both bodies beside the keypad-close wiring; the declared difference itself is unchanged. Re-pinned again 2026-12-29 for the unified Solve session: the Next handler gained the identical clean-boundary handoff call in both bodies (SolveSession.advanceFrom before the fresh draw), differing only by the page filename each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-30 for the Make a Ten replay split: the song hook's playSong / playingSong / fadeSong entries now pass the quest's operation name to the transport's power surfaces (the replay sings only its own operation's part of the recording), identically in both bodies apart from the operation name each passes; the declared difference itself is unchanged. Re-pinned 2026-12-30 (Solve Stage PR 2): the boot tail's pattern-entry attempt and gate release now route through the page's QuestStage (commitEntry/settleEntry) when one is loaded — the direct releaseInitialPresentation call remains only as the no-Stage harness fallback — and the fresh inverse deal names the 'inverse-direct' spec source. Re-pinned 2026-12-30 (transition ruling, F2): the Next handler's inverse stage-2 branch changed identically in both bodies — the stage-2 deal now happens AT the tap (the restore became the committed spec's opening presentation inside pair.advance), with the handler arming animating + the 'restoring' phase after a successful deal and settling to 'complete' on a refused one; the declared difference itself is unchanged. Re-pinned 2026-12-31 (leave door): the review advance and the pattern return visit gained the identical leaveSongWindows call beside stopSpeech, and the pagehide handler gained it too, identically in both bodies; the declared difference itself is unchanged. Re-pinned 2026-12-30 (planner recovery): the served report is guarded on the exercise record standing — on the pattern step's Next the completed exercise is already settled and the slot is empty, so the report is absent there and the plan settles the deal as dealt; identically in both bodies, the declared difference itself unchanged. Re-pinned 2026-12-31 (sound reliability): the sound-toggle handler's unmute branch became the transport's recoverSound() door (the reset — close and replace a wedged context, re-prove on a running, advancing clock) in place of the plain resume sequence that could never clear an iOS interrupted context, identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-31 (tap-to-end widening): the start-song tap-to-end listener's trigger became the interaction itself — any tap fades the sounding opening song — instead of only taps inside a <button> element (the board's own surfaces, cars and counting/quantity cards, are plain elements; a tap on the \"20\" card left the song playing on device), the sound-toggle pending exemption unchanged, identically in both bodies; the declared difference itself is unchanged. Re-pinned 2026-12-31 (Arrival Phases): the sound-toggle mute branch lost its stopSongDance call (the dance is gone with the arrival song) and the tap-to-end listener gained the pattern-visit exemption (a visit is the song\u2019s home now; taps there are pattern selection, and only leaving the visit or muting ends it), identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-31 (Arrival Phases, tap-to-end order): inside the listener, the sound-toggle-while-sounding fade now runs BEFORE the pattern-visit exemption — a toggle tap on a sounding visit song must still fade it (the 2026-12-24 first-exercise rule), while every other tap on the visit stays exempt — identically in both bodies; the declared difference itself is unchanged.",
+  "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten dominance fix: the song hook gained a sounding entry (the transport's powerSounding, read by the lesson's own tone gate) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten cue dance: the song hook gained a cues entry (the transport's declared POWER_CUES choreography data) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Super Mystery promise screen: the attempt view gained the identical peekBtn (#keypad-peek) option in both bodies, and the keypad Peek button wiring (revealSuperObjects while superHidden) landed identically in both bodies beside the keypad-close wiring; the declared difference itself is unchanged. Re-pinned again 2026-12-29 for the unified Solve session: the Next handler gained the identical clean-boundary handoff call in both bodies (SolveSession.advanceFrom before the fresh draw), differing only by the page filename each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-30 for the Make a Ten replay split: the song hook's playSong / playingSong / fadeSong entries now pass the quest's operation name to the transport's power surfaces (the replay sings only its own operation's part of the recording), identically in both bodies apart from the operation name each passes; the declared difference itself is unchanged. Re-pinned 2026-12-30 (Solve Stage PR 2): the boot tail's pattern-entry attempt and gate release now route through the page's QuestStage (commitEntry/settleEntry) when one is loaded — the direct releaseInitialPresentation call remains only as the no-Stage harness fallback — and the fresh inverse deal names the 'inverse-direct' spec source. Re-pinned 2026-12-30 (transition ruling, F2): the Next handler's inverse stage-2 branch changed identically in both bodies — the stage-2 deal now happens AT the tap (the restore became the committed spec's opening presentation inside pair.advance), with the handler arming animating + the 'restoring' phase after a successful deal and settling to 'complete' on a refused one; the declared difference itself is unchanged. Re-pinned 2026-12-31 (leave door): the review advance and the pattern return visit gained the identical leaveSongWindows call beside stopSpeech, and the pagehide handler gained it too, identically in both bodies; the declared difference itself is unchanged. Re-pinned 2026-12-30 (planner recovery): the served report is guarded on the exercise record standing — on the pattern step's Next the completed exercise is already settled and the slot is empty, so the report is absent there and the plan settles the deal as dealt; identically in both bodies, the declared difference itself unchanged. Re-pinned 2026-12-31 (sound reliability): the sound-toggle handler's unmute branch became the transport's recoverSound() door (the reset — close and replace a wedged context, re-prove on a running, advancing clock) in place of the plain resume sequence that could never clear an iOS interrupted context, identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-31 (tap-to-end widening): the start-song tap-to-end listener's trigger became the interaction itself — any tap fades the sounding opening song — instead of only taps inside a <button> element (the board's own surfaces, cars and counting/quantity cards, are plain elements; a tap on the \"20\" card left the song playing on device), the sound-toggle pending exemption unchanged, identically in both bodies; the declared difference itself is unchanged. Re-pinned 2026-12-31 (Arrival Phases): the sound-toggle mute branch lost its stopSongDance call (the dance is gone with the arrival song) and the tap-to-end listener gained the pattern-visit exemption (a visit is the song\u2019s home now; taps there are pattern selection, and only leaving the visit or muting ends it), identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-31 (Arrival Phases, tap-to-end order): inside the listener, the sound-toggle-while-sounding fade now runs BEFORE the pattern-visit exemption — a toggle tap on a sounding visit song must still fade it (the 2026-12-24 first-exercise rule), while every other tap on the visit stays exempt — identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-31 (merge with Power frame songs): the celebration song binding reads the kind\u2019s closing song from the one declared frame table (quest-songs.js FRAME) instead of naming playLookAgain directly — every kind names look-again today, so the played song is unchanged — identically in both bodies; the declared difference itself is unchanged.",
   "addHash": "c1301151bd524c88",
   "canHash": "53d1691f7193e8ee"
  },
@@ -1772,9 +1836,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Same job, different board modules: addition plans via AdditionLayout and display slots and paints the need slots; cancellation plans via AdditionBoard active slots/geometry, lays out the corridor and paints the borrow cue.",
-  "addHash": "196b7af9b603fb65",
-  "canHash": "fd9b06aef459ff7c"
+  "reason": "Same job, different board modules: addition plans via AdditionLayout and display slots and paints the need slots; cancellation plans via AdditionBoard active slots/geometry, lays out the corridor and paints the borrow cue. Re-pinned 2026-12-31 (retained scene, Stage 2): both bodies route every style/dataset write through the QuestDom write-on-change door (setStyle/setData), and addition additionally keeps grid child order through retainOrder instead of re-appending every object on every pass, so a layout pass leaves stationary pieces untouched. What is drawn is unchanged; the declared difference itself is unchanged.",
+  "addHash": "36035dde6abaaedd",
+  "canHash": "4e5e532c0b0b4269"
  },
  {
   "name": "liftObjects",
@@ -1783,9 +1847,18 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Core flight choreography differs: addition lifts the moving set inside its grid for a transfer; cancellation lifts nodes into corridor slots and returns a landed promise exposing start().",
-  "addHash": "77d5daee1b2bd0ca",
-  "canHash": "cb639c2152201527"
+  "reason": "Core flight choreography differs: addition lifts the moving set inside its grid for a transfer; cancellation lifts nodes into corridor slots and returns a landed promise exposing start(). Re-pinned 2026-12-31 (cached board geometry, Stage 1): both bodies stopped measuring every lifted node — addition takes the caller's plan-derived rects (restRectsFor) with a live-read fallback and remembers the wrap's union rect in document coordinates for the beat flights; cancellation derives its sources from restRectsFor plus any recorded separation offset. What is drawn is unchanged; the declared difference itself is unchanged.",
+  "addHash": "ddea85c3132079f0",
+  "canHash": "6d490fd71ad8573a"
+ },
+ {
+  "name": "liftSourceRects",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Cancellation lift helper (cached board geometry, Stage 1, 2026-12-31): the lifting objects' source rects from restRectsFor plus any recorded separation offset. Cancellation-only because the separation offset it folds in exists only in the cancellation move; addition passes its plan-derived rects into liftObjects directly."
  },
  {
   "name": "movesRemain",
@@ -1835,8 +1908,8 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged. Re-declared 2026-12-26 (inverse stage cues): both bodies gained the identical one-line cue in the shared pair branch — at a stage's first counted move (stepIndex 0) the pair move awaits the shared inversePhraseMoment (quest-song-dance.js) for the stage's operation, so the direction phrase sounds and ends before the move counts; the pair move itself and every other behaviour are unchanged, and the declared difference itself is unchanged. Re-declared again 2026-12-26 (inverse song redesign, Matt): the first-move-only cue is replaced identically in both bodies by the per-beat cue — the pair move's hooks now carry beforeBeat, awaited by the shared counting flow before every counted beat (the phrase sounds, then that beat moves and counts; the starting number is the initial pair, not a beat, and counts first with no phrase) — and the pair branch's stage-completion block now first awaits the shared inverseStageEndMoment (the stage's label, then its whole segment) ahead of the exercise's own completion; the declared difference itself is unchanged. Re-declared 2026-12-31 (Still Ten countable emphasis): the cancellation body additionally clears any sounding Still Ten unit emphasis at move start and arms the opened-ten capture beside the existing Still Ten gate; the addition body and the declared difference itself are unchanged.",
-  "addHash": "955aaf16c22ce642",
+  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged. Re-declared 2026-12-26 (inverse stage cues): both bodies gained the identical one-line cue in the shared pair branch — at a stage's first counted move (stepIndex 0) the pair move awaits the shared inversePhraseMoment (quest-song-dance.js) for the stage's operation, so the direction phrase sounds and ends before the move counts; the pair move itself and every other behaviour are unchanged, and the declared difference itself is unchanged. Re-declared again 2026-12-26 (inverse song redesign, Matt): the first-move-only cue is replaced identically in both bodies by the per-beat cue — the pair move's hooks now carry beforeBeat, awaited by the shared counting flow before every counted beat (the phrase sounds, then that beat moves and counts; the starting number is the initial pair, not a beat, and counts first with no phrase) — and the pair branch's stage-completion block now first awaits the shared inverseStageEndMoment (the stage's label, then its whole segment) ahead of the exercise's own completion; the declared difference itself is unchanged. Re-declared 2026-12-31 (Still Ten countable emphasis): the cancellation body additionally clears any sounding Still Ten unit emphasis at move start and arms the opened-ten capture beside the existing Still Ten gate; the addition body and the declared difference itself are unchanged. Re-declared 2026-12-31 (cached board geometry, Stage 1): the addition body now takes its source rects from restRectsFor and keeps them current through the preview/scroll shifts by translating them with the same deltas instead of re-measuring, passes them into liftObjects, reads the framing wrappers and the signal anchor from the wrappers' remembered document rects, passes the refreshed destination origin into onesRowRect, and derives landed offsets from the flight ends startBeatFlight records; the cancellation body and the declared difference itself are unchanged.",
+  "addHash": "772b9669d1490d49",
   "canHash": "1014d6a9a7c69c24"
  },
  {
@@ -1945,9 +2018,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Signal flight differs: addition flies a signal between explicit rects under a phase variant; cancellation flies from the picked objects’ centroid with glowFor(amount) and a guarded removal.",
+  "reason": "Signal flight differs: addition flies a signal between explicit rects under a phase variant; cancellation flies from the picked objects’ centroid with glowFor(amount) and a guarded removal. Re-pinned 2026-12-31 (cached board geometry, Stage 1): the cancellation body takes the picked objects' union from restRectsFor per side instead of measuring each picked object (the signal fires at move start, with every picked object at its plan slot); the addition body and the declared difference itself are unchanged.",
   "addHash": "e890b5dfb58fe34c",
-  "canHash": "d0224df6e3f2607e"
+  "canHash": "4adaeaa5e5758df5"
  },
  {
   "name": "showVictory",
@@ -1978,8 +2051,8 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Counting beat flights differ: addition flies units along the road via flyRoad with beat variants; cancellation lifts per-side pairs through liftObjects with denomination timing.",
-  "addHash": "1148eec7b854f0fb",
+  "reason": "Counting beat flights differ: addition flies units along the road via flyRoad with beat variants; cancellation lifts per-side pairs through liftObjects with denomination timing. Re-pinned 2026-12-31 (cached board geometry, Stage 1): the addition body places each unit's start centre from its wrapper's remembered document rect (plus the unit's own lift offsets) instead of measuring every unit per beat, and records each unit's flight end for the landing derivation; the cancellation body and the declared difference itself are unchanged.",
+  "addHash": "f251b722dc9e6ebc",
   "canHash": "3afe5da9c1800f6a"
  },
  {

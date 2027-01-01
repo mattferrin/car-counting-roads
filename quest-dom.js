@@ -8,7 +8,21 @@
  * userScrolledRecently), sleep, vibrate, the Little Treasures
  * icon helpers, the choice-badge builders, the caption writers
  * and the entered-number fragment splitter. These were
- * byte-identical in both controllers.
+ * byte-identical in both controllers. The retained-scene write
+ * door (setStyle / setData / retainOrder, Stage 2, 2026-12-31)
+ * lives here too: it is the same leaf-DOM kind, it serves both
+ * controllers' board layouts, and a private copy in either
+ * controller would re-fork the write discipline it exists to
+ * keep single. The discipline itself: on the ~1,700-node Solve
+ * scene, a style or dataset write whose value is already in
+ * place still dirties the element's style, and the dirt is
+ * repaid as a whole-scene style recalculation at the next
+ * geometry read — Stage 0's floor pin traced the per-move
+ * pause to exactly that churn. The door writes only on change
+ * (and re-orders children only when their order differs), so
+ * a layout pass leaves stationary pieces untouched; what is
+ * drawn is unchanged — the same values land in the same
+ * order — only the redundant writes are skipped.
  *
  * Dependency-free by design: this module imports nothing and
  * reads no other shared module — only DOM/window globals and,
@@ -54,6 +68,28 @@
       return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
     function userScrolledRecently() { return Date.now() - deps.lastUserScrollAt() < 2500; }
+
+    /* Retained-scene writes: see the header note. */
+    function setStyle(node, prop, value) {
+      if (node.style[prop] !== value) node.style[prop] = value;
+    }
+    function setData(node, key, value) {
+      var text = String(value);
+      if (node.dataset[key] !== text) node.dataset[key] = text;
+    }
+    function retainOrder(parent, nodes) {
+      var present = [];
+      var children = parent.childNodes;
+      for (var i = 0; i < children.length; i++) {
+        if (nodes.indexOf(children[i]) !== -1) present.push(children[i]);
+      }
+      var inOrder = present.length === nodes.length;
+      for (var j = 0; inOrder && j < nodes.length; j++) {
+        if (present[j] !== nodes[j]) inOrder = false;
+      }
+      if (inOrder) return;
+      nodes.forEach(function (n) { parent.appendChild(n); });
+    }
 
     /* Little Treasures artwork: local SVG icons replace native
      * decorative emoji everywhere the collection covers the use.
@@ -175,6 +211,9 @@
       vibrate: vibrate,
       reducedMotion: reducedMotion,
       userScrolledRecently: userScrolledRecently,
+      setStyle: setStyle,
+      setData: setData,
+      retainOrder: retainOrder,
       iconHtml: iconHtml,
       iconSpan: iconSpan,
       badgeIconHtml: badgeIconHtml,

@@ -65,8 +65,18 @@
       });
       doc.body.appendChild(extension);
     }
+    /* Retained-scene writes (Stage 2, 2026-12-31): a sync whose
+     * measured geometry is already written writes nothing —
+     * an unchanged style value still dirties the node's style,
+     * and on the Solve scene that dirt is repaid as a whole-
+     * scene recalculation at the next measurement. The writes
+     * below land exactly the values they always landed; only
+     * the redundant ones are skipped. */
+    function setStyleText(node, prop, text) {
+      if (node.style[prop] !== text) node.style[prop] = text;
+    }
     function syncExtension() {
-      if (!extension) return;
+      if (!extension) return null;
       var view = doc.defaultView;
       var scrollX = view ? view.scrollX || 0 : 0;
       var scrollY = view ? view.scrollY || 0 : 0;
@@ -98,25 +108,68 @@
         var lane = extensionLanes[key];
         if (!gate || !lane) return;
         var r = gate.slot.getBoundingClientRect();
-        if (!r.width) { lane.style.display = 'none'; return; }
-        lane.style.display = '';
-        lane.style.left = (r.left + r.width / 2 + scrollX - 18) + 'px';
-        lane.style.top = top + 'px';
-        lane.style.height = Math.max(0, Math.floor(height - top)) + 'px';
+        if (!r.width) { setStyleText(lane, 'display', 'none'); return; }
+        setStyleText(lane, 'display', '');
+        setStyleText(lane, 'left', (r.left + r.width / 2 + scrollX - 18) + 'px');
+        setStyleText(lane, 'top', top + 'px');
+        setStyleText(lane, 'height', Math.max(0, Math.floor(height - top)) + 'px');
       });
+      return height;
     }
 
+    /* The last sync's measured inputs (Stage 2): when a sync
+     * finds every input standing where the last sync left it,
+     * the extension measure — which hides the layer to read
+     * the body, forcing a full-page style and layout pass —
+     * is skipped entirely. Garage growth, scrolling, garland
+     * insertion and window resizes all move at least one
+     * input, so a genuine change still measures in the same
+     * sync that observes it. */
+    var lastSyncKey = null;
     function sync() {
       /* Measure against the layer itself: its containing block is the
        * nearest positioned ancestor, which need not be the host. */
       var layerRect = layer.getBoundingClientRect();
-      gates.forEach(function (gate) {
-        var r = gate.slot.getBoundingClientRect();
-        gate.el.style.left = (r.left - layerRect.left) + 'px';
-        gate.el.style.top = (r.top - layerRect.top) + 'px';
-        gate.el.style.width = r.width + 'px';
-        gate.el.style.height = r.height + 'px';
+      var rects = gates.map(function (gate) {
+        return gate.slot.getBoundingClientRect();
       });
+      gates.forEach(function (gate, i) {
+        var r = rects[i];
+        setStyleText(gate.el, 'left', (r.left - layerRect.left) + 'px');
+        setStyleText(gate.el, 'top', (r.top - layerRect.top) + 'px');
+        setStyleText(gate.el, 'width', r.width + 'px');
+        setStyleText(gate.el, 'height', r.height + 'px');
+      });
+      if (extension) {
+        var view = doc.defaultView;
+        var scrollYNow = view ? view.scrollY || 0 : 0;
+        var garland = doc.querySelector('.holiday-garland');
+        /* The body height the extension currently stands at,
+         * read with the layer visible: the layer is absolutely
+         * positioned, so it cannot inflate the body's own box,
+         * and a visible read that matches the applied height
+         * proves the hidden re-measure would land on the same
+         * value. (If a browser ever did let the layer feed the
+         * body box — the 2026-12-20 ratchet — the visible read
+         * would disagree with the applied height on every sync
+         * and the full measure would run every time, exactly
+         * as it did before this guard.) */
+        var bodyBottom = doc.body
+          ? Math.floor(doc.body.getBoundingClientRect().bottom + scrollYNow)
+          : -1;
+        var key = [
+          view ? view.scrollX || 0 : 0, scrollYNow,
+          garland ? garland.getBoundingClientRect().bottom : -1,
+          bodyBottom
+        ].concat(rects.map(function (r) {
+          return [r.left, r.top, r.width, r.height].join('/');
+        })).join('|');
+        if (key === lastSyncKey) return;
+        var applied = syncExtension();
+        lastSyncKey = applied === null || bodyBottom === applied
+          ? key : null;
+        return;
+      }
       syncExtension();
     }
 
@@ -145,13 +198,15 @@
     if (view && view.requestAnimationFrame) {
       view.requestAnimationFrame(sync);
     }
-    if (view && view.ResizeObserver) {
-      var observer = new view.ResizeObserver(sync);
-      observer.observe(host);
-      gates.forEach(function (gate) { observer.observe(gate.slot); });
-      /* Garland insertion / page growth shifts the scene without
-       * resizing host or slots; body growth is the signal. */
-      if (doc.body) observer.observe(doc.body);
+    if (view && view.ResizeObservers) {
+      var observer = view.ResizeObservers.create('road-scene', sync);
+      if (observer) {
+        observer.observe(host);
+        gates.forEach(function (gate) { observer.observe(gate.slot); });
+        /* Garland insertion / page growth shifts the scene without
+         * resizing host or slots; body growth is the signal. */
+        if (doc.body) observer.observe(doc.body);
+      }
     }
     if (view && view.addEventListener) {
       view.addEventListener('load', sync);

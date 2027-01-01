@@ -37,7 +37,26 @@
  * at the pattern step WITHOUT picking is not participating —
  * it creates no stash, appends no element (empty or
  * otherwise), and the next win counts exactly once with no
- * icon landing. */
+ * icon landing.
+ *
+ * Plus the atomic palette (Matt, 2026-12-31): the choosing
+ * palette on the pattern step painted in TWO waves — the
+ * core ten first, then the seasonal row popping in ABOVE
+ * them when the pack landed, shoving every core button down
+ * (measured +141px at 800px wide in a real-browser drive).
+ * His ruling: never show one set while the other is still
+ * loading. The gate pinned in Cases 6–9: while the seasonal
+ * lifecycle is unsettled (the loader's data-seasonal-state
+ * marker absent or 'loading', and no holiday flag), the
+ * palette renders ZERO option buttons — a neutral loading
+ * treatment stands in its space — and the first render that
+ * shows any option shows the visit's whole final set in one
+ * step. A 'failed' settle, or the 3-second bound expiring
+ * while the pack is still loading, reveals the core tray
+ * alone and freezes it for that visit; the full set joins
+ * from the next visit. (The pixel-level no-shift proof lives
+ * in the real-browser drive of the assembled slice, not in
+ * jsdom, which has no layout.) */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const PP = require('./pattern-play.js');
@@ -64,6 +83,24 @@ function registerPack(game, pack) {
 }
 function symbolHref(icon) {
   return '#lt-' + icon.replace(/\//g, '-');
+}
+/* The gate cases below steer the seasonal lifecycle through
+ * its marker (body[data-seasonal-state]). The harness loader
+ * is live and truthful — with no assembler meta tags no pack
+ * is implemented, so its state is 'none' — and it re-asserts
+ * that marker on its periodic wake and on jsdom's deferred
+ * pageshow, which can land inside a case and correct a
+ * simulated 'loading' back to 'none' before the gate's bound
+ * expires. Spend that one-off re-assertion BEFORE the visit
+ * under test: poke 'loading' and wait for the loader to
+ * correct it. (No visit is open yet, so the gate's bound
+ * expiring against this poke freezes nothing — the entry
+ * visit mints a fresh gate when it starts.) */
+async function spendLoaderReassert(game) {
+  game.d.body.dataset.seasonalState = 'loading';
+  await waitFor(() =>
+    game.d.body.dataset.seasonalState !== 'loading',
+    'the harness loader re-asserts its marker');
 }
 function assertNonEmpty(el, label) {
   assert(el, label + ': element exists');
@@ -297,9 +334,170 @@ function assertRealArt(el, icon, label) {
     } finally { game.close(); }
   }
 
+  /* Case 6 — the atomic reveal and the bound latch, one
+   * visit flow: a season still loading withholds the whole
+   * palette (zero options, the rest of the screen composed);
+   * when the 3-second bound expires the core tray reveals
+   * alone and FREEZES — the pack landing later in the same
+   * visit adds no row — and the next visit reveals the full
+   * set in one step, seasonal row first, core tray after. */
+  {
+    const game = bootEntry('addition');
+    try {
+      await spendLoaderReassert(game);
+      await toEntryScreen(game);
+      const choices = () =>
+        [...game.d.querySelectorAll('.pattern-play-choice')];
+      assert.equal(choices().length, 10,
+        'no-pack settle: the core tray is there at the entry visit');
+      assert(!game.d.querySelector('.pattern-play-palette-loading'),
+        'no-pack settle: no loading treatment once settled');
+      /* The season starts loading for this visit. (Refresh
+       * first: it restarts the loader's periodic wake a full
+       * interval out, so the wake cannot correct the simulated
+       * loading window mid-case.) */
+      game.w.HolidayFX.refresh();
+      game.d.body.dataset.seasonalState = 'loading';
+      await waitFor(() =>
+        game.d.querySelector('.pattern-play-palette-loading') &&
+        choices().length === 0,
+        'palette withheld while the season is loading');
+      assert(game.d.querySelector('.pattern-play-sequence'),
+        'while loading: the pattern row still paints, composed');
+      assert(game.d.querySelector('#new-mystery'),
+        'while loading: Next still paints, composed');
+      /* The bound expires (waitFor advances virtual time past
+       * 3s): the core tray reveals alone. */
+      await waitFor(() => choices().length === 10,
+        'the bound reveals the core tray alone');
+      /* The pack lands late, in the loader's order — the same
+       * visit must NOT gain the row. */
+      registerPack(game, 'christmas');
+      const controlsBefore = game.d.querySelector('.pattern-play-controls');
+      game.d.body.dataset.holiday = 'christmas';
+      game.d.body.dataset.seasonalState = 'active';
+      await waitFor(() => !game.d.contains(controlsBefore),
+        'the surface re-rendered after the late landing');
+      assert.equal(choices().length, 10,
+        'latched visit: a late landing adds no row this visit');
+      assert(!game.d.querySelector('.pattern-play-tray.seasonal'),
+        'latched visit: no seasonal tray this visit');
+      /* The next visit reveals the whole set in one step. */
+      clickNext(game);
+      await waitFor(() =>
+        !game.d.body.classList.contains('pattern-entry'),
+        'the first exercise started');
+      await solveByGuess(game);
+      await toPatternScreen(game);
+      assert.deepEqual(choices().map(b => b.dataset.icon),
+        [...PP.SEASONAL.christmas, ...PP.PALETTE],
+        'next visit: the full set, seasonal first, in one reveal');
+    } finally { game.close(); }
+  }
+
+  /* Case 7 — a failed settle: the palette reveals the core
+   * tray alone AT the failure (not at the loader's own 15s
+   * timeout, and not at the gate's 3s bound), and the reveal
+   * is frozen for the visit — a later recovery in the same
+   * visit changes nothing. */
+  {
+    const game = bootEntry('addition');
+    try {
+      await spendLoaderReassert(game);
+      await toEntryScreen(game);
+      const choices = () =>
+        [...game.d.querySelectorAll('.pattern-play-choice')];
+      game.w.HolidayFX.refresh();
+      game.d.body.dataset.seasonalState = 'loading';
+      await waitFor(() =>
+        game.d.querySelector('.pattern-play-palette-loading') &&
+        choices().length === 0,
+        'palette withheld while the season is loading');
+      game.d.body.dataset.seasonalState = 'failed';
+      await waitFor(() => choices().length === 10,
+        'the failure reveals the core tray alone');
+      registerPack(game, 'christmas');
+      const controlsBefore = game.d.querySelector('.pattern-play-controls');
+      game.d.body.dataset.holiday = 'christmas';
+      game.d.body.dataset.seasonalState = 'active';
+      await waitFor(() => !game.d.contains(controlsBefore),
+        'the surface re-rendered after the recovery');
+      assert.equal(choices().length, 10,
+        'failed visit: a later recovery adds no row this visit');
+      assert(!game.d.querySelector('.pattern-play-tray.seasonal'),
+        'failed visit: no seasonal tray this visit');
+    } finally { game.close(); }
+  }
+
+  /* Case 8 — the clean delayed reveal: the pack lands inside
+   * the bound, so the palette's FIRST options are the full
+   * set, in one step, and a further re-render changes neither
+   * count nor order. (Lunar pack, for order coverage of a
+   * second seasonal row.) */
+  {
+    const game = bootEntry('addition');
+    try {
+      await spendLoaderReassert(game);
+      await toEntryScreen(game);
+      const choices = () =>
+        [...game.d.querySelectorAll('.pattern-play-choice')];
+      game.w.HolidayFX.refresh();
+      game.d.body.dataset.seasonalState = 'loading';
+      await waitFor(() =>
+        game.d.querySelector('.pattern-play-palette-loading') &&
+        choices().length === 0,
+        'palette withheld while the season is loading');
+      registerPack(game, 'lunar-new-year');
+      game.d.body.dataset.holiday = 'lunar-new-year';
+      game.d.body.dataset.seasonalState = 'active';
+      await waitFor(() => choices().length === 21,
+        'the full set reveals in one step');
+      const expected = [...PP.SEASONAL['lunar-new-year'], ...PP.PALETTE];
+      assert.deepEqual(choices().map(b => b.dataset.icon), expected,
+        'the revealed set is the lunar row then the core tray');
+      /* A no-change settle pair, batched into one observer
+       * pass, re-renders without touching the set. */
+      const controlsBefore = game.d.querySelector('.pattern-play-controls');
+      game.d.body.dataset.seasonalState = 'loading';
+      game.d.body.dataset.seasonalState = 'active';
+      await waitFor(() => !game.d.contains(controlsBefore),
+        'the surface re-rendered on the settle pair');
+      assert.deepEqual(choices().map(b => b.dataset.icon), expected,
+        'after a further re-render: same count, same order');
+    } finally { game.close(); }
+  }
+
+  /* Case 9 — host-page parity: every page that loads the
+   * pattern renderer also loads the seasonal stack (calendar,
+   * engine, loader, in that order), so the gate can settle on
+   * every page that hosts a pattern step. Before this fix the
+   * Count, Word and Shapes pages loaded none of the three:
+   * their pattern steps could never show the seasonal row at
+   * all, while the quest pages showed 21 — the same session,
+   * a different set by page. */
+  {
+    const pages = ['addition-quest.html', 'cancellation-quest.html',
+      'count-quest.html', 'shape-quest.html', 'word-quest.html'];
+    for (const page of pages) {
+      const html = fs.readFileSync(page, 'utf8');
+      const at = name => html.indexOf('src="' + name + '"');
+      assert(at('power-of-ten.js') !== -1,
+        page + ': loads the pattern renderer');
+      for (const name of ['seasonal-calendar.js', 'holiday-engine.js',
+          'holiday-effects.js']) {
+        assert(at(name) !== -1, page + ': loads ' + name);
+      }
+      assert(at('seasonal-calendar.js') < at('holiday-engine.js') &&
+        at('holiday-engine.js') < at('holiday-effects.js'),
+        page + ': the seasonal stack loads in calendar, engine, loader order');
+    }
+  }
+
   console.log('Pattern Seasonal Reliability passed: cold-load ' +
     'fallback + late-pack re-render (strip, row, tray), season-' +
     'turn never-blank, Lunar New Year row end to end, celebration ' +
-    'dance never-blank, and the no-pick Next pin (no stash, no ' +
-    'element, one count, no landing).');
+    'dance never-blank, the no-pick Next pin (no stash, no ' +
+    'element, one count, no landing), and the atomic palette ' +
+    '(zero options while the season loads, one-step full reveal, ' +
+    'bound + failure latches, host-page seasonal parity).');
 })().catch(error => { console.error(error); process.exit(1); });

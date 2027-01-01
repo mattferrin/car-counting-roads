@@ -370,6 +370,8 @@ async function untouchedRestore() {
     const src = read(f);
     ok(src.includes('startExerciseSong()'),
       f + ': the tail calls the boundary with no argument');
+    ok(read('quest-keypad.js').includes('function answerEntered()'),
+      f + ': the controller can tell an entered answer from an untouched exercise (answerEntered single-source in quest-keypad.js, slice 8)');
     /* startExerciseSong is single-source in quest-song-dance.js
      * (slice 10); its pins read that module. */
     ok(!read('quest-song-dance.js').includes('resetFindOutWhyClaim'),

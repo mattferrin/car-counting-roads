@@ -644,6 +644,83 @@
      * stash or no stash. */
     var PP = root.PatternPlay || null;
     var patternVisitKey = null;
+    /* The palette's atomic-reveal gate (Matt, 2026-12-31: the
+     * pattern picker must never show one set of pieces while the
+     * other is still loading — first the core ten alone, then
+     * the holiday row popping in ABOVE them and shoving every
+     * core button down, measured at +141px on an 800px tablet).
+     * The palette therefore reveals exactly once per pattern
+     * visit, in its final form, when the seasonal lifecycle has
+     * SETTLED for this page: the holiday flag is set (a pack is
+     * active), or the loader's own settle marker
+     * (body[data-seasonal-state], written only by
+     * holiday-effects.js) reports 'none' (no pack due) or
+     * 'failed'. While the season is unsettled the palette space
+     * holds a neutral loading treatment and NO option buttons.
+     * Two freezes keep a revealed set from ever changing under
+     * a finger mid-visit: a 'failed' settle, and the bound
+     * below expiring while the pack is still loading, both
+     * reveal the core tray alone and freeze it for the rest of
+     * the visit (a pack landing later joins from the NEXT
+     * visit). A settled 'none' does not freeze: a season
+     * turning in at midnight may still repaint the palette —
+     * atomically, settled-to-settled, in one render. */
+    var PALETTE_SEASON_BOUND_MS = 3000;
+    var paletteGate = { visitKey: undefined, frozen: false,
+      boundTimer: null };
+    function clearPaletteBound() {
+      if (paletteGate.boundTimer != null) {
+        root.clearTimeout(paletteGate.boundTimer);
+        paletteGate.boundTimer = null;
+      }
+    }
+    function startPaletteBound() {
+      if (paletteGate.boundTimer != null) return;
+      var key = paletteGate.visitKey;
+      paletteGate.boundTimer = root.setTimeout(function () {
+        paletteGate.boundTimer = null;
+        if (paletteGate.visitKey !== key ||
+            paletteGate.visitKey !== patternVisitKey) return;
+        var flag = doc.body.dataset.holiday || '';
+        var state = doc.body.dataset.seasonalState || '';
+        if (flag || state === 'active' || state === 'none' ||
+            state === 'failed') { renderPatternSurface(); return; }
+        paletteGate.frozen = true;
+        renderPatternSurface();
+      }, PALETTE_SEASON_BOUND_MS);
+    }
+    /* 'full' (seasonal row + core tray), 'core' (core tray
+     * alone) or 'wait' (season unsettled: no options yet). */
+    function paletteGateDecision() {
+      if (paletteGate.visitKey !== patternVisitKey) {
+        paletteGate.visitKey = patternVisitKey;
+        paletteGate.frozen = false;
+        clearPaletteBound();
+      }
+      if (paletteGate.frozen) return 'core';
+      var flag = doc.body.dataset.holiday || '';
+      var state = doc.body.dataset.seasonalState || '';
+      if (flag || state === 'active') { clearPaletteBound(); return 'full'; }
+      if (state === 'failed') {
+        paletteGate.frozen = true;
+        clearPaletteBound();
+        return 'core';
+      }
+      if (state === 'none') { clearPaletteBound(); return 'core'; }
+      startPaletteBound();
+      return 'wait';
+    }
+    /* The honest intermediate while the season settles: a
+     * neutral loading ring in the palette's own space. It is
+     * not option-shaped and carries no fake pieces, so nothing
+     * about it can be misread as a partial or disabled set. */
+    function patternPaletteLoading() {
+      var block = doc.createElement('div');
+      block.className = 'pattern-play-palette-loading';
+      block.setAttribute('role', 'status');
+      block.setAttribute('aria-label', 'Loading pattern pieces');
+      return block;
+    }
     /* A pattern completion landed by the win being presented:
      * set by presentWin from the milestone PP.landStash
      * reports, reset at every presentWin entry, and read by
@@ -2509,8 +2586,13 @@
     /* The choosing palette, appended to the controls wrap:
      * the seasonal row first while a season is live, then the
      * core tray. Rendered only while she is choosing — see
-     * patternPlayControls for the rule. */
-    function patternPaletteTray(wrap) {
+     * patternPlayControls for the rule. includeSeasonal is the
+     * palette gate's settled decision for this visit, never a
+     * bare read of the holiday flag: an unsettled season
+     * renders no tray at all (patternPaletteLoading stands in
+     * its place), and a visit frozen core-only by the gate
+     * keeps this row out even if the flag lands late. */
+    function patternPaletteTray(wrap, includeSeasonal) {
       var tray = doc.createElement('div');
       tray.className = 'pattern-play-tray';
       tray.setAttribute('role', 'group');
@@ -2518,7 +2600,8 @@
       PP.PALETTE.forEach(function (icon) {
         tray.appendChild(patternPaletteButton(icon, false, false));
       });
-      var seasonal = PP.SEASONAL[doc.body.dataset.holiday || ''] || [];
+      var seasonal = includeSeasonal
+        ? (PP.SEASONAL[doc.body.dataset.holiday || ''] || []) : [];
       if (seasonal.length) {
         var row = doc.createElement('div');
         row.className = 'pattern-play-tray seasonal';
@@ -2573,7 +2656,11 @@
        * the same one. Redoing the selection hides the palette
        * again. So whenever the tray renders, its buttons are
        * live: a rendered-but-spent palette never occurs. */
-      if (!play.stash) patternPaletteTray(wrap);
+      if (!play.stash) {
+        var decision = paletteGateDecision();
+        if (decision === 'wait') wrap.appendChild(patternPaletteLoading());
+        else patternPaletteTray(wrap, decision === 'full');
+      }
       return wrap;
     }
     function patternPaletteButton(icon, seasonal, pickUsed) {
@@ -2968,11 +3055,18 @@
      * changes: the row appears as soon as the season lands,
      * real artwork replaces fallbacks, and a turned season's
      * row leaves with its flag. Rendering never writes the
-     * flag, so this cannot loop. */
+     * flag, so this cannot loop. The loader's settle marker
+     * (data-seasonal-state, added 2026-12-31) is observed
+     * beside the flag for the palette gate above: it is what
+     * lets an unsettled season hold the palette back and a
+     * settled one — active, none or failed — release it in a
+     * single render, where the flag alone could only ever
+     * announce the active case. Rendering never writes the
+     * marker either. */
     if (typeof MutationObserver !== 'undefined' && doc.body) {
       new MutationObserver(function () { renderPatternSurface(); })
         .observe(doc.body, { attributes: true,
-          attributeFilter: ['data-holiday'] });
+          attributeFilter: ['data-holiday', 'data-seasonal-state'] });
     }
     /* Leaving the pattern screen (Next): the visit simply
      * ends. Under the stash timing there is nothing to settle
@@ -5702,9 +5796,10 @@
         finalBoxObserver.observe(doc.body, { subtree: true, childList: true,
           attributes: true, characterData: true });
       }
-      if (root.ResizeObserver) {
-        finalBoxResizeObserver = new root.ResizeObserver(queueFinalBox);
-        finalBoxResizeObserver.observe(doc.body);
+      if (root.ResizeObservers) {
+        finalBoxResizeObserver =
+          root.ResizeObservers.create('power-final-box', queueFinalBox);
+        if (finalBoxResizeObserver) finalBoxResizeObserver.observe(doc.body);
       }
       doc.addEventListener('load', queueFinalBox, true);
       doc.addEventListener('transitionend', queueFinalBox, true);
