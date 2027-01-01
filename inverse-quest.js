@@ -1270,17 +1270,11 @@
      * is THIS head, extracted unchanged — the inverse
      * diagram is its reference and its first consumer, and
      * the geometry suites pin its output byte for byte.
-     * Kept under its name so the draw path below reads as
-     * it always has; the fallback (a headless shaft) exists
-     * only so a missing renderer can never break a lesson —
-     * the pages load arrow-render.js ahead of this module. */
-    function arrowHeadD(to, ctrl, hero) {
-      return window.ArrowRender ? window.ArrowRender.headFragment(to, ctrl, hero)
-        : { d: '', len: 0 };
-    }
+     * The animator is ArrowRender's too (drawArc): this
+     * diagram's own draw, lifted into the shared renderer
+     * so the whole app draws arrows one way. */
     function drawArrow(state, laneEl, from, to, opts) {
       const svg = arrowOverlay(laneEl);
-      const NS = svg.namespaceURI;
       const dir = opts.dir || -1;
       const midX = (from.x + to.x) / 2;
       const hi = opts.peakMax != null ? opts.peakMax : (from.laneW || 0) - 4;
@@ -1288,67 +1282,36 @@
       const bowRoom = dir < 0 ? 2 * (midX - lo) : 2 * (hi - midX);
       const bow = Math.max(0, Math.min(opts.bow, bowRoom));
       const ctrl = { x: midX + dir * bow, y: (from.y + to.y) / 2 };
-      const path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', 'M ' + from.x + ' ' + from.y +
-        ' Q ' + ctrl.x + ' ' + ctrl.y + ' ' + to.x + ' ' + to.y);
-      path.classList.add(opts.hero ? 'iv-arrow-direct' : 'iv-arrow-hop');
-      svg.appendChild(path);
-      const head = arrowHeadD(to, ctrl, opts.hero);
-      path.setAttribute('d', path.getAttribute('d') + head.d);
-      const headLen = head.len;
-      const handle = { dot: null, raf: 0 };
-      state.handles.push(handle);
-      const land = () => {
+      /* The drawn stroke itself is ArrowRender.drawArc —
+       * this diagram's own animator, lifted into the
+       * shared renderer so every drawn arrow in the app
+       * runs this same loop (Matt, 2027-01-01). The
+       * state's own dead flag stops the draw: the live
+       * arrows (above) drive this same path with their
+       * own state, and each state's draws stop when ITS
+       * owner stops it. The fallback (a headless shaft,
+       * drawn whole) exists only so a missing renderer
+       * can never break a lesson — the pages load
+       * arrow-render.js ahead of this module. */
+      if (!window.ArrowRender || !window.ArrowRender.drawArc) {
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        path.setAttribute('d', 'M ' + from.x + ' ' + from.y +
+          ' Q ' + ctrl.x + ' ' + ctrl.y + ' ' + to.x + ' ' + to.y);
+        path.classList.add(opts.hero ? 'iv-arrow-direct' : 'iv-arrow-hop');
+        svg.appendChild(path);
+        state.handles.push({ dot: null, raf: 0 });
         if (opts.onDone) opts.onDone();
-      };
-      if (!opts.duration) { land(); return; }
-      const dot = document.createElementNS(NS, 'circle');
-      dot.setAttribute('r', '5');
-      dot.classList.add('iv-dot');
-      svg.appendChild(dot);
-      handle.dot = dot;
-      /* The dot rides the line's growing end: sample the arc
-       * once into an arc-length table and walk it — no SVG
-       * geometry APIs, so the draw path behaves identically in
-       * every environment that can run the page. */
-      const samples = [];
-      let len = 0, prev = from;
-      for (let i = 1; i <= 24; i++) {
-        const t = i / 24, u = 1 - t;
-        const p = { x: u * u * from.x + 2 * u * t * ctrl.x + t * t * to.x,
-          y: u * u * from.y + 2 * u * t * ctrl.y + t * t * to.y };
-        len += Math.hypot(p.x - prev.x, p.y - prev.y);
-        samples.push({ p, at: len });
-        prev = p;
+        return;
       }
-      const pointAt = dist => {
-        for (const s of samples) {
-          if (s.at >= dist) return s.p;
-        }
-        return to;
-      };
-      path.style.strokeDasharray = String(len + headLen);
-      path.style.strokeDashoffset = String(len + headLen);
-      const raf = typeof requestAnimationFrame === 'function'
-        ? requestAnimationFrame : cb => setTimeout(() => cb(performance.now()), 16);
-      const t0 = performance.now();
-      const frame = now => {
-        /* The state's own dead flag, not the replay's
-         * identity: the live arrows (above) drive this
-         * same draw path with their own state, and each
-         * state's draws stop when ITS owner stops it. */
-        if (state.dead) return;
-        const t = Math.min(1, (now - t0) / opts.duration);
-        path.style.strokeDashoffset = String((len + headLen) * (1 - t));
-        const p = pointAt((len + headLen) * t);
-        dot.setAttribute('cx', String(p.x));
-        dot.setAttribute('cy', String(p.y));
-        if (t < 1) { handle.raf = raf(frame); return; }
-        dot.remove();
-        handle.dot = null;
-        land();
-      };
-      handle.raf = raf(frame);
+      const handle = window.ArrowRender.drawArc(svg, {
+        from, ctrl, to, hero: opts.hero,
+        pathClass: opts.hero ? 'iv-arrow-direct' : 'iv-arrow-hop',
+        dotClass: 'iv-dot',
+        duration: opts.duration || 0,
+        onDone: opts.onDone,
+        isDead: () => state.dead
+      });
+      state.handles.push(handle);
     }
     /* A landing's glow: the glow unit is the landed value's
      * REGION (Matt, 2026-12-27) — every term sharing the

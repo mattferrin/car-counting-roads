@@ -234,6 +234,8 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
    * question box behind it as aria-hidden decoration. */
   eq(doc.querySelector('#question-box .q.revealed').textContent, '60',
     'staged: the numeral stands revealed whole — in the question box');
+  eq(doc.getElementById('question-prompt').hidden, false,
+    'staged: the question STAYS standing over the revealed numeral — the answer completes it');
   eq(doc.getElementById('count-equation').hidden, true,
     'staged: the bar stays hidden at the reveal — the answer lives in the question box');
   eq(act(doc, 'ok'), null,
