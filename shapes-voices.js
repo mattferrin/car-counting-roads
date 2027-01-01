@@ -199,6 +199,7 @@
     deps = deps || {};
     var soundOn = deps.soundOn || function () { return true; };
     var getToken = deps.chantToken || function () { return 0; };
+    var popPending = false, popStamp = 0; // tapPop's first-tap deferral state
     var transport = root.CountingVoices.transport({
       soundOn: soundOn,
       chantToken: getToken,
@@ -254,35 +255,29 @@
     }
 
     /* The find-shape tap's pop (header carries why). */
-    /* The pop itself, on a context known running: the
-     * wood tick, then the demonstrated-playback report. */
+    /* The pop itself, on a context known running. */
     function soundPop(ctx) {
       woodTick(ctx);
       /* Demonstrated playback, reported like any clip start (2026-12-31): the pop is real sound on the shared context, but as an oscillator sound it bypassed the transport's playBuffer choke point — the judge's heal feed — so a failed verdict never learned its commonest sound was working. On a RUNNING context the tick sounds by construction; a suspended context schedules silence and reports nothing. */
       if (deps.onSound) deps.onSound();
     }
 
-    var popPending = false, popStamp = 0;
     function tapPop() {
       /* The find-shape tap's pop (header carries why). On a
-       * running context it pops at once, as it always has.
-       * While the context is still resuming — the first-tap
-       * case, where this tap is itself the unlocking tap —
-       * the pop defers through the transport's ONE wait
-       * (whenRunning, the first-tap rule in
-       * counting-transport.js) instead of scheduling the
-       * tick onto a suspended context, where it would sound
-       * as silence: a single pending pop stands for the
-       * whole burst, so eager taps can never stack pops
-       * behind one unlock, and the door's stop / reset
-       * retires a pending pop through popStamp. */
+       * running context it pops at once. While the context is
+       * still resuming — the first-tap case, this tap being
+       * the unlocking tap — the pop defers through the
+       * transport's ONE wait (whenRunning, the first-tap rule
+       * in counting-transport.js) instead of scheduling the
+       * tick onto a suspended context as silence: one pending
+       * pop stands for a whole burst, and the door's stop /
+       * reset retires it through popStamp. */
       if (!soundOn()) return;
       var ctx = transport.ensureCtx();
       if (!ctx) return;
       if (ctx.state === 'running') { soundPop(ctx); return; }
       if (popPending) return;
-      popPending = true;
-      var stamp = popStamp;
+      popPending = true; var stamp = popStamp;
       transport.whenRunning().then(function (running) {
         popPending = false;
         if (!running || stamp !== popStamp || !soundOn()) return;
