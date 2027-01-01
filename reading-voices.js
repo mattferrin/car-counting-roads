@@ -522,8 +522,8 @@
     function audioClock() { return audioCtx ? { state: audioCtx.state, currentTime: audioCtx.currentTime, sounding: false } : { state: 'none', currentTime: 0, sounding: false }; } /* the judge's clock surface (2026-12-31): the other transports' {state, currentTime} shape, for the Solve judge's gesture watch */
     return { speakChantFor: chants.speakChantFor, speakRivalResponse: chants.speakRivalResponse,
       speakCorrectResponse: chants.speakCorrectResponse, speakLetter: letters.speakLetter,
-      speakBlend: letters.speakBlend, speakWord: letters.speakWord, loadEssential: loadEssential,
-      resetCtx: resetCtx, warm: warm, stop: stop, audioClock: audioClock };
+      speakBlend: letters.speakBlend, speakWord: letters.speakWord, speakPhrase: letters.speakPhrase,
+      speakGuidedTap: letters.speakGuidedTap, loadEssential: loadEssential, resetCtx: resetCtx, warm: warm, stop: stop, audioClock: audioClock };
   }
 
   /* ================= chant calls =================

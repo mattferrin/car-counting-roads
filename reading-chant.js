@@ -227,11 +227,39 @@
       party: party, bumpToken: deps.bumpToken,
       arrivalPress: deps.arrivalPress, seatRender: deps.seatRender,
       noteChant: noteChant, runChant: runChant });
-
+    var guideDoors = createGuideDoors({ voices: voices, bumpToken: deps.bumpToken });
     return { playChant: playChant, runChant: runChant,
-      chantWith: chantWith, correctWith: correctWith,
+      chantWith: chantWith, correctWith: correctWith, speakInstruction: guideDoors.speakInstruction, speakGuidedTap: guideDoors.speakGuidedTap,
       playRivalResponse: playRivalResponse, replayLocked: function () { return replay.locked(); },
       openEncounter: openEncounter };
+  }
+
+  /* ============ the stage-4 guide's speech doors ============
+   * Their own factory over the chant's voices and token
+   * (the createReplay pattern): reading-guide.js owns the
+   * sequence; these are its speech, on the same channel as
+   * the chant's. The instruction phrase for one letter
+   * ("Tap C"), in the caller's pinned teaching voice —
+   * silent while no tap-<letter> phrase stands vouched, its
+   * end still firing — and the per-step feedback plan (the
+   * tapped letter's sound in the teaching voice, then the
+   * congratulations in the praise voice). Each door takes
+   * its OWN token, like every door on this page. */
+  function createGuideDoors(env) {
+    function speakInstruction(letter, voice, onend) {
+      if (env.voices && env.voices.speakPhrase) {
+        env.voices.speakPhrase(env.bumpToken(),
+          'tap-' + letter, voice, onend || null, null);
+      } else if (onend) onend();
+    }
+    function speakGuidedTap(sound, teachVoice, praiseVoice, onend) {
+      if (env.voices && env.voices.speakGuidedTap) {
+        env.voices.speakGuidedTap(env.bumpToken(), sound,
+          teachVoice, praiseVoice, onend || null, null);
+      } else if (onend) onend();
+    }
+    return { speakInstruction: speakInstruction,
+      speakGuidedTap: speakGuidedTap };
   }
 
   /* ============ the arrival: the deal door ============
@@ -343,6 +371,8 @@
        * Start handoff, in either mode — the arrival answers
        * first, and a consumed press never reaches the replay. */
       if (env.arrivalPress && env.arrivalPress()) return;
+      /* Decoding's one replay is the stage-4 guide's. */
+      if (env.mode() === 'decoding') return hearStage4();
       if (!env.current() || env.mode() !== 'encoding') return;
       /* Locked — a replay is already sounding: the press is
        * ignored whole. The disabled button swallows real
@@ -359,6 +389,23 @@
       replayToken = env.bumpToken();
       syncReplayLock();
       env.runChant(replayToken, true, true);
+    }
+    /* The stage-4 blend's replay (Matt, 2026-12-31): on
+     * that one decoding screen the button replays the
+     * guide's CURRENT instruction ("Tap A"), under the
+     * same lock as the chant replay — the lock engages
+     * with the accepted press, and the instruction
+     * chain's own end, played or silent, is the only
+     * release. Every other decoding screen has no replay:
+     * its press is ignored whole, exactly as before. */
+    function hearStage4() {
+      var dc = env.current();
+      if (!dc || dc.stage !== 4 || dc.done || !env.stage4Replay) return;
+      if (replayToken !== null) return;
+      env.party.cancelAudio();
+      replayToken = env.bumpToken();
+      syncReplayLock();
+      env.stage4Replay(function () { releaseFor(replayToken); });
     }
     env.el('chant-replay').addEventListener('click', onHearAgain);
     return { releaseFor: releaseFor,

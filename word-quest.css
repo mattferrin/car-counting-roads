@@ -39,6 +39,18 @@
  * while effectiveMuted holds. */
 .wq-muted-note { font-size: 13px; font-weight: 700; color: var(--mh-muted); align-self: center; white-space: nowrap; }
 .wq-muted-note[hidden] { display: none; }
+/* The stage-4 blend's instruction line (Matt, 2026-12-31):
+ * one line, centred as a unit in the question card — the
+ * verb small, the letter big, Shape Solve's prompt-line
+ * treatment carried to this page's own prompt. Pure text:
+ * never a control, never a pressable. */
+.wq-prompt {
+  margin: 10px 0 2px; text-align: center; line-height: 1.1;
+  color: var(--mh-ink);
+}
+.wq-prompt[hidden] { display: none; }
+.wq-prompt-verb { font-size: 17px; font-weight: 700; color: var(--mh-muted); margin-right: 6px; }
+.wq-prompt-letter { font-size: 34px; font-weight: 800; }
 /* Hear again fits its box (Matt, 2026-12-28): the button is a
  * standard app button now (its face and ledge are Button Whites
  * via the harmony sheet), and the toggles row carries clear

@@ -1,0 +1,191 @@
+/* Word Solve — the stage-4 GUIDE (split from
+ * reading-decode.js at the size cap, in the
+ * reading-trace-geometry.js shape): the guided tap-by-letter
+ * sequence for decoding's whole-word blend.
+ *
+ * Stage 4 was a cliff (Matt, 2026-12-31): the word and its
+ * enlarged keys stood with arrows and a walking highlight,
+ * but nothing told the child what to do — no instruction,
+ * written or spoken, and no Hear again. The guide leads her
+ * letter by letter:
+ * - for the current letter, an instruction that is WRITTEN
+ *   in the question card ("Tap C" — the decode-prompt line
+ *   in word-quest.html) and SPOKEN through the one speech
+ *   door, in the encounter's TEACHING voice, replayable
+ *   through the screen's Hear again seat, which this stage
+ *   now carries like every other prompt screen;
+ * - on her in-order tap, the letter's sound and the
+ *   congratulations sound as one plan (the sound in the
+ *   teaching voice, the praise in the OTHER canonical
+ *   voice — the praise voice — so she learns which voice
+ *   teaches and which celebrates);
+ * - then a short beat of quiet (GUIDE_GAP_MS) before the
+ *   next letter's instruction is written and spoken.
+ * The final letter is NOT the guide's: it returns false
+ * from tapped() and the stage's existing completion — the
+ * blend and its celebration — proceeds exactly as before.
+ *
+ * The two voices are roles within the encounter: the
+ * teaching voice leads the whole word, the praise voice
+ * answers every step; the lead flips per stage-4 encounter,
+ * the channel's own alternation rhythm. The written
+ * instruction, the lit letter and the underline always
+ * agree about which letter is current: the lit letter
+ * follows the GUIDE's letter (guidePos), which advances
+ * only when the next instruction is issued, while the
+ * underline (the encounter's seq, advanced by tapped()
+ * itself) records her taps the moment they land.
+ *
+ * The spoken instruction is a phrase clip (tap-<letter>,
+ * reading-plans.js): none stands vouched in the canonical
+ * bank today, so until the generation path produces and
+ * gates them the spoken instruction is silent — canonical
+ * or silent, never a substitute voice — and the written
+ * instruction, the praise and the sounds carry the stage.
+ * The decode module owns the encounter; this factory owns
+ * the sequence, over deps that reach back into it. */
+(function () {
+  'use strict';
+
+  var GUIDE_GAP_MS = 650;
+
+  function create(deps) {
+    var teachGirl = true; // the teaching lead, flipping per encounter
+    var run = 0;          // invalidates a prior encounter's gap timers
+
+    function cur() { return deps.cur(); }
+    function active() {
+      var c = cur();
+      return !!(c && c.decoding && c.stage === 4 && !c.done &&
+        c.seq < c.word.units.length);
+    }
+
+    /* The written instruction: the letter named exactly as
+     * its key wears it (the board's case machine decides),
+     * standing in the question card — or hidden, in every
+     * state the guide is not leading. */
+    function paint() {
+      var p = deps.$('decode-prompt');
+      if (!p) return;
+      if (!active()) { p.hidden = true; return; }
+      var shown = deps.displayCase(cur().word.units[cur().guidePos].g);
+      deps.$('decode-prompt-letter').textContent = shown;
+      p.setAttribute('aria-label', 'Tap ' + shown);
+      p.hidden = false;
+    }
+
+    /* Issue the instruction for the encounter's current
+     * letter: the lit letter, the written line and the
+     * spoken phrase move together, so the three can never
+     * disagree. */
+    function issue() {
+      var c = cur();
+      if (!active()) { paint(); return; }
+      c.guidePos = c.seq;
+      c.guideInstructedFor = c.seq;
+      deps.renderSlots();
+      paint();
+      deps.renderSeats();
+      deps.speakInstruction(c.word.units[c.guidePos].g, c.guideTeach, null);
+    }
+
+    /* The gap's far side: after a step's praise ends, a
+     * beat of quiet, then the next instruction — unless
+     * the encounter moved on without this timer (a fresh
+     * deal, a completion, or a fast tapper already
+     * instructed for her letter). */
+    function schedule(r) {
+      setTimeout(function () {
+        if (r !== run) return;
+        var c = cur();
+        if (!active()) return;
+        if (c.guideInstructedFor === c.seq) return;
+        issue();
+      }, GUIDE_GAP_MS);
+    }
+
+    /* A fresh encounter: every deal retires the previous
+     * encounter's timers; a stage-4 deal takes its voice
+     * roles (teaching lead flipping per encounter) and
+     * starts at the first letter, not yet instructed. */
+    function begin(c, isStage4) {
+      run++;
+      if (!isStage4 || !c) return;
+      c.guideTeach = teachGirl ? 'girl' : 'boy';
+      c.guidePraise = teachGirl ? 'boy' : 'girl';
+      teachGirl = !teachGirl;
+      c.guidePos = 0;
+      c.guideInstructedFor = -1;
+    }
+
+    /* The deal's paint: the prompt stands only where the
+     * guide leads (a stage-4 prompt can never leak into
+     * another stage), and its first instruction lands with
+     * the encounter. */
+    function deal() {
+      paint();
+      if (active()) issue();
+    }
+
+    /* The lit letter's position: the guide's letter, so
+     * the highlight agrees with the instruction. */
+    function pos() {
+      var c = cur();
+      if (!c) return 0;
+      return typeof c.guidePos === 'number' ? c.guidePos : c.seq;
+    }
+
+    /* An in-order tap short of the final letter: the
+     * encounter's progress (seq, the underline, the rebuilt
+     * board) lands in the tap's own frame, through the
+     * decode module's own renders; the letter's sound and
+     * the step's congratulations sound as ONE guided plan —
+     * the plain sound door is not used here, because the
+     * praise chain would cut it or be cut by it — and the
+     * plan's end starts the gap. Returns true when the tap
+     * was the guide's; every other tap (out of order, the
+     * final letter, another stage) is the decode module's
+     * own, untouched. */
+    function tapped(letter) {
+      var c = cur();
+      if (!active()) return false;
+      if (letter !== c.word.units[c.seq].g) return false;
+      if (c.seq + 1 >= c.word.units.length) return false;
+      var unit = c.word.units[c.seq];
+      c.seq++;
+      deps.renderSlots();
+      deps.rebuildBoard();
+      var r = run;
+      deps.speakGuidedTap(unit.sound, c.guideTeach, c.guidePraise,
+        function () { schedule(r); });
+      return true;
+    }
+
+    /* The completion: no pending gap timer may instruct a
+     * finished word, and the guide's prompt and Hear again
+     * seat retire with it. */
+    function finish() {
+      run++;
+      paint();
+      deps.renderSeats();
+    }
+
+    /* Hear again on this screen replays the CURRENT
+     * instruction, written as it stands and spoken in the
+     * teaching voice; done fires when the chain ends,
+     * played or silent, so the replay lock always
+     * releases. */
+    function replay(done) {
+      var c = cur();
+      if (!active()) { if (done) done(); return; }
+      paint();
+      deps.speakInstruction(c.word.units[c.guidePos].g, c.guideTeach,
+        function () { if (done) done(); });
+    }
+
+    return { begin: begin, deal: deal, pos: pos, tapped: tapped,
+      finish: finish, replay: replay, paint: paint };
+  }
+
+  window.ReadingGuide = { create: create, guideGapMs: GUIDE_GAP_MS };
+})();

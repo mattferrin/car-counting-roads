@@ -343,7 +343,7 @@
     current: function () { return cur; },
     mode: function () { return MODE; },
     /* The arrival's claim on the speech button, read live. */
-    arrivalPress: function () { return !!(arrival && arrival.press()); },
+    arrivalPress: function () { return !!(arrival && arrival.press()); }, stage4Replay: function (done) { if (window.ReadingDecode && window.ReadingDecode.replayGuide) window.ReadingDecode.replayGuide(done); else if (done) done(); },
     judgeEncounter: function (key, handle) { wordStage.judgeEncounterSound(key, handle); },
     seatRender: function () { if (arrival) arrival.renderSeats(); },
     el: $
@@ -427,8 +427,8 @@
    * shared machinery both operations run on (one source). */
   function decodeShared() {
     return { W: W, $: $, el: el, mode: MODE, targetPos: targetPos,
-      speakSound: speakSound, speakBlend: speakBlend, speakWord: speakWordClip,
-      show: show,
+      speakSound: speakSound, speakBlend: speakBlend, speakWord: speakWordClip, speakInstruction: chant.speakInstruction, speakGuidedTap: chant.speakGuidedTap,
+      show: show, renderSeats: function () { if (arrival) arrival.renderSeats(); },
       syncMods: function () { kb.syncMods(); },
       syncKeyboardState: function () { kb.syncState(); },
       syncSubmit: function () { submitButton.sync(); },
@@ -583,7 +583,7 @@
     soundToggle: soundToggle,
     judgeSound: function (opening, stood) { wordStage.judgeArrivalSound(visitAttempt || opening, stood); },
     presentEntryVisit: function () { return patternHost && (!!planArrival || session.holdStart) && patternHost.presentEntryVisit(); },
-    seatApplies: function () { return !$('encounter').hidden && MODE === 'encoding' && !!cur; },
+    seatApplies: function () { return !$('encounter').hidden && !!cur && (MODE === 'encoding' || (MODE === 'decoding' && cur.stage === 4 && !cur.done)); },
     locked: function () { return chant.replayLocked(); },
     current: function () { return cur; }, mode: function () { return MODE; },
     renderEquation: renderEquation,

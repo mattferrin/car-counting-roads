@@ -113,6 +113,49 @@
           if (onend) onend(interrupted);
         }, onstart);
     }
+    /* One vouched phrase, in a caller-pinned voice (the
+     * stage-4 guide's instruction: "Tap C" in the teaching
+     * voice). The word manifest is the only authority, read
+     * through the plan builders' phrase gate: an unvouched
+     * phrase is silent, device speech never substituted —
+     * the guide's written instruction stands either way, and
+     * the caller's end still fires, so its sequence (the
+     * gap, the next step) never waits on a missing clip. */
+    function speakPhrase(token, phraseId, voice, onend, onstart) {
+      var P = plans();
+      if (!P || !P.hasPhrase(shared.registry(), phraseId) || !canPlay()) {
+        shared.visualChant(onend, onstart); // unvouched: silent
+        return;
+      }
+      shared.startClipChant(token, [[voice, phraseId, 'phrase']],
+        onend, onstart);
+    }
+    /* The stage-4 guide's per-step feedback, as ONE plan so
+     * its parts can never cut each other: the tapped letter's
+     * sound in the TEACHING voice, then the congratulations
+     * ("Good job!" — the vouched praise-good phrase) in the
+     * PRAISE voice, the other canonical voice, so the child
+     * learns which voice teaches and which celebrates (Matt,
+     * 2026-12-31: the congratulations and the tapping
+     * instruction are separate voices). A part the gates left
+     * silent earns no place in the plan; an empty plan is the
+     * visual settle, and the end still fires. */
+    function speakGuidedTap(token, soundKey, teachVoice, praiseVoice,
+        onend, onstart) {
+      var P = plans();
+      var plan = [];
+      if (P && P.soundVouched(soundKey)) {
+        plan.push([teachVoice, 'letter-sound-' + soundKey, 'phrase']);
+      }
+      if (P && P.hasPhrase(shared.registry(), 'praise-good')) {
+        plan.push([praiseVoice, 'praise-good', 'phrase']);
+      }
+      if (!plan.length || !canPlay()) {
+        shared.visualChant(onend, onstart);
+        return;
+      }
+      shared.startClipChant(token, plan, onend, onstart);
+    }
     /* The stage-4 blend, as clips: each unit's sound clip in
      * turn (an unvouched sound earns no part — pushSoundMiddle
      * applies the gate), then the whole word, all through the
@@ -137,7 +180,8 @@
       shared.startClipChant(token, plan, onend, onstart);
     }
     return { speakLetter: speakLetter, speakBlend: speakBlend,
-      speakWord: speakWord };
+      speakWord: speakWord, speakPhrase: speakPhrase,
+      speakGuidedTap: speakGuidedTap };
   }
 
   window.ReadingLetterChannel = { create: createLetterChannel };
