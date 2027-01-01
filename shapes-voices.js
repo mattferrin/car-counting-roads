@@ -55,11 +55,25 @@
  * AFTER THE ANSWER rule). The pop is
  * built over the transport's OWN context (ensureCtx
  * returns it; no second context is created, no file is
- * fetched): two triangle blips at the math quests'
- * popSound values (quest-sounds.js — 520Hz for .12s at
- * .09, then 760Hz for .14s at .07, +90ms), gated by the
- * door's soundOn like every sound this door makes, and
- * a safe no-op where no AudioContext exists (jsdom). */
+ * fetched): the wood tick picked by ear on 2026-12-31
+ * from locally synthesised candidates — a 90ms soft
+ * wooden thock: sine partials at 210Hz (gain .198) and
+ * 420Hz (gain .055) under one envelope (4ms
+ * raised-cosine attack, 18ms exponential decay,
+ * last-10ms fade; see WOOD_TICK_ENVELOPE below) —
+ * gated by the door's soundOn like every sound this
+ * door makes, and a safe no-op where no AudioContext
+ * exists (jsdom). The math quests' popSound
+ * (quest-sounds.js) carries the same synthesis as a
+ * copy: the two doors run on different pages over
+ * different transports, so no module is loaded by
+ * both, and the copies are kept parameter-identical.
+ * The approved render's faint smoothed-noise tick
+ * layer is not reproduced: buffer sources are the
+ * speech doors' registered primitive (see
+ * audio-arbitration.test.cjs) and these effects doors
+ * are oscillator-only — the pitched body and the
+ * envelope, which carry the thock, are exact. */
 (function (root) {
   var Bank = root.ShapesBank || null;
 
@@ -81,17 +95,44 @@
    * outside the factory, so the rule has one home. */
   var SUCCESSIVE_WHOLE_PAUSE_MS = 400;
 
-  /* One oscillator blip on a given context — the pop's
-   * only machinery, pure in its arguments. */
-  function blip(ctx, freq, dur, vol, delaySec) {
+  /* The wood tick's envelope, sampled from the approved
+   * synthesis (the header's THE POP): each entry is
+   * [milliseconds after the tap, gain], the gain being
+   * attack(t) x exp(-t / 18ms) x fade(t) — a 4ms
+   * raised-cosine attack, an 18ms exponential decay and
+   * a linear fade over the last 10ms of the 90ms tick.
+   * Exponential ramps between points that lie on an
+   * exponential curve reproduce that curve, so the
+   * table IS the envelope. quest-sounds.js carries the
+   * identical table for the math quests' popSound. */
+  var WOOD_TICK_ENVELOPE = [[1, 0.138], [2, 0.447], [3, 0.723],
+    [4, 0.801], [10, 0.574], [20, 0.329], [40, 0.108],
+    [60, 0.036], [80, 0.012], [85, 0.0045], [90, 0.0005]];
+  /* The tick's two sine partials, [Hz, gain]: the
+   * fundamental and its octave at the approved
+   * synthesis's weights (0.9 and 0.25 of its 0.22 body
+   * gain). */
+  var WOOD_TICK_PARTIALS = [[210, 0.198], [420, 0.055]];
+
+  /* The wood tick on a given context — the pop's only
+   * machinery. Both partials sound together under the
+   * one envelope; nothing is scheduled past 90ms. */
+  function woodTick(ctx) {
     try {
-      var t0 = ctx.currentTime + delaySec;
-      var o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'triangle'; o.frequency.value = freq;
-      g.gain.setValueAtTime(vol, t0);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(t0); o.stop(t0 + dur);
+      var t0 = ctx.currentTime;
+      var master = ctx.createGain();
+      master.gain.setValueAtTime(0.001, t0);
+      WOOD_TICK_ENVELOPE.forEach(function (point) {
+        master.gain.exponentialRampToValueAtTime(point[1], t0 + point[0] / 1000);
+      });
+      master.connect(ctx.destination);
+      WOOD_TICK_PARTIALS.forEach(function (partial) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = partial[0];
+        g.gain.setValueAtTime(partial[1], t0);
+        o.connect(g); g.connect(master);
+        o.start(t0); o.stop(t0 + 0.09);
+      });
     } catch (e) {}
   }
 
@@ -217,9 +258,8 @@
       if (!soundOn()) return;
       var ctx = transport.ensureCtx();
       if (!ctx) return;
-      blip(ctx, 520, 0.12, 0.09, 0);
-      blip(ctx, 760, 0.14, 0.07, 0.09);
-      /* Demonstrated playback, reported like any clip start (2026-12-31): the pop is real sound on the shared context, but as an oscillator blip it bypassed the transport's playBuffer choke point — the judge's heal feed — so a failed verdict never learned its commonest sound was working. On a RUNNING context the blips sound by construction; a suspended context schedules silence and reports nothing. */
+      woodTick(ctx);
+      /* Demonstrated playback, reported like any clip start (2026-12-31): the pop is real sound on the shared context, but as an oscillator sound it bypassed the transport's playBuffer choke point — the judge's heal feed — so a failed verdict never learned its commonest sound was working. On a RUNNING context the tick sounds by construction; a suspended context schedules silence and reports nothing. */
       if (ctx.state === 'running' && deps.onSound) deps.onSound();
     }
 
