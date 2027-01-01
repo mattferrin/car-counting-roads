@@ -350,8 +350,8 @@
     /* The celebration Sing's replay: the closing song's
      * claim resets and this binding's present runs again
      * with the standing presentation's own arguments,
-     * flagged a replay so the controller re-stages its
-     * snapshot — the same celebration, from the top. */
+     * flagged a replay (the controller re-stages its
+     * snapshot — the same celebration, from the top). */
     var lastPresentArgs = null;
     var celebration = createController(deps, transport, ensureAudioCtx,
       function () { return songInterrupted; },
@@ -359,10 +359,7 @@
         if (transport && transport.resetLookAgainClaim) {
           transport.resetLookAgainClaim();
         }
-        if (lastPresentArgs) {
-          present(lastPresentArgs[0],
-            Object.assign({}, lastPresentArgs[1], { replay: true }));
-        }
+        if (lastPresentArgs) present(lastPresentArgs[0], Object.assign({}, lastPresentArgs[1], { replay: true }));
       });
 
     function showBanner() {

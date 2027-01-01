@@ -190,7 +190,9 @@ async function countVisitSing() {
  * and a tap when stopped replays the party song AND its
  * celebration — the same celebration (replay identity:
  * the re-staged composition is the one that stood). */
-async function countCelebrationSing() {
+/* Drive a fresh Count page through its visit and exercise
+ * to the standing party, its closing song sounding. */
+async function driveToCountParty() {
   const from = FakeAudioContext.instances.length;
   const dom = bootCount('https://mathachoo.com/test/count-quest.html', null);
   const doc = dom.window.document;
@@ -209,6 +211,11 @@ async function countCelebrationSing() {
   await flush(); await endAllSpeech(from);
   await until(() => banner(doc).hidden === false, 'the party presents');
   await until(() => liveOf(closingOf(from)).length === 1, 'the closing song sounds at the party');
+  return { dom, doc, from };
+}
+
+async function countCelebrationSing() {
+  const { dom, doc, from } = await driveToCountParty();
   const stage = doc.querySelector('#celebrate-banner .qc-stage');
   ok(!!stage, 'the party stage stands');
   const composition = stage.dataset.composition;
@@ -238,8 +245,7 @@ async function countCelebrationSing() {
   eq(sing.querySelector('.qc-sing-label').textContent, 'Stop',
     'Party Sing: the label reads Stop while the party song sounds');
 
-  /* Tap: the song stops; the party stands; the face
-   * settles quiet and the control stands. */
+  /* Tap: the song stops; the party stands; the face settles quiet. */
   sing.click();
   await until(() => liveOf(closingOf(from)).length === 0, 'Party Sing: the tap stops the party song');
   ok(banner(doc).hidden === false && !!doc.querySelector('#celebrate-banner .qc-stage'),
