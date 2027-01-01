@@ -43,6 +43,19 @@
  * showing its passive sound-off note instead. A muted
  * child can never be stranded behind a silent gate.
  *
+ * THE BAR (Matt, 2026-12-31, device verdict on the
+ * reveal-relocation build): the eqbar's equation is
+ * never encoding's (hidden and empty in every state
+ * since the one-question-box change), and with Start
+ * retired the shell's last tenant is gone — yet the
+ * card itself still stood over the question, empty,
+ * asking and answered alike. In encoding the shell now
+ * renders NO box in any state: this module drives its
+ * hidden flag (one writer, below — set at every phase
+ * transition and render). Decoding is never written:
+ * its bar is its question surface itself (its numeral,
+ * its ribbon).
+ *
  * The arrival runs on the session's first turn only:
  * later turns ask their questions at once, exactly as
  * they always have. The question is the encounter's own
@@ -83,6 +96,18 @@
       questionLive: function () { return deps.hold === 'question'; },
       speakingClass: 'cq-speaking'
     }) : null;
+    /* The bar's one writer (see THE BAR above): hidden in
+     * encoding in every state, untouched in decoding.
+     * Every phase transition goes through setPhase, and
+     * render() re-syncs, so the flag cannot drift. */
+    var bar = deps.bar || null;
+    function syncBar() {
+      if (bar && !decoding) bar.hidden = true;
+    }
+    function setPhase(next) {
+      if (controls) controls.setPhase(next);
+      syncBar();
+    }
     function onSoundState() {
       /* A mute change re-renders the seats from the phase
        * state. A FAILED verdict landing mid-question does
@@ -98,14 +123,14 @@
       if (deps.soundToggle.soundFailed && deps.soundToggle.soundFailed() &&
           phase() === 'question') {
         if (gate) gate.cancel();
-        controls.setPhase('open');
+        setPhase('open');
         deps.setInput(true);
       }
     }
     if (controls && deps.soundToggle) deps.soundToggle.subscribe(onSoundState);
 
     function phase() { return controls ? controls.phase() : 'none'; }
-    function render() { if (controls) controls.render(); }
+    function render() { if (controls) controls.render(); syncBar(); }
 
     /* The gate's run: the Ask sequence's one shot — the
      * question speaks, then the exercise opens. */
@@ -115,7 +140,7 @@
 
     function startQuestion() {
       if (phase() === 'question' || phase() === 'open') return;
-      controls.setPhase('question');
+      setPhase('question');
       deps.runQuestion(onQuestionDone);
     }
     function onQuestionDone() {
@@ -129,7 +154,7 @@
       open();
     }
     function open() {
-      controls.setPhase('open');
+      setPhase('open');
       deps.setInput(true);
     }
 
@@ -148,7 +173,7 @@
       startPressed = false;
       if (deps.soundToggle && deps.soundToggle.effectiveMuted()) {
         if (gate) gate.cancel();
-        controls.setPhase('open');
+        setPhase('open');
         deps.setInput(true);
         return;
       }

@@ -82,6 +82,12 @@ function boot(url, fetchImpl) {
 const state = (dom) => dom.window.CountingQuest.arrivalState();
 const btn = (doc) => doc.getElementById('chant-replay');
 const label = (doc) => btn(doc).querySelector('span').textContent;
+/* The bar itself: in encoding it renders no box in any
+ * state (its last tenant, Start, is retired, and its
+ * equation was never encoding's); in decoding it is
+ * the question surface and the arrival never writes
+ * its flag. */
+const bar = (doc) => doc.querySelector('.eqbar');
 /* The lower seats: the strip's replay for encoding, the
  * decode zone's own replay for decoding. */
 const entryBtn = (doc) => doc.getElementById('entry-replay');
@@ -107,6 +113,8 @@ async function naturalEncoding() {
   await spritesReady(dom);
   eq(state(dom), 'question', 'natural: the session opens in the question state');
   eq(btn(doc).hidden, true, 'natural: the top seat is away from the start — Start is retired');
+  eq(bar(doc).hidden, true,
+    'natural: the bar renders no box while the question speaks — the shell has no tenant left');
   eq(doc.getElementById('digit-zone').hidden, true,
     'natural: the input is ABSENT while the question speaks');
   eq(doc.getElementById('question-box').hidden, false,
@@ -130,6 +138,8 @@ async function naturalEncoding() {
     'natural: the exercise opens when the question ends');
   eq(doc.getElementById('digit-zone').hidden, false,
     'natural: the input appears with the open exercise');
+  eq(bar(doc).hidden, true,
+    'natural: no empty box stands over the open exercise');
   eq(entryLabel(doc), 'Hear again', 'natural: the lower seat is Hear again');
   eq(entryBtn(doc).disabled, false, 'natural: Hear again is live');
   ok(!entryBtn(doc).classList.contains('cq-speaking'),
@@ -159,6 +169,8 @@ async function startTapEncoding() {
   eq(song.stopped, true,
     'visit: Next stops the song at the deal, in the same beat');
   eq(state(dom), 'question', 'visit: the question follows the deal immediately');
+  eq(bar(doc).hidden, true,
+    'visit: the bar renders no box over the dealt exercise either');
   await until(() => liveSpeech(from).length === 1, 'visit: the chant sounds');
   eq(liveSong(from).length, 0, 'visit: nothing of the song remains on the air');
   await endAllSpeech(from);
@@ -199,6 +211,8 @@ async function naturalDecoding() {
   await spritesReady(dom);
   eq(state(dom), 'question', 'decoding: the session opens in the question state');
   eq(btn(doc).hidden, true, 'decoding: no Start face in decoding either');
+  eq(bar(doc).hidden, false,
+    'decoding: the bar stands while the prompt speaks — it is the question surface');
   eq(doc.getElementById('decode-zone').hidden, true,
     'decoding: the choices are ABSENT while the prompt speaks');
   eq(doc.getElementById('question-box').hidden, true,
@@ -220,6 +234,8 @@ async function naturalDecoding() {
     'decoding: the choices open when the prompt ends');
   eq(doc.getElementById('decode-zone').hidden, false,
     'decoding: the choices appear with the open exercise');
+  eq(bar(doc).hidden, false,
+    'decoding: the bar stands in every state — its flag is never written');
   eq(btn(doc).hidden, true,
     'decoding: the top seat stays away');
   eq(decodeBtn(doc).hidden, false,
