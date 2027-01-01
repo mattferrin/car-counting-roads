@@ -64,7 +64,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
  * The Count suites' one shared harness
  * (test-helpers/count-fake-audio.cjs): a running context
  * whose sources end only when the suite ends them. */
-const { FakeAudioContext, fakeFetch, flush, until,
+const { FakeAudioContext, fakeFetch, flush, until, sleep,
   makeEndAllSpeech } = require('./test-helpers/count-fake-audio.cjs');
 /* The page's speech sources: everything the voices
  * context started (its slices and its praise phrases —
@@ -470,11 +470,70 @@ async function decodingSection() {
     dom.window.close();
 }
 
+/* ============ the correct response's count lights in step ============
+ * Matt's device verdict (2027-01-01, encoding-by-tens):
+ * after the right answer "it counts but it doesn't
+ * highlight the entities being counted, like it does in
+ * the beginning". Mechanism: the opening chant leaves
+ * the whole group lit (its lights accumulate and nothing
+ * resets them), so the correct response's count re-lit a
+ * saturated group and no march was visible. Every count
+ * presentation starts from a dark group — the question
+ * chant and its Hear again already unlight at their
+ * start; the correct response's dispatch is the same
+ * presentation and takes the same reset. Pinned here as
+ * the lit count's course through the correct sequence:
+ * full from the question, back to dark as the response
+ * begins, then the counted steps in order to the whole. */
+async function encodingCorrectLightSection() {
+  const from = FakeAudioContext.instances.length;
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=tens');
+  const doc = dom.window.document;
+  const lit = () => doc.querySelectorAll('#quantity-zone .cq-car-lit').length;
+  const cars = () => doc.querySelectorAll('#quantity-zone .cq-car').length;
+  await until(() => dom.window.CountingQuest.chantVoices &&
+    dom.window.CountingQuest.chantVoices.sprites === 'ready',
+    'correct-light: sprites ready');
+  await until(() => liveSpeech(from).length === 1, 'correct-light: the question chant sounds');
+  await endAllSpeech(from);
+  await flush();
+  eq(lit(), cars(), 'correct-light: the question chant leaves the group fully lit');
+  await until(() => dom.window.CountingQuest.arrivalState() === 'open',
+    'correct-light: the exercise opens');
+  const value = cars();
+  for (const d of String(value)) key(doc, d).click();
+  await endAllSpeech(from);
+  await flush();
+  doc.querySelector('#digit-pad [data-action="ok"]').click();
+  await flush();
+  const course = [];
+  for (let i = 0; i < 160; i++) {
+    const live = liveSpeech(from);
+    if (course[course.length - 1] !== lit()) course.push(lit());
+    if (!live.length) {
+      await flush(); await sleep(20);
+      if (!liveSpeech(from).length) break;
+      continue;
+    }
+    live[0].finish();
+    await flush(); await sleep(20);
+  }
+  ok(course.includes(0),
+    'correct-light: the correct response starts from a dark group (the reset) — course ' + course.join(','));
+  const steps = [...new Set(course.filter((v) => v > 0))];
+  deep(steps, [...steps].sort((a, b) => a - b),
+    'correct-light: the count lights the entities in step order — course ' + course.join(','));
+  eq(course[course.length - 1], value,
+    'correct-light: the count ends with the whole group lit');
+  dom.window.close();
+}
+
 async function main() {
   await doorSection();
   await doorStepsSection();
   const ctx = await encodingSection();
   await transitionSection(ctx);
+  await encodingCorrectLightSection();
   await decodingSection();
   console.log(`count-quest-speech: ${checks} checks passed`);
 }

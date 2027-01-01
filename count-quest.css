@@ -99,11 +99,17 @@
 .equation .q.revealed { font-size: 1.8em; }
 /* The preview slot (the separate-submit model): an
  * entered-but-uncommitted number stands in the dashed
- * question box, faded — the game's not-yet-real language,
- * Word Solve's preview letter (.wq-preview-letter)
- * exactly: muted ink at .55. It renders identically in
- * the entry strip, which reuses the equation's classes. */
-.equation .q.cq-preview { color: var(--mh-muted); opacity: .55; }
+ * question box at FULL strength — the digits she has
+ * entered are live, never dimmed (Matt's ruling,
+ * 2027-01-01: dimmed reads as unavailable — the grey
+ * word letters ruling — for the very digits she is
+ * about to submit). The not-yet-submitted signal is
+ * carried by the box's dashed border and by the check
+ * key's state (plain until a preview arms it, green
+ * ring when armed), never by fading the entry. It
+ * renders identically in the entry strip, which reuses
+ * the equation's classes. */
+.equation .q.cq-preview { color: var(--mh-ink); opacity: 1; }
 .equation > span { position: relative; z-index: 1; }
 
 /* ---- the number ribbon (counting-alpha.js) ----

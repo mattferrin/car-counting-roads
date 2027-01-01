@@ -181,4 +181,22 @@ ok(litScale('.cq-car-lit') > 1,
 ok(litScale('.cq-cars-mini .cq-car-lit') > 1,
   'count-off emphasis: a lit object grows at the cards\u2019 mini measure too — the emphasis is on the object being counted, never its container');
 
+/* ---- The entry preview stands full-strength (Matt's
+ * device verdict, 2027-01-01, on the encoding-by-tens
+ * exercise): digits she has entered read DIMMED — the
+ * preview slot wore muted ink at .55 opacity, the app's
+ * dimmed = unavailable language (the grey word letters
+ * ruling), for the very digits she is about to submit.
+ * His ruling: the entered digits stand full-strength and
+ * live; the not-yet-submitted signal is carried by the
+ * dashed box around them and by the check key's state
+ * (plain until a preview arms it, green ring when
+ * armed) — never by fading the entry. Pinned as the
+ * declared rule: no reduced opacity, no muted colour. */
+const previewRule = rule(cq, '.equation .q.cq-preview');
+ok(!/opacity:\s*0?\.\d+/.test(previewRule),
+  'entry preview: the entered digits carry no reduced opacity — they stand full-strength');
+ok(!/var\(--mh-muted\)/.test(previewRule),
+  'entry preview: the entered digits are not muted — dimmed reads as unavailable');
+
 console.log('choice-width.test.cjs: ' + checks + ' checks passed');

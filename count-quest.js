@@ -344,6 +344,7 @@
   }
   function correctWith(token, value, done, begin) {
     if (voices && voices.capable && voices.capable()) {
+      unlightCars(); /* every count presentation starts from a dark group, as playChant and the replay do — without the reset this count re-lit the group the question left fully lit and no march was visible (Matt, 2027-01-01; the full account is pinned in count-quest-speech) */
       voices.speakCorrectResponse(token, value, voiceA(), voiceB(), {
         begin: begin, done: done,
         onStep: function (v) { lightCars(v); }

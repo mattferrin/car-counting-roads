@@ -45,9 +45,12 @@
  *
  * What she has entered is a PREVIEW (the separate-submit
  * model, 2026-12-30): not yet the answer, so it stands
- * in the game's not-yet-real language — faint, in the
- * dashed question box (the cq-preview slot) — in both
- * hosts alike. Staged: the composed digits stand where
+ * in the dashed question box (the cq-preview slot) — in
+ * both hosts alike. The digits themselves stand at full
+ * strength (Matt's ruling, 2027-01-01: entered digits
+ * are live, never dimmed); the dashed box and the check
+ * key's plain-until-armed state carry the
+ * not-yet-submitted signal. Staged: the composed digits stand where
  * they were typed and the places still to come stay
  * question marks. Direct: the tapped digit stands alone
  * in the one slot, or the slot stays a question mark.
