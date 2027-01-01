@@ -74,6 +74,20 @@
         y: (from.y + to.y) / 2 - Math.min(14, seg / 4) } };
       h.d = 'M ' + traceFmt(h.p0) + ' Q ' + traceFmt(h.c) + ' ' +
         traceFmt(h.p1);
+      /* The hop's head is ArrowRender's (arrow-render.js) —
+       * the one shared construction, the inverse diagram's
+       * hand-drawn head appended to the hop's own path, so
+       * tip and line are one stroke and can never mismatch
+       * in shade (the filled marker it replaces could, and
+       * did — Matt, 2026-12-31). headLen is the head's
+       * share of the hop's dash length: it draws in as the
+       * shaft completes, at the same hand speed. The
+       * whole-trace `d` below stays headless — only the
+       * per-hop paths are ever painted. */
+      var head = (typeof ArrowRender !== 'undefined' && ArrowRender)
+        ? ArrowRender.headFragment(h.p1, h.c, false) : { d: '', len: 0 };
+      h.d += head.d;
+      h.headLen = head.len;
       hops.push(h);
     }
     var d = 'M ' + traceFmt(hops[0].p0);

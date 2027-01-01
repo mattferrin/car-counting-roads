@@ -37,6 +37,7 @@ function setup(path) {
   window.CountingPresentation = require('./counting-presentation.js');
   window.QuestProfiles = require('./profiles.js');
   window.eval(readFileSync('quest-celebration.js', 'utf8'));
+  window.eval(readFileSync('arrow-render.js', 'utf8'));
   window.eval(source);
   return window;
 }

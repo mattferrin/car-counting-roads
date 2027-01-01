@@ -270,25 +270,20 @@ function drawTrace() {
     svg.setAttribute('viewBox', '0 0 ' + m.w + ' ' + m.h);
     svg.setAttribute('aria-hidden', 'true');
     svg.id = 'trace-svg';
-    var defs = document.createElementNS(NS, 'defs');
-    defs.innerHTML = '<marker id="wq-arrowhead" viewBox="0 0 10 10" ' +
-      'refX="8" refY="5" markerWidth="3.2" markerHeight="3.2" ' +
-      'orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" ' +
-      'fill="#2F3E50" fill-opacity=".55"/></marker>';
-    svg.appendChild(defs);
     // Edge anchors for every glyph, then the hops over them:
     // a bowed stroke from one glyph's edge to the next, with
     // a pen lift across each letter — ink is never stroked.
-    // One path element PER HOP: each hop carries its own
-    // arrowhead, set only when that hop's draw completes.
+    // One path element PER HOP: each hop's own path carries
+    // its ArrowRender head in the same stroke (see
+    // tracePath), drawing in as that hop's dash completes.
     var anchors = traceAnchors(m.pts);
     var tp = tracePath(anchors.exits, anchors.entries);
     var hopEls = tp.hops.map(function (h) {
       var p = document.createElementNS(NS, 'path');
       p.setAttribute('d', h.d);
       p.setAttribute('class', 'wq-trace-path');
-      p.style.strokeDasharray = String(h.len);
-      p.style.strokeDashoffset = String(h.len);
+      p.style.strokeDasharray = String(h.len + h.headLen);
+      p.style.strokeDashoffset = String(h.len + h.headLen);
       svg.appendChild(p);
       return p;
     });
@@ -317,12 +312,15 @@ function drawTrace() {
         var f = Math.min(1, Math.max(0,
           (t - hi * STAGGER_MS) / HOP_MS));
         var e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
-        hopEls[hi].style.strokeDashoffset = String(h.len * (1 - e));
-        if (f >= 1 && !hopEls[hi].hasAttribute('marker-end')) {
-          hopEls[hi].setAttribute('marker-end', 'url(#wq-arrowhead)');
+        hopEls[hi].style.strokeDashoffset =
+          String((h.len + h.headLen) * (1 - e));
+        /* The dot leads the earliest hop still drawing,
+         * riding the shaft's own length (the head's share
+         * of the dash draws in at the tip, past the dot's
+         * ride — the dot parks on the tip for that beat). */
+        if (dotPt == null && f < 1) {
+          dotPt = tracePointAt(h, Math.min(h.len, (h.len + h.headLen) * e));
         }
-        /* The dot leads the earliest hop still drawing. */
-        if (dotPt == null && f < 1) dotPt = tracePointAt(h, h.len * e);
       });
       if (art.dot && dotPt) {
         art.dot.setAttribute('cx', dotPt.x);
@@ -377,7 +375,6 @@ function finishTraceNow() {
   }
   traceArt.paths.forEach(function (p) {
     p.style.strokeDashoffset = '0';
-    p.setAttribute('marker-end', 'url(#wq-arrowhead)');
   });
   dropTraceDot();
   var svg = S.$('trace-svg');
