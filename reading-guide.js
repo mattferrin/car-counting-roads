@@ -21,9 +21,14 @@
  *   teaches and which celebrates);
  * - then a short beat of quiet (GUIDE_GAP_MS) before the
  *   next letter's instruction is written and spoken.
- * The final letter is NOT the guide's: it returns false
- * from tapped() and the stage's existing completion — the
- * blend and its celebration — proceeds exactly as before.
+ * The final letter IS the guide's, like every step
+ * (2027-01-01: it once fell through to the plain path,
+ * whose blend started in the tap's own frame and cut
+ * the letter's sound before it could play): its sound
+ * and congratulations sound as the same one plan, and
+ * only when that plan ends does the completion — the
+ * blend and its celebration — begin, through the
+ * decode module's complete dep.
  *
  * The two voices are roles within the encounter: the
  * teaching voice leads the whole word, the praise voice
@@ -135,29 +140,32 @@
       return typeof c.guidePos === 'number' ? c.guidePos : c.seq;
     }
 
-    /* An in-order tap short of the final letter: the
-     * encounter's progress (seq, the underline, the rebuilt
-     * board) lands in the tap's own frame, through the
-     * decode module's own renders; the letter's sound and
-     * the step's congratulations sound as ONE guided plan —
-     * the plain sound door is not used here, because the
-     * praise chain would cut it or be cut by it — and the
-     * plan's end starts the gap. Returns true when the tap
-     * was the guide's; every other tap (out of order, the
-     * final letter, another stage) is the decode module's
-     * own, untouched. */
+    /* An in-order tap — EVERY step, the final letter
+     * included: progress (seq, the underline, the rebuilt
+     * board) lands in the tap's own frame; the letter's
+     * sound and the congratulations sound as ONE guided
+     * plan (never the plain sound door — the praise chain
+     * would cut it or be cut by it); the plan's end starts
+     * the gap, or, on the final letter, hands over to the
+     * completion (deps.complete) — the blend is built of
+     * the three sounds, so the third completes first.
+     * Returns true when the tap was the guide's. */
     function tapped(letter) {
       var c = cur();
       if (!active()) return false;
       if (letter !== c.word.units[c.seq].g) return false;
-      if (c.seq + 1 >= c.word.units.length) return false;
       var unit = c.word.units[c.seq];
       c.seq++;
       deps.renderSlots();
       deps.rebuildBoard();
       var r = run;
+      var last = c.seq >= c.word.units.length;
       deps.speakGuidedTap(unit.sound, c.guideTeach, c.guidePraise,
-        function () { schedule(r); });
+        function () {
+          if (r !== run) return;
+          if (last) { if (deps.complete) deps.complete(); }
+          else schedule(r);
+        });
       return true;
     }
 

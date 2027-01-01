@@ -96,10 +96,19 @@ const pending = [];
     eq(promptLetter.textContent, glyph('t'),
       'guide: the third instruction names the last letter');
     key('t').click();
+    /* The final step is a step like the others (Matt's
+     * device, 2027-01-01: the tuh never played): its
+     * sound and congratulations sound FIRST, and only
+     * when that plan ends does the completion begin.
+     * The sequencing contract itself is pinned at the
+     * factory below; here the end state lands after the
+     * plan and the blend have had their time. */
+    return new Promise((res) => setTimeout(res, 1600));
+  }).then(() => {
     eq(doc.getElementById('celebrate-banner').hidden, false,
-      'guide: the final tap completes the blend exactly as before');
+      'guide: once the final step\u2019s plan ends, the completion lands — the blend completes the word');
     eq(doc.getElementById('captions').textContent, 'kuh-ah-tuh… cat!',
-      'guide: the written blend still lands at the completion');
+      'guide: the written blend lands with the completion, after the three sounds');
     eq(prompt.hidden, true,
       'guide: the instruction retires at the completion');
     eq(doc.getElementById('chant-replay').hidden, true,
@@ -203,6 +212,88 @@ const pending = [];
   ok(door[0].indexOf('hasPhrase') > -1 &&
      door[0].indexOf('hasPhrase') < door[0].indexOf('letter-sound-'),
     'guide replay: the vouched tap-letter-<letter> phrase is consulted before the letter-sound interim');
+}
+{
+  /* Every step, one shape (Matt's device, 2027-01-01:
+   * A's step sounded different from C's and T's): on a
+   * FRESH channel per step, so no cache can hide a
+   * fetch, each guided step fetches exactly its own
+   * letter's sound in the TEACHING voice, then the
+   * congratulations in the PRAISE voice — c, a and t
+   * alike. Any difference between steps lives in the
+   * clips themselves, never in the plan. */
+  const stepFetches = (sound) => new Promise((resolve) => {
+    const w2 = new JSDOM('', { url: 'https://mathachoo.com/test/word-quest.html',
+      runScripts: 'dangerously' }).window;
+    const fetched2 = [];
+    w2.fetch = (u) => { fetched2.push(u); return Promise.resolve({ ok: true,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) }); };
+    w2.AudioContext = function () { this.state = 'running'; this.destination = {}; };
+    w2.AudioContext.prototype.resume = function () { return Promise.resolve(); };
+    w2.AudioContext.prototype.decodeAudioData = function () {
+      return Promise.resolve({ duration: 0.4 }); };
+    w2.AudioContext.prototype.createBufferSource = function () {
+      return { buffer: { duration: 0.4 }, connect() {}, disconnect() {},
+        start() { if (this.onended) this.onended(); }, stop() {} };
+    };
+    for (const f of ['reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js',
+        'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js']) {
+      w2.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+    }
+    const v2 = w2.ReadingVoices.create({
+      chantToken: () => 3, soundOn: () => true, report: () => {} });
+    v2.speakGuidedTap(3, sound, 'girl', 'boy', function () { resolve(fetched2); });
+  });
+  pending.push((async () => {
+    for (const pair of [['c', 'kuh'], ['a', 'ah'], ['t', 'tuh']]) {
+      const got = await stepFetches(pair[1]);
+      eq(got.join(','), 'audio/girl/letter-sound-' + pair[1] + '.mp3,audio/boy/praise-good.mp3',
+        'guide steps: the ' + pair[0] + ' step is the same shape as every step — its sound in the teaching voice, then the congratulations in the praise voice');
+    }
+  })());
+}
+{
+  /* The final step's sequencing contract, at the factory
+   * that owns the sequence (stub deps, captured plan
+   * ends): the final tap is the guide's, the completion
+   * does NOT begin while the final step's plan is still
+   * sounding, and it begins exactly once when that plan
+   * ends. On the pre-fix build the final tap was not the
+   * guide's at all — it fell through to the plain path,
+   * whose blend started in the tap's own frame and cut
+   * the letter's sound through the shared door. */
+  const w3 = new JSDOM('', { url: 'https://mathachoo.com/test/word-quest.html',
+    runScripts: 'dangerously' }).window;
+  w3.eval(fs.readFileSync(path.join(__dirname, 'reading-guide.js'), 'utf8'));
+  const enc = { decoding: true, stage: 4, done: false, seq: 0,
+    word: { units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }] } };
+  const els = {};
+  const planEnds = [];
+  let completes = 0;
+  const guide3 = w3.ReadingGuide.create({
+    $: (id) => (els[id] = els[id] || { hidden: true, textContent: '', setAttribute() {} }),
+    cur: () => enc, displayCase: (g) => g,
+    renderSlots: () => {}, rebuildBoard: () => {}, renderSeats: () => {},
+    speakInstruction: () => {},
+    speakGuidedTap: (sound, t, p, onend) => { planEnds.push(onend); },
+    speakReplay: (l, s, v, d) => { if (d) d(); },
+    complete: () => { completes++; }
+  });
+  guide3.begin(enc, true);
+  guide3.deal();
+  eq(guide3.tapped('c'), true, 'guide sequence: the first tap is the guide\u2019s');
+  planEnds.shift()();
+  eq(completes, 0, 'guide sequence: no completion after the first step');
+  eq(guide3.tapped('a'), true, 'guide sequence: the second tap is the guide\u2019s');
+  planEnds.shift()();
+  eq(completes, 0, 'guide sequence: no completion after the second step');
+  eq(guide3.tapped('t'), true,
+    'guide sequence: the FINAL tap is the guide\u2019s too — it no longer falls through to the plain path');
+  eq(completes, 0,
+    'guide sequence: the completion has NOT begun while the final step\u2019s sound and praise are still sounding');
+  planEnds.shift()();
+  eq(completes, 1,
+    'guide sequence: the completion begins exactly when the final step\u2019s plan ends — the third sound completes first');
 }
 {
   /* The guide is stage 4's alone: a stage-1 decoding deal
