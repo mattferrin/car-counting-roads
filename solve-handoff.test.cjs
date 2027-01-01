@@ -233,7 +233,7 @@ async function exitDrive() {
     'drive: the plan arrival stands the entry visit');
   doc.getElementById('new-mystery').click();
   await settle();
-  eq(doc.getElementById('shape-prompt').textContent, 'circle',
+  eq(doc.getElementById('eq-prompt').textContent, 'Tap circle',
     'drive: the plan arrival deals Circle at the visit exit');
   const expected = await winCircleAndPick(dom, doc);
 
@@ -259,7 +259,7 @@ async function exitDrive() {
     'exit: the standing stash survives for its landing');
   ok(dom.window.ShapeQuest.statText().includes('Encounters completed: 1'),
     'exit: no second shape was dealt on the way out');
-  eq(doc.getElementById('shape-prompt').textContent, 'circle',
+  eq(doc.getElementById('eq-prompt').textContent, 'Tap circle',
     'exit: the surface still stands on the completed exercise');
   const stored = dumpStorage(dom);
   dom.window.close();
@@ -292,7 +292,7 @@ async function returnDrive(exit) {
    * deal is one of them — never the settled Circle
    * resurrected — and that the deal's bookkeeping landed:
    * the dealt entry's counter reset to 0. */
-  const dealt = doc.getElementById('shape-prompt').textContent
+  const dealt = doc.getElementById('sq-prompt-name').textContent
     .toLowerCase();
   ok(dealt === 'square' || dealt === 'triangle',
     'return: the first deal is a restored-rotation candidate (' +

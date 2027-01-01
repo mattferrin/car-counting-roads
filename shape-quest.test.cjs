@@ -209,8 +209,8 @@ async function main() {
     doc.getElementById('new-mystery').click();
     await settle();
     eq(doc.getElementById('encounter').hidden, false, 'the exercise is dealt at the visit exit');
-    eq(doc.getElementById('shape-prompt').textContent, 'circle', 'the first shape is Circle, and find-shape prompts Tap + its name');
-    eq(doc.getElementById('shape-prompt').getAttribute('aria-label'), 'Tap circle', 'find-shape: the prompt line carries no period, written or in its aria-label'); eq(doc.querySelector('#eq-prompt use').getAttribute('href'), '#lt-controls-point-up', 'find-shape: the point-up icon stands before the word Tap');
+    eq(doc.getElementById('eq-prompt').textContent, 'Tap circle', 'the first shape is Circle; the ONE-LINE prompt reads Tap + name, no period'); eq(doc.querySelector('#eq-prompt use').getAttribute('href'), '#lt-controls-point-up', 'find-shape: the point-up icon stands before the word Tap');
+    ok(doc.getElementById('shape-prompt') === null && doc.getElementById('eq-prompt').getAttribute('aria-label') === 'Tap circle' && doc.querySelectorAll('#sq-string .sq-string-item').length === 7 && doc.querySelectorAll('#sq-string-display .sq-string-item').length === 0, 'no second prompt line; the string stands in the bar only');
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
     ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'), 'the rival Oval is absent before its introduction');
@@ -268,7 +268,7 @@ async function transition(dom) {
         doc.getElementById('eq-prompt').textContent === 'Tap the name';
     }
     ok(arrived, 'advancing via Next lands in the find-name exercise');
-    eq(doc.getElementById('shape-prompt').getAttribute('aria-label'), 'Tap the name', 'find-name: the prompt line carries no period, written or in its aria-label'); eq(doc.querySelector('#eq-prompt use').getAttribute('href'), '#lt-controls-point-up', 'find-name: the point-up icon stands before the word Tap');
+    eq(doc.getElementById('eq-prompt').getAttribute('aria-label'), 'Tap the name', 'find-name: the prompt line carries no period, written or in its aria-label'); eq(doc.querySelector('#eq-prompt use').getAttribute('href'), '#lt-controls-point-up', 'find-name: the point-up icon stands before the word Tap');
     noStale(doc, 'transition arrival');
     eq(doc.getElementById('new-mystery').hidden, true, 'transition arrival: no Next button stands');
     eq(doc.getElementById('new-mystery').disabled, true, 'transition arrival: the Next button is disabled');
@@ -433,7 +433,7 @@ async function prodArrival() {
       'production: the entry visit stands — the fragment seeded nothing');
     doc.getElementById('new-mystery').click();
     await settle();
-    eq(doc.getElementById('shape-prompt').textContent, 'circle', 'production plays the ordinary session from Circle');
+    eq(doc.getElementById('eq-prompt').textContent, 'Tap circle', 'production plays the ordinary session from Circle');
     dom.window.close();
 }
 
@@ -449,7 +449,7 @@ async function main3() {
       await settle();
       const rivalIn = ORDER.indexOf(RIVALS[id]) <= ORDER.indexOf(id);
       if (dir === 'find-shape') {
-        eq(doc.getElementById('shape-prompt').textContent, id, id + ' find-shape: the prompt names the target (Tap + name, no period)');
+        eq(doc.getElementById('eq-prompt').textContent, 'Tap ' + id, id + ' find-shape: the one-line prompt names the target (Tap + name, no period)');
         eq(choices(doc).length, 3, id + ' find-shape: three choices');
         ok(choices(doc).every((b) => {
           const svg = b.querySelector('svg');
@@ -460,7 +460,7 @@ async function main3() {
       } else {
         eq(doc.querySelector('#display-art svg').getAttribute('aria-label'), NAMES[id],
           id + ' find-name: the display shows the target, unnamed in the prompt');
-        eq(doc.getElementById('shape-prompt').textContent, '?', id + ' find-name: the prompt gives no name away');
+        ok(doc.getElementById('eq-prompt').textContent === 'Tap the name' && doc.getElementById('sq-prompt-name').textContent === 'the name', id + ' find-name: the one-line prompt gives no name away');
         eq(chips(doc).length, 3, id + ' find-name: three chips');
         ok(chips(doc).every((b) => b.textContent === b.dataset.shapeId &&
             b.getAttribute('aria-label') === NAMES[b.dataset.shapeId] &&

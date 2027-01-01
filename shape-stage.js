@@ -230,6 +230,60 @@
     return { respond: respond, respondSettled: respondSettled };
   }
 
+  /* ---------- the shape string ----------
+   * A decorative string of the TARGET shape in varied sizes
+   * across the background of the question area — Shapes'
+   * entry in the game's decorative-string language
+   * (Counting's number ribbon, Word's alphabet line). ONE
+   * uniform rule for all nine shapes: this constant slot
+   * table (left %, top %, size px) never changes; only the
+   * glyph does, drawn from the bank's one SVG builder, so a
+   * star string and a heart string are built exactly as a
+   * circle string is. Hosts follow the question: find-shape
+   * strings across the question BAR behind the prompt;
+   * find-name's pictured shape IS the question, so its
+   * string crosses the DISPLAY ZONE behind it instead of
+   * stacking a second pictured question in the bar above
+   * the real one. Exactly one host is filled per encounter;
+   * the other is emptied. Decoration only: fill-only paint
+   * (the page sheet hides the outline segments and point
+   * markers in string context), aria-hidden hosts,
+   * pointer-events none, no animation, and the copied svg
+   * carries no accessible name. Split here at
+   * shape-quest.js's size cap, as this file itself was.
+   * deps: { $, el(tag, cls), svgFor(shape) }. */
+  function createShapeString(deps) {
+    var $ = deps.$;
+    var SLOTS = [
+      { l: 1, s: 30, t: 16 }, { l: 15, s: 46, t: 52 },
+      { l: 29, s: 24, t: 28 }, { l: 43, s: 54, t: 10 },
+      { l: 57, s: 28, t: 48 }, { l: 71, s: 42, t: 24 },
+      { l: 85, s: 26, t: 38 }
+    ];
+    function render(shape, dir) {
+      var barHost = $('sq-string');
+      var displayHost = $('sq-string-display');
+      var host = dir === 'find-name' ? displayHost : barHost;
+      [barHost, displayHost].forEach(function (h) {
+        if (h) h.textContent = '';
+      });
+      if (!host || !shape) return;
+      var svg = deps.svgFor(shape)
+        .replace(' role="img"', '')
+        .replace(/ aria-label="[^"]*"/, '');
+      SLOTS.forEach(function (slot) {
+        var item = deps.el('span', 'sq-string-item');
+        item.style.left = slot.l + '%';
+        item.style.top = slot.t + '%';
+        item.style.width = slot.s + 'px';
+        item.style.height = slot.s + 'px';
+        item.innerHTML = svg;
+        host.appendChild(item);
+      });
+    }
+    return { render: render, slots: SLOTS };
+  }
+
   window.ShapeStage = { create: create, createSubmitSeat: createSubmitSeat,
-    createTapAnswers: createTapAnswers };
+    createTapAnswers: createTapAnswers, createShapeString: createShapeString };
 })();
