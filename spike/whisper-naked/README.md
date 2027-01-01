@@ -107,6 +107,47 @@ match) except transcript misses like "at"→"ads".
   than dealing a parent-judged page. Per Matt: the page
   waits or goes; it does not ship judged.
 
+## Amendment (Matt's two-tier design, measured the same day)
+
+Matt reframed the response: make it FUN to say the word. The
+recognizer can never fail a child — ATTEMPT tier (any genuine
+vocal attempt that transcribes into something → warm response,
+move on happily) and DETECTION tier (target word detected →
+the full celebration, a bonus). Only an empty transcript gets
+a gentle "didn't hear you". The rates that now matter
+(`measure2.mjs`, same stack; attempt = post-gate transcript
+holding at least one real word — bracket labels like
+[BLANK_AUDIO]/[Music] count EMPTY, they are non-speech
+labels, not words):
+
+- Clear target (CAT ×5: three speeds, both app voices):
+  attempt 5/5, **detected 5/5**.
+- Mumbled attempts (low-passed, quieted cat/dog/sun):
+  attempt 2/3, transcripts held the target 3/3. The miss is
+  a GATE calibration finding: mumble-cat transcribed as
+  "Cat." but its RMS fell under the 0.01 energy floor, so
+  the gate would have turned a real, correct attempt away.
+  A shipped gate needs gain normalization before it (or a
+  lower floor) — a quiet child is exactly who must not be
+  gated out.
+- Near-words (cats / cut / at): attempt 3/3 — under the
+  two-tier design these are warm successes, never failures;
+  detection 0/3, as the catalogue in section 4 describes.
+- The empty boundary: silence → gated (the raw "you"
+  hallucination never reaches the tiers; the gate is
+  load-bearing). Noise burst → gated. Cough → "[Music]" =
+  empty tier (a gentle retry — a cough is a vocal act but
+  not speech; naming it, not hiding it). Hum →
+  "[MUSIC PLAYING]" = empty tier likewise.
+- Background babble (two overlapped adult sentences, low
+  gain) → "Let weather go to the park. Nice today." =
+  ATTEMPT. The recognizer cannot tell WHO spoke; in the
+  real flow the mic window is short and encounter-bound,
+  but a TV or a parent talking inside it reads as an
+  attempt. Inherent to the design — and mostly harmless,
+  since the attempt tier is deliberately generous and the
+  celebration still requires the target word.
+
 ## Verdict
 
 Size ✓ (43 MB, lazy, cached), privacy ✓ (nothing leaves the
