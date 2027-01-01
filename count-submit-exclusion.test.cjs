@@ -304,9 +304,8 @@ function padDrive(cur, lock) {
 /* ---- the page: a direct deal end to end ---- */
 const { bootSpan } = require('./test-helpers/count-span-boot.cjs');
 /* The preview stands in the entry strip — the display's
- * only host while the question is open (2026-12-31);
- * the bar's equation is hidden and empty until the
- * reveal. */
+ * only host while asking (2026-12-31); the bar's
+ * equation is hidden and empty until the reveal. */
 function eqSpans(doc) {
   return [...doc.querySelectorAll('#entry-slots > span')]
     .map((s) => s.textContent);

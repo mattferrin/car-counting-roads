@@ -5,12 +5,10 @@
  * It wears the app's own chrome, presents its questions
  * where each operation keeps them — encoding's in the
  * question box over the counted things, decoding's as the
- * numeral in the equation bar — and celebrates through the shared
- * QuestCelebration binding, with the app's own songs — no
- * song, celebration or speech channel of its own. The chant
- * speaks from the canonical number recordings
- * (counting-voices.js, canonical-or-silent — no device
- * voice exists on this page); spoken only, never shown.
+ * numeral in the equation bar — and celebrates through the
+ * shared QuestCelebration binding, with the app's own
+ * songs: no song, celebration or speech channel of its
+ * own.
  *
  * The session's shape is Solve's own: the exercise, then —
  * after every counted win — the shared session's pattern
