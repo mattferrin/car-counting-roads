@@ -364,7 +364,122 @@ async function shapesPopHeal() {
   dom.window.close();
 }
 
+/* Repro 19 (Matt, 2026-12-31 22:33): a counting
+ * presentation that marched in silence must move the
+ * verdict — the counting channel's silent settle is an
+ * OBSERVATION the judge takes through noteSilent with
+ * a reason. 'pending' (the channel's loads still in
+ * flight, or its context never yet unlocked on this
+ * page) caps the face at LOADING: the state may not
+ * stand at WORKING over a presentation it knows ran
+ * silent, and the observation stands until PLAYBACK —
+ * loads landing re-derive the probes but do not clear
+ * it. 'dead' keeps Repro 16's outright demotion. */
+async function judgeSilentObservation() {
+  const dom = new JSDOM('<!DOCTYPE html><body></body>', {
+    url: 'https://mathachoo.com/test/', runScripts: 'dangerously' });
+  dom.window.eval(read('solve-sound-judge.js'));
+  const Judge = dom.window.SolveSoundJudge;
+  const fakeToggle = () => {
+    const t = { judged: 'ready',
+      setJudged: (v) => { t.judged = v; } };
+    return t;
+  };
+  const yes = () => Promise.resolve(true);
+  const no = () => Promise.resolve(false);
+  {
+    const t = fakeToggle();
+    let voicesLoad = yes;
+    const j = Judge.create({ toggle: t, boundMs: 150,
+      sessionProven: () => false, noteProven: () => {} });
+    j.judge('ex-1', [{ name: 'song', load: yes },
+      { name: 'voices', load: () => voicesLoad() }]);
+    await until(() => t.judged === 'ready',
+      'silent-obs: a healthy set judges ready');
+    j.noteSilent('ex-1', 'pending');
+    eq(t.judged, 'pending',
+      'silent-obs: a silent settle caps the face at LOADING');
+    j.noteVoicesSettled('ex-1');
+    await sleep(80);
+    eq(t.judged, 'pending',
+      'silent-obs: the channel\u2019s loads landing does not clear the observation');
+    j.notePlayback('ex-1');
+    eq(t.judged, 'ready',
+      'silent-obs: demonstrated playback clears the observation');
+  }
+  {
+    const t = fakeToggle();
+    let voicesLoad = yes;
+    const j = Judge.create({ toggle: t, boundMs: 150,
+      sessionProven: () => false, noteProven: () => {} });
+    j.judge('ex-1', [{ name: 'song', load: yes },
+      { name: 'voices', load: () => voicesLoad() }]);
+    await until(() => t.judged === 'ready',
+      'silent-obs(convict): a healthy set judges ready');
+    j.noteSilent('ex-1', 'pending');
+    voicesLoad = no;
+    j.noteVoicesSettled('ex-1');
+    await until(() => t.judged === 'failed',
+      'silent-obs(convict): loads settling as a genuine failure convicts');
+  }
+  dom.window.close();
+}
+
+/* The observation against the standing verdicts it must
+ * temper: a proven session's inheritance (Repro 16),
+ * and outright demotion — 'dead', with the reason-less
+ * call keeping its meaning. */
+async function judgeSilentProofAndDead() {
+  const dom = new JSDOM('<!DOCTYPE html><body></body>', {
+    url: 'https://mathachoo.com/test/', runScripts: 'dangerously' });
+  dom.window.eval(read('solve-sound-judge.js'));
+  const Judge = dom.window.SolveSoundJudge;
+  const fakeToggle = () => {
+    const t = { judged: 'ready',
+      setJudged: (v) => { t.judged = v; } };
+    return t;
+  };
+  const yes = () => Promise.resolve(true);
+  const no = () => Promise.resolve(false);
+  {
+    const t = fakeToggle();
+    const j = Judge.create({ toggle: t, boundMs: 150,
+      sessionProven: () => true, noteProven: () => {} });
+    j.judge('ex-1', [{ name: 'song', load: no },
+      { name: 'voices', load: yes }]);
+    await until(() => t.judged === 'ready',
+      'silent-obs(proof): the inheritance stands ready');
+    j.noteSilent('ex-1', 'pending');
+    eq(t.judged, 'pending',
+      'silent-obs(proof): the observation tempers the inheritance to LOADING');
+    j.notePlayback('ex-1');
+    eq(t.judged, 'ready',
+      'silent-obs(proof): playback restores the inherited ready');
+  }
+  {
+    const t = fakeToggle();
+    const j = Judge.create({ toggle: t, boundMs: 150,
+      sessionProven: () => false, noteProven: () => {} });
+    j.judge('ex-1', [{ name: 'song', load: yes },
+      { name: 'voices', load: yes }]);
+    await until(() => t.judged === 'ready',
+      'silent-obs(dead): a healthy set judges ready');
+    j.noteSilent('ex-1', 'dead');
+    eq(t.judged, 'failed',
+      'silent-obs(dead): a dead settle demotes outright');
+    j.noteSilent('ex-2', 'pending');
+    eq(t.judged, 'failed',
+      'silent-obs(dead): another key\u2019s observation changes nothing');
+    j.noteSilent('ex-1');
+    eq(t.judged, 'failed',
+      'silent-obs(dead): a reason-less call keeps the demote meaning');
+  }
+  dom.window.close();
+}
+
 async function main() {
+  await judgeSilentObservation();
+  await judgeSilentProofAndDead();
   await countWedgeRecovery();
   await wordWedgeRecovery();
   await shapeWedgeRecovery();
