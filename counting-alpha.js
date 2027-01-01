@@ -2,18 +2,20 @@
  *
  * The alphabet line's analogue (reading-alpha.js), on the SAME
  * mechanism, with a numbers provider: when an exercise
- * completes, the committed number stays in place in the
- * equation bar and a subdued stream of neighbouring numbers
- * fades in behind it — a window on the number line, ±7
- * stations — running on one flowing curve through the
- * answered box, so the child can see the number inside its
- * neighbourhood. The answered number has no stream box of
- * its own: its revealed box IS the station, painted above
- * the stream. The stream runs BEHIND the equation and every
- * control (the z-order and the card clip live in
- * count-quest.css), and a tail too long for the card leaves
- * through its edge — a tail leaving the card is the design,
- * not a defect.
+ * completes, the committed number stays in place — in the
+ * question box for encoding, where its question was asked;
+ * in the equation bar for decoding, whose numeral stands
+ * there asking and answered alike — and a subdued stream
+ * of neighbouring numbers fades in behind it — a window on
+ * the number line, ±7 stations — running on one flowing
+ * curve through the answered box, so the child can see the
+ * number inside its neighbourhood. The answered number has
+ * no stream box of its own: its revealed box IS the
+ * station, painted above the stream. The stream runs
+ * BEHIND the answered box and every control (the z-order
+ * and the card clip live in count-quest.css), and a tail
+ * too long for the card leaves through its edge — a tail
+ * leaving the card is the design, not a defect.
  *
  * The mechanism is reading-alpha.js's, mirrored module for
  * module (the typing chat owns reading-alpha.js; the two
@@ -69,9 +71,11 @@
  * never present while the question is open. The controller
  * (count-quest.js) re-renders the equation at every state
  * change and calls renderLine() after each render; the
- * ribbon paints only when the equation shows a committed
- * number, and any other render clears it. Both operations
- * get it — a committed number is a committed number.
+ * ribbon paints only when the answered surface shows a
+ * committed number, and any other render clears it. Both
+ * operations get it — a committed number is a committed
+ * number — each in its own question's home: the question
+ * box for encoding, the bar for decoding.
  *
  * Loaded before the controller; the controller hands its
  * context (deps) to create() once, at session setup. */
@@ -177,13 +181,18 @@
   /* Measure, in the host's own coordinates: the revealed
    * box (the station) and the card that clips the ribbon,
    * as the box's centre, its size and the card's rect. The
-   * box's CENTRE comes from its rect (steady under the
-   * answer-pop, which scales about the centre) but its
-   * SIZE comes from its layout size — see the header. */
+   * card is the answered surface's own card: the bar for
+   * decoding's numeral (the host's .eqbar ancestor), the
+   * question box itself for encoding's answer (the host IS
+   * the box). The box's CENTRE comes from its rect (steady
+   * under the answer-pop, which scales about the centre)
+   * but its SIZE comes from its layout size — see the
+   * header. */
   function measureStation(host, targetSpan) {
     var hostRect = host.getBoundingClientRect();
     var boxRect = targetSpan.getBoundingClientRect();
-    var cardEl = host.closest ? host.closest('.eqbar') : null;
+    var cardEl = host.closest
+      ? (host.closest('.eqbar') || host.closest('.cq-question')) : null;
     var cardRect = cardEl ? cardEl.getBoundingClientRect() : hostRect;
     return {
       cx: boxRect.left + boxRect.width / 2 - hostRect.left,
@@ -233,14 +242,17 @@
   function create(deps) {
 
     /* (Re)paint the number ribbon behind the committed
-     * number; clear it whenever the equation is not showing
-     * a committed number. Called by the controller after
-     * every equation render, and on resize. */
+     * number; clear it whenever the answered surface is not
+     * showing a committed number. Called by the controller
+     * after every equation render, and on resize. The host
+     * is the operation's own question surface: the bar for
+     * decoding, the question box for encoding. */
     function renderLine() {
-      var host = deps.$('count-equation');
+      var cur = deps.cur();
+      var host = deps.$(cur && cur.decoding
+        ? 'count-equation' : 'question-box');
       var old = host.querySelector('.cq-num');
       if (old) old.remove();
-      var cur = deps.cur();
       if (!cur) return;
       var targetSpan = null;
       if (cur.decoding) {
