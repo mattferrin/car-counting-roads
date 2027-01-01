@@ -5,7 +5,7 @@
  * cap). Stage 4 used to be a cliff: the word and its
  * enlarged keys stood with arrows and a walking highlight,
  * but nothing told the child what to do. The guide LEADS:
- * a written "Tap X" instruction stands in the question
+ * a written "Tap letter X" instruction stands in the question
  * card, spoken through the one speech door in the teaching
  * voice; an in-order tap answers with the letter's sound
  * (teaching voice) and the congratulations (praise voice,
@@ -54,8 +54,8 @@ const pending = [];
     'guide: the written instruction stands in the question card from the deal');
   eq(promptLetter.textContent, glyph('c'),
     'guide: the instruction names the first letter exactly as its key wears it');
-  eq(prompt.getAttribute('aria-label'), 'Tap ' + glyph('c'),
-    'guide: the instruction reads "Tap <letter>"');
+  eq(prompt.getAttribute('aria-label'), 'Tap letter ' + glyph('c'),
+    'guide: the instruction reads "Tap letter <letter>" — the name wears its title');
   eq(doc.getElementById('chant-replay').hidden, false,
     'guide: the blend screen carries the standard Hear again seat');
   let slots = [...doc.querySelectorAll('#word-equation > span')];
@@ -122,10 +122,10 @@ const pending = [];
    * letter's SOUND in the TEACHING voice and the
    * congratulations ("Good job!") in the PRAISE voice — the
    * other canonical voice — sound first, praise after. And
-   * the instruction door itself: no tap-<letter> phrase
-   * stands vouched in the canonical bank today, so the
-   * phrase door fetches NOTHING and settles silent — the
-   * reported clip gap, never a substitute voice. */
+   * the instruction door itself: the tap-letter-<letter>
+   * phrase stands vouched in the canonical bank (the
+   * 2027-01-01 generation pass), so the phrase door
+   * fetches it — the instruction speaks. */
   const w = new JSDOM('', { url: 'https://mathachoo.com/test/word-quest.html',
     runScripts: 'dangerously' }).window;
   const fetched = [];
@@ -160,39 +160,58 @@ const pending = [];
       'guide voices: the sound first, the congratulations after');
   }));
   const phraseP = new Promise((resolve) => {
-    voices.speakPhrase(3, 'tap-c', 'girl', function () { resolve(); });
+    voices.speakPhrase(3, 'tap-letter-c', 'girl', function () { resolve(); });
   });
   pending.push(phraseP.then(() => {
-    ok(!fetched.some((u) => u.includes('tap-c')),
-      'guide clips: no tap-<letter> instruction clip stands vouched — the door fetches nothing and settles silent, never a substitute');
+    ok(fetched.includes('audio/girl/tap-letter-c.mp3'),
+      'guide clips: the vouched tap-letter-c instruction clip is fetched — the spoken instruction sounds in the teaching voice');
   }));
-  /* Hear again's own door (Matt's device, 2027-01-01: the
-   * seat made no sound, however often tapped): while the
-   * instruction phrase is unvouched, the replay sounds the
-   * current letter's SOUND in the teaching voice — the
-   * seat is never dead. The unvouched phrase itself is
-   * never fetched, and the replay's end still fires. */
+  /* Hear again's own door, on a FRESH channel (so the
+   * fetch list is the replay's alone — a shared channel
+   * would serve the phrase from cache and fetch
+   * nothing): the replay speaks the instruction itself
+   * now that its phrase stands vouched. The letter-sound
+   * interim from the seat's dead-seat morning retired
+   * itself the day the clips landed — the door consults
+   * the phrase first — and the replay's end still fires. */
   const replayP = new Promise((resolve) => {
-    voices.speakReplay(3, 'c', 'kuh', 'girl', function () { resolve(); });
+    const w2 = new JSDOM('', { url: 'https://mathachoo.com/test/word-quest.html',
+      runScripts: 'dangerously' }).window;
+    const fetched2 = [];
+    w2.fetch = (u) => { fetched2.push(u); return Promise.resolve({ ok: true,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) }); };
+    w2.AudioContext = function () { this.state = 'running'; this.destination = {}; };
+    w2.AudioContext.prototype.resume = function () { return Promise.resolve(); };
+    w2.AudioContext.prototype.decodeAudioData = function () {
+      return Promise.resolve({ duration: 0.4 }); };
+    w2.AudioContext.prototype.createBufferSource = function () {
+      return { buffer: { duration: 0.4 }, connect() {}, disconnect() {},
+        start() { if (this.onended) this.onended(); }, stop() {} };
+    };
+    for (const f of ['reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js',
+        'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js']) {
+      w2.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+    }
+    const v2 = w2.ReadingVoices.create({
+      chantToken: () => 3, soundOn: () => true, report: () => {} });
+    v2.speakReplay(3, 'c', 'kuh', 'girl', function () { resolve(fetched2); });
   });
-  pending.push(replayP.then(() => {
-    ok(fetched.includes('audio/girl/letter-sound-kuh.mp3'),
-      'guide replay: with no tap-<letter> clip vouched, Hear again sounds the current letter\u2019s sound in the teaching voice');
-    ok(!fetched.some((u) => u.includes('tap-c')),
-      'guide replay: the unvouched instruction phrase itself is never fetched');
+  pending.push(replayP.then((mine) => {
+    eq(mine.join(','), 'audio/girl/tap-letter-c.mp3',
+      'guide replay: Hear again speaks the instruction itself — the vouched tap-letter-c phrase in the teaching voice, and the letter-sound interim no longer sounds');
   }));
 }
 {
   /* The replay door consults the vouched instruction
-   * phrase FIRST: the day the tap-<letter> clips land,
-   * the replay speaks the instruction itself with no
-   * code change — the letter sound is the interim only. */
+   * phrase FIRST (its shape since the dead-seat fix):
+   * while no phrase is vouched the letter sound is the
+   * interim, and the phrase takes over the day it lands. */
   const src = fs.readFileSync(path.join(__dirname, 'reading-letter-channel.js'), 'utf8');
   const door = /function speakReplay\([\s\S]*?\n    \}/.exec(src);
   ok(door, 'guide replay: the replay door exists on the letter channel');
   ok(door[0].indexOf('hasPhrase') > -1 &&
      door[0].indexOf('hasPhrase') < door[0].indexOf('letter-sound-'),
-    'guide replay: the vouched tap-<letter> phrase is consulted before the letter-sound interim');
+    'guide replay: the vouched tap-letter-<letter> phrase is consulted before the letter-sound interim');
 }
 {
   /* Every step, one shape (Matt's device, 2027-01-01:
