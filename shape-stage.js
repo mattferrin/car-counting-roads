@@ -292,7 +292,41 @@
         host.appendChild(item);
       });
     }
-    return { render: render, slots: SLOTS };
+    /* The landing moment (Matt, 2026-12-31): when the correct
+     * answer lands, the asking string gives way in the same
+     * host to GRAY CIRCLES — the same slot table, varied shades
+     * — the completion-moment cousin of Word's alphabet string
+     * and Counting's number ribbon. Circles are neutral: never
+     * the target's glyph, never a choice, in either direction.
+     * The page sheet animates them in (a gentle staggered
+     * sprinkle-settle, then rest); the next encounter's render
+     * replaces them with the asking string again. */
+    var SHADES = ['#8f979e', '#c6ccd1', '#767e85', '#d9dde0',
+      '#a7aeb4', '#bfc5ca', '#989fa5'];
+    function landing(dir, circle) {
+      var barHost = $('sq-string');
+      var displayHost = $('sq-string-display');
+      var host = dir === 'find-name' ? displayHost : barHost;
+      [barHost, displayHost].forEach(function (h) {
+        if (h) h.textContent = '';
+      });
+      if (!host || !circle) return;
+      var svg = deps.svgFor(circle)
+        .replace(' role="img"', '')
+        .replace(/ aria-label="[^"]*"/, '');
+      SLOTS.forEach(function (slot, i) {
+        var item = deps.el('span', 'sq-string-item sq-landing-item');
+        item.style.left = slot.l + '%';
+        item.style.top = slot.t + '%';
+        item.style.width = slot.s + 'px';
+        item.style.height = slot.s + 'px';
+        item.style.setProperty('--sqfill', SHADES[i % SHADES.length]);
+        item.style.animationDelay = (i * 70) + 'ms';
+        item.innerHTML = svg;
+        host.appendChild(item);
+      });
+    }
+    return { render: render, landing: landing, slots: SLOTS };
   }
 
   window.ShapeStage = { create: create, createSubmitSeat: createSubmitSeat,

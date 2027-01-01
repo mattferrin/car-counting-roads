@@ -22,11 +22,12 @@
  * (solve-framing.js), driven by its single phase state:
  *   'question' — the top seat is gone (Start is retired;
  *                the pattern never stands it); the LOWER
- *                seat (the calculator strip's entry-replay
- *                for encoding, the decode zone's own
- *                replay for decoding) reads HEAR AGAIN,
- *                inert under the speaking cue while the
- *                question sounds.
+ *                seat (the question box's entry-replay
+ *                for encoding, the question bar's own
+ *                replay for decoding — both homed inside
+ *                their question box, Matt, 2026-12-31)
+ *                reads HEAR AGAIN, inert under the
+ *                speaking cue while the question sounds.
  *   'open'     — the question has finished: the exercise's
  *                input appears — it is ABSENT, not
  *                disabled, until this moment — and the
@@ -80,9 +81,9 @@
     var startPressed = false;
     /* The pattern's seats for this page: the eqbar's button
      * is the top seat; the lower seat is the operation's own
-     * (the strip's replay, or the decode zone's), with its
-     * sound-off note. Decoding's applies only where the
-     * numeral is spoken at all (the scaffolded stages). */
+     * (the question box's replay, or the question bar's),
+     * with its sound-off note. Decoding's applies only where
+     * the numeral is spoken at all (the scaffolded stages). */
     var decoding = deps.mode() === 'decoding';
     var controls = window.SolveFraming ? window.SolveFraming.arrivalControls({
       top: deps.$('chant-replay'),

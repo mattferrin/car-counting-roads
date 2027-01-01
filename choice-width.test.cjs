@@ -1,0 +1,156 @@
+'use strict';
+/* Choice rows at phone width (Matt's device verdict,
+ * 2026-12-31, build 1d9afe7): Count Solve's "Find this
+ * many: 34" decoding screen rendered WIDER than his
+ * phone — the three answer cards sat at their 150px
+ * max-width in a centred row, the left card clipped off
+ * the left edge, because a card's min-content was its
+ * tenframe at a fixed 137px (five 25px cars that could
+ * not shrink), so three cards plus gaps came to 470px
+ * on a 390px phone whose content column is 366px. The
+ * same screenshot carried his second verdict: the cards
+ * were so large and pale-rimmed he did not realise they
+ * were buttons.
+ *
+ * The fix, pinned here as arithmetic over the declared
+ * measures (the count-calculator-box containment
+ * precedent — the numbers are read out of the sheets,
+ * so a future fixed width fails THIS, not a lucky
+ * viewport):
+ *
+ *  - a tenframe is one unit: it stands at its natural
+ *    width and scales down with the width it is given
+ *    (width: min(natural, 100%); its cars width:100% in
+ *    1fr columns), so the 2-rows-of-5 grouping never
+ *    breaks and a frame is never wider than its card;
+ *  - the whole flex chain down to the frame can shrink
+ *    (min-width: 0 on the column, the chip and the car
+ *    group), so the row's width is the column's width,
+ *    never the content's min-content;
+ *  - the mini ones row is the frame's own grid without
+ *    the frame, so loose ones match the framed tens;
+ *  - the Count chip wears the live choice key's 3px ink
+ *    boundary (cq-key-live's), one raised boundary per
+ *    card — the card IS the button, no select button
+ *    beneath it (the pressable registry pins the same
+ *    face against the cascade);
+ *  - Word Solve's decoding chips carried the same
+ *    fixed-width row (112px chips: measured off-screen
+ *    at 360px and 320px the same day) and take the same
+ *    share-of-the-row treatment, their picture scaling
+ *    as one unit inside them.
+ *
+ * Shapes' choice rows were measured the same day and
+ * needed nothing: find-shape's cards are already a
+ * viewport share (width: min(28vw, 128px)) and
+ * find-name's chips wrap.
+ * Run with NODE_PATH=<jsdom>. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+let checks = 0;
+const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const ok = (v, m) => { assert.ok(v, m); checks++; };
+
+const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const rule = (css, sel) => {
+  /* Anchored at a line start, so a compound rule that
+   * merely ends in the same class (.cq-chip-col .cq-chip)
+   * is never mistaken for the standalone rule. */
+  const m = new RegExp('^' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}', 'm').exec(css);
+  assert.ok(m, 'rule present: ' + sel);
+  return m[1];
+};
+const px = (decl, re, m) => {
+  const hit = re.exec(decl);
+  assert.ok(hit, m);
+  return Number(hit[1]);
+};
+
+/* The page column the rows live in (counting-base.css). */
+const base = read('counting-base.css');
+const pageRule = rule(base, '.page');
+const pagePad = px(pageRule, /padding: \d+px (\d+)px/, 'page: horizontal padding declared');
+const pageMax = px(pageRule, /max-width: (\d+)px/, 'page: max-width declared');
+const columnAt = (viewport) => Math.min(pageMax, viewport) - 2 * pagePad;
+
+/* ---- Count decoding: the row fits by construction ---- */
+const cq = read('count-quest.css');
+const chipsRule = rule(cq, '.cq-chips');
+const chipsGap = px(chipsRule, /gap: (\d+)px/, 'count chips: gap declared');
+const colRule = rule(cq, '.cq-chip-col');
+ok(/min-width: 0/.test(colRule), 'count chips: the column can shrink below its content (min-width: 0)');
+const colMax = px(colRule, /max-width: (\d+)px/, 'count chips: column cap declared');
+const chipRule = rule(cq, '.cq-chip');
+ok(/min-width: 0/.test(chipRule), 'count chips: the chip can shrink below its content (min-width: 0)');
+const chipPadX = px(chipRule, /padding: \d+px (\d+)px/, 'count chips: horizontal padding declared');
+const chipBorder = px(chipRule, /border: (\d+)px solid var\(--mh-ink\)/,
+  'count chips: the chip wears the live choice key\u2019s 3px ink boundary — the card reads as the button it is');
+eq(chipBorder, 3, 'count chips: the boundary is the choice key\u2019s 3px, not the pale 2px panel rim');
+const groupRule = rule(cq, '.cq-chip .cq-cars');
+ok(/width: 100%/.test(groupRule) && /min-width: 0/.test(groupRule),
+  'count chips: the car group takes the chip\u2019s width, so the frame cap resolves against the card');
+
+/* The tenframe as one scaling unit, both measures. */
+const frameRule = rule(cq, '.cq-tenframe');
+const frameNatural = px(frameRule, /width: min\((\d+)px, 100%\)/,
+  'tenframe: its width is its natural measure, capped at the width it is given');
+const frameCar = rule(cq, '.cq-tenframe .cq-car-svg');
+ok(/width: 100%/.test(frameCar) && /aspect-ratio:/.test(frameCar),
+  'tenframe: its cars scale with the frame (width: 100%, fixed aspect) — the grouping scales as one unit');
+const miniFrameRule = rule(cq, '.cq-cars-mini .cq-tenframe');
+const miniNatural = px(miniFrameRule, /width: min\((\d+)px, 100%\)/,
+  'mini tenframe: its width is its natural measure, capped at the width it is given');
+const miniFramePad = px(miniFrameRule, /padding: (\d+)px/, 'mini tenframe: padding declared');
+const miniFrameGap = px(miniFrameRule, /gap: (\d+)px/, 'mini tenframe: gap declared');
+const miniFrameBorder = px(miniFrameRule, /border-width: (\d+)px/, 'mini tenframe: border declared');
+const onesRule = rule(cq, '.cq-cars-mini .cq-onesrow');
+ok(/grid-template-columns: repeat\(5, 1fr\)/.test(onesRule),
+  'mini ones: the loose ones stand in the frame\u2019s own five columns, at the frame\u2019s measure');
+
+/* The arithmetic, over the phone design range: three
+ * columns at their flex share (never above their cap),
+ * the frame the smaller of its natural width and the
+ * chip's content box, and the framed car — the unit a
+ * child must tell apart — still legible at the floor. */
+for (const viewport of [320, 360, 390, 430, 768]) {
+  const column = columnAt(viewport);
+  const share = Math.min(colMax, (column - 2 * chipsGap) / 3);
+  ok(3 * share + 2 * chipsGap <= column + 1e-9,
+    'count decode-tens at ' + viewport + 'px: the three cards and their gaps fit the column');
+  const chipContent = share - 2 * chipPadX - 2 * chipBorder;
+  const frame = Math.min(miniNatural, chipContent);
+  ok(frame <= chipContent + 1e-9,
+    'count decode-tens at ' + viewport + 'px: the tenframe is never wider than its card');
+  const car = (frame - 2 * miniFramePad - 2 * miniFrameBorder - 4 * miniFrameGap) / 5;
+  ok(car >= 12, 'count decode-tens at ' + viewport + 'px: a framed car stays legible (' + car.toFixed(1) + 'px wide)');
+}
+/* And the natural measures are the historical ones, so
+ * nothing grew or shrank where there was room all along. */
+eq(frameNatural, 288, 'tenframe: the full-size natural width is unchanged (five 52px cars, gaps, padding, border)');
+eq(miniNatural, 137, 'tenframe: the mini natural width is unchanged (five 25px cars, gaps, padding, border)');
+
+/* ---- Word decoding: the same share of the row ---- */
+const wq = read('word-quest.css');
+const wqChipsRule = rule(wq, '.wq-chips');
+const wqGap = px(wqChipsRule, /gap: (\d+)px/, 'word chips: gap declared');
+const wqCellRule = rule(wq, '.wq-chip-cell');
+ok(/flex: 1 1 0/.test(wqCellRule) && /min-width: 0/.test(wqCellRule),
+  'word chips: each chip\u2019s cell is a shrinkable share of the row, not a fixed width');
+const wqChipRule = rule(wq, '.wq-chip');
+ok(/width: 100%/.test(wqChipRule) && /min-width: 0/.test(wqChipRule),
+  'word chips: the chip fills its cell\u2019s share at every width');
+const wqChipMax = px(wqChipRule, /max-width: (\d+)px/, 'word chips: the historical cap is kept');
+eq(wqChipMax, 112, 'word chips: the cap is the historical 112px — full size where the room allows');
+const wqSvgRule = rule(wq, '.wq-chip-svg');
+ok(/width: 100%/.test(wqSvgRule) && /max-width: 92px/.test(wqSvgRule) && /aspect-ratio:/.test(wqSvgRule),
+  'word chips: the picture scales with the chip as one unit, capped at its natural 92px');
+for (const viewport of [320, 360, 390]) {
+  const column = columnAt(viewport);
+  const share = Math.min(wqChipMax, (column - 2 * wqGap) / 3);
+  ok(3 * share + 2 * wqGap <= column + 1e-9,
+    'word decode at ' + viewport + 'px: the three chips and their gaps fit the column');
+}
+
+console.log('choice-width.test.cjs: ' + checks + ' checks passed');

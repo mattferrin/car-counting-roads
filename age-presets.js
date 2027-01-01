@@ -30,6 +30,21 @@
  * notes). Pattern follows every counted win and has no
  * setting at any age.
  *
+ * Each row ALSO picks a working band per rotation subject
+ * (the `bands` field, expanded into the snapshot's wordQuest
+ * section beside the spans it complements): the ranges say
+ * how far the eligible pool extends; the band says where in
+ * the pool the child WORKS — the rotation seeds its opening
+ * trio from the band's entry rung and refills from the band
+ * (the age-presets audit, 2026-12-31). The bands are rung
+ * ids on ladders the banks declare in their own terms
+ * (counting-bank.js, reading-words.js, shapes-bank.js);
+ * this table names them, it does not restate them. A record
+ * carrying no bands (written before they existed) derives
+ * Custom until a preset is tapped again — bands join the
+ * derived comparison like every other field, so the lit age
+ * still cannot drift from the settings themselves.
+ *
  * The age table (early-education review, 2026-12-31):
  *   3 — Counting and Shapes only. Cardinality and shape
  *       recognition are the three-year-old strands; symbolic
@@ -88,30 +103,72 @@
    * stated once and never restated per field. Ranges are
    * ceilings with the floor always 0; word spans are sound
    * counts with the floor always 3 (the starter words). */
+  /* The arithmetic ladder, stated here because arithmetic
+   * has no bank file of its own: per age, the FLUENCY band
+   * (the range a child of that age should meet as everyday
+   * work) inside the PROBLEMS ceiling the preset writes.
+   * Data only — arithmetic's dealing is untouched by this
+   * build; the ladder records the expert map (the audit,
+   * 2026-12-31), including age 5's softening: fluent within
+   * 10, problems to 20. */
+  var ARITHMETIC_LADDER = {
+    a3: { fluency: 5, problems: 5 },
+    a4: { fluency: 5, problems: 10 },
+    a5: { fluency: 10, problems: 20 },
+    a6: { fluency: 20, problems: 50 },
+    a7: { fluency: 20, problems: 100 }
+  };
+
+  /* Each row also picks RUNGS on the rotation subjects'
+   * ladders (counting-bank.js, reading-words.js,
+   * shapes-bank.js declare them): the WORKING BAND per
+   * subject and operation — where in the eligible pool the
+   * child's work lives, as the ranges above say how far the
+   * pool extends. Reading runs about one band ahead of
+   * building in Words, and half a band ahead in Counting
+   * (the decoding rungs), per the audit's direction note. */
   var ROWS = {
     3: { subjects: ['counting', 'shapes'],
-      arithOps: ['addition'], arithUpper: 5, countUpper: 5,
+      arithOps: ['addition'], arithUpper: 5, arithRung: 'a3',
+      countUpper: 5,
       wordOps: ['decoding'], wordEncMax: 3, wordDecMax: 3,
-      independent: false },
+      independent: false,
+      bands: { counting: { encoding: 'c1', decoding: 'c1d' },
+        words: { encoding: ['w1'], decoding: ['w1'] },
+        shapes: ['stage-1-first'] } },
     4: { subjects: ['counting', 'shapes'],
-      arithOps: ['addition'], arithUpper: 10, countUpper: 10,
+      arithOps: ['addition'], arithUpper: 10, arithRung: 'a4',
+      countUpper: 10,
       wordOps: ['decoding'], wordEncMax: 3, wordDecMax: 3,
-      independent: false },
+      independent: false,
+      bands: { counting: { encoding: 'c2', decoding: 'c2d' },
+        words: { encoding: ['w1'], decoding: ['w1'] },
+        shapes: ['stage-1'] } },
     5: { subjects: ['arithmetic', 'counting', 'words', 'shapes'],
       arithOps: ['addition', 'cancellation'], arithUpper: 20,
-      countUpper: 20,
+      arithRung: 'a5', countUpper: 20,
       wordOps: ['decoding'], wordEncMax: 3, wordDecMax: 4,
-      independent: false },
+      independent: false,
+      bands: { counting: { encoding: 'c3', decoding: 'c3d' },
+        words: { encoding: ['w1', 'w2'], decoding: ['w1', 'w2', 'w3'] },
+        shapes: ['stage-1'] } },
     6: { subjects: ['arithmetic', 'counting', 'words', 'shapes'],
       arithOps: ['addition', 'cancellation'], arithUpper: 50,
-      countUpper: 30,
+      arithRung: 'a6', countUpper: 30,
       wordOps: ['decoding', 'encoding'], wordEncMax: 4, wordDecMax: 5,
-      independent: true },
+      independent: true,
+      bands: { counting: { encoding: 'c4', decoding: 'c4d' },
+        words: { encoding: ['w4', 'w5'], decoding: ['w5', 'w6'] },
+        shapes: ['stage-1', 'stage-2'] } },
     7: { subjects: ['arithmetic', 'counting', 'words', 'shapes'],
       arithOps: ['addition', 'cancellation'], arithUpper: 100,
-      countUpper: 50,
+      arithRung: 'a7', countUpper: 50,
       wordOps: ['decoding', 'encoding'], wordEncMax: 5, wordDecMax: 5,
-      independent: true }
+      independent: true,
+      bands: { counting: { encoding: 'c5', decoding: 'c5d' },
+        words: { encoding: ['w4', 'w5', 'w6'],
+          decoding: ['w5', 'w6', 'w7'] },
+        shapes: ['stage-1', 'stage-2'] } }
   };
 
   function flags(keys, on) {
@@ -136,12 +193,28 @@
       subjects: union(a.subjects, b.subjects),
       arithOps: union(a.arithOps, b.arithOps),
       arithUpper: Math.max(a.arithUpper, b.arithUpper),
+      arithRung: b.arithRung,
       countUpper: a.countUpper,
       wordOps: union(a.wordOps, b.wordOps),
       wordEncMax: Math.max(a.wordEncMax, b.wordEncMax),
       wordDecMax: Math.max(a.wordDecMax, b.wordDecMax),
-      independent: a.independent
+      independent: a.independent,
+      /* The bands merge as their fields do: the word band
+       * follows the OLDEST row (like the word ceilings),
+       * the counting and shapes bands the YOUNGEST (like
+       * the counting ceiling — the shared working set is
+       * set by the child a too-big pile or a too-fast
+       * introduction would break, not stretch). */
+      bands: { counting: a.bands.counting, words: b.bands.words,
+        shapes: a.bands.shapes }
     };
+  }
+
+  /* The snapshot's copy of a row's band picks: a deep copy,
+   * so a snapshot never aliases the table (a caller may
+   * mutate what it holds — the Custom near-miss seed does). */
+  function bandsCopy(bands) {
+    return JSON.parse(JSON.stringify(bands));
   }
 
   /* The canonical snapshot: every learning field a preset
@@ -173,7 +246,8 @@
           decoding: range(row.countUpper)
         },
         countOperations: { encoding: true, decoding: true },
-        shapesOperations: { 'find-shape': true, 'find-name': true }
+        shapesOperations: { 'find-shape': true, 'find-name': true },
+        bands: bandsCopy(row.bands)
       }
     };
   }
@@ -198,6 +272,31 @@
     function sp(s) {
       return s ? { minSounds: s.minSounds, maxSounds: s.maxSounds } : null;
     }
+    /* The working bands, in the snapshot's shape: rung-id
+     * lists per subject and operation, or null when the live
+     * record carries none (a record written before bands
+     * existed, or the store's defaults — both then derive
+     * Custom until a preset is tapped again, the same
+     * honesty every other field shows). Structural only:
+     * whether a rung id exists is its bank ladder's fact,
+     * pinned where the ladders live. */
+    function rungList(v) {
+      return Array.isArray(v) && v.every(function (x) {
+        return typeof x === 'string';
+      }) ? v.slice() : null;
+    }
+    function bandsOf(b) {
+      if (!b || typeof b !== 'object') return null;
+      var w = b.words || {}, c = b.counting || {};
+      return {
+        words: { encoding: rungList(w.encoding),
+          decoding: rungList(w.decoding) },
+        counting: {
+          encoding: typeof c.encoding === 'string' ? c.encoding : null,
+          decoding: typeof c.decoding === 'string' ? c.decoding : null },
+        shapes: rungList(b.shapes)
+      };
+    }
     return {
       guided: !!(config.modes && config.modes.guided !== false),
       operations: pick(config.operations, ['addition', 'cancellation']),
@@ -219,7 +318,8 @@
         countOperations: pick(wordQuest.countOperations,
           ['encoding', 'decoding']),
         shapesOperations: pick(wordQuest.shapesOperations,
-          ['find-shape', 'find-name'])
+          ['find-shape', 'find-name']),
+        bands: bandsOf(wordQuest.bands)
       }
     };
   }
@@ -284,6 +384,7 @@
   return {
     AGES: AGES.slice(),
     SUBJECTS: SUBJECTS.slice(),
+    ARITHMETIC_LADDER: JSON.parse(JSON.stringify(ARITHMETIC_LADDER)),
     snapshotFor: snapshotFor,
     materialize: materialize,
     derive: derive,

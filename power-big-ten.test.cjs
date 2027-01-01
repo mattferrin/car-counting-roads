@@ -1,32 +1,45 @@
 'use strict';
-/* Power of Ten — the big-10 callout (Matt, 2026-12-31): a
+/* Power of Ten — the big-10 callout (Matt, 2026-12-31;
+ * arcs reworked 2027-01-01 on his device verdict): a
  * fairly large green "10" naming the focal ten on the
  * board itself. Where the page margin holds it, it stands
  * right of the top garage, level with the crack above the
- * focal ten, with two arrows bracketing the focal row's
- * two ends. On a phone, where the column fills the width,
- * it drops into the focal garage's own count lane,
- * directly under its ten, and draws no arrows at all —
- * the routed seam seat it replaces read as pointing at
- * "110" (Matt's device verdict, 2026-12-31).
+ * focal ten; on a phone, where the column fills the
+ * width, it drops into the focal garage's own count lane,
+ * directly under its ten. From either seat it draws ONE
+ * smooth arc per green box the moment names — two boxes,
+ * two arcs; one box, one arc — each arc drawn by the
+ * travelling dot through the shared animator. The first
+ * drawn build's short straight stub to the row band
+ * pointed at no box and read as a tick (Matt's verdict,
+ * 2027-01-01); the bracket pair and the seam route are
+ * both retired designs.
  *
  * The lifecycle this suite pins, on both operations:
  *   - absent before the ten's moment (question 1 in
  *     addition, the approach in subtraction);
  *   - present from the ten's moment (the completion /
- *     landing beat) through the second question — crack
- *     seats with exactly two arrows ending on the focal
- *     rowband's two ends, and on no other row; the lane
- *     seat with the numeral alone;
+ *     landing beat) through the second question — exactly
+ *     one arc, a true curve, ending on the focal ten's
+ *     green box;
  *   - retired at the second answer;
- *   - back at the settle with the outlines — a crack
- *     seat's subtraction arrows then landing on the opened
- *     ten's two clusters (the grid row and the corridor
- *     group);
+ *   - back at the settle with the outlines — a
+ *     subtraction settle's two arcs landing on the opened
+ *     ten's two boxes (the grid cluster's box and the
+ *     corridor cluster's box, the second by the two-arc
+ *     road sweep);
  *   - a first-ten lesson centres the numeral on its single
  *     row; reduced motion draws the arrows whole (.still);
  *   - every arrow is one ArrowRender path (shaft and
  *     hand-drawn head in a single stroke);
+ *   - addition's first question also earns the panel-ten
+ *     arrow: once the ten completes and the bridge dance
+ *     settles, a dot draws from beside the panel's bridge
+ *     10 up to beside the focal box, through the same
+ *     shared draw, in the shared arrow ink; it stands
+ *     through the second question, retires at the second
+ *     answer, and does not return at the settle.
+ *     Subtraction draws none;
  *   - document coordinates: a scroll change plus a layout
  *     redraw leaves every coordinate untouched, and the
  *     module registers no scroll listener.
@@ -98,6 +111,12 @@ function stubGeometry(t, scroll, geo) {
     if (cls && cls.contains('count-lane')) {
       return R(geo.grid[0], geo.laneTop, geo.grid[1], 67);
     }
+    if (cls && cls.contains('power-ten-anchor')) {
+      /* The panel sits below the board: its bridge "10"
+       * reports a fixed rect down there, so the panel-ten
+       * arrow has real endpoints to draw between. */
+      return R(150, 1080, 34, 30);
+    }
     return orig.call(el);
   };
   Object.defineProperty(t.d.documentElement, 'clientWidth',
@@ -110,6 +129,13 @@ function callout(t) {
   const arrows = Array.from(t.d.querySelectorAll('.power-ten-callout-arrow'));
   const dots = Array.from(t.d.querySelectorAll('.power-ten-callout-dot'));
   return { num: num, arrows: arrows, dots: dots,
+    shaftQs: arrows.map((p) => {
+      /* Quadratic segments in the whole path, minus the
+       * head's own three: what remains is the shaft's —
+       * a true arc carries at least one, a routed chain
+       * two; a straight stub carries none. */
+      return (p.getAttribute('d').match(/ Q /g) || []).length - 3;
+    }),
     ends: arrows.map((p) => {
       /* Each arrow is one ArrowRender path — shaft and
        * hand-drawn head in a single stroke — so the path's
@@ -141,6 +167,33 @@ async function judgeDrawStart(t, opts, op) {
     op + ': no arrow is drawn before its moment — each starts un-drawn and grows');
 }
 
+function panelArrow(t) {
+  return t.d.querySelector('.power-ten-panel-arrow');
+}
+
+/* The panel-ten arrow at the second-question checkpoint:
+ * addition only — drawn once through the shared draw,
+ * in the shared ink, travelling upward from the panel
+ * to the board. */
+function panelArrowPins(t, op, opts, drawCalls) {
+  const pa = panelArrow(t);
+  if (op !== 'addition') {
+    ok(!pa, op + ': no panel-ten arrow (addition only)');
+    return;
+  }
+  ok(!!pa, 'addition: the panel-ten arrow stands through the second question');
+  ok(pa.getAttribute('stroke') === t.w.ArrowRender.INK,
+    'addition: the panel-ten arrow wears the shared arrow ink');
+  const nums = pa.getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
+  ok(nums[1] > nums[nums.length - 1],
+    'addition: the panel-ten arrow travels upward, panel to board (start y ' +
+      nums[1] + ', tip y ' + nums[nums.length - 1] + ')');
+  if (!opts.still) {
+    ok(drawCalls.filter((x) => x === 'power-ten-panel-arrow').length === 1,
+      'addition: the panel-ten arrow was drawn once, through the shared draw');
+  }
+}
+
 async function driveCallout(page, op, problem, opts) {
   const t = bootPowerQuest(page, op, problem);
   const scroll = { y: 0 };
@@ -149,6 +202,14 @@ async function driveCallout(page, op, problem, opts) {
     t.w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
   }
   t.w.scrollTo = () => {};
+  /* The shared draw is the only draw-on mechanism: spy
+   * on it so the drives can pin who drew what. */
+  const drawCalls = [];
+  const realDrawArc = t.w.ArrowRender.drawArc;
+  t.w.ArrowRender.drawArc = function (svg, spec) {
+    drawCalls.push(spec && spec.pathClass);
+    return realDrawArc.apply(null, arguments);
+  };
   const seen = [];
   try {
     await startLesson(t, seen, op);
@@ -161,40 +222,82 @@ async function driveCallout(page, op, problem, opts) {
     await judgeDrawStart(t, opts, op);
     await settle(t, seen, () => drive.choicesOf(t).length > 0 &&
         panelOf(t).dataset.stage === '1', op + ': the second question presents');
-    await tick(t, 1500);
+    await tick(t, 2000);
     let c = callout(t);
     ok(!!c.num && c.num.textContent === '10',
       op + ': the big 10 stands through the second question');
     ok(c.num.style.left === opts.numLeft && c.num.style.top === opts.numTop,
       op + ': the numeral seats right of the board at the crack (left ' +
         c.num.style.left + ', top ' + c.num.style.top + ')');
-    ok(c.arrows.length === (opts.q2Paths !== undefined ? opts.q2Paths : 2),
-      op + ': the second question carries ' +
-        (opts.q2Paths !== undefined ? opts.q2Paths : 2) +
-        ' callout arrows (got ' + c.arrows.length + ')');
-    if (opts.nearEnd) {
-      ok(c.ends.indexOf(opts.nearEnd) >= 0 && c.ends.indexOf(opts.farEnd) >= 0,
-        op + ': the arrows end on the focal rowband\'s two ends (' +
+    ok(c.arrows.length === 1,
+      op + ': the second question carries ONE callout arc — one green ' +
+        'box, one arc (got ' + c.arrows.length + ')');
+    ok(c.shaftQs.every((q) => q >= 1),
+      op + ': the arc is a true curve, not a straight stub (shaft Qs ' +
+        c.shaftQs.join(' / ') + ')');
+    if (opts.q2End) {
+      ok(c.ends.indexOf(opts.q2End) >= 0,
+        op + ': the arc lands on the focal ten\'s green box (' +
           c.ends.join(' / ') + ')');
     }
     ok(c.arrows.every((p) => p.getAttribute('class').includes(opts.still ? 'still' : 'draw')),
       op + ': the arrows ' + (opts.still ? 'stand whole under reduced motion' : 'draw on'));
-    if (opts.laneEnd) {
-      ok(c.ends.indexOf(opts.laneEnd) >= 0,
-        op + ': the lane arrow lands on the focal band\'s bottom edge (' +
-          c.ends.join(' / ') + ')');
-    }
     if (!opts.still) {
       ok(c.dots.length === 0 &&
         c.arrows.every((p) => p.style.strokeDashoffset === '0'),
         op + ': the draw completes — every arrow stands whole, the dots are gone');
     }
+    panelArrowPins(t, op, opts, drawCalls);
     await finishCallout(t, seen, spec, opts, scroll, c, op);
   } finally { t.close(); }
 }
 
 /* Scroll integrity, the second answer's retirement, and
  * the settle return — the back half of every drive. */
+/* The settle's end pins (Matt's gap rule): every arc
+ * stops a hair short of the outline it points to —
+ * the corridor box's right edge + 5 for the road
+ * sweep, the grid box's right edge + 5 for its arc,
+ * each read against the box the lesson drew. */
+function judgeSettleEnds(t, c, opts, op) {
+if (opts.corridorEnd) {
+  /* The corridor cluster's own completion box encodes
+   * its rect (top = the stubbed corridor row at 500,
+   * minus the box's 5px pad): the settle arc must end
+   * a hair short of that box's right edge — box
+   * right + 5, Matt's gap rule (the head never
+   * touches the outline it points to) — at the
+   * corridor row's centre height, and it must be
+   * the routed chain (two shaft arcs), not a stub. */
+  const box = Array.from(t.d.querySelectorAll('.power-ten-tenbox'))
+    .find((b) => b.style.top === '495px');
+  ok(!!box, op + ': the corridor cluster carries its completion box');
+  const boxRight = parseFloat(box.style.left) + parseFloat(box.style.width);
+  ok(c.ends.indexOf((boxRight + 5) + ' 515') >= 0,
+    op + ': a settle arc stops a hair short of the corridor box\'s right edge (' +
+      c.ends.join(' / ') + ', box right ' + boxRight + ')');
+  const roadIdx = c.ends.indexOf((boxRight + 5) + ' 515');
+  ok(roadIdx >= 0 && c.shaftQs[roadIdx] >= 2,
+    op + ': the corridor arc is the two-arc road sweep');
+  /* The grid cluster's settle arc obeys the same
+   * rule against ITS box — whose pad is the moment's
+   * own (11 when the cluster rings outside the
+   * answer's box, as in 11 − 7, whose stayed four
+   * cars' outer box ends at 333; 5 otherwise, as in
+   * 25 − 6, whose stayed cluster's box ends at
+   * 607): the arc stops at the
+   * box's right edge plus the 5px gap, at the box's
+   * centre height. (Crack seats only — the phone
+   * lane arc's end is pinned at the second question
+   * and by the corridor pin here.) */
+  if (opts.settleGridEnd) {
+    ok(c.ends.indexOf(opts.settleGridEnd) >= 0,
+      op + ': the grid settle arc stops a hair short of its box\'s right edge (' +
+        c.ends.join(' / ') + ', want ' + opts.settleGridEnd + ')');
+  }
+}
+}
+
 async function finishCallout(t, seen, spec, opts, scroll, c, op) {
   const beforeD = c.arrows.map((p) => p.getAttribute('d')).join('|');
   scroll.y = 900;
@@ -210,28 +313,21 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
   btn.click();
   await tick(t, 800);
   ok(!callout(t).num, op + ': the second answer retires the callout');
+  ok(!panelArrow(t), op + ': the second answer retires the panel-ten arrow');
   const speak = t.d.querySelector('.power-ten-speak');
   await settle(t, seen, () => panelOf(t).classList.contains('power-ten-complete') &&
       speak && !speak.hidden, op + ': the lesson completes');
   c = callout(t);
     ok(!!c.num, op + ': the callout stands again at the settle');
+    ok(!panelArrow(t),
+      op + ': the panel-ten arrow does not return at the settle — it belongs to the first question');
     ok(c.arrows.length === opts.settleArrows,
       op + ': the settle draws ' + opts.settleArrows + ' arrows (got ' + c.arrows.length + ')');
-    if (opts.corridorEnd) {
-      /* The corridor cluster's own completion box encodes
-       * its rect (top = the stubbed corridor row at 500,
-       * minus the box's 5px pad): the settle arrow must end
-       * on that cluster's right tip — box right − pad + 4 —
-       * at the corridor row's centre height. */
-      const box = Array.from(t.d.querySelectorAll('.power-ten-tenbox'))
-        .find((b) => b.style.top === '495px');
-      ok(!!box, op + ': the corridor cluster carries its completion box');
-      const boxRight = parseFloat(box.style.left) + parseFloat(box.style.width);
-      ok(c.ends.indexOf((boxRight - 1) + ' 515') >= 0,
-        op + ': a settle arrow lands on the corridor cluster\'s right tip (' +
-          c.ends.join(' / ') + ', box right ' + boxRight + ')');
-    }
-    await tick(t, 1500);
+    ok(c.shaftQs.every((q) => q >= 1),
+      op + ': every settle arrow is a true arc (shaft Qs ' +
+        c.shaftQs.join(' / ') + ')');
+    if (opts.corridorEnd) judgeSettleEnds(t, c, opts, op);
+    await tick(t, 2000);
     const cDone = callout(t);
     if (opts.still) {
       ok(cDone.dots.length === 0,
@@ -244,52 +340,55 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
 }
 
 (async () => {
-  /* 15 + 6 and 25 − 6: the focal row is the second band
-   * (top 260..304, crack 252 above it); the board column's
-   * right edge is 720, so the numeral seats at 744, top
-   * 252 − 33 = 219; band tips at x 683 (near) and 101 (far),
-   * centre height 282. */
-  const later = { numLeft: '744px', numTop: '219px', nearEnd: '684 282',
-    farEnd: '101 282', still: false, settleArrows: 2 };
+  /* 15 + 6 and 25 − 6: the focal ten's cars span the
+   * second row (union 110..658 × 266..296), so its green
+   * box (pad 5) ends at x 663, centre height 281; the
+   * board column's right edge is 720, so the numeral
+   * seats at 744, top 252 − 33 = 219, and the one arc
+   * stops a hair short of the box's right edge (Matt's
+   * rule: the head never touches the outline) at
+   * 668 281 — the outline's edge plus the 5px gap. */
+  const later = { numLeft: '744px', numTop: '219px', q2End: '668 281',
+    still: false, settleArrows: 1 };
   await driveCallout('addition-quest.html', 'addition',
     { operation: 'addition', a: 15, b: 6 }, later);
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
-    Object.assign({}, later, { settleArrows: 3, corridorEnd: true }));
-  /* 11 − 7, reduced motion: the single ten row (band
-   * 200..244, centre 222) — the numeral centres on it. */
+    Object.assign({}, later, { settleArrows: 2, corridorEnd: true, settleGridEnd: '612 281' }));
+  /* 11 − 7, reduced motion: the ten is the single row
+   * (union top 206..236), its box centre 221; the
+   * numeral centres on the crack above it. */
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 11, b: 7 },
-    { numLeft: '744px', numTop: '189px', nearEnd: '684 222', farEnd: '101 222',
-      still: true, reduced: true, settleArrows: 3, corridorEnd: true });
+    { numLeft: '744px', numTop: '189px', q2End: '668 221',
+      still: true, reduced: true, settleArrows: 2, corridorEnd: true, settleGridEnd: '338 221' });
   /* Portrait tablet (page 806, column right edge 720 —
    * an 86px margin): the seat adapts instead of falling
    * back — a 10px gap and the size capped by the margin
    * (56px), still at the crack above the focal row. */
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
-    { numLeft: '730px', numTop: '224px', nearEnd: '684 282', farEnd: '101 282',
-      still: false, settleArrows: 3, corridorEnd: true, geo: GEO_PORTRAIT });
+    { numLeft: '730px', numTop: '224px', q2End: '668 281',
+      still: false, settleArrows: 2, corridorEnd: true, settleGridEnd: '612 281', geo: GEO_PORTRAIT });
   /* Phone (page 540, the column filling the width): the
    * margin cannot hold the numeral, so it drops into the
    * focal garage's own count lane (stubbed at top 600,
    * height 67, right edge 530) — size capped by the lane
    * (61px), right-aligned (left 446), vertically centred
-   * (top 603). Its one arrow is the short hop from the
-   * numeral's top up to the focal band's bottom edge
-   * (band 260..304 in this stub world; the tip lands at
-   * x 510 — the numeral's own span, under the band's
-   * right end — y 306): local, through empty space only.
-   * The settle's corridor cluster stands across the
-   * board and gets NO arrow on this seat — a routed line
-   * to it is the seam design Matt rejected (long arrows
-   * to a numeral in a different box read as "110"), so
-   * the settle here also carries the one band arrow. */
+   * (top 603). Its arc rises from the numeral's top to
+   * a hair below the focal box's bottom edge (box
+   * bottom 301, tip y 306 — the 5px gap — at x 445,
+   * inside the numeral's own span,
+   * under the box): short, curved, through the empty
+   * garage floor. At the settle the corridor cluster
+   * gets its own arc too (Matt, 2027-01-01: two green
+   * boxes, two arcs, on every seat) — the two-arc road
+   * sweep down the board's right side. */
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
-    { numLeft: '446px', numTop: '603px', q2Paths: 1, laneEnd: '510 306',
-      still: false, settleArrows: 1, corridorEnd: false, geo: GEO_PHONE });
+    { numLeft: '446px', numTop: '603px', q2End: '445 306',
+      still: false, settleArrows: 2, corridorEnd: true, geo: GEO_PHONE });
   ok(!/addEventListener\('scroll'/.test(source),
     'the panel registers no scroll listener (document coordinates only)');
-  console.log('power-big-ten: ' + checks + ' checks passed — the big-10 callout brackets the focal ten, on both operations');
+  console.log('power-big-ten: ' + checks + ' checks passed — the big-10 callout arcs to the green boxes of the focal ten, on both operations');
 })().catch((e) => { console.error(e); process.exit(1); });

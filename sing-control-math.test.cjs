@@ -155,44 +155,50 @@ async function powerCompletionSing() {
     ok(sing.classList.contains('qc-sing-inviting'),
       'Power: completion gives the ONE invitation pulse');
 
-    /* Press: the lesson's song starts; the invitation
-     * settles. Songs are counted ever-started (pending plus
-     * drained), so a fade — which neither starts nor drains
-     * a unit in this harness — reads honestly, and the face
-     * is the stop's evidence. */
-    const songEver = () => t.pending
-        .filter((u) => u.source && isSong(u.source.buffer, op)).length +
-      seen.filter((buf) => isSong(buf, op)).length;
-    sing.click();
-    ok(!sing.classList.contains('qc-sing-inviting'),
-      'Power: a press settles the invitation');
-    await t.vt.advance(600); await flush();
-    eq(songEver(), 1, 'Power: the press starts the lesson song');
-    await t.vt.advance(300); await flush();
-    eq(sing.dataset.singFace, 'singing', 'Power: the face sings while the song sounds');
-
-    /* Press while singing: STOP — the face settles quiet,
-     * and no restart follows, however long the old restart
-     * window is given. */
-    sing.click();
-    await t.vt.advance(2000); await flush();
-    eq(songEver(), 1, 'Power: a press while singing stops — it never restarts');
-    eq(sing.dataset.singFace, 'quiet', 'Power: the face settles quiet after the stop');
-
-    /* Press again: the song from the top. (The harness
-     * holds a faded source open until it is drained; on a
-     * device the fade ends it on its own — drain it here
-     * so the channel sees the end it is waiting for.) */
-    while (t.pending.length) {
-      const unit = t.pending.shift();
-      if (unit.source && unit.source.buffer) seen.push(unit.source.buffer);
-      if (unit.onend) unit.onend();
-    }
-    await flush();
-    sing.click();
-    await t.vt.advance(600); await flush();
-    eq(songEver(), 2, 'Power: the next press sings the song again from the top');
+    await powerSingPresses(t, sing, op, seen);
   } finally { t.close(); }
+}
+
+/* The completed Power lesson's press discipline: a press
+ * sings from the top and settles the invitation, a press
+ * while singing stops (never restarts), the next press
+ * sings again. Songs are counted ever-started (pending
+ * plus drained), so a fade — which neither starts nor
+ * drains a unit in this harness — reads honestly, and the
+ * face is the stop's evidence. */
+async function powerSingPresses(t, sing, op, seen) {
+  const songEver = () => t.pending
+      .filter((u) => u.source && isSong(u.source.buffer, op)).length +
+    seen.filter((buf) => isSong(buf, op)).length;
+  sing.click();
+  ok(!sing.classList.contains('qc-sing-inviting'),
+    'Power: a press settles the invitation');
+  await t.vt.advance(600); await flush();
+  eq(songEver(), 1, 'Power: the press starts the lesson song');
+  await t.vt.advance(300); await flush();
+  eq(sing.dataset.singFace, 'singing', 'Power: the face sings while the song sounds');
+
+  /* Press while singing: STOP — the face settles quiet,
+   * and no restart follows, however long the old restart
+   * window is given. */
+  sing.click();
+  await t.vt.advance(2000); await flush();
+  eq(songEver(), 1, 'Power: a press while singing stops — it never restarts');
+  eq(sing.dataset.singFace, 'quiet', 'Power: the face settles quiet after the stop');
+
+  /* Press again: the song from the top. (The harness
+   * holds a faded source open until it is drained; on a
+   * device the fade ends it on its own — drain it here
+   * so the channel sees the end it is waiting for.) */
+  while (t.pending.length) {
+    const unit = t.pending.shift();
+    if (unit.source && unit.source.buffer) seen.push(unit.source.buffer);
+    if (unit.onend) unit.onend();
+  }
+  await flush();
+  sing.click();
+  await t.vt.advance(600); await flush();
+  eq(songEver(), 2, 'Power: the next press sings the song again from the top');
 }
 
 /* ================= the inverse pair's completion ================= */

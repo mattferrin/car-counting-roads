@@ -336,9 +336,7 @@ async function tapStopTest() {
     'the frozen arrow is still there long after the stop');
   assert.ok(t.board.classList.contains('iv-compare'), 'the colouring is untouched');
   // The song is still sounding (a tap stops the dance, not
-  // the song), so the next press on the song button is its
-  // STOP press: it fades the song and restarts nothing (the
-  // Sing rule; the full discipline is stopPressTest's).
+  // the song): the next press is its STOP press (stopPressTest).
   t.doc.querySelector('.iv-replay').click();
   await flush();
   assert.deepEqual(t.song.fades, ['addition'], 'the stop press fades the still-sounding song');
@@ -346,8 +344,7 @@ async function tapStopTest() {
   await flush();
   assert.equal(t.song.plays, 1, 'the stop press restarts nothing');
   assert.ok(!t.board.classList.contains('iv-dancing'), 'the dance stays down after the stop');
-  // A fresh press on the quiet face sings from the top, and
-  // the dance draws again, clearing the frozen arrow.
+  // A fresh press on the quiet face sings from the top, redrawing.
   const pressAt = t.clock.now;
   t.doc.querySelector('.iv-replay').click();
   await flush();
@@ -359,13 +356,9 @@ async function tapStopTest() {
   t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
-/* A press while the replay is sounding is the Sing STOP:
- * the song fades out on the transport's fade, the arrow
- * picture fades with it (never vanishes), and NOTHING
- * restarts — hearing it again is a fresh press on the
- * quiet face, which sings from the top and redraws from
- * the first hop. (The Sing build, 2026-12-31, retiring
- * the 2026-12-27 press-while-sounding restart.) */
+/* A press while sounding is the Sing STOP: song and picture
+ * fade, NOTHING restarts — a fresh press sings again. (The
+ * Sing build, 2026-12-31, retiring the old restart press.) */
 async function stopPressTest() {
   const t = completedPair();
   const { at } = await startReplay(t);
@@ -380,14 +373,12 @@ async function stopPressTest() {
   const fading = [...t.doc.querySelectorAll('.iv-arrows')];
   assert.ok(fading.length > 0 && fading.every(s => s.classList.contains('iv-arrows-done')),
     'the arrow picture fades out — it does not vanish');
-  // No restart follows, however long the old restart beat
-  // is given.
+  // No restart follows, however long the old beat is given.
   t.clock.tick(2000);
   await flush();
   assert.equal(t.song.plays, 1, 'the stop never becomes a restart');
   assert.equal(t.song.fades.length, 1, 'the stop fades exactly once');
-  // A fresh press on the quiet face sings from the top and
-  // redraws from the first hop, at the first corner.
+  // A fresh press sings from the top, redrawing from hop one.
   const pressAt = t.clock.now;
   t.doc.querySelector('.iv-replay').click();
   await flush();
@@ -401,10 +392,8 @@ async function stopPressTest() {
   t.view.remove(); t.clock.uninstall(); t.w.close();
 }
 
-/* The presence gate: the song button belongs to the
- * completed board only. It survives the phase review (the
- * board stays on screen through it) and leaves the moment
- * the pattern view takes the page. */
+/* The presence gate: the song button belongs to the completed
+ * board only; it leaves when the pattern view takes the page. */
 async function gateTest() {
   const t = completedPair();
   await driveToCompletion(t);
@@ -415,8 +404,7 @@ async function gateTest() {
   await flush();
   assert.ok(t.doc.querySelector('.iv-replay'), 'the phase review keeps the button');
   t.doc.body.classList.remove('quest-review-ready');
-  // Start a replay, stop it with a second press, then the
-  // pattern view takes the page.
+  // Start a replay, stop it, then the pattern view takes the page.
   t.clock.tick(3300);
   t.doc.querySelector('.iv-replay').click();
   await flush();
@@ -550,8 +538,7 @@ function timelinePinTest() {
     'subtraction-led up lines ride the flipped render\'s fourth slice');
 }
 
-/* Source and stylesheet pins: one sequencer, one draw path,
- * the movement choreography gone, the colour rules intact. */
+/* Source and stylesheet pins: one sequencer, one draw path. */
 function arrowPins() {
   assert.equal((source.match(/function drawArrow/g) || []).length, 1,
     'one arrow-drawing path draws every arrow');
@@ -561,12 +548,11 @@ function arrowPins() {
     'the PR #167 jump choreography is fully removed');
   assert.ok(!source.includes('iv-stay-up') && !css.includes('.iv-stay-up'),
     'no term ever stays risen or settled: the board never moves');
-  assert.ok(css.includes('.iv-arrows {position:absolute'),
-    'the arrows live in a per-lane overlay');
+  assert.ok(css.includes('.iv-arrows {position:absolute') && css.includes('.iv-glow {box-shadow:'),
+    'the arrows live in a per-lane overlay; a landing\'s glow is a halo, never a repaint');
   assert.ok(!source.includes('iv-arrow-tip') && !css.includes('iv-arrow-tip'),
     'the filled polygon tip is gone: heads are drawn in the shaft\'s own stroke');
-  assert.ok(source.includes('term.offsetWidth'),
-    'arrow points are computed in lane-local layout coordinates (offsets), never from scrollable rects');
+  assert.ok(source.includes('term.offsetWidth'), 'arrow points are computed in lane-local layout coordinates (offsets), never from scrollable rects');
   assert.ok(css.includes('.iv-arrow-soft {opacity:.6}'),
     'softened hops recede only to .6, so their hand-drawn heads stay readable');
   assert.ok(speakCss.includes('.qc-sing.qc-sing-inviting') &&
@@ -574,8 +560,6 @@ function arrowPins() {
     'the song button gives ONE invitation pulse at completion (the Sing rule) — never a standing invitation');
   assert.ok(source.includes('replay.singInvite()'),
     'the one pulse is given as the button appears at completion');
-  assert.ok(css.includes('.iv-glow {box-shadow:'),
-    'a landing\'s glow is a halo, never a repaint');
   assert.ok(source.includes('colourSettledAt = Date.now() + colouringMs();'),
     'reveal stamps the colour settle from the board\'s step data');
   const begin = source.slice(source.indexOf('function beginSongDance'));

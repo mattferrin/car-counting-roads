@@ -44,7 +44,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
   ok(guardSrc.includes('TapSpeechDedupe'), 'the shared guard module exists');
   ok(read('quest-audio.js').includes('TapSpeechDedupe'),
      'the QuestAudio door consults the shared guard');
-  ok(read('counting-voices.js').includes('TapSpeechDedupe'),
+  ok(read('counting-transport.js').includes('TapSpeechDedupe'),
      'the CountingVoices door consults the shared guard');
   ok(read('reading-voices.js').includes('TapSpeechDedupe') &&
      read('reading-letter-channel.js').includes('tapGuard'),
@@ -177,6 +177,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     globalThis.AudioContext = FakeAudioContext;
     try {
       delete require.cache[require.resolve('./counting-voices.js')];
+      require('./counting-transport.js');
       require('./counting-voices.js');
       const voices = globalThis.CountingVoices.create({
         soundOn: () => true, chantToken: () => 0, report: () => {} });
@@ -231,7 +232,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     const scripts = ['profiles.js', 'word-quest-settings.js',
       'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
       'counting-session.js', 'counting-decode.js', 'tap-speech-dedupe.js',
-      'counting-voices.js',
+      'counting-transport.js', 'counting-voices.js',
       'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
       'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
       'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -241,7 +242,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
       'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
       'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js',
       'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js',
-      'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js']
+      'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-prompt.js', 'count-quest.js']
       .map(f => read(f));
     const from = FakeAudioContext.instances.length;
     const dom = new JSDOM(html, {
@@ -267,11 +268,34 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
       const q = doc.querySelector('.equation .q.cq-preview');
       return q ? q.textContent : null;
     };
-    /* The arrival's Start handoff, as the speech suite drives it. */
-    doc.getElementById('chant-replay').click();
-    await until(() => liveSpeech().length === 1, 'count page: the question sounds');
-    await endAll();
-    await flush();
+    /* The arrival handoff, as the speech suite drives it
+     * since Arrival Phases: no seat is clicked — the
+     * question sounds on its own once the sprites are
+     * ready, and the drive ends it. (An earlier draft of
+     * this section clicked chant-replay first, copying a
+     * pre-Arrival-Phases drive: the click started a replay
+     * chant of the drive's own while the arrival's question
+     * still stood, so the settle below drained the replay
+     * and asserted 'open' over a question that had not
+     * sounded yet — green standalone, where the click
+     * happened to be a no-op, and red in the full run,
+     * where it was not. The settle also loops on the state
+     * itself, not on a fixed number of endings: a chant
+     * whose steps pace out on timers can sit in a gap with
+     * no live source mid-question, and a single endAll
+     * pass reads that gap as the end.) */
+    await until(() => dom.window.CountingQuest.chantVoices &&
+      dom.window.CountingQuest.chantVoices.sprites === 'ready',
+      'count page: sprites ready');
+    eq(dom.window.CountingQuest.arrivalState(), 'question',
+      'count page: the session opens in the question state');
+    await until(() => liveSpeech().length === 1,
+      'count page: the question sounds on its own');
+    for (let i = 0; i < 12 &&
+         dom.window.CountingQuest.arrivalState() !== 'open'; i++) {
+      await endAll();
+      await flush();
+    }
     eq(dom.window.CountingQuest.arrivalState(), 'open', 'count page: the exercise is open');
 
     const liveKeys = [...doc.querySelectorAll('#digit-pad .cq-key-live[data-digit]')];

@@ -17,9 +17,16 @@
  * open. One question surface per page (the arithmetic
  * equation box is both the question and the answer's
  * home): the committed answer now stands IN the
- * question box, in the prompt's place, with the number
- * ribbon behind it, and the bar's equation stays hidden
- * and empty in every state — its last tenant was the
+ * question box, UNDER the prompt — the question stays
+ * standing, small above, and the number joins it big
+ * beneath (Matt, 2026-12-31: the reveal COMPLETES the
+ * question, never replaces it — the completion grammar
+ * the rest of the app speaks: the equation keeps its
+ * operands while the answer fills its slot, the gapped
+ * word stays while it becomes whole) — with the number
+ * ribbon behind the box's contents, and the bar's
+ * equation stays hidden and empty in every state — its
+ * last tenant was the
  * arrival Start seat beside it, retired with Start
  * (Arrival Phases), and in encoding the shell itself
  * now stands in no state at all (count-arrival.js
@@ -85,11 +92,12 @@
       var strip = $('entry-slots');
       if (strip) strip.textContent = '';
       /* The reveal's host, in the question box: it
-       * carries the slots only at the reveal, and the
-       * prompt gives way to it then — the answer stands
-       * where the question stood. While the question is
-       * open the host stays hidden and empty and the
-       * prompt stands: no "?" copy over the question
+       * carries the slots only at the reveal, standing
+       * UNDER the prompt — the question stays, small
+       * above, and the answer completes it beneath.
+       * While the question is open the host stays
+       * hidden and empty and the prompt stands at its
+       * asking size: no "?" copy over the question
        * box, the strip's "?" the only one on the page. */
       var reveal = $('question-reveal');
       if (reveal) {
@@ -97,8 +105,15 @@
         reveal.hidden = !revealed;
         reveal.removeAttribute('aria-label');
       }
+      /* The prompt NEVER gives way: it stands in both
+       * states, and the box wears its answered state
+       * for exactly the reveal's states — the question
+       * small above, the number dominant beneath it
+       * (count-quest.css carries the sizes). */
       var prompt = $('question-prompt');
-      if (prompt) prompt.hidden = !!revealed;
+      if (prompt) prompt.hidden = false;
+      var box = $('question-box');
+      if (box) box.classList.toggle('cq-answered', !!revealed);
       if (!cur) return;
       var slots = entrySlots(revealed);
       slots.forEach(function (s) {

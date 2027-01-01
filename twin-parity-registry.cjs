@@ -1782,8 +1782,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "win-sequence.js",
-  "sharedHash": "6ce57af157bc322f",
-  "reason": "Single-source in win-sequence.js since twin slice 12 (declared-differences parameterization, group (i) state-shape): the two bodies differed ONLY by the engine state shape — E.isSolved(st, solution) with dest/source sides (addition) vs E.isSolved(st) with left/right (cancellation), and the committed answer/remaining fields following the same split — now the ONE declared parameter deps.stateShape { isSolved, answerOf, remainingOf }, supplied per controller as exactly those expressions over its own engine and live solution. Every other token is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "4fbdf5834a1c4911",
+  "reason": "Single-source in win-sequence.js since twin slice 12 (declared-differences parameterization, group (i) state-shape): the two bodies differed ONLY by the engine state shape — E.isSolved(st, solution) with dest/source sides (addition) vs E.isSolved(st) with left/right (cancellation), and the committed answer/remaining fields following the same split — now the ONE declared parameter deps.stateShape { isSolved, answerOf, remainingOf }, supplied per controller as exactly those expressions over its own engine and live solution. Every other token is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-31 (Matt's Super submit report): a successful commit now also settles the pattern slot at the same beat (powerTen.settlePatternSlot, guarded), so the pattern strip's Undo/Redo return leaves at the solving move instead of standing visible-but-unusable through the celebration until the win presentation."
  },
  {
   "name": "computeOffers",
@@ -1931,8 +1931,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-prediction.js",
-  "sharedHash": "87bb861b6ebbc4f8",
-  "reason": "Single-source in quest-prediction.js since twin slice 12 (declared-differences parameterization, group (i) state-shape): the two bodies differed ONLY by the remaining-value state shape — solution.states[stepIndex][solution.sourceSide] with originalS (addition) vs solution.states[stepIndex].right with originalR (cancellation) — now the ONE declared parameter pair deps.remainingOf(state) + deps.getOriginalRemaining(), supplied per controller as exactly those expressions over its live solution and its own original-value slot. Every other token, await and celebration beat is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "dc72e5a09debbf0b",
+  "reason": "Single-source in quest-prediction.js since twin slice 12 (declared-differences parameterization, group (i) state-shape): the two bodies differed ONLY by the remaining-value state shape — solution.states[stepIndex][solution.sourceSide] with originalS (addition) vs solution.states[stepIndex].right with originalR (cancellation) — now the ONE declared parameter pair deps.remainingOf(state) + deps.getOriginalRemaining(), supplied per controller as exactly those expressions over its live solution and its own original-value slot. Every other token, await and celebration beat is the verbatim shared body. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-31 (Matt's Super submit report): a correct guess now settles the pattern slot at the submit beat (deps.getPowerTen().settlePatternSlot, guarded), so the pattern strip's Undo/Redo return leaves with the guess instead of standing visible-but-unusable through the chest beat, answer flight and auto-demo until the win presentation."
  },
  {
   "name": "powerOfTenCues",

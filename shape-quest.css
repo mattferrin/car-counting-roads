@@ -66,8 +66,9 @@
  * shapes' own gold at backdrop strength: no outline segments,
  * no point markers, no border, shadow or ledge, nothing that
  * reads as a card or a button. Atmosphere, not furniture:
- * pointer-events none, no animation, and the container is
- * aria-hidden in the markup. */
+ * pointer-events none, the asking string never animates (the
+ * landing sprinkle below is the one animated moment), and the
+ * container is aria-hidden in the markup. */
 .sq-string {
   position: absolute;
   inset: 0;
@@ -80,8 +81,22 @@
   display: block;
 }
 .sq-string-item svg { width: 100%; height: 100%; display: block; }
-.sq-string .sq-fill { fill: #e9a13b; opacity: .2; }
+.sq-string .sq-fill { fill: var(--sqfill, #e9a13b); opacity: .2; }
 .sq-string .sq-seg, .sq-string .sq-point { display: none; }
+/* The landing sprinkle: gray circles (each item declares its
+ * shade as --sqfill) settle in once — a short fade with a
+ * small downward drift, staggered left to right by the inline
+ * animation-delay, then rest. One pass, no loop; the asking
+ * string itself never animates. */
+.sq-string .sq-landing-item { animation: sq-sprinkle .5s ease-out both; }
+.sq-string .sq-landing-item .sq-fill { opacity: .55; }
+@keyframes sq-sprinkle {
+  from { opacity: 0; transform: translateY(-7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sq-string .sq-landing-item { animation: none; }
+}
 
 .sq-display {
   display: flex;

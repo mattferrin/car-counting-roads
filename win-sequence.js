@@ -239,11 +239,19 @@
      * pre-extraction body with the engine state shape as the
      * declared deps.stateShape parameter. */
     function commitSolvedExercise(st) {
-      if (!deps.powerTen() || !deps.exercise() || deps.committedWin() || !deps.stateShape.isSolved(st)) return;
-      deps.setCommittedWin(deps.powerTen().commitExercise(deps.exercise().id, {
+      var powerTen = deps.powerTen();
+      if (!powerTen || !deps.exercise() || deps.committedWin() || !deps.stateShape.isSolved(st)) return;
+      deps.setCommittedWin(powerTen.commitExercise(deps.exercise().id, {
         operation: deps.exercise().operation, a: deps.solution().a, b: deps.solution().b, answer: deps.stateShape.answerOf(st), remaining: deps.stateShape.remainingOf(st),
         mental: !!(deps.prediction() && deps.prediction().super)
       }));
+      /* The commit IS the exercise's submission (Matt,
+       * 2026-12-31): the pattern slot settles at this beat,
+       * so the strip's Undo/Redo return leaves with the
+       * solving move — not at the win presentation seconds
+       * later, through whose celebration it stood visible
+       * but unusable. */
+      if (powerTen.settlePatternSlot) powerTen.settlePatternSlot();
     }
 
     return {

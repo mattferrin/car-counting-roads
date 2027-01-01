@@ -54,8 +54,10 @@
  * - The whole word is GIVEN, fully spelled — no picture and
  *   no chant before the answer; both arrive as the reward.
  * - The keyboard is the PROMPT, not the choices: the word's
- *   keys are enlarged in their true places (minor-key skin —
- *   size only, never the answer's button language), the
+ *   keys are enlarged in their true places and wear the
+ *   same live white raised face as every other key (never
+ *   grey — grey reads as disabled — since they are tapped
+ *   to hear), the
  *   stage's letter is lit in the word, and a glowing dot
  *   draws the spelling path across the keys (see drawTrace);
  *   the arrows stay up for the whole encounter. Tapping any
@@ -124,13 +126,14 @@ function renderDecodeSlots() {
 }
 
 /* The decoding keyboard: the same one QWERTY surface, but no
- * key is a choice — the word's keys are enlarged in place, yet
- * keep the minor keys' pale, flat skin: size is their only
- * prominence, because white-and-raised is the app's language
- * for a tappable answer and here the keys are the prompt,
- * never the choices. No key wears a filled "current" treatment
- * either — the pointing is carried by the trace and the lit
- * letter in the word. Shift/Caps keep their real places, free
+ * key is a choice — the word's keys are enlarged in place
+ * and wear the same live white raised face as every other
+ * key (Matt, 2026-12-31: they can't be grey, and they must
+ * be raised — a tap on any key hears its sound). Their size
+ * keeps them the prompt, never a choice; no key wears a
+ * filled "current" treatment either — the pointing is
+ * carried by the trace and the lit letter in the word.
+ * Shift/Caps keep their real places, free
  * to press; case play changes only the labels, never a sound;
  * the ✓ keeps its Enter seat, hidden until a preview arms it. */
 function buildDecodeKeyboard() {

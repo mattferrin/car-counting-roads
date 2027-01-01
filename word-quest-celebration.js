@@ -53,6 +53,25 @@
  * failed song attempt once, and the retry must not sing over
  * a chant the child asked to hear; present() re-arms it).
  *
+ * fadeMusic is also the TAP-YIELD door (Matt, 2026-12-31):
+ * a tap's sound is intent, a song is ambience — whenever
+ * she taps a button to hear a sound, any sounding song
+ * fades out and stops through this one facade (150 ms;
+ * the opening song's established tap fade is 400 ms),
+ * the tapped sound starting as the fade begins, never
+ * after a wait. Every Solve controller's tap-to-hear
+ * dispatch calls it before its speech door speaks (Word's
+ * letter/word/blend doors, Count's name/count-aloud/
+ * prompt-name doors, Shapes' name/pop doors and Hear
+ * again seat). Songs only: a speech CLIP is never faded
+ * by this rule — clip cutting clip stays the speech
+ * doors' own token supersession, and the praise/chant
+ * clip sequences are not songs (a settled tap may speak
+ * over the praise; the celebration song starts only
+ * after that sequence ends, and there the tap yields it).
+ * A song cut by a tap is never lost: the deliberate
+ * replay path (the Sing work) can always bring it back.
+ *
  * Reserves, in the win sequence's own order: if the controller
  * is somehow absent, the illustrated CelebrationFallback
  * presents; if that is absent too, QuestCelebration's own
@@ -118,6 +137,31 @@
     }, true);
   }
 
+  /* The tap unlock handler create() installs: a refused
+   * latch is cleared before asking, exactly as the Solve
+   * controllers' and Explore's tap listeners do (Matt's
+   * device report, 2026-12-31): a pattern visit's own song
+   * attempt kicks a resume at presentation, before any
+   * gesture — when that settles without running it latches
+   * the refusal, and a listener that never cleared it left
+   * the subject pages' owed song (and every later sound's
+   * unlock) dead for the visit's whole length. A refusal
+   * earned with no gesture behind it must not outlive the
+   * first real tap. */
+  function makeTapUnlock(transport, ensureAudioCtx) {
+    return function () {
+      if (transport && transport.unlockAudio) {
+        try {
+          if (transport.state && transport.state.unlockRefused &&
+              transport.resetUnlock) transport.resetUnlock();
+          transport.unlockAudio();
+        } catch (e) { /* settles on its own */ }
+        return;
+      }
+      ensureAudioCtx();
+    };
+  }
+
   /* The shared celebration controller over the page's
    * banner, created exactly as the quest controllers create
    * theirs. The song hook's play is guarded by the caller's
@@ -158,6 +202,109 @@
     });
   }
 
+  /* The shared jingles + the sound judge's facade over
+   * the transport: the opening song's doors and the
+   * judge's probes, one factory for the binding. */
+  function createSongDoor(transport, deps) {
+  /* ---------- the shared jingles ----------
+   * The opening attempt for one encounter (the claim
+   * scoped to the exercise id); the handle is returned
+   * for the first-tap rescue's re-attempt. */
+  function playOpening(id) {
+    if (!transport) return null;
+    transport.setJingleExercise(id);
+    return transport.playFindOutWhy();
+  }
+  /* The ARRIVAL's attempt (Repro 9): attempted fresh —
+   * the claim a PREVIOUS document in this tab took must
+   * not silence it (see solve-sound-judge.js). */
+  function playOpeningFresh(id) {
+    if (!transport) return null;
+    transport.setJingleExercise(id);
+    if (transport.resetFindOutWhyClaim) {
+      transport.resetFindOutWhyClaim();
+    }
+    var handle = transport.playFindOutWhy();
+    /* The visit judgement (Matt's device report,
+     * 2026-12-31 21:42): the visit's attempt is
+     * reported to the page's detector the moment it
+     * is made, with the handle the attempt itself
+     * returned — a pattern visit is a song attempt
+     * through this door only (every subject page's
+     * visitSong pair calls it), so the visit's face
+     * is judged on the visit's own song here, once,
+     * for all three pages. */
+    if (deps.visitJudge) deps.visitJudge(handle);
+    return handle;
+  }
+  /* The arrival attempt, still in flight: the rescue
+   * gates on this handle when its re-attempt is refused. */
+  function openingAttempt() {
+    if (!transport || !transport.findOutWhyAttempt) return null;
+    return transport.findOutWhyAttempt();
+  }
+  function openingPlaying() {
+    if (!transport || !transport.findOutWhyPlaying) return false;
+    return transport.findOutWhyPlaying();
+  }
+  /* The opening song's targeted stop (Arrival Phases,
+   * 2026-12-31): leaving a pattern visit fades ONLY the
+   * opening song — the visit's song — through the
+   * transport's own fade, never the celebration family. */
+  function fadeOpening() {
+    /* The visit's judgement ends where its song does:
+     * every visit leave (and the pick that silences
+     * the visit) reaches this fade through the visit's
+     * stop door, so the detector forgets the visit
+     * here — before the page deals or resumes, and
+     * the exercise that follows is judged on its own
+     * (see solve-sound-judge.js clearVisit). */
+    if (deps.visitJudgeClear) deps.visitJudgeClear();
+    if (transport && transport.fadeFindOutWhy) {
+      transport.fadeFindOutWhy();
+    }
+  }
+  function songLoaded() {
+    /* The judge's song probes: the opening song's load
+     * (no play, no claim); celebrationSongLoaded is the
+     * same for the celebration song; openingClock lets
+     * the judge tell playing from a suspended start. */
+    if (!transport || !transport.findOutWhyLoaded) {
+      return Promise.resolve(false);
+    }
+    return transport.findOutWhyLoaded();
+  }
+  function celebrationSongLoaded() {
+    if (!transport || !transport.lookAgainLoaded) {
+      return Promise.resolve(false);
+    }
+    return transport.lookAgainLoaded();
+  }
+  function openingClock() {
+    if (!transport || !transport.audioClock) {
+      return { state: 'none', currentTime: 0, sounding: false };
+    }
+    return transport.audioClock();
+  }
+  /* The judge's retry kick: clear a latched refusal,
+   * then resume (the sound tap's own semantics). */
+  function unlockAudio() {
+    if (!transport || !transport.unlockAudio) return null;
+    if (transport.resetUnlock) transport.resetUnlock();
+    return transport.unlockAudio();
+  }
+  /* The judge's reset door (Repros 12/14/16/17): the
+   * transport's genuine reset, fired synchronously
+   * inside the gesture. One facade for every Solve
+   * page, so recovery is identical on all three. */
+  function resetAudio() {
+    if (!transport || !transport.resetAudio) return null;
+    return transport.resetAudio();
+  }
+    return { playOpening: playOpening, playOpeningFresh: playOpeningFresh, openingAttempt: openingAttempt,
+      openingPlaying: openingPlaying, fadeOpening: fadeOpening, songLoaded: songLoaded, celebrationSongLoaded: celebrationSongLoaded, openingClock: openingClock, unlockAudio: unlockAudio, resetAudio: resetAudio };
+  }
+
   function create(deps) {
     var banner = deps.banner, cheer = deps.cheer, nextBtn = deps.next;
     var audioCtx = null;
@@ -177,42 +324,16 @@
     }
     /* The first tap anywhere is the page's audio unlock,
      * re-run on every tap, through the shared machinery. */
-    document.addEventListener('pointerdown', onTapUnlock);
-    function onTapUnlock() {
-      if (transport && transport.unlockAudio) {
-        try {
-          /* Clear a refused latch before asking, exactly
-           * as the Solve controllers' and Explore's tap
-           * listeners do (Matt's device report, 2026-12-31):
-           * a pattern visit's own song attempt kicks a
-           * resume at presentation, before any gesture —
-           * when that settles without running it latches
-           * the refusal, and this listener, alone among
-           * the pages' tap unlocks, never cleared it, so
-           * on the subject pages no tap ever unlocked the
-           * context again and the visit's owed song (and
-           * every later sound's unlock) stayed dead for
-           * the visit's whole length. A refusal earned
-           * with no gesture behind it must not outlive
-           * the first real tap. */
-          if (transport.state && transport.state.unlockRefused &&
-              transport.resetUnlock) transport.resetUnlock();
-          transport.unlockAudio();
-        } catch (e) { /* settles on its own */ }
-        return;
-      }
-      ensureAudioCtx();
-    }
+    document.addEventListener('pointerdown',
+      makeTapUnlock(transport, ensureAudioCtx));
     bindTapToEndFade(transport);
     /* The interrupt guard: latched when a presentation's
      * audio is stopped, cleared at the next present();
      * while latched, the song's play surface refuses. */
     var songInterrupted = false;
     /* The celebration Sing's replay: the closing song's
-     * claim resets (a deliberate replay is a fresh
-     * attempt) and this binding's present runs again with
-     * the standing presentation's own arguments — its
-     * interrupt latch re-arms there, as at any present. */
+     * claim resets and this binding's present runs again
+     * with the standing presentation's own arguments. */
     var lastPresentArgs = null;
     var celebration = createController(deps, transport, ensureAudioCtx,
       function () { return songInterrupted; },
@@ -299,101 +420,12 @@
       nextBtn.classList.remove('show');
     }
 
-    /* ---------- the shared jingles ----------
-     * The opening attempt for one encounter (the claim
-     * scoped to the exercise id); the handle is returned
-     * for the first-tap rescue's re-attempt. */
-    function playOpening(id) {
-      if (!transport) return null;
-      transport.setJingleExercise(id);
-      return transport.playFindOutWhy();
-    }
-    /* The ARRIVAL's attempt (Repro 9): attempted fresh —
-     * the claim a PREVIOUS document in this tab took must
-     * not silence it (see solve-sound-judge.js). */
-    function playOpeningFresh(id) {
-      if (!transport) return null;
-      transport.setJingleExercise(id);
-      if (transport.resetFindOutWhyClaim) {
-        transport.resetFindOutWhyClaim();
-      }
-      var handle = transport.playFindOutWhy();
-      /* The visit judgement (Matt's device report,
-       * 2026-12-31 21:42): the visit's attempt is
-       * reported to the page's detector the moment it
-       * is made, with the handle the attempt itself
-       * returned — a pattern visit is a song attempt
-       * through this door only (every subject page's
-       * visitSong pair calls it), so the visit's face
-       * is judged on the visit's own song here, once,
-       * for all three pages. */
-      if (deps.visitJudge) deps.visitJudge(handle);
-      return handle;
-    }
-    /* The arrival attempt, still in flight: the rescue
-     * gates on this handle when its re-attempt is refused. */
-    function openingAttempt() {
-      if (!transport || !transport.findOutWhyAttempt) return null;
-      return transport.findOutWhyAttempt();
-    }
-    function openingPlaying() {
-      if (!transport || !transport.findOutWhyPlaying) return false;
-      return transport.findOutWhyPlaying();
-    }
-    /* The opening song's targeted stop (Arrival Phases,
-     * 2026-12-31): leaving a pattern visit fades ONLY the
-     * opening song — the visit's song — through the
-     * transport's own fade, never the celebration family. */
-    function fadeOpening() {
-      /* The visit's judgement ends where its song does:
-       * every visit leave (and the pick that silences
-       * the visit) reaches this fade through the visit's
-       * stop door, so the detector forgets the visit
-       * here — before the page deals or resumes, and
-       * the exercise that follows is judged on its own
-       * (see solve-sound-judge.js clearVisit). */
-      if (deps.visitJudgeClear) deps.visitJudgeClear();
-      if (transport && transport.fadeFindOutWhy) {
-        transport.fadeFindOutWhy();
-      }
-    }
-    function songLoaded() {
-      /* The judge's song probes: the opening song's load
-       * (no play, no claim); celebrationSongLoaded is the
-       * same for the celebration song; openingClock lets
-       * the judge tell playing from a suspended start. */
-      if (!transport || !transport.findOutWhyLoaded) {
-        return Promise.resolve(false);
-      }
-      return transport.findOutWhyLoaded();
-    }
-    function celebrationSongLoaded() {
-      if (!transport || !transport.lookAgainLoaded) {
-        return Promise.resolve(false);
-      }
-      return transport.lookAgainLoaded();
-    }
-    function openingClock() {
-      if (!transport || !transport.audioClock) {
-        return { state: 'none', currentTime: 0, sounding: false };
-      }
-      return transport.audioClock();
-    }
-    /* The judge's retry kick: clear a latched refusal,
-     * then resume (the sound tap's own semantics). */
-    function unlockAudio() {
-      if (!transport || !transport.unlockAudio) return null;
-      if (transport.resetUnlock) transport.resetUnlock();
-      return transport.unlockAudio();
-    }
-    /* The judge's reset door (Repros 12/14/16/17): the
-     * transport's genuine reset, fired synchronously
-     * inside the gesture. One facade for every Solve
-     * page, so recovery is identical on all three. */
-    function resetAudio() {
-      if (!transport || !transport.resetAudio) return null;
-      return transport.resetAudio();
-    }
+    var songDoor = createSongDoor(transport, deps);
+    var playOpening = songDoor.playOpening, playOpeningFresh = songDoor.playOpeningFresh,
+      openingAttempt = songDoor.openingAttempt, openingPlaying = songDoor.openingPlaying,
+      fadeOpening = songDoor.fadeOpening, songLoaded = songDoor.songLoaded,
+      celebrationSongLoaded = songDoor.celebrationSongLoaded, openingClock = songDoor.openingClock,
+      unlockAudio = songDoor.unlockAudio, resetAudio = songDoor.resetAudio;
     /* Narration has begun: EVERY song yields (the
      * transport's rule — new narration fades the jingles
      * wholesale). fadeJingles, or the per-song fades. */

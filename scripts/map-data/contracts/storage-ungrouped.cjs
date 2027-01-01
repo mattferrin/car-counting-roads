@@ -9,7 +9,7 @@
  * map lock — never the full inventory. A change to the selector
  * logic itself (scripts/test-map.cjs) selects FULL, forever.
  *
- * One piece of the storage contract (split along the registry’s own group field, Step 2): the ungrouped entries: deploy bookkeeping, the release checker’s records, the seasonal clock and error trap tooling keys, and the remaining single-lifetime keys. Step 2 leak fix (2026-12-31): this piece’s registered sites include scripts/seasonal/error-trap.js and scripts/seasonal/seasonal-clock.js, which no root area claims — the seasonal area is registered here via the scripts/seasonal/ directory rule, so an area-based selection can never silently miss those consumers, and the map lock re-derives this piece’s areas from the registry’s own sites. The piece’s member files are the registry entries’ declared sites and validators, and its consumer areas are derived from those files — both re-derived by the map lock from storage-registry/ungrouped.cjs itself.
+ * One piece of the storage contract (split along the registry’s own group field, Step 2): the ungrouped entries: deploy bookkeeping, the release checker’s records, the seasonal clock and error trap tooling keys, the rotation’s durable per-item progress record, and the remaining single-lifetime keys. Step 2 leak fix (2026-12-31): this piece’s registered sites include scripts/seasonal/error-trap.js and scripts/seasonal/seasonal-clock.js, which no root area claims — the seasonal area is registered here via the scripts/seasonal/ directory rule, so an area-based selection can never silently miss those consumers, and the map lock re-derives this piece’s areas from the registry’s own sites. The piece’s member files are the registry entries’ declared sites and validators, and its consumer areas are derived from those files — both re-derived by the map lock from storage-registry/ungrouped.cjs itself.
  *
  * Fields: `dataFiles` are this contract's registry/data files in
  * the tree (a change to one selects `suites` + the suites of
@@ -26,10 +26,10 @@ module.exports = {
   dataFiles: ['storage-registry/ungrouped.cjs'],
   logicFiles: ['storage-registry.test.cjs'],
   suites: ['storage-registry.test.cjs'],
-  consumerAreas: ['site', 'seasonal', 'quest'],
+  consumerAreas: ['count', 'quest', 'seasonal', 'shapes', 'site', 'word'],
   memberFiles: [
     'release-check.js', 'telemetry.js', 'scripts/seasonal/seasonal-clock.js',
     'scripts/seasonal/error-trap.js', 'index.html', 'quest-attempt.js',
-    'quest-storage.js',
+    'quest-storage.js', 'rotation-progress.js',
   ],
 };

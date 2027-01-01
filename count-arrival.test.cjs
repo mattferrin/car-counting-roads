@@ -59,7 +59,7 @@ const partySong = (from) => startedSources(from, false)
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -67,7 +67,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js']
+  'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-prompt.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url, fetchImpl) {
@@ -88,8 +88,8 @@ const label = (doc) => btn(doc).querySelector('span').textContent;
  * the question surface and the arrival never writes
  * its flag. */
 const bar = (doc) => doc.querySelector('.eqbar');
-/* The lower seats: the strip's replay for encoding, the
- * decode zone's own replay for decoding. */
+/* The lower seats: the question box's replay for
+ * encoding, the question bar's own replay for decoding. */
 const entryBtn = (doc) => doc.getElementById('entry-replay');
 const decodeBtn = (doc) => doc.getElementById('decode-replay');
 const entryLabel = (doc) => entryBtn(doc).querySelector('span').textContent;
@@ -219,19 +219,65 @@ async function naturalDecoding() {
     'decoding: encoding\u2019s question box stays away');
   eq(doc.getElementById('eq-prompt').hidden, false,
     'decoding: its question line stands over the numeral');
-  eq(doc.getElementById('eq-prompt').textContent, 'Find this many:',
-    'decoding: the prompt is the operation\u2019s own question');
+  eq(doc.getElementById('eq-prompt').textContent, 'Tap',
+    'decoding: the prompt is the one word — the number under it is the instruction');
+  /* The seats' homes (Matt, 2026-12-31): each operation's
+   * Hear again stands INSIDE its question box, under the
+   * question's content — decoding's in the bar, after the
+   * numeral; encoding's in the question box, after the
+   * counted things. */
+  const dSeat = doc.getElementById('decode-seat');
+  eq(dSeat.parentElement, doc.querySelector('.eqbar'),
+    'decoding: the decode seat stands in the question bar');
+  eq(dSeat.previousElementSibling, doc.getElementById('count-equation'),
+    'decoding: the decode seat stands under the numeral');
+  const eSeat = doc.getElementById('entry-seat');
+  eq(eSeat.parentElement, doc.getElementById('question-box'),
+    'encoding: the entry seat stands in the question box');
+  eq(eSeat.previousElementSibling, doc.getElementById('quantity-zone'),
+    'encoding: the entry seat stands under the counted things');
+  eq(doc.querySelector('.cq-entry-strip').contains(doc.getElementById('entry-replay')), false,
+    'encoding: the entry strip no longer carries the replay');
   await sleep(300);
   eq(liveSong(from).length, 0, 'decoding: no song sounds — the Ask is quiet');
   eq(decodeLabel(doc), 'Hear again',
     'decoding: the decode seat is Hear again while the prompt speaks — no second face');
   ok(decodeBtn(doc).classList.contains('cq-speaking'),
     'decoding: the speaking cue rides on the decode seat');
+  dom.window.close();
+}
+
+/* The prompt's two beats, each glowing its own written
+ * part while it sounds (Matt, 2026-12-31): "Tap" first,
+ * on the prompt line; then the name, on the numeral —
+ * the harness's fetch serves a tap clip, so both beats
+ * sound here; with no clip in hand the first beat
+ * collapses and the name beat stands alone. */
+async function decodingPromptGlow() {
+  const from = FakeAudioContext.instances.length;
+  const dom = boot('https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=decode');
+  const doc = dom.window.document;
+  await spritesReady(dom);
+  const numeral = doc.getElementById('count-equation').querySelector('span');
+  await until(() => liveSpeech(from).length === 1,
+    'decoding: the prompt\u2019s first beat sounds');
+  ok(doc.getElementById('eq-prompt').classList.contains('speaking'),
+    'decoding: "Tap" glows while "tap" is spoken');
+  ok(!numeral.classList.contains('speaking'),
+    'decoding: the numeral waits for its own beat');
+  liveSpeech(from)[0].finish();
   await until(() => liveSpeech(from).length === 1,
     'decoding: the numeral\u2019s name sounds');
+  ok(numeral.classList.contains('speaking'),
+    'decoding: the numeral glows while its name is spoken');
+  ok(!doc.getElementById('eq-prompt').classList.contains('speaking'),
+    'decoding: "Tap" lets go as the name lands');
   liveSpeech(from)[0].finish();
   await until(() => state(dom) === 'open',
     'decoding: the choices open when the prompt ends');
+  ok(!numeral.classList.contains('speaking') &&
+     !doc.getElementById('eq-prompt').classList.contains('speaking'),
+    'decoding: the glow is gone with the prompt');
   eq(doc.getElementById('decode-zone').hidden, false,
     'decoding: the choices appear with the open exercise');
   eq(bar(doc).hidden, false,
@@ -392,6 +438,7 @@ async function main() {
   await startTapEncoding();
   await replayLock();
   await naturalDecoding();
+  await decodingPromptGlow();
   await holds();
   await muteDuringSilentQuestion();
   await oneButtonSession();

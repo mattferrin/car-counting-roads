@@ -6,7 +6,13 @@
  * its previous order — the same layout on every visit. The three
  * headings are treated as headings: one shared rule, larger than
  * the legends under them, the ink token for all three, a hairline
- * under each. Independent answers no
+ * under each. "Custom setup" is big, so it starts COLLAPSED on
+ * every visit: the section is a disclosure in the panel's own
+ * dialect (a details whose summary is the heading, chevron and
+ * all, like the panel's own summary) and a tap on the heading
+ * opens it; nothing about the open/closed state is stored. The
+ * other two sections are small and are never collapsible.
+ * Independent answers no
  * longer claim extra rewards. On an environment's first-ever
  * visit the panel opens on its own once; closing it saves the
  * configuration as shown (the stored configuration is the marker)
@@ -53,8 +59,10 @@ const installHtml = read('install.html');
     'panel: no header card remains');
   eq(indexHtml.match(/id="parent-age-heading">Quick setup</g).length, 1,
     'panel: one Quick setup heading, on the age section id');
-  eq(indexHtml.match(/id="parent-start-heading">Custom setup</g).length, 1,
-    'panel: one Custom setup heading, on the start section id');
+  eq(indexHtml.match(/<summary class="parent-section-heading" id="parent-start-heading">/g).length, 1,
+    'panel: the Custom setup heading is the summary of its section disclosure');
+  eq(indexHtml.match(/parent-section-title">Custom setup</g).length, 1,
+    'panel: one Custom setup heading text, inside the summary');
   eq(indexHtml.match(/id="parent-additional-heading">Additional settings</g).length, 1,
     'panel: one Additional settings heading');
   ok(!indexHtml.includes('Start here') && !/>Child's age</.test(indexHtml),
@@ -162,13 +170,55 @@ const installHtml = read('install.html');
     'tier headings: Custom setup first group adds no extra top margin');
   ok(rule('.parent-section-additional fieldset:first-of-type').includes('margin-top:0'),
     'tier headings: Additional settings first group adds no extra top margin');
+  /* Custom setup starts collapsed (Matt, 2026-12-31): the
+   * section is a details in the panel's own disclosure dialect —
+   * its summary IS the tier heading, chevron included, exactly
+   * like the panel's own summary — with no open attribute in the
+   * markup and nothing stored about the state, so every visit
+   * opens with it closed. The other two sections stay plain
+   * sections: no details, no summary, never collapsible. */
+  eq(indexHtml.match(/<details class="parent-section parent-section-start">/g).length, 1,
+    'collapse: Custom setup section is a details disclosure');
+  ok(!/<details class="parent-section parent-section-start"[^>]*\sopen[\s>]/.test(indexHtml),
+    'collapse: no open attribute — Custom setup starts closed');
+  ok(indexHtml.includes('<section class="parent-section parent-section-age"') &&
+     indexHtml.includes('<section class="parent-section parent-section-additional"'),
+    'collapse: Quick setup and Additional settings stay plain sections');
+  eq(indexHtml.match(/parent-section-chevron/g).length, 1,
+    'collapse: exactly one section chevron, on the Custom summary');
+  const summaryRule = rule('.parent-section-start summary.parent-section-heading');
+  for (const spec of ['display:flex', 'align-items:center',
+      'cursor:pointer', 'list-style:none']) {
+    ok(summaryRule.includes(spec), `collapse: the summary carries ${spec}`);
+  }
+  ok(worldsCss.includes('.parent-section-start summary::-webkit-details-marker{display:none}'),
+    'collapse: the summary marker is hidden, like the panel summary');
+  const chevronRule = rule('.parent-section-chevron');
+  for (const spec of ['border-radius:50%', 'display:grid',
+      'place-items:center', 'box-shadow:var(--tap-shadow)',
+      'transition:transform .2s ease', 'margin-left:auto']) {
+    ok(chevronRule.includes(spec),
+      `collapse: the chevron mirrors the panel chevron (${spec})`);
+  }
+  ok(rule('.parent-section-chevron::before').includes('transform:rotate(45deg)'),
+    'collapse: the chevron glyph is the panel chevron glyph');
+  ok(worldsCss.includes('.parent-section-start[open ] .parent-section-chevron{transform:rotate(180deg)}'),
+    'collapse: the chevron turns when the section opens, like the panel chevron');
+  ok(worldsCss.includes('.parent-section-start summary:active .parent-section-chevron{box-shadow:var(--tap-edge-pressed)}'),
+    'collapse: the chevron presses like the panel chevron');
+  ok(rule('.parent-section-start summary:focus-visible').includes('outline:3px solid var(--mh-focus)'),
+    'collapse: the summary focus ring matches the panel summary');
+  ok(rule('.parent-section-start:not([open]) .parent-section-heading').includes('margin-bottom:0'),
+    'collapse: closed, the heading keeps no gap to controls that are not shown');
+  ok(read('mathachoo-harmony.css').includes('.parent-section-chevron'),
+    'collapse: the harmony sheet themes the section chevron with the panel chevron');
   /* Install: last element in the panel, below the done line, a
    * plain footer block — no card treatment of its own. */
   const at = (s) => indexHtml.indexOf(s);
   ok(at('parent-section-additional') < at('parent-settings-done') &&
      at('parent-settings-done') < at('parent-install-footer'),
     'install footer: sits below every setting and the done line');
-  const footer = indexHtml.slice(at('parent-install-footer'), indexHtml.indexOf('</details>'));
+  const footer = indexHtml.slice(at('parent-install-footer'), indexHtml.lastIndexOf('</details>'));
   ok(!footer.includes('<section'), 'install footer: not a card/section block');
   ok(footer.includes('id="parent-install-heading">Install Mathachoo!</h2>'),
     'install footer: heading verbatim');
@@ -329,6 +379,42 @@ async function resolutionScenario() {
   dom.window.close();
 }
 
+/* Custom setup collapse: closed at first render on a fresh
+ * visit AND on a returning visit (nothing stored about it), the
+ * other two sections plain and open, and the summary toggles it
+ * both ways — the activation a tap or a keyboard Enter/Space on
+ * the summary produces. */
+async function customCollapseScenario() {
+  const dom = boot('/test');
+  const d = dom.window.document;
+  const custom = d.querySelector('.parent-section-start');
+  eq(custom.tagName, 'DETAILS', 'collapse: the Custom section is a details');
+  eq(custom.open, false, 'collapse: Custom setup starts closed on a first visit');
+  eq(d.querySelector('.parent-section-age').tagName, 'SECTION',
+    'collapse: Quick setup stays a plain section');
+  eq(d.querySelector('.parent-section-additional').tagName, 'SECTION',
+    'collapse: Additional settings stays a plain section');
+  const summary = custom.querySelector('summary');
+  summary.click();
+  eq(custom.open, true, 'collapse: activating the heading opens Custom setup');
+  summary.click();
+  eq(custom.open, false, 'collapse: activating it again closes Custom setup');
+  dom.window.close();
+  const existing = JSON.stringify({
+    version: 2,
+    operations: { addition: true, cancellation: false },
+    modes: { guided: true, free: true },
+    independentAnswers: false, soundAllowed: false, theme: 'mermaids',
+    range: { lower: 5, upper: 30 }
+  });
+  const dom2 = boot('/test', (w) => {
+    w.localStorage.setItem('quest-config:/test/:default', existing);
+  });
+  eq(dom2.window.document.querySelector('.parent-section-start').open, false,
+    'collapse: Custom setup starts closed on a returning visit too');
+  dom2.window.close();
+}
+
 async function installVisibilityScenarios() {
   const browser = boot('/test');
   const footerInBrowser = browser.window.document.querySelector('.parent-install-footer');
@@ -352,6 +438,7 @@ async function main() {
   await existingConfigScenario();
   await adoptedConfigScenario();
   await resolutionScenario();
+  await customCollapseScenario();
 
   console.log(`parent-settings-first-visit.test.cjs: ${checks} checks passed`);
 }

@@ -28,16 +28,16 @@
  * The seats are the shared arrival-controls pattern's
  * (solve-framing.js, driven by count-arrival.js): the
  * eqbar's button is the TOP seat (Start at arrival, never
- * anything else), the strip's and the decode zone's are
- * the LOWER seats (Hear again, post-arrival only); while
+ * anything else), and each operation's LOWER seat (Hear
+ * again, post-arrival only) stands INSIDE its question
+ * box, under the question's content (Matt, 2026-12-31) —
+ * encoding's in the question box under the counted
+ * things, decoding's in the bar under the numeral; while
  * the question speaks the lower seat wears the speaking
  * cue, a gentle pulse on the speaker itself. */
 #chant-replay, #entry-replay, #decode-replay { display: inline-flex; align-items: center; gap: 6px; }
 #chant-replay[hidden], #entry-replay[hidden], #decode-replay[hidden] { display: none; }
 #chant-replay .lt-icon, #entry-replay .lt-icon, #decode-replay .lt-icon { width: 22px; height: 22px; }
-/* The entry strip's seat of the replay control never
- * shrinks beside the slots it repeats the question for. */
-#entry-replay { flex: none; }
 /* The speaking cue rides the LOWER seat while the question
  * sounds (the shared arrival-controls pattern renders it
  * there; the top seat is Start-only and never speaks). */
@@ -50,8 +50,19 @@
   align-self: center; white-space: nowrap;
 }
 .cq-muted-note[hidden] { display: none; }
-.cq-decode-seat { display: flex; justify-content: center; margin-bottom: 10px; }
-.cq-decode-seat:has(#decode-replay[hidden]):has(#decode-muted-note[hidden]) { display: none; }
+/* The question box's Hear again seat: one centred row
+ * under the question's content, a little air above it,
+ * standing over the box's ribbon like the rest of the
+ * box's contents. It collapses while neither the button
+ * nor the sound-off note stands in it, so the seat's
+ * appearing — at the deal, or on a mute change — moves
+ * nothing else in either box. */
+.cq-question-seat {
+  display: flex; justify-content: center; align-items: center;
+  margin-top: 8px; min-height: 42px;
+  position: relative; z-index: 1;
+}
+.cq-question-seat:has(> button[hidden]):has(> .cq-muted-note[hidden]) { display: none; }
 @keyframes cq-speak-pulse {
   0%, 100% { transform: scale(1); opacity: .7; }
   50% { transform: scale(1.22); opacity: 1; }
@@ -165,7 +176,7 @@
  * THE question box (Matt, 2026-12-31): the prompt line
  * over the question's content — "How many?" over
  * encoding's cars here in the encounter; decoding's
- * "Find this many:" over its numeral in the bar, same
+ * "Tap" over its numeral in the bar, same
  * prompt class, same treatment. The box wears the
  * equation bar's own card language — the white ground,
  * the shared radius, the soft shadow — because it IS
@@ -173,11 +184,12 @@
  * an equation; the bar above it carries no copy of the
  * entry in any state (the entry display lives in the
  * pad's strip while asking), and at the reveal the
- * answer stands HERE, in the prompt's place, with the
- * number ribbon behind the box's contents — so the box
- * is also the ribbon's card: positioned, and clipping
- * the stream's tails at its edges like the bar clips
- * decoding's. */
+ * answer stands HERE, under the prompt — the question
+ * stays standing, small above, and the number completes
+ * it beneath, with the number ribbon behind the box's
+ * contents — so the box is also the ribbon's card:
+ * positioned, and clipping the stream's tails at its
+ * edges like the bar clips decoding's. */
 .cq-question {
   position: relative; overflow: hidden;
   background: rgba(255, 255, 255, .96);
@@ -190,6 +202,15 @@
   margin: 0; text-align: center;
   font-size: 26px; font-weight: 800; color: var(--mh-ink);
 }
+/* The answered state (count-entry-display.js toggles
+ * cq-answered on the box for exactly the reveal's
+ * states): the question stays standing, SMALL above
+ * the number — hierarchy by size, not by eviction.
+ * The number beneath it wears the equation's revealed
+ * size (1.8em over the base sheet's clamp, .equation
+ * .q.revealed above) — over three times this line at
+ * every viewport in the design range. */
+.cq-question.cq-answered .cq-question-prompt { font-size: 16px; margin-bottom: 2px; }
 /* The box's contents paint above its ribbon: the stream
  * runs behind the prompt, the revealed answer and the
  * counted things alike (the answered span's own z-index
@@ -197,7 +218,6 @@
 .cq-question .cq-question-prompt,
 .cq-question .cq-reveal,
 .cq-question .cq-quantity { position: relative; z-index: 1; }
-.cq-question .cq-question-prompt[hidden] { display: none; }
 /* The reveal host wears the equation's own layout (the
  * base sheet's .equation); the shared sheet's
  * display:flex would otherwise defeat its hidden flag. */
@@ -214,18 +234,44 @@
 .cq-quantity { text-align: center; padding-top: 10px; }
 .cq-quantity[hidden] { display: none; }
 .cq-cars { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-start; }
+/* A tenframe is ONE unit at every width: it stands at its
+ * natural width (288px full-size, 137px mini — five cars
+ * across at the measures below) and, on a screen narrower
+ * than that, it takes the width it is given and scales its
+ * cars with it — the grid's 1fr columns and the cars'
+ * width:100% shrink together, so the 2-rows-of-5 grouping
+ * never breaks and a frame can never be wider than its
+ * card. The fixed-width frame was the phone-width overflow
+ * of 2026-12-31: a decoding chip's min-content was the
+ * 137px frame, three chips plus gaps came to 470px on a
+ * 390px phone, and the centred row bled off both edges. */
 .cq-tenframe {
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
+  width: min(288px, 100%);
   padding: 6px; border: 2px solid var(--mh-line); border-radius: 12px;
   background: rgba(255, 255, 255, .45);
 }
+.cq-tenframe .cq-car { min-width: 0; width: 100%; }
+.cq-tenframe .cq-car-svg { width: 100%; height: auto; aspect-ratio: 52 / 31; }
 .cq-onesrow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .cq-car { display: inline-flex; opacity: .92; transition: transform 160ms ease, opacity 160ms ease; }
 .cq-car-svg { width: 52px; height: 31px; display: block; }
 .cq-car-lit { opacity: 1; transform: scale(1.14); }
 .cq-cars-mini .cq-car-svg { width: 25px; height: 15px; }
 .cq-cars-mini { gap: 4px; }
-.cq-cars-mini .cq-tenframe { padding: 3px; gap: 1px; border-width: 1px; border-radius: 7px; }
+.cq-cars-mini .cq-tenframe { width: min(137px, 100%); padding: 3px; gap: 1px; border-width: 1px; border-radius: 7px; }
+.cq-cars-mini .cq-tenframe .cq-car-svg { width: 100%; height: auto; aspect-ratio: 25 / 15; }
+/* The mini ones row is the tenframe's own grid without the
+ * frame: the same five columns at the same measure (its
+ * 4px inline padding is the frame's border + padding), so
+ * the loose ones stand exactly as large as the framed tens
+ * beside them and wrap five-to-a-row at any card width. */
+.cq-cars-mini .cq-onesrow {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px;
+  width: 100%; padding: 0 4px;
+}
+.cq-cars-mini .cq-onesrow .cq-car { min-width: 0; width: 100%; }
+.cq-cars-mini .cq-onesrow .cq-car-svg { width: 100%; height: auto; aspect-ratio: 25 / 15; }
 .cq-cars-mini .cq-car-lit { transform: none; }
 
 /* ---- the digit pad ----
@@ -347,8 +393,13 @@
  * chip — holds the one ✓ button exactly while that chip
  * is the preview. The slot's height never changes, so the
  * row does not jump as the ✓ moves between chips. */
-.cq-chip-col { display: flex; flex-direction: column; flex: 1 1 0; max-width: 150px; }
+.cq-chip-col { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; max-width: 150px; }
 .cq-chip-col .cq-chip { flex: 1 1 auto; width: 100%; }
+/* A chip's car group takes the chip's full content width,
+ * so the tenframe's min() cap above resolves against the
+ * card the child actually sees — never against a min-content
+ * the fixed-size cars would otherwise impose on the row. */
+.cq-chip .cq-cars { width: 100%; min-width: 0; }
 .cq-submit-slot { height: 78px; display: flex; align-items: flex-start; justify-content: center; padding-top: 14px; }
 .cq-submit {
   font: inherit; cursor: pointer; width: 84px; height: 64px;
@@ -362,10 +413,18 @@
 .cq-decode-zone[hidden] { display: none; }
 .cq-chips { display: flex; gap: 10px; justify-content: center; align-items: stretch; }
 .cq-chip {
-  font: inherit; cursor: pointer; flex: 1 1 0; max-width: 150px;
+  font: inherit; cursor: pointer; flex: 1 1 0; min-width: 0; max-width: 150px;
   padding: 10px 6px 8px;
   color: var(--mh-ink);
-  border: 2px solid var(--pc-rim); border-radius: 16px;
+  /* The card IS the button (Matt, 2026-12-31: at panel size
+   * the pale 2px rim read as a display card, and he did not
+   * realise the cards were tappable). It wears the live
+   * choice key's own boundary — the pad's cq-key-live 3px
+   * ink rim — over the shared raised ledge the harmony
+   * sheet gives every pressable: one raised boundary per
+   * card, the same language as Count's other submittable
+   * choices. No separate select button stands beneath it. */
+  border: 3px solid var(--mh-ink); border-radius: 16px;
   display: flex; align-items: center; justify-content: center;
 }
 /* A chip is never locked or dimmed by a TAP: a tap only

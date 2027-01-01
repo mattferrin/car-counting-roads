@@ -113,6 +113,11 @@ async function componentPins() {
   btn.singRefresh();
   eq(faceOf(btn), 'singing', 'Sing: once sound really starts the face sings');
   song.live = false;
+  dom.window.close();
+}
+
+async function componentAbsencePins() {
+  const { dom, doc, QC } = bootComponent();
 
   /* Muted / inactive: the control is absent, and a tap on an
    * absent control does nothing — Sing is never an un-mute
@@ -138,6 +143,11 @@ async function componentPins() {
   activeFlag = true;
   btn3.singRefresh();
   ok(!absent(btn3), 'Sing: the control stands when its surface does');
+  dom.window.close();
+}
+
+async function componentSeatPins() {
+  const { dom, doc, QC } = bootComponent();
 
   /* The invitation pulse: a declared property of the two
    * lesson-completion seats only — the component carries it
@@ -214,7 +224,7 @@ const endAllSpeech = makeEndAllSpeech(
 const countHtml = read('count-quest.html');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -483,6 +493,8 @@ async function shapeVisitSing() {
 
 (async () => {
   await componentPins();
+  await componentAbsencePins();
+  await componentSeatPins();
   await countVisitSing();
   await countCelebrationSing();
   await countFailedNoSing();

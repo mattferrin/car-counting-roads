@@ -1345,41 +1345,42 @@
       drawSongTenBox(anchor, finalCars);
     }
     /* The big-10 callout (Matt, 2026-12-31): a fairly large
-     * green "10" in the free margin right of the top garage,
-     * level with the crack above the focal ten, with two
-     * arrows bracketing the focal row's two ends — "that is
-     * a 10", named on the board itself. It appears at the
-     * ten's moment (the completion/landing beat, with the
-     * focal box), stays through the second question, retires
-     * at the second answer, and returns at the settle
-     * standing with the outlines (at the settle its arrows
-     * land on the completion box's own clusters — in
-     * subtraction the opened ten's two parts). It adds no
-     * beats and no timers: it rides the focal box's beats
-     * and is still while the song performs.
+     * green "10" standing near the focal ten — in the free
+     * margin right of the top garage on a tablet, in the
+     * garage's own count lane on a phone — with smooth
+     * drawn arcs to the green boxes that name the ten:
+     * "that is a 10", named on the board itself. It
+     * appears at the ten's moment (the completion/landing
+     * beat, with the focal box), stays through the second
+     * question, retires at the second answer, and returns
+     * at the settle standing with the outlines. It adds
+     * no beats and no timers: it rides the focal box's
+     * beats and is still while the song performs.
      *
      * Everything renders in the choreography overlay
      * (document coordinates), so scrolling carries the
-     * numeral and the arrowheads with the board — no scroll
-     * handler, recomputed only on layout change (redraw),
-     * exactly like the boxes and lines it stands with. The
-     * arrows are DRAWN (Matt, 2026-12-31): at the callout's
-     * standing moment, once everything has settled, a dot
-     * lands by the numeral and draws each arrow as one
-     * continuous stroke — line growing behind the dot, the
-     * dot staying down at the tip while the hand-drawn
-     * head pencils in — through ArrowRender's shared draw,
-     * the inverse diagram's own. A re-render (resize, the
-     * settle's syncs) shows the arrows whole: the drawing
-     * belongs to the moment's arrival, not to geometry
-     * refreshes. The numeral wears the ten's own green: it
-     * is the ten's name-tag, the same referent as the green
-     * focal box. */
+     * numeral and the arrowheads with the board — no
+     * scroll handler, recomputed only on layout change
+     * (redraw), exactly like the boxes and lines it stands
+     * with. The arcs are DRAWN (Matt, 2026-12-31;
+     * reworked 2027-01-01 after his device verdict on the
+     * first drawn build): at the callout's standing
+     * moment, once everything has settled, a dot lands by
+     * the numeral and draws each arc as one continuous
+     * stroke — line growing behind the dot, the dot
+     * staying down at the tip while the hand-drawn head
+     * pencils in — through ArrowRender.drawArc, the
+     * inverse diagram's own animator. A re-render
+     * (resize, the settle's syncs) shows the arcs whole:
+     * the drawing belongs to the moment's arrival, not to
+     * geometry refreshes. The numeral wears the ten's own
+     * green: it is the ten's name-tag, the same referent
+     * as the green focal box. */
     var calloutState = null;
     var calloutSvg = null, calloutNum = null;
     var calloutDraws = [];
     function cancelCalloutDraws() {
-      calloutDraws.forEach(function (cancel) { cancel(); });
+      calloutDraws.forEach(function (h) { if (h && h.cancel) h.cancel(); });
       calloutDraws = [];
     }
     function clearTenCallout() {
@@ -1389,10 +1390,26 @@
       if (calloutNum) { calloutNum.remove(); calloutNum = null; }
     }
     function syncCallout() { if (calloutState) renderCallout(); }
+    /* The same showing, re-asserted: the settle names
+     * the ten twice with nothing cleared between (the
+     * result beat, then the settled-outlines redraw after
+     * the celebration) — one standing moment, not two,
+     * so the drawn flag carries over and the second
+     * assertion stands the arcs whole instead of drawing
+     * them again. */
+    function sameCalloutGroups(a, b) {
+      if (!a || !b || a.length !== b.length) return false;
+      return a.every(function (g, i) {
+        return g.length === b[i].length &&
+          g.every(function (el, j) { return el === b[i][j]; });
+      });
+    }
     function showTenCallout(groups) {
       var kept = (groups || []).filter(function (g) { return g && g.length; });
       if (!kept.length) { clearTenCallout(); return; }
-      calloutState = { groups: kept };
+      var drawn = !!(calloutState &&
+        sameCalloutGroups(calloutState.groups, kept) && calloutState.drawn);
+      calloutState = { groups: kept, drawn: drawn };
       renderCallout();
     }
     /* The callout's arrowheads come from ArrowRender, the
@@ -1440,16 +1457,18 @@
      * Where the margin cannot hold even that (a phone),
      * the numeral drops into the focal garage's own count
      * lane, at the lane's right end, directly under the
-     * ten it names, inside the same box — with NO arrows
-     * (Matt's device verdict on the first phone build,
-     * 2026-12-31: long arrows routed down the board's
-     * edge to a numeral in a different box read as
-     * pointing at "110" and muddied the board; a single
-     * 10 in an open spot near its ten, arrowless, beats
-     * any routed arrow). The lane seat keeps clear of the
-     * lane's own count content, shrinking to fit the free
-     * span, and gives up entirely below a readable size —
-     * the green focal box alone still names the ten. */
+     * ten it names, inside the same box (Matt's device
+     * verdict on the first phone build, 2026-12-31: long
+     * arrows routed down the board's edge to a numeral in
+     * a different box read as pointing at "110" and
+     * muddied the board). From the lane the numeral draws
+     * its arcs to the moment's green boxes like any seat
+     * (2027-01-01): the rejected thing was the routed
+     * straight line to a faraway numeral, not the arcs
+     * themselves. The lane seat keeps clear of the lane's
+     * own count content, shrinking to fit the free span,
+     * and gives up entirely below a readable size — the
+     * green focal box alone still names the ten. */
     function calloutSeatFor(grid, band, above) {
       var crackY = above ? (above.bottom + band.top) / 2
         : band.top + band.height / 2;
@@ -1558,83 +1577,218 @@
        * settle's syncs, a resize) stands them whole. */
       var animate = !calloutState.drawn;
       calloutState.drawn = true;
-      drawCalloutArrows(band, seat, extras, animate);
+      var gridBox = calloutBoxOf(gridGroup);
+      var farBoxes = extras.map(calloutBoxOf).filter(function (b) { return !!b; });
+      if (gridBox) drawCalloutArrows(seat, gridBox, farBoxes, animate);
     }
-    /* The callout's arrows, drawn at the standing moment
-     * through ArrowRender's shared draw (a dot lands by
-     * the numeral and draws each arrow in one continuous
-     * stroke, head pencilled in at the tip). On the crack
-     * seat: two bracketing the focal band's ends (routed
-     * through the crack between the rows and down the
-     * board's left gutter), plus one per extra group (the
-     * settle's corridor cluster), routed down the right
-     * margin — never across the board; a moment's arrows
-     * all start together. On the lane seat: ONE short
-     * arrow, from the numeral's top up to the focal band's
-     * bottom edge at the end the numeral stands under —
-     * the ten is directly above the numeral there, and
-     * nothing else is local enough to point at: the
-     * settle's corridor cluster stands across the board,
-     * and a routed line to it is the seam design Matt
-     * rejected, so it gets no arrow on this seat. A gap
-     * too small to read as an arrow (the ten effectively
-     * touching the numeral) draws none. Every arrow is
-     * ONE path from ArrowRender: shaft and hand-drawn
-     * head in a single stroke. Reduced motion — and any
-     * re-render after the showing's first — stands the
-     * arrows whole, dotless. */
-    function drawCalloutArrows(band, seat, extras, animate) {
-      if (!root.ArrowRender) return;
-      var bandCy = band.top + band.height / 2;
-      var crackY = seat.crackY;
+    /* A callout target's box — and Matt's hard geometry
+     * rule (2027-01-01, the 9 + 7 settle): an arrow draws
+     * BETWEEN items; its end, and the head pencilled
+     * there, stop AT the target box's outer edge with a
+     * hair of empty space, never crossing or painting
+     * over the outline. So a target is the ACTUAL outline
+     * the moment drew — a live ten-box whose target is
+     * this group (pad 5, or 11 for the settle's outer
+     * ring) — not an approximation of it; without a live
+     * box, the cars' rect at the standard pad 5. Every
+     * tip then sits CALLOUT_GAP beyond that edge: the
+     * head lies along the arc behind the tip, and the
+     * dot (radius 5) parks on the tip while the head
+     * draws, so 5 is the hair that keeps even the pencil
+     * off the line. */
+    var CALLOUT_GAP = 5;
+    function calloutBoxOf(group) {
+      var r = rectOf(group);
+      if (!r || !r.width) return null;
+      var pad = 5;
+      for (var i = boxSpecs.length - 1; i >= 0; i--) {
+        var s = boxSpecs[i];
+        if (s.target && s.target.length === group.length &&
+            s.el.classList && s.el.classList.contains('power-ten-tenbox') &&
+            group.every(function (el) { return s.target.indexOf(el) >= 0; })) {
+          pad = s.pad || 5;
+          break;
+        }
+      }
+      return outlineRect({ left: r.left - pad, right: r.right + pad,
+        top: r.top - pad, bottom: r.bottom + pad,
+        width: r.width + 2 * pad, height: r.height + 2 * pad });
+    }
+    function outlineRect(r) {
+      return { left: r.left, right: r.right, top: r.top,
+        bottom: r.bottom, width: r.width, height: r.height,
+        cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    }
+    /* One smooth arc from a start point to a tip, bowed
+     * toward the floor side of its travel (the empty side
+     * for every callout arc: leftward arcs bulge down,
+     * rising arcs bulge down-left, into the garage's
+     * empty floor — never up into the rows). */
+    function calloutBowedArc(from, tip) {
+      var dx = tip.x - from.x, dy = tip.y - from.y;
+      var dist = Math.hypot(dx, dy) || 1;
+      var bow = Math.max(14, Math.min(42, dist * 0.2));
+      return [{ from: from, to: tip, ctrl: {
+        x: (from.x + tip.x) / 2 + dy / dist * bow,
+        y: (from.y + tip.y) / 2 - dx / dist * bow } }];
+    }
+    /* The long arc to a box across the board (the
+     * settle's corridor cluster): down the board's right
+     * road, then left into the box's right tip — two
+     * quadratic arcs through empty road, never a straight
+     * edge route and never across the board's face. */
+    function calloutRoadArc(from, box) {
+      var W = { x: box.right + 30, y: box.cy };
+      var tip = { x: box.right + CALLOUT_GAP, y: box.cy };
+      return [
+        { from: from, to: W, ctrl: {
+          x: Math.max(from.x, W.x) + 16, y: (from.y + W.y) / 2 } },
+        { from: W, to: tip, ctrl: {
+          x: (W.x + tip.x) / 2, y: W.y - 12 } }];
+    }
+    /* The callout's arrows (Matt, 2027-01-01, device
+     * verdict on the first drawn build): ONE smooth arc
+     * per green box the moment names — two boxes, two
+     * arcs; one box, one arc — each drawn by the
+     * travelling dot through ArrowRender.drawArc, the
+     * inverse diagram's own animator, at the inverse
+     * arrows' own hand speed. The first build's short
+     * straight stub to the row band pointed at no box
+     * and read as a tick, not a drawing; these arcs run
+     * to the boxes and stop a hair short of their
+     * outlines (CALLOUT_GAP): the focal ten's box through
+     * the second question, and at the settle the
+     * completion boxes — in subtraction the opened ten's two parts
+     * (the group that stayed, the group that was
+     * cancelled) each get their arc, on every seat. A
+     * moment's arcs all start together at the standing
+     * moment; a re-render (the settle's syncs, a resize)
+     * stands them whole, dotless, as does reduced
+     * motion. */
+    function drawCalloutArrows(seat, gridBox, farBoxes, animate) {
+      if (!root.ArrowRender || !root.ArrowRender.drawArc) return;
       var numLeft = seat.left, numTop = seat.top;
       var numW = seat.numW, numH = seat.numH;
-      var numCx = numLeft + numW / 2;
+      var numCx = numLeft + numW / 2, numCy = numTop + numH / 2;
       var still = reduced() || !animate;
-      function arrow(pts) {
-        var points = pts.map(function (pt) {
-          return { x: Math.round(pt[0] * 10) / 10, y: Math.round(pt[1] * 10) / 10 };
-        });
-        var built = root.ArrowRender.polyD(points, false);
-        var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', built.d);
-        path.setAttribute('class', 'power-ten-callout-arrow' + (still ? ' still' : ' draw'));
-        calloutSvg.appendChild(path);
-        if (still) return;
-        var sampler = root.ArrowRender.polySampler(points);
-        var dot = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        dot.setAttribute('r', '5');
-        dot.setAttribute('class', 'power-ten-callout-dot');
-        calloutSvg.appendChild(dot);
-        /* One hand speed for every arrow: the draw lasts
-         * as long as the line is long, within a beat. */
-        var duration = Math.max(280, Math.min(760,
-          Math.round(built.len * 1.6)));
-        calloutDraws.push(root.ArrowRender.drawOn(path, dot, sampler,
-          built.len - sampler.len, duration, null));
+      function arc(segments) {
+        var built = root.ArrowRender.quadChainD(segments, false);
+        var sampler = root.ArrowRender.quadChainSampler(segments);
+        var total = sampler.len + built.len;
+        var duration = still ? 0 : Math.max(950, Math.min(1700,
+          Math.round(total * 4)));
+        calloutDraws.push(root.ArrowRender.drawArc(calloutSvg, {
+          segments: segments, hero: false,
+          pathClass: 'power-ten-callout-arrow' + (still ? ' still' : ' draw'),
+          dotClass: 'power-ten-callout-dot',
+          duration: duration, onDone: null,
+          isDead: function () { return !calloutState; }
+        }));
       }
-      if (seat.kind === 'lane') {
-        var tipX = Math.max(numLeft + 12,
-          Math.min(numLeft + numW - 12, band.right - 12));
-        var startY = numTop - 4, tipY = band.bottom + 2;
-        if (startY - tipY >= 24) {
-          arrow([[tipX, startY], [tipX - 6, (startY + tipY) / 2],
-            [tipX, tipY]]);
-        }
-        return;
+      var gridFrom = seat.kind === 'lane'
+        ? { x: numLeft + Math.round(numW * 0.3), y: numTop - 3 }
+        : { x: numLeft - 3, y: numCy };
+      var gridTip = seat.kind === 'lane'
+        ? { x: Math.max(gridBox.left + 18,
+              Math.min(gridBox.right - 12, gridFrom.x - 24)),
+            y: gridBox.bottom + CALLOUT_GAP }
+        : { x: gridBox.right + CALLOUT_GAP, y: gridBox.cy };
+      arc(calloutBowedArc(gridFrom, gridTip));
+      var farFrom = seat.kind === 'lane'
+        ? { x: numLeft + 12, y: numTop + numH + 3 }
+        : { x: numCx, y: numTop + numH + 3 };
+      farBoxes.forEach(function (box) { arc(calloutRoadArc(farFrom, box)); });
+    }
+    /* The panel-ten arrow (Matt, 2026-12-31, from his
+     * Power addition play): at the moment everything
+     * stabilises after the first question's song — "here's
+     * the number 10" — a dot draws from just beside the 10
+     * in the panel's bridge line ("9 + ? = 10") all the
+     * way up to just beside the green focal box on the
+     * board, its head pointing right at the box: the 10
+     * she just named in the panel is THAT ten on the
+     * board. Drawn through ArrowRender.drawArc like every
+     * other arrow, in the shared arrow ink; routed up the
+     * board's right margin as two smooth arcs, never
+     * across the board (one bowed arc only where the
+     * margin lane does not fit). Addition's first question
+     * only: it stands through the second question and
+     * retires with the callout at the second answer. Its
+     * own overlay svg, like the callout's, so the main
+     * overlay's clearArt beats never take it early; a
+     * layout change re-seats it standing
+     * (syncPanelTenArrow), never re-draws it. */
+    var panelArrowState = null;
+    var panelArrowSvg = null;
+    var panelArrowHandle = null;
+    function clearPanelTenArrow() {
+      panelArrowState = null;
+      if (panelArrowHandle) { panelArrowHandle.cancel(); panelArrowHandle = null; }
+      if (panelArrowSvg) { panelArrowSvg.remove(); panelArrowSvg = null; }
+    }
+    function panelArrowBuild() {
+      if (!panelArrowState || !root.ArrowRender) return null;
+      var anchorEl = panel.querySelector('.power-ten-anchor');
+      if (!anchorEl) return null;
+      var a = docRect(anchorEl.getBoundingClientRect());
+      var g = rectOf(panelArrowState.cars);
+      if (!a.width || !g || !g.width) return null;
+      var start = { x: a.right + 7, y: a.top + a.height / 2 };
+      var tip = { x: g.right + 9, y: g.bottom - 8 };
+      var laneX = Math.max(g.right, a.right) + 16;
+      var docW = doc.documentElement.clientWidth || root.innerWidth || 0;
+      var segments;
+      if (laneX > tip.x + 4 && laneX <= docW - 10) {
+        var laneMid = { x: laneX, y: (start.y + tip.y) / 2 };
+        segments = [
+          { from: start, ctrl: { x: laneX, y: start.y }, to: laneMid },
+          { from: laneMid, ctrl: { x: laneX, y: tip.y }, to: tip }];
+      } else {
+        segments = [{ from: start, to: tip, ctrl: {
+          x: Math.min(docW - 6, Math.max(start.x, tip.x) + 14),
+          y: (start.y + tip.y) / 2 } }];
       }
-      if (seat.kind !== 'crack') return;
-      arrow([[numLeft - 6, bandCy], [band.right + 4, bandCy]]);
-      arrow([[numLeft - 6, crackY], [band.left - 12, crackY],
-        [band.left - 12, bandCy], [band.left + 4, bandCy]]);
-      extras.forEach(function (g) {
-        var r = rectOf(g);
-        if (!r || !r.width) return;
-        var gCy = r.top + r.height / 2;
-        /* Down the right margin, then left into the
-         * group's right tip — never across the board. */
-        arrow([[numCx, numTop + numH + 4], [numCx, gCy], [r.right + 4, gCy]]);
+      var built = root.ArrowRender.quadChainD(segments, true);
+      var sampler = root.ArrowRender.quadChainSampler(segments);
+      return { segments: segments, total: sampler.len + built.len };
+    }
+    function renderPanelTenArrow(animate) {
+      var made = panelArrowBuild();
+      if (!made) { clearPanelTenArrow(); return; }
+      if (panelArrowHandle) { panelArrowHandle.cancel(); panelArrowHandle = null; }
+      var dims = sizeOverlay();
+      if (!panelArrowSvg) {
+        panelArrowSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        panelArrowSvg.setAttribute('class', 'power-ten-panel-arrow-svg');
+        panelArrowSvg.setAttribute('aria-hidden', 'true');
+        overlay.appendChild(panelArrowSvg);
+      }
+      panelArrowSvg.setAttribute('viewBox', '0 0 ' + dims.width + ' ' + dims.height);
+      while (panelArrowSvg.firstChild) panelArrowSvg.removeChild(panelArrowSvg.firstChild);
+      var duration = animate && !reduced()
+        ? Math.max(1100, Math.min(2000, Math.round(made.total * 1.6)))
+        : 0;
+      panelArrowHandle = root.ArrowRender.drawArc(panelArrowSvg, {
+        segments: made.segments, hero: true,
+        pathClass: 'power-ten-panel-arrow',
+        dotClass: 'power-ten-panel-arrow-dot',
+        duration: duration, onDone: null,
+        isDead: function () { return !panelArrowState; }
       });
+      if (panelArrowHandle.path) {
+        panelArrowHandle.path.setAttribute('stroke', root.ArrowRender.INK);
+      }
+      if (panelArrowHandle.dot) {
+        panelArrowHandle.dot.setAttribute('fill', root.ArrowRender.INK);
+      }
+    }
+    function drawPanelTenArrow(cars, animate) {
+      if (!cars || !cars.length) return;
+      panelArrowState = { cars: cars.slice() };
+      renderPanelTenArrow(animate);
+    }
+    function syncPanelTenArrow() {
+      if (panelArrowState) renderPanelTenArrow(false);
     }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
@@ -2516,7 +2670,15 @@
        * display-only. Landed icons on the strip are never
        * enlarged or ringed — their moment was the pattern
        * step. */
-      if (!visit && play.stash) {
+      /* The strip is a direct transcription of the ONE
+       * derived strip state (patternStripState, below):
+       * which slot stands, which return face — if any —
+       * sits beside it. The renderer asks no gate
+       * questions of its own, so what it draws and what
+       * the shelf's seat (shelfToStrip, reading the same
+       * state) keeps can never diverge. */
+      var stripState = visit ? null : patternStripState(play);
+      if (!visit && stripState.slot === 'pending') {
         var pending = patternPlaySlot();
         pending.classList.add('pattern-play-pending');
         pending.innerHTML = patternIconHtml(play.stash,
@@ -2534,38 +2696,28 @@
          * Redo arrow work exactly as they did on the first
          * visit. No palette and no control row ever render
          * on the strip. */
-        if (patternReturnVisitAvailable()) {
+        if (stripState.returnFace === 'undo') {
           seq.appendChild(patternStripUndoButton(play));
         }
-      } else if (!visit && play.redoIcon) {
+      } else if (!visit && stripState.slot === 'blank') {
+        /* The blank circle: a held landed redo, a held
+         * cancelled stash, or this exercise's unresolved
+         * slot — the state derivation has already decided
+         * which, and whether the Redo return stands beside
+         * it. The return face exists only as a field of
+         * that same state, so a circle can never render
+         * with the wrong control, and a state whose slot
+         * stands can never render as an empty row: on a
+         * Power lesson, whose challenge closes the return
+         * but not the display, the circle rides buttonless
+         * (Matt's device report, 2026-12-31 — before the
+         * derivation carried the display, the sequence
+         * rendered empty there and the seated shelf stood
+         * as a blank pale box). */
         seq.appendChild(patternPlaySlot());
-      } else if (!visit && patternRedoReturnAvailable()) {
-        /* The unresolved slot (Matt, 2026-12-30, superseding
-         * the 2026-12-26 no-stash-no-button pin): the
-         * circle stands EMPTY on the strip — she continued
-         * past this exercise's pattern visit without
-         * picking, or she picked and undid it, leaving a
-         * cancelled stash behind — and the return is
-         * symmetric: the same seat carries the button's
-         * other face, Redo, which takes her back to that
-         * visit to MAKE the pick (see onPatternStripRedo).
-         * An accidental Continue no longer costs the
-         * exercise its pattern slot while a made pick
-         * could be taken back, and neither does an undo
-         * that emptied the slot. A cancelled stash earns
-         * this button too: the visit it opens receives the
-         * held piece on its own put-back, as after a strip
-         * Undo. Only a held LANDED redo (the branch above)
-         * never earns it: that put-back waits for the next
-         * pattern step, as it always has. */
-        seq.appendChild(patternPlaySlot());
-        seq.appendChild(patternStripRedoButton(play));
-      } else if (!visit && play.stashHeld) {
-        /* A cancelled stash whose gates are closed right
-         * now (a presentation owns the screen, say): the
-         * blank circle still rides the strip, buttonless
-         * until the gates open again. */
-        seq.appendChild(patternPlaySlot());
+        if (stripState.returnFace === 'redo') {
+          seq.appendChild(patternStripRedoButton(play));
+        }
       }
       /* Controls live ONLY at the pattern step (Matt,
        * 2026-12-25 15:43, device report on c61c064): the
@@ -2888,7 +3040,8 @@
      * scheduler state — the only state it touches is the
      * pattern-play stash itself. Declared exclusions, each
      * the same shape as an existing visit gate, and shared
-     * by BOTH faces through the one gates function below:
+     * by BOTH faces through the one strip-state
+     * derivation below:
      * no return visit while a Power lesson/practice
      * challenge owns the screen (its panel is not a board
      * exercise), none inside an inverse pair (the visit
@@ -2908,21 +3061,30 @@
      * patternRedoReturnAvailable. And the window itself
      * closes at completion: once the slot's exercise has
      * completed/celebrated, neither face shows for it —
-     * that exclusion lives in the gates function itself
-     * (patternSlotSettled), not in either face's
+     * that exclusion lives in the derivation's gates
+     * themselves (patternSlotSettled, read once in
+     * patternStripGates), not in either face's
      * availability, so no page or branch can reopen it. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
-    /* The current slot's settled flag: set the moment a
-     * counted win settles the slot (the landing, in
+    /* The current slot's settled flag: set the moment the
+     * slot's exercise is SUBMITTED (settlePatternSlot,
+     * called by the shared submit doors — the prediction
+     * submit and the solved-exercise commit on the Solve
+     * pages, the committed-answer door on the host pages —
+     * Matt, 2026-12-31: the strip return still stood,
+     * visible but unusable, through the whole celebration
+     * that followed his Super submit, because the flag
+     * waited for the win presentation), and set again when
+     * a counted win settles the slot (the landing, in
      * presentWin for the journey and in settleSharedWin
      * for a host page's win), cleared the moment the next
      * exercise is presented (shelfToStrip — the seat every
      * exercise draw passes through, Solve clear() and host
      * presentExercise alike). While it stands, the slot's
-     * exercise is completed/celebrated: its pick — or its
-     * absence — is final, landed 1:1 with the win, and the
-     * strip offers NEITHER return face for it. The flag is
+     * exercise is submitted/completed/celebrated: its pick
+     * — or its absence — is final, and the strip offers
+     * NEITHER return face for it. The flag is
      * what closes the completed-state hole the other gates
      * could not see (Matt, 2026-12-30, build 603475c): on
      * a subject page the journey branch of the gates below
@@ -2935,65 +3097,112 @@
      * A soft-lock. The next pattern visit is one Continue
      * away, so closing the window costs no opportunity. */
     var patternSlotSettled = false;
-    function patternJourneyReturnable() {
-      return !!(session && session.journey && session.journey.active &&
-        !session.journey.active.inverse &&
+    /* The strip state's gates, computed ONCE (Matt,
+     * 2026-12-30/31): every consumer of the pattern strip —
+     * the renderer, the shelf's seat, and both return
+     * handlers — reads the single derivation below, so the
+     * questions "does the slot stand?", "may a return run
+     * from it?" and "does it earn the strip?" can never be
+     * answered in two places and drift. The gates come in
+     * exactly two strengths, differing in exactly one
+     * clause:
+     *   displayOpen — an exercise stands under the strip
+     *     (pattern play live, the slot not settled by a
+     *     completed/celebrated exercise — patternSlotSettled,
+     *     above — and, on the Solve pages, the journey's
+     *     own active exercise outside an inverse pair, a
+     *     presentation or a review; on a subject page
+     *     hosting the shared session, the page's own
+     *     declaration of an in-progress exercise through
+     *     the host hook instead);
+     *   returnOpen — displayOpen, plus the one clause
+     *     that is about the SURFACE rather than the slot:
+     *     no return visit while a Power challenge owns
+     *     the screen (its panel is not a board exercise).
+     * A Power lesson therefore closes the return but not
+     * the display: its slot is as real as any exercise's
+     * (a Power landing lands a stash like any other win),
+     * and it rides the strip buttonless rather than
+     * vanishing — Matt's device report, 2026-12-31, build
+     * 445b602, where the lesson's strip rendered as a
+     * blank pale box beside the same bar's empty circle
+     * on every sibling page. */
+    function patternStripGates() {
+      var journey = session && session.journey;
+      var active = journey && journey.active;
+      var journeyStanding = !!(active && !active.inverse &&
         !(root.InverseQuest && root.InverseQuest.preview) &&
-        !challenge && !session.journey.presentation &&
-        !reviewPending());
-    }
-    /* The gates EVERY strip return passes, whichever face
-     * it wears (Matt, 2026-12-30: the gates that exclude
-     * the stash Undo apply identically to the empty slot's
-     * Redo — one gates function, so the two faces can never
-     * diverge): pattern play live, the slot not settled by
-     * a completed/celebrated exercise (patternSlotSettled,
-     * above), and a resumable exercise standing under the
-     * strip — on the Solve pages the journey's own active
-     * exercise, outside a Power challenge, an inverse
-     * pair, a presentation or a review; on a subject page
-     * hosting the shared session (Solve Pattern Host),
-     * which has no journey exercise to resume, the page's
-     * own declaration of an in-progress exercise through
-     * the host hook instead. */
-    function patternReturnGatesOpen() {
-      var hostOk = !!(hooks.hostPatternReturnAvailable &&
+        !journey.presentation && !reviewPending());
+      var hostStanding = !!(hooks.hostPatternReturnAvailable &&
         hooks.hostPatternReturnAvailable());
-      return !!(patternPlayEnabled() && !patternSlotSettled &&
-        (patternJourneyReturnable() || hostOk));
+      var live = patternPlayEnabled() && !patternSlotSettled;
+      return {
+        displayOpen: !!(live && (journeyStanding || hostStanding)),
+        returnOpen: !!(live &&
+          ((journeyStanding && !challenge) || hostStanding))
+      };
+    }
+    /* The ONE derived strip state: a closed outcome —
+     * which slot stands ('pending' with the stash inside
+     * it, 'blank', or none), which return face sits beside
+     * it ('undo', 'redo', or none), and whether the play
+     * state earns the strip its seat (hasContent). Every
+     * branch is decided here and nowhere else:
+     *   a standing stash fills its circle, and earns the
+     *     Undo return exactly when the return gates stand
+     *     and no landed redo is held;
+     *   a held landed redo leaves the circle blank and
+     *     earns NO face — its put-back waits for the next
+     *     pattern step, as it always has;
+     *   an unresolved slot (no stash, no landed redo —
+     *     she continued past the visit without picking, or
+     *     picked and undid it, leaving a cancelled stash
+     *     behind) earns the Redo return exactly when the
+     *     return gates stand: a cancelled stash is NOT an
+     *     exclusion (Matt, 2026-12-30 device report — the
+     *     visit the return opens receives the held piece
+     *     on its own put-back, as after a strip Undo);
+     *   a held cancelled stash whose gates are closed
+     *     still leaves the circle standing, buttonless;
+     *   and an unresolved slot whose only closed gate is
+     *     the Power challenge stands the same way, through
+     *     displayOpen — the state, not a renderer branch,
+     *     is what keeps a seated strip from ever rendering
+     *     empty in that state. */
+    function patternStripState(play) {
+      if (!play) {
+        return { slot: 'none', returnFace: null, hasContent: false };
+      }
+      if (play.stash) {
+        return { slot: 'pending',
+          returnFace: !play.redoIcon &&
+            patternStripGates().returnOpen ? 'undo' : null,
+          hasContent: true };
+      }
+      if (play.redoIcon) {
+        return { slot: 'blank', returnFace: null, hasContent: true };
+      }
+      var gates = patternStripGates();
+      if (gates.returnOpen) {
+        return { slot: 'blank', returnFace: 'redo', hasContent: true };
+      }
+      if (play.stashHeld || gates.displayOpen) {
+        return { slot: 'blank', returnFace: null, hasContent: true };
+      }
+      return { slot: 'none', returnFace: null,
+        hasContent: play.icons.length > 0 };
     }
     function patternReturnVisitAvailable() {
-      var play = patternPlayState();
-      return !!(play && play.stash && !play.redoIcon &&
-        patternReturnGatesOpen());
+      return patternStripState(patternPlayState()).returnFace === 'undo';
     }
-    /* The empty slot's return (Matt, 2026-12-30): no stash
-     * stands for this exercise — its slot is unresolved,
-     * however it got that way: she continued past its
-     * pattern visit without picking, OR she picked and
-     * undid it, at the visit or inside a return visit,
-     * leaving a cancelled stash (stashHeld) behind. A
-     * cancelled stash is NOT an exclusion: it is this
-     * exercise's own pick set aside, and the return visit
-     * it opens already knows how to receive it — the
-     * visit's own button wears the put-back for the held
-     * piece on arrival, exactly as after a strip Undo.
-     * (The earlier draft excluded stashHeld alongside the
-     * landed redo, and Matt's device report caught it:
-     * pick, return, pick differently, undo, leave empty —
-     * and the resumed exercise offered no return at all,
-     * because the undo's cancelled stash swallowed it.)
-     * The one held state that stays excluded is the
-     * landed redo (redoIcon): an undone LANDED icon is
-     * one of the return's four declared gates — its
-     * put-back waits for the next pattern step, exactly
-     * as it did before this amendment. Wherever the stash
-     * case passes these gates, the empty case passes the
-     * very same ones. */
+    /* The empty slot's return is the same derivation's
+     * other face — not a second availability rule: wherever
+     * the stash case earns its Undo, the empty case earns
+     * its Redo, and wherever either is excluded, both are.
+     * Parity is not a convention here; there is only the
+     * one state to read. */
     function patternRedoReturnAvailable() {
-      var play = patternPlayState();
-      return !!(play && !play.stash && !play.redoIcon &&
-        patternReturnGatesOpen());
+      return patternStripState(patternPlayState()).returnFace === 'redo';
     }
     /* The strip Undo: the pattern step's own button face
      * (patternUndoButton, Undo mode — a standing stash is
@@ -3701,28 +3910,23 @@
        * with nothing earned and nothing chosen shows nothing
        * during an unplanned/forced problem: its examples and
        * holes would claim this win continues the pattern. */
+      var stripPlay = patternPlayState();
       var hasContext = PV.activeEvents(session.pattern).length > 0 ||
         !!session.pattern.pendingChoice ||
-        (patternPlayState() && (patternPlayState().icons.length > 0 ||
-          /* A standing stash IS strip context (decision B):
-           * the pending symbol rides its circle during the
-           * exercise it was chosen for — including the very
-           * first cycle, before anything has landed. A held
-           * redo (landed or stash) likewise keeps the strip:
-           * its blank circle and Redo button live there. */
-          !!patternPlayState().stash || !!patternPlayState().stashHeld ||
-          !!patternPlayState().redoIcon ||
-          /* The unresolved slot is strip context too (Matt,
-           * 2026-12-30): no stash stands and nothing is held,
-           * but this exercise's pattern slot is still open —
-           * its blank circle and the Redo return ride the
-           * strip, including the very first cycle, before
-           * anything has landed, exactly as a standing stash
-           * does. The availability predicate carries the
-           * return's gates, so states where no return may
-           * show (a Power challenge, an inverse pair, a
-           * presentation) earn no strip from this clause. */
-          patternRedoReturnAvailable()));
+        /* The play state's strip context is the derived
+         * state's own hasContent (patternStripState): landed
+         * icons, a standing stash in its circle (decision B —
+         * including the very first cycle, before anything
+         * has landed), a held redo's blank circle, and the
+         * unresolved slot while it stands — including on a
+         * Power lesson, whose challenge closes the return
+         * but not the display (Matt, 2026-12-30/31). The
+         * seat is earned by exactly what the renderer will
+         * transcribe from that same state, never by a
+         * second reading of the raw fields that could
+         * drift from it: a strip this seat keeps is a strip
+         * with something in it, by construction. */
+        (stripPlay && patternStripState(stripPlay).hasContent);
       if (!hasContext) { shelfToBanner(); return; }
       patternStrip.hidden = false;
       if (shelf.parentNode !== patternStrip) patternStrip.appendChild(shelf);
@@ -5983,6 +6187,7 @@
         else if (!finalBox) sizeOverlay();
         queueFinalBox();
         if (calloutState) renderCallout();
+        syncPanelTenArrow();
       });
     }
     root.addEventListener('resize', redraw);
@@ -6297,6 +6502,12 @@
           await dance([panel.querySelector('.power-ten-base'), partEl(0, false)],
             panel.querySelector('.power-ten-anchor'), false, t);
           if (!alive(t)) return;
+          /* Stabilised — "here's the number 10": a dot
+           * draws from the panel's bridge 10 up to the
+           * green focal box (addition only; see the
+           * panel-ten arrow above). It stands through the
+           * second question. */
+          if (add) drawPanelTenArrow(focalTenCars(A.anchorCars), true);
           panel.dataset.stage = 1;
           question();
         } else {
@@ -6314,6 +6525,7 @@
           /* The second answer retires the callout: the ten
            * is opening (subtraction) or the result forming. */
           clearTenCallout();
+          clearPanelTenArrow();
           clearArt();
           boxAround(A.remainderCars, COLORS.purple, false);
           boxAround(focalTenCars(A.anchorCars), COLORS.green, true);
@@ -7100,6 +7312,24 @@
        * patternVisitDue reports whether that settle planned
        * the pattern step to follow it. */
       settleSharedWin: settleSharedWin,
+      /* The submit door (Matt, 2026-12-31): the instant an
+       * exercise's answer is submitted — a correct guess, a
+       * solving move's commit, a host page's committed
+       * answer — its pattern slot is settled, exactly as
+       * the win landing will settle it again at the
+       * presentation: the strip's return (either face)
+       * leaves the screen at the submit, not seconds later
+       * when the celebration presents, because a control
+       * that can no longer be used must not stay visible
+       * (hide, don't disable). This call counts nothing,
+       * lands nothing and plans nothing — the win doors
+       * above keep all of that — it only closes the return
+       * window and re-renders the surface on the settled
+       * truth, so no stale strip render can outlive it. */
+      settlePatternSlot: function () {
+        patternSlotSettled = true;
+        renderPatternSurface();
+      },
       patternVisitDue: function () {
         return patternPlayEnabled() && !!patternVisitKey;
       },
@@ -7238,6 +7468,7 @@
          * once. */
         parkSpeak();
         clearTenCallout();
+        clearPanelTenArrow();
         if (hooks.song && hooks.song.warm) hooks.song.warm();
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
@@ -7262,6 +7493,9 @@
            * happened, and the callout stands through the
            * second question here too. */
           showTenCallout([focalTenCars(anchors().anchorCars)]);
+          /* The panel-ten arrow stands with it, already
+           * drawn (no fresh stroke on a resume). */
+          if (add) drawPanelTenArrow(focalTenCars(anchors().anchorCars), false);
         }
         /* Visit-led (opts.immediate): the pattern pick was
          * the door — Q1 arrives already open (establishNow). */
@@ -7294,6 +7528,7 @@
         parkSpeak();
         clearCues();
         clearTenCallout();
+        clearPanelTenArrow();
         clearArt();
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
         doc.querySelectorAll('.power-ten-resolved').forEach(function (n) { n.classList.remove('power-ten-resolved'); });

@@ -883,16 +883,18 @@
    * invitation. What a press DOES stays each surface's own,
    * behind the facade: start is the surface's fresh start
    * (a new claim, position zero), stop its own fade. */
+  function singIconHtml() {
+    var LT = root.LittleTreasures;
+    return LT && LT.has && LT.has('controls/sing-quiet')
+      ? LT.html('controls/sing-quiet', 'qc-sing-icon') : '';
+  }
   function buildSing(doc, opts) {
     opts = opts || {};
     var song = opts.song || {};
     var btn = doc.createElement('button');
     btn.type = 'button';
     btn.className = (opts.className ? opts.className + ' ' : '') + 'qc-sing';
-    var LT = root.LittleTreasures;
-    var icon = LT && LT.has && LT.has('controls/sing-quiet')
-      ? LT.html('controls/sing-quiet', 'qc-sing-icon') : '';
-    btn.innerHTML = icon + '<span class="qc-sing-label">Sing</span>';
+    btn.innerHTML = singIconHtml() + '<span class="qc-sing-label">Sing</span>';
     function probe(fn) {
       try { return !!fn(); } catch (e) { return false; }
     }

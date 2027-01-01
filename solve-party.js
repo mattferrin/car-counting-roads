@@ -127,6 +127,14 @@
     var commitSeq = 0;
     function celebrateCommitted(commit) {
       if (!commit) return;
+      /* The commit is the page's submission beat (Matt,
+       * 2026-12-31): the host page's onCommit — when it
+       * supplies one — settles its pattern slot here, at
+       * the submit, so the shared pattern strip's Undo/Redo
+       * return leaves before the praise chain runs, not at
+       * the party presentation seconds later, through whose
+       * celebration it stood visible but unusable. */
+      if (deps.onCommit) deps.onCommit();
       if (commit.exerciseId && party.scopeExercise) {
         party.scopeExercise(commit.exerciseId + '/' + (++commitSeq));
       }

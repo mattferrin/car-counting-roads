@@ -133,22 +133,20 @@ module.exports = [
     // Standardized (Matt, 2026-12-28): every keyboard key is a
     // standard app button — Button Whites with the raised
     // ledge; the small keys stay small and muted-inked. In
-    // decoding the same keys are the prompt: the word's keys
-    // are enlarged in place (geometry in word-quest.css) and
-    // repainted to the minor face by the declared variant
-    // below, so the prompt never wears the answer's language.
+    // decoding the word's keys (the wq-key-word class) are
+    // enlarged in place (geometry in word-quest.css) and wear
+    // THIS SAME live face — no variant (Matt, 2026-12-31):
+    // they can't be grey, grey reads as disabled in this
+    // app's language, and they are the live path of the
+    // exercise; the enlargement, the trace and the lit
+    // letter mark them as the prompt.
     exception: null,
     expect: {
       rest: { background: '#ffffff', color: 'var(--mh-muted)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'transparent', shadow: RAISED },
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
-    variants: [
-      { name: 'word', addClasses: ['wq-key-word'],
-        expect: { rest: { background: 'var(--mh-track)', color: 'var(--mh-muted)', borderColor: 'transparent', shadow: 'none' } } },
-    ],
-    claims: ['.wq-key-small',
-      'body:has(> .page .wq-board) .wq-key-small.wq-key-word'],
+    claims: ['.wq-key-small'],
     anchors: ['wq-key-small'],
   },
 {
@@ -359,8 +357,12 @@ module.exports = [
     element: { tag: 'button', classes: ['cq-chip'] },
     ancestors: [{ id: 'decode-choices' }],
     exception: null,
+    // The rim is the live choice key's (cq-key-live's) 3px ink
+    // boundary, not the shared pale rim (Matt, 2026-12-31: at
+    // panel size the pale rim read as a display card, not a
+    // button). The raised ledge below is the shared one.
     expect: {
-      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '3px', borderStyle: 'solid', borderColor: 'var(--mh-ink)', shadow: RAISED },
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },

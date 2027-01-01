@@ -142,9 +142,19 @@
     }
   };
 
-  function seedOrdinary(spec, bank, rotation, out) {
-    rotation.seed(bank);
-    rotation.seedOpening(bank[0]);
+  function seedOrdinary(spec, bank, rotation, out, progress) {
+    if (progress && progress.restored) {
+      /* A restored day: the rotation deals its own first
+       * exercise from the last session's working set — no
+       * opening is seeded over it (the rotation scenario's
+       * rule, now the ordinary day's). */
+    } else if (progress && progress.plan) {
+      rotation.seed(progress.plan.seedIds);
+      rotation.seedOpening(progress.plan.seedIds[0]);
+    } else {
+      rotation.seed(bank);
+      rotation.seedOpening(bank[0]);
+    }
     if (spec.scenario === 'shift') { out.skipChant = true; out.startShift = true; }
     if (spec.scenario === 'caps') { out.skipChant = true; out.startCaps = true; }
     if (spec.scenario === 'rival' || spec.scenario === 'sounds4' ||
@@ -202,13 +212,62 @@
       var want = spec.scenario === 'sounds4' ? 4 : 5; // the link IS the range
       bank = IDS.filter(function (id) { return W.wordById(id).sounds === want; });
     }
-    var rotation = R.create({ wordIds: bank, startStage: 1 });
+    var opts = { wordIds: bank, startStage: 1 };
+    var rotation = R.create(opts);
     var out = { bank: bank, rotation: rotation,
       skipChant: false, skipTrace: false, startShift: false, startCaps: false,
       startCompleted: false };
     var seed = SEEDS[spec.scenario];
-    if (seed) seed(rotation, out); else seedOrdinary(spec, bank, rotation, out);
+    if (seed) seed(rotation, out);
+    else seedOrdinary(spec, bank, rotation, out,
+      bandProgress(spec, mode, wqSettings, bank, rotation, opts));
     return out;
+  }
+
+  /* The working band and the durable record, for one
+   * ordinary session (the age-presets audit, 2026-12-31) —
+   * counting-session.js's bandProgress, the same shape: the
+   * preset's band for this operation steers the rotation
+   * (the opening trio is dealt from the band's entry rung;
+   * fresh draws stay inside the band, widening only past a
+   * fully graduated top rung), and the per-item record
+   * (rotation-progress.js) restores the last session's
+   * stages and graduations. Ordinary here means a day of
+   * play — fresh, arrival, decode. The word-pinned and
+   * inspection links (rival, alpha, shift, caps, …) are
+   * looks at named states: they seed exactly as they did
+   * before bands and neither restore nor record. A band is
+   * in force only while its rungs hold at least a trio
+   * inside this span's bank. */
+  var ORDINARY = ['fresh', 'arrival', 'decode'];
+  function bandProgress(spec, mode, settings, bank, rotation, opts) {
+    var ordinary = ORDINARY.indexOf(spec.scenario) !== -1;
+    var band = null, plan = null;
+    var bands = settings && settings.bands;
+    var rungs = ordinary && bands && bands.words && bands.words[mode];
+    if (Array.isArray(rungs) && rungs.length) {
+      var candidate = R.bandPlan({ rotation: rotation,
+        order: W.LADDER.order, band: rungs, itemsOf: W.LADDER.itemsFor });
+      var inBank = candidate.seedIds.filter(function (id) {
+        return bank.indexOf(id) !== -1;
+      });
+      if (inBank.length >= 3) {
+        band = rungs.slice();
+        plan = { seedIds: inBank, gate: candidate.gate };
+        opts.freshGate = plan.gate;
+      }
+    }
+    var progress = { plan: plan, restored: false };
+    if (window.RotationProgress) {
+      var begun = window.RotationProgress.begin(rotation, {
+        subject: 'words:' + mode,
+        sig: window.RotationProgress.signature(bank, band),
+        ordinary: ordinary,
+        pathname: window.location.pathname
+      });
+      progress.restored = begun.restored;
+    }
+    return progress;
   }
 
 

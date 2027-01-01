@@ -125,7 +125,7 @@ ok(controller.includes("digit.style.fontSize='22px'") &&
 /* Reduced motion stills the scale transitions too. */
 ok(free.includes('#operation-switch .segment-label { transition:none; }'),
    'operation scale respects reduced motion');
-ok(worlds.includes('.world-choice-content,.parent-settings-chevron{transition:none}'),
+ok(worlds.includes('.world-choice-content,.parent-settings-chevron,.parent-section-chevron{transition:none}'),
    'world scale respects reduced motion');
 
 console.log(`Selector geometry passed: ${checks} checks — shared inset/radii/scale, centred non-protruding highlights in both states.`);

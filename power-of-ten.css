@@ -566,6 +566,29 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
   stroke: #eafaf0;
   stroke-width: 1.5;
 }
+/* The panel-ten arrow (Matt, 2026-12-31): the drawn
+ * stroke from the panel's bridge 10 up to the focal box.
+ * Its stroke colour is ArrowRender.INK, set as an
+ * attribute from the one constant — no second copy of
+ * the violet lives here. Its dot takes its fill the
+ * same way. */
+.power-ten-panel-arrow-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.power-ten-panel-arrow {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.power-ten-panel-arrow-dot {
+  stroke: #f3eefc;
+  stroke-width: 1.5;
+}
 /* The settled final box rings the ANSWER, not a ten — its
  * glow is the base blue, never the ten's green (Matt,
  * 2026-12-28: green is left for the actual 10, so the

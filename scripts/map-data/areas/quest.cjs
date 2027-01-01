@@ -136,8 +136,9 @@ const AREA = {
       'pattern-play.test.cjs', 'pattern-stash.test.cjs',
       'pattern-rework.test.cjs', 'pattern-display.test.cjs',
       'pattern-undo-return.test.cjs', 'pattern-strip-face.test.cjs',
-      'pattern-redo-reliability.test.cjs',
+      'pattern-redo-reliability.test.cjs', 'pattern-submit-hide.test.cjs',
       'pattern-celebration.test.cjs', 'pattern-power.test.cjs',
+      'pattern-power-strip.test.cjs',
       'pattern-inverse-visit.test.cjs',
       'pattern-single-celebration.test.cjs',
       'pattern-seasonal-reliability.test.cjs',
@@ -157,6 +158,8 @@ const AREA = {
       // Cross-subject suites stay here, with the shared machinery
       // they pin: the theme-leak guard (every page's first paint),
       // the Delete-visibility audit (every Solve surface), the
+      // choice-width fit arithmetic (Count's and Word's decoding
+      // rows against the one page column), the
       // solve-framing family's arrival/sound-state suites (the
       // shared framing gate and sound state machine, driven
       // through whichever subject page specimens they boot), the
@@ -165,6 +168,7 @@ const AREA = {
       // Planner / handoff suites (every Solve page's machinery).
       'theme-leak-guard.test.cjs',
       'delete-visibility.test.cjs',
+      'choice-width.test.cjs',
       'arrival-controls.test.cjs', 'audio-arbitration.test.cjs',
       'arrival-phases.test.cjs', 'arrival-phases-math.test.cjs',
       'sing-control.test.cjs', 'sing-control-math.test.cjs',
@@ -212,8 +216,10 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'pattern-undo-return.test.cjs', reason: 'quest silo suite (the strip Undo return visit, 2026-12-27 — the fat-finger trip back to the pattern step and the same-exercise resume): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'pattern-strip-face.test.cjs', reason: 'quest silo suite (the strip return button\u2019s hit-testing and face metrics through the real CSS cascade, split from pattern-undo-return.test.cjs at the size cap): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'pattern-redo-reliability.test.cjs', reason: 'quest silo suite (the cancelled-stash paths into the strip return\u2019s Redo face, split from pattern-undo-return.test.cjs at the size cap): root until the dedicated quest silo move, with every other quest suite' },
+{ file: 'pattern-submit-hide.test.cjs', reason: 'quest silo suite (the strip return hides at the submit, 2026-12-31 — the Super submit-beat drive, the shared commit doors at unit level, and the subject pages\u2019 SolveParty onCommit wiring): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'pattern-celebration.test.cjs', reason: 'quest silo suite (pattern celebration on landing — the practice/transfer completion pin, PR #138): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'pattern-power.test.cjs', reason: 'quest silo suite (Power of Ten in the pattern process — selection before the lesson + celebration on a Power landing): root until the dedicated quest silo move, with every other quest suite' },
+{ file: 'pattern-power-strip.test.cjs', reason: 'quest silo suite (the Power lesson strip\u2019s empty slot — the buttonless blank circle while the Power challenge closes the return, 2026-12-31): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'pattern-inverse-visit.test.cjs', reason: 'quest silo suite (pattern process uniformity — the visit follows the inverse-scheduling win, the pair interior stays visit-free): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'pattern-seasonal-reliability.test.cjs', reason: 'quest silo suite (seasonal pattern icons never render blank — cold-load fallback, late-pack re-render, season turn, the Lunar row, and the no-pick Next pin): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
@@ -224,6 +230,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'solve-pattern-host.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared Pattern host binding (the PowerTen host over the shared session + the shared pattern entry), loaded by word-quest.html and count-quest.html at the slice root path' },
 { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
 { file: 'keypad-digit-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the arithmetic keypad\u2019s digit speech: every digit tap speaks its own name through the canonical door, repeats and capped taps included, Delete silent, Enter unchanged)' },
+{ file: 'choice-width.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the choice rows at phone width, cross-subject: Count decoding\u2019s tenframe cards and Word decoding\u2019s picture chips fit the page column by construction — the fit arithmetic over the sheets\u2019 declared measures, the tenframe scaling as one unit, and the Count chip\u2019s choice-key boundary)' },
 { file: 'tap-speech-dedupe.js', reason: 'quest silo subject at the root: the ONE shared tap-speech dedupe guard (Matt, 2026-12-31: a key re-tapped while its own sound still sounds does not restart it — the burst makes one sound, every tap still registers, different keys still cut in, nothing is queued), loaded by addition-quest.html, cancellation-quest.html, count-quest.html and word-quest.html ahead of quest-audio.js at the slice root path; each speech door (QuestAudio, CountingVoices, the ReadingVoices letter channel) creates its own instance' },
 { file: 'tap-speech-dedupe.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (tap speech dedupe at the three speech doors: the guard\u2019s claim/release pins, the arithmetic keypad burst on both twins, the Count door and Count pad, and the Word keyboard — one sound per burst, input registering on every tap)' },
 { file: 'solve-framing.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared framing gate (song\u2192question arbitration: arm, settle, bound, release), loaded by word-quest.html and count-quest.html at the slice root path' },

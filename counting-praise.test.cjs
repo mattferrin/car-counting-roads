@@ -195,7 +195,8 @@ async function main() {
   globalThis.CountingNumbers = Numbers;
   globalThis.fetch = fakeFetch;
   globalThis.AudioContext = FakeAudioContext;
-  require('./counting-voices.js');
+  require('./counting-transport.js');
+      require('./counting-voices.js');
   const token = 0;
   const voices = globalThis.CountingVoices.create({
     soundOn: () => true, chantToken: () => token, report: () => {} });

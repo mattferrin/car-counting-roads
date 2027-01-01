@@ -133,7 +133,7 @@ body:has(> #install) {
 #gate .parent-independent {border-left-color:var(--mh-control-line);}
 #gate .parent-resolution-confirm {background:var(--mh-tint);color:var(--mh-control-ink);border-color:var(--mh-control-line);}
 #gate .parent-privacy-link a, #gate .parent-install-link a {color:var(--mh-brand);}
-#gate :is(.range-values output,.parent-range-examples,.parent-settings-chevron) {border-color:var(--mh-line);}
+#gate :is(.range-values output,.parent-range-examples,.parent-settings-chevron,.parent-section-chevron) {border-color:var(--mh-line);}
 #gate .range-track {background:var(--mh-track);border-color:var(--pc-rim);}
 #gate :is(.range-fill,.range-handle) {background:var(--mh-action);}
 #gate .level-card[aria-pressed="true"] {background:var(--mh-tint);border-color:var(--mh-control-line);box-shadow:var(--tap-shadow),inset 0 0 0 2px var(--mh-control-ink);}
@@ -744,18 +744,19 @@ body:has(> .page .sq-board) #chant-replay,
 body:has(> .page .sq-board) #sq-submit {background:#fff;}
 /* Word Solve's BACKGROUND-changing states live AFTER the
  * whites list on purpose: at equal specificity the later rule
- * wins, and these are the only wq states that repaint the face
- * (the listening mic's action fill; the decoding word keys'
- * minor repaint — enlarged by a geometry-only rule in
- * word-quest.css, they keep the minor keys' pale flat skin
- * here so the prompt never wears the answer's white-and-
- * raised language). Every other wq state rides border/ink/
- * ledge and sits with the state rules above. */
+ * wins, and this is the only wq state that repaints the face
+ * (the listening mic's action fill). Every other wq state
+ * rides border/ink/ledge and sits with the state rules
+ * above. The decoding word keys deliberately have NO rule
+ * here (Matt, 2026-12-31): they can't be grey — in this
+ * app's language grey reads as disabled — and they must be
+ * raised, so they wear the whites list's live face exactly
+ * like every other wq-key-small: white, raised ledge,
+ * muted ink. Their enlargement (the geometry-only rule in
+ * word-quest.css), the trace and the lit letter in the
+ * word are what mark them as the prompt. */
 body:has(> .page .wq-board) .wq-mic.listening {
   background:var(--mh-action);color:#fff;border-color:var(--mh-action);
-}
-body:has(> .page .wq-board) .wq-key-small.wq-key-word {
-  background:var(--mh-track);color:var(--mh-muted);border-color:transparent;box-shadow:none;
 }
 /* Count Solve's armed check ADOPTS the ✓ submit's ready
  * face (Matt, 2026-12-30, the white-background ruling

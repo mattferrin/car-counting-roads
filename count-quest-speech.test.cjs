@@ -93,14 +93,14 @@ async function startHandoff(doc, from) {
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js', 'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js', 'count-arrival.js', 'count-seed.js', 'count-next.js', 'solve-session.js', 'solve-stage.js', 'count-prompt.js', 'count-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url) {
@@ -128,6 +128,7 @@ async function doorSection() {
     globalThis.fetch = fakeFetch;
     globalThis.AudioContext = FakeAudioContext;
     try {
+      require('./counting-transport.js');
       require('./counting-voices.js');
       const CountingVoices = globalThis.CountingVoices;
       let token = 0;
@@ -200,7 +201,8 @@ async function stepsDoorCtx() {
     const savedAC = globalThis.AudioContext;
     globalThis.fetch = fakeFetch;
     globalThis.AudioContext = FakeAudioContext;
-    require('./counting-voices.js');
+    require('./counting-transport.js');
+      require('./counting-voices.js');
     let lastInfo = null;
     const voices = globalThis.CountingVoices.create({
       soundOn: () => true, chantToken: () => 0,
@@ -425,7 +427,10 @@ async function decodingSection() {
       'decoding: sprites ready');
     // The arrival, decoding side: the prompt sounds on its own.
     await startHandoff(doc, from);
-    liveSpeech(from)[0].finish();
+    /* The prompt is two beats now ("Tap", then the name —
+     * Matt, 2026-12-31): end the whole utterance, not its
+     * first beat, before the choices can open. */
+    await endAllSpeech(from);
     await flush();
     eq(dom.window.CountingQuest.arrivalState(), 'open', 'decoding arrival: the choices open when the prompt ends');
     const chips = [...doc.querySelectorAll('.cq-chip')];
