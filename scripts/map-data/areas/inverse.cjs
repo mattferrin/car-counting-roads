@@ -17,7 +17,8 @@ const AREA = {
       'inverse-variety.test.cjs', 'inverse-cues.test.cjs',
       'inverse-cue-drives.test.cjs', 'inverse-dance-choreography.test.cjs',
       'inverse-colour-resting.test.cjs', 'inverse-arrow-geometry.test.cjs',
-      'inverse-speak-scroll.test.cjs', 'inverse-resize.test.cjs'],
+      'inverse-speak-scroll.test.cjs', 'inverse-resize.test.cjs',
+      'inverse-live-arrows.test.cjs'],
   };
 
 // Top-level-allowed entries whose silo this is (the gate's
@@ -30,6 +31,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'inverse-colour-resting.test.cjs', reason: 'quest silo suite (inverse compare colouring resting state — the real linked cascade\'s computed background/transform before, during and after a full replay): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'inverse-arrow-geometry.test.cjs', reason: 'quest silo suite (inverse replay arrow geometry — the drawn arrows stay in the layout\'s reserved gutter, inside the lane and clear of the digits at 320/360/390px board widths): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'inverse-resize.test.cjs', reason: 'quest silo suite (inverse board ResizeObserver loop guard — the watcher schedules layout on an animation frame, never synchronously; the 2026-12-31 device error): root until the dedicated quest silo move, with every other quest suite' },
+{ file: 'inverse-live-arrows.test.cjs', reason: 'quest silo suite (inverse live arrows — the replay’s hop/direct arrows drawn DURING the exercise: per-beat hops, the stage-end direct, silent/reduced/resume forms, the colour-settle redraw, the replay’s clear-and-redraw, and the shared arrow ink/width pins; 2026-12-31): root until the dedicated quest silo move, with every other quest suite' },
 ];
 
 module.exports = { area: AREA, topLevelAllowed: TOP_LEVEL_ALLOWED };
