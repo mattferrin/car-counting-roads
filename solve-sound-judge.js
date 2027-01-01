@@ -99,7 +99,38 @@
  * choke points — overturns the current key's failed
  * verdict immediately, mid-exercise, no user action:
  * a failed state coexisting with audible playback is a
- * stale state, full stop. */
+ * stale state, full stop.
+ *
+ * THE VISIT JUDGEMENT (Matt's device report, 2026-12-31
+ * 21:42 — open the app, tap Play, tap Solve, the pattern
+ * page comes up; the icon sat grey about a second, then
+ * turned WORKING over total silence, and the opening
+ * song never played): before a page's first deal no
+ * exercise key stands, so nothing judged the visit at
+ * all and the toggle stood at its standing 'ready' —
+ * the WORKING face over a visit whose song had died
+ * against a locked context, an icon claiming
+ * demonstrated sound the visit never produced.
+ * judgeVisit(handle, party) closes that: the visit is
+ * judged under a reserved key with the song probe
+ * alone (the visit's essential set IS its song — the
+ * same watchSong demonstrated-playback standard the
+ * deal's arrival judgement applies), fed the handle
+ * the visit's own attempt returned (the party's
+ * playOpeningFresh reports it; never a scope lookup —
+ * the Repro 9 rule), and only while no exercise key
+ * stands, so a post-win or return visit leaves the
+ * standing exercise verdict untouched. A failed visit
+ * verdict does not inherit the session proof (see
+ * publish): the failure is this page's own observation,
+ * not a cold inference about the session. clearVisit()
+ * — called from the visit song's own stop door, the
+ * party's fadeOpening — forgets the judgement entirely
+ * at the visit's leave, back to the pre-deal standing
+ * state, so the arrival that follows reads the truth
+ * it always read and judges its exercise itself: a
+ * visit verdict never leaks into an exercise's muted
+ * rendering or its arrival gate. */
 (function (root) {
   'use strict';
 
@@ -355,8 +386,15 @@ function createClockHeal(hooks) {
       if (failed) {
         /* Inheritance (Repro 16): a cold failure does not
          * convict a proven session; demotion is by
-         * observation only (noteSilent, a later key). */
-        if (provenAtBoot) { toggle.setJudged('ready'); return; }
+         * observation only (noteSilent, a later key). The
+         * VISIT key is the exception (Matt's device
+         * report, 2026-12-31 21:42): its failure is not a
+         * cold inference but this page's own observation —
+         * the visit's attempt ran here and produced no
+         * sound — so the session's proof, earned on other
+         * pages, must not dress this visit's silence in
+         * the WORKING face. */
+        if (provenAtBoot && currentKey !== 'visit') { toggle.setJudged('ready'); return; }
         landedFailed = true;
         toggle.setJudged('failed'); return;
       }
@@ -423,6 +461,16 @@ function createClockHeal(hooks) {
       });
     }
 
+    function judgeVisit(handle, party) {
+      if (currentKey) return;
+      judge('visit', exerciseProbes({ party: party, opening: handle, loadVoices: function () { return Promise.resolve(true); } }).filter(function (p) { return p.name === 'song'; }));
+    }
+    function clearVisit() {
+      if (currentKey !== 'visit') return;
+      currentKey = null; declared = {}; results = {}; inFlight = {}; runs = {};
+      settledCount = 0; healed = false; demoted = false; landedFailed = false;
+      toggle.setJudged('ready');
+    }
     /* Re-judge the current exercise from scratch: every
      * declared probe re-runs. With reset=true (every
      * user-gesture door) the shared reset fires FIRST,
@@ -430,7 +478,26 @@ function createClockHeal(hooks) {
      * discards the wedged channel state before any probe
      * runs, so the re-judgement measures fresh channels. */
     function retry(reset) {
-      if (!currentKey) return;
+      if (!currentKey) {
+        /* No exercise stands judged — the pattern visit
+         * before a page's first deal is the standing
+         * case (Matt's device report, 2026-12-31): the
+         * toggle's un-mute there calls this retry, and
+         * returning in silence left the toggle's state
+         * at the 'pending' its un-mute set, wedged on
+         * LOADING for the visit's whole length with the
+         * reset never fired and the context still locked.
+         * The gesture is still owed its reset door; and
+         * with no verdict in existence the toggle lands
+         * back on its standing state — 'ready' is this
+         * module's name for "no failed verdict stands",
+         * which is exactly the visit's truth. */
+        if (reset && deps.onReset) {
+          try { deps.onReset(); } catch (e) { /* the reset reports itself */ }
+          if (toggle) toggle.setJudged('ready');
+        }
+        return;
+      }
       if (reset && deps.onReset) {
         try { deps.onReset(); } catch (e) { /* probes report */ }
       }
@@ -477,7 +544,7 @@ function createClockHeal(hooks) {
 
     function exerciseProbes(probeDeps) { if (probeDeps && probeDeps.party) partyClockSource = probeDeps.party; return exerciseProbesShared(probeDeps, boundMs); }
 
-    return { judge: judge, retry: retry,
+    return { judge: judge, retry: retry, judgeVisit: judgeVisit, clearVisit: clearVisit,
       watchSong: function (handle, clock) { return watchSong(handle, clock, boundMs); },
       exerciseProbes: exerciseProbes,
       notePlayback: notePlayback, noteSilent: noteSilent,

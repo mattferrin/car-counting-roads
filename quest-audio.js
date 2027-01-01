@@ -21,7 +21,7 @@
 (function(root,factory){var api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.QuestAudio=api;})(typeof window==='undefined'?globalThis:window,function(window){
 'use strict';
 function create(options){
-  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,sequencePolicy:null,sequenceVoiced:false,sequenceSkipped:false,audioNeverStarted:false,loadFailed:false,spriteMissing:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false,hadGesture:false,proofWatchTimer:null,proofWatchFails:0};
+  var state={cancelPlayback:null,speechToken:0,audioCtx:null,clipBuffers:{},clipLoads:{},clipSources:[],audioProven:false,audioDegraded:false,audioDegradedShown:false,sequenceClipFailed:false,sequenceSpeechFailed:false,sequencePolicy:null,sequenceVoiced:false,sequenceSkipped:false,audioNeverStarted:false,loadFailed:false,spriteMissing:false,clipMissingAt:{},spritesReady:false,spriteRetryTimer:null,spriteRetryDelay:1000,unlockPromise:null,unlockRefused:false,unlockSettled:false,hadGesture:false,gestureOnButton:false,proofWatchTimer:null,proofWatchFails:0};
   var sliceKeys=[]; // bounded FIFO of sliced-number buffers (see sliceNumberClip)
   /* The tap-speech dedupe claim (tap-speech-dedupe.js, Matt,
    * 2026-12-31): this transport's instance of the ONE shared
@@ -120,6 +120,24 @@ function create(options){
     }
     state.unlockSettled = false;
     updateSoundToggle(); paintStatus();
+    /* The owed retry's gate (Matt's device report,
+     * 2026-12-31): an unlock this attempt performs may
+     * retry an owed song only when the gesture behind it
+     * was not itself a button tap. A button tap is an
+     * order — a pattern pick (the visit's quiet signal),
+     * Next (leaving), the sound toggle itself (whose tap
+     * was decided a hurry precisely because the context
+     * had not run) — and an order must never be answered
+     * by starting the music it was issued over: on the
+     * pattern page a tap on the sound icon started the
+     * visit's owed song a beat later, after every one of
+     * the tap's own decisions had passed, so the icon
+     * turned the music ON. A tap on no button (the shelf,
+     * the page background) carries no order, and the owed
+     * song still sounds with it, as designed. Captured
+     * here, at the attempt's creation: the settle below
+     * judges the gesture that unlocked, not a later one. */
+    var gestureOnButton = !!state.gestureOnButton;
     var attempt = (async function () {
       var ctx = ensureAudioCtx();
       if (!ctx) return null;
@@ -138,8 +156,10 @@ function create(options){
         /* The owed opening attempt (see createJingle):
          * an arrival song that died against a context
          * that never ran is retried by the unlock that
-         * finally runs — the first gesture's own door. */
-        if (findOutWhyJingle && findOutWhyJingle.retryOwed) findOutWhyJingle.retryOwed();
+         * finally runs — the first gesture's own door,
+         * unless that gesture was a button tap (see the
+         * gate at this attempt's creation). */
+        if (!gestureOnButton && findOutWhyJingle && findOutWhyJingle.retryOwed) findOutWhyJingle.retryOwed();
       }
       updateSoundToggle(); paintStatus();
       return ctx;
@@ -211,8 +231,15 @@ function create(options){
     }, 450);
   }
   if (typeof document !== 'undefined' && document.addEventListener) {
-    document.addEventListener('pointerdown', function () {
+    document.addEventListener('pointerdown', function (e) {
       state.hadGesture = true;
+      /* The gesture's kind, for the owed retry's gate in
+       * unlockAudio: whether this pointerdown landed on a
+       * button — any button. Capture phase, so the record
+       * stands before any page's own tap unlock reads it. */
+      state.gestureOnButton = !!(e && e.target &&
+        typeof e.target.closest === 'function' &&
+        e.target.closest('button'));
       scheduleProofWatch();
     }, true);
   }
@@ -1279,6 +1306,19 @@ function create(options){
       if (ctx && ctx.state !== 'closed') loadBuffer(ctx);
     }
     function fadeCurrent() {
+      /* A fade ends this song's chances for the exercise
+       * in scope entirely (the handle fade's own rule — a
+       * faded song never resurrects — extended to the
+       * owed case): an attempt that already died against
+       * a locked context leaves no current handle, only
+       * the owed key, and a fade that left it standing
+       * let a later unlock resurrect a song its visit had
+       * already been silenced for — the pattern pick that
+       * is a visit's quiet signal (Matt, 2026-12-31) fades
+       * through here, and its silence must be final for
+       * the visit. Only this scope's owed key clears: a
+       * later exercise's owed attempt is its own. */
+      if (owedKey !== null && owedKey === claimKey()) owedKey = null;
       if (!current) return;
       /* A closeOnFade song's window closes with the fade: claim
        * the in-flight attempt's exercise slot before fading, so
@@ -1570,6 +1610,16 @@ function create(options){
           handle.durationMs = Math.round((bufferReady.duration || 0) * 1000);
           if (!cueMode) markPlayed(attemptKey);
           markProven();
+          /* The arrival song's start is its visit's
+           * demonstrated playback: repaint the toggle at
+           * the moment it lands, so a face the visit cap
+           * (see visitSongUnproven) held at 'loading'
+           * lifts with the sound itself, not at the next
+           * unrelated repaint. Only the owed jingle — the
+           * arrival song — has a face waiting on its
+           * start; every other jingle's starts already
+           * ride their own paths' paints. */
+          if (owedOnUnlock) { updateSoundToggle(); paintStatus(); }
           src.onended = function () { settled = true; clearDefer(); release(); };
           state.clipSources.push(src);
           if (dominant) dominantSources.push(src);
@@ -1608,6 +1658,7 @@ function create(options){
       bufferReady: function () { return !!buffer; },
       played: played, playing: playing, sounding: sounding,
       attempt: function () { return current; },
+      scopedExercise: function () { return exerciseId; },
       floorEndEstimate: floorEndEstimate,
       scopeExercise: scopeExercise, unclaim: unclaim };
     allJingles.push(jingle);
@@ -2573,6 +2624,31 @@ function create(options){
   function unlockInFlight(){
     return !!(state.unlockPromise&&!state.unlockSettled);
   }
+  /* The visit truth (Matt's device report, 2026-12-31,
+   * 21:42 — open the app, tap Play, tap Solve, the
+   * pattern page comes up): the painted state below
+   * derives from the decoded voices alone, so a pattern
+   * visit whose song attempt had died against a locked
+   * context still painted 'ready' — the WORKING face
+   * over total silence, the visit's one sound never
+   * having entered the derivation. While a visit-scoped
+   * attempt stands unproven — never started, never
+   * played out — the visit has demonstrated nothing, and
+   * the state caps at 'loading' (the face that means
+   * "not yet", whose tap hurries): the song starting,
+   * playing out, or the scope moving on to the dealt
+   * exercise lifts the cap, and no other scope is ever
+   * capped. The proof watch above remains the demotion
+   * path for a context that wedges AFTER a gesture;
+   * this cap is the pre-gesture truth it cannot see. */
+  function visitSongUnproven(){
+    if(!findOutWhyJingle||!findOutWhyJingle.scopedExercise)return false;
+    var scope=findOutWhyJingle.scopedExercise();
+    if(!scope||scope.indexOf('visit-')!==0)return false;
+    if(findOutWhyJingle.played())return false;
+    var att=findOutWhyJingle.attempt();
+    return !(att&&att.started);
+  }
   function soundState(){
     if(options.isSoundAllowed&&!options.isSoundAllowed())return 'off';
     if(!options.isSoundOn())return 'off';
@@ -2582,7 +2658,7 @@ function create(options){
     if(state.audioDegradedShown||state.spriteMissing)return 'unavailable';
     if(!spritesDecoded())return (spritesLoading()||state.spriteRetryTimer||!state.loadFailed)?'loading':'ready';
     if(unlockInFlight())return 'loading';
-    return 'ready';
+    return visitSongUnproven()?'loading':'ready';
   }
   var SOUND_LABELS={off:'Sound off — tap to turn on',loading:'Getting sound ready — tap to hurry',ready:'Sound on — tap to turn off',readyPending:'Sound on',unavailable:'Sound unavailable — tap to retry'};
   function paintSoundButton(btn,iconHtml){
