@@ -93,7 +93,7 @@ async function startHandoff(doc, from) {
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -128,6 +128,7 @@ async function doorSection() {
     globalThis.fetch = fakeFetch;
     globalThis.AudioContext = FakeAudioContext;
     try {
+      require('./counting-transport.js');
       require('./counting-voices.js');
       const CountingVoices = globalThis.CountingVoices;
       let token = 0;
@@ -200,7 +201,8 @@ async function stepsDoorCtx() {
     const savedAC = globalThis.AudioContext;
     globalThis.fetch = fakeFetch;
     globalThis.AudioContext = FakeAudioContext;
-    require('./counting-voices.js');
+    require('./counting-transport.js');
+      require('./counting-voices.js');
     let lastInfo = null;
     const voices = globalThis.CountingVoices.create({
       soundOn: () => true, chantToken: () => 0,
