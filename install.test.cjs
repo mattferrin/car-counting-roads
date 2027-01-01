@@ -312,7 +312,7 @@ async function main() {
     const index = read('index.html');
     const detailsAt = index.indexOf('<details class="parent-settings" id="parental-settings">');
     const linkAt = index.indexOf('<p class="parent-install-link"><a href="install.html">Install Mathachoo!</a>');
-    const detailsEnd = index.indexOf('</details>');
+    const detailsEnd = index.lastIndexOf('</details>');
     ok(detailsAt !== -1 && linkAt > detailsAt && linkAt < detailsEnd,
       'index: install link lives inside Parental settings');
     assert.equal((index.match(/href="install\.html"/g) || []).length, 1,

@@ -101,7 +101,10 @@ stored, so any manual change below reads Custom; the world,
 sound, statistics and the Explore toggle are never written
 by a preset), then a "Custom setup" section
 (learning modes with independent answers nested under Solve,
-the starting-number range, the operations), then "Additional
+the starting-number range, the operations) — the panel's one
+collapsible section, a `details` in the panel's own disclosure
+dialect whose summary is its heading: it starts collapsed on
+every visit and no open state is stored — then "Additional
 settings" (everything else, in its previous order); a plain
 install footer (heading, one line, install link) sits last in
 the panel, below every setting, and is hidden entirely when
