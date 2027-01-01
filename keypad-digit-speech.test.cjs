@@ -152,18 +152,42 @@ const pumpUntilPlaying = async (t) => { activeVt = t.vt; return pumpSpeakerPlayi
     t.close();
   }
 
-  /* ---------- Pin 6: muted taps compose in silence ---------- */
+  /* ---------- Pin 6: the two silences (Matt, 2027-01-01).
+   * The boot's `muted` setup is the KID's in-play mute (the
+   * stored aq-/cq-sound preference) — a SOFT silence: the
+   * digit keys are sound-tap marked (Ruling A), so the
+   * first tap un-mutes the ONE global state and every tap
+   * speaks. The parent's HARD silence (soundAllowed off in
+   * the parent config) is the opposite: no play-surface tap
+   * lifts it, taps compose in silence. ---------- */
   for (const game of ['addition', 'cancellation']) {
     const t = boot(game, 'cars', 23, 18, { muted: true }), d = t.d;
     await drive(t);
     d.querySelector('#i-know').click();
     key(t, '4').click();
+    await pumpCalls(t, 'num-4', 1);
+    key(t, '7').click();
+    await pumpCalls(t, 'num-7', 1);
+    ok(calls(t, 'num-4').length === 1 && calls(t, 'num-7').length === 1,
+       `${game}: soft-muted digit taps un-mute and speak (Ruling A)`);
+    ok(t.w.localStorage.getItem(game === 'addition' ? 'aq-sound' : 'cq-sound') === 'on',
+       `${game}: the soft un-mute is global — the stored preference is on again`);
+    ok(q(t).textContent === '47' && dimmed(t).every(x => !x),
+       `${game}: soft-muted taps still compose and consume nothing`);
+    t.close();
+  }
+  for (const game of ['addition', 'cancellation']) {
+    const t = boot(game, 'cars', 23, 18, { hardSilent: true }), d = t.d;
+    await drive(t);
+    d.querySelector('#i-know').click();
+    const beforeHard = t.playCalls.length;
+    key(t, '4').click();
     key(t, '7').click();
     await settle(t, 300);
-    ok(calls(t, 'num-4').length === 0 && calls(t, 'num-7').length === 0,
-       `${game}: muted digit taps make no play call`);
+    ok(t.playCalls.length === beforeHard,
+       `${game}: parent-silenced digit taps make no play call`);
     ok(q(t).textContent === '47' && dimmed(t).every(x => !x),
-       `${game}: muted taps still compose and consume nothing`);
+       `${game}: parent-silenced taps still compose and consume nothing`);
     t.close();
   }
 

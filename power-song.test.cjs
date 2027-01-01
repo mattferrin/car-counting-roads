@@ -234,8 +234,10 @@ function wiringSharedSing() {
     'the component\'s button wears the Sing artwork (the Speak kid, notes for speech marks)');
   ok(cel.includes('<span class="qc-sing-label">Sing</span>'),
     'the component\'s button is labelled Sing');
-  ok(cel.includes("btn.dataset.singFace = singing ? 'singing' : 'quiet';"),
-    'the component derives its face from the song\'s real state, never from tap bookkeeping');
+  ok(cel.includes('return song.playing && song.playing();'),
+    'the component reads singing from the song\'s own playing probe (the One-Sing facade: own song or the closing song), never from tap bookkeeping');
+  ok(cel.includes("btn.dataset.singFace = singing ? 'singing'\n        : mutedNow ? 'muted' : 'quiet';"),
+    'the component derives its face from the song\'s real state — singing, muted (the two silences\u2019 soft/failed face) or quiet — never from tap bookkeeping');
   ok(celCss.includes('.qc-sing') && celCss.includes('@keyframes qc-sing-pulse'),
     'the component\'s face and invitation pulse live in quest-celebration.css');
   ok(celCss.includes('#celebrate-banner.show:has(> .qc-sing)'),
