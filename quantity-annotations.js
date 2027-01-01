@@ -91,11 +91,25 @@
     };
   }
 
+  /* Retained-scene writes (Stage 2, 2026-12-31): the follow and
+   * settle loops redraw these marks every animation frame, and
+   * a style, dataset or attribute write whose value is already
+   * in place still dirties the node's style — repaid as scene
+   * recalculation at the next measurement. Every per-frame
+   * write in this module goes through these guards, so a frame
+   * in which a mark does not move writes nothing at all. What
+   * is drawn is unchanged; only the redundant writes go. */
+  function setStyleText(node, prop, text) {
+    if (node.style[prop] !== text) node.style[prop] = text;
+  }
+  function setDataText(node, key, text) {
+    if (node.dataset[key] !== text) node.dataset[key] = text;
+  }
   function place(node, rect, origin) {
-    node.style.left = rect.left - origin.left + 'px';
-    node.style.top = rect.top - origin.top + 'px';
-    node.style.width = rect.right - rect.left + 'px';
-    node.style.height = rect.bottom - rect.top + 'px';
+    setStyleText(node, 'left', rect.left - origin.left + 'px');
+    setStyleText(node, 'top', rect.top - origin.top + 'px');
+    setStyleText(node, 'width', rect.right - rect.left + 'px');
+    setStyleText(node, 'height', rect.bottom - rect.top + 'px');
   }
 
   function textRect(node) {
@@ -157,7 +171,12 @@
      * region they currently occupy; no connector crosses a counting
      * lane. When the whole is split across garage + corridor its
      * spatial mark stands down and the rail equation (same colours)
-     * carries the whole, while both parts stay annotated in place. */
+     * carries the whole, while both parts stay annotated in place.
+     * The member measurement here is deliberately live (not the
+     * host's remembered layout): the membership marks TRACK their
+     * members through flights via the follow loop, and a member
+     * mid-flight stands wherever its animation has taken it —
+     * a position no rest/slot geometry can know. */
     var origin = grid.getBoundingClientRect();
     if (!origin.width) return false;
     function inCorridor(node) {
@@ -169,10 +188,10 @@
     marks.forEach(function (mark, i) {
       var whole = i === 0;
       var visible = (whole ? shown.whole && !wholeSplit : shown.parts);
-      mark.cue.style.display = visible ? '' : 'none';
-      mark.label.style.display = visible ? '' : 'none';
-      mark.cue.dataset.spatialHidden = String(!visible);
-      mark.label.dataset.spatialHidden = String(!visible);
+      setStyleText(mark.cue, 'display', visible ? '' : 'none');
+      setStyleText(mark.label, 'display', visible ? '' : 'none');
+      setDataText(mark.cue, 'spatialHidden', String(!visible));
+      setDataText(mark.label, 'spatialHidden', String(!visible));
       if (!visible) return;
       var nodes = members[i].filter(Boolean);
       var corridor = nodes.length && nodes.every(inCorridor);
@@ -224,10 +243,10 @@
         }
         labelTop = y - LABEL_HEIGHT / 2;
       }
-      paths[i].setAttribute('d', path);
+      if (paths[i].getAttribute('d') !== path) paths[i].setAttribute('d', path);
       place(mark.label,
         labelRect(origin.left + labelLeft, origin.top + labelTop, width), origin);
-      if (i === 2) mark.label.dataset.cancelled = String(corridor);
+      if (i === 2) setDataText(mark.label, 'cancelled', String(corridor));
     });
     return true;
   }
@@ -270,6 +289,7 @@
     parts.forEach(function (mark, i) { mark.label.dataset.part = i; });
     whole.cue.dataset.edge = axes.wholeEdge;
     var membershipLanes = options && options.membershipLanes;
+    var measureObjects = options && options.measureObjects;
     var marks = [whole].concat(parts);
     var membershipPaths = membershipLanes && marks.map(function (mark) { return membershipCue(doc, mark); });
     if (membershipLanes) layer.dataset.membershipLanes = '';
@@ -348,7 +368,8 @@
       }
       if (trackingFlight || summary && options.ambiguous) return false;
       var present = retained ? objects.filter(function (node) { return board.contains(node); }) : objects;
-      var rects = new Map(present.map(function (node) { return [node, node.getBoundingClientRect()]; }));
+      var rects = measureObjects ? measureObjects(present)
+        : new Map(present.map(function (node) { return [node, node.getBoundingClientRect()]; }));
       function boxFor(nodes) {
         var boxes = nodes.map(function (node) { return rects.get(node); });
         if (!boxes.length || !boxes.every(function (r) { return r && r.width && r.height; })) return null;
@@ -421,23 +442,23 @@
     // rail-only mode they stay out of the way (and unmeasured).
     function setSpatialVisible(visible) {
       parts.concat([whole]).forEach(function (mark) {
-        mark.cue.style.display = visible &&
-          mark.cue.dataset.spatialHidden !== 'true' ? '' : 'none';
-        mark.label.style.display = visible &&
-          mark.label.dataset.spatialHidden !== 'true' ? '' : 'none';
+        setStyleText(mark.cue, 'display', visible &&
+          mark.cue.dataset.spatialHidden !== 'true' ? '' : 'none');
+        setStyleText(mark.label, 'display', visible &&
+          mark.label.dataset.spatialHidden !== 'true' ? '' : 'none');
       });
     }
 
     function draw() {
       var spatial = drawSpatial();
       if (spatial) {
-        layer.dataset.placement = 'spatial';
+        setDataText(layer, 'placement', 'spatial');
         outlineMembers(false);
         setSpatialVisible(true);
         return true;
       }
       if (rail) {
-        layer.dataset.placement = 'rail';
+        setDataText(layer, 'placement', 'rail');
         outlineMembers(!retained && !membershipLanes);
         setSpatialVisible(false);
         return true;
@@ -460,7 +481,7 @@
     var settleFrame = null;
     function redraw() {
       if (layer.isConnected && (shown.parts || shown.whole)) {
-        layer.style.visibility = draw() ? '' : 'hidden';
+        setStyleText(layer, 'visibility', draw() ? '' : 'hidden');
       }
     }
     function scheduleRedraw() {
@@ -509,14 +530,14 @@
         return false;
       }
       marks.forEach(function (mark) { layer.append(mark.cue, mark.label); });
-      layer.dataset.state = shown.parts && shown.whole ? 'complete' : kind;
+      setDataText(layer, 'state', shown.parts && shown.whole ? 'complete' : kind);
       if (rail) {
         railLabels.forEach(function (entry) {
-          entry.node.style.visibility = shown[entry.whole ? 'whole' : 'parts'] ? '' : 'hidden';
+          setStyleText(entry.node, 'visibility', shown[entry.whole ? 'whole' : 'parts'] ? '' : 'hidden');
         });
-        rail.dataset.complete = String(shown.parts && shown.whole);
+        setDataText(rail, 'complete', String(shown.parts && shown.whole));
       }
-      layer.style.visibility = '';
+      setStyleText(layer, 'visibility', '');
       return true;
     }
 
@@ -525,7 +546,7 @@
       stopFollowing();
       function followFrame() {
         if (!layer.isConnected) { frame = null; return; }
-        layer.style.visibility = draw() ? '' : 'hidden';
+        setStyleText(layer, 'visibility', draw() ? '' : 'hidden');
         frame = root.requestAnimationFrame(followFrame);
       }
       followFrame();
@@ -614,7 +635,14 @@
       if (!host.isConnected) return null;
       view = render(event, compose ? 'parts' : 'whole', grid, {
         host: host, axis: axis || 'horizontal', ambiguous: !axis, summary: true, source: source,
-        membershipLanes: presentation && presentation.membershipLanes
+        membershipLanes: presentation && presentation.membershipLanes,
+        /* Optional host-supplied geometry: measureObjects(nodes)
+         * -> Map(node -> rect). The addition host derives the
+         * board objects' rects from its remembered layout plan
+         * (its spatial draws happen with the board at rest), so
+         * the draw costs no per-object layout reads. Hosts that
+         * do not supply it keep live measurement. */
+        measureObjects: presentation && presentation.measureObjects
       });
       if (view) return view.layer;
       remove();

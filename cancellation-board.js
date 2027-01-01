@@ -128,12 +128,24 @@
     if (cross) cross.hidden = false;
   }
 
+  /* Retained-scene writes (Stage 2, 2026-12-31): the corridor
+   * is re-laid on every board layout, and a style or dataset
+   * write whose value is already in place still dirties the
+   * node's style — repaid as scene recalculation at the next
+   * measurement. Write only on change; what is drawn is
+   * unchanged. */
+  function setStyleText(node, prop, text) {
+    if (node.style[prop] !== text) node.style[prop] = text;
+  }
+  function setDataText(node, key, text) {
+    if (node.dataset[key] !== text) node.dataset[key] = text;
+  }
   function layoutCorridor(host, m, corridorExpanded) {
     if (!host) return;
     var corridorRows = m.rows;
-    host.style.height = (corridorRows ? corridorRows * m.pairH : 0) + 'px';
-    host.dataset.expanded = corridorExpanded ? 'true' : 'false';
-    host.dataset.rows = String(corridorRows);
+    setStyleText(host, 'height', (corridorRows ? corridorRows * m.pairH : 0) + 'px');
+    setDataText(host, 'expanded', corridorExpanded ? 'true' : 'false');
+    setDataText(host, 'rows', String(corridorRows));
     var rowCounts = {};
     Array.from(host.querySelectorAll('.obj')).forEach(function (node) {
       var slot = {
@@ -144,12 +156,12 @@
       /* Canonical slot wins over any stale transit fill-forwards. */
       if (typeof window !== 'undefined' && window.RoadTransit)
         window.RoadTransit.cancelAnimations(node);
-      node.style.left = '0px';
-      node.style.top = '0px';
-      node.style.width = box.width + 'px';
-      node.style.height = box.height + 'px';
-      node.style.transform =
-        'translate(' + box.left + 'px,' + box.top + 'px)';
+      setStyleText(node, 'left', '0px');
+      setStyleText(node, 'top', '0px');
+      setStyleText(node, 'width', box.width + 'px');
+      setStyleText(node, 'height', box.height + 'px');
+      setStyleText(node, 'transform',
+        'translate(' + box.left + 'px,' + box.top + 'px)');
       if (node.dataset.side === 'left') {
         rowCounts[slot.y] = (rowCounts[slot.y] || 0) + 1;
       }
@@ -157,42 +169,60 @@
     Array.from(host.querySelectorAll('.pair-bond')).forEach(function (bond) {
       var parts = bond.dataset.pair.split(',');
       var x = Number(parts[0]), y = Number(parts[1]);
-      bond.style.left = ((x + 0.5) * m.cellW) + 'px';
+      setStyleText(bond, 'left', ((x + 0.5) * m.cellW) + 'px');
       /* Bond runs through the pair: centre-to-centre plus 6px
        * overshoot each end, behind the cross, symmetric about the
        * pair centre (Matt, 2026-12-29; the gap-only line was
        * swallowed by the cross once the corridor shrank). */
-      bond.style.top = (y * m.pairH + 2 + m.objH / 2 - 6) + 'px';
-      bond.style.height = (m.objH + m.bond + 12) + 'px';
+      setStyleText(bond, 'top', (y * m.pairH + 2 + m.objH / 2 - 6) + 'px');
+      setStyleText(bond, 'height', (m.objH + m.bond + 12) + 'px');
     });
     Array.from(host.querySelectorAll('.pair-cross')).forEach(function (cross) {
       var parts = cross.dataset.pair.split(',');
       var x = Number(parts[0]), y = Number(parts[1]);
-      cross.style.left = (x * m.cellW) + 'px';
-      cross.style.top = (y * m.pairH) + 'px';
-      cross.style.width = m.cellW + 'px';
-      cross.style.height = m.pairH + 'px';
-      cross.style.fontSize = Math.min(30, m.pairH * 0.72) + 'px';
+      setStyleText(cross, 'left', (x * m.cellW) + 'px');
+      setStyleText(cross, 'top', (y * m.pairH) + 'px');
+      setStyleText(cross, 'width', m.cellW + 'px');
+      setStyleText(cross, 'height', m.pairH + 'px');
+      setStyleText(cross, 'fontSize', Math.min(30, m.pairH * 0.72) + 'px');
     });
-    Array.from(host.querySelectorAll('.corridor-preserved-group')).forEach(function (n) {
-      n.remove();
-    });
-    function band(startRow, rowSpan) {
-      var node = makeDiv(host, 'corridor-preserved-group');
-      node.style.left = '0px';
-      node.style.top = (startRow * m.pairH) + 'px';
-      node.style.width = m.width + 'px';
-      node.style.height = (rowSpan * m.pairH) + 'px';
-      host.appendChild(node);
-    }
+    paintPreservedBands(host, m, rowCounts, corridorRows);
+  }
+
+  /* The preserved-group bands are rebuilt only when the band
+   * set actually changes (Stage 2): removing and re-creating
+   * identical bands on every corridor layout was pure
+   * remove/insert churn. The check reads the bands' own
+   * standing geometry (never a remembered signature), so a
+   * corridor emptied by a new problem's teardown repaints on
+   * the next layout exactly as before. */
+  function paintPreservedBands(host, m, rowCounts, corridorRows) {
+    var bandSpecs = [];
     Object.keys(rowCounts).forEach(function (row) {
-      if (rowCounts[row] === 10) band(Number(row), 1);
+      if (rowCounts[row] === 10) bandSpecs.push([Number(row), 1]);
     });
     for (var y = 0; y + 10 <= corridorRows; y += 10) {
       var full = true;
       for (var k = 0; k < 10; k++) if (rowCounts[y + k] !== 10) full = false;
-      if (full) band(y, 10);
+      if (full) bandSpecs.push([y, 10]);
     }
+    var standing = Array.from(host.querySelectorAll('.corridor-preserved-group'));
+    var bandsCurrent = standing.length === bandSpecs.length &&
+      standing.every(function (n, i) {
+        return n.style.top === (bandSpecs[i][0] * m.pairH) + 'px' &&
+          n.style.height === (bandSpecs[i][1] * m.pairH) + 'px' &&
+          n.style.width === m.width + 'px';
+      });
+    if (bandsCurrent) return;
+    standing.forEach(function (n) { n.remove(); });
+    bandSpecs.forEach(function (spec) {
+      var node = makeDiv(host, 'corridor-preserved-group');
+      node.style.left = '0px';
+      node.style.top = (spec[0] * m.pairH) + 'px';
+      node.style.width = m.width + 'px';
+      node.style.height = (spec[1] * m.pairH) + 'px';
+      host.appendChild(node);
+    });
   }
 
   return { corridorMetrics: corridorMetrics, corridorSlotBox: corridorSlotBox, ensurePairMarks: ensurePairMarks, markPairCancelled: markPairCancelled, layoutCorridor: layoutCorridor,

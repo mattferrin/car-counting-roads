@@ -35,6 +35,39 @@ function boot(a, b, reduced, strategic) {
     if (this.matches('.cancel-seam')) return rect(10, 240, 280, 20);
     if (this.matches('.choice-btn')) return rect(110, 25, 80, 40);
     if (!this.matches('.flying,.obj')) return rect(0, 0, 0, 0);
+    /* Plan-faithful object rects (Stage 2 harness model, 2026-12-31):
+     * an object at rest in a garage stands exactly at its layout
+     * plan's slot — the controller positions it purely from
+     * QuestGeometry (it writes translate(slot.left, slot.top) at
+     * the geometry's object size and nothing else), and since
+     * Stage 1 the controller itself derives rest rects from the
+     * plan (restRectsFor) rather than measuring nodes. The stub
+     * therefore computes a garage object's rect from the same
+     * modules and the slot the layout recorded in dataset.x/y,
+     * at full float precision. The previous model re-derived the
+     * position by parsing jsdom's serialized transform, which
+     * cssstyle rounds to 4 decimal places (19.230769... comes
+     * back 19.2308), so a centroid computed from stub rects sat
+     * 0.0001px away from the plan's — a model artifact, not a
+     * board error. Corridor and flying objects keep the parse
+     * model: their positions are written as document-space
+     * translates by the flight/corridor code, not plan slots. */
+    const grid = this.parentElement;
+    if (this.matches('.obj') && grid && boxes[grid.id] &&
+        w.QuestGeometry && w.CancellationBoard) {
+      const side = grid.id === 'left-grid' ? 'left' : 'right';
+      let rows = 0;
+      grid.querySelectorAll('.obj').forEach(n => {
+        rows = Math.max(rows, (Number(n.dataset.y) || 0) + 1);
+      });
+      const projection = w.CancellationBoard.activeGeometry(
+        w.QuestGeometry.create(grid.clientWidth,
+          w.document.body.dataset.theme || 'cars'), side, rows);
+      const origin = rect(...boxes[grid.id]);
+      return w.QuestGeometry.slotRect(projection,
+        { x: Number(this.dataset.x) || 0, y: Number(this.dataset.y) || 0 },
+        origin);
+    }
     const parent = this.parentElement.getBoundingClientRect();
     const px = value => parseFloat(value) || 0;
     const transform = this.style.transform.match(/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/);

@@ -138,7 +138,20 @@ function boot(a, b, theme, reduced = true) {
   Object.defineProperty(w, 'innerHeight', { value: 844, configurable: true });
   w.matchMedia = () => ({ matches: reduced });
   w.HTMLElement.prototype.animate = function (kf, opts) {
-    anims.push({ el: this, kf, opts,
+    /* For a road unit, capture its source centre at call time —
+     * the wrap's remembered rect plus the unit's style offsets,
+     * exactly as startBeatFlight computes `from` — because by
+     * the time a test inspects the flight the unit may already
+     * have landed and left the wrap. */
+    let startCentre = null;
+    const wrap = this.parentElement;
+    if (wrap && wrap.__docRect) {
+      startCentre = [
+        wrap.__docRect.left - (w.scrollX || 0) + parseFloat(this.style.left) + parseFloat(this.style.width) / 2,
+        wrap.__docRect.top - (w.scrollY || 0) + parseFloat(this.style.top) + parseFloat(this.style.height) / 2,
+      ];
+    }
+    anims.push({ el: this, kf, opts, startCentre,
       inFlying: !!(this.classList && (this.classList.contains('flying') ||
         (this.closest && this.closest('.flying')))) });
     return { finished: Promise.resolve() };
@@ -248,11 +261,24 @@ function translateOf(frame) {
 }
 /* The shared road convoy: one animation per travelling unit,
  * sampled along its road route (source -> lane -> arch -> parking
- * slot), never fading, full size at both ends. In jsdom every rect
- * is zero, so each unit starts at (0,0) and its last keyframe is its
- * own destination slot centre; the mean landing must equal the
- * destination slots centre. Bounded stagger: every unit finishes
- * inside the beat budget (delay + duration <= budget). */
+ * slot), never fading, full size at both ends. Keyframes carry
+ * centre-to-centre deltas from each unit's own source slot, so a
+ * landing is recovered as source centre + final delta — the same
+ * plan-derived geometry the controller flies from (the wrap's
+ * remembered rect plus the unit's style offsets, mirroring
+ * startBeatFlight). The mean landing must equal the destination
+ * slots centre. Bounded stagger: every unit finishes inside the
+ * beat budget (delay + duration <= budget). */
+function startCentre(anim) {
+  if (anim.startCentre) return anim.startCentre;
+  const node = anim.el;
+  const wrap = node && node.parentElement;
+  if (!wrap || !wrap.__docRect) return [0, 0];
+  return [
+    wrap.__docRect.left + parseFloat(node.style.left) + parseFloat(node.style.width) / 2,
+    wrap.__docRect.top + parseFloat(node.style.top) + parseFloat(node.style.height) / 2,
+  ];
+}
 function assertRoadConvoy(anims, end, budget, what) {
   assert(anims.length >= 1, `${what}: at least one travelling unit`);
   const landings = anims.map(anim => {
@@ -271,7 +297,9 @@ function assertRoadConvoy(anims, end, budget, what) {
       `${what}: road travel starts and ends at full size`);
     assert(anim.opts.delay >= 0 && anim.opts.delay + anim.opts.duration <= budget + 0.001,
       `${what}: unit finishes inside the ${budget}ms beat budget`);
-    return translateOf(frames[frames.length - 1]);
+    const start = startCentre(anim);
+    const last = translateOf(frames[frames.length - 1]);
+    return [start[0] + last[0], start[1] + last[1]];
   });
   const mean = [0, 1].map(i =>
     landings.reduce((sum, p) => sum + p[i], 0) / landings.length);
@@ -787,8 +815,11 @@ async function waitFlights(t, n) {
     await driveTo(t, null, 20000);
     const flyAnims = await waitFlights(t, 1);
     assert(flyAnims.length >= 1, `${a}+${b} by ${amount} flies`);
-    const landings = flyAnims.map(anim =>
-      translateOf(anim.kf[anim.kf.length - 1]));
+    const landings = flyAnims.map(anim => {
+      const start = startCentre(anim);
+      const last = translateOf(anim.kf[anim.kf.length - 1]);
+      return [start[0] + last[0], start[1] + last[1]];
+    });
     for (const last of landings) {
       assert(last[0] >= 0 && last[0] <= 250,
         `${a}+${b} by ${amount}: landing x ${last[0]} inside grid`);

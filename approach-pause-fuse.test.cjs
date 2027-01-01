@@ -70,6 +70,29 @@ function bootAdd(a, b, reduced) {
   for (const id of ['left-grid', 'right-grid']) {
     Object.defineProperty(w.document.getElementById(id), 'clientWidth', { value: 250, configurable: true });
   }
+  /* Plan-faithful rect model (Stage 2 harness model, 2026-12-31):
+   * the garages and board stand at distinct fixed boxes (widths
+   * matching the stubbed clientWidth), and an object's rect is
+   * its parent's box plus the offsets the layout wrote into its
+   * style — the coordinate space the controller's plan-derived
+   * geometry computes in. The old model stubbed nothing, so
+   * every rect sat at (0,0) and flight assertions encoded a
+   * (0,0) flight origin; landings are now asserted in absolute
+   * space (see landingCentre), pinning the same choreography. */
+  const rect = (left, top, width, height) => ({left, top, right: left + width, bottom: top + height, width, height});
+  w.Element.prototype.getBoundingClientRect = function () {
+    const boxes = {'left-grid': [35, 120, 250, 150], 'right-grid': [35, 330, 250, 150]};
+    if (boxes[this.id]) return rect(...boxes[this.id]);
+    if (this.matches('.quantities')) return rect(15, 80, 290, 440);
+    if (this.matches('.choice-btn')) return rect(135, 25, 80, 40);
+    if (!this.matches('.flying,.obj')) return rect(0, 0, 0, 0);
+    const parent = this.parentElement.getBoundingClientRect();
+    const px = value => parseFloat(value) || 0;
+    const transform = this.style.transform.match(/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/);
+    return rect(parent.left + px(this.style.left) + (transform ? +transform[1] : 0),
+      parent.top + px(this.style.top) + (transform ? +transform[2] : 0),
+      px(this.style.width), px(this.style.height));
+  };
   w.__questProfile = 'default';
   seedQuest(w, {path:'/test/', quest:'addition', range:{lower:10,upper:50},
     active:{operation:'addition', a, b, mode:null}});
@@ -157,6 +180,24 @@ function rightNum(t) { return t.w.document.querySelector('#right-num').textConte
 function translateOf(frame) {
   const m = /translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/.exec(frame.transform || '');
   return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0, 0];
+}
+/* A flight's landing centre in absolute (document) space: the
+ * unit's start centre — from the wrapper's remembered document
+ * rect plus the offset liftObjects wrote into the unit's own
+ * style, exactly as startBeatFlight computes its `from` — plus
+ * the final keyframe's translate delta. Flight assertions pin
+ * this absolute landing, so they hold in the plan-faithful
+ * rect model above instead of encoding a (0,0) flight origin. */
+function landingCentre(flight) {
+  const node = flight.el;
+  const wrap = node.parentElement;
+  assert(wrap && wrap.__docRect, 'flight wrapper remembers its document rect');
+  const from = [
+    wrap.__docRect.left + parseFloat(node.style.left) + parseFloat(node.style.width) / 2,
+    wrap.__docRect.top + parseFloat(node.style.top) + parseFloat(node.style.height) / 2
+  ];
+  const end = translateOf(flight.kf.at(-1));
+  return [from[0] + end[0], from[1] + end[1]];
 }
 // jsdom-realm values need a JSON round-trip before deepEqual.
 const plain = o => JSON.parse(JSON.stringify(o));
@@ -306,12 +347,13 @@ const SLOT_DY = 4;
     const flights = await waitFlights(t, 3);
     assert.equal(flights.length, 3, '7+3 counts three ones, one flight per beat');
     assert(flights.every(f => f.kf.length >= 3), '7+3: sampled road routes');
-    const end = translateOf(flights[2].kf.at(-1));
+    const end = landingCentre(flights[2]);
     // Stacked display: the ones row is display row 0 at the seam
     // edge; the last one stages in it (square 10, in-grid), then
     // the ten fuses — never one row outside the destination grid.
+    const dstOrigin = d.querySelector('#left-grid').getBoundingClientRect();
     const stageBox = t.w.QuestGeometry.create(250, 'cars').bounds([{ x: 9, y: 0 }]);
-    assert(Math.abs(end[0] - (stageBox.left + stageBox.width / 2)) < 1.5 && Math.abs(end[1] - (stageBox.top + stageBox.height / 2)) < 1.5,
+    assert(Math.abs(end[0] - (dstOrigin.left + stageBox.left + stageBox.width / 2)) < 1.5 && Math.abs(end[1] - (dstOrigin.top + stageBox.top + stageBox.height / 2)) < 1.5,
       `7+3 last one ends on staging square 10 (got ${end.map(v => v.toFixed(1))})`);
     await drive(t);
     assert.equal(leftNum(t), '10', '7+3 lands on 10');
@@ -328,10 +370,11 @@ const SLOT_DY = 4;
     assert(ring && ring.classList.contains('half-ring'), '3+2 rings in the solid half style');
     const flights = await waitFlights(t, 2);
     assert.equal(flights.length, 2, '3+2 counts two ones');
-    const end = translateOf(flights[1].kf.at(-1));
+    const end = landingCentre(flights[1]);
     // Last one stages on square 6, one gap past the existing ones.
+    const dstOrigin = d.querySelector('#left-grid').getBoundingClientRect();
     const stage = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [0] }).bounds([{ x: 5, y: 0 }]);
-    const wantX = stage.left + stage.width / 2;
+    const wantX = dstOrigin.left + stage.left + stage.width / 2;
     assert(Math.abs(end[0] - wantX) < 1.5,
       `3+2 last flight ends on the gap staging (got x=${end[0].toFixed(1)}, want ${wantX.toFixed(1)})`);
     await drive(t);
@@ -478,14 +521,15 @@ const SLOT_DY = 4;
     assert(ring && ring.classList.contains('fifty-ring'), '40+10 rings in the double fifty style');
     const flies = await waitFlights(t, 10);
     assert.equal(flies.length, 10, '40+10 flies each real object');
-    const ends = flies.map(f => translateOf(f.kf.at(-1)));
+    const ends = flies.map(f => landingCentre(f));
     const end = [0, 1].map(i => ends.reduce((sum, p) => sum + p[i], 0) / ends.length);
     // Staging clamps into the destination grid: row 4, the fifty's
     // last row — never row 5 outside the compact 0-4 grid.
+    const dstOrigin = d.querySelector('#left-grid').getBoundingClientRect();
     const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 4);
-    const wantY = slot.top + slot.height / 2;
-    assert(Math.abs(end[0] - 125) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
-      `40+10 flight ends in-grid on the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
+    const wantY = dstOrigin.top + slot.top + slot.height / 2;
+    assert(Math.abs(end[0] - (dstOrigin.left + 125)) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
+      `40+10 flight ends in-grid on the final row (got ${end.map(v => v.toFixed(1))}, want ${(dstOrigin.left + 125)},${wantY.toFixed(1)})`);
     await drive(t);
     assert.equal(leftNum(t), '50', '30+20 lands on 50');
     checks++;
@@ -504,14 +548,15 @@ const SLOT_DY = 4;
     assert(ring && ring.classList.contains('regroup-ring'), '90+10 rings in the regroup composition style');
     const flies = await waitFlights(t, 10);
     assert.equal(flies.length, 10, '90+10 flies each real object');
-    const ends = flies.map(f => translateOf(f.kf.at(-1)));
+    const ends = flies.map(f => landingCentre(f));
     const end = [0, 1].map(i => ends.reduce((sum, p) => sum + p[i], 0) / ends.length);
     // Staging clamps into the destination grid: row 9, the
     // hundred's last row — never row 10 outside the 0-9 grid.
+    const dstOrigin = d.querySelector('#left-grid').getBoundingClientRect();
     const slot = t.w.QuestGeometry.create(250, 'cars').slot(0, 9);
-    const wantY = slot.top + slot.height / 2;
-    assert(Math.abs(end[0] - 125) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
-      `90+10 flight ends in-grid on the final row (got ${end.map(v => v.toFixed(1))}, want 125,${wantY.toFixed(1)})`);
+    const wantY = dstOrigin.top + slot.top + slot.height / 2;
+    assert(Math.abs(end[0] - (dstOrigin.left + 125)) < 1.5 && Math.abs(end[1] - wantY) < 1.5,
+      `90+10 flight ends in-grid on the final row (got ${end.map(v => v.toFixed(1))}, want ${(dstOrigin.left + 125)},${wantY.toFixed(1)})`);
     await drive(t);
     assert.equal(leftNum(t), '100', '80+20 lands on 100');
     checks++;
@@ -581,12 +626,13 @@ const SLOT_DY = 4;
       '12+2 rings in the plain style: no composition');
     const flights = await waitFlights(t, 2);
     assert.equal(flights.length, 2, '12+2 counts two ones');
-    const end = translateOf(flights[1].kf.at(-1));
+    const end = landingCentre(flights[1]);
     // Final ones squares are x=2,3 within the ones row (the moved
     // ones append after the destination's two existing ones); the
     // last beat ends on x=3.
+    const dstOrigin = d.querySelector('#left-grid').getBoundingClientRect();
     const slots = t.w.QuestGeometry.create(250, 'cars', { onesLabelRows: [1] }).bounds([{ x: 3, y: 1 }]);
-    const wantX = slots.left + slots.width / 2;
+    const wantX = dstOrigin.left + slots.left + slots.width / 2;
     assert(Math.abs(end[0] - wantX) < 1.5,
       `12+2 flight ends on the final slots (got x=${end[0].toFixed(1)}, want ${wantX.toFixed(1)})`);
     await drive(t);
