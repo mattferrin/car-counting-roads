@@ -246,6 +246,14 @@
       if (host && host.showPatternStrip) host.showPatternStrip();
     }
     return { settle: settle, presentVisit: presentVisit,
+      /* Submit beat (Matt, 2026-12-31): a committed answer
+       * settles the pattern slot at once through this one
+       * door (pages wire SolveParty's onCommit to it), so
+       * the strip return leaves at the submit; the win
+       * settle above still counts and lands the win. */
+      noteCommitted: function () {
+        if (host && host.settlePatternSlot) host.settlePatternSlot();
+      },
       presentEntryVisit: presentEntryVisit,
       leaveVisit: leaveVisit, presentExercise: presentExercise,
       /* The shared session's state, read through the host —

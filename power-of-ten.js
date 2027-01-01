@@ -1303,42 +1303,41 @@
       drawSongTenBox(anchor, finalCars);
     }
     /* The big-10 callout (Matt, 2026-12-31): a fairly large
-     * green "10" standing near the focal ten — in the free
-     * margin right of the top garage on a tablet, in the
-     * garage's own count lane on a phone — with smooth
-     * drawn arcs to the green boxes that name the ten:
-     * "that is a 10", named on the board itself. It
-     * appears at the ten's moment (the completion/landing
-     * beat, with the focal box), stays through the second
-     * question, retires at the second answer, and returns
-     * at the settle standing with the outlines. It adds
-     * no beats and no timers: it rides the focal box's
-     * beats and is still while the song performs.
+     * green "10" in the free margin right of the top garage,
+     * level with the crack above the focal ten, with two
+     * arrows bracketing the focal row's two ends — "that is
+     * a 10", named on the board itself. It appears at the
+     * ten's moment (the completion/landing beat, with the
+     * focal box), stays through the second question, retires
+     * at the second answer, and returns at the settle
+     * standing with the outlines (at the settle its arrows
+     * land on the completion box's own clusters — in
+     * subtraction the opened ten's two parts). It adds no
+     * beats and no timers: it rides the focal box's beats
+     * and is still while the song performs.
      *
      * Everything renders in the choreography overlay
      * (document coordinates), so scrolling carries the
-     * numeral and the arrowheads with the board — no
-     * scroll handler, recomputed only on layout change
-     * (redraw), exactly like the boxes and lines it stands
-     * with. The arcs are DRAWN (Matt, 2026-12-31;
-     * reworked 2027-01-01 after his device verdict on the
-     * first drawn build): at the callout's standing
-     * moment, once everything has settled, a dot lands by
-     * the numeral and draws each arc as one continuous
-     * stroke — line growing behind the dot, the dot
-     * staying down at the tip while the hand-drawn head
-     * pencils in — through ArrowRender.drawArc, the
-     * inverse diagram's own animator. A re-render
-     * (resize, the settle's syncs) shows the arcs whole:
-     * the drawing belongs to the moment's arrival, not to
-     * geometry refreshes. The numeral wears the ten's own
-     * green: it is the ten's name-tag, the same referent
-     * as the green focal box. */
+     * numeral and the arrowheads with the board — no scroll
+     * handler, recomputed only on layout change (redraw),
+     * exactly like the boxes and lines it stands with. The
+     * arrows are DRAWN (Matt, 2026-12-31): at the callout's
+     * standing moment, once everything has settled, a dot
+     * lands by the numeral and draws each arrow as one
+     * continuous stroke — line growing behind the dot, the
+     * dot staying down at the tip while the hand-drawn
+     * head pencils in — through ArrowRender's shared draw,
+     * the inverse diagram's own. A re-render (resize, the
+     * settle's syncs) shows the arrows whole: the drawing
+     * belongs to the moment's arrival, not to geometry
+     * refreshes. The numeral wears the ten's own green: it
+     * is the ten's name-tag, the same referent as the green
+     * focal box. */
     var calloutState = null;
     var calloutSvg = null, calloutNum = null;
     var calloutDraws = [];
     function cancelCalloutDraws() {
-      calloutDraws.forEach(function (h) { if (h && h.cancel) h.cancel(); });
+      calloutDraws.forEach(function (cancel) { cancel(); });
       calloutDraws = [];
     }
     function clearTenCallout() {
@@ -1348,26 +1347,10 @@
       if (calloutNum) { calloutNum.remove(); calloutNum = null; }
     }
     function syncCallout() { if (calloutState) renderCallout(); }
-    /* The same showing, re-asserted: the settle names
-     * the ten twice with nothing cleared between (the
-     * result beat, then the settled-outlines redraw after
-     * the celebration) — one standing moment, not two,
-     * so the drawn flag carries over and the second
-     * assertion stands the arcs whole instead of drawing
-     * them again. */
-    function sameCalloutGroups(a, b) {
-      if (!a || !b || a.length !== b.length) return false;
-      return a.every(function (g, i) {
-        return g.length === b[i].length &&
-          g.every(function (el, j) { return el === b[i][j]; });
-      });
-    }
     function showTenCallout(groups) {
       var kept = (groups || []).filter(function (g) { return g && g.length; });
       if (!kept.length) { clearTenCallout(); return; }
-      var drawn = !!(calloutState &&
-        sameCalloutGroups(calloutState.groups, kept) && calloutState.drawn);
-      calloutState = { groups: kept, drawn: drawn };
+      calloutState = { groups: kept };
       renderCallout();
     }
     /* The callout's arrowheads come from ArrowRender, the
@@ -1415,18 +1398,16 @@
      * Where the margin cannot hold even that (a phone),
      * the numeral drops into the focal garage's own count
      * lane, at the lane's right end, directly under the
-     * ten it names, inside the same box (Matt's device
-     * verdict on the first phone build, 2026-12-31: long
-     * arrows routed down the board's edge to a numeral in
-     * a different box read as pointing at "110" and
-     * muddied the board). From the lane the numeral draws
-     * its arcs to the moment's green boxes like any seat
-     * (2027-01-01): the rejected thing was the routed
-     * straight line to a faraway numeral, not the arcs
-     * themselves. The lane seat keeps clear of the lane's
-     * own count content, shrinking to fit the free span,
-     * and gives up entirely below a readable size — the
-     * green focal box alone still names the ten. */
+     * ten it names, inside the same box — with NO arrows
+     * (Matt's device verdict on the first phone build,
+     * 2026-12-31: long arrows routed down the board's
+     * edge to a numeral in a different box read as
+     * pointing at "110" and muddied the board; a single
+     * 10 in an open spot near its ten, arrowless, beats
+     * any routed arrow). The lane seat keeps clear of the
+     * lane's own count content, shrinking to fit the free
+     * span, and gives up entirely below a readable size —
+     * the green focal box alone still names the ten. */
     function calloutSeatFor(grid, band, above) {
       var crackY = above ? (above.bottom + band.top) / 2
         : band.top + band.height / 2;
@@ -1535,102 +1516,83 @@
        * settle's syncs, a resize) stands them whole. */
       var animate = !calloutState.drawn;
       calloutState.drawn = true;
-      var gridBox = calloutBoxOf(gridGroup);
-      var farBoxes = extras.map(calloutBoxOf).filter(function (b) { return !!b; });
-      if (gridBox) drawCalloutArrows(seat, gridBox, farBoxes, animate);
+      drawCalloutArrows(band, seat, extras, animate);
     }
-    /* A callout target's box: the green box the moment
-     * draws around a group of the ten's cars — the cars'
-     * own rect with the box's pad (boxAround draws at 5,
-     * the settle's outer ring at 11; 6 lands the arrow's
-     * tip on the outline either way). */
-    function calloutBoxOf(group) {
-      var r = rectOf(group);
-      if (!r || !r.width) return null;
-      var p = 6;
-      return { left: r.left - p, right: r.right + p, top: r.top - p,
-        bottom: r.bottom + p, width: r.width + 2 * p,
-        height: r.height + 2 * p, cx: r.left + r.width / 2,
-        cy: r.top + r.height / 2 };
-    }
-    /* One smooth arc from a start point to a tip, bowed
-     * toward the floor side of its travel (the empty side
-     * for every callout arc: leftward arcs bulge down,
-     * rising arcs bulge down-left, into the garage's
-     * empty floor — never up into the rows). */
-    function calloutBowedArc(from, tip) {
-      var dx = tip.x - from.x, dy = tip.y - from.y;
-      var dist = Math.hypot(dx, dy) || 1;
-      var bow = Math.max(14, Math.min(42, dist * 0.2));
-      return [{ from: from, to: tip, ctrl: {
-        x: (from.x + tip.x) / 2 + dy / dist * bow,
-        y: (from.y + tip.y) / 2 - dx / dist * bow } }];
-    }
-    /* The long arc to a box across the board (the
-     * settle's corridor cluster): down the board's right
-     * road, then left into the box's right tip — two
-     * quadratic arcs through empty road, never a straight
-     * edge route and never across the board's face. */
-    function calloutRoadArc(from, box) {
-      var W = { x: box.right + 30, y: box.cy };
-      var tip = { x: box.right + 2, y: box.cy };
-      return [
-        { from: from, to: W, ctrl: {
-          x: Math.max(from.x, W.x) + 16, y: (from.y + W.y) / 2 } },
-        { from: W, to: tip, ctrl: {
-          x: (W.x + tip.x) / 2, y: W.y - 12 } }];
-    }
-    /* The callout's arrows (Matt, 2027-01-01, device
-     * verdict on the first drawn build): ONE smooth arc
-     * per green box the moment names — two boxes, two
-     * arcs; one box, one arc — each drawn by the
-     * travelling dot through ArrowRender.drawArc, the
-     * inverse diagram's own animator, at the inverse
-     * arrows' own hand speed. The first build's short
-     * straight stub to the row band pointed at no box
-     * and read as a tick, not a drawing; these arcs land
-     * ON the boxes: the focal ten's box through the
-     * second question, and at the settle the completion
-     * boxes — in subtraction the opened ten's two parts
-     * (the group that stayed, the group that was
-     * cancelled) each get their arc, on every seat. A
-     * moment's arcs all start together at the standing
-     * moment; a re-render (the settle's syncs, a resize)
-     * stands them whole, dotless, as does reduced
-     * motion. */
-    function drawCalloutArrows(seat, gridBox, farBoxes, animate) {
-      if (!root.ArrowRender || !root.ArrowRender.drawArc) return;
+    /* The callout's arrows, drawn at the standing moment
+     * through ArrowRender's shared draw (a dot lands by
+     * the numeral and draws each arrow in one continuous
+     * stroke, head pencilled in at the tip). On the crack
+     * seat: two bracketing the focal band's ends (routed
+     * through the crack between the rows and down the
+     * board's left gutter), plus one per extra group (the
+     * settle's corridor cluster), routed down the right
+     * margin — never across the board; a moment's arrows
+     * all start together. On the lane seat: ONE short
+     * arrow, from the numeral's top up to the focal band's
+     * bottom edge at the end the numeral stands under —
+     * the ten is directly above the numeral there, and
+     * nothing else is local enough to point at: the
+     * settle's corridor cluster stands across the board,
+     * and a routed line to it is the seam design Matt
+     * rejected, so it gets no arrow on this seat. A gap
+     * too small to read as an arrow (the ten effectively
+     * touching the numeral) draws none. Every arrow is
+     * ONE path from ArrowRender: shaft and hand-drawn
+     * head in a single stroke. Reduced motion — and any
+     * re-render after the showing's first — stands the
+     * arrows whole, dotless. */
+    function drawCalloutArrows(band, seat, extras, animate) {
+      if (!root.ArrowRender) return;
+      var bandCy = band.top + band.height / 2;
+      var crackY = seat.crackY;
       var numLeft = seat.left, numTop = seat.top;
       var numW = seat.numW, numH = seat.numH;
-      var numCx = numLeft + numW / 2, numCy = numTop + numH / 2;
+      var numCx = numLeft + numW / 2;
       var still = reduced() || !animate;
-      function arc(segments) {
-        var built = root.ArrowRender.quadChainD(segments, false);
-        var sampler = root.ArrowRender.quadChainSampler(segments);
-        var total = sampler.len + built.len;
-        var duration = still ? 0 : Math.max(950, Math.min(1700,
-          Math.round(total * 4)));
-        calloutDraws.push(root.ArrowRender.drawArc(calloutSvg, {
-          segments: segments, hero: false,
-          pathClass: 'power-ten-callout-arrow' + (still ? ' still' : ' draw'),
-          dotClass: 'power-ten-callout-dot',
-          duration: duration, onDone: null,
-          isDead: function () { return !calloutState; }
-        }));
+      function arrow(pts) {
+        var points = pts.map(function (pt) {
+          return { x: Math.round(pt[0] * 10) / 10, y: Math.round(pt[1] * 10) / 10 };
+        });
+        var built = root.ArrowRender.polyD(points, false);
+        var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', built.d);
+        path.setAttribute('class', 'power-ten-callout-arrow' + (still ? ' still' : ' draw'));
+        calloutSvg.appendChild(path);
+        if (still) return;
+        var sampler = root.ArrowRender.polySampler(points);
+        var dot = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('r', '5');
+        dot.setAttribute('class', 'power-ten-callout-dot');
+        calloutSvg.appendChild(dot);
+        /* One hand speed for every arrow: the draw lasts
+         * as long as the line is long, within a beat. */
+        var duration = Math.max(280, Math.min(760,
+          Math.round(built.len * 1.6)));
+        calloutDraws.push(root.ArrowRender.drawOn(path, dot, sampler,
+          built.len - sampler.len, duration, null));
       }
-      var gridFrom = seat.kind === 'lane'
-        ? { x: numLeft + Math.round(numW * 0.3), y: numTop - 3 }
-        : { x: numLeft - 3, y: numCy };
-      var gridTip = seat.kind === 'lane'
-        ? { x: Math.max(gridBox.left + 18,
-              Math.min(gridBox.right - 12, gridFrom.x - 24)),
-            y: gridBox.bottom + 2 }
-        : { x: gridBox.right + 2, y: gridBox.cy };
-      arc(calloutBowedArc(gridFrom, gridTip));
-      var farFrom = seat.kind === 'lane'
-        ? { x: numLeft + 12, y: numTop + numH + 3 }
-        : { x: numCx, y: numTop + numH + 3 };
-      farBoxes.forEach(function (box) { arc(calloutRoadArc(farFrom, box)); });
+      if (seat.kind === 'lane') {
+        var tipX = Math.max(numLeft + 12,
+          Math.min(numLeft + numW - 12, band.right - 12));
+        var startY = numTop - 4, tipY = band.bottom + 2;
+        if (startY - tipY >= 24) {
+          arrow([[tipX, startY], [tipX - 6, (startY + tipY) / 2],
+            [tipX, tipY]]);
+        }
+        return;
+      }
+      if (seat.kind !== 'crack') return;
+      arrow([[numLeft - 6, bandCy], [band.right + 4, bandCy]]);
+      arrow([[numLeft - 6, crackY], [band.left - 12, crackY],
+        [band.left - 12, bandCy], [band.left + 4, bandCy]]);
+      extras.forEach(function (g) {
+        var r = rectOf(g);
+        if (!r || !r.width) return;
+        var gCy = r.top + r.height / 2;
+        /* Down the right margin, then left into the
+         * group's right tip — never across the board. */
+        arrow([[numCx, numTop + numH + 4], [numCx, gCy], [r.right + 4, gCy]]);
+      });
     }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
@@ -2913,16 +2875,24 @@
      * availability, so no page or branch can reopen it. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
-    /* The current slot's settled flag: set the moment a
-     * counted win settles the slot (the landing, in
+    /* The current slot's settled flag: set the moment the
+     * slot's exercise is SUBMITTED (settlePatternSlot,
+     * called by the shared submit doors — the prediction
+     * submit and the solved-exercise commit on the Solve
+     * pages, the committed-answer door on the host pages —
+     * Matt, 2026-12-31: the strip return still stood,
+     * visible but unusable, through the whole celebration
+     * that followed his Super submit, because the flag
+     * waited for the win presentation), and set again when
+     * a counted win settles the slot (the landing, in
      * presentWin for the journey and in settleSharedWin
      * for a host page's win), cleared the moment the next
      * exercise is presented (shelfToStrip — the seat every
      * exercise draw passes through, Solve clear() and host
      * presentExercise alike). While it stands, the slot's
-     * exercise is completed/celebrated: its pick — or its
-     * absence — is final, landed 1:1 with the win, and the
-     * strip offers NEITHER return face for it. The flag is
+     * exercise is submitted/completed/celebrated: its pick
+     * — or its absence — is final, and the strip offers
+     * NEITHER return face for it. The flag is
      * what closes the completed-state hole the other gates
      * could not see (Matt, 2026-12-30, build 603475c): on
      * a subject page the journey branch of the gates below
@@ -7139,6 +7109,24 @@
        * patternVisitDue reports whether that settle planned
        * the pattern step to follow it. */
       settleSharedWin: settleSharedWin,
+      /* The submit door (Matt, 2026-12-31): the instant an
+       * exercise's answer is submitted — a correct guess, a
+       * solving move's commit, a host page's committed
+       * answer — its pattern slot is settled, exactly as
+       * the win landing will settle it again at the
+       * presentation: the strip's return (either face)
+       * leaves the screen at the submit, not seconds later
+       * when the celebration presents, because a control
+       * that can no longer be used must not stay visible
+       * (hide, don't disable). This call counts nothing,
+       * lands nothing and plans nothing — the win doors
+       * above keep all of that — it only closes the return
+       * window and re-renders the surface on the settled
+       * truth, so no stale strip render can outlive it. */
+      settlePatternSlot: function () {
+        patternSlotSettled = true;
+        renderPatternSurface();
+      },
       patternVisitDue: function () {
         return patternPlayEnabled() && !!patternVisitKey;
       },
