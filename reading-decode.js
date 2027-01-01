@@ -38,7 +38,7 @@
       $: function (id) { return S.$(id); }, cur: function () { return S.cur(); },
       displayCase: function (g) { return S.displayCase(g); },
       renderSlots: renderDecodeSlots, rebuildBoard: function () { buildDecodeKeyboard(); S.syncMods(); },
-      speakInstruction: function (l, v, d) { S.speakInstruction(l, v, d); }, speakGuidedTap: function (s, t, p, d) { S.speakGuidedTap(s, t, p, d); }, speakReplay: function (l, s, v, d) { S.speakReplay(l, s, v, d); },
+      speakInstruction: function (l, v, d) { S.speakInstruction(l, v, d); }, speakGuidedTap: function (s, t, p, d) { S.speakGuidedTap(s, t, p, d); }, speakReplay: function (l, s, v, d) { S.speakReplay(l, s, v, d); }, complete: function () { completeStage4(); },
       renderSeats: function () { if (S.renderSeats) S.renderSeats(); }
     });
   }
@@ -186,6 +186,14 @@ function buildDecodeKeyboard() {
   S.syncKeyboardState();
 }
 
+/* The stage-4 completion, one source for both entries:
+ * the guide's handover and the plain path's last letter. */
+function completeStage4() {
+  S.speakBlend(S.cur().word);
+  S.$('captions').textContent = S.W.blendText(S.cur().word);
+  finishDecode();
+}
+
 /* A key tap in decoding: hear the letter's sound — the sound
  * it makes IN THIS WORD when it is one of the word's letters,
  * its default sound otherwise. Free, never counted, never
@@ -208,14 +216,7 @@ function onDecodeKey(letter) {
     renderDecodeSlots();
     buildDecodeKeyboard();
     S.syncMods();
-    if (S.cur().seq >= S.cur().word.units.length) {
-      // The blend: her taps, joined — then the whole word,
-      // sounded from the letter clips; the caption below
-      // still carries the written blend for a sound-off room.
-      S.speakBlend(S.cur().word);
-      S.$('captions').textContent = S.W.blendText(S.cur().word);
-      finishDecode();
-    }
+    if (S.cur().seq >= S.cur().word.units.length) completeStage4();
   } else {
     S.cur().clean = false;
   }
