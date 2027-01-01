@@ -15,8 +15,17 @@
  *   - the map, selector, runner and workflow themselves are
  *     full-suite class;
  *   - selector spot-checks: a one-file change selects its area only,
- *     an unmapped file and a registry change select full, a deleted
- *     page's suites are selected by the page rule (PR #115 seed).
+ *     an unmapped file selects full, a deleted page's suites are
+ *     selected by the page rule (PR #115 seed);
+ *   - contract-first (Step 2, 2026-12-31): the map's registration
+ *     DATA (scripts/map-data/) is function-free and mechanically
+ *     distinct from the selector LOGIC; the declared core/contract
+ *     scopes match the tree (storage and pressable pieces are
+ *     re-derived from the registries themselves; the three Step-1
+ *     leaks are pinned shut); and the negative controls hold — a
+ *     contract-data change selects exactly its registered areas, a
+ *     covered core change does NOT select consumer areas, an
+ *     uncovered core file and a logic change select full.
  */
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
@@ -32,25 +41,8 @@ function check(cond, label) {
   if (!cond) throw new Error(`map lock: ${label}`);
 }
 
-function trackedFiles() {
-  try {
-    return execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
-      .split('\n').map((s) => s.trim()).filter(Boolean);
-  } catch {
-    const out = [];
-    const skip = new Set(['.git', 'node_modules']);
-    (function walk(dir, rel) {
-      for (const name of fs.readdirSync(dir)) {
-        if (skip.has(name)) continue;
-        const p = path.join(dir, name);
-        const r = rel ? `${rel}/${name}` : name;
-        if (fs.statSync(p).isDirectory()) walk(p, r);
-        else out.push(r);
-      }
-    })(root, '');
-    return out;
-  }
-}
+const { trackedFiles: trackedFilesFor } = require('./lock-helpers.cjs');
+function trackedFiles() { return trackedFilesFor(root); }
 
 function discoveredSuites() {
   // Bare suite names, wherever the suite lives: the root, or one
@@ -90,6 +82,9 @@ const assigned = new Set();
 for (const area of Object.values(map.AREAS)) for (const s of area.suites) assigned.add(s);
 for (const rule of map.DIRECTORY_RULES) if (rule.suites) for (const s of rule.suites) assigned.add(s);
 for (const s of map.PAGE_SUITES) assigned.add(s);
+for (const s of map.CORE_SCOPE.suites) assigned.add(s);
+for (const c of map.CONTRACT_SCOPES) for (const s of c.suites) assigned.add(s);
+for (const s of map.LOCK_SUITES) assigned.add(s);
 for (const s of suites) check(assigned.has(s), `suite assigned to no scope: ${s}`);
 for (const s of assigned) check(suites.includes(s), `map names a suite that does not exist: ${s}`);
 
@@ -112,10 +107,16 @@ for (const ex of map.PER_FILE_EXCEPTIONS) {
   check(typeof ex.reason === 'string' && ex.reason.length > 0, `exception lacks a reason: ${ex.file}`);
 }
 
-// 5. The selection machinery itself is full-suite class.
+// 5. The selection machinery itself is full-suite class. (The
+// registry DATA files left this list in Step 2 — they are
+// contract data now and select their contract's scope, §13/§14;
+// the registry INDEX files that assemble the split pieces stay
+// full-class, as does the map's shared cross-cutting data table.)
 for (const rel of ['scripts/test-map.cjs', 'scripts/affected-tests.cjs',
   'scripts/run-tests.cjs', '.github/workflows/deploy-pages.yml',
-  'PRODUCTION_SHA', 'twin-parity-registry.cjs', 'quest-test-harness.cjs']) {
+  'PRODUCTION_SHA', 'quest-test-harness.cjs',
+  'storage-registry.cjs', 'pressable-registry.cjs',
+  'scripts/map-data/shared.cjs']) {
   check(map.resolveFile(rel).full === true, `expected full-suite class: ${rel}`);
 }
 
@@ -126,7 +127,8 @@ check(one.suites.includes('addition-quest.test.cjs'), 'addition change selects a
 check(!one.suites.includes('free-play.test.cjs'), 'addition change does not select explore suites');
 check(!one.suites.includes('cancellation-board.test.cjs'), 'addition change does not select pure cancellation unit suites');
 check(!one.suites.includes('power-final-box.test.cjs'), 'addition change does not select pure power unit suites');
-check(map.resolveChangeSet(['twin-parity-registry.cjs']).mode === 'full', 'registry change is full');
+check(map.resolveChangeSet(['twin-parity-registry.cjs']).mode === 'subset',
+  'registry DATA change is a contract subset since Step 2 (exact scope pinned in §14)');
 check(map.resolveChangeSet(['some-brand-new-module.js']).mode === 'full', 'unmapped file is full (fail-safe)');
 const docs = map.resolveChangeSet(['README.md']);
 check(docs.mode === 'subset' && docs.suites.length === 0, 'docs-only change selects no suites');
@@ -139,14 +141,24 @@ const self = map.resolveChangeSet(['power-range.test.cjs']);
 check(self.suites.includes('power-range.test.cjs'), 'a changed suite selects itself');
 const seasonal = map.resolveChangeSet(['holiday-effects.js']);
 check(seasonal.gates.includes('seasonal'), 'seasonal change selects the seasonal gate');
+// Step 2 retired the page-loads escalation for covered files:
+// quest-dom.js is covered core, so its change selects the core
+// suites plus the suites of the contracts it participates in
+// (twin-parity) — NOT the quest pages' boot suites.
 const sharedModule = map.resolveChangeSet(['quest-dom.js']);
-check(sharedModule.mode === 'subset', 'shared quest module change is a (large) subset, not full');
+check(sharedModule.mode === 'subset', 'covered core module change is a subset, not full');
+for (const s of ['quest-geometry.test.cjs', 'twin-parity.test.cjs']) {
+  check(sharedModule.suites.includes(s), `covered core change selects ${s} for quest-dom.js`);
+}
 for (const s of ['addition-rendered.test.cjs', 'cancellation-ui.test.cjs', 'unified-quest.test.cjs']) {
-  check(sharedModule.suites.includes(s), `page-loads rule selects quest-page booter ${s} for quest-dom.js`);
+  check(!sharedModule.suites.includes(s), `covered core change does NOT select page-boot suite ${s} (page-loads retired)`);
 }
 const powerShared = map.resolveChangeSet(['power-of-ten.js']);
-check(powerShared.suites.includes('quest-completion.test.cjs'),
-  'power-of-ten.js is loaded by the quest pages and selects their boot suites');
+check(powerShared.suites.includes('power-range.test.cjs'), 'power-of-ten.js selects its power area suites');
+check(powerShared.suites.includes('storage-registry.test.cjs'),
+  'power-of-ten.js participates in the storage contract and selects its pinning suite');
+check(!powerShared.suites.includes('addition-rendered.test.cjs'),
+  'power-of-ten.js does NOT select quest page-boot suites (page-loads retired)');
 const model = map.resolveChangeSet(['game.js']);
 check(model.mode === 'subset' && model.suites.includes('test.cjs'),
   'game.js is the counting model and selects test.cjs');
@@ -162,7 +174,7 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   }
   const declared = new Set(entry.loads);
   check(derived.size === declared.size && [...derived].every((f) => declared.has(f)),
-    `PAGE_LOADS loads drifted from ${page} — update scripts/test-map.cjs`);
+    `PAGE_LOADS loads drifted from ${page} — update scripts/map-data/pages/`);
   check(map.AREAS[entry.bootArea], `PAGE_LOADS bootArea exists for ${page}`);
   for (const s of entry.bootSuites) check(suites.includes(s), `PAGE_LOADS names a missing suite: ${s}`);
 }
@@ -178,9 +190,12 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-delta-'));
   try {
     fs.mkdirSync(path.join(tmp, 'scripts'));
-    for (const f of ['affected-tests.cjs', 'test-map.cjs', 'size-caps.cjs']) {
+    for (const f of ['affected-tests.cjs', 'test-map.cjs', 'size-caps.cjs', 'selector-measure.cjs']) {
       fs.copyFileSync(path.join(root, 'scripts', f), path.join(tmp, 'scripts', f));
     }
+    // Step 2: the map's registration DATA lives under
+    // scripts/map-data/ and the copied map requires it.
+    fs.cpSync(path.join(root, 'scripts', 'map-data'), path.join(tmp, 'scripts', 'map-data'), { recursive: true });
     const g = (...args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8' }).trim();
     g('init', '-q', '-b', 'main');
     g('config', 'user.email', 'lock@test');
@@ -189,7 +204,7 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
     const select = (base, head) => execFileSync('node',
       [path.join(tmp, 'scripts', 'affected-tests.cjs'), '--base', base, '--head', head],
       { cwd: tmp, encoding: 'utf8' });
-    put('addition-engine.js', 'a'); put('counting-voice.js', 'c'); put('twin-parity-registry.cjs', 'r');
+    put('addition-engine.js', 'a'); put('counting-voice.js', 'c'); put('quest-test-harness.cjs', 'r');
     g('add', '-A'); g('commit', '-qm', 'base');
     const b0 = g('rev-parse', 'HEAD');
     g('checkout', '-qb', 'feat');
@@ -215,7 +230,7 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
     check(out.split('\n')[1].includes('counting-voice.test.cjs'), 'delta fixture: updated branch delta still selects counting suites');
     // Second update bringing in a fallback-class file: full.
     g('checkout', '-q', 'main');
-    put('twin-parity-registry.cjs', 'r2'); g('commit', '-qam', 'main registry');
+    put('quest-test-harness.cjs', 'r2'); g('commit', '-qam', 'main harness');
     const b2 = g('rev-parse', 'HEAD');
     g('checkout', '-q', 'feat'); g('merge', '-q', '--no-edit', b2);
     const h3 = g('rev-parse', 'HEAD');
@@ -415,9 +430,12 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-gates-'));
   try {
     fs.mkdirSync(path.join(tmp, 'scripts'));
-    for (const f of ['affected-tests.cjs', 'test-map.cjs', 'size-caps.cjs']) {
+    for (const f of ['affected-tests.cjs', 'test-map.cjs', 'size-caps.cjs', 'selector-measure.cjs']) {
       fs.copyFileSync(path.join(root, 'scripts', f), path.join(tmp, 'scripts', f));
     }
+    // Step 2: the map's registration DATA lives under
+    // scripts/map-data/ and the copied map requires it.
+    fs.cpSync(path.join(root, 'scripts', 'map-data'), path.join(tmp, 'scripts', 'map-data'), { recursive: true });
     const g = (...args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8' }).trim();
     g('init', '-q', '-b', 'main');
     g('config', 'user.email', 'lock@test');
@@ -464,15 +482,15 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   }
 }
 
-// 13. Contract-first Step 1 data (2026-12-31): report-only
-// declarations. They must name real files/suites/areas, and — the
-// point of Step 1 — they must NOT be wired into selection: a core
-// file still resolves through the ordinary map (page-loads and
-// all), and a registry file is still full-suite class.
+// 13. Contract-first scopes (Step 1 declared them report-only;
+// Step 2 wired them into selection): the declarations must name
+// real files/suites/areas. The deep Step-2 pins — data/logic
+// separation, registry derivations, the leak closures, and the
+// negative controls — live in tooling/contract-map.test.cjs.
 {
   for (const f of map.CORE_SCOPE.files) {
     check(trackedSet.has(f), `core scope: file exists: ${f}`);
-    check(map.resolveFile(f).matched.length > 0, `core scope: file resolves in the ordinary map: ${f}`);
+    check(map.resolveFile(f).matched.length > 0, `core scope: file resolves in the map: ${f}`);
   }
   for (const s of map.CORE_SCOPE.suites) check(suites.includes(s), `core scope: suite exists: ${s}`);
   const contractNames = new Set();
@@ -484,13 +502,8 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
     }
     for (const s of c.suites) check(suites.includes(s), `contract scope ${c.name}: suite exists: ${s}`);
     for (const a of c.consumerAreas) check(map.AREAS[a], `contract scope ${c.name}: consumer area exists: ${a}`);
-    for (const f of c.dataFiles) {
-      check(map.resolveFile(f).full === true, `contract scope ${c.name}: data file still full-suite class in the actual selector: ${f}`);
-    }
   }
   for (const f of map.CONTRACT_LOGIC_FILES) check(trackedSet.has(f), `contract logic file exists: ${f}`);
-  check(map.resolveChangeSet(['quest-storage.js']).suites.length > 100,
-    'contract-first data is report-only: quest-storage.js still selects its page-load consumer suites');
 }
 
 console.log(`Affected-tests map lock passed: ${checks} checks over ${tracked.length} tracked files, ${suites.length} suites`);
