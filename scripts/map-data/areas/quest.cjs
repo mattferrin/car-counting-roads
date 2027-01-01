@@ -108,6 +108,7 @@ const AREA = {
       'quest-completion.test.cjs', 'quest-review.test.cjs',
       'quest-preview.test.cjs', 'quest-preview-pattern.test.cjs',
       'quest-preview-planner.test.cjs', 'quest-preview-catalog.test.cjs',
+      'quest-preview-solved.test.cjs',
       'parent-config.test.cjs', 'level-picker.test.cjs',
       'release-check.test.cjs',
       'quest-celebration.test.cjs', 'quest-super-mystery.test.cjs',
@@ -185,6 +186,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'quest-celebration-preview.html', reason: 'pin-blocked: preview page enumerated with the root pages by the pinned verifier' },
 { file: 'quest-preview.js', reason: 'quest silo subject at the root: shared Quest module loaded by both Solve pages at the slice root path, beside every other quest-* module' },
 { file: 'quest-preview-early.js', reason: 'quest silo subject at the root: the preview fragment parser, split from quest-preview.js so both Solve pages can load it ahead of adult-nav.js, beside every other quest-* module' },
+{ file: 'quest-preview-solved.js', reason: 'quest silo subject at the root: the preview kind=solved seeding (a committed win built through the progression committer), split from quest-preview.js at the size cap, beside every other quest-* module' },
 { file: 'audio-load-retry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Quest transport\'s wedged-load recovery)' },
 { file: 'arrival-phases.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Arrival Phases pins F1-F12 for the Solve subject pages: Count, Word, Shapes)' },
 { file: 'arrival-phases-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Arrival Phases pins for the arithmetic pages and the Power of Ten lesson)' },
@@ -192,6 +194,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'quest-preview-pattern.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the preview kind=pattern state links, split from quest-preview.test.cjs at the size cap)' },
 { file: 'quest-preview-planner.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the preview kind=planner state links for the unified Solve planner, beside the kind=pattern split)' },
 { file: 'quest-preview-catalog.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the preview catalog and the generated dev-config index block, split from quest-preview.test.cjs at the size cap)' },
+{ file: 'quest-preview-solved.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the preview kind=solved state links, split from quest-preview.test.cjs at the size cap, beside the kind=pattern split)' },
 { file: 'floor-discard.test.cjs', reason: 'quest silo suite (floor discard/restore: the Power lesson simulated-discard cases, both operations): root until the dedicated quest silo move, with every other quest suite' },
 // (c) Quest-silo subjects split out of pattern-play.js by the
   // size-cap shrink inside PR #132 (2026-12-25): the quest silo

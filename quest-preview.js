@@ -113,6 +113,14 @@
  * window's last slots, where only deadline pressure can
  * have brought it).
  * Entry-only like solve: capture never names it.
+ *
+ * Added 2026-12-31 (the solved-standing link): kind
+ * `solved` — a fixed ordinary exercise that stands
+ * COMPLETED, its session record a genuine committed win
+ * with its presentation outstanding, re-presented on boot
+ * by the win-replay path. Its seeding lives in
+ * quest-preview-solved.js (split at the size cap).
+ * Entry-only like solve.
  */
 (function (root) {
   'use strict';
@@ -127,6 +135,10 @@
   var Early = root.QuestPreviewEarly ||
     (typeof require === 'function' ? require('./quest-preview-early.js') : null);
   if (!Early) return;
+  /* The solved kind's seeding (quest-preview-solved.js): a
+   * missing module disables only that kind, at its branch. */
+  var Solved = root.QuestPreviewSolved ||
+    (typeof require === 'function' ? require('./quest-preview-solved.js') : null);
 
   var VERSION = Early.VERSION;
   var DEFAULT_SEED = Early.DEFAULT_SEED;
@@ -165,7 +177,7 @@
    * fragment — capturing an untouched reset state yields no
    * fragment at all. */
   /* Kinds whose link names an operation. */
-  var OP_KINDS = { power: true, solve: true, super: true, landing: true, inverse: true, pattern: true, planner: true };
+  var OP_KINDS = { power: true, solve: true, super: true, landing: true, inverse: true, pattern: true, planner: true, solved: true };
 
   /* The trailing optional keys, in canonical order: range,
    * seed, theme — each present only when it differs from the
@@ -250,6 +262,7 @@
     cancellation: { a: 17, b: 6 }
   };
 
+
   /* The fixed problem each kind=landing link commits, per
    * operation, and the first offered move that makes it a
    * landing (verified against the move engines and both
@@ -312,7 +325,8 @@
    * committed as the journey's active ordinary exercise, in the
    * same record shape the progression planner itself writes.
    * deps: { freshSession, createPatternState, powerPair, rand,
-   * createPatternPlayState (kind=pattern only) }. */
+   * createPatternPlayState (kind=pattern only),
+   * commitSolved (kind=solved only) }. */
   function sessionFor(spec, deps) {
     var session = deps.freshSession(false);
     session.pattern = deps.createPatternState();
@@ -342,6 +356,11 @@
     }
     if (spec.kind === 'pattern' && deps.createPatternPlayState) {
       session.patternPlay = seedPatternPlay(spec, deps);
+    }
+    if (spec.kind === 'solved') {
+      /* The solved kind's seeding is quest-preview-solved.js's. */
+      if (!Solved) throw new Error('kind=solved: quest-preview-solved.js did not load');
+      session = Solved.seedSession(session, spec, deps.commitSolved, deps.rand);
     }
     if (spec.kind === 'power') {
       pair = deps.powerPair(spec.operation, { a: 0, b: 0 },
@@ -487,6 +506,7 @@
 
   var api = { VERSION: VERSION, DEFAULT_SEED: DEFAULT_SEED,
     SOLVE_PROBLEMS: SOLVE_PROBLEMS, LANDING_PROBLEMS: LANDING_PROBLEMS,
+    SOLVED_PROBLEMS: Solved ? Solved.SOLVED_PROBLEMS : null,
     mulberry32: mulberry32, parseFragment: parseFragment,
     buildFragment: buildFragment, configFor: configFor,
     sessionFor: sessionFor, planFor: planFor,
@@ -520,6 +540,14 @@
     createPatternPlayState: function () { return PatternState.createState(); },
     powerPair: function (op, prev, range, opts) {
       return Power.powerPair(op, prev, range, opts); },
+    /* kind=solved's committer: quest-preview-solved.js's
+     * commitSession over this page's real progression
+     * modules (the victory ledger, the progression committer
+     * and the Power module's stampFor). */
+    commitSolved: function (input) {
+      return Solved.commitSession({ Progression: Progression, ledger: PV,
+        stampFor: Power.stampFor, patternPlay: root.PatternPlay || null }, input);
+    },
     rand: rand });
   var config = configFor(spec, Profiles);
   var sessionScope = 'counting-worlds:' + Profiles.storageKeyFor(location.pathname) + ':default';

@@ -119,6 +119,8 @@ const PREEXISTING = [
     link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=solve&op=add' },
   { id: 'any-tap-sub', label: 'Any tap is good — fresh subtraction Solve view',
     link: 'https://mathachoo.com/test/cancellation-quest.html#v=1&kind=solve&op=sub' },
+  { id: 'solved-add', label: 'Solved standing — addition, 8 + 5 worked to the finish: the completed board stands (source side empty, 13 on the destination side, the equation answered) with the celebration presented over it and the forward Next in place — a committed win re-presented, as on a return to a finished exercise (no answer flyer or victory narration replays)',
+    link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=solved&op=add' },
   { id: 'super-add', label: 'Super Mystery — promise screen, addition',
     link: 'https://mathachoo.com/test/addition-quest.html#v=1&kind=super&op=add' },
   { id: 'super-sub', label: 'Super Mystery — promise screen, subtraction',
