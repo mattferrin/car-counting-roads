@@ -160,7 +160,25 @@
     document.addEventListener('pointerdown', onTapUnlock);
     function onTapUnlock() {
       if (transport && transport.unlockAudio) {
-        try { transport.unlockAudio(); } catch (e) { /* settles on its own */ }
+        try {
+          /* Clear a refused latch before asking, exactly
+           * as the Solve controllers' and Explore's tap
+           * listeners do (Matt's device report, 2026-12-31):
+           * a pattern visit's own song attempt kicks a
+           * resume at presentation, before any gesture —
+           * when that settles without running it latches
+           * the refusal, and this listener, alone among
+           * the pages' tap unlocks, never cleared it, so
+           * on the subject pages no tap ever unlocked the
+           * context again and the visit's owed song (and
+           * every later sound's unlock) stayed dead for
+           * the visit's whole length. A refusal earned
+           * with no gesture behind it must not outlive
+           * the first real tap. */
+          if (transport.state && transport.state.unlockRefused &&
+              transport.resetUnlock) transport.resetUnlock();
+          transport.unlockAudio();
+        } catch (e) { /* settles on its own */ }
         return;
       }
       ensureAudioCtx();

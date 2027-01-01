@@ -430,7 +430,26 @@ function createClockHeal(hooks) {
      * discards the wedged channel state before any probe
      * runs, so the re-judgement measures fresh channels. */
     function retry(reset) {
-      if (!currentKey) return;
+      if (!currentKey) {
+        /* No exercise stands judged — the pattern visit
+         * before a page's first deal is the standing
+         * case (Matt's device report, 2026-12-31): the
+         * toggle's un-mute there calls this retry, and
+         * returning in silence left the toggle's state
+         * at the 'pending' its un-mute set, wedged on
+         * LOADING for the visit's whole length with the
+         * reset never fired and the context still locked.
+         * The gesture is still owed its reset door; and
+         * with no verdict in existence the toggle lands
+         * back on its standing state — 'ready' is this
+         * module's name for "no failed verdict stands",
+         * which is exactly the visit's truth. */
+        if (reset && deps.onReset) {
+          try { deps.onReset(); } catch (e) { /* the reset reports itself */ }
+          if (toggle) toggle.setJudged('ready');
+        }
+        return;
+      }
       if (reset && deps.onReset) {
         try { deps.onReset(); } catch (e) { /* probes report */ }
       }

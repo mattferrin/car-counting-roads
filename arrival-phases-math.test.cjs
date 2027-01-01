@@ -235,11 +235,54 @@ async function resumeStraightToPlay() {
   t2.close();
 }
 
+/* A PICK STOPS THE SONG (Matt, 2026-12-31, the visit
+ * follow-up): a pattern pick is the visit's quiet signal —
+ * the child needs a way to stop the music that is not
+ * muting the whole app, and a pick is a tap she knows she
+ * can undo. The pick stops the visit's song in the shared
+ * visit machinery (power-of-ten's pick handler); unpicking
+ * does not restart it, and no second pick revives it —
+ * the song never resumes on that visit. (Device report:
+ * before this rule the arithmetic pages' tap-to-end fade
+ * exempted pattern-entry taps wholesale, so a pick left
+ * the music playing.) */
+async function pickStopsSong() {
+  const t = bootEntryCanonical();
+  await visitStands(t);
+  await drainSongs(t);
+  eq(songUnits(t).length, 1, 'pick setup: the song sounds on the entry visit');
+  const unit = songUnits(t)[0];
+  for (let i = 0; i < 60 && !t.d.querySelector('.pattern-play-choice'); i++) {
+    await t.vt.advance(50); await flush();
+  }
+  ok(!!t.d.querySelector('.pattern-play-choice'),
+    'pick setup: the palette stands on the visit');
+  t.d.querySelector('.pattern-play-choice').click();
+  await flush();
+  eq(unit.source.stopped, true, 'a pattern pick stops the visit song');
+  await t.vt.advance(1000); await flush();
+  eq(songUnits(t).length, 1, 'the song does not resume after the pick');
+  const undo = t.d.querySelector('.pattern-play-undo');
+  ok(!!undo, 'pick setup: the Undo button stands after a pick');
+  undo.click();
+  await flush();
+  await t.vt.advance(500); await flush();
+  eq(songUnits(t).length, 1, 'unpicking does not restart the song');
+  const repick = t.d.querySelector('.pattern-play-choice');
+  ok(!!repick, 'pick setup: the palette returns after the unpick');
+  repick.click();
+  await flush();
+  await t.vt.advance(500); await flush();
+  eq(songUnits(t).length, 1, 'a second pick does not revive the song');
+  t.close();
+}
+
 (async () => {
   await entryVisitSong();
   await songEndWaits();
   await postWinVisit();
   await powerQ1Open();
   await resumeStraightToPlay();
+  await pickStopsSong();
   console.log('arrival-phases-math: ' + checks + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

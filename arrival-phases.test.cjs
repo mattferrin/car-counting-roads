@@ -297,6 +297,210 @@ async function shapeEntryVisit() {
   dom.window.close();
 }
 
+/* ================= Visit sound follow-up (2026-12-31) =================
+ * Matt's device report on the landed build, one visit on
+ * the pattern page: (1) the opening song did not play
+ * reliably; (2) a tap on the sound icon did not mute, did
+ * not show muted, and the music turned ON; (3) selecting
+ * a pattern did not stop the music. The drives below pin
+ * the root causes and the new rule (a pick stops the
+ * song) — see the fix sites for the mechanisms. The
+ * locked drives boot Count with the page's FULL script
+ * order (preload + judge included, as served) and an
+ * unlockable context: created suspended, its resume takes
+ * only once the suite says a gesture happened — the iOS
+ * entry shape the fake running context cannot model. */
+const { UnlockableClockCtx } =
+  require('./test-helpers/sound-state-harness.cjs');
+const countFullScripts = ['profiles.js', 'word-quest-settings.js',
+  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
+  'counting-session.js', 'counting-decode.js', 'counting-voices.js',
+  'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
+  'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
+  'quest-songs.js', 'quest-clip-preload.js', 'quest-audio.js', 'celebration-fallback.js',
+  'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
+  'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
+  'quest-pattern-entry.js', 'solve-pattern-host.js', 'count-quest-pattern.js',
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-sound-judge.js',
+  'solve-party.js', 'solve-framing.js',
+  'counting-cars.js', 'counting-alpha.js', 'solve-submit-ledger.js', 'count-entry-display.js', 'count-pad.js',
+  'count-arrival.js', 'count-seed.js', 'solve-stage.js', 'count-next.js', 'solve-session.js', 'count-quest.js']
+  .map(read);
+function bootCountLocked() {
+  UnlockableClockCtx.gesture = false;
+  const dom = new JSDOM(countHtml, {
+    url: 'https://mathachoo.com/test/count-quest.html',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  dom.window.Math.random = () => 0;
+  dom.window.AudioContext = UnlockableClockCtx;
+  dom.window.fetch = fakeFetch;
+  for (const src of countFullScripts) dom.window.eval(src);
+  return dom;
+}
+const anySongSources = (from) => {
+  const out = [];
+  for (const ctx of FakeAudioContext.instances.slice(from || 0)) {
+    for (const s of ctx.sources) {
+      if (s.buffer && String(s.buffer.__file).includes('lets-find-out-why')) out.push(s);
+    }
+  }
+  return out;
+};
+const startedSongs = (from) => anySongSources(from).filter((s) => s.started);
+function pointerdown(dom, el) {
+  el.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true }));
+}
+async function lockedVisitStands(dom, from) {
+  const doc = dom.window.document;
+  await until(() => visitStands(doc) && doc.querySelector('.pattern-play-choice'),
+    'the locked entry visit stands with its palette');
+  /* The visit's attempt gets its whole defer window to die
+   * against the locked context (2500 ms from its buffer):
+   * what remains owed after this is the owed attempt the
+   * first real unlock is supposed to rescue. */
+  await new Promise((r) => setTimeout(r, 3200));
+  eq(startedSongs(from).length, 0,
+    'locked visit: the song cannot sound before a gesture');
+  return doc;
+}
+
+/* Symptom 1, subject pages: the rescue itself was dead.
+ * The visit attempt's own resume kick settles without
+ * running and latches the transport's unlock refusal;
+ * the subject pages' tap unlock never cleared that latch
+ * (the arithmetic pages' and Explore's tap listeners
+ * do), so no tap ever unlocked the context and the owed
+ * song never retried. A plain background tap — no button,
+ * no command — must unlock and start it. */
+async function countVisitRescue() {
+  const from = FakeAudioContext.instances.length;
+  const dom = bootCountLocked();
+  const doc = await lockedVisitStands(dom, from);
+  UnlockableClockCtx.gesture = true;
+  pointerdown(dom, doc.getElementById('celebrate-banner'));
+  await until(() => startedSongs(from).some((s) => s.live),
+    'the owed song starts on the first background tap');
+  ok(true, 'symptom 1: a background tap unlocks and the visit song starts');
+  dom.window.close();
+}
+
+/* Symptom 2, subject pages: the toggle tap on a locked
+ * visit must never turn the music ON (the owed retry is
+ * gated on the gesture not being a button tap), the mute
+ * lands as muted, and an un-mute during the visit — when
+ * the judge has no exercise to judge yet — still fires
+ * its reset and settles the face instead of wedging at
+ * LOADING over a still-locked context. */
+async function countVisitToggle() {
+  const from = FakeAudioContext.instances.length;
+  const dom = bootCountLocked();
+  const doc = await lockedVisitStands(dom, from);
+  const btn = doc.getElementById('sound-toggle');
+  UnlockableClockCtx.gesture = true;
+  pointerdown(dom, btn);
+  btn.click();
+  await new Promise((r) => setTimeout(r, 1200));
+  eq(startedSongs(from).length, 0,
+    'symptom 2: the toggle tap never starts the visit song');
+  eq(btn.dataset.soundState, 'muted',
+    'symptom 2: the mute tap lands as muted on the face');
+  pointerdown(dom, btn);
+  btn.click();
+  await new Promise((r) => setTimeout(r, 1200));
+  eq(btn.dataset.soundState, 'ready',
+    'symptom 2: an un-mute during the visit settles — no LOADING wedge');
+  eq(startedSongs(from).length, 0,
+    'symptom 2: the un-mute does not start the visit song either');
+  dom.window.close();
+}
+
+/* The pick as the visit's quiet signal, locked case: the
+ * pick's own tap must not start the owed song on its way
+ * to registering, and once a pick has been made the owed
+ * song is spent — a later re-lock and background tap
+ * cannot resurrect it on that visit. */
+async function countVisitPickGate() {
+  const from = FakeAudioContext.instances.length;
+  const dom = bootCountLocked();
+  const doc = await lockedVisitStands(dom, from);
+  UnlockableClockCtx.gesture = true;
+  const pick = doc.querySelector('.pattern-play-choice');
+  pointerdown(dom, pick);
+  pick.click();
+  await new Promise((r) => setTimeout(r, 900));
+  eq(startedSongs(from).length, 0,
+    'pick gate: the pick tap does not start the owed song');
+  ok(!doc.querySelector('.pattern-play-choice') ||
+     !!doc.querySelector('.pattern-play-undo'),
+    'pick gate: the pick registered');
+  for (const ctx of FakeAudioContext.instances.slice(from)) {
+    if (ctx.suspend) ctx.suspend();
+  }
+  pointerdown(dom, doc.getElementById('celebrate-banner'));
+  await new Promise((r) => setTimeout(r, 1500));
+  eq(startedSongs(from).length, 0,
+    'pick gate: no resurrection after the pick — the owed song is spent');
+  dom.window.close();
+}
+
+/* A PICK STOPS THE SONG (Matt, 2026-12-31): with the song
+ * sounding on the visit, a palette pick stops it (the
+ * shared pick handler in power-of-ten.js — one place, all
+ * four Solve pages); unpicking does not restart it and a
+ * second pick does not revive it. */
+async function countPickStopsSong() {
+  const from = FakeAudioContext.instances.length;
+  const dom = bootCount('https://mathachoo.com/test/count-quest.html', null);
+  const doc = dom.window.document;
+  await spritesReady(dom);
+  await until(() => liveSong(from).length === 1, 'pick: the song sounds on the visit');
+  await until(() => doc.querySelector('.pattern-play-choice'), 'pick: the palette stands');
+  const song = liveSong(from)[0];
+  doc.querySelector('.pattern-play-choice').click();
+  await flush();
+  eq(song.stopped, true, 'pick: a pattern pick stops the visit song (Count)');
+  eq(liveSong(from).length, 0, 'pick: no song audio remains on the air (Count)');
+  doc.querySelector('.pattern-play-undo').click();
+  await new Promise((r) => setTimeout(r, 400));
+  eq(songSources(from).length, 1, 'pick: unpicking does not restart the song (Count)');
+  const repick = doc.querySelector('.pattern-play-choice');
+  ok(!!repick, 'pick: the palette returns after the unpick (Count)');
+  repick.click();
+  await new Promise((r) => setTimeout(r, 400));
+  eq(songSources(from).length, 1, 'pick: a second pick does not revive the song (Count)');
+  dom.window.close();
+}
+
+async function wordPickStopsSong() {
+  const { dom, doc, sounded, sources } = bootWord(planSeed('words'));
+  await until(() => songOf(sounded).length === 1, 'pick: the song sounds on the Word visit');
+  await until(() => doc.querySelector('.pattern-play-choice'), 'pick: the Word palette stands');
+  const song = sources.find((s) => s.buffer && /lets-find-out-why/.test(s.buffer.__url));
+  doc.querySelector('.pattern-play-choice').click();
+  await flush();
+  eq(song.stopped, true, 'pick: a pattern pick stops the visit song (Word)');
+  doc.querySelector('.pattern-play-undo').click();
+  await new Promise((r) => setTimeout(r, 400));
+  eq(songOf(sounded).length, 1, 'pick: unpicking does not restart the song (Word)');
+  dom.window.close();
+}
+
+async function shapePickStopsSong() {
+  const from = FakeAudioContext.instances.length;
+  const dom = bootShape(planSeed('shapes'));
+  const doc = dom.window.document;
+  await until(() => startedSongs(from).some((s) => s.live),
+    'pick: the song sounds on the Shapes visit');
+  await until(() => doc.querySelector('.pattern-play-choice'), 'pick: the Shapes palette stands');
+  const song = startedSongs(from).find((s) => s.live);
+  doc.querySelector('.pattern-play-choice').click();
+  await flush();
+  eq(song.stopped, true, 'pick: a pattern pick stops the visit song (Shapes)');
+  eq(startedSongs(from).filter((s) => s.live).length, 0,
+    'pick: no song audio remains on the air (Shapes)');
+  dom.window.close();
+}
+
 (async () => {
   await countEntryVisit(null, 'Count bare entry');
   await countEntryVisit(planSeed('counting'), 'Count handoff landing');
@@ -305,5 +509,11 @@ async function shapeEntryVisit() {
   await countSoundFailed();
   await wordEntryVisit();
   await shapeEntryVisit();
+  await countVisitRescue();
+  await countVisitToggle();
+  await countVisitPickGate();
+  await countPickStopsSong();
+  await wordPickStopsSong();
+  await shapePickStopsSong();
   console.log('arrival-phases: ' + checks + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });
