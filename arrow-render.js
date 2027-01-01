@@ -26,6 +26,19 @@
  * draw-on (the inverse's riding dot, the word trace's
  * staggered hops) takes headFragment and the head's share
  * of the dash length, and keeps its own timing.
+ *
+ * THE one arrow ink (INK, below): a deep violet — the
+ * app's own Power purple (#6633a1, power-of-ten.css's
+ * --power-purple), chosen 2026-12-31 when the inverse
+ * arrows were made prominent and moved into the exercise:
+ * clearly distinct from the blue cars (#1668d6) and the
+ * gold cars (#c98a04) the arrows point between, distinct
+ * from every place-value digit hue (tens blue, ones
+ * orange, hundreds magenta), and strong against the cream
+ * boards and the green strips. Stylesheets cannot read
+ * this constant, so a consumer's sheet carries the same
+ * value as its --arrow-ink token; the inverse live-arrows
+ * suite pins the two together.
  */
 (function (/** @type {*} */ root, /** @type {function(): *} */ factory) {
   var api = factory();
@@ -91,5 +104,9 @@
     return { d: d + head.d, len: len };
   }
 
-  return { headFragment: headFragment, quadD: quadD, polyD: polyD };
+  /* The shared arrow ink (see the header): deep violet,
+   * the app's Power purple. */
+  var INK = '#6633a1';
+
+  return { headFragment: headFragment, quadD: quadD, polyD: polyD, INK: INK };
 });

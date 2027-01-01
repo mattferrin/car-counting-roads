@@ -1,5 +1,17 @@
 .iv-locked :is(#super-mystery,#normal-mystery,.regroup-mystery) { display:none!important }
-.iv-board { --line:clamp(26px,3.2svh,31px); container-type:inline-size }
+.iv-board { --line:clamp(26px,3.2svh,31px); container-type:inline-size;
+  /* The one arrow ink (arrow-render.js's INK, the shared
+   * arrow construction's colour): deep violet, the app's
+   * Power purple — distinct from the blue and gold cars
+   * the arrows point between and from every place-value
+   * digit hue, strong on the cream boards and green
+   * strips. Every DRAWN arrow on this board — the live
+   * hops and directs during play and the replay's
+   * arrows after — takes this token; no drawn arrow
+   * carries its own colour. (The travel path's guidance
+   * line is not a drawn arrow: it keeps its settled
+   * slate, pinned at rest by inverse-colour-resting.) */
+  --arrow-ink:#6633a1 }
 .iv-board .garage-floor .grid { position:relative; top:0!important; bottom:auto!important; min-height:0 }
 .iv-board .garage-floor {margin:0!important; padding:0!important}
 .iv-board .count-lane {width:57%; margin:0 0 0 auto; padding:0; background:transparent; height:59px}
@@ -237,8 +249,10 @@
 @media(prefers-reduced-motion:reduce) {
   .iv-dancing .iv-dance-a,.iv-dancing .iv-dance-b {animation:none}
 }
-/* End replay arrows (Matt, 2026-12-27 rethink, supersedes the
- * PR #167 movement choreography): the board NEVER moves and
+/* The drawn arrows — live during play and in the end
+ * replay (Matt, 2026-12-27 rethink, supersedes the
+ * PR #167 movement choreography; live drawing added
+ * 2026-12-31): the board NEVER moves and
  * nothing dims — a glowing dot travels in an overlay inside
  * each lane and DRAWS arrows as the song sings. Each phrase
  * draws one little hop-arrow beside the sequence column, the hops
@@ -266,19 +280,24 @@
  * out to pale outlines. */
 .iv-arrows {position:absolute; inset:0; width:100%; height:100%;
   pointer-events:none; z-index:5; overflow:visible}
-.iv-arrows path {fill:none; stroke:#325f76; stroke-linecap:round;
+.iv-arrows path {fill:none; stroke:var(--arrow-ink); stroke-linecap:round;
   stroke-linejoin:round}
-.iv-arrows .iv-arrow-hop {stroke-width:3.5; opacity:.8}
-.iv-arrows .iv-arrow-direct {stroke-width:5}
+/* Prominence (Matt, 2026-12-31): the arrows teach, so they
+ * carry at full strength — a heavier hop than the old
+ * 3.5px at .8, a heavier direct over it — in the one ink. */
+.iv-arrows .iv-arrow-hop {stroke-width:4.5}
+.iv-arrows .iv-arrow-direct {stroke-width:6}
 .iv-arrows .iv-arrow-soft {opacity:.6}
-.iv-arrows .iv-dot {fill:#f2b234; stroke:#fff; stroke-width:1.5;
-  filter:drop-shadow(0 0 5px #f2b234)}
+.iv-arrows .iv-dot {fill:var(--arrow-ink); stroke:#fff; stroke-width:1.5;
+  filter:drop-shadow(0 0 5px var(--arrow-ink))}
 .iv-arrows-done {transition:opacity .85s ease; opacity:0}
 /* The glow a landing lights on its number: a halo AROUND the
  * pill, painted by box-shadow alone — the term's background
  * (its colouring) and transform (its shift) are untouched, so
- * a glowing number is a coloured number, exactly as resting. */
-.iv-glow {box-shadow:0 0 0 2px #f2b234, 0 0 14px 3px #f2b23488}
+ * a glowing number is a coloured number, exactly as resting.
+ * The halo wears the arrow ink, so a landing's light and the
+ * arrow that drew to it read as one gesture. */
+.iv-glow {box-shadow:0 0 0 2px var(--arrow-ink), 0 0 14px 3px #6633a188}
 /* The strip medallion's fly-off clone: fixed at the medallion's
  * rect, animated to the earned stamp's celebration home. */
 .iv-medal-fly {position:fixed; z-index:200; pointer-events:none; margin:0}

@@ -235,6 +235,110 @@
      * never fires it. */
     const stageStartHook = hooks && hooks.onStageStart ? hooks.onStageStart : null;
     let done = false, restoring = false, current, replay;
+    /* ===== The LIVE arrows: the replay's hop and direct
+     * arrows, drawn DURING the exercise (Matt, 2026-12-31,
+     * from his Drop 4 play of this pair) =====
+     * The stage already sings its teaching during play —
+     * the direction phrase ("Now we go up / down") sounds
+     * before every counted beat and the label ("Addition
+     * goes up") at the stage's end — but until now the
+     * arrows those phrases name were drawn only by the
+     * completed board's Speak replay, so the moment they
+     * illustrate passed unpointed. The live arrows close
+     * that: beat() draws the beat's hop in the live lane as
+     * its car travels and its counting word sounds, and
+     * move() draws the stage's direct arrow as its label
+     * is about to sing. They are the replay's own arrows —
+     * the one draw path (drawArrow), the one geometry
+     * (arrowPoint / arrowPeakLimits / ARROW_DIR), the one
+     * ink (arrow-render.js's INK, carried as --arrow-ink
+     * in inverse-quest.css) — never a per-moment fork.
+     * They follow the VISIBLE action, never the audio:
+     * a muted or silent move draws them on the same beats
+     * (the phrase moment releases at once when it cannot
+     * sound, and the beat — and its arrow — proceed), and
+     * under reduced motion they appear whole, like the
+     * replay's reduced form. A resumed stage redraws its
+     * played beats whole (beatRest), and a board restored
+     * at its second stage redraws the first stage's whole
+     * picture (ensureFirstLanePicture), so a return never
+     * loses the chain. The Speak replay keeps its own
+     * discipline over them: its start clears every overlay
+     * and redraws from scratch in sync with the song, so
+     * a live arrow is never left over stale into a replay.
+     * livePos is the dot's standing value per operation,
+     * seeded by start() at each stage's start corner. */
+    let liveArrows = { timers: [], handles: [], dead: false };
+    const livePos = { addition: null, cancellation: null };
+    function liveLane(op) {
+      return board.querySelector('.iv-lane[data-op="' + op + '"]');
+    }
+    function drawLiveHop(op, fromValue, toValue, instant) {
+      const laneEl = liveLane(op);
+      if (!laneEl) return;
+      const from = arrowPoint(laneEl, fromValue);
+      const to = arrowPoint(laneEl, toValue);
+      if (!from || !to) return;
+      const limits = arrowPeakLimits(laneEl);
+      drawArrow(liveArrows, laneEl, from, to, {
+        hero: false, bow: 7, dir: ARROW_DIR[op],
+        peakMax: limits.peakMax, peakMin: limits.peakMin,
+        duration: instant ? 0 : ARROW_HOP_MS
+      });
+    }
+    function drawLiveDirect(op, instant) {
+      const laneEl = liveLane(op);
+      if (!laneEl) return;
+      laneEl.querySelectorAll('.iv-arrow-hop').forEach(
+        p => p.classList.add('iv-arrow-soft'));
+      const from = arrowPoint(laneEl, arrowStartOf(op));
+      const to = arrowPoint(laneEl, arrowEndOf(op));
+      if (!from || !to) return;
+      const limits = arrowPeakLimits(laneEl);
+      drawArrow(liveArrows, laneEl, from, to, {
+        hero: true, bow: 34, dir: ARROW_DIR[op],
+        peakMax: limits.peakMax, peakMin: limits.peakMin,
+        duration: instant ? 0 : 1500
+      });
+    }
+    /* One stage's whole live picture, drawn whole: its
+     * hop chain in landing order, softened behind its
+     * direct arrow — the replay's end picture for that
+     * lane, in the live ink. */
+    function drawLivePicture(op) {
+      let pos = arrowStartOf(op);
+      for (const value of songLandings(op)) {
+        if (value !== pos) drawLiveHop(op, pos, value, true);
+        pos = value;
+      }
+      drawLiveDirect(op, true);
+    }
+    /* A board that arrives already at its second stage
+     * (a reload mid-pair) rebuilds the first stage's rows
+     * in mount, but its arrows were never drawn in this
+     * page: redraw that stage's picture whole at the
+     * first live moment that notices it missing. A board
+     * that played its first stage here already wears the
+     * overlay, so this is a no-op there. */
+    function ensureFirstLanePicture() {
+      if (!second) return;
+      const firstOp = add ? 'cancellation' : 'addition';
+      const laneEl = liveLane(firstOp);
+      if (!laneEl || laneEl.querySelector('svg.iv-arrows')) return;
+      if (!laneEl.querySelector('.iv-row')) return;
+      drawLivePicture(firstOp);
+    }
+    /* Teardown of the live arrows' own state: in-flight
+     * draws stop (their frames read this state's dead
+     * flag, the same guard the replay's state carries)
+     * and the reveal's pending settle redraw is cancelled.
+     * The overlays themselves are lane children and go
+     * with the lanes in remove(). */
+    function dropLiveArrows() {
+      liveArrows.dead = true;
+      liveArrows.timers.forEach(clearTimeout);
+      liveArrows = { timers: [], handles: [], dead: false };
+    }
     let layoutFrame = 0;
     let revealed = false, flown = false;
     let flights = [];
@@ -334,6 +438,9 @@
       });
     }
     function start() {
+      /* The live arrows' dot stands at this stage's start
+       * corner (the exercise's own starting value). */
+      livePos[add ? 'addition' : 'cancellation'] = exercise.a;
       document.body.classList.add('iv-playing');
       document.body.classList.toggle('iv-locked', !second || preview);
       board.dataset.inverseStage = second ? '2' : '1';
@@ -427,6 +534,16 @@
       const i = add ? beat.after.left - 11 : beat.after.left - 10;
       const {blue, gold, upper, lower, cross} = routes[i];
       append(beat.after);
+      /* The beat's hop arrow draws NOW, in the live lane,
+       * as the car below travels and the counting word
+       * sounds — the phrase that cued this beat ("Now we
+       * go up / down") names exactly this hop. Reduced
+       * motion draws it whole. */
+      ensureFirstLanePicture();
+      const liveOp = add ? 'addition' : 'cancellation';
+      if (livePos[liveOp] != null && livePos[liveOp] !== beat.after.left)
+        drawLiveHop(liveOp, livePos[liveOp], beat.after.left, reduced());
+      livePos[liveOp] = beat.after.left;
       const moving = car(board, 'right', i, 100);
       gold.classList.add('iv-empty');
       lower.classList.add('iv-old');
@@ -472,6 +589,14 @@
       const i = add ? beat.after.left - 11 : beat.after.left - 10;
       const {blue, gold, upper, lower, cross} = routes[i];
       append(beat.after);
+      /* A restored beat's hop stands whole, exactly as
+       * the live beat left it — the chain a return finds
+       * is the chain that was drawn. */
+      ensureFirstLanePicture();
+      const liveOp = add ? 'addition' : 'cancellation';
+      if (livePos[liveOp] != null && livePos[liveOp] !== beat.after.left)
+        drawLiveHop(liveOp, livePos[liveOp], beat.after.left, true);
+      livePos[liveOp] = beat.after.left;
       gold.classList.add('iv-empty');
       lower.classList.add('iv-old');
       if (add) {
@@ -601,6 +726,30 @@
        * the board exactly as coloured here. */
       colourSettledAt = Date.now() + colouringMs();
       startDance();
+      /* The live arrows were drawn at the rows' counting
+       * places; the compare shift above moves every pill
+       * by its value offset as the colouring lands, so the
+       * live picture's points go stale under it. Clear it
+       * as the shift begins — the colouring is the show
+       * for its own seconds, as it has always been — and
+       * when the colouring has fully landed
+       * (colourSettledAt, the same stamp both dances gate
+       * on) redraw the whole live picture whole at the
+       * shifted places: both lanes, each hop chain
+       * softened behind its direct, the replay's end
+       * picture standing exact on the coloured board for
+       * the rest of the celebration. A replay dance that
+       * has already taken the arrows over (arrowDance
+       * live) owns them instead: it cleared these overlays
+       * at its start and redraws on the song's own
+       * schedule, so this redraw stands down. */
+      board.querySelectorAll('svg.iv-arrows').forEach(svg => svg.remove());
+      liveArrows.timers.push(setTimeout(() => {
+        if (arrowDance) return;
+        board.querySelectorAll('svg.iv-arrows').forEach(svg => svg.remove());
+        drawLivePicture('addition');
+        drawLivePicture('cancellation');
+      }, Math.max(0, colourSettledAt - Date.now())));
     }
     function complete() {
       reveal();
@@ -1184,7 +1333,11 @@
         ? requestAnimationFrame : cb => setTimeout(() => cb(performance.now()), 16);
       const t0 = performance.now();
       const frame = now => {
-        if (state !== arrowDance) return;
+        /* The state's own dead flag, not the replay's
+         * identity: the live arrows (above) drive this
+         * same draw path with their own state, and each
+         * state's draws stop when ITS owner stops it. */
+        if (state.dead) return;
         const t = Math.min(1, (now - t0) / opts.duration);
         path.style.strokeDashoffset = String((len + headLen) * (1 - t));
         const p = pointAt((len + headLen) * t);
@@ -1281,7 +1434,7 @@
         timers: [], handles: [], counts: {},
         pos: { addition: arrowStartOf('addition'),
           cancellation: arrowStartOf('cancellation') },
-        heldGlow: null, done: false, reduced: reducedMotion
+        heldGlow: null, done: false, dead: false, reduced: reducedMotion
       };
       if (reducedMotion) {
         /* Fully drawn, dotless, at once; the arrows then rest
@@ -1354,6 +1507,7 @@
           board.querySelectorAll('.iv-arrows').forEach(svg => svg.remove());
         return;
       }
+      state.dead = true;
       arrowDance = null;
       state.timers.forEach(clearTimeout);
       state.handles.forEach(handle => {
@@ -1656,6 +1810,22 @@
       view.finish();
       view.clearDirections(...nums);
       const settled = plan.beats[plan.beats.length - 1].after;
+      /* The FIRST stage is complete the moment its last
+       * beat lands: draw its direct arrow NOW, while the
+       * controller sings the stage's label (its very next
+       * step after this move returns) — the label names
+       * the whole jump the direct arrow draws, and no
+       * shift ever moves this stage's pills, so the arrow
+       * lands exact and stands through the second stage.
+       * The pair's second stage draws no direct here: its
+       * completion is the reveal below, whose shift would
+       * glide the pills out from under a just-drawn arrow
+       * — a mis-pointing arrow is worse than a later one,
+       * so the second stage's direct arrives with the
+       * settled redraw in reveal(), on the coloured board
+       * it points at. */
+      if (!second && !settled.right)
+        drawLiveDirect(add ? 'addition' : 'cancellation', reduced());
       /* The pair is complete the moment its last beat lands:
        * reveal NOW, at the earliest opportunity, instead of
        * when the win sequence (celebrate() -> setPhase) gets
@@ -1686,6 +1856,7 @@
       },
       remove() {
         stopDance(false);
+        dropLiveArrows();
         if (replayRestartTimer) {
           clearTimeout(replayRestartTimer);
           replayRestartTimer = 0;
