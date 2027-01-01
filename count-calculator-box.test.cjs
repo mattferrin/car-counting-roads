@@ -20,14 +20,28 @@
  * bar's own copy of the slots is gone — stacked over the
  * real question ("How many?" over the counted things),
  * the bar showed a "?"-only box that asked nothing. The
- * strip is now the entry display's ONLY host while the
- * question is open; the bar receives the display at the
- * reveal alone (the committed answer, with the number
- * ribbon behind it). What this suite pinned as strip ==
- * equation at every step is now pinned as the new
- * contract: while asking, the strip carries the slots
- * and the bar's equation is hidden and empty; at the
- * reveal, both hosts carry the answer.
+ * strip is the entry display's only host while the
+ * question is open, and the reveal lives in the
+ * QUESTION BOX (PR #400): the committed answer stands
+ * there with the number ribbon behind it, and the bar's
+ * shell renders no box in any encoding state (PR #405).
+ * What this suite pinned as strip == equation at every
+ * step is now pinned as the hosts' contract: while
+ * asking, the strip carries the slots and the bar's
+ * equation is hidden and empty; at the reveal, the
+ * strip and the question box's reveal host carry the
+ * answer.
+ *
+ * Refined (Matt, 2026-12-31): the reveal COMPLETES the
+ * question, never replaces it — everywhere else in the
+ * app the question stays standing and the answer fills
+ * it (the arithmetic equation keeps its operands and
+ * the answer fills its slot; the gapped word stays and
+ * becomes whole). So at the reveal "How many?" STAYS
+ * in the box, small above, and her number joins it big
+ * beneath: hierarchy by size, not by eviction. The box
+ * wears its answered state (cq-answered) for exactly
+ * the states where the reveal stands.
  *
  * Two of his constraints ride along, pinned here:
  *  - the box is a FRAME, not a shrink: the keys keep
@@ -68,9 +82,10 @@ const revealSlots = (doc) => slotsOf('#question-reveal', doc);
  * is open the strip alone carries the slots — the bar's
  * equation is hidden and empty, so the page carries
  * exactly one "?" (the strip's). At the reveal the
- * answer stands in the QUESTION BOX's reveal host, in
- * the prompt's place, and the strip carries it too; the
- * bar stays hidden and empty in EVERY state. And the
+ * answer stands in the QUESTION BOX's reveal host, under
+ * the prompt — which stays standing, small above it —
+ * and the strip carries it too; the bar stays hidden
+ * and empty in EVERY state. And the
  * bar's SHELL renders no box in any of these states
  * either (Matt's device verdict on the reveal build:
  * the emptied card still stood over the question; with
@@ -89,8 +104,12 @@ function syncEq(doc, step, revealed) {
       'strip == question reveal at the reveal: ' + step + ' (text and slot class, in order)');
     eq(doc.getElementById('question-reveal').hidden, false,
       'the question box stands the answer at the reveal: ' + step);
-    eq(doc.getElementById('question-prompt').hidden, true,
-      'the prompt gives way to the answer at the reveal: ' + step);
+    eq(doc.getElementById('question-prompt').hidden, false,
+      'the question STAYS standing at the reveal — the answer completes it, nothing is evicted: ' + step);
+    eq(doc.getElementById('question-prompt').textContent, 'How many?',
+      'the standing line is the question itself: ' + step);
+    ok(doc.getElementById('question-box').classList.contains('cq-answered'),
+      'the box wears its answered state at the reveal — the question small above, the number dominant: ' + step);
   } else {
     deep(revealSlots(doc), [],
       'the question reveal carries no slots while asking: ' + step);
@@ -98,6 +117,8 @@ function syncEq(doc, step, revealed) {
       'the question reveal is hidden while asking: ' + step);
     eq(doc.getElementById('question-prompt').hidden, false,
       'the prompt stands while asking: ' + step);
+    ok(!doc.getElementById('question-box').classList.contains('cq-answered'),
+      'the box wears no answered state while asking — the question stands at its asking size: ' + step);
   }
 }
 function served(doc) { return doc.querySelectorAll('#quantity-zone .cq-car').length; }
@@ -259,6 +280,34 @@ function advance(dom) {
    * flag and the empty card would stand again. */
   ok(/\.eqbar\[hidden\] \{ display: none; \}/.test(cq),
     'shell: the bar\u2019s hidden flag has its display rule in count-quest.css');
+
+  /* The reveal's hierarchy, as the sheets express it
+   * (Matt, 2026-12-31): the question shrinks, the number
+   * dominates — by SIZE, never by eviction. The asking
+   * prompt stands at its declared size; in the box's
+   * answered state the same line stands smaller; the
+   * revealed number wears the equation's own revealed
+   * size, 1.8em over the base sheet's equation clamp —
+   * at the clamp's floor that is 1.8 × 28px, more than
+   * three times the standing question line, so the
+   * number is dominant at every viewport in the range. */
+  const baseSheet = fs.readFileSync(path.join(__dirname, 'counting-base.css'), 'utf8');
+  const askPrompt = /\.cq-question-prompt \{[^}]*font-size: (\d+)px/.exec(cq);
+  ok(askPrompt, 'sizes: the asking question line declares its size');
+  const answeredPrompt =
+    /\.cq-question\.cq-answered \.cq-question-prompt \{[^}]*font-size: (\d+)px/.exec(cq);
+  ok(answeredPrompt, 'sizes: the answered state declares the standing question small');
+  ok(Number(answeredPrompt[1]) < Number(askPrompt[1]),
+    'sizes: the answered question line (' + answeredPrompt[1] +
+    'px) stands smaller than the asking one (' + askPrompt[1] + 'px)');
+  const revealedRule = /\.equation \.q\.revealed \{[^}]*font-size: ([\d.]+)em/.exec(cq);
+  ok(revealedRule, 'sizes: the revealed number declares its size in the equation\u2019s ems');
+  const eqBase = /\.equation \{\s*font-size: clamp\((\d+)px,/.exec(baseSheet);
+  ok(eqBase, 'sizes: the equation base declares its clamp floor');
+  const revealedMin = Number(revealedRule[1]) * Number(eqBase[1]);
+  ok(revealedMin >= 3 * Number(answeredPrompt[1]),
+    'sizes: the number dominates — at its narrowest it renders ' + revealedMin +
+    'px against the standing question\u2019s ' + answeredPrompt[1] + 'px, three times over');
 
   /* ---- containment arithmetic (Matt's device verdict,
    * 2026-12-30; the full-width Enter and the restored
