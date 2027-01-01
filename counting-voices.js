@@ -143,7 +143,7 @@
     var phrases = {};   // voice:kind -> AudioBuffer | null
     var phraseLoads = {};
     var sources = [], timers = []; // live sources / pacing timers, for stop()
-    var info = { sprites: 'idle', lastPlan: null };
+    var info = { sprites: 'idle', lastPlan: null }; var sounded = false; // any buffer ever started here — a silent settle's wedge test (Repro 19)
     function note() { report({ sprites: info.sprites, lastPlan: info.lastPlan }); }
 
     function capable() {
@@ -317,7 +317,7 @@
           sources.push(src);
           src.onended = finish;
           src.start();
-          onSound(); // demonstrated playback (Repro 13): the judge's heal feed
+          sounded = true; onSound(); // demonstrated playback (Repro 13): the judge's heal feed
           if (onStart) onStart();
           /* Watchdog: a source whose context is interrupted
            * mid-play may never fire onended; the buffer's
@@ -366,7 +366,7 @@
       later: later, chantReady: chantReady, notePlan: notePlan, loadSprites: loadSprites,
       spriteReady: spriteReady, audioClock: audioClock,
       manifestMs: manifestMs,
-      spritesReady: function () { return !!(sprites.boy && sprites.girl); }, info: function () { return info; } };
+      spritesReady: function () { return !!(sprites.boy && sprites.girl); }, info: function () { return info; }, everSounded: function () { return sounded; }, spriteMissing: function () { return sprites.boy === null || sprites.girl === null; } };
   }
 
   /* The speech policy: chant runs and the one response,
@@ -374,7 +374,7 @@
   function create(deps) {
     deps = deps || {};
     var soundOn = deps.soundOn || function () { return true; };
-    var getToken = deps.chantToken || function () { return 0; };
+    var getToken = deps.chantToken || function () { return 0; }; var onSilentSettle = deps.onSilentSettle || function () {}; // a silent march's settle report (Repro 19), owned by the page's sound judge
     var transport = createTransport(deps);
     var capable = transport.capable, ensureCtx = transport.ensureCtx;
     var warm = transport.warm, slice = transport.slice;
@@ -402,7 +402,7 @@
     var chant = ChantApi ? ChantApi.create({
       transport: transport, beginUtterance: beginUtterance, alive: alive,
       soundOn: soundOn, ensureCtx: ensureCtx, warm: warm,
-      playBuffer: playBuffer, slice: slice, later: later, chantReady: chantReady
+      playBuffer: playBuffer, slice: slice, later: later, chantReady: chantReady, onSilentSettle: onSilentSettle
     }) : null;
     var runPlan = chant ? chant.runPlan : function (s, token, plan, a, b, cbs) { if (cbs && cbs.done) cbs.done(); };
     var speakChantFor = chant ? chant.speakChantFor : function (t, n, a, b, cbs) { if (cbs && cbs.done) cbs.done(); };

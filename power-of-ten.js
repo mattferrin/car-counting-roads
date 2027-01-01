@@ -1539,19 +1539,43 @@
       var farBoxes = extras.map(calloutBoxOf).filter(function (b) { return !!b; });
       if (gridBox) drawCalloutArrows(seat, gridBox, farBoxes, animate);
     }
-    /* A callout target's box: the green box the moment
-     * draws around a group of the ten's cars — the cars'
-     * own rect with the box's pad (boxAround draws at 5,
-     * the settle's outer ring at 11; 6 lands the arrow's
-     * tip on the outline either way). */
+    /* A callout target's box — and Matt's hard geometry
+     * rule (2027-01-01, the 9 + 7 settle): an arrow draws
+     * BETWEEN items; its end, and the head pencilled
+     * there, stop AT the target box's outer edge with a
+     * hair of empty space, never crossing or painting
+     * over the outline. So a target is the ACTUAL outline
+     * the moment drew — a live ten-box whose target is
+     * this group (pad 5, or 11 for the settle's outer
+     * ring) — not an approximation of it; without a live
+     * box, the cars' rect at the standard pad 5. Every
+     * tip then sits CALLOUT_GAP beyond that edge: the
+     * head lies along the arc behind the tip, and the
+     * dot (radius 5) parks on the tip while the head
+     * draws, so 5 is the hair that keeps even the pencil
+     * off the line. */
+    var CALLOUT_GAP = 5;
     function calloutBoxOf(group) {
       var r = rectOf(group);
       if (!r || !r.width) return null;
-      var p = 6;
-      return { left: r.left - p, right: r.right + p, top: r.top - p,
-        bottom: r.bottom + p, width: r.width + 2 * p,
-        height: r.height + 2 * p, cx: r.left + r.width / 2,
-        cy: r.top + r.height / 2 };
+      var pad = 5;
+      for (var i = boxSpecs.length - 1; i >= 0; i--) {
+        var s = boxSpecs[i];
+        if (s.target && s.target.length === group.length &&
+            s.el.classList && s.el.classList.contains('power-ten-tenbox') &&
+            group.every(function (el) { return s.target.indexOf(el) >= 0; })) {
+          pad = s.pad || 5;
+          break;
+        }
+      }
+      return outlineRect({ left: r.left - pad, right: r.right + pad,
+        top: r.top - pad, bottom: r.bottom + pad,
+        width: r.width + 2 * pad, height: r.height + 2 * pad });
+    }
+    function outlineRect(r) {
+      return { left: r.left, right: r.right, top: r.top,
+        bottom: r.bottom, width: r.width, height: r.height,
+        cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
     }
     /* One smooth arc from a start point to a tip, bowed
      * toward the floor side of its travel (the empty side
@@ -1573,7 +1597,7 @@
      * edge route and never across the board's face. */
     function calloutRoadArc(from, box) {
       var W = { x: box.right + 30, y: box.cy };
-      var tip = { x: box.right + 2, y: box.cy };
+      var tip = { x: box.right + CALLOUT_GAP, y: box.cy };
       return [
         { from: from, to: W, ctrl: {
           x: Math.max(from.x, W.x) + 16, y: (from.y + W.y) / 2 } },
@@ -1588,10 +1612,11 @@
      * inverse diagram's own animator, at the inverse
      * arrows' own hand speed. The first build's short
      * straight stub to the row band pointed at no box
-     * and read as a tick, not a drawing; these arcs land
-     * ON the boxes: the focal ten's box through the
-     * second question, and at the settle the completion
-     * boxes — in subtraction the opened ten's two parts
+     * and read as a tick, not a drawing; these arcs run
+     * to the boxes and stop a hair short of their
+     * outlines (CALLOUT_GAP): the focal ten's box through
+     * the second question, and at the settle the
+     * completion boxes — in subtraction the opened ten's two parts
      * (the group that stayed, the group that was
      * cancelled) each get their arc, on every seat. A
      * moment's arcs all start together at the standing
@@ -1624,13 +1649,104 @@
       var gridTip = seat.kind === 'lane'
         ? { x: Math.max(gridBox.left + 18,
               Math.min(gridBox.right - 12, gridFrom.x - 24)),
-            y: gridBox.bottom + 2 }
-        : { x: gridBox.right + 2, y: gridBox.cy };
+            y: gridBox.bottom + CALLOUT_GAP }
+        : { x: gridBox.right + CALLOUT_GAP, y: gridBox.cy };
       arc(calloutBowedArc(gridFrom, gridTip));
       var farFrom = seat.kind === 'lane'
         ? { x: numLeft + 12, y: numTop + numH + 3 }
         : { x: numCx, y: numTop + numH + 3 };
       farBoxes.forEach(function (box) { arc(calloutRoadArc(farFrom, box)); });
+    }
+    /* The panel-ten arrow (Matt, 2026-12-31, from his
+     * Power addition play): at the moment everything
+     * stabilises after the first question's song — "here's
+     * the number 10" — a dot draws from just beside the 10
+     * in the panel's bridge line ("9 + ? = 10") all the
+     * way up to just beside the green focal box on the
+     * board, its head pointing right at the box: the 10
+     * she just named in the panel is THAT ten on the
+     * board. Drawn through ArrowRender.drawArc like every
+     * other arrow, in the shared arrow ink; routed up the
+     * board's right margin as two smooth arcs, never
+     * across the board (one bowed arc only where the
+     * margin lane does not fit). Addition's first question
+     * only: it stands through the second question and
+     * retires with the callout at the second answer. Its
+     * own overlay svg, like the callout's, so the main
+     * overlay's clearArt beats never take it early; a
+     * layout change re-seats it standing
+     * (syncPanelTenArrow), never re-draws it. */
+    var panelArrowState = null;
+    var panelArrowSvg = null;
+    var panelArrowHandle = null;
+    function clearPanelTenArrow() {
+      panelArrowState = null;
+      if (panelArrowHandle) { panelArrowHandle.cancel(); panelArrowHandle = null; }
+      if (panelArrowSvg) { panelArrowSvg.remove(); panelArrowSvg = null; }
+    }
+    function panelArrowBuild() {
+      if (!panelArrowState || !root.ArrowRender) return null;
+      var anchorEl = panel.querySelector('.power-ten-anchor');
+      if (!anchorEl) return null;
+      var a = docRect(anchorEl.getBoundingClientRect());
+      var g = rectOf(panelArrowState.cars);
+      if (!a.width || !g || !g.width) return null;
+      var start = { x: a.right + 7, y: a.top + a.height / 2 };
+      var tip = { x: g.right + 9, y: g.bottom - 8 };
+      var laneX = Math.max(g.right, a.right) + 16;
+      var docW = doc.documentElement.clientWidth || root.innerWidth || 0;
+      var segments;
+      if (laneX > tip.x + 4 && laneX <= docW - 10) {
+        var laneMid = { x: laneX, y: (start.y + tip.y) / 2 };
+        segments = [
+          { from: start, ctrl: { x: laneX, y: start.y }, to: laneMid },
+          { from: laneMid, ctrl: { x: laneX, y: tip.y }, to: tip }];
+      } else {
+        segments = [{ from: start, to: tip, ctrl: {
+          x: Math.min(docW - 6, Math.max(start.x, tip.x) + 14),
+          y: (start.y + tip.y) / 2 } }];
+      }
+      var built = root.ArrowRender.quadChainD(segments, true);
+      var sampler = root.ArrowRender.quadChainSampler(segments);
+      return { segments: segments, total: sampler.len + built.len };
+    }
+    function renderPanelTenArrow(animate) {
+      var made = panelArrowBuild();
+      if (!made) { clearPanelTenArrow(); return; }
+      if (panelArrowHandle) { panelArrowHandle.cancel(); panelArrowHandle = null; }
+      var dims = sizeOverlay();
+      if (!panelArrowSvg) {
+        panelArrowSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        panelArrowSvg.setAttribute('class', 'power-ten-panel-arrow-svg');
+        panelArrowSvg.setAttribute('aria-hidden', 'true');
+        overlay.appendChild(panelArrowSvg);
+      }
+      panelArrowSvg.setAttribute('viewBox', '0 0 ' + dims.width + ' ' + dims.height);
+      while (panelArrowSvg.firstChild) panelArrowSvg.removeChild(panelArrowSvg.firstChild);
+      var duration = animate && !reduced()
+        ? Math.max(1100, Math.min(2000, Math.round(made.total * 1.6)))
+        : 0;
+      panelArrowHandle = root.ArrowRender.drawArc(panelArrowSvg, {
+        segments: made.segments, hero: true,
+        pathClass: 'power-ten-panel-arrow',
+        dotClass: 'power-ten-panel-arrow-dot',
+        duration: duration, onDone: null,
+        isDead: function () { return !panelArrowState; }
+      });
+      if (panelArrowHandle.path) {
+        panelArrowHandle.path.setAttribute('stroke', root.ArrowRender.INK);
+      }
+      if (panelArrowHandle.dot) {
+        panelArrowHandle.dot.setAttribute('fill', root.ArrowRender.INK);
+      }
+    }
+    function drawPanelTenArrow(cars, animate) {
+      if (!cars || !cars.length) return;
+      panelArrowState = { cars: cars.slice() };
+      renderPanelTenArrow(animate);
+    }
+    function syncPanelTenArrow() {
+      if (panelArrowState) renderPanelTenArrow(false);
     }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
@@ -2913,16 +3029,24 @@
      * availability, so no page or branch can reopen it. */
     var patternReturnVisit = false;
     var returnVisitCount = 0;
-    /* The current slot's settled flag: set the moment a
-     * counted win settles the slot (the landing, in
+    /* The current slot's settled flag: set the moment the
+     * slot's exercise is SUBMITTED (settlePatternSlot,
+     * called by the shared submit doors — the prediction
+     * submit and the solved-exercise commit on the Solve
+     * pages, the committed-answer door on the host pages —
+     * Matt, 2026-12-31: the strip return still stood,
+     * visible but unusable, through the whole celebration
+     * that followed his Super submit, because the flag
+     * waited for the win presentation), and set again when
+     * a counted win settles the slot (the landing, in
      * presentWin for the journey and in settleSharedWin
      * for a host page's win), cleared the moment the next
      * exercise is presented (shelfToStrip — the seat every
      * exercise draw passes through, Solve clear() and host
      * presentExercise alike). While it stands, the slot's
-     * exercise is completed/celebrated: its pick — or its
-     * absence — is final, landed 1:1 with the win, and the
-     * strip offers NEITHER return face for it. The flag is
+     * exercise is submitted/completed/celebrated: its pick
+     * — or its absence — is final, and the strip offers
+     * NEITHER return face for it. The flag is
      * what closes the completed-state hole the other gates
      * could not see (Matt, 2026-12-30, build 603475c): on
      * a subject page the journey branch of the gates below
@@ -6025,6 +6149,7 @@
         else if (!finalBox) sizeOverlay();
         queueFinalBox();
         if (calloutState) renderCallout();
+        syncPanelTenArrow();
       });
     }
     root.addEventListener('resize', redraw);
@@ -6339,6 +6464,12 @@
           await dance([panel.querySelector('.power-ten-base'), partEl(0, false)],
             panel.querySelector('.power-ten-anchor'), false, t);
           if (!alive(t)) return;
+          /* Stabilised — "here's the number 10": a dot
+           * draws from the panel's bridge 10 up to the
+           * green focal box (addition only; see the
+           * panel-ten arrow above). It stands through the
+           * second question. */
+          if (add) drawPanelTenArrow(focalTenCars(A.anchorCars), true);
           panel.dataset.stage = 1;
           question();
         } else {
@@ -6356,6 +6487,7 @@
           /* The second answer retires the callout: the ten
            * is opening (subtraction) or the result forming. */
           clearTenCallout();
+          clearPanelTenArrow();
           clearArt();
           boxAround(A.remainderCars, COLORS.purple, false);
           boxAround(focalTenCars(A.anchorCars), COLORS.green, true);
@@ -7139,6 +7271,24 @@
        * patternVisitDue reports whether that settle planned
        * the pattern step to follow it. */
       settleSharedWin: settleSharedWin,
+      /* The submit door (Matt, 2026-12-31): the instant an
+       * exercise's answer is submitted — a correct guess, a
+       * solving move's commit, a host page's committed
+       * answer — its pattern slot is settled, exactly as
+       * the win landing will settle it again at the
+       * presentation: the strip's return (either face)
+       * leaves the screen at the submit, not seconds later
+       * when the celebration presents, because a control
+       * that can no longer be used must not stay visible
+       * (hide, don't disable). This call counts nothing,
+       * lands nothing and plans nothing — the win doors
+       * above keep all of that — it only closes the return
+       * window and re-renders the surface on the settled
+       * truth, so no stale strip render can outlive it. */
+      settlePatternSlot: function () {
+        patternSlotSettled = true;
+        renderPatternSurface();
+      },
       patternVisitDue: function () {
         return patternPlayEnabled() && !!patternVisitKey;
       },
@@ -7277,6 +7427,7 @@
          * once. */
         parkSpeak();
         clearTenCallout();
+        clearPanelTenArrow();
         if (hooks.song && hooks.song.warm) hooks.song.warm();
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
@@ -7301,6 +7452,9 @@
            * happened, and the callout stands through the
            * second question here too. */
           showTenCallout([focalTenCars(anchors().anchorCars)]);
+          /* The panel-ten arrow stands with it, already
+           * drawn (no fresh stroke on a resume). */
+          if (add) drawPanelTenArrow(focalTenCars(anchors().anchorCars), false);
         }
         /* Visit-led (opts.immediate): the pattern pick was
          * the door — Q1 arrives already open (establishNow). */
@@ -7333,6 +7487,7 @@
         parkSpeak();
         clearCues();
         clearTenCallout();
+        clearPanelTenArrow();
         clearArt();
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
         doc.querySelectorAll('.power-ten-resolved').forEach(function (n) { n.classList.remove('power-ten-resolved'); });

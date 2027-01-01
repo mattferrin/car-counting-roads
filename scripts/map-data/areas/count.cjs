@@ -53,6 +53,7 @@ const AREA = {
       'counting-praise.test.cjs',
       'count-arrival.test.cjs', 'counting-alpha.test.cjs',
       'song-yield.test.cjs',
+      'counting-silent-settle.test.cjs',
     ],
   };
 
@@ -87,6 +88,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'counting-alpha.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve number ribbon and zero-serving: the window, the mirrored signs, the loose walk and the nudge overlap rule under stubbed geometry, the empty scene and the empty chip)' },
 { file: 'counting-bank.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve bank)' },
 { file: 'counting-praise.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve praise rebalance: praise exclusive to the correct answer, a wrong pick’s name the whole of its feedback, the vouched slices pinned byte-for-byte)' },
+{ file: 'counting-silent-settle.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (Repro 19 at the channel: the counting chant’s silent-settle report — the bounded start budget absorbing a gesture’s async resume, the pending/dead reasons, a muted march reporting nothing, under an honestly modelled locked context)' },
 ];
 
 module.exports = { area: AREA, topLevelAllowed: TOP_LEVEL_ALLOWED };

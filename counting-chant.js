@@ -9,32 +9,46 @@
 (function (root) {
   'use strict';
 
+  var START_BUDGET_MS = 250; // the bounded start budget (Repro 19 lock)
+
   function create(env) {
     var transport = env.transport;
     var Bank = root.CountingBank;
     var playBuffer = env.playBuffer, slice = env.slice;
     var later = env.later, chantReady = env.chantReady;
     var beginUtterance = env.beginUtterance, alive = env.alive;
+    var onSilentSettle = env.onSilentSettle || function () {};
     var soundOn = env.soundOn, ensureCtx = env.ensureCtx, warm = env.warm;
 
   /* Run a chant plan: voiced when the preflight passes,
    * paced in silence at the recordings' durations when
    * it does not. begin fires at the first part; onStep
-   * per counted step; done at the end. A stale token
-   * or a superseding utterance ends the run at a
-   * boundary. */
+   * per counted step; done at the end. A stale token or
+   * a superseding utterance ends the run at a boundary.
+   * Readiness locks ONCE, at the start, inside the
+   * bounded start budget (Repro 19: lock/classify). A run
+   * that marches out in silence reports the settle
+   * (onSilentSettle) with its reason; a muted march and
+   * a superseded run report nothing. */
   function runPlan(s, token, plan, voiceA, voiceB, cbs) {
     cbs = cbs || {};
     transport.notePlan(plan.map(function (i) { return i.value; }));
-    var voiced = chantReady(plan, voiceA, voiceB);
-    var began = false;
+    ensureCtx();
+    warm();
+    var voiced = false, silentReason = null, began = false;
     function begin() {
       if (!began) { began = true; if (cbs.begin) cbs.begin(); }
     }
     var i = 0;
     function next() {
       if (!alive(s, token)) { if (cbs.done) cbs.done(); return; }
-      if (i >= plan.length) { if (cbs.done) cbs.done(); return; }
+      if (i >= plan.length) {
+        if (!voiced && silentReason && soundOn()) {
+          try { onSilentSettle({ reason: silentReason }); } catch (e) {}
+        }
+        if (cbs.done) cbs.done();
+        return;
+      }
       var item = plan[i++];
       var voice = item.part === 'step' ? voiceB : voiceA;
       if (item.part === 'step' && cbs.onStep) cbs.onStep(item.value);
@@ -46,10 +60,38 @@
         later(next, soundOn() ? ms : 60);
       }
     }
-    next();
+    /* The silent settle's reason. 'pending': the channel
+     * could not sound YET — loads in flight, or a context
+     * that has never run on this page. 'dead': it
+     * demonstrably cannot — no audio support, a sprite
+     * missing, slices absent, or the context still down
+     * after the budget on a transport that has sounded
+     * before (a wedge). And lock polls the preflight
+     * inside the budget instead of sampling once: a
+     * gesture's resume lands a beat after the tap, and
+     * the instant sample is what locked Repro 19's
+     * presentations silent. Landing later never
+     * switches a march mid-sequence (Dec 22). */
+    function classify() {
+      if (!transport.capable()) return 'dead';
+      if (!transport.spritesReady()) return transport.spriteMissing() ? 'dead' : 'pending';
+      var c = transport.ensureCtx();
+      return !c || c.state !== 'running'
+        ? (transport.everSounded() ? 'dead' : 'pending') : 'dead';
+    }
+    function lock(deadline) {
+      if (!alive(s, token)) { if (cbs.done) cbs.done(); return; }
+      if (chantReady(plan, voiceA, voiceB)) { voiced = true; next(); return; }
+      if (Date.now() < deadline) {
+        later(function () { lock(deadline); }, 40);
+        return;
+      }
+      silentReason = classify();
+      next();
+    }
+    lock(Date.now() + START_BUDGET_MS);
   }
 
-  /* The encounter chant: whole → counted → whole. */
   function speakChantFor(token, n, voiceA, voiceB, cbs) {
     var s = beginUtterance();
     if (!Bank) { if (cbs && cbs.done) cbs.done(); return; }

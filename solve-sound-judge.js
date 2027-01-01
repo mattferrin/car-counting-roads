@@ -373,7 +373,7 @@ function createClockHeal(hooks) {
     var settledCount = 0;
     /* Observation flags for this key (Repros 13/16) and
      * the boot-time inheritance flag (Repro 16). */
-    var healed = false, demoted = false, landedFailed = false;
+    var healed = false, demoted = false, landedFailed = false, observedSilent = false;
     var provenAtBoot = false;
     try { provenAtBoot = !!sessionProven(); } catch (e) { provenAtBoot = false; }
 
@@ -393,11 +393,17 @@ function createClockHeal(hooks) {
          * the visit's attempt ran here and produced no
          * sound — so the session's proof, earned on other
          * pages, must not dress this visit's silence in
-         * the WORKING face. */
+         * the WORKING face. A standing silent observation
+         * (Repro 19) tempers the inheritance the same way:
+         * this exercise's presentation ran silent, so the
+         * face reads LOADING until playback. */
+        if (provenAtBoot && observedSilent) { toggle.setJudged('pending'); return; }
         if (provenAtBoot && currentKey !== 'visit') { toggle.setJudged('ready'); return; }
         landedFailed = true;
         toggle.setJudged('failed'); return;
       }
+      /* A silent observation caps the face at LOADING (Repro 19). */
+      if (observedSilent) { toggle.setJudged('pending'); return; }
       if (settledCount >= names.length && names.length) {
         noteProven();
         toggle.setJudged('ready');
@@ -447,7 +453,7 @@ function createClockHeal(hooks) {
         currentKey = key;
         declared = {}; results = {}; inFlight = {}; runs = {};
         settledCount = 0;
-        healed = false; demoted = false; landedFailed = false;
+        healed = false; demoted = false; landedFailed = false; observedSilent = false;
       }
       (probes || []).forEach(function (probe) {
         if (!probe || !probe.name) return;
@@ -468,7 +474,7 @@ function createClockHeal(hooks) {
     function clearVisit() {
       if (currentKey !== 'visit') return;
       currentKey = null; declared = {}; results = {}; inFlight = {}; runs = {};
-      settledCount = 0; healed = false; demoted = false; landedFailed = false;
+      settledCount = 0; healed = false; demoted = false; landedFailed = false; observedSilent = false;
       toggle.setJudged('ready');
     }
     /* Re-judge the current exercise from scratch: every
@@ -506,6 +512,7 @@ function createClockHeal(hooks) {
       healed = false;
       demoted = false;
       landedFailed = false;
+      observedSilent = false;
       publish();
       Object.keys(declared).forEach(function (name) {
         runProbe(name, currentKey, !!reset);
@@ -521,25 +528,55 @@ function createClockHeal(hooks) {
     function notePlayback(key) {
       if (!currentKey || key !== currentKey) return;
       if (demoted) return;
+      var wasObserved = observedSilent;
+      observedSilent = false;
       /* The heal answers a LANDED verdict: playback in
        * flight is already the probes' own evidence, and
        * pre-empting the song would rob the arrival gate
-       * of its failed exit. It still writes the proof. */
-      if (!landedFailed) { noteProven(); return; }
+       * of its failed exit. It still writes the proof.
+       * Playback also retires a standing silent
+       * observation (Repro 19), re-deriving the face. */
+      if (!landedFailed) { noteProven(); if (wasObserved) publish(); return; }
       healed = true;
       noteProven();
       publish();
     }
 
-    var clockHeal = createClockHeal({ key: function () { return currentKey; }, sampleParty: function () { return partyClockSource ? partyClockSource.openingClock() : null; }, sampleVoices: deps.voicesClock, armed: function (key) { return key === currentKey && landedFailed && !healed && !demoted; }, heal: function () { healed = true; noteProven(); publish(); } }); /* demonstrated playback by CLOCK (2026-12-31): createClockHeal, above */ if (typeof document !== 'undefined') document.addEventListener('pointerdown', clockHeal.onGesture);
+    var clockHeal = createClockHeal({ key: function () { return currentKey; }, sampleParty: function () { return partyClockSource ? partyClockSource.openingClock() : null; }, sampleVoices: deps.voicesClock, armed: function (key) { return key === currentKey && landedFailed && !healed && !demoted; }, heal: function () { healed = true; observedSilent = false; noteProven(); publish(); } }); /* demonstrated playback by CLOCK (2026-12-31): createClockHeal, above */ if (typeof document !== 'undefined') document.addEventListener('pointerdown', clockHeal.onGesture);
 
     /* A real play on this page settled silent (Repro
-     * 16's demotion-by-observation). */
-    function noteSilent(key) {
+     * 16's demotion-by-observation; Repro 19's reasons). */
+    function noteSilent(key, reason) {
+      /* 'dead' — the play demonstrably could not sound
+       * (a missing recording, a wedged context) — demotes
+       * outright, as every silent settle did before
+       * reasons existed; a reason-less call keeps that
+       * meaning. 'pending' — it could not sound YET
+       * (loads in flight, or a context never yet running
+       * on this page): the verdict caps at LOADING, and
+       * the observation stands until demonstrated
+       * playback on this key clears it. Loads landing do
+       * not clear it (noteVoicesSettled, below). */
       if (!currentKey || key !== currentKey) return;
+      if (reason === 'pending') {
+        if (!demoted) { observedSilent = true; publish(); }
+        return;
+      }
       demoted = true;
       healed = false;
+      observedSilent = false;
       publish();
+    }
+    function noteVoicesSettled(key) {
+      /* The counting channel's loads settled under a
+       * standing 'pending' observation: re-derive the
+       * voices probe, so a genuine failure convicts to
+       * OFF; a passing landing changes nothing visible. */
+      if (!currentKey || key !== currentKey || demoted || !observedSilent) return;
+      if (results.voices === undefined) return;
+      delete results.voices;
+      settledCount--;
+      judge(currentKey, []);
     }
 
     function exerciseProbes(probeDeps) { if (probeDeps && probeDeps.party) partyClockSource = probeDeps.party; return exerciseProbesShared(probeDeps, boundMs); }
@@ -547,7 +584,7 @@ function createClockHeal(hooks) {
     return { judge: judge, retry: retry, judgeVisit: judgeVisit, clearVisit: clearVisit,
       watchSong: function (handle, clock) { return watchSong(handle, clock, boundMs); },
       exerciseProbes: exerciseProbes,
-      notePlayback: notePlayback, noteSilent: noteSilent,
+      notePlayback: notePlayback, noteSilent: noteSilent, noteVoicesSettled: noteVoicesSettled,
       /* Whether a probe name is already declared under
        * the current key (re-declaration guard). */
       hasProbe: function (key, name) {
