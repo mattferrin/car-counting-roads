@@ -125,7 +125,7 @@
       samples.push({ p: p, at: len });
       prev = p;
     }
-    return { len: len, at: function (dist) {
+    return { len: len, pointAt: function (dist) {
       for (var j = 0; j < samples.length; j++) {
         if (samples[j].at >= dist) return samples[j].p;
       }
@@ -145,7 +145,7 @@
       segs.push({ from: points[i - 1], to: points[i], start: total, len: l });
       total += l;
     }
-    return { len: total, at: function (dist) {
+    return { len: total, pointAt: function (dist) {
       for (var j = 0; j < segs.length; j++) {
         var s = segs[j];
         if (dist <= s.start + s.len) {
@@ -191,7 +191,7 @@
     }
     path.style.strokeDashoffset = String(total);
     if (dot) {
-      var start = sampler.at(0);
+      var start = sampler.pointAt(0);
       dot.setAttribute('cx', String(start.x));
       dot.setAttribute('cy', String(start.y));
     }
@@ -202,7 +202,7 @@
       var t = Math.min(1, (now - t0) / duration);
       path.style.strokeDashoffset = String(total * (1 - t));
       if (dot) {
-        var p = sampler.at(Math.min(total * t, sampler.len));
+        var p = sampler.pointAt(Math.min(total * t, sampler.len));
         dot.setAttribute('cx', String(p.x));
         dot.setAttribute('cy', String(p.y));
       }
