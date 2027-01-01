@@ -52,6 +52,8 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
   eq(QP.parseFragment('#v=1&kind=solve'), null, 'solve without op rejected');
   eq(QP.buildFragment({ kind: 'solve', operation: 'addition' }, Profiles),
     '#v=1&kind=solve&op=add', 'solve-add canonical link');
+  /* kind=solved's format and session pins live in
+   * quest-preview-solved.test.cjs (split at the size cap). */
   deep(QP.parseFragment('#v=1&kind=super&op=add'),
     { kind: 'super', operation: 'addition', range: null, seed: 1, theme: null, stage: 'promise' },
     'parse super-add (the promise stage is the default)');
@@ -464,6 +466,7 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       'https://example.org/addition-quest.html#v=1&kind=power&op=add');
     try {
       game.w.eval(fs.readFileSync(path.join(__dirname, 'quest-preview-early.js'), 'utf8'));
+      game.w.eval(fs.readFileSync(path.join(__dirname, 'quest-preview-solved.js'), 'utf8'));
       game.w.eval(fs.readFileSync(path.join(__dirname, 'quest-preview.js'), 'utf8'));
       eq(game.w.QuestPreview.active, false, 'production pathname: preview inactive');
       eq(game.w.sessionStorage.getItem(drive.SESSION_KEY), null,
