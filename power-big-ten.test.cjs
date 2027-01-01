@@ -1,24 +1,32 @@
 'use strict';
 /* Power of Ten — the big-10 callout (Matt, 2026-12-31): a
- * fairly large green "10" in the free margin right of the
- * top garage, level with the crack above the focal ten,
- * with two arrows bracketing the focal row's two ends —
- * "that is a 10", named on the board itself.
+ * fairly large green "10" naming the focal ten on the
+ * board itself. Where the page margin holds it, it stands
+ * right of the top garage, level with the crack above the
+ * focal ten, with two arrows bracketing the focal row's
+ * two ends. On a phone, where the column fills the width,
+ * it drops into the focal garage's own count lane,
+ * directly under its ten, and draws no arrows at all —
+ * the routed seam seat it replaces read as pointing at
+ * "110" (Matt's device verdict, 2026-12-31).
  *
  * The lifecycle this suite pins, on both operations:
  *   - absent before the ten's moment (question 1 in
  *     addition, the approach in subtraction);
  *   - present from the ten's moment (the completion /
- *     landing beat) through the second question, numeral
- *     right of the board column at the crack above the
- *     focal row, exactly two arrows ending on the focal
- *     rowband's two ends — and on no other row;
+ *     landing beat) through the second question — crack
+ *     seats with exactly two arrows ending on the focal
+ *     rowband's two ends, and on no other row; the lane
+ *     seat with the numeral alone;
  *   - retired at the second answer;
- *   - back at the settle with the outlines — subtraction's
- *     arrows then landing on the opened ten's two clusters
- *     (the grid row and the corridor group);
+ *   - back at the settle with the outlines — a crack
+ *     seat's subtraction arrows then landing on the opened
+ *     ten's two clusters (the grid row and the corridor
+ *     group);
  *   - a first-ten lesson centres the numeral on its single
  *     row; reduced motion draws the arrows whole (.still);
+ *   - every arrow is one ArrowRender path (shaft and
+ *     hand-drawn head in a single stroke);
  *   - document coordinates: a scroll change plus a layout
  *     redraw leaves every coordinate untouched, and the
  *     module registers no scroll listener.
@@ -42,10 +50,10 @@ const source = readFileSync('power-of-ten.js', 'utf8');
 async function tick(t, ms) { for (let i = 0; i < ms; i += 100) await t.vt.advance(100); }
 
 const GEO_DESKTOP = { pageW: 1024, side: [80, 180, 640, 740],
-  grid: [100, 577], band: [97, 583], car: [110, 56, 44], corridor: null };
+  grid: [100, 577], band: [97, 583], car: [110, 56, 44], laneTop: 600 };
 const GEO_PORTRAIT = Object.assign({}, GEO_DESKTOP, { pageW: 806 });
 const GEO_PHONE = { pageW: 540, side: [4, 180, 532, 740],
-  grid: [10, 520], band: [7, 526], car: [17, 52, 40], corridor: [10, 580, 520, 110] };
+  grid: [10, 520], band: [7, 526], car: [17, 52, 40], laneTop: 600 };
 
 function stubGeometry(t, scroll, geo) {
   const R = (left, top, width, height) => ({ left: left, top: top - scroll.y,
@@ -87,8 +95,8 @@ function stubGeometry(t, scroll, geo) {
     if (cls && cls.contains('side')) {
       return R(geo.side[0], geo.side[1], geo.side[2], geo.side[3]);
     }
-    if (geo.corridor && cls && cls.contains('cancel-corridor')) {
-      return R(geo.corridor[0], geo.corridor[1], geo.corridor[2], geo.corridor[3]);
+    if (cls && cls.contains('count-lane')) {
+      return R(geo.grid[0], geo.laneTop, geo.grid[1], 67);
     }
     return orig.call(el);
   };
@@ -100,11 +108,13 @@ function stubGeometry(t, scroll, geo) {
 function callout(t) {
   const num = t.d.querySelector('.power-ten-bignum');
   const arrows = Array.from(t.d.querySelectorAll('.power-ten-callout-arrow'));
-  const heads = Array.from(t.d.querySelectorAll('.power-ten-callout-head'));
-  return { num: num, arrows: arrows, heads: heads,
+  return { num: num, arrows: arrows,
     ends: arrows.map((p) => {
-      const pts = p.getAttribute('d').trim().split(/\s*L\s*/);
-      return pts[pts.length - 1];
+      /* Each arrow is one ArrowRender path — shaft and
+       * hand-drawn head in a single stroke — so the path's
+       * last two numbers are the head's tip. */
+      const nums = p.getAttribute('d').match(/-?\d+(\.\d+)?/g);
+      return nums.slice(-2).join(' ');
     }) };
 }
 
@@ -133,11 +143,15 @@ async function driveCallout(page, op, problem, opts) {
     ok(c.num.style.left === opts.numLeft && c.num.style.top === opts.numTop,
       op + ': the numeral seats right of the board at the crack (left ' +
         c.num.style.left + ', top ' + c.num.style.top + ')');
-    ok(c.arrows.length === 2 && c.heads.length === 2,
-      op + ': exactly two arrows with heads bracket the focal row');
-    ok(c.ends.indexOf(opts.nearEnd) >= 0 && c.ends.indexOf(opts.farEnd) >= 0,
-      op + ': the arrows end on the focal rowband\'s two ends (' +
-        c.ends.join(' / ') + ')');
+    ok(c.arrows.length === (opts.q2Paths !== undefined ? opts.q2Paths : 2),
+      op + ': the second question carries ' +
+        (opts.q2Paths !== undefined ? opts.q2Paths : 2) +
+        ' callout arrows (got ' + c.arrows.length + ')');
+    if (opts.nearEnd) {
+      ok(c.ends.indexOf(opts.nearEnd) >= 0 && c.ends.indexOf(opts.farEnd) >= 0,
+        op + ': the arrows end on the focal rowband\'s two ends (' +
+          c.ends.join(' / ') + ')');
+    }
     ok(c.arrows.every((p) => p.getAttribute('class').includes(opts.still ? 'still' : 'draw')),
       op + ': the arrows ' + (opts.still ? 'stand whole under reduced motion' : 'draw on'));
     await finishCallout(t, seen, spec, opts, scroll, c, op);
@@ -212,14 +226,18 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
     { numLeft: '730px', numTop: '224px', nearEnd: '684 282', farEnd: '101 282',
       still: false, settleArrows: 3, corridorEnd: true, geo: GEO_PORTRAIT });
   /* Phone (page 540, the column filling the width): the
-   * seam fallback — the numeral at the seam strip's right
-   * end (left 444, top = the corridor's bottom 690 + 8),
-   * its arrows hugging the board's edges to the same band
-   * tips (near 537, far 11). */
+   * margin cannot hold the numeral, so it drops into the
+   * focal garage's own count lane (stubbed at top 600,
+   * height 67, right edge 530) — size capped by the lane
+   * (61px), right-aligned (left 446), vertically centred
+   * (top 603) — and draws NO arrows at all: the numeral
+   * sits directly under its ten, inside the same box
+   * (Matt's verdict on the routed seam seat: long arrows
+   * to a numeral in a different box read as "110"). */
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
-    { numLeft: '444px', numTop: '698px', nearEnd: '537 282', farEnd: '11 282',
-      still: false, settleArrows: 3, corridorEnd: true, geo: GEO_PHONE });
+    { numLeft: '446px', numTop: '603px', q2Paths: 0,
+      still: false, settleArrows: 0, corridorEnd: false, geo: GEO_PHONE });
   ok(!/addEventListener\('scroll'/.test(source),
     'the panel registers no scroll listener (document coordinates only)');
   console.log('power-big-ten: ' + checks + ' checks passed — the big-10 callout brackets the focal ten, on both operations');

@@ -530,12 +530,12 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
 .power-ten-groupbox.dashed { border-style: dashed; opacity: .75; }
 .power-ten-tenbox { box-shadow: 0 0 0 4px #c9f7d4, 0 0 26px #2f9e63b3; }
 /* The big-10 callout (Matt, 2026-12-31): the ten's name-tag
- * in the board's right margin — the ten's own green, still
- * while the song performs; its arrows draw on once, in the
- * overlay lines' pathLength technique, and land with the
- * inverse diagram's hand-drawn heads. Reduced motion (and
- * the .still class the renderer stamps then) shows
- * everything whole. */
+ * — the ten's own green, still while the song performs;
+ * its arrows draw on once, in the overlay lines'
+ * pathLength technique, each a single ArrowRender path
+ * (shaft and hand-drawn head in one stroke). Reduced
+ * motion (and the .still class the renderer stamps then)
+ * shows everything whole. */
 .power-ten-bignum {
   position: absolute;
   z-index: 6;
@@ -566,16 +566,8 @@ body[data-theme="mermaids"] .power-ten-complete { background: #eefaf0; }
   animation: power-ten-callout-draw .7s ease-out .1s forwards;
 }
 @keyframes power-ten-callout-draw { to { stroke-dashoffset: 0; } }
-.power-ten-callout-head { fill: #17864e; }
-.power-ten-callout-head.draw {
-  opacity: 0;
-  animation: power-ten-bignum-in .3s ease-out .6s forwards;
-}
 @media (prefers-reduced-motion: reduce) {
-  .power-ten-bignum, .power-ten-callout-arrow.draw,
-  .power-ten-callout-head.draw { animation: none; }
-  .power-ten-callout-arrow.draw { stroke-dashoffset: 0; }
-  .power-ten-callout-head.draw { opacity: 1; }
+  .power-ten-bignum, .power-ten-callout-arrow.draw { stroke-dashoffset: 0; }
 }
 /* The settled final box rings the ANSWER, not a ten — its
  * glow is the base blue, never the ten's green (Matt,

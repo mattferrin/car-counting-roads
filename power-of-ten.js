@@ -1333,20 +1333,11 @@
       calloutState = { groups: kept };
       renderCallout();
     }
-    function calloutHead(x, y, dx, dy) {
-      var HL = 11, HW = 6.5;
-      var px = -dy, py = dx;
-      var bx = x - dx * HL, by = y - dy * HL;
-      var b1x = bx + px * HW, b1y = by + py * HW;
-      var b2x = bx - px * HW, b2y = by - py * HW;
-      var c1x = (x + b1x) / 2 - px * HW * 0.45, c1y = (y + b1y) / 2 - py * HW * 0.45;
-      var c2x = bx + dx * HL * 0.3, c2y = by + dy * HL * 0.3;
-      var c3x = (x + b2x) / 2 + px * HW * 0.45, c3y = (y + b2y) / 2 + py * HW * 0.45;
-      return 'M ' + x + ' ' + y +
-        ' Q ' + c1x + ' ' + c1y + ' ' + b1x + ' ' + b1y +
-        ' Q ' + c2x + ' ' + c2y + ' ' + b2x + ' ' + b2y +
-        ' Q ' + c3x + ' ' + c3y + ' ' + x + ' ' + y;
-    }
+    /* The callout's arrowheads come from ArrowRender, the
+     * one shared arrow construction (arrow-render.js) —
+     * the inverse diagram's hand-drawn head, drawn in the
+     * shaft's own path. No per-feature head math lives
+     * here. */
     /* The focal row's band: the rowband the group sits in,
      * and the band above it (falling back to the group's own
      * rect, padded to the grid, where no band resolves). */
@@ -1375,18 +1366,28 @@
       }
       return { band: band, above: above };
     }
-    /* The numeral's seat: the free margin right of the
-     * board column, level with the crack above the focal
-     * row. The margin decides the dress: a wide margin
-     * (landscape) takes the full size at a 24px gap; a
-     * narrow one (a portrait tablet, where the column
-     * nearly fills the width) takes a 10px gap and a size
-     * capped by the margin itself — still well above the
-     * panel's anchor numeral, and still at the crack,
-     * which is the seat that matters. Only when the margin
-     * cannot hold even that (a phone) does the numeral
-     * fall back to the seam strip's right end below the
-     * top garage, its arrows routing up the board's edges. */
+    /* The numeral's seat. Where the page margin right of
+     * the board column can hold it (a tablet, either
+     * orientation), it stands in that margin level with
+     * the crack above the focal row: full size at a 24px
+     * gap in a wide margin, a 10px gap and a margin-capped
+     * size in a narrow one — still well above the panel's
+     * anchor numeral, and still at the crack, which is
+     * the seat that matters.
+     *
+     * Where the margin cannot hold even that (a phone),
+     * the numeral drops into the focal garage's own count
+     * lane, at the lane's right end, directly under the
+     * ten it names, inside the same box — with NO arrows
+     * (Matt's device verdict on the first phone build,
+     * 2026-12-31: long arrows routed down the board's
+     * edge to a numeral in a different box read as
+     * pointing at "110" and muddied the board; a single
+     * 10 in an open spot near its ten, arrowless, beats
+     * any routed arrow). The lane seat keeps clear of the
+     * lane's own count content, shrinking to fit the free
+     * span, and gives up entirely below a readable size —
+     * the green focal box alone still names the ten. */
     function calloutSeatFor(grid, band, above) {
       var crackY = above ? (above.bottom + band.top) / 2
         : band.top + band.height / 2;
@@ -1396,7 +1397,7 @@
       var sideRight = sideRect && sideRect.width ? sideRect.right : band.right;
       var pageW = doc.documentElement.clientWidth || root.innerWidth || 0;
       var margin = pageW ? pageW - sideRight : 0;
-      var seat = { crackY: crackY, seam: false, pageW: pageW,
+      var seat = { crackY: crackY, kind: 'crack', pageW: pageW,
         fontSize: bandFont, left: sideRight + 24, top: 0 };
       if (pageW && margin < 118) {
         if (margin >= 46) {
@@ -1404,16 +1405,46 @@
             Math.floor((margin - 16) / 1.24)));
           seat.left = sideRight + 10;
         } else {
-          var seamEl = doc.querySelector('.cancel-corridor, .quest-seam');
-          var seamRect = seamEl ? rectOf(seamEl) : null;
-          seat.seam = true;
-          seat.left = pageW - Math.round(bandFont * 1.24) - 14;
-          seat.top = (seamRect && seamRect.height ? seamRect.bottom : band.bottom) + 8;
+          return calloutLaneSeat(side, bandFont, crackY);
         }
       }
       seat.numW = Math.round(seat.fontSize * 1.24);
       seat.numH = seat.fontSize;
-      if (!seat.seam) seat.top = crackY - seat.fontSize / 2;
+      if (seat.kind === 'crack') seat.top = crackY - seat.fontSize / 2;
+      return seat;
+    }
+    /* The phone seat: the focal garage's own count lane.
+     * The numeral sizes to the lane, keeps clear of the
+     * lane's own count content (the rightmost leaf rect in
+     * the lane), and gives up below a readable size. */
+    function calloutLaneSeat(side, bandFont, crackY) {
+      var seat = { crackY: crackY, kind: 'lane', fontSize: bandFont, left: 0, top: 0 };
+      var lane = side ? side.querySelector('.count-lane') : null;
+      var laneRect = lane ? rectOf(lane) : null;
+      if (!laneRect || laneRect.height < 34) { seat.kind = 'none'; return seat; }
+      seat.fontSize = Math.min(bandFont, Math.floor(laneRect.height - 6));
+      /* The lane's own content is its count display: the
+       * leaves carrying text (the count's digits, any
+       * stepped trail numbers). Full-width background
+       * leaves (the bracket layer) carry no text and are
+       * not content the numeral must clear. */
+      var occupied = 0;
+      lane.querySelectorAll('*').forEach(function (n) {
+        if ((n.children && n.children.length) || !n.textContent.trim()) return;
+        var r = rectOf(n);
+        if (r && r.width) occupied = Math.max(occupied, r.right);
+      });
+      var numW = Math.round(seat.fontSize * 1.24);
+      seat.left = laneRect.right - 8 - numW;
+      if (occupied && seat.left < occupied + 10) {
+        seat.fontSize = Math.floor((laneRect.right - 18 - occupied) / 1.24);
+        if (seat.fontSize < 30) { seat.kind = 'none'; return seat; }
+        numW = Math.round(seat.fontSize * 1.24);
+        seat.left = laneRect.right - 8 - numW;
+      }
+      seat.numW = numW;
+      seat.numH = seat.fontSize;
+      seat.top = laneRect.top + (laneRect.height - seat.fontSize) / 2;
       return seat;
     }
     function renderCallout() {
@@ -1431,14 +1462,15 @@
       var found = calloutBandFor(grid, groupRect);
       var band = found.band;
       var seat = calloutSeatFor(grid, band, found.above);
+      if (seat.kind === 'none') { clearTenCallout(); return; }
       var crackY = seat.crackY, fontSize = seat.fontSize;
-      var seamSeat = seat.seam, numLeft = seat.left, numTop = seat.top;
+      var numLeft = seat.left, numTop = seat.top;
       /* The no-op check comes before any mutation (even
        * sizeOverlay's): re-renders ride the final box's
        * mutation-driven settle sync, and an unchanged
        * geometry must not feed it. */
       var sigEarly = [band.left, band.top, band.width, band.height, crackY,
-        numLeft, numTop, fontSize, seamSeat ? 1 : 0].join('|') + '#' +
+        numLeft, numTop, fontSize, seat.kind].join('|') + '#' +
         extras.map(function (g) { var r = rectOf(g); return r ? [r.left, r.top, r.width, r.height].join(',') : ''; }).join('#');
       if (calloutSvg && calloutState.sig === sigEarly) return;
       calloutState.sig = sigEarly;
@@ -1460,59 +1492,42 @@
       calloutNum.style.fontSize = fontSize + 'px';
       drawCalloutArrows(band, seat, extras);
     }
-    /* The callout's arrows: two bracketing the focal band's
-     * ends (routed through the crack between the rows and
-     * down the board's left gutter), plus one per extra
-     * group (the settle's corridor cluster), routed down
-     * the right margin — never across the board. */
+    /* The callout's arrows (crack seat only — the lane
+     * seat is arrowless by design): two bracketing the
+     * focal band's ends (routed through the crack between
+     * the rows and down the board's left gutter), plus one
+     * per extra group (the settle's corridor cluster),
+     * routed down the right margin — never across the
+     * board. Every arrow is ONE path from ArrowRender:
+     * shaft and hand-drawn head in a single stroke. */
     function drawCalloutArrows(band, seat, extras) {
+      if (seat.kind !== 'crack' || !root.ArrowRender) return;
       var bandCy = band.top + band.height / 2;
-      var crackY = seat.crackY, seamSeat = seat.seam;
+      var crackY = seat.crackY;
       var numLeft = seat.left, numTop = seat.top;
       var numW = seat.numW, numH = seat.numH;
-      var numCx = numLeft + numW / 2, numCy = numTop + numH / 2;
+      var numCx = numLeft + numW / 2;
       var still = reduced();
       function arrow(pts) {
-        var d = pts.map(function (pt, i) {
-          return (i ? 'L' : 'M') + Math.round(pt[0] * 10) / 10 + ' ' +
-            Math.round(pt[1] * 10) / 10;
-        }).join(' ');
+        var points = pts.map(function (pt) {
+          return { x: Math.round(pt[0] * 10) / 10, y: Math.round(pt[1] * 10) / 10 };
+        });
         var path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', d);
+        path.setAttribute('d', root.ArrowRender.polyD(points, false).d);
         path.setAttribute('class', 'power-ten-callout-arrow' + (still ? ' still' : ' draw'));
         path.setAttribute('pathLength', '100');
         calloutSvg.appendChild(path);
-        var a = pts[pts.length - 2], b = pts[pts.length - 1];
-        var len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        var head = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-        head.setAttribute('d', calloutHead(b[0], b[1],
-          (b[0] - a[0]) / len, (b[1] - a[1]) / len));
-        head.setAttribute('class', 'power-ten-callout-head' + (still ? ' still' : ' draw'));
-        calloutSvg.appendChild(head);
       }
-      if (seamSeat) {
-        /* The routes hug the board's own edges (a narrow
-         * page has no gutter to spare). */
-        arrow([[numCx, numTop - 4], [band.right + 8, numTop - 4],
-          [band.right + 8, bandCy], [band.right + 4, bandCy]]);
-        arrow([[numCx, numTop - 4], [numCx, crackY], [Math.max(band.left - 8, 4), crackY],
-          [Math.max(band.left - 8, 4), bandCy], [band.left + 4, bandCy]]);
-      } else {
-        arrow([[numLeft - 6, bandCy], [band.right + 4, bandCy]]);
-        arrow([[numLeft - 6, crackY], [band.left - 12, crackY],
-          [band.left - 12, bandCy], [band.left + 4, bandCy]]);
-      }
+      arrow([[numLeft - 6, bandCy], [band.right + 4, bandCy]]);
+      arrow([[numLeft - 6, crackY], [band.left - 12, crackY],
+        [band.left - 12, bandCy], [band.left + 4, bandCy]]);
       extras.forEach(function (g) {
         var r = rectOf(g);
         if (!r || !r.width) return;
         var gCy = r.top + r.height / 2;
-        if (seamSeat) {
-          arrow([[numLeft - 6, numCy], [numLeft - 6, gCy], [r.right + 4, gCy]]);
-        } else {
-          /* Down the right margin, then left into the
-           * group's right tip — never across the board. */
-          arrow([[numCx, numTop + numH + 4], [numCx, gCy], [r.right + 4, gCy]]);
-        }
+        /* Down the right margin, then left into the
+         * group's right tip — never across the board. */
+        arrow([[numCx, numTop + numH + 4], [numCx, gCy], [r.right + 4, gCy]]);
       });
     }
     function stopSongDance() {
