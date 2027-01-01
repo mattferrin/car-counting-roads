@@ -6,8 +6,9 @@
  *    (own asset, own per-exercise claim, the longer tap-to-end
  *    fade passed to createJingle), the start trigger in both
  *    Solve controllers (newProblem's tail, guarded against
- *    display boards, guided Power lessons and mid-exercise
- *    restores), the any-button tap-to-end click listener in
+ *    display boards and mid-exercise restores; the guided
+ *    Power lesson is included since 2026-12-31), the
+ *    any-button tap-to-end click listener in
  *    both controllers, and the absence of any wiring in
  *    Explore, the celebration, the Power of Ten lesson module
  *    and the inverse board module (its stage changes funnel
@@ -41,7 +42,10 @@
  *    the untouched restore — while a reload with board
  *    progress restored does not replay it, a Power follow-up (transfer) round
  *    sings at its beginning, the guided Power of Ten lesson
- *    never sings, a replayed presentation board does not
+ *    sings at its beginning like every other exercise
+ *    (2026-12-31: Matt directed the standard frame songs
+ *    for every kind, superseding the PR #67 withholding
+ *    this suite pinned until now), a replayed presentation board does not
  *    sing, and an inverse pair sings at stage 1 and again at
  *    the in-place stage 2 under the second stage's own
  *    identity.
@@ -69,6 +73,23 @@ function wiring() {
   ok(qa.includes("FIND_OUT_WHY_URL = songEntry('find-out-why').url") &&
      require('./quest-songs').find((s) => s.key === 'find-out-why').url === 'audio/lets-find-out-why-a-major.mp3',
     'shared asset path derives from the quest-songs table');
+  /* The frame table (2026-12-31): one declared place maps
+   * each exercise kind to its opening and closing song;
+   * today every kind names the standard pair. */
+  {
+    const QS = require('./quest-songs');
+    ok(QS.frameFor('standard').opening === 'find-out-why' &&
+       QS.frameFor('standard').closing === 'look-again' &&
+       QS.frameFor('power').opening === 'find-out-why' &&
+       QS.frameFor('power').closing === 'look-again',
+      'frame table: every kind names the standard opening and closing songs');
+    ok(QS.frameFor('anything-else') === QS.frameFor('standard'),
+      'frame table: an unknown kind falls back to the standard frame');
+    for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
+      ok(read(f).includes("window.QuestSongs.frameFor(powerChallenge ? 'power' : 'standard')"),
+        f + ': the celebration song binding reads the kind\u2019s closing song from the frame table');
+    }
+  }
   ok(qa.includes("FIND_OUT_WHY_SESSION_KEY = songEntry('find-out-why').claim") &&
      require('./quest-songs').find((s) => s.key === 'find-out-why').claim === 'mathachoo:find-out-why-played:',
     'the start song has its own session key, from the quest-songs table');
@@ -101,12 +122,15 @@ function wiring() {
   const sd = read('quest-song-dance.js');
   for (const f of ['addition-quest.js', 'cancellation-quest.js']) {
     const src = read(f);
-    ok(sd.includes('function startExerciseSong(untouchedRestore)'), f + ': start trigger helper present');
+    ok(sd.includes('function startExerciseSong(untouchedRestore, kind)'), f + ': start trigger helper present');
     ok(sd.includes('questAudio.playFindOutWhy()'), f + ': trigger attempts the song');
     ok(sd.includes('questAudio.setJingleExercise(currentExerciseId())'),
       f + ': trigger scopes the song to the current exercise first');
-    ok(src.includes('startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered())'),
-      f + ': newProblem tail trigger — guided Power lesson and mid-exercise restores excluded, untouched restores marked for the claim reset');
+    ok(sd.includes('window.QuestSongs.frameFor(kind)'),
+      f + ': the trigger reads the kind\u2019s opening song from the one declared frame table (quest-songs.js FRAME)');
+    ok(src.includes("startExerciseSong(!!opts.resume && !restoredBoard && !answerEntered(),") &&
+       src.includes("opts.powerChallenge ? 'power' : 'standard'"),
+      f + ': newProblem tail trigger — every kind sings (the guided Power lesson included since 2026-12-31), mid-exercise restores excluded, untouched restores marked for the claim reset');
     ok(read('quest-keypad.js').includes('function answerEntered()') &&
        sd.includes('questAudio.resetFindOutWhyClaim()'),
       f + ': untouched-restore detection (no answer entered; answerEntered single-source in quest-keypad.js, slice 8) and the claim reset are wired');
@@ -169,7 +193,7 @@ function wiring() {
     const src = read(f);
     ok(!src.includes('findOutWhy') && !src.includes('find-out-why') &&
        !src.includes('lets-find-out-why-a-major'),
-      f + ' has no start-song wiring (Explore / guided Power lesson module / inverse board excluded)');
+      f + ' has no start-song wiring of its own (Explore / the Power lesson module / the inverse board module — the controllers\u2019 deal triggers the song for every kind, lessons included)');
   }
 }
 
@@ -743,24 +767,27 @@ async function drives() {
       'transfer: claim made under the transfer exercise identity');
     t.close();
   }
-  /* (e) The guided Power of Ten lesson itself (31-3): no
-   * song is fetched, started or claimed at any point — its
-   * own spoken questions own the beginning. */
+  /* (e) The guided Power of Ten lesson itself (31-3): the
+   * standard opening song sounds at its beginning, fetched,
+   * started and claimed like any other exercise's arrival.
+   * Until 2026-12-31 this section pinned the opposite —
+   * the PR #67 withholding ("its own spoken questions own
+   * the beginning"); Matt's 2026-12-31 direction gives
+   * every exercise kind the same opening and closing
+   * songs, so the lesson sings. The lesson still reaches
+   * its first question underneath the song. */
   {
     const t = bootQuestPage('cancellation',
       { kind: 'power', operation: 'cancellation', a: 31, b: 3 },
       { kind: 'power', operation: 'cancellation',
         problem: { operation: 'cancellation', a: 31, b: 3 } });
-    const fetches = [];
-    const pageFetch = t.w.fetch;
-    t.w.fetch = (url) => { fetches.push(String(url)); return pageFetch(url); };
     const panel = () => t.d.querySelector('.power-ten');
+    await until(t, () => t.songs.length >= 1,
+      'guided lesson: the opening song sounds at its beginning');
+    ok(t.songs.length === 1, 'guided Power of Ten lesson: the song sounds exactly once');
+    ok(claimKeys(t).length === 1, 'guided lesson: the start-song claim is written under its own identity');
     await until(t, () => panel() && !panel().hidden && panel().dataset.beat === 'question1',
       'guided lesson reaches its first question');
-    ok(t.songs.length === 0, 'guided Power of Ten lesson: the song never sounds');
-    ok(!fetches.some((u) => u.includes('lets-find-out-why-a-major')),
-      'guided Power of Ten lesson: the song is never fetched');
-    ok(claimKeys(t).length === 0, 'guided lesson: no start-song claim written');
     t.close();
   }
   /* (f) Display/presentation boards are not beginnings: a
