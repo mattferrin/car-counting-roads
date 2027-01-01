@@ -180,6 +180,10 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
       'fidelity: the replay carries a lifecycle generation like showVictory');
     ok(body.includes('patternCompletion()') && body.includes('patternPlay: patternPlay'),
       'fidelity: the replay carries the win\'s pattern completion');
+    ok(body.includes('presentWhenLanded') &&
+        body.indexOf('presentWin(win') < body.indexOf('presentWhenLanded') &&
+        body.includes('setTimeout(presentWhenLanded, 10000)'),
+      'fidelity: the celebration presents after the collection flight lands, bounded');
   }
 
   console.log('quest-preview-solved: ' + checks + ' checks passed');
