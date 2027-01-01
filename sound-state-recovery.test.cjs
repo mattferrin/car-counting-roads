@@ -269,6 +269,32 @@ async function shapesFreshUnmute() {
   dom.window.close();
 }
 
+/* The pop heal (2026-12-31): on the find-shape page the
+ * commonest sound is the choice tap's pop — an
+ * oscillator blip that bypassed the voices transport's
+ * clip-start choke point, so it never fed the judge's
+ * heal and a failed verdict stood over working pops for
+ * a whole session (the Fire/Silk screenshot: "Sound
+ * off" painted while the page sounded). The pop now
+ * reports its start like any clip: one choice tap on a
+ * running context clears the verdict, no icon tap. */
+async function shapesPopHeal() {
+  UnlockableClockCtx.gesture = false;
+  const dom = bootShape(null, { ctx: UnlockableClockCtx });
+  const doc = dom.window.document;
+  await until(() => dom.window.ShapeQuest.soundState() === 'failed',
+    'pop heal: the locked entry judges failed');
+  UnlockableClockCtx.gesture = true;
+  const before = startedSources();
+  doc.querySelector('#shape-choices button').click();
+  await until(() => startedSources() > before,
+    'pop heal: the choice pop demonstrably sounds');
+  await until(() => dom.window.ShapeQuest.soundState() === 'ready',
+    'pop heal: the pop clears the verdict with NO tap on the icon');
+  UnlockableClockCtx.gesture = false;
+  dom.window.close();
+}
+
 async function main() {
   await countWedgeRecovery();
   await wordWedgeRecovery();
@@ -276,6 +302,7 @@ async function main() {
   await wordHealThenTap();
   await sessionFlow();
   await shapesFreshUnmute();
+  await shapesPopHeal();
   console.log('sound-state-recovery.test.cjs: ' + checks + ' checks passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });
