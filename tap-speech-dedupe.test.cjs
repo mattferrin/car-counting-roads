@@ -272,10 +272,15 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     await until(() => liveSpeech().length === 1, 'count page: the question sounds');
     await endAll();
     /* The question's readiness now locks inside a start
-     * budget (Repro 19), so the open can land a beat after
-     * the speech ends — wait for the state itself. */
-    await until(() => dom.window.CountingQuest.arrivalState() === 'open',
-      'count page: the exercise is open');
+     * budget (Repro 19): a chant that locks silent paces
+     * its whole march at the recordings' durations before
+     * the open lands, so wait for the state itself, on the
+     * march's clock, not the speech's. */
+    for (let i = 0; i < 2000 &&
+         dom.window.CountingQuest.arrivalState() !== 'open'; i++) {
+      await new Promise(r => setTimeout(r, 10));
+    }
+    eq(dom.window.CountingQuest.arrivalState(), 'open', 'count page: the exercise is open');
 
     const liveKeys = [...doc.querySelectorAll('#digit-pad .cq-key-live[data-digit]')];
     ok(liveKeys.length >= 2, 'count page: at least two live choice keys stand');
