@@ -114,7 +114,7 @@
         }, onstart);
     }
     /* One vouched phrase, in a caller-pinned voice (the
-     * stage-4 guide's instruction: "Tap C" in the teaching
+     * stage-4 guide's instruction: "Tap letter C" in the teaching
      * voice). The word manifest is the only authority, read
      * through the plan builders' phrase gate: an unvouched
      * phrase is silent, device speech never substituted —
@@ -180,11 +180,11 @@
       shared.startClipChant(token, plan, onend, onstart);
     }
     /* Hear again on the guide's screen: the replay of the
-     * CURRENT instruction. While no tap-<letter> phrase
-     * stands vouched, the instruction itself cannot sound
-     * (Matt's device, 2027-01-01: the seat made no sound,
-     * however often tapped) — so the replay sounds the
-     * current letter's SOUND in the teaching voice
+     * CURRENT instruction. While no tap-letter-<letter>
+     * phrase stands vouched, the instruction itself cannot
+     * sound (Matt's device, 2027-01-01: the seat made no
+     * sound, however often tapped) — so the replay sounds
+     * the current letter's SOUND in the teaching voice
      * instead: the step's given content, named in writing
      * on the card, whose sound is what the step teaches.
      * A Hear again seat is never dead. The vouched phrase
@@ -194,8 +194,9 @@
      * this door: it stays phrase-or-silent (speakPhrase). */
     function speakReplay(token, letter, soundKey, voice, onend, onstart) {
       var P = plans();
-      if (P && P.hasPhrase(shared.registry(), 'tap-' + letter) && canPlay()) {
-        shared.startClipChant(token, [[voice, 'tap-' + letter, 'phrase']],
+      var pid = P && P.tapInstructionId ? P.tapInstructionId(letter) : null;
+      if (pid && P.hasPhrase(shared.registry(), pid) && canPlay()) {
+        shared.startClipChant(token, [[voice, pid, 'phrase']],
           onend, onstart);
         return;
       }
