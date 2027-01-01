@@ -467,12 +467,16 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * never be read as one of decoding's word keys. */
 .wq-key-live.wq-key-selected { outline: 3px dashed var(--mh-control-line); outline-offset: 2px; }
 
-/* The previewed letter in the blank: the letter stands in
- * the .q box faint and muted — visibly there, visibly not
- * yet the answer (the landed letters stand at full strength
- * beside it). Only the preview glyph fades; the box and the
- * filled letters keep their faces. */
-.equation .q .wq-preview-letter { color: var(--mh-muted); opacity: .55; }
+/* The previewed letter in the blank: the letter being
+ * entered stands at FULL strength, exactly like the
+ * landed letters beside it — never dimmed (Matt's
+ * ruling, 2027-01-01, landed first on Count's entry
+ * preview: dimmed reads as unavailable for the very
+ * letter she is about to submit). The not-yet-committed
+ * signal is carried by the selected key's treatment
+ * above (the held pressed-in ledge and the dashed
+ * outline), never by fading the letter. */
+.equation .q .wq-preview-letter { color: var(--mh-ink); opacity: 1; }
 
 /* ---- the ✓ submit: the keyboard's Enter key ----
  * The submit is a key in the one keyboard (Matt, 2026-12-30:

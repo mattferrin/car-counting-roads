@@ -280,10 +280,11 @@
 
   /* The standing preview, painted into the asking box: the
    * filled letters at full strength, the previewed letter
-   * faint (its own span — word-quest.css fades only it),
-   * then the ?s still to come. The box itself never moves,
-   * and the glyph centring still measures the box's whole
-   * ink, preview included. */
+   * at full strength too (its own span, so the key-side
+   * treatment can find it — word-quest.css never fades
+   * it), then the ?s still to come. The box itself never
+   * moves, and the glyph centring still measures the box's
+   * whole ink, preview included. */
   function paintPreview(el, span, preview, filled, unit) {
     var glyph = span.querySelector('.wq-glyph') || span;
     glyph.textContent = '';
