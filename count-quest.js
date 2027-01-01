@@ -79,6 +79,7 @@
   function stopSpeech() {
     chantToken++;
     endResult(); // a stop ends any tap result: its lock goes with it
+    clearPromptGlow(); // a cut prompt leaves no part lit
     if (voices && voices.stop) voices.stop();
   }
 
@@ -244,7 +245,7 @@
   function runArrivalQuestion(done) {
     if (!cur) { done(); return; }
     if (MODE === 'decoding') {
-      if (cur.stage <= 2) whenChantVoices(function () { speakDigitName(cur.value, done); });
+      if (cur.stage <= 2) whenChantVoices(function () { speakPrompt(cur.value, done); });
       else done();
       return;
     }
@@ -342,6 +343,51 @@
   function speakDigitName(d, done) {
     if (voices && voices.speakName) {
       voices.speakName(chantToken, d, voiceA(), done);
+    } else if (done) done();
+  }
+
+  /* The decoding prompt, spoken as it is written (Matt,
+   * 2026-12-31): "Tap" + the number's name, through the
+   * one speech door — and each written part glows in the
+   * shared .speaking style while its word sounds: "Tap"
+   * on the prompt line first, then the numeral as its
+   * name lands (the teaching beat of the exercise: the
+   * printed numeral lit exactly as its spoken name
+   * arrives). The glow is the door's own report (onPart
+   * fires only when a beat really starts), so a beat with
+   * no recording glows nothing — the prompt today speaks
+   * the name alone, there being no vouched "tap" clip yet
+   * (see speakPrompt in counting-voices.js). The arrival's
+   * question and the Hear again seat run this same path. */
+  function clearPromptGlow() {
+    var p = $('eq-prompt');
+    if (p) p.classList.remove('speaking');
+    var host = $('count-equation');
+    if (host) {
+      var lit = host.querySelector('.speaking');
+      if (lit) lit.classList.remove('speaking');
+    }
+  }
+  function speakPrompt(value, done) {
+    clearPromptGlow();
+    if (voices && voices.speakPrompt) {
+      voices.speakPrompt(chantToken, value, voiceA(), {
+        onPart: function (part) {
+          var p = $('eq-prompt');
+          if (p) p.classList.toggle('speaking', part === 'tap');
+          var host = $('count-equation');
+          var num = null;
+          if (host) {
+            for (var i = 0; i < host.childNodes.length; i++) {
+              if (host.childNodes[i].nodeName === 'SPAN') {
+                num = host.childNodes[i]; break;
+              }
+            }
+          }
+          if (num) num.classList.toggle('speaking', part === 'name');
+        },
+        done: function () { clearPromptGlow(); if (done) done(); }
+      });
     } else if (done) done();
   }
 
@@ -514,11 +560,7 @@
       questionDeferred: function () { return deferQuestion; },
       skipPrompt: function () { return !!session.skipChant; },
       noteChant: function (text) { lastChant = text; },
-      speakPromptName: function (value) {
-        if (voices && voices.speakName) {
-          voices.speakName(chantToken, value, voiceA(), null);
-        }
-      },
+      speakPromptName: function (value) { speakPrompt(value, null); },
       countAloud: speakCountAloud,
       ledger: function () { return window.SolveSubmitLedger.forCur(cur); },
       beginResult: beginResult,

@@ -359,8 +359,12 @@ module.exports = [
     element: { tag: 'button', classes: ['cq-chip'] },
     ancestors: [{ id: 'decode-choices' }],
     exception: null,
+    // The rim is the live choice key's (cq-key-live's) 3px ink
+    // boundary, not the shared pale rim (Matt, 2026-12-31: at
+    // panel size the pale rim read as a display card, not a
+    // button). The raised ledge below is the shared one.
     expect: {
-      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim)', shadow: RAISED },
+      rest: { background: '#ffffff', color: 'var(--mh-ink)', borderWidth: '3px', borderStyle: 'solid', borderColor: 'var(--mh-ink)', shadow: RAISED },
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },

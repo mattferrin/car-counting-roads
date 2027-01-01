@@ -250,9 +250,26 @@ body.startup-blocked .page{visibility:hidden}
     <!-- Decoding's question line, standing over its numeral
          in the bar (encoding's stands over its cars, in the
          question box below): one prompt treatment, the
-         content where each operation keeps it. -->
-    <p class="cq-question-prompt" id="eq-prompt" hidden>Find this many:</p>
+         content where each operation keeps it. The prompt
+         is the one word "Tap" (Matt, 2026-12-31): the
+         number under it is the instruction — no verb
+         phrase, no colon. -->
+    <p class="cq-question-prompt" id="eq-prompt" hidden>Tap</p>
     <div class="equation" id="count-equation" role="heading" aria-label="Number problem"></div>
+    <!-- Decoding's Hear again seat, INSIDE the question
+         bar, under the numeral (Matt, 2026-12-31): the
+         shared arrival-controls pattern's lower seat for
+         this operation, repeating the spoken prompt at the
+         scaffolded stages — and its passive sound-off note
+         in the seat the button vacates under effectiveMuted.
+         It stood in the decode zone, below and outside the
+         question, until this move; the seat collapses when
+         neither tenant stands, so its appearing moves
+         nothing else. -->
+    <div class="cq-question-seat" id="decode-seat">
+      <button type="button" id="decode-replay" class="pill" data-seat="lower" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+      <span id="decode-muted-note" class="cq-muted-note" hidden>Sound off</span>
+    </div>
     <div class="toggles">
       <button type="button" id="chant-replay" class="pill" data-seat="top" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
     </div>
@@ -281,6 +298,20 @@ body.startup-blocked .page{visibility:hidden}
         <p class="cq-question-prompt" id="question-prompt">How many?</p>
         <div class="cq-reveal equation" id="question-reveal" hidden></div>
         <div class="cq-quantity" id="quantity-zone"></div>
+        <!-- Encoding's Hear again seat, INSIDE the question
+             box, under the question's content (Matt,
+             2026-12-31): the shared arrival-controls
+             pattern's lower seat for this operation — one
+             handler, one replay through the speech door —
+             and its passive sound-off note in the seat the
+             button vacates under effectiveMuted. It stood
+             in the calculator box's entry strip until this
+             move; the seat collapses when neither tenant
+             stands, so its appearing moves nothing else. -->
+        <div class="cq-question-seat" id="entry-seat">
+          <button type="button" id="entry-replay" class="pill" data-seat="lower"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
+          <span id="entry-muted-note" class="cq-muted-note" hidden>Sound off</span>
+        </div>
       </div>
       <!-- The board: the answer surface of the encounter. In
            encoding it is the digit pad; in decoding the
@@ -297,24 +328,16 @@ body.startup-blocked .page{visibility:hidden}
                at the top of the box — the equation's own slots,
                rendered from the same encounter state by the
                same render — so the child sees what she is
-               typing where she is typing it. The strip's Hear
-               again is the question's own replay control in a
-               second seat: one handler, one replay through
-               the speech door. No speaker for the typed
-               number: digit taps already speak their names.
-               The box is a frame, never a shrink: the keys
-               keep their full kids-game size and the box
-               grows around them. -->
+               typing where she is typing it. No speaker for
+               the typed number: digit taps already speak
+               their names; the question's Hear again stands
+               in the question box above (Matt, 2026-12-31),
+               not in this strip. The box is a frame, never
+               a shrink: the keys keep their full kids-game
+               size and the box grows around them. -->
           <div class="cq-calculator" id="calculator-box">
             <div class="cq-entry-strip">
               <div class="cq-entry-slots equation" id="entry-slots" aria-hidden="true"></div>
-              <button type="button" id="entry-replay" class="pill" data-seat="lower"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
-              <!-- The muted rendering's passive note (the
-                   shared arrival-controls pattern,
-                   solve-framing.js): not a button, shown only
-                   while effectiveMuted holds, in the seat the
-                   Hear again button vacates. -->
-              <span id="entry-muted-note" class="cq-muted-note" hidden>Sound off</span>
             </div>
             <div class="cq-digit-pad" id="digit-pad"></div>
           </div>
@@ -325,16 +348,6 @@ body.startup-blocked .page{visibility:hidden}
              the choices; this zone is where a decoding
              answer is tapped. Hidden in encoding. -->
         <div class="cq-decode-zone" id="decode-zone" hidden>
-          <!-- Decoding's own Hear again seat (the shared
-               arrival-controls pattern, solve-framing.js):
-               the lower seat for this operation, repeating
-               the spoken numeral at the scaffolded stages —
-               and its passive sound-off note under
-               effectiveMuted. -->
-          <div class="cq-decode-seat">
-            <button type="button" id="decode-replay" class="pill" data-seat="lower" hidden><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
-            <span id="decode-muted-note" class="cq-muted-note" hidden>Sound off</span>
-          </div>
           <div class="cq-chips" id="decode-choices"></div>
           <!-- The ✓ submit (the separate-submit model,
                2026-12-30): the button lives under the

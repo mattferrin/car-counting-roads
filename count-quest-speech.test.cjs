@@ -425,7 +425,10 @@ async function decodingSection() {
       'decoding: sprites ready');
     // The arrival, decoding side: the prompt sounds on its own.
     await startHandoff(doc, from);
-    liveSpeech(from)[0].finish();
+    /* The prompt is two beats now ("Tap", then the name —
+     * Matt, 2026-12-31): end the whole utterance, not its
+     * first beat, before the choices can open. */
+    await endAllSpeech(from);
     await flush();
     eq(dom.window.CountingQuest.arrivalState(), 'open', 'decoding arrival: the choices open when the prompt ends');
     const chips = [...doc.querySelectorAll('.cq-chip')];
