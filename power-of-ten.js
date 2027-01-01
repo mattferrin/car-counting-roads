@@ -1539,19 +1539,43 @@
       var farBoxes = extras.map(calloutBoxOf).filter(function (b) { return !!b; });
       if (gridBox) drawCalloutArrows(seat, gridBox, farBoxes, animate);
     }
-    /* A callout target's box: the green box the moment
-     * draws around a group of the ten's cars — the cars'
-     * own rect with the box's pad (boxAround draws at 5,
-     * the settle's outer ring at 11; 6 lands the arrow's
-     * tip on the outline either way). */
+    /* A callout target's box — and Matt's hard geometry
+     * rule (2027-01-01, the 9 + 7 settle): an arrow draws
+     * BETWEEN items; its end, and the head pencilled
+     * there, stop AT the target box's outer edge with a
+     * hair of empty space, never crossing or painting
+     * over the outline. So a target is the ACTUAL outline
+     * the moment drew — a live ten-box whose target is
+     * this group (pad 5, or 11 for the settle's outer
+     * ring) — not an approximation of it; without a live
+     * box, the cars' rect at the standard pad 5. Every
+     * tip then sits CALLOUT_GAP beyond that edge: the
+     * head lies along the arc behind the tip, and the
+     * dot (radius 5) parks on the tip while the head
+     * draws, so 5 is the hair that keeps even the pencil
+     * off the line. */
+    var CALLOUT_GAP = 5;
     function calloutBoxOf(group) {
       var r = rectOf(group);
       if (!r || !r.width) return null;
-      var p = 6;
-      return { left: r.left - p, right: r.right + p, top: r.top - p,
-        bottom: r.bottom + p, width: r.width + 2 * p,
-        height: r.height + 2 * p, cx: r.left + r.width / 2,
-        cy: r.top + r.height / 2 };
+      var pad = 5;
+      for (var i = boxSpecs.length - 1; i >= 0; i--) {
+        var s = boxSpecs[i];
+        if (s.target && s.target.length === group.length &&
+            s.el.classList && s.el.classList.contains('power-ten-tenbox') &&
+            group.every(function (el) { return s.target.indexOf(el) >= 0; })) {
+          pad = s.pad || 5;
+          break;
+        }
+      }
+      return outlineRect({ left: r.left - pad, right: r.right + pad,
+        top: r.top - pad, bottom: r.bottom + pad,
+        width: r.width + 2 * pad, height: r.height + 2 * pad });
+    }
+    function outlineRect(r) {
+      return { left: r.left, right: r.right, top: r.top,
+        bottom: r.bottom, width: r.width, height: r.height,
+        cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
     }
     /* One smooth arc from a start point to a tip, bowed
      * toward the floor side of its travel (the empty side
@@ -1573,7 +1597,7 @@
      * edge route and never across the board's face. */
     function calloutRoadArc(from, box) {
       var W = { x: box.right + 30, y: box.cy };
-      var tip = { x: box.right + 2, y: box.cy };
+      var tip = { x: box.right + CALLOUT_GAP, y: box.cy };
       return [
         { from: from, to: W, ctrl: {
           x: Math.max(from.x, W.x) + 16, y: (from.y + W.y) / 2 } },
@@ -1588,10 +1612,11 @@
      * inverse diagram's own animator, at the inverse
      * arrows' own hand speed. The first build's short
      * straight stub to the row band pointed at no box
-     * and read as a tick, not a drawing; these arcs land
-     * ON the boxes: the focal ten's box through the
-     * second question, and at the settle the completion
-     * boxes — in subtraction the opened ten's two parts
+     * and read as a tick, not a drawing; these arcs run
+     * to the boxes and stop a hair short of their
+     * outlines (CALLOUT_GAP): the focal ten's box through
+     * the second question, and at the settle the
+     * completion boxes — in subtraction the opened ten's two parts
      * (the group that stayed, the group that was
      * cancelled) each get their arc, on every seat. A
      * moment's arcs all start together at the standing
@@ -1624,8 +1649,8 @@
       var gridTip = seat.kind === 'lane'
         ? { x: Math.max(gridBox.left + 18,
               Math.min(gridBox.right - 12, gridFrom.x - 24)),
-            y: gridBox.bottom + 2 }
-        : { x: gridBox.right + 2, y: gridBox.cy };
+            y: gridBox.bottom + CALLOUT_GAP }
+        : { x: gridBox.right + CALLOUT_GAP, y: gridBox.cy };
       arc(calloutBowedArc(gridFrom, gridTip));
       var farFrom = seat.kind === 'lane'
         ? { x: numLeft + 12, y: numTop + numH + 3 }
