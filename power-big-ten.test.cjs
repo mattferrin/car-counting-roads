@@ -108,7 +108,8 @@ function stubGeometry(t, scroll, geo) {
 function callout(t) {
   const num = t.d.querySelector('.power-ten-bignum');
   const arrows = Array.from(t.d.querySelectorAll('.power-ten-callout-arrow'));
-  return { num: num, arrows: arrows,
+  const dots = Array.from(t.d.querySelectorAll('.power-ten-callout-dot'));
+  return { num: num, arrows: arrows, dots: dots,
     ends: arrows.map((p) => {
       /* Each arrow is one ArrowRender path — shaft and
        * hand-drawn head in a single stroke — so the path's
@@ -116,6 +117,28 @@ function callout(t) {
       const nums = p.getAttribute('d').match(/-?\d+(\.\d+)?/g);
       return nums.slice(-2).join(' ');
     }) };
+}
+
+/* The drawn arrows, caught at the standing moment:
+ * poll in small steps until the numeral appears, then
+ * judge the draw before any more time passes — no arrow
+ * may exist drawn before its moment, and every arrow
+ * starts with its dot down by the numeral. */
+async function judgeDrawStart(t, opts, op) {
+  for (let i = 0; i < 900 && !callout(t).num; i++) await t.vt.advance(10);
+  const c0 = callout(t);
+  ok(!!c0.num, op + ': the big 10 appears at the ten\'s moment');
+  if (opts.still) {
+    ok(c0.dots.length === 0 &&
+      c0.arrows.every((p) => !p.style.strokeDashoffset),
+      op + ': reduced motion stands the arrows whole, dotless, undrawn');
+    return;
+  }
+  ok(c0.arrows.length > 0 && c0.dots.length === c0.arrows.length,
+    op + ': a dot lands by the numeral for every arrow at the draw\'s start');
+  ok(c0.arrows.every((p) => parseFloat(p.style.strokeDashoffset) >=
+      0.8 * parseFloat(p.style.strokeDasharray)),
+    op + ': no arrow is drawn before its moment — each starts un-drawn and grows');
 }
 
 async function driveCallout(page, op, problem, opts) {
@@ -135,8 +158,10 @@ async function driveCallout(page, op, problem, opts) {
     const spec = t.w.PowerOfTen.plan(op, a, b);
     await tapAnswer(t, seen, spec.distance,
       { slot: 'question1:' + op, reached: op + ': the first piece starts' });
+    await judgeDrawStart(t, opts, op);
     await settle(t, seen, () => drive.choicesOf(t).length > 0 &&
         panelOf(t).dataset.stage === '1', op + ': the second question presents');
+    await tick(t, 1500);
     let c = callout(t);
     ok(!!c.num && c.num.textContent === '10',
       op + ': the big 10 stands through the second question');
@@ -154,6 +179,16 @@ async function driveCallout(page, op, problem, opts) {
     }
     ok(c.arrows.every((p) => p.getAttribute('class').includes(opts.still ? 'still' : 'draw')),
       op + ': the arrows ' + (opts.still ? 'stand whole under reduced motion' : 'draw on'));
+    if (opts.laneEnd) {
+      ok(c.ends.indexOf(opts.laneEnd) >= 0,
+        op + ': the lane arrow lands on the focal band\'s bottom edge (' +
+          c.ends.join(' / ') + ')');
+    }
+    if (!opts.still) {
+      ok(c.dots.length === 0 &&
+        c.arrows.every((p) => p.style.strokeDashoffset === '0'),
+        op + ': the draw completes — every arrow stands whole, the dots are gone');
+    }
     await finishCallout(t, seen, spec, opts, scroll, c, op);
   } finally { t.close(); }
 }
@@ -196,6 +231,16 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
         op + ': a settle arrow lands on the corridor cluster\'s right tip (' +
           c.ends.join(' / ') + ', box right ' + boxRight + ')');
     }
+    await tick(t, 1500);
+    const cDone = callout(t);
+    if (opts.still) {
+      ok(cDone.dots.length === 0,
+        op + ': the settle stands its arrows whole, dotless');
+    } else {
+      ok(cDone.dots.length === 0 &&
+        cDone.arrows.every((p) => p.style.strokeDashoffset === '0'),
+        op + ': the settle draw completes — arrows whole, dots gone');
+    }
 }
 
 (async () => {
@@ -230,14 +275,20 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
    * focal garage's own count lane (stubbed at top 600,
    * height 67, right edge 530) — size capped by the lane
    * (61px), right-aligned (left 446), vertically centred
-   * (top 603) — and draws NO arrows at all: the numeral
-   * sits directly under its ten, inside the same box
-   * (Matt's verdict on the routed seam seat: long arrows
-   * to a numeral in a different box read as "110"). */
+   * (top 603). Its one arrow is the short hop from the
+   * numeral's top up to the focal band's bottom edge
+   * (band 260..304 in this stub world; the tip lands at
+   * x 510 — the numeral's own span, under the band's
+   * right end — y 306): local, through empty space only.
+   * The settle's corridor cluster stands across the
+   * board and gets NO arrow on this seat — a routed line
+   * to it is the seam design Matt rejected (long arrows
+   * to a numeral in a different box read as "110"), so
+   * the settle here also carries the one band arrow. */
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
-    { numLeft: '446px', numTop: '603px', q2Paths: 0,
-      still: false, settleArrows: 0, corridorEnd: false, geo: GEO_PHONE });
+    { numLeft: '446px', numTop: '603px', q2Paths: 1, laneEnd: '510 306',
+      still: false, settleArrows: 1, corridorEnd: false, geo: GEO_PHONE });
   ok(!/addEventListener\('scroll'/.test(source),
     'the panel registers no scroll listener (document coordinates only)');
   console.log('power-big-ten: ' + checks + ' checks passed — the big-10 callout brackets the focal ten, on both operations');
