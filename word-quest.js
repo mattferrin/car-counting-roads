@@ -81,8 +81,16 @@
    * Every door takes its OWN token (++): riding the live
    * chant token made the tap share whatever was stepping,
    * and the channel's same-token guard swallowed it whole
-   * (device, 2026-12-29). */
+   * (device, 2026-12-29). And every door first yields the
+   * music (Matt, 2026-12-31: a tap's sound is intent, a
+   * song is ambience — the facade's tap-yield rule, in
+   * word-quest-celebration.js): fadeMusic before speaking,
+   * songs only, never a speech clip. The chant and the
+   * correct response already fade at their begin; these
+   * doors were the gap — a settled picture tap sang its
+   * word over the closing song. */
   function speakLetter(kind, key) {
+    party.fadeMusic();
     if (voices && voices.speakLetter) {
       voices.speakLetter(++chantToken, kind, key, null, null, null);
     }
@@ -90,16 +98,8 @@
   function speakName(letter) { speakLetter('name', letter); }
   function speakSound(sound) { speakLetter('sound', sound); }
   /* A decoding picture tap hears its word (its own token). */
-  function speakWordClip(id) {
-    if (voices && voices.speakWord) {
-      voices.speakWord(++chantToken, id, null, null);
-    }
-  }
-  function speakBlend(wordObj) {
-    if (voices && voices.speakBlend) {
-      voices.speakBlend(++chantToken, wordObj, null, null);
-    }
-  }
+  function speakWordClip(id) { party.fadeMusic(); if (voices && voices.speakWord) voices.speakWord(++chantToken, id, null, null); }
+  function speakBlend(wordObj) { party.fadeMusic(); if (voices && voices.speakBlend) voices.speakBlend(++chantToken, wordObj, null, null); }
   function stopSpeech() {
     // The page's one speech stopper: token++ and clips stop.
     chantToken++;
@@ -117,7 +117,7 @@
    * anchors (Back, startup recovery). */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }
   });
   var party = solveParty.party;
   var reducedMotion = solveParty.reducedMotion;
@@ -202,7 +202,8 @@
     soundOn: function () { return soundOn; },
     reducedMotion: reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
-      stop: function () { party.fadeOpening(); } },
+      stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
+    songMuted: function () { return soundToggle.effectiveMuted(); },
     /* The strip Undo's return visit (Count's page contract):
      * available while an encounter of this page's own is in
      * progress; leaving it resumes that encounter (Next). */
@@ -426,8 +427,7 @@
    * shared machinery both operations run on (one source). */
   function decodeShared() {
     return { W: W, $: $, el: el, mode: MODE, targetPos: targetPos,
-      speakSound: speakSound, speakBlend: speakBlend, speakWord: speakWordClip,
-      speakInstruction: chant.speakInstruction, speakGuidedTap: chant.speakGuidedTap,
+      speakSound: speakSound, speakBlend: speakBlend, speakWord: speakWordClip, speakInstruction: chant.speakInstruction, speakGuidedTap: chant.speakGuidedTap,
       show: show, renderSeats: function () { if (arrival) arrival.renderSeats(); },
       syncMods: function () { kb.syncMods(); },
       syncKeyboardState: function () { kb.syncState(); },
