@@ -44,6 +44,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { resolveChangeSet, GATES, topLevelViolations } = require('./test-map.cjs');
 const { sizeViolations } = require('./size-caps.cjs');
+const { appendRun } = require('./selector-measure.cjs');
 
 function changedFilesBetween(base, head, root) {
   const out = execFileSync(
@@ -197,7 +198,32 @@ function deltaFilesSince(root, base, head) {
   return { oldBase, files: out.split('\n').map((s) => s.trim()).filter(Boolean) };
 }
 
+// Standing measurement (Step 2): one private JSONL row per
+// selection, appended after the result is computed — see
+// scripts/selector-measure.cjs for the record and its rules.
+// Escalations are the reasons that widened the pick: every
+// FULL-forcing reason, plus contract-data and map-data picks.
+function measureSelection(root, opts, files, result, started) {
+  let sha = null;
+  try {
+    sha = git(root, ['rev-parse', opts.head || 'HEAD']);
+  } catch { /* a scratch tree may have no commits yet */ }
+  const escalations = result.reasons.filter((r) =>
+    r.includes('FULL') || r.includes('contract-data:') || r.includes('map-data:'));
+  appendRun({
+    kind: 'select',
+    date: new Date().toISOString(),
+    sha,
+    mode: result.mode,
+    suites: result.mode === 'subset' ? result.suites.length : null,
+    wall_ms: Date.now() - started,
+    escalations,
+    files: files.length,
+  }, root);
+}
+
 async function main() {
+  const measureStarted = Date.now();
   const argv = process.argv.slice(2);
   const opts = {};
   for (let i = 0; i < argv.length; i++) {
@@ -264,6 +290,7 @@ async function main() {
   if (result.mode === 'full') {
     console.log('# full inventory: all suites + gates ' + GATES.join(','));
   }
+  measureSelection(root, opts, files, result, measureStarted);
 }
 
 if (process.argv.includes('--gate-scan')) {

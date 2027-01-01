@@ -237,6 +237,25 @@ async function main() {
       results: sorted.map(({ file, ms, exit, timedOut }) => ({ file, ms, exit, timedOut })),
     }, null, 2));
   }
+  // Standing measurement (Step 2): one private JSONL row per run —
+  // see scripts/selector-measure.cjs. Fail-soft by construction.
+  try {
+    const { appendRun } = require('./selector-measure.cjs');
+    let sha = null;
+    try {
+      sha = require('node:child_process')
+        .execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    } catch { /* not a git tree (scratch roots) */ }
+    appendRun({
+      kind: 'run',
+      date: new Date().toISOString(),
+      sha,
+      mode: opts.only ? 'subset' : 'full',
+      suites: results.length,
+      wall_ms: wallMs,
+      escalations: [],
+    }, root);
+  } catch { /* measurement never fails a run */ }
   if (failures.length) {
     console.error(`\nFAILED: ${failures.map((f) => f.file).join(', ')}`);
     process.exit(1);
