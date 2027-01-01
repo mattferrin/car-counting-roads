@@ -271,8 +271,11 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     doc.getElementById('chant-replay').click();
     await until(() => liveSpeech().length === 1, 'count page: the question sounds');
     await endAll();
-    await flush();
-    eq(dom.window.CountingQuest.arrivalState(), 'open', 'count page: the exercise is open');
+    /* The question's readiness now locks inside a start
+     * budget (Repro 19), so the open can land a beat after
+     * the speech ends — wait for the state itself. */
+    await until(() => dom.window.CountingQuest.arrivalState() === 'open',
+      'count page: the exercise is open');
 
     const liveKeys = [...doc.querySelectorAll('#digit-pad .cq-key-live[data-digit]')];
     ok(liveKeys.length >= 2, 'count page: at least two live choice keys stand');
