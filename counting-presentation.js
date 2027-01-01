@@ -199,6 +199,280 @@
 
     function current() { return endpoints[endpoints.length - 1] || null; }
 
+    /* Retained lane rendering (Stage 2, 2026-12-31): render()
+     * used to empty both lanes and rebuild every row, bracket
+     * and cell on every beat — on the floor tablet each rebuild
+     * removed and re-inserted the whole trail, and the style
+     * recalculation that dirt repaid dwarfed the move itself
+     * (Stage 0's pin: RecalcStyle dominated the move window
+     * while Layout and Script stayed small). The lanes now
+     * keep their nodes for the whole trail: rows, brackets and
+     * cells are reconciled against the same layout the rebuild
+     * produced — created once, updated only where class,
+     * dataset, position or text actually changed, removed only
+     * when the layout no longer carries them — so the DOM
+     * after every render is exactly the tree the rebuild
+     * produced, reached without the churn. The one deliberate
+     * exception is the number's roll restart below, which is
+     * the animation contract itself, not churn. */
+    function setDataText(node, key, text) {
+      if (node.dataset[key] !== text) node.dataset[key] = text;
+    }
+    function setStyleText(node, prop, text) {
+      if (node.style[prop] !== text) node.style[prop] = text;
+    }
+    /* Keep `nodes` standing in `parent` in the given relative
+     * order (the QuestDom.retainOrder discipline, kept local:
+     * this module also serves pages that load no QuestDom).
+     * No writes at all when the order already stands. */
+    function keepOrder(parent, nodes) {
+      var present = [];
+      var children = parent.children || parent.childNodes;
+      for (var i = 0; i < children.length; i++) {
+        if (nodes.indexOf(children[i]) !== -1) present.push(children[i]);
+      }
+      var inOrder = present.length === nodes.length;
+      for (var j = 0; inOrder && j < nodes.length; j++) {
+        if (present[j] !== nodes[j]) inOrder = false;
+      }
+      if (inOrder) return;
+      nodes.forEach(function (n) { parent.appendChild(n); });
+    }
+    /* A cell that held the number/arrow as the current cell
+     * becomes a plain history cell: drop its element children
+     * (what the old rebuild's text assignment did implicitly). */
+    function clearElementChildren(node) {
+      if (!node.children) return;
+      while (node.children.length) node.removeChild(node.children[0]);
+    }
+    /* Remove through the parent (the module's original DOM
+     * surface) rather than node.remove(), which the minimal
+     * DOM doubles in the suites do not all implement. */
+    function removeFrom(parent, node) {
+      if (!node) return;
+      if (node.parentNode === parent && parent.removeChild) {
+        parent.removeChild(node);
+      } else if (node.remove) node.remove();
+      else if (node.parentNode && node.parentNode.removeChild) {
+        node.parentNode.removeChild(node);
+      }
+    }
+    var laneState = { left: null, right: null };
+    function freshLaneState() { return { initialized: false, rows: [] }; }
+
+    function renderSide(side, layout) {
+      var lane = lanes[side];
+      var num = numbers[side];
+      var st = laneState[side] ||
+        (laneState[side] = freshLaneState());
+      if (!st.initialized) {
+        /* First render of this view over a lane: the lane may
+         * still carry its static seat (the number) or a torn-
+         * down trail; start from the same empty lane the old
+         * rebuild started from, once. */
+        lane.innerHTML = '';
+        st.rows = [];
+        st.initialized = true;
+      }
+      setDataText(lane, 'direction', directions[side] > 0 ? 'up'
+        : directions[side] < 0 ? 'down' : '');
+      lane.classList.toggle('count-truncated', layout.omittedSteps > 0);
+      var rowEls = [];
+      layout.rows.forEach(function (row, rowIndex) {
+        rowEls.push(renderRow(st, row, rowIndex, side));
+      });
+      while (st.rows.length > layout.rows.length) {
+        removeFrom(lane, st.rows.pop().rowEl);
+      }
+      keepOrder(lane, rowEls);
+      if (!layout.rows.length && num.parentNode !== lane) {
+        lane.appendChild(num);
+      }
+    }
+
+    function renderRow(st, row, rowIndex, side) {
+      var rec = st.rows[rowIndex];
+      if (!rec) {
+        rec = { brackets: new Map(), cells: new Map() };
+        rec.rowEl = doc.createElement('div');
+        rec.rowEl.className = 'count-row';
+        rec.bracketRow = doc.createElement('div');
+        rec.bracketRow.className = 'count-brackets';
+        rec.bracketRow.setAttribute('aria-hidden', 'true');
+        rec.trailRow = doc.createElement('div');
+        rec.trailRow.className = 'count-trail';
+        rec.rowEl.appendChild(rec.bracketRow);
+        rec.rowEl.appendChild(rec.trailRow);
+        st.rows[rowIndex] = rec;
+      }
+      reconcileBrackets(rec, row, side);
+      reconcileCells(rec, row, rowIndex, side);
+      return rec.rowEl;
+    }
+
+    /* Brackets: keyed by their step span and denomination, so a
+     * growing bracket updates in place. */
+    function reconcileBrackets(rec, row, side) {
+      var wantedBrackets = new Map();
+      row.brackets.forEach(function (bracket) {
+        if (endpoints[bracket.fromStep][side] === endpoints[bracket.toStep][side]) return;
+        wantedBrackets.set(bracket.fromStep + ':' + bracket.toStep +
+          ':' + (bracket.denomination || ''), bracket);
+      });
+      rec.brackets.forEach(function (bel, key) {
+        if (!wantedBrackets.has(key)) {
+          removeFrom(rec.bracketRow, bel);
+          rec.brackets.delete(key);
+        }
+      });
+      var bracketEls = [];
+      wantedBrackets.forEach(function (bracket, key) {
+        var bel = rec.brackets.get(key);
+        if (!bel) {
+          bel = doc.createElement('div');
+          bel.className = 'count-bracket';
+          bel.appendChild(doc.createElement('b'));
+          rec.brackets.set(key, bel);
+        }
+        setDataText(bel, 'fromStep', String(bracket.fromStep));
+        setDataText(bel, 'toStep', String(bracket.toStep));
+        setDataText(bel, 'denomination',
+          String(bracket.denomination || ''));
+        /* Endpoint centres: step i sits in trail column i+1 of
+         * 11, so on the doubled bracket grid its centre is
+         * column (i-start)*2+2. Five steps span six endpoints. */
+        setStyleText(bel, 'gridColumn',
+          ((bracket.fromStep - row.startStep) * 2 + 2) + ' / ' +
+          ((bracket.toStep - row.startStep) * 2 + 2));
+        var label = bracket.label === '' || bracket.label == null
+          ? '' : String(bracket.label);
+        var labelEl = bel.children && bel.children[0];
+        if (labelEl && labelEl.textContent !== label) {
+          labelEl.textContent = label;
+        }
+        bracketEls.push(bel);
+      });
+      keepOrder(rec.bracketRow, bracketEls);
+    }
+
+    /* Cells: keyed by step, so a beat appends one cell and
+     * re-seats the number instead of rebuilding the row. */
+    function reconcileCells(rec, row, rowIndex, side) {
+      var wantedCells = new Map();
+      for (var step = row.startStep; step <= row.endStep; step++) {
+        var isCurrent = step === endpoints.length - 1;
+        if (!isCurrent && step < row.endStep && endpoints[step][side] === endpoints[step + 1][side]) continue;
+        wantedCells.set(step, isCurrent);
+      }
+      rec.cells.forEach(function (cel, stepKey) {
+        if (!wantedCells.has(stepKey)) {
+          removeFrom(rec.trailRow, cel);
+          rec.cells.delete(stepKey);
+        }
+      });
+      var cellEls = [];
+      wantedCells.forEach(function (cellIsCurrent, step) {
+        cellEls.push(reconcileCell(rec, row, rowIndex, side, step, cellIsCurrent));
+      });
+      keepOrder(rec.trailRow, cellEls);
+    }
+
+    function reconcileCell(rec, row, rowIndex, side, step, cellIsCurrent) {
+      var cell = rec.cells.get(step);
+      if (!cell) {
+        cell = doc.createElement('span');
+        rec.cells.set(step, cell);
+      }
+      var cls = 'count-cell' +
+        (cellIsCurrent ? ' count-current-cell' : '') +
+        (rowIndex > 0 && step === row.startStep
+          ? ' count-continuity' : '') +
+        (rollSide && rollSide[side] && step === endpoints.length - 2
+          ? ' count-shrink' : '') +
+        (cellIsCurrent && endpoints[step][side] === 0
+          ? ' count-zero' : '');
+      if (cell.className !== cls) cell.className = cls;
+      if (rollSide && rollSide[side] &&
+          step === endpoints.length - 2 &&
+          cls.indexOf('count-shrink') !== -1) {
+        /* The rebuild this replaces created a fresh cell on
+         * every render, so the shrink animation restarted on
+         * every render that carried a roll — including the
+         * finish render. A retained cell reproduces that
+         * restart exactly: drop the class, force the style
+         * flush the old code's number-roll already performs,
+         * re-add. Same animation, same moments. */
+        cell.classList.remove('count-shrink');
+        void cell.offsetWidth;
+        cell.classList.add('count-shrink');
+      }
+      setDataText(cell, 'step', String(step));
+      setStyleText(cell, 'gridColumn', String(step - row.startStep + 1));
+      if (cellIsCurrent) {
+        reconcileCurrentCell(cell, side);
+      } else {
+        cell.setAttribute('aria-hidden', 'true');
+        clearElementChildren(cell);
+        var text = String(endpoints[step][side]);
+        if (cell.textContent !== text) cell.textContent = text;
+      }
+      return cell;
+    }
+
+    /* The current cell: seat the side's number (with its roll
+     * restart, the animation contract itself) and its direction
+     * arrow, exactly as the rebuild seated them. */
+    function reconcileCurrentCell(cell, side) {
+      var num = numbers[side];
+      if (cell.removeAttribute && cell.hasAttribute &&
+          cell.hasAttribute('aria-hidden')) {
+        cell.removeAttribute('aria-hidden');
+      }
+      num.classList.add('count-current-num');
+      num.classList.remove('count-roll-up', 'count-roll-down');
+      if (rollSide && rollSide[side]) {
+        void num.offsetWidth;
+        num.classList.add(rollSide[side] > 0
+          ? 'count-roll-up' : 'count-roll-down');
+      }
+      if (num.parentNode !== cell) {
+        cell.textContent = '';
+        cell.appendChild(num);
+      }
+      /* Direction arrow co-located with the live number: it
+       * rides in the current cell, immediately beside the
+       * number, and follows it as the trail develops. Future
+       * columns to the right are always empty, so it never
+       * covers trail numbers or brackets. */
+      var arrow = null;
+      for (var ci = 0; ci < cell.children.length; ci++) {
+        if ((cell.children[ci].className || '').split(' ').indexOf('count-arrow') !== -1) {
+          arrow = cell.children[ci];
+          break;
+        }
+      }
+      if (directions[side]) {
+        var arrowCls = 'count-arrow ' + (directions[side] > 0
+          ? 'count-arrow-up' : 'count-arrow-down');
+        var arrowSvg = '<svg class="lt-icon count-arrow-icon" ' +
+          'aria-hidden="true" focusable="false"><use href="#lt-controls-direction-' +
+          (directions[side] > 0 ? 'up' : 'down') + '"></use></svg>';
+        if (!arrow) {
+          arrow = doc.createElement('span');
+          arrow.setAttribute('aria-hidden', 'true');
+          arrow.innerHTML = arrowSvg;
+          cell.appendChild(arrow);
+        }
+        if (arrow.className !== arrowCls) {
+          arrow.className = arrowCls;
+          arrow.innerHTML = arrowSvg;
+        }
+        keepOrder(cell, [num, arrow]);
+      } else if (arrow) {
+        removeFrom(cell, arrow);
+      }
+    }
+
     function render() {
       var layout = trailLayout(endpoints, brackets);
       var cur = current();
@@ -214,95 +488,10 @@
               String(endpoints[st].right).length);
           }
         });
-        board.dataset.countDigits = String(digits);
+        setDataText(board, 'countDigits', String(digits));
       }
       ['left', 'right'].forEach(function (side) {
-        var lane = lanes[side];
-        lane.dataset.direction = directions[side] > 0 ? 'up'
-          : directions[side] < 0 ? 'down' : '';
-        lane.classList.toggle('count-truncated', layout.omittedSteps > 0);
-        if (numbers[side].parentNode) {
-          numbers[side].parentNode.removeChild(numbers[side]);
-        }
-        lane.innerHTML = '';
-        layout.rows.forEach(function (row, rowIndex) {
-          var rowEl = doc.createElement('div');
-          rowEl.className = 'count-row';
-          var bracketRow = doc.createElement('div');
-          bracketRow.className = 'count-brackets';
-          bracketRow.setAttribute('aria-hidden', 'true');
-          row.brackets.forEach(function (bracket) {
-            if (endpoints[bracket.fromStep][side] === endpoints[bracket.toStep][side]) return;
-            var el = doc.createElement('div');
-            el.className = 'count-bracket';
-            el.dataset.fromStep = String(bracket.fromStep);
-            el.dataset.toStep = String(bracket.toStep);
-            el.dataset.denomination = String(bracket.denomination || '');
-            /* Endpoint centres: step i sits in trail column i+1 of
-             * 11, so on the doubled bracket grid its centre is
-             * column (i-start)*2+2. Five steps span six endpoints. */
-            el.style.gridColumn =
-              ((bracket.fromStep - row.startStep) * 2 + 2) + ' / ' +
-              ((bracket.toStep - row.startStep) * 2 + 2);
-            var label = doc.createElement('b');
-            label.textContent = bracket.label === '' || bracket.label == null
-              ? '' : String(bracket.label);
-            el.appendChild(label);
-            bracketRow.appendChild(el);
-          });
-          var trailRow = doc.createElement('div');
-          trailRow.className = 'count-trail';
-          for (var step = row.startStep; step <= row.endStep; step++) {
-            var isCurrent = step === endpoints.length - 1;
-            if (!isCurrent && step < row.endStep && endpoints[step][side] === endpoints[step + 1][side]) continue;
-            var cell = doc.createElement('span');
-            cell.className = 'count-cell' +
-              (isCurrent ? ' count-current-cell' : '') +
-              (rowIndex > 0 && step === row.startStep
-                ? ' count-continuity' : '') +
-              (rollSide && rollSide[side] && step === endpoints.length - 2
-                ? ' count-shrink' : '');
-            cell.dataset.step = String(step);
-            cell.style.gridColumn = String(step - row.startStep + 1);
-            if (isCurrent) {
-              if (endpoints[step][side] === 0) {
-                cell.classList.add('count-zero');
-              }
-              var num = numbers[side];
-              num.classList.add('count-current-num');
-              num.classList.remove('count-roll-up', 'count-roll-down');
-              if (rollSide && rollSide[side]) {
-                void num.offsetWidth;
-                num.classList.add(rollSide[side] > 0
-                  ? 'count-roll-up' : 'count-roll-down');
-              }
-              cell.appendChild(num);
-              /* Direction arrow co-located with the live number:
-               * it rides in the current cell, immediately beside
-               * the number, and follows it as the trail develops.
-               * Future columns to the right are always empty, so
-               * it never covers trail numbers or brackets. */
-              if (directions[side]) {
-                var arrow = doc.createElement('span');
-                arrow.className = 'count-arrow ' + (directions[side] > 0
-                  ? 'count-arrow-up' : 'count-arrow-down');
-                arrow.setAttribute('aria-hidden', 'true');
-                arrow.innerHTML = '<svg class="lt-icon count-arrow-icon" ' +
-                  'aria-hidden="true" focusable="false"><use href="#lt-controls-direction-' +
-                  (directions[side] > 0 ? 'up' : 'down') + '"></use></svg>';
-                cell.appendChild(arrow);
-              }
-            } else {
-              cell.setAttribute('aria-hidden', 'true');
-              cell.textContent = String(endpoints[step][side]);
-            }
-            trailRow.appendChild(cell);
-          }
-          rowEl.appendChild(bracketRow);
-          rowEl.appendChild(trailRow);
-          lane.appendChild(rowEl);
-        });
-        if (!layout.rows.length) lane.appendChild(numbers[side]);
+        renderSide(side, layout);
       });
     }
 
@@ -413,6 +602,7 @@
         ['left', 'right'].forEach(function (side) {
           lanes[side].innerHTML = '';
           lanes[side].appendChild(numbers[side]);
+          laneState[side] = freshLaneState();
         });
       },
       snapshot: function () {
@@ -765,7 +955,37 @@
     mermaids: '<svg class="scene" viewBox="0 0 162 220" preserveAspectRatio="none" aria-hidden="true"><g stroke="#d9bd7a" stroke-width="2" fill="none" opacity="0.8"><path d="M0 190 Q 40 182 81 190 T 162 190"/><path d="M0 200 Q 40 192 81 200 T 162 200"/><path d="M0 210 Q 40 202 81 210 T 162 210"/></g><g fill="#ffb3c8"><path d="M18 92 l3 6 6 1 -4 5 1 6 -6 -3 -6 3 1 -6 -4 -5 6 -1z"/><path d="M142 128 l3 6 6 1 -4 5 1 6 -6 -3 -6 3 1 -6 -4 -5 6 -1z"/></g><g fill="#fff" opacity="0.85"><circle cx="130" cy="60" r="3.5"/><circle cx="140" cy="78" r="2.5"/><circle cx="26" cy="150" r="3"/><circle cx="36" cy="166" r="2.2"/></g><g fill="#ff9a3d"><path d="M148 88 l2.5 5 5 1 -3.5 4 1 5 -5 -2.5 -5 2.5 1 -5 -3.5 -4 5 -1z"/></g><g fill="#e85a9b"><circle cx="14" cy="60" r="4"/><circle cx="14" cy="60" r="1.6" fill="#fff"/></g></svg>'
   };
   function paintGarageDecorations(grid, theme, rows, hundreds) {
-    grid.querySelectorAll('.scene, .rowband, .hundred-band').forEach(function(n) { n.remove(); });
+    /* Retained decorations (Stage 2, 2026-12-31): the scene and
+     * its bands are rebuilt only when the decoration set
+     * actually changes. A layout pass whose bands stand as the
+     * plan already painted them writes nothing — removing and
+     * re-parsing the scene SVG on every pass was remove/insert
+     * churn over the whole backdrop. The check reads the
+     * standing decorations' own classes and geometry (never a
+     * remembered signature), so decorations removed or altered
+     * by anything else repaint on the next pass, as before. */
+    var spec = [{ cls: 'scene', top: null, height: null }];
+    rows.forEach(function(entry) {
+      var bandCls = entry.kind, row = entry.box;
+      var boundaryCls = bandCls === 'empty' ? '' : ' group-boundary';
+      spec.push({ cls: 'rowband ' + bandCls + boundaryCls,
+        top: row.top + 'px', height: row.height + 'px' });
+    });
+    hundreds.forEach(function(hundred) {
+      spec.push({ cls: 'hundred-band group-boundary',
+        top: (hundred.top - 1) + 'px', height: (hundred.height + 2) + 'px' });
+    });
+    var standing = grid.querySelectorAll('.scene, .rowband, .hundred-band');
+    var current = standing.length === spec.length;
+    for (var i = 0; current && i < spec.length; i++) {
+      var node = standing[i];
+      if (node.getAttribute('class') !== spec[i].cls) current = false;
+      else if (spec[i].top !== null &&
+          (node.style.top !== spec[i].top ||
+           node.style.height !== spec[i].height)) current = false;
+    }
+    if (current) return;
+    standing.forEach(function(n) { n.remove(); });
     var html = SCENE_SVG[theme];
     rows.forEach(function(entry) {
       var bandCls=entry.kind, row=entry.box;

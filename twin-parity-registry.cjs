@@ -164,6 +164,15 @@ const ENTRIES = [
   "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): $all was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "annotationRects",
+  "kind": "addition-only",
+  "counts": {
+   "addition": 1,
+   "cancellation": 0
+  },
+  "reason": "Cached board geometry (Stage 1, 2026-12-31): derives the quantity-annotation view's board-object rects from the remembered AdditionLayout plan for its measureObjects hook. Addition-only because cancellation's annotation is the membership-lanes view, whose marks track members through flights and keep live measurement by design (declared in quantity-annotations.js)."
+ },
+ {
   "name": "answerEntered",
   "kind": "shared",
   "counts": {
@@ -1216,6 +1225,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-prediction.js since the 2026-12-24 twin-controller unification (slice 6, prediction/guess UI): replenishAttemptsAfterSuccessfulMove was byte-identical in both controllers; it now lives in the QuestPrediction factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, with the PredictionEngine and the slice-5 QuestAttempt instance passed as stable values and controller functions apply-wrapped. Hash re-pinned in slice 12: submitGuess now calls the factory's own onCorrectGuess directly instead of deps.onCorrectGuess (onCorrectGuess moved into this factory in slice 12). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "restRectsFor",
+  "kind": "declared-difference",
+  "counts": {
+   "addition": 1,
+   "cancellation": 1
+  },
+  "reason": "Cached board geometry (Stage 1, 2026-12-31): both bodies derive a batch of objects' rest rects from the current step's layout plan plus one grid-origin read — the per-object getBoundingClientRect calls they replace were forcing whole-scene style recalculations per move on the floor tablet. The bodies differ because the board modules differ: addition projects AdditionLayout.plan through its displaySlots and geometryFor (ones-label rows); cancellation projects CancellationLayout.plan through CancellationBoard.activeSlots/activeGeometry. An id the plan does not place falls back to a live read in both.",
+  "addHash": "5ec3c17c1a3a9b2b",
+  "canHash": "ae89f7cfd8ac3843"
+ },
+ {
   "name": "resetCounting",
   "kind": "shared",
   "counts": {
@@ -1225,6 +1245,17 @@ const ENTRIES = [
   "sharedIn": "quest-counting.js",
   "sharedHash": "ee65dbfe068eccbe",
   "reason": "Single-source in quest-counting.js since the 2026-12-24 twin-controller unification (slice 9, counting sync): resetCounting was byte-identical in both controllers; it now lives in the QuestCounting factory and reaches each quest's live state only through deps accessors over the hosting controller's own var slots, and consumes board/geometry ONLY through those accessors — the counting view is created from the hosting controller's own grids/numbers at call time, so no addition display geometry is baked in — with the QuestDom helpers and the QuestAudio transport/playFragment passed as values and popSound passed from the hosting controller's QuestSounds instance; countingView and countingToken stay controller slots (other controller code reads and writes them directly) reached through get/set accessor pairs. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
+  "name": "retainOrder",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "c63aef80702653ea",
+  "reason": "Single-source in quest-dom.js (retained scene, Stage 2, 2026-12-31): the write-on-change child-order keeper both controllers' board layouts route through, so a layout pass leaves stationary pieces standing — no remove/re-insert churn on the retained scene. It lives in the QuestDom factory (leaf DOM, no live state). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "roadScene",
@@ -1282,6 +1313,17 @@ const ENTRIES = [
   "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): setCaption was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
+  "name": "setData",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "127ffef11856094c",
+  "reason": "Single-source in quest-dom.js (retained scene, Stage 2, 2026-12-31): the write-on-change dataset door both controllers' board layouts route through, so a layout pass never dirties a stationary piece's style with a value it already carries. It lives in the QuestDom factory (leaf DOM, no live state). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
   "name": "setIntroCaption",
   "kind": "shared",
   "counts": {
@@ -1291,6 +1333,17 @@ const ENTRIES = [
   "sharedIn": "quest-dom.js",
   "sharedHash": "847aff55f571b272",
   "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): setIntroCaption was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+ },
+ {
+  "name": "setStyle",
+  "kind": "shared",
+  "counts": {
+   "addition": 0,
+   "cancellation": 0
+  },
+  "sharedIn": "quest-dom.js",
+  "sharedHash": "6e68939bc63c859e",
+  "reason": "Single-source in quest-dom.js (retained scene, Stage 2, 2026-12-31): the write-on-change inline-style door both controllers' board layouts route through, so a layout pass never dirties a stationary piece's style with a value it already carries. It lives in the QuestDom factory (leaf DOM, no live state). Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
   "name": "setPhase",
@@ -1816,9 +1869,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Same job, different board modules: addition plans via AdditionLayout and display slots and paints the need slots; cancellation plans via AdditionBoard active slots/geometry, lays out the corridor and paints the borrow cue.",
-  "addHash": "196b7af9b603fb65",
-  "canHash": "fd9b06aef459ff7c"
+  "reason": "Same job, different board modules: addition plans via AdditionLayout and display slots and paints the need slots; cancellation plans via AdditionBoard active slots/geometry, lays out the corridor and paints the borrow cue. Re-pinned 2026-12-31 (retained scene, Stage 2): both bodies route every style/dataset write through the QuestDom write-on-change door (setStyle/setData), and addition additionally keeps grid child order through retainOrder instead of re-appending every object on every pass, so a layout pass leaves stationary pieces untouched. What is drawn is unchanged; the declared difference itself is unchanged.",
+  "addHash": "36035dde6abaaedd",
+  "canHash": "4e5e532c0b0b4269"
  },
  {
   "name": "liftObjects",
@@ -1827,9 +1880,18 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Core flight choreography differs: addition lifts the moving set inside its grid for a transfer; cancellation lifts nodes into corridor slots and returns a landed promise exposing start().",
-  "addHash": "77d5daee1b2bd0ca",
-  "canHash": "cb639c2152201527"
+  "reason": "Core flight choreography differs: addition lifts the moving set inside its grid for a transfer; cancellation lifts nodes into corridor slots and returns a landed promise exposing start(). Re-pinned 2026-12-31 (cached board geometry, Stage 1): both bodies stopped measuring every lifted node — addition takes the caller's plan-derived rects (restRectsFor) with a live-read fallback and remembers the wrap's union rect in document coordinates for the beat flights; cancellation derives its sources from restRectsFor plus any recorded separation offset. What is drawn is unchanged; the declared difference itself is unchanged.",
+  "addHash": "ddea85c3132079f0",
+  "canHash": "6d490fd71ad8573a"
+ },
+ {
+  "name": "liftSourceRects",
+  "kind": "cancellation-only",
+  "counts": {
+   "addition": 0,
+   "cancellation": 1
+  },
+  "reason": "Cancellation lift helper (cached board geometry, Stage 1, 2026-12-31): the lifting objects' source rects from restRectsFor plus any recorded separation offset. Cancellation-only because the separation offset it folds in exists only in the cancellation move; addition passes its plan-derived rects into liftObjects directly."
  },
  {
   "name": "movesRemain",
@@ -1879,8 +1941,8 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged. Re-declared 2026-12-26 (inverse stage cues): both bodies gained the identical one-line cue in the shared pair branch — at a stage's first counted move (stepIndex 0) the pair move awaits the shared inversePhraseMoment (quest-song-dance.js) for the stage's operation, so the direction phrase sounds and ends before the move counts; the pair move itself and every other behaviour are unchanged, and the declared difference itself is unchanged. Re-declared again 2026-12-26 (inverse song redesign, Matt): the first-move-only cue is replaced identically in both bodies by the per-beat cue — the pair move's hooks now carry beforeBeat, awaited by the shared counting flow before every counted beat (the phrase sounds, then that beat moves and counts; the starting number is the initial pair, not a beat, and counts first with no phrase) — and the pair branch's stage-completion block now first awaits the shared inverseStageEndMoment (the stage's label, then its whole segment) ahead of the exercise's own completion; the declared difference itself is unchanged. Re-declared 2026-12-31 (Still Ten countable emphasis): the cancellation body additionally clears any sounding Still Ten unit emphasis at move start and arms the opened-ten capture beside the existing Still Ten gate; the addition body and the declared difference itself are unchanged.",
-  "addHash": "955aaf16c22ce642",
+  "reason": "Move execution semantics differ by operation: addition transfers source->dest and detects compositions; cancellation cancels left/right and detects boundary moves. The surrounding contract (validate the amount, write the state, stop speech, unlock audio, phase + flight token) is shared. This function contains the guided buildChoices() branch whose one-sided loss was the Dec 5 divergence, so its bodies are hash-pinned: any change on either side must be re-declared here in the same change. Re-declared 2026-12-24 (D7 dead-code removal): the addition body lost only its two dead nested locals rectOfIds/destRectOfIds, proven to have zero call sites repo-wide; the declared difference itself is unchanged. Re-declared 2026-12-26 (inverse stage cues): both bodies gained the identical one-line cue in the shared pair branch — at a stage's first counted move (stepIndex 0) the pair move awaits the shared inversePhraseMoment (quest-song-dance.js) for the stage's operation, so the direction phrase sounds and ends before the move counts; the pair move itself and every other behaviour are unchanged, and the declared difference itself is unchanged. Re-declared again 2026-12-26 (inverse song redesign, Matt): the first-move-only cue is replaced identically in both bodies by the per-beat cue — the pair move's hooks now carry beforeBeat, awaited by the shared counting flow before every counted beat (the phrase sounds, then that beat moves and counts; the starting number is the initial pair, not a beat, and counts first with no phrase) — and the pair branch's stage-completion block now first awaits the shared inverseStageEndMoment (the stage's label, then its whole segment) ahead of the exercise's own completion; the declared difference itself is unchanged. Re-declared 2026-12-31 (Still Ten countable emphasis): the cancellation body additionally clears any sounding Still Ten unit emphasis at move start and arms the opened-ten capture beside the existing Still Ten gate; the addition body and the declared difference itself are unchanged. Re-declared 2026-12-31 (cached board geometry, Stage 1): the addition body now takes its source rects from restRectsFor and keeps them current through the preview/scroll shifts by translating them with the same deltas instead of re-measuring, passes them into liftObjects, reads the framing wrappers and the signal anchor from the wrappers' remembered document rects, passes the refreshed destination origin into onesRowRect, and derives landed offsets from the flight ends startBeatFlight records; the cancellation body and the declared difference itself are unchanged.",
+  "addHash": "772b9669d1490d49",
   "canHash": "1014d6a9a7c69c24"
  },
  {
@@ -1989,9 +2051,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Signal flight differs: addition flies a signal between explicit rects under a phase variant; cancellation flies from the picked objects’ centroid with glowFor(amount) and a guarded removal.",
+  "reason": "Signal flight differs: addition flies a signal between explicit rects under a phase variant; cancellation flies from the picked objects’ centroid with glowFor(amount) and a guarded removal. Re-pinned 2026-12-31 (cached board geometry, Stage 1): the cancellation body takes the picked objects' union from restRectsFor per side instead of measuring each picked object (the signal fires at move start, with every picked object at its plan slot); the addition body and the declared difference itself are unchanged.",
   "addHash": "e890b5dfb58fe34c",
-  "canHash": "d0224df6e3f2607e"
+  "canHash": "4adaeaa5e5758df5"
  },
  {
   "name": "showVictory",
@@ -2022,8 +2084,8 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Counting beat flights differ: addition flies units along the road via flyRoad with beat variants; cancellation lifts per-side pairs through liftObjects with denomination timing.",
-  "addHash": "1148eec7b854f0fb",
+  "reason": "Counting beat flights differ: addition flies units along the road via flyRoad with beat variants; cancellation lifts per-side pairs through liftObjects with denomination timing. Re-pinned 2026-12-31 (cached board geometry, Stage 1): the addition body places each unit's start centre from its wrapper's remembered document rect (plus the unit's own lift offsets) instead of measuring every unit per beat, and records each unit's flight end for the landing derivation; the cancellation body and the declared difference itself are unchanged.",
+  "addHash": "f251b722dc9e6ebc",
   "canHash": "3afe5da9c1800f6a"
  },
  {
