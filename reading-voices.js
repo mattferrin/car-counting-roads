@@ -152,7 +152,7 @@
     var liveSources = [];  // sounding sources, so stop() cuts them
     var chain = null;      // the in-flight clip chant, if any
     var heldChain = null, holdTimer = null, holdTimerFor = null; // a chant held on a non-running context, and the bound armed for it
-    var leadGirl = true;   // the lead voice flips per clip chant
+    var leadGirl = true, tapGuard = window.TapSpeechDedupe ? window.TapSpeechDedupe.create() : null; // leadGirl: the lead voice flips per clip chant; tapGuard: this channel's dedupe guard instance (tap-speech-dedupe.js), handed to the letter channel through shared below
     function registry() { return window.ReadingWordClips || null; }
     function clipKey(voice, id, kind) { return voice + ':' + id + ':' + kind; }
     function clipUrl(voice, id, kind) {
@@ -246,7 +246,7 @@
     /* Warming: its own factory over this channel's loader. */
     var warm = window.ReadingVoiceWarm.create(loadClip, registry, soundVouched, soundClipVoice);
     function stop() {
-      liveSources.forEach(function (s) {
+      if (tapGuard) tapGuard.clear(); liveSources.forEach(function (s) { // the tap claim drops with the stop
         try { s.stop(); } catch (e) {}
       });
       liveSources = [];
@@ -484,7 +484,7 @@
     /* The letter clips: their own factory (reading-letter-channel.js). */
     var letters = window.ReadingLetterChannel.create({
       startClipChant: startClipChant, visualChant: visualChant,
-      registry: registry, takeLead: takeLead });
+      registry: registry, takeLead: takeLead, tapGuard: tapGuard });
     function loadEssential(wordObj, pos) {
     /* This subject's essential set for one encounter, as
      * the sound judge's probe (solve-sound-judge.js): every

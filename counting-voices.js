@@ -128,7 +128,7 @@
     var report = deps.report || function () {}, loader = createBoundedLoader();
 
     var onSound = deps.onSound || function () {};
-    var ctx = null;
+    var tapGuard = root.TapSpeechDedupe ? root.TapSpeechDedupe.create() : null, ctx = null; // tapGuard: this transport's dedupe guard instance (tap-speech-dedupe.js; see speakName)
     var sprites = {};   // voice -> decoded sprite AudioBuffer | null
     var spriteLoads = {}; // voice -> Promise
     var slices = {};    // voice:value -> AudioBuffer
@@ -277,6 +277,7 @@
     function stop() {
       sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
       sources = [];
+      if (tapGuard) tapGuard.clear(); // a door-wide stop drops the tap claim too, so a fresh utterance in the same task claims cleanly
       var pending = timers;
       timers = [];
       pending.forEach(function (t) { clearTimeout(t.id); });
@@ -353,7 +354,7 @@
     function audioClock() { return ctx ? { state: ctx.state, currentTime: ctx.currentTime, sounding: sources.length > 0 } : { state: 'none', currentTime: 0, sounding: false }; }
 
     return { capable: capable, ensureCtx: ensureCtx, resetCtx: resetCtx, warm: warm,
-      stop: stop, slice: slice, playBuffer: playBuffer, loadPhrase: loadPhrase,
+      stop: stop, slice: slice, playBuffer: playBuffer, loadPhrase: loadPhrase, tapGuard: tapGuard,
       later: later, chantReady: chantReady, notePlan: notePlan, loadSprites: loadSprites,
       spriteReady: spriteReady, audioClock: audioClock,
       manifestMs: manifestMs,
@@ -458,11 +459,28 @@
      * it. No input lock is ever held on a name: it
      * sounds UNLOCKED (Matt, 2026-12-29). */
     function speakName(token, value, voice, done) {
-      beginUtterance();
       var finish = done || function () {};
-      if (!capable() || !transport.spriteReady(voice)) { finish(); return; }
+      /* Tap dedupe (Matt, 2026-12-31): while this digit's own
+       * claim stands, a re-tap starts no new utterance (never
+       * beginUtterance — that would cut the sound it rides on);
+       * its done chains to the claim's release. */
+      var tapKey = voice + ':num-' + value;
+      var guard = transport.tapGuard;
+      if (guard && guard.active(tapKey)) {
+        guard.onRelease(tapKey, finish);
+        return;
+      }
+      beginUtterance();
+      var tapClaim = guard ? guard.claim(tapKey) : null;
+      if (!capable() || !transport.spriteReady(voice)) {
+        if (guard) guard.release(tapClaim);
+        finish(); return;
+      }
       ensureCtx();
-      playBuffer(token, slice(voice, value), null).then(finish);
+      playBuffer(token, slice(voice, value), null).then(function () {
+        if (guard) guard.release(tapClaim);
+        finish();
+      });
     }
 
     var responses = makeResponses({ transport: transport,

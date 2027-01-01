@@ -163,10 +163,29 @@
      * its non-digit keys). Speaking never touches the entry,
      * the attempt state or a try: keypadPress composes as it
      * always did, on the same synchronous path after this
-     * call. Sound off is silence, exactly as the speaker. */
+     * call. Sound off is silence, exactly as the speaker.
+     * One refinement rides the same door (Matt, 2026-12-31):
+     * a re-tap of the same digit while its own name is still
+     * sounding does not restart the name — the shared tap
+     * guard (tap-speech-dedupe.js) holds the digit's claim
+     * at the transport, and this entry skips its cut and its
+     * play call while that claim stands; every tap still
+     * composes, and a fresh tap after the name ends speaks
+     * again. Different digits keep the cut above, exactly. */
     function speakTappedDigit(d) {
       if (!deps.isSoundOn() || !deps.getAttemptState()) return;
       var voice = deps.getAttemptState().voice;
+      /* Tap dedupe (Matt, 2026-12-31): a re-tap of THIS digit
+       * while its own name is still sounding through the door
+       * does not restart it — no stopSpeech cut, no new
+       * playFragment; the name plays out once and the tap
+       * still composes in keypadPress exactly as always. The
+       * claim is the transport's (the ONE shared tap guard,
+       * tap-speech-dedupe.js, held by playFragment from its
+       * start to its finish); a different digit's claim, or
+       * none, takes the ordinary cut-and-speak path below. */
+      if (questAudio.tapDedupe &&
+          questAudio.tapDedupe.active(voice + ':num-' + d)) return;
       stopSpeech();
       playFragment({
         kind: voice, countSide: voice === 'boy' ? 'left' : 'right',
