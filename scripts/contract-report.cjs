@@ -1,5 +1,5 @@
 'use strict';
-/* Contract-first Step 1 REPORT — report-only, changes no selection.
+/* Contract-first REPORT — report-only, changes no selection.
  *
  *   node scripts/contract-report.cjs --files a.js,b.css
  *   node scripts/contract-report.cjs --files-from changed.txt
@@ -7,26 +7,22 @@
  *   node scripts/contract-report.cjs --widths
  *
  * For a change set it prints, side by side:
- *   ACTUAL         the existing selector's result (resolveChangeSet
- *                  from scripts/test-map.cjs, untouched by this tool);
- *   CONTRACT-FIRST the selection the Step 1 data declarations in
- *                  scripts/test-map.cjs (CORE_SCOPE /
- *                  CONTRACT_SCOPES) WOULD pick, under these rules:
- *   - a core file whose contract data is unchanged selects the core
- *     suites + the contract suites of the contracts it participates
- *     in — NOT the page-load consumer suites the page-loads rule
- *     adds today;
- *   - a change to contract DATA (a registry file) selects that
- *     contract's suites + the suites of the areas it registers;
- *   - a change to a consumer-area file selects that area's suites
- *     (no page-loads escalation), plus contract suites when the
- *     file participates in a contract;
- *   - a change to selector/contract LOGIC, an unmapped file, a
- *     full-suite-class file that is not contract data, or a core
- *     file with NO contract coverage selects FULL (fail-safe).
+ *   ACTUAL  the wired selector's result (resolveChangeSet from
+ *           scripts/test-map.cjs — contract-first since Step 2);
+ *   LEGACY  the selection the pre-Step-2 model WOULD have picked
+ *           for the same files: area claims + directory rules +
+ *           the page rule + the page-loads escalation, with the
+ *           Step-1 full-suite class (the registries and
+ *           ui-contracts.cjs full-class). The legacy model is
+ *           frozen here, in the report tool only, so the Step-2
+ *           before/after stays reproducible; it is never used by
+ *           the selector.
  *
- * This script is never imported by the selector. It exists to
- * measure the design on real history before any step-2 proposal.
+ * --widths regenerates the per-contract width table from the
+ * declared scopes: for each contract, what a DATA change to it
+ * selects under the wired model vs the legacy model.
+ *
+ * This script is never imported by the selector.
  */
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -50,120 +46,90 @@ function inventorySuites() {
   return [...new Set(out)];
 }
 
-function areaSuites(areaName) {
-  return map.AREAS[areaName] ? map.AREAS[areaName].suites : [];
-}
+// ---------------------------------------------------------------------
+// The LEGACY (pre-Step-2) model, frozen for comparison.
+// ---------------------------------------------------------------------
+const LEGACY_FULL_FILES = [
+  'PRODUCTION_SHA', 'quest-test-harness.cjs',
+  'twin-parity-registry.cjs', 'stylesheet-parity-registry.cjs',
+  'storage-registry.cjs', 'pressable-registry.cjs',
+  'ui-contracts.cjs', 'holiday-pack-battery.cjs',
+];
 
-function areasClaiming(rel) {
-  const names = [];
-  for (const [name, area] of Object.entries(map.AREAS)) {
-    if (area.files.includes(rel) || area.prefixes.some((p) => rel.startsWith(p))) names.push(name);
+function legacyDirectory(rel, out) {
+  for (const rule of map.DIRECTORY_RULES) {
+    if (rel.startsWith(rule.prefix)) {
+      out.matched.push(`dir:${rule.prefix}`);
+      if (rule.full) out.full = true;
+      if (rule.suites) for (const s of rule.suites) out.suites.add(s);
+      return true;
+    }
   }
-  return names;
+  return false;
 }
 
-function contractBy(field, rel) {
-  return map.CONTRACT_SCOPES.find((c) => c[field].includes(rel)) || null;
-}
-
-function contractsCovering(rel) {
-  return map.CONTRACT_SCOPES.filter((c) => c.memberFiles.includes(rel));
-}
-
-function isLogicFile(rel) {
-  return map.CONTRACT_LOGIC_FILES.includes(rel) ||
-    map.CONTRACT_SCOPES.some((c) => c.logicFiles.includes(rel));
-}
-
-function addContractSuites(add, contract, why) {
-  for (const s of contract.suites) add(s, why || `contract:${contract.name}`);
-}
-
-// The non-page-loads base for one file: area claims, directory
-// rules and per-file exceptions only. Returns 'full' when a rule
-// forces FULL, 'none' when nothing claims the file, else 'ok'.
-function baseSelection(rel, add) {
-  const ex = map.PER_FILE_EXCEPTIONS.find((e) => e.file === rel);
-  if (ex) {
-    if (ex.full) return 'full';
-    for (const s of ex.suites || []) add(s, `exception:${ex.file}`);
-    return 'ok';
-  }
-  if (map.FULL_SUITE_FILES.includes(rel)) return 'full';
-  if (rel.includes('/')) return directorySelection(rel, add);
-  return rootSelection(rel, add);
-}
-
-function directorySelection(rel, add) {
-  const rule = map.DIRECTORY_RULES.find((r) => rel.startsWith(r.prefix));
-  if (!rule) return 'none';
-  if (rule.full) return 'full';
-  for (const s of rule.suites || []) add(s, `dir:${rule.prefix}`);
-  return 'ok';
-}
-
-function rootSelection(rel, add) {
-  let claimed = false;
-  for (const name of areasClaiming(rel)) {
-    claimed = true;
-    for (const s of areaSuites(name)) add(s, `area:${name}`);
-  }
-  if (rel.endsWith('.html')) {
-    claimed = true;
-    for (const s of map.PAGE_SUITES) add(s, 'page-rule');
-  }
-  return claimed ? 'ok' : 'none';
-}
-
-function pickDataContract(rel, add) {
-  const contract = contractBy('dataFiles', rel);
-  if (!contract) return false;
-  addContractSuites(add, contract);
-  for (const area of contract.consumerAreas) {
-    for (const s of areaSuites(area)) add(s, `contract:${contract.name} area:${area}`);
-  }
-  return true;
-}
-
-function pickCore(rel, add, full) {
-  const covering = contractsCovering(rel);
-  if (!covering.length) {
-    full.push(`${rel}: core file with no contract coverage (fail-safe)`);
+function legacyRoot(rel, out) {
+  if (map.isSuiteFile(rel)) {
+    out.suites.add(rel); out.matched.push('self (changed suite)');
     return;
   }
-  for (const s of map.CORE_SCOPE.suites) add(s, 'core');
-  for (const c of covering) addContractSuites(add, c);
+  let claimed = false;
+  for (const [name, area] of Object.entries(map.AREAS)) {
+    if (area.files.includes(rel) || area.prefixes.some((p) => rel.startsWith(p))) {
+      claimed = true;
+      out.matched.push(`area:${name}`);
+      for (const s of area.suites) out.suites.add(s);
+    }
+  }
+  if (!claimed) return;
+  if (rel.endsWith('.html')) {
+    out.matched.push('page-rule');
+    for (const s of map.PAGE_SUITES) out.suites.add(s);
+  }
+  for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
+    if (rel === page || entry.loads.includes(rel)) {
+      out.matched.push(`page-loads:${page}`);
+      for (const s of map.AREAS[entry.bootArea].suites) out.suites.add(s);
+      for (const s of entry.bootSuites) out.suites.add(s);
+    }
+  }
 }
 
-function pickConsumer(rel, add, full) {
-  const base = baseSelection(rel, add);
-  if (base === 'full') { full.push(`${rel}: full-suite class (fail-safe)`); return; }
-  if (base === 'none') { full.push(`${rel}: no area/directory claim (fail-safe)`); return; }
-  for (const c of contractsCovering(rel)) addContractSuites(add, c);
+function legacyResolveFile(rel) {
+  const out = { suites: new Set(), full: false, docs: false, matched: [] };
+  if (map.isDocsFile(rel)) { out.docs = true; out.matched.push('docs'); return out; }
+  for (const ex of map.PER_FILE_EXCEPTIONS) {
+    if (ex.file === rel) {
+      out.matched.push(`exception:${ex.file}`);
+      if (ex.full) out.full = true;
+      if (ex.suites) for (const s of ex.suites) out.suites.add(s);
+      return out;
+    }
+  }
+  if (LEGACY_FULL_FILES.includes(rel)) {
+    out.full = true; out.matched.push('full-suite-class');
+    return out;
+  }
+  if (rel.includes('/')) legacyDirectory(rel, out);
+  else legacyRoot(rel, out);
+  return out;
 }
 
-function pickFile(rel, add, full) {
-  if (map.isDocsFile(rel)) return;
-  if (isLogicFile(rel)) { full.push(`${rel}: selector/contract logic (fail-safe)`); return; }
-  if (pickDataContract(rel, add)) return;
-  if (!map.resolveFile(rel).matched.length) { full.push(`${rel}: unmapped (fail-safe)`); return; }
-  if (!rel.includes('/') && map.isSuiteFile(rel)) { add(rel, 'self (changed suite)'); return; }
-  if (map.CORE_SCOPE.files.includes(rel)) { pickCore(rel, add, full); return; }
-  pickConsumer(rel, add, full);
+function legacyResolveChangeSet(files) {
+  const suites = new Set();
+  let full = false;
+  for (const rel of files) {
+    const r = legacyResolveFile(rel);
+    if (r.full || (!r.docs && !r.matched.length)) full = true;
+    else for (const s of r.suites) suites.add(s);
+  }
+  if (full) return { mode: 'full', suites: [] };
+  return { mode: 'subset', suites: [...suites].sort() };
 }
 
-function contractFirst(files) {
-  const reasons = new Map();
-  const full = [];
-  const add = (suite, why) => {
-    if (!reasons.has(suite)) reasons.set(suite, new Set());
-    reasons.get(suite).add(why);
-  };
-  for (const rel of files) pickFile(rel, add, full);
-  if (full.length) return { mode: 'full', suites: [], reasons, full };
-  return { mode: 'subset', suites: [...reasons.keys()].sort(), reasons, full };
-}
-
+// ---------------------------------------------------------------------
+// Reporting.
+// ---------------------------------------------------------------------
 function selectionLine(label, result, total) {
   const count = result.mode === 'full' ? total : result.suites.length;
   return `${label}: mode=${result.mode} suites=${count}`;
@@ -172,31 +138,31 @@ function selectionLine(label, result, total) {
 function printReport(files) {
   const total = inventorySuites().length;
   const actual = map.resolveChangeSet(files);
-  const cf = contractFirst(files);
-  console.log('# contract-first report (Step 1, report-only — no selection changed)');
+  const legacy = legacyResolveChangeSet(files);
+  console.log('# contract-first report (Step 2 — actual is the wired selection; legacy is the frozen pre-Step-2 model)');
   console.log(`# ${files.length} changed file(s); full inventory = ${total} suites`);
   console.log(selectionLine('ACTUAL', actual, total) + ` gates=${actual.gates.join(',')}`);
-  console.log(selectionLine('CONTRACT-FIRST', cf, total));
+  console.log(selectionLine('LEGACY', legacy, total));
+  for (const reason of actual.reasons) console.log(`# ${reason}`);
   if (actual.mode === 'subset') console.log(`# actual suites: ${actual.suites.join(',')}`);
-  for (const why of cf.full) console.log(`# CONTRACT-FIRST FULL: ${why}`);
-  if (cf.mode === 'subset') {
-    console.log('# contract-first suites, with per-suite reasons:');
-    for (const s of cf.suites) console.log(`#   ${s} — ${[...cf.reasons.get(s)].join('; ')}`);
-  }
 }
 
 function printWidths() {
   const total = inventorySuites().length;
-  console.log('# contract widths (Step 1, report-only)');
+  console.log('# contract widths (Step 2, from the wired scopes)');
   for (const c of map.CONTRACT_SCOPES) {
-    const file = c.dataFiles[0];
+    const file = c.dataFiles.length ? c.dataFiles[0] : `scripts/map-data/contracts/${c.name}.cjs`;
     const actual = map.resolveChangeSet([file]);
-    const cf = contractFirst([file]);
+    const legacy = legacyResolveChangeSet([file]);
     const aCount = actual.mode === 'full' ? total : actual.suites.length;
-    const cfCount = cf.mode === 'full' ? total : cf.suites.length;
-    console.log(`# ${c.name}: consumerAreas=${c.consumerAreas.length} (${c.consumerAreas.join(',')})`);
-    console.log(`#   data change to ${file}: actual=${actual.mode}/${aCount} contract-first=${cf.mode}/${cfCount}`);
+    const lCount = legacy.mode === 'full' ? total : legacy.suites.length;
+    console.log(`# ${c.name}: consumerAreas=${c.consumerAreas.length} (${c.consumerAreas.join(',')}) members=${c.memberFiles.length}`);
+    console.log(`#   data change to ${file}: wired=${actual.mode}/${aCount} legacy=${legacy.mode}/${lCount}`);
   }
+  const coreFile = 'scripts/map-data/core.cjs';
+  const actual = map.resolveChangeSet([coreFile]);
+  console.log(`# core scope: files=${map.CORE_SCOPE.files.length} suites=${map.CORE_SCOPE.suites.length} uncovered=${map.CORE_SCOPE.uncovered.length}`);
+  console.log(`#   data change to ${coreFile}: wired=${actual.mode}/${actual.mode === 'full' ? total : actual.suites.length}`);
 }
 
 function changedFilesBetween(base, head) {

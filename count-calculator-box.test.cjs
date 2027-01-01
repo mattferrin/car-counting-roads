@@ -16,6 +16,19 @@
  * considered and rejected: digit taps already speak
  * their names.
  *
+ * Superseded in part (Matt, 2026-12-31): the equation
+ * bar's own copy of the slots is gone — stacked over the
+ * real question ("How many?" over the counted things),
+ * the bar showed a "?"-only box that asked nothing. The
+ * strip is now the entry display's ONLY host while the
+ * question is open; the bar receives the display at the
+ * reveal alone (the committed answer, with the number
+ * ribbon behind it). What this suite pinned as strip ==
+ * equation at every step is now pinned as the new
+ * contract: while asking, the strip carries the slots
+ * and the bar's equation is hidden and empty; at the
+ * reveal, both hosts carry the answer.
+ *
  * Two of his constraints ride along, pinned here:
  *  - the box is a FRAME, not a shrink: the keys keep
  *    their kids-game scale (86×96, the zero spanning
@@ -50,9 +63,23 @@ function slotsOf(sel, doc) {
 }
 const eqSlots = (doc) => slotsOf('#count-equation', doc);
 const stripSlots = (doc) => slotsOf('#entry-slots', doc);
-function syncEq(doc, step) {
-  deep(stripSlots(doc), eqSlots(doc),
-    'strip == equation: ' + step + ' (text and slot class, in order)');
+/* The two hosts' contract (2026-12-31): while the
+ * question is open the strip alone carries the slots —
+ * the bar's equation is hidden and empty, so the page
+ * carries exactly one "?" (the strip's). At the reveal
+ * the bar stands again and both hosts carry the answer. */
+function syncEq(doc, step, revealed) {
+  if (revealed) {
+    deep(stripSlots(doc), eqSlots(doc),
+      'strip == equation at the reveal: ' + step + ' (text and slot class, in order)');
+    eq(doc.getElementById('count-equation').hidden, false,
+      'the bar stands at the reveal: ' + step);
+  } else {
+    deep(eqSlots(doc), [],
+      'the bar carries no slots while asking: ' + step);
+    eq(doc.getElementById('count-equation').hidden, true,
+      'the bar equation is hidden while asking: ' + step);
+  }
 }
 function served(doc) { return doc.querySelectorAll('#quantity-zone .cq-car').length; }
 function completeCurrent(dom) {
@@ -99,7 +126,7 @@ function advance(dom) {
   dom.window.close();
 }
 
-/* ---- the staged drive: strip == equation at every step ---- */
+/* ---- the staged drive: the hosts' contract at every step ---- */
 {
   const dom = bootSpan({ lower: 58, upper: 62 });
   const doc = dom.window.document;
@@ -122,18 +149,18 @@ function advance(dom) {
   eq(stripSlots(doc).length, 2, 'strip: still exactly two slots when full');
   act(doc, 'ok').click();
   /* CLEAR (the entry package, 2026-12-30): the wrong
-   * submission clears in BOTH hosts at once — the strip
-   * and the equation are one state, so the clear is one
-   * clear; then a fresh composition starts fresh. */
+   * submission clears the entry — the strip is the
+   * display's one host while asking, so the clear is
+   * one clear; then a fresh composition starts fresh. */
   syncEq(doc, 'the wrong submission clears');
   deep(stripSlots(doc).map((s) => s.text), ['?', '?'],
-    'strip: the cleared entry stands empty in the box too — no host resurrects 61');
+    'strip: the cleared entry stands empty in the box — nothing resurrects 61');
   key(doc, '6').click();
   syncEq(doc, 'a fresh composition starts fresh');
   key(doc, '0').click();
   syncEq(doc, '60 composed');
   act(doc, 'ok').click();
-  syncEq(doc, 'the reveal');
+  syncEq(doc, 'the reveal', true);
   deep(stripSlots(doc), [{ text: '60', cls: 'q revealed' }],
     'strip: the revealed answer stands in the box too');
   dom.window.close();
@@ -148,7 +175,7 @@ function advance(dom) {
   deep(stripSlots(doc), [{ text: '?', cls: 'q' }],
     'direct: the strip shows its single slot');
   key(doc, '3').click(); // exploration: not the answer
-  syncEq(doc, 'an exploratory tap previews in both hosts at once');
+  syncEq(doc, 'an exploratory tap previews in the strip alone');
   deep(stripSlots(doc), [{ text: '3', cls: 'q cq-preview' }],
     'direct: the explored digit stands faint in the strip — a preview, not an answer');
   eq(key(doc, '3').disabled, false,
@@ -169,7 +196,7 @@ function advance(dom) {
   deep(stripSlots(doc), [{ text: '1', cls: 'q cq-preview' }],
     'direct: even the answer digit stands as a preview until the check');
   act(doc, 'ok').click();
-  syncEq(doc, 'the check reveals the direct answer in both hosts');
+  syncEq(doc, 'the check reveals the direct answer in both hosts', true);
   deep(stripSlots(doc), [{ text: '1', cls: 'q revealed' }],
     'direct: the revealed slot stands in the box');
   dom.window.close();

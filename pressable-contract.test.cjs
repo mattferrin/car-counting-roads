@@ -497,7 +497,17 @@ function resolveFace(sheets, target, page, state, interaction) {
 }
 
 /* ---------- page sheet loading --------------------------------- */
-const PACK_SHEETS = ['holiday-shared.css', 'holiday-effects.css', 'holiday-new-year.css'];
+// The pack sheets the holiday states resolve with: exactly the
+// style sheets the runtime can inject (holiday-effects.js loads
+// the active pack's style sheet, which imports holiday-shared.css;
+// the assembler names the style file per pack in
+// seasonal-packs.json — christmas keeps its legacy
+// holiday-effects.css name). The map lock derives this same set
+// from the pack manifest and fails on drift in either direction
+// (contract-first Step 2 leak fix, 2026-12-31: the lunar-new-year
+// sheet was missing here, so no registered face was ever resolved
+// against the sheet a lunar-new-year visit actually appends).
+const PACK_SHEETS = ['holiday-shared.css', 'holiday-effects.css', 'holiday-new-year.css', 'holiday-lunar-new-year.css'];
 function readFile(name) { return fs.readFileSync(path.join(ROOT, name), 'utf8'); }
 
 function pageSheets(page, overrides) {

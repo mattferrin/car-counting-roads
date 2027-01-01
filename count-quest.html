@@ -230,10 +230,17 @@ body.startup-blocked .page{visibility:hidden}
     </div>
   </div>
   <header class="eqbar">
-    <!-- The question, presented the way Solve presents an
-         equation: the numeral being built stands as digits and
-         the missing digit is the equation's own dashed ? box;
-         decoding's numeral stands alone, centred. -->
+    <!-- The bar's seats and, at the commit, the revealed
+         answer: encoding's question is NOT here — it stands
+         in the question box below ("How many?" over the
+         counted things), and the bar's equation stays
+         hidden while the question is open, so the only
+         "?" on the page is the entry strip's, where she
+         types. At the reveal the committed answer stands
+         here, solid, with the number ribbon behind it.
+         Decoding's question DOES stand here: its prompt
+         line over its numeral, centred — the numeral is
+         the question. -->
     <!-- Decoding's question line, standing over its numeral
          in the bar (encoding's stands over its cars, in the
          question box below): one prompt treatment, the
@@ -253,10 +260,11 @@ body.startup-blocked .page{visibility:hidden}
          presented through the banner and the pattern strip
          above — never a section of this page. -->
     <section id="encounter" hidden>
-      <!-- Encoding's question, boxed as a question: "How
-           many?" over the quantity itself — the child sees
-           what she is answering. Hidden in decoding, where
-           the numeral in the bar is the question. -->
+      <!-- Encoding's question, boxed as THE question:
+           "How many?" over the quantity itself — the child
+           sees what she is answering, in the equation
+           bar's own card language. Hidden in decoding,
+           where the numeral in the bar is the question. -->
       <div class="cq-question" id="question-box">
         <p class="cq-question-prompt">How many?</p>
         <div class="cq-quantity" id="quantity-zone"></div>

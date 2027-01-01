@@ -132,6 +132,33 @@ stages is scope:
   genuinely everywhere (the whole-tree registries and their locks)
   are scoped to the tooling area and run pre-merge exactly when the
   fallback below fires.
+- **Contract-first selection (Step 2, 2026-12-31):** the map's
+  registration DATA (areas, pages, the core scope, the contract
+  scopes) lives as pure-data modules under `scripts/map-data/`,
+  separate from the selector LOGIC in `scripts/test-map.cjs` —
+  the map lock proves the data modules are function-free, so the
+  two are mechanically distinguishable. A data-only map change
+  (a routine suite registration, an area-membership edit) selects
+  the scope its data file declares (its area / its contract +
+  the map locks), never the full inventory; any change to the
+  selector or contract LOGIC selects full, forever. Selection
+  escalates by CONTRACT, not by file loads: a covered core file
+  selects the core suites plus the suites of the contracts it
+  participates in; a contract DATA change (a registry piece file)
+  selects that contract's suites plus its registered areas only;
+  a consumer-area file selects its area's suites plus the
+  contract suites of contracts it participates in. The old
+  page-loads escalation is retired for covered files — the
+  page-load tables remain as data the lock pins to the pages,
+  and the page rule below still applies to page changes
+  themselves. Anything unmapped, uncovered, or logic stays
+  full-class (the fail-safe list below). The declared scopes and
+  the negative controls are pinned by `tooling/contract-map.test.cjs`;
+  `scripts/contract-report.cjs` prints the wired selection beside
+  the frozen pre-Step-2 model, and `--widths` regenerates the
+  per-contract width table. Every selector and runner invocation
+  appends one row to the private standing-measurement record
+  (outside the repo; see `scripts/selector-measure.cjs`).
 - **Post-merge (push to main):** the **complete inventory**, run by
   the same commands at full scope, against the combined merged
   tree. `prepare`/`deploy-cloudflare` need that run, so **/test/
@@ -287,12 +314,13 @@ Selection fails toward the full inventory, never toward silence:
 - any changed file the map does not claim (a new file must be
   claimed by the map in the same change — the lock suite
   `affected-tests.test.cjs` proves every tracked file resolves);
-- any change to shared infrastructure: the registries
-  (`twin-parity-registry.cjs`, `stylesheet-parity-registry.cjs`,
-  `storage-registry.cjs`, `pressable-registry.cjs`,
-  `ui-contracts.cjs`), the suite harness (`quest-test-harness.cjs`,
-  `test-helpers/`), the map/selector/runner themselves, the
-  assembler and loose `scripts/` tooling, `scripts/deployment/`,
+- any change to shared infrastructure: the suite harness
+  (`quest-test-harness.cjs`, `test-helpers/`), the
+  map/selector/runner themselves and the map's shared
+  cross-cutting data table, the registry INDEX files and the
+  registry pinning suites (registry DATA files are
+  contract-scoped since Step 2 — see above), the assembler and
+  loose `scripts/` tooling, `scripts/deployment/`,
   `scripts/cloudflare/`, the telemetry Worker tree
   (`scripts/telemetry/`), `.github/`, and `PRODUCTION_SHA`;
 - a selector error (the selector prints `mode=full` rather than
@@ -302,14 +330,14 @@ Selection fails toward the full inventory, never toward silence:
   (`PAGE_SUITES` in the map), whatever area the page belongs to.
   Seeded by PR #115; see `scripts/pipeline-failure-log.md`.
 
-The map is data in one declared place (`scripts/test-map.cjs`), not
-scattered conditionals. Per-file entries exist only as named,
-reasoned exceptions (currently exactly one:
-`quest-test-harness.cjs`, which a prefix rule would scope too
-narrowly). The lock suite proves: every tracked file resolves,
-every suite is assigned to a scope, every named suite exists, no
-rule is dead, and the docs class (`*.md`/`*.txt`/`.gitignore`) can
-never claim a code file.
+The map's data is declared in one place (`scripts/map-data/`,
+assembled by the logic in `scripts/test-map.cjs`), not scattered
+conditionals. Per-file entries exist only as named, reasoned
+exceptions (currently exactly one: `quest-test-harness.cjs`,
+which a prefix rule would scope too narrowly). The lock suite
+proves: every tracked file resolves, every suite is assigned to
+a scope, every named suite exists, no rule is dead, and the docs
+class (`*.md`/`*.txt`/`.gitignore`) can never claim a code file.
 
 ### Check placement (measured cost decides the stage)
 
@@ -325,7 +353,7 @@ measured reason are reported with the bottleneck numbers.
 |---|---|---|---|---|---|
 | Suite inventory (128 suites) | directory/area-scoped | subset for touched scopes | full, parallel runner | full ≈ 3m22s CI (PR #111). Measured locally (contended VM, duration sums): a non-page file (`counting-voice.js`) selects 10 suites ≈ 1% of full duration; a page-loaded file (`addition-engine.js`, `quest-dom.js`) selects 83–90 suites ≈ 87–90% — the page-booting suites dominate duration, so subsetting pays most for non-page changes until page-boot coupling itself is reduced | a single suite crossing the per-file budget repeatedly is a suite-cost problem, not a placement problem |
 | Map lock (`affected-tests.test.cjs`) | global (whole tree) | runs when map/runner/selector files change (full-class) and as part of any full selection | full inventory | seconds (in-runner) | n/a — it is the subset system's own guard |
-| Duplication locks (`twin-parity`, `stylesheet-parity`) | whole-tree registries | full-class trigger (registry change) | full inventory | twin-parity 20,379 ms local (Phase B eval) vs the 20 s per-file warn budget — **first named budget case** | if registry locks grow past ~60 s they move to a parallel post-merge-only job |
+| Duplication locks (`twin-parity`, `stylesheet-parity`) | whole-tree registries | contract scope (registry data change selects the contract's suites + registered areas, Step 2) | full inventory | twin-parity 20,379 ms local (Phase B eval) vs the 20 s per-file warn budget — **first named budget case** | if registry locks grow past ~60 s they move to a parallel post-merge-only job |
 | Seasonal gate | `seasonal` area + `scripts/seasonal/` | when its scope is touched, or full mode | always | step time in verify job | if it exceeds the suite subset it gates, it becomes its own parallel job |
 | Telemetry gate | `scripts/telemetry/` + root telemetry files | when its scope is touched, or full mode | always | step time in verify job | same as seasonal |
 | Hygiene gate (Phase B) | whole tree (`scripts/check-hygiene.cjs` + `scripts/hygiene-baseline.json`) | any non-docs change, or full mode | always | ~6–9 s local (contended VM, 2026-12-25) | if it crosses ~30 s it moves to the post-merge gate like other bottlenecks |
@@ -377,7 +405,8 @@ What that means, in plain terms:
 Where things stand today (honest state, not the end state):
 
 - Files still live in a flat root. Co-location is by declared
-  subject area in `scripts/test-map.cjs` — the 10 areas
+  subject area in the map data (`scripts/map-data/areas/`) — the
+  10 areas
   (addition, cancellation, counting, quest, explore, inverse,
   power, seasonal, site, tooling) — and the map lock (PR #125)
   enforces that declaration. That is the interim model, not

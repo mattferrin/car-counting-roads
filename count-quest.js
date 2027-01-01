@@ -2,22 +2,22 @@
  *
  * A first-class Solve page: numbers as the subject, declared
  * to the shared machinery the way Word Solve declares words.
- * It wears the app's own chrome, presents its question in
- * the shared equation bar and celebrates through the shared
- * QuestCelebration binding, with the app's own songs — no
- * song, celebration or speech channel of its own. The chant
- * speaks from the canonical number recordings
- * (counting-voices.js, canonical-or-silent — no device
- * voice exists on this page); spoken only, never shown. The
- * session's shape is Solve's own: the exercise, then —
+ * It wears the app's own chrome, presents its questions
+ * where each operation keeps them — encoding's in the
+ * question box over the counted things, decoding's as the
+ * numeral in the equation bar — and celebrates through the
+ * shared QuestCelebration binding, with the app's own
+ * songs: no song, celebration or speech channel of its
+ * own.
+ *
+ * The session's shape is Solve's own: the exercise, then —
  * after every counted win — the shared session's pattern
  * step, hosted exactly as Word Solve hosts it
  * (count-quest-pattern.js over solve-pattern-host.js); no
  * pattern presentation of its own (its former fork was
  * removed on Matt's 2026-12-29 verdict). The entry model is
  * Word Solve's: a well-formed /test/ state link seeds its
- * session; a plan-driven arrival (solve-session.js) names its own operation;
- * anything else plays the ordinary session the Parental Settings describe — no flag.
+ * session; a plan-driven arrival (solve-session.js) names its own operation; anything else plays the ordinary session the Parental Settings describe — no flag.
  */
 (function () {
   'use strict';
