@@ -477,7 +477,112 @@ async function judgeSilentProofAndDead() {
   dom.window.close();
 }
 
+/* Repro 20 (Matt, 2027-01-01 ~05:31, via the VCR chat): on the
+ * tens link the counting never sounded on that load at all —
+ * the opening presentation highlighted in silence, and neither
+ * the sound toggle nor Hear again ever brought it back. The
+ * loads were NOT the gate (the probes passed; the face stood
+ * at LOADING under the silent-settle cap). What latched was
+ * the counting transport's ONE tracked resume attempt: issued
+ * gesture-lessly at boot, its promise pends forever on iOS,
+ * and the attempt's only expiry ran through playBuffer —
+ * which a silent march never calls — so no later gesture ever
+ * issued a fresh resume() on that context. PendingResumeCtx
+ * models exactly that: resume() with no gesture behind it
+ * returns a promise that never settles and the state never
+ * flips; a resume() issued while a gesture stands flips it.
+ * The pin: a silent settle followed by the un-mute tap must
+ * restore audible rendering on that very load — the toggle's
+ * hurry reaches the channel, and the next Hear again VOICES. */
+class PendingResumeCtx extends ClockCtx {
+  constructor() {
+    super();
+    this.state = 'suspended';
+    this._frozen = 0;
+  }
+  resume() {
+    if (PendingResumeCtx.gesture) {
+      this.state = 'running';
+      return Promise.resolve();
+    }
+    return new Promise(() => {}); // pends — no gesture yet
+  }
+}
+PendingResumeCtx.gesture = false;
+function chantStarted() {
+  let n = 0;
+  for (const ctx of FakeAudioContext.instances) {
+    for (const s of ctx.sources) {
+      if (s.started && s.buffer && s.buffer.__slice) n++;
+    }
+  }
+  return n;
+}
+async function drainChant() {
+  /* The fake contexts' sources end only when the suite ends
+   * them (count-fake-audio.cjs), so draining is active: end
+   * the oldest live slice, flush, repeat — each chain step
+   * starts the next — until the door is quiet. (Polling for
+   * quiet can never work here: a started source stays live
+   * until it is finished by hand.) */
+  for (let i = 0; i < 200; i++) {
+    await flush();
+    let live = null;
+    for (const ctx of FakeAudioContext.instances) {
+      for (const s of ctx.sources) {
+        if (s.started && !s.ended && s.buffer && s.buffer.__slice) { live = s; break; }
+      }
+      if (live) break;
+    }
+    if (!live) return;
+    live.finish();
+  }
+  throw new Error('drainChant: the chant never settled');
+}
+
+async function countPendingResumeRepro20() {
+  PendingResumeCtx.gesture = false;
+  const dom = bootCount(null, { scenario: 'tens', ctx: PendingResumeCtx });
+  const doc = dom.window.document;
+  await until(() => dom.window.CountingQuest.arrivalState() === 'open',
+    'repro20: the tens arrival opens');
+  eq(chantStarted(), 0,
+    'repro20: the opening presentation sounded nothing');
+  eq(toggleState(dom), 'loading',
+    'repro20: the silent settle caps the face at LOADING (loads passed, nothing has sounded)');
+  /* Let the boot's gesture-less resume attempt grow
+   * unambiguously stale, as it was on the device by the
+   * time Matt reached for the levers. */
+  await sleep(1000);
+  /* The un-mute tap: the toggle stands at LOADING, so the tap
+   * is the hurry — and the hurry must reach the channel: a
+   * fresh resume, issued inside this gesture, on the context
+   * the boot attempt latched. */
+  PendingResumeCtx.gesture = true;
+  toggle(doc).click();
+  await until(() => FakeAudioContext.instances.some(
+    (c) => c.voicesCtx && c.state === 'running'),
+    'repro20: the un-mute tap unlocks the counting context');
+  /* Hear again now renders audibly on this very load. */
+  doc.getElementById('entry-replay').click();
+  await until(() => chantStarted() > 0,
+    'repro20: the first replay after the un-mute voices');
+  await drainChant();
+  await until(() => toggleState(dom) === 'ready',
+    'repro20: demonstrated playback lands WORKING');
+  /* And it stays working (stickiness): the next
+   * replay voices too, no second rescue needed. */
+  const before = chantStarted();
+  doc.getElementById('entry-replay').click();
+  await until(() => chantStarted() > before,
+    'repro20: the next replay voices too — the channel stays recovered');
+  await drainChant();
+  PendingResumeCtx.gesture = false;
+  dom.window.close();
+}
+
 async function main() {
+  await countPendingResumeRepro20();
   await judgeSilentObservation();
   await judgeSilentProofAndDead();
   await countWedgeRecovery();
