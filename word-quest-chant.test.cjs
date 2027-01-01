@@ -558,7 +558,7 @@ pending.push((async () => {
   const voicesSrc = read('reading-voices.js'), letterSrc = read('reading-letter-channel.js');
   const decodeSrc = read('reading-decode.js');
   const binding = read('word-quest-celebration.js');
-  const testMapSrc = read('scripts/map-data/areas/quest.cjs'); // Step 2: map registration data lives in scripts/map-data/
+  const testMapSrc = read('scripts/map-data/areas/word.cjs'); // Step 2: map registration data lives in scripts/map-data/
   ok(!/speechSynthesis|SpeechSynthesisUtterance/.test(controller) &&
      !/\.speak\(/.test(controller), 'no-device: the controller carries no device-speech machinery');
   ok(!/SpeechSynthesisUtterance|getVoices/.test(voicesSrc), 'no-device: the voices module has no device channel');

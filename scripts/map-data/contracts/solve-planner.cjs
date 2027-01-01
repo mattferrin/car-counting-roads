@@ -30,7 +30,7 @@ module.exports = {
     'solve-acceptance.test.cjs', 'solve-handoff.test.cjs',
     'unified-solve.test.cjs', 'solve-subtitle.test.cjs',
   ],
-  consumerAreas: ['quest', 'site'],
+  consumerAreas: ['quest', 'word', 'count', 'shapes', 'site'],
   memberFiles: [
     'solve-planner.js', 'solve-planner-table.js', 'solve-plan.js',
     'solve-session.js',

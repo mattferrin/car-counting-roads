@@ -26,6 +26,6 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['count-submit-exclusion.test.cjs'],
-  consumerAreas: ['quest'],
+  consumerAreas: ['word', 'count', 'shapes'],
   memberFiles: ['solve-submit-ledger.js'],
 };

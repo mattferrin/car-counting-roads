@@ -26,6 +26,6 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['power-range.test.cjs'],
-  consumerAreas: ['quest', 'power', 'explore', 'site'],
+  consumerAreas: ['quest', 'word', 'count', 'shapes', 'power', 'explore', 'site'],
   memberFiles: ['quest-range.js'],
 };

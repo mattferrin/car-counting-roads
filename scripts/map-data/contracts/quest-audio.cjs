@@ -26,6 +26,6 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['quest-audio-recovery.test.cjs', 'audio-arbitration.test.cjs'],
-  consumerAreas: ['quest', 'explore', 'site'],
+  consumerAreas: ['quest', 'word', 'count', 'shapes', 'explore', 'site'],
   memberFiles: ['quest-audio.js', 'quest-clip-preload.js'],
 };

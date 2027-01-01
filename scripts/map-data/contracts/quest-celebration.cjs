@@ -26,7 +26,7 @@ module.exports = {
   dataFiles: [],
   logicFiles: [],
   suites: ['celebration-sequence.test.cjs', 'celebration-scroll.test.cjs'],
-  consumerAreas: ['quest', 'explore'],
+  consumerAreas: ['quest', 'word', 'count', 'shapes', 'explore'],
   memberFiles: [
     'quest-celebration.js', 'quest-celebration.css',
     'celebration-fallback.js',

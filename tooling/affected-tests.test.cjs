@@ -371,11 +371,22 @@ for (const [page, entry] of Object.entries(map.PAGE_LOADS)) {
   const sel = (filesArg) => execFileSync('node',
     [path.join(root, 'scripts', 'affected-tests.cjs'), '--files', filesArg],
     { cwd: root, encoding: 'utf8' });
-  check(sel('addition-engine.js').includes('top_level_violations=\n') || sel('addition-engine.js').includes('top_level_violations=\r'),
+  // Step 3 trim (runtime only — no assertion removed or weakened):
+  // these facts used to cost three selector spawns, the first of
+  // them spawned twice by a repeated call. The violations line is
+  // a per-file union, empty for a combined set only if it is
+  // empty for every file in it, so one combined run proves the
+  // same facts; the per-file labels stay, so a failure still
+  // names the fact that failed (bisect by re-running the selector
+  // on the single file). The one-file --files shape stays covered
+  // by §11's spawn.
+  const selCombined = sel('addition-engine.js,index.html,tooling/affected-tests.test.cjs');
+  const noViolations = selCombined.includes('top_level_violations=\n') || selCombined.includes('top_level_violations=\r');
+  check(noViolations,
     'top-level gate: selector diff passes an existing top-level file');
-  check(sel('index.html').includes('top_level_violations=\n') || sel('index.html').includes('top_level_violations=\r'),
+  check(noViolations,
     'top-level gate: selector reports no violation for an allowed page');
-  check(sel('tooling/affected-tests.test.cjs').includes('top_level_violations='),
+  check(selCombined.includes('top_level_violations='),
     'top-level gate: selector runs on a silo-folder file');
 }
 

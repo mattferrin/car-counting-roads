@@ -218,7 +218,12 @@ const trackedSet = new Set(tracked);
     'control: area registration data selects exactly its area + the lock');
   const scopePick = map.resolveChangeSet(['scripts/map-data/contracts/solve-submit.cjs']);
   const submit = map.CONTRACT_SCOPES.find((c) => c.name === 'solve-submit');
-  checkSet(scopePick.suites, [...submit.suites, ...map.AREAS.quest.suites, ...map.LOCK_SUITES],
+  // Step 3: the submit ledger's registered areas are the three
+  // subject areas (the ledger is loaded by the Word and Count
+  // pages and consumed by Shape Solve; the twin quests do not
+  // load it) — pinned here by name, not read back off the scope.
+  checkSet(scopePick.suites, [...submit.suites, ...map.AREAS.word.suites,
+    ...map.AREAS.count.suites, ...map.AREAS.shapes.suites, ...map.LOCK_SUITES],
     'control: contract scope data selects exactly its suites + registered areas + the lock');
   for (const rel of ['scripts/test-map.cjs', 'scripts/affected-tests.cjs',
     'scripts/contract-report.cjs', 'scripts/selector-measure.cjs',

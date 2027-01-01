@@ -32,7 +32,7 @@ module.exports = {
     'celebration-sequence.test.cjs', 'word-quest-framing.test.cjs',
     'count-arrival.test.cjs',
   ],
-  consumerAreas: ['quest'],
+  consumerAreas: ['word', 'count', 'shapes'],
   memberFiles: [
     'solve-framing.js', 'solve-party.js', 'solve-sound.js',
     'solve-sound-judge.js',
