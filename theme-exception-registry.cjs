@@ -7,7 +7,11 @@
  * ("Ayan's Car World" / "Aliya's Mermaid World"), the mermaid
  * artwork path (art/classic-e-mermaid.png), and worlds/*
  * icon-namespace keys — live ONLY in the theme bundle files
- * and the theme resolver. Every other hit in shipped code,
+ * and the theme resolver. World nouns inside static HTML
+ * attribute values (aria-label / alt / title / meta content)
+ * are confined by the same rule — that class hid the twins'
+ * static "Peek at the cars" placeholder until the 2027-01-02
+ * follow-up closed it. Every other hit in shipped code,
  * markup, styles or data registries must be claimed by one of
  * the entries below, and every entry must claim at least one
  * live hit (shrink-not-grow in both directions, the
@@ -60,8 +64,8 @@ const ENTRIES = [
   },
   {
     id: 'E8', surface: 'celebration preview page', owner: 'dev preview',
-    classes: ['quoted-sym', 'mermaid-png'], files: ['quest-celebration-preview.html'],
-    reason: '/test/ dev surface that exists to show both worlds\' celebrations side by side; never a child surface.'
+    classes: ['quoted-sym', 'mermaid-png', 'use-ref'], files: ['quest-celebration-preview.html'],
+    reason: '/test/ dev surface that exists to show both worlds\' celebrations side by side; never a child surface. The use-ref claim (added 2027-01-02, the answered-boxes audition rounds): the page\'s showcased answered cells RENDER the worlds\' artwork — the Count cells stand their counted gold cars — which is the page\'s declared purpose, not a leak into a child surface.'
   },
   {
     id: 'E9', surface: 'startup-recovery Back', owner: 'startup guard',
@@ -78,6 +82,11 @@ const ENTRIES = [
     classes: ['use-ref', 'quoted-sym', 'world-label', 'mermaid-png', 'worlds-key'],
     files: ['theme-bundle-cars.js', 'theme-bundle-mermaids.js'],
     reason: 'The two bundle files are where world literals BELONG: symbol ids by role (ones/tens/accent), the world labels, nouns, scenes, nav/picker art (kind + ref) and the celebration actor sets. Confinement exists to keep every other file free of what these two declare.'
+  },
+  {
+    id: 'E12', surface: 'both-worlds meta and brand-image copy in page attributes', owner: 'page <head> copy',
+    classes: ['html-noun-attr'], files: ['count-quest.html', 'index.html'],
+    reason: 'Meta descriptions and the social-image alt text name BOTH worlds neutrally ("count the cars or mermaids"; the brand image shows a car and a mermaid meeting at an equation): adult-facing search/social copy that asserts no world and is never rendered as a child\'s world. A single-world noun in a page attribute is NOT covered by this entry — it is an unclaimed hit and fails the guard.'
   }
 ];
 

@@ -40,14 +40,36 @@
    * is the tap itself, never a beat after it. The next
    * issue/finish/begin clears it. -1 = no pulse standing. */
   var pairPulsePos = -1;
+  var pairPulseAt = 0;
+  /* The final letter's HOLD (Matt's device, 2027-01-01):
+   * C and A keep their pair emphasis for their whole step
+   * — the pop runs its full course during the letter's
+   * sound, and no render interrupts it — but the final
+   * letter's emphasis was torn down by the completion's
+   * first render: its pop cut short, its ring gone with
+   * the lit state, at the sequence's climax. When the
+   * guide retires, the standing pulse converts to this
+   * hold: the pulse keeps its seat while it is still
+   * inside its own duration (the renders below test the
+   * timestamp, so the completion's opening render lets
+   * the pop finish instead of cutting it, and no later
+   * render can restart it), and the final letter and its
+   * key keep the pair ring through the completion's
+   * opening, until the party takes the stage or the next
+   * encounter begins. */
+  var pairHoldPos = -1;
+  function pairPulseLive() {
+    return pairPulsePos >= 0 && Date.now() - pairPulseAt < 500;
+  }
   function ensureGuide() {
     if (guide || !window.ReadingGuide) return;
     guide = window.ReadingGuide.create({
       $: function (id) { return S.$(id); }, cur: function () { return S.cur(); },
       displayCase: function (g) { return S.displayCase(g); },
       renderSlots: renderDecodeSlots, rebuildBoard: function () { buildDecodeKeyboard(); S.syncMods(); },
-      pulsePair: function (pos) { pairPulsePos = pos; },
-      clearPairPulse: function () { pairPulsePos = -1; },
+      pulsePair: function (pos) { pairPulsePos = pos; pairPulseAt = Date.now(); },
+      clearPairPulse: function () { pairPulsePos = -1; pairHoldPos = -1; },
+      retirePair: function () { pairHoldPos = pairPulsePos; },
       speakInstruction: function (l, v, d) { S.speakInstruction(l, v, d); }, speakGuidedTap: function (s, t, p, d) { S.speakGuidedTap(s, t, p, d); }, speakReplay: function (l, s, v, d) { S.speakReplay(l, s, v, d); }, complete: function () { completeStage4(); },
       renderSeats: function () { if (S.renderSeats) S.renderSeats(); }
     });
@@ -161,8 +183,10 @@ function renderDecodeSlots() {
        * letter wears the pair ring its key wears, so the two
        * read as one live pair; a just-tapped letter wears
        * the pulse in the tap's own frame. */
-      (isLit && S.cur().stage === 4 ? ' wq-pair' : '') +
-      (S.cur().stage === 4 && i === pairPulsePos ? ' wq-pair-pulse' : ''));
+      ((isLit || (S.cur().done && i === pairHoldPos)) &&
+        S.cur().stage === 4 ? ' wq-pair' : '') +
+      (S.cur().stage === 4 && i === pairPulsePos && pairPulseLive()
+        ? ' wq-pair-pulse' : ''));
     /* The lit letter rides in the glyph span: the module centres its ink horizontally in the highlight and pins it to the word's shared baseline (reading-glyph-centre.js). */
     if (isLit && window.ReadingGlyphCentre) window.ReadingGlyphCentre.wrap(slot, u.g);
     else slot.textContent = u.g;
@@ -191,6 +215,50 @@ function renderDecodeSlots() {
  * Shift/Caps keep their real places, free
  * to press; case play changes only the labels, never a sound;
  * the ✓ keeps its Enter seat, hidden until a preview arms it. */
+/* The pair's two letters for this board (extracted from
+ * buildDecodeKeyboard, 2027-01-02, at the size cap): the
+ * guide's current letter (the ring) and the just-tapped
+ * letter (the pop) while the guide leads; at the
+ * completion, the hold's letter keeps the ring — and,
+ * while the pulse is still inside its own duration, its
+ * pop, so both ends finish the pulse together. Other
+ * stages pair nothing. */
+function decodePairLetters() {
+  var pairLetter = null, pulseLetter = null;
+  if (S.cur().stage === 4 && !S.cur().done) {
+    if (S.cur().seq < S.cur().word.units.length) {
+      pairLetter = S.cur().word.units[decodeTargetPos()].g;
+    }
+    if (pairPulsePos >= 0 && S.cur().word.units[pairPulsePos]) {
+      pulseLetter = S.cur().word.units[pairPulsePos].g;
+    }
+  } else if (S.cur().stage === 4 && pairHoldPos >= 0 &&
+      S.cur().word.units[pairHoldPos]) {
+    pairLetter = S.cur().word.units[pairHoldPos].g;
+    if (pairPulseLive()) pulseLetter = pairLetter;
+  }
+  return { pairLetter: pairLetter, pulseLetter: pulseLetter };
+}
+
+/* One decoding key: a word letter wears the word face,
+ * the pair's letter the ring, the pulsed letter the pop.
+ * The letter rides in its own span so the trace can
+ * measure the glyph's real box and anchor to its edges. */
+function decodeKeyButton(g, rowStr, col, wordLetters, pairLetter, pulseLetter) {
+  var cls = 'wq-key-small';
+  if (wordLetters.indexOf(g) >= 0) cls += ' wq-key-word';
+  if (g === pairLetter) cls += ' wq-key-pair';
+  if (g === pulseLetter) cls += ' wq-pair-pulse';
+  var b = S.el('button', cls);
+  b.type = 'button';
+  b.appendChild(S.el('span', 'wq-key-glyph', S.displayCase(g)));
+  b.dataset.letter = g;
+  b.dataset.row = rowStr;
+  b.dataset.col = String(col);
+  b.addEventListener('click', function () { onDecodeKey(g); });
+  return b;
+}
+
 function buildDecodeKeyboard() {
   var kb = S.$('keyboard');
   ['caps-btn', 'shift-btn', 'wq-submit'].forEach(function (id) { kb.appendChild(S.$(id)); });
@@ -205,35 +273,15 @@ function buildDecodeKeyboard() {
    * just-tapped unit's, in the tap's own frame. Other
    * stages mark nothing: their pointing stays the trace
    * and the lit letter alone (the audit in the header). */
-  var pairLetter = null, pulseLetter = null;
-  if (S.cur().stage === 4 && !S.cur().done) {
-    if (S.cur().seq < S.cur().word.units.length) {
-      pairLetter = S.cur().word.units[decodeTargetPos()].g;
-    }
-    if (pairPulsePos >= 0 && S.cur().word.units[pairPulsePos]) {
-      pulseLetter = S.cur().word.units[pairPulsePos].g;
-    }
-  }
+  var pair = decodePairLetters();
   S.W.ROWS.forEach(function (rowStr, r) {
     var rowEl = S.el('div', 'wq-krow');
     rowEl.dataset.row = rowStr;
     if (r === 1) rowEl.appendChild(S.$('caps-btn'));
     if (r === 2) rowEl.appendChild(S.$('shift-btn'));
     rowStr.split('').forEach(function (g, col) {
-      var cls = 'wq-key-small';
-      if (wordLetters.indexOf(g) >= 0) cls += ' wq-key-word';
-      if (g === pairLetter) cls += ' wq-key-pair';
-      if (g === pulseLetter) cls += ' wq-pair-pulse';
-      var b = S.el('button', cls);
-      b.type = 'button';
-      // The letter rides in its own span so the trace can
-      // measure the glyph's real box and anchor to its edges.
-      b.appendChild(S.el('span', 'wq-key-glyph', S.displayCase(g)));
-      b.dataset.letter = g;
-      b.dataset.row = rowStr;
-      b.dataset.col = String(col);
-      b.addEventListener('click', function () { onDecodeKey(g); });
-      rowEl.appendChild(b);
+      rowEl.appendChild(decodeKeyButton(g, rowStr, col,
+        wordLetters, pair.pairLetter, pair.pulseLetter));
     });
     if (r === 1) rowEl.appendChild(S.$('wq-submit'));
     kb.appendChild(rowEl);
@@ -478,6 +526,13 @@ function finishDecode() {
   if (S.cur().done) return;
   S.cur().done = true;
   if (guide) guide.finish(); // the guide retires with the completion
+  /* The completion's opening frame is the decode module's
+   * own render: repaint the slots and the board so the
+   * final letter's hold (and its pulse's remainder) stand
+   * in it — before this, the first completion render was
+   * what tore the final letter's emphasis down. */
+  renderDecodeSlots();
+  buildDecodeKeyboard();
   if (trace) trace.finishNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
   markCorrectPick(); // the submit is obvious in its own frame
@@ -487,6 +542,13 @@ function finishDecode() {
   var firstSubmit = S.cur().clean;
   var events = S.recordCompletion(S.cur().id, { firstSubmit: firstSubmit, naked: false });
   S.playCorrectFor(S.cur().word, S.cur().pos, function (interrupted) {
+    /* The party takes the stage: the final letter's pair
+     * hold retires with the completion's opening. */
+    if (pairHoldPos >= 0) {
+      pairHoldPos = -1;
+      renderDecodeSlots();
+      buildDecodeKeyboard();
+    }
     S.showParty(S.cur().word, firstSubmit, events, false, interrupted);
   }, pulseAnchorOnStep);
 }

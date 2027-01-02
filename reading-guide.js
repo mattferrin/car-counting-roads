@@ -64,8 +64,51 @@
 
   var GUIDE_GAP_MS = 650;
 
-  function create(deps) {
+  /* The deal machinery (extracted from create, 2027-01-02,
+   * at the size cap — the factory-extraction pattern): a
+   * fresh encounter's voice roles and first position, the
+   * deal's paint, and the lit letter's position. The
+   * teaching lead flips per encounter, held here. shared:
+   * { cur(), active(), paint(), issue(), bumpRun() } —
+   * bumpRun retires the previous encounter's gap timers in
+   * the owning create. */
+  function createDeal(deps, shared) {
     var teachGirl = true; // the teaching lead, flipping per encounter
+  /* A fresh encounter: every deal retires the previous
+   * encounter's timers; a stage-4 deal takes its voice
+   * roles (teaching lead flipping per encounter) and
+   * starts at the first letter, not yet instructed. */
+  function begin(c, isStage4) {
+    shared.bumpRun();
+    if (deps.clearPairPulse) deps.clearPairPulse();
+    if (!isStage4 || !c) return;
+    c.guideTeach = teachGirl ? 'girl' : 'boy';
+    c.guidePraise = teachGirl ? 'boy' : 'girl';
+    teachGirl = !teachGirl;
+    c.guidePos = 0;
+    c.guideInstructedFor = -1;
+  }
+
+  /* The deal's paint: the prompt stands only where the
+   * guide leads (a stage-4 prompt can never leak into
+   * another stage), and its first instruction lands with
+   * the encounter. */
+  function deal() {
+    shared.paint();
+    if (shared.active()) shared.issue();
+  }
+
+  /* The lit letter's position: the guide's letter, so
+   * the highlight agrees with the instruction. */
+  function pos() {
+    var c = shared.cur();
+    if (!c) return 0;
+    return typeof c.guidePos === 'number' ? c.guidePos : c.seq;
+  }
+    return { begin: begin, deal: deal, pos: pos };
+  }
+
+  function create(deps) {
     var run = 0;          // invalidates a prior encounter's gap timers
 
     function cur() { return deps.cur(); }
@@ -95,8 +138,15 @@
      * disagree. */
     function issue() {
       var c = cur();
-      if (deps.clearPairPulse) deps.clearPairPulse();
+      /* The active check comes FIRST: a stale gap timer
+       * can fire issue() into a finished encounter (a fast
+       * final tap outrunning the previous step's timer),
+       * and clearing the pair there would tear down the
+       * final letter's hold the completion just seated.
+       * On a live guide the clear is the step advance's
+       * own: the new instruction retires the old pulse. */
       if (!active()) { paint(); return; }
+      if (deps.clearPairPulse) deps.clearPairPulse();
       c.guidePos = c.seq;
       c.guideInstructedFor = c.seq;
       deps.renderSlots();
@@ -118,38 +168,6 @@
         if (c.guideInstructedFor === c.seq) return;
         issue();
       }, GUIDE_GAP_MS);
-    }
-
-    /* A fresh encounter: every deal retires the previous
-     * encounter's timers; a stage-4 deal takes its voice
-     * roles (teaching lead flipping per encounter) and
-     * starts at the first letter, not yet instructed. */
-    function begin(c, isStage4) {
-      run++;
-      if (deps.clearPairPulse) deps.clearPairPulse();
-      if (!isStage4 || !c) return;
-      c.guideTeach = teachGirl ? 'girl' : 'boy';
-      c.guidePraise = teachGirl ? 'boy' : 'girl';
-      teachGirl = !teachGirl;
-      c.guidePos = 0;
-      c.guideInstructedFor = -1;
-    }
-
-    /* The deal's paint: the prompt stands only where the
-     * guide leads (a stage-4 prompt can never leak into
-     * another stage), and its first instruction lands with
-     * the encounter. */
-    function deal() {
-      paint();
-      if (active()) issue();
-    }
-
-    /* The lit letter's position: the guide's letter, so
-     * the highlight agrees with the instruction. */
-    function pos() {
-      var c = cur();
-      if (!c) return 0;
-      return typeof c.guidePos === 'number' ? c.guidePos : c.seq;
     }
 
     /* An in-order tap — EVERY step, the final letter
@@ -197,10 +215,17 @@
 
     /* The completion: no pending gap timer may instruct a
      * finished word, and the guide's prompt and Hear again
-     * seat retire with it. */
+     * seat retire with it. The pair does NOT clear here:
+     * it retires through retirePair, which converts the
+     * final letter's standing pulse into the hold the
+     * completion's opening wears — the earlier letters
+     * kept the ring for their whole step, and the final
+     * letter, the climax, gets at least that (Matt's
+     * device, 2027-01-01). */
     function finish() {
       run++;
-      if (deps.clearPairPulse) deps.clearPairPulse();
+      if (deps.retirePair) deps.retirePair();
+      else if (deps.clearPairPulse) deps.clearPairPulse();
       paint();
       deps.renderSeats();
     }
@@ -219,7 +244,11 @@
         function () { if (done) done(); });
     }
 
-    return { begin: begin, deal: deal, pos: pos, tapped: tapped,
+    var dealParts = createDeal(deps, {
+      cur: cur, active: active, paint: paint, issue: issue,
+      bumpRun: function () { run++; } });
+    return { begin: dealParts.begin, deal: dealParts.deal,
+      pos: dealParts.pos, tapped: tapped,
       finish: finish, replay: replay, paint: paint };
   }
 

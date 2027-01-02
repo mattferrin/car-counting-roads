@@ -337,7 +337,14 @@ for (const theme of ['mermaids', 'cars']) {
     'constructed': /['"`](car|mermaid)-['"`]\s*\+|['"`](car|mermaid)-\$\{/,
     'world-label': /(Car World|Mermaid World)/,
     'mermaid-png': /classic-e-mermaid\.png/,
-    'worlds-key': /worlds\/(car|mermaid)\b/
+    'worlds-key': /worlds\/(car|mermaid)\b/,
+    /* World NOUNS inside static HTML attribute values (aria-label,
+     * alt, title, meta content, …): the blind spot that hid the
+     * twins' static "Peek at the cars" placeholder — a world noun
+     * asserted by shipped markup outside the bundles, invisible to
+     * every symbol-id class above. HTML files only; a hit must be
+     * claimed like any other (follow-up, 2027-01-02). */
+    'html-noun-attr': /(?:aria-label|aria-description|alt|title|content|placeholder|value)="[^"]*\b(?:cars?|mermaids?)\b[^"]*"/
   };
   const skipDirs = new Set(['node_modules', '.git', 'scripts']);
   const files = [];
@@ -358,6 +365,7 @@ for (const theme of ['mermaids', 'cars']) {
     const lines = read(f).split('\n');
     lines.forEach((line, i) => {
       for (const [cls, re] of Object.entries(PATTERNS)) {
+        if (cls === 'html-noun-attr' && !f.endsWith('.html')) continue;
         if (!re.test(line)) continue;
         const entry = ENTRIES.find((e) =>
           e.files.includes(f) && e.classes.includes(cls));
