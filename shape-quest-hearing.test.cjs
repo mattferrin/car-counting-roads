@@ -164,9 +164,11 @@ async function completes(rec, tap, target, label) {
   rec.dom.window.document.getElementById('sq-submit').click();
   await settle(); await settle();
   eq(rec.correct.length, 1, label + ': the correct submit runs the correct response, once');
-  ok([...rec.dom.window.document.querySelectorAll('.sq-settled-mark')]
-    .some((m) => m.dataset.shapeId === target.dataset.shapeId),
-    label + ': the correct submit settles the target\u2019s check too — the check stays');
+  const settledMarks = [...rec.dom.window.document.querySelectorAll('.sq-settled-mark')];
+  eq(settledMarks.length, 1,
+    label + ': exactly one settled check stands after the correct submit — the correct answer\u2019s alone');
+  eq(settledMarks[0].dataset.shapeId, target.dataset.shapeId,
+    label + ': the correct submit settles the target\u2019s check — the check stays on the correct answer, and on no wrong pick');
   ok(stat(rec.dom).includes('Encounters completed: 1'), label + ': the exercise completes');
   ok(stat(rec.dom).includes('First-submit completions: 0'),
     label + ': the wrong submits spent the first-submit credit');
@@ -478,11 +480,12 @@ async function stringUniformity() {
   });
 }
 
-/* Check-stays, whole — the settled check's own drive (no check before a submit, the mark's
- * inertness and seat, its standing under a fresh preview) — lives in its own topic suite,
- * shape-quest-settled-check.test.cjs, split out when the stacked hearing branches carried
- * this suite past the file cap combined. The per-submit settled pins ride wrongSubmit and
- * completes above. */
+/* Check-stays, whole — the settled check's own drive (no check before a submit, no check
+ * on a wrong pick ever, the correct answer's mark: its inertness and seat) — lives in its
+ * own topic suite, shape-quest-settled-check.test.cjs, split out when the stacked hearing
+ * branches carried this suite past the file cap combined. The per-submit settled pins
+ * ride wrongSubmit (a wrong pick keeps no check) and completes (the target's, alone)
+ * above. */
 
 (async () => { promptContracts(); clipInventory(); await stringUniformity(); await hearingFindShape(); await hearingFindName();
   console.log(`shape-quest-hearing.test.cjs: ${checks} checks passed`); })().catch((e) => { console.error(e); process.exit(1); });

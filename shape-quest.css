@@ -264,12 +264,15 @@
 }
 .sq-submit-icon { width: 36px; height: 36px; }
 
-/* ---- the settled checks (Matt's check-stays principle,
- * 2027-01-01) ----
+/* ---- the settled check (Matt's check-stays principle,
+ * 2027-01-01, corrected 2027-01-02) ----
  * The row stands in the submit row's band, directly under
- * the choices, only while a mark stands in it (the seat
- * module derives its hidden flag from the marks it deals —
- * never an empty shell). A mark is the ✓'s own glyph in
+ * the choices, only while the mark stands in it (the seat
+ * module derives its hidden flag from the mark it deals —
+ * never an empty shell). The mark stands under the correct
+ * answer alone, once its submit settles the encounter — a
+ * wrong pick keeps no mark; its spent face is its record.
+ * A mark is the ✓'s own glyph in
  * the ✓'s own footprint, in its settled dress: the neutral
  * control line at half strength — greyed, quieter, no
  * plate, no border, no ring, no glow (the ready face's

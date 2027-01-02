@@ -113,15 +113,18 @@ function makeHeardKit(A) {
       label + ': the spent item is locked, never disabled');
     eq(doc.getElementById('submit-row').hidden, true,
       label + ': the wrong submit consumes the preview and hides the ✓');
-    /* Check-stays (Matt, 2027-01-01): the live ✓ is consumed,
-     * but the pick keeps its check — settled, pure paint. */
+    /* Check-stays, corrected (Matt, 2027-01-02): a wrong pick
+     * keeps NO settled check — its spent face is its record.
+     * The subdued check belongs to the correct answer alone,
+     * after its submit (pinned in completes and in the
+     * settled-check suite). */
     const marks = [...doc.querySelectorAll('.sq-settled-mark')];
-    ok(marks.some((m) => m.dataset.shapeId === btn.dataset.shapeId),
-      label + ': the submitted pick keeps its settled check');
-    ok(marks.every((m) => m.tagName === 'SPAN' && m.getAttribute('aria-hidden') === 'true'),
-      label + ': settled checks are pure paint — spans, aria-hidden, never controls');
-    eq(doc.getElementById('settled-row').hidden, false,
-      label + ': the settled row stands while a settled check stands');
+    ok(!marks.some((m) => m.dataset.shapeId === btn.dataset.shapeId),
+      label + ': the submitted wrong pick keeps no settled check');
+    eq(marks.length, 0,
+      label + ': no settled check stands after a wrong submit');
+    eq(doc.getElementById('settled-row').hidden, true,
+      label + ': the settled row stays hidden — never an empty shell');
   }
   return { bootHeard, settle, until, choices, chips, stat, seat, wrongSubmit };
 }

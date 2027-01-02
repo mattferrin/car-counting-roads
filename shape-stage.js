@@ -168,9 +168,9 @@
 
   /* ---------- the ✓ seat under the previewed choice ----------
    * The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30);
-   * the same seat also carries the settled checks a submit
-   * leaves behind (check-stays, Matt, 2027-01-01 — paintMarks,
-   * below):
+   * the same seat also carries the settled mark the correct
+   * submit leaves behind (check-stays, Matt, 2027-01-01,
+   * corrected 2027-01-02 — paintMarks, below):
    * this row is no keyboard, so the button travels to the
    * previewed choice's centre. The seat is ABSOLUTE, computed
    * from the button's UNTRANSFORMED centre: a rect includes
@@ -209,25 +209,29 @@
       var dx = seatDx(btn, target);
       btn.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
     }
-    /* ---------- the settled marks (check-stays) ----------
-     * Matt's check-stays principle (2027-01-01): a SUBMITTED
-     * pick keeps its check. The live ✓ above is consumed by
-     * the submit, as it must be — but the pick's record of
-     * the commit stays: one settled mark per settled pick
-     * (deps.settledIds — the ledger's spent picks, plus the
-     * target once the encounter completes), dealt into the
-     * settled row in the submit row's band and seated under
-     * its pick by the same seat math. The mark is Word
-     * decoding's settled chip mark in this page's register:
-     * the ✓'s own glyph in its own footprint, greyed and
-     * quieter (the sheet's dress), pure paint — an
-     * aria-hidden span, pointer-events none, never a
-     * control: it cannot submit, re-arm or re-score, and
-     * its tap lands on nothing. The derivation re-runs at
-     * every seat sync, so a mark lands in the submit's own
-     * frame and leaves with the encounter; the row's hidden
-     * flag is derived from the marks themselves, so the row
-     * never stands as an empty shell. */
+    /* ---------- the settled mark (check-stays) ----------
+     * Matt's check-stays principle (2027-01-01, corrected
+     * 2027-01-02): the CORRECT ANSWER keeps its check. The
+     * live ✓ above is consumed by the submit, as it must
+     * be — but the correct answer's record of the commit
+     * stays: one settled mark (deps.settledId — the target,
+     * once the encounter completes; never a wrong pick,
+     * whose spent face is its record — the first build
+     * marked every submitted pick, and a check standing on
+     * an item no longer selected reads as a selection that
+     * isn't there), dealt into the settled row in the
+     * submit row's band and seated under the answer by the
+     * same seat math. The mark is Word decoding's settled
+     * chip mark in this page's register: the ✓'s own glyph
+     * in its own footprint, greyed and quieter (the sheet's
+     * dress), pure paint — an aria-hidden span,
+     * pointer-events none, never a control: it cannot
+     * submit, re-arm or re-score, and its tap lands on
+     * nothing. The derivation re-runs at every seat sync,
+     * so the mark lands in the correct submit's own frame
+     * and leaves with the encounter; the row's hidden flag
+     * is derived from the mark itself, so the row never
+     * stands as an empty shell. */
     function markFor(id) {
       var m = document.createElement('span');
       m.className = 'sq-settled-mark';
@@ -237,25 +241,23 @@
         '<use href="#lt-controls-check"></use></svg>';
       return m;
     }
+    var standingMark = null;
     function paintMarks() {
       var row = $('settled-row');
       if (!row) return;
-      var wanted = deps.settledIds ? deps.settledIds() : [];
-      var standing = {};
-      Array.prototype.forEach.call(row.children, function (m) {
-        standing[m.dataset.shapeId] = m;
-      });
-      Object.keys(standing).forEach(function (id) {
-        if (wanted.indexOf(id) === -1) { row.removeChild(standing[id]); delete standing[id]; }
-      });
-      wanted.forEach(function (id) {
-        if (!standing[id]) { standing[id] = markFor(id); row.appendChild(standing[id]); }
+      var id = deps.settledId ? deps.settledId() : null;
+      if (standingMark && (!id || standingMark.dataset.shapeId !== id)) {
+        row.removeChild(standingMark); standingMark = null;
+      }
+      if (id && !standingMark) { standingMark = markFor(id); row.appendChild(standingMark); }
+      if (standingMark) {
         var target = deps.choiceEl(id);
-        if (!target) return;
-        var dx = seatDx(standing[id], target);
-        standing[id].style.transform = dx ? 'translateX(' + dx + 'px)' : '';
-      });
-      row.hidden = wanted.length === 0;
+        if (target) {
+          var dx = seatDx(standingMark, target);
+          standingMark.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
+        }
+      }
+      row.hidden = !standingMark;
     }
     function positionAll() { position(); paintMarks(); }
     var raf = 0;

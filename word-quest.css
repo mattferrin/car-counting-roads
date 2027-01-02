@@ -116,6 +116,18 @@
  * it sits centred in the bar, asking and answered alike. */
 .equation.wq-eq-centred { justify-content: center; }
 .equation .wq-done { border-bottom: 3px solid var(--mh-control-line); }
+/* The waiting seat of a digraph's second letter (Matt,
+ * 2027-01-01): a multi-letter unit asks its letters one seat
+ * at a time — the asked letter wears the gold .q box with its
+ * '?'; the letter still waiting wears THIS seat: smaller,
+ * neutral, dashed in the control line, and EMPTY (no '?'
+ * yet — the question mark belongs to the letter being asked).
+ * When its turn comes the seat is replaced by the .q box. */
+.equation .q-wait {
+  min-width: 1.1em; display: inline-block; text-align: center;
+  font-size: .55em; border: 2px dashed var(--mh-control-line);
+  border-radius: 9px; padding: 2px .14em; opacity: .55;
+}
 /* The naked word is the same equation, read at full size: the
  * word alone, nothing missing, nothing helping. */
 body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3px; }
