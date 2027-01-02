@@ -12,3 +12,31 @@
   Cache-Control: public, max-age=31536000, immutable
 /test/audio/girl/numbers-*.mp3
   Cache-Control: public, max-age=31536000, immutable
+/*.js
+  Cache-Control: public, max-age=31536000, immutable
+/*.css
+  Cache-Control: public, max-age=31536000, immutable
+/*.png
+  Cache-Control: public, max-age=31536000, immutable
+/*.svg
+  Cache-Control: public, max-age=31536000, immutable
+/*.ico
+  Cache-Control: public, max-age=31536000, immutable
+/*.webmanifest
+  Cache-Control: public, max-age=31536000, immutable
+/test/*.js
+  Cache-Control: public, max-age=31536000, immutable
+/test/*.css
+  Cache-Control: public, max-age=31536000, immutable
+/test/*.png
+  Cache-Control: public, max-age=31536000, immutable
+/test/*.svg
+  Cache-Control: public, max-age=31536000, immutable
+/test/*.ico
+  Cache-Control: public, max-age=31536000, immutable
+/test/*.webmanifest
+  Cache-Control: public, max-age=31536000, immutable
+/sw.js
+  Cache-Control: no-store
+/test/sw.js
+  Cache-Control: no-store

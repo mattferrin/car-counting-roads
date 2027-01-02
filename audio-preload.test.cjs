@@ -15,18 +15,22 @@
  * fetch+decode (Let's Find Out Why worst: never warmed).
  *
  * This suite pins:
- *  - preload: all five songs are fetched (force-cache) AND
+ *  - preload: the opening song is fetched (force-cache) AND
  *    decoded by quest-clip-preload.js alongside the sprites,
- *    handed over exactly once via takeSong(name); the game
- *    list warms their bytes at low priority without decoding;
- *    muted / parent-disallowed starts fetch nothing;
+ *    handed over exactly once via takeSong(name); the other
+ *    eligible songs are idle-prefetched fetch-store only
+ *    (Option G, quest-clip-preload.test.cjs pins eligibility);
+ *    the game list warms eligible bytes at low priority
+ *    without decoding; muted / parent-disallowed starts fetch
+ *    nothing;
  *  - transport: createJingle adopts a preloaded decoded buffer
  *    (no fetch, no re-decode), falls back to a force-cache
  *    fetch when the preload reports an error / is absent, and
  *    a failed adoption never latches and never claims a slot;
  *  - headers: scripts/cloudflare/_headers carries immutable
- *    caching ONLY for the content-hashed number sprites (both
- *    slices) — no song URL gets a long cache rule;
+ *    caching for the content-hashed number sprites (both
+ *    slices) and for every ?h=-addressed asset extension —
+ *    no song URL gets a long cache rule, and sw.js is no-store;
  *  - untouched restore (folded refinement 1): an exercise
  *    restored with zero moves and no answer entered is
  *    initial-state — the controllers reset Let's Find Out
@@ -109,9 +113,11 @@ async function preloadScript() {
        'audio/girl/' + MANIFEST.files.girl + '.mp3'],
       'preload: the counting sprites still go first');
     checks++;
-    assert.deepEqual(t.requests.slice(2), SONG_URLS,
-      'preload: all five songs fetch eagerly at page load, after the sprites');
-    checks++;
+    assert.deepEqual(t.requests.slice(2), ['audio/lets-find-out-why-a-major.mp3'],
+      'preload: the opening song fetches eagerly at page load, after the sprites (Option G: the rest are idle fetch-store, below)');
+    t.w.QuestClipPreload.idlePrefetch();
+    assert.deepEqual(t.requests.slice(3).sort(), SONG_URLS.filter((u) => !u.includes('lets-find-out-why')).sort(),
+      'preload: idle prefetch fetch-stores every remaining eligible song');
     ok(t.inits.every((i) => i && i.cache === 'force-cache'),
       'preload: songs use force-cache like the hashed sprites (bytes local after first load)');
     // One-shot decoded handoff for a song.
@@ -421,10 +427,14 @@ function headers() {
       ok(h.includes(rule), 'headers: immutable rule for ' + rule);
     }
   }
-  ok((h.match(/immutable/g) || []).length === 4,
-    'headers: exactly the four hashed-sprite rules are immutable');
+  ok((h.match(/immutable/g) || []).length === 16,
+    'headers: the four hashed-sprite rules plus the twelve ?h=-addressed asset rules (six extensions x two slices) are immutable (Option G)');
   ok(h.includes('Cache-Control: public, max-age=31536000, immutable'),
     'headers: sprites are cached for a year, immutably (the name is the version)');
+  for (const swRule of ['/sw.js', '/test/sw.js']) {
+    ok(h.includes(swRule + '\n  Cache-Control: no-store'),
+      'headers: the worker script itself is no-store: ' + swRule);
+  }
   for (const song of SONGS) {
     ok(!h.includes(song), 'headers: no cache rule names the song ' + song +
       ' (a same-name song swap keeps its version-bump discipline)');
@@ -439,8 +449,9 @@ function headers() {
   await untouchedRestore();
   soundToggle();
   headers();
-  console.log('audio-preload: ' + checks + ' checks passed — songs ' +
-    'fetched+decoded early and adopted via takeSong, force-cache ' +
-    'fallback, immutable hashed sprites only, untouched-restore ' +
+  console.log('audio-preload: ' + checks + ' checks passed — opening ' +
+    'song fetched+decoded early and adopted via takeSong, eligible ' +
+    'songs idle-prefetched, force-cache fallback, immutable hashed ' +
+    'sprites and ?h= assets, sw.js no-store, untouched-restore ' +
     'claim reset, and the sound-toggle hurry exemption.');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

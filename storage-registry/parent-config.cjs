@@ -20,7 +20,7 @@ module.exports = [
     servedBack: true,
     validators: [{ name: 'normalizeConfig', file: 'profiles.js', contains: ['function normalizeConfig', 'normalizeConfig(stored, name'] }],
     scope: 'environment + profile',
-    shapes: [/^quest-config:§:§$/],
+    shapes: [/^quest-config:§:§$/, /^quest-config:§:default$/],
     sites: [
       'profiles.js::loadConfig::configStorageKeyFor(pathname, name)',
       'profiles.js::saveConfig::configStorageKeyFor(pathname, name)',
@@ -29,7 +29,7 @@ module.exports = [
     boundary: {
       mirror: 'n/a — localStorage is the primary store.',
       gate: 'Kept, always: parent configuration is a setting, not gameplay. The gate\u2019s removal loop only targets \u2018mathachoo:durable:\u2019/\u2018power-ten:\u2019 keys, and the gate reads config (theme, resolution-pending) after the clear; Parental settings writes it.',
-      restore: 'Read at every entry point through profiles.loadConfig, the one read path; normalized against the default profile on load. The record also carries the Word Solve settings as its `wordQuest` section (the section rides this key — there is no separate Words key), and Count Solve\u2019s spans and operation switches ride that same section as its `counting` / `countOperations` fields: word-quest-settings.js\u2019s store is the section\u2019s only writer, validating it with its validSettings on every read and falling back to the Words defaults on any defect or absence; profiles.normalizeConfig preserves the section untouched, and parent-settings.js takes it from storage at save time so the two writers cannot clobber each other.',
+      restore: 'Read at every entry point through profiles.loadConfig, the one read path; normalized against the default profile on load. One declared exception, read-only and never a writer: quest-clip-preload.js runs before profiles.js loads, so it reads the default profile\u2019s record directly (readParentConfig for the Option G song-eligibility scoping, and soundOn for the soundAllowed gate) with a raw JSON.parse and field-level defaults \u2014 an absent or unreadable record reads as the default configuration there, and the normalized loadConfig read remains the authority everywhere else. The record also carries the Word Solve settings as its `wordQuest` section (the section rides this key — there is no separate Words key), and Count Solve\u2019s spans and operation switches ride that same section as its `counting` / `countOperations` fields: word-quest-settings.js\u2019s store is the section\u2019s only writer, validating it with its validSettings on every read and falling back to the Words defaults on any defect or absence; profiles.normalizeConfig preserves the section untouched, and parent-settings.js takes it from storage at save time so the two writers cannot clobber each other.',
       claim: 'n/a',
     },
   },
