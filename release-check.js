@@ -4,9 +4,20 @@
  * with `Cache-Control: max-age=600` and no per-file distinction. A browser
  * holding a stale HTML copy past the 10-minute window (back-forward cache,
  * a sticky edge cache, a phone that keeps the tab) keeps requesting the old
- * assets from its own cache even though the server has new content. No
- * custom headers are possible on Pages, and there is no service worker
- * (deliberately: a bad one makes staleness worse).
+ * assets from its own cache even though the server has new content.
+ *
+ * Option G (2027-01-01) adds the offline keeper below: an
+ * enhancement-only service worker (assembler-generated sw.js, sealed
+ * per-build shell cache, network-first HTML) whose registration
+ * bootstrap lives here because this script already fetches
+ * release.json no-store on every load. The kill switch rides that
+ * same fetch: a release.json with `kill: true` unregisters the
+ * worker and deletes its sealed caches, and the bootstrap consults
+ * the kill state BEFORE registering. After registration the keeper
+ * proves itself with a fail-closed self-test (worker probe SHA vs
+ * release.json SHA, plus one ?h= asset's bytes hashed and compared);
+ * any doubt unregisters it and the page runs exactly as it did
+ * before Option G. Nothing here gates play on the keeper.
  *
  * The mechanism: the deploy workflow writes `release.json` next to every
  * page, naming that slice's deployed commit SHA, and stamps the same SHA
@@ -197,6 +208,174 @@
     return shown;
   }
 
+  function notifyRelease(onRelease, data) {
+    if (!onRelease) return;
+    try { onRelease(data); } catch (e) { /* keeper is enhancement-only */ }
+  }
+
+  // The keeper bootstrap for install(): build it only where the
+  // platform offers the pieces; any failure leaves keeper null
+  // and the freshness check exactly as it was before Option G.
+  function buildKeeper(win, doc) {
+    try {
+      var nav = win.navigator;
+      if (!nav || !nav.serviceWorker || typeof win.fetch !== 'function') return null;
+      return createOfflineKeeper({
+        fetchFn: win.fetch.bind(win),
+        serviceWorker: nav.serviceWorker,
+        cachesObj: win.caches || null,
+        subtle: (win.crypto && win.crypto.subtle) || null,
+        doc: doc,
+        nowFn: Date.now,
+      });
+    } catch (e) { return null; }
+  }
+
+  // --- Option G offline keeper -------------------------------------
+  // All platform access arrives through deps so the suites can drive
+  // it with fakes: fetchFn, serviceWorker (navigator.serviceWorker),
+  // cachesObj (window.caches), subtle (crypto.subtle), doc, nowFn,
+  // timeoutMs, setTimeoutFn/clearTimeoutFn.
+  var SEALED_CACHE_PREFIX = 'mathachoo-shell:';
+
+  function createOfflineKeeper(deps) {
+    deps = deps || {};
+    var fetchFn = deps.fetchFn;
+    var sw = deps.serviceWorker || null;
+    var cachesObj = deps.cachesObj || null;
+    var subtle = deps.subtle || null;
+    var doc = deps.doc || null;
+    var nowFn = deps.nowFn || Date.now;
+    var timeoutMs = deps.timeoutMs || 4000;
+    var setT = deps.setTimeoutFn || setTimeout;
+    var clearT = deps.clearTimeoutFn || clearTimeout;
+
+    function withTimeout(promise, label) {
+      return Promise.race([
+        Promise.resolve(promise),
+        new Promise(function (resolve, reject) {
+          var id = setT(function () { reject(new Error('keeper timeout: ' + label)); }, timeoutMs);
+          Promise.resolve(promise).then(
+            function () { clearT(id); }, function () { clearT(id); });
+        }),
+      ]);
+    }
+
+    function deleteSealedCaches() {
+      if (!cachesObj || typeof cachesObj.keys !== 'function') return Promise.resolve(0);
+      return cachesObj.keys().then(function (keys) {
+        var mine = keys.filter(function (k) { return k.indexOf(SEALED_CACHE_PREFIX) === 0; });
+        return Promise.all(mine.map(function (k) { return cachesObj.delete(k); }))
+          .then(function () { return mine.length; });
+      }).catch(function () { return 0; });
+    }
+
+    // Kill switch + fail-closed teardown share this one path:
+    // unregister this scope's worker and delete every sealed cache.
+    // Unregistering is not a reload; a running page is untouched.
+    function teardown() {
+      var unreg = Promise.resolve(false);
+      if (sw && typeof sw.getRegistration === 'function') {
+        unreg = sw.getRegistration().then(function (reg) {
+          return reg && typeof reg.unregister === 'function' ? reg.unregister() : false;
+        }).catch(function () { return false; });
+      }
+      return unreg.then(function () { return deleteSealedCaches(); })
+        .then(function () { return true; });
+    }
+
+    // The one small known asset: the first script/link URL on the
+    // page carrying the assembler's ?h= content hash.
+    function pickAsset() {
+      try {
+        if (!doc || typeof doc.querySelectorAll !== 'function') return null;
+        var nodes = doc.querySelectorAll('script[src], link[href]');
+        for (var i = 0; i < nodes.length; i++) {
+          var url = nodes[i].getAttribute && (nodes[i].getAttribute('src') || nodes[i].getAttribute('href'));
+          var m = url && /[?&]h=([0-9a-f]{12})/.exec(url);
+          if (m) return { url: url, hash: m[1] };
+        }
+      } catch (e) { /* no asset: doubt, handled by the caller */ }
+      return null;
+    }
+
+    function hexOf(digest) {
+      var bytes = new Uint8Array(digest);
+      var out = '';
+      for (var i = 0; i < bytes.length; i++) out += ('0' + bytes[i].toString(16)).slice(-2);
+      return out;
+    }
+
+    // Fail-closed functional self-test. Only a page the worker
+    // already controls can prove the probe is worker-served; an
+    // uncontrolled page defers (the worker is still sealing, and
+    // unregistering it would make sealing impossible). Every other
+    // doubt — probe/SHA/hash mismatch, timeout, slow activation —
+    // reads as "feature absent": teardown and run exactly as today.
+    function selfTest(releaseSha) {
+      if (!sw || !sw.controller) return Promise.resolve('deferred');
+      var asset = pickAsset();
+      if (!asset || !subtle || typeof fetchFn !== 'function') {
+        return teardown().then(function () { return 'absent'; });
+      }
+      return withTimeout(fetchFn('__offline_probe__?_=' + nowFn(), { cache: 'no-store' }), 'probe')
+        .then(function (res) {
+          if (!res || !res.ok) throw new Error('probe not ok');
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || data.sealed !== true || normalizeSha(data.sha) !== releaseSha) {
+            throw new Error('probe SHA mismatch');
+          }
+          return withTimeout(fetchFn(asset.url, { cache: 'force-cache' }), 'asset');
+        })
+        .then(function (res) {
+          if (!res || !res.ok) throw new Error('asset not ok');
+          return res.arrayBuffer();
+        })
+        .then(function (buf) { return subtle.digest('SHA-256', buf); })
+        .then(function (digest) {
+          if (hexOf(digest).slice(0, 12) !== asset.hash) throw new Error('asset hash mismatch');
+          return 'verified';
+        })
+        .catch(function () {
+          return teardown().then(function () { return 'absent'; });
+        });
+    }
+
+    // The bootstrap, driven by every fresh release.json payload:
+    // kill first (never register into a killed release), otherwise
+    // register sw.js (served no-store, so a new build's worker is
+    // seen promptly) and, when this page is controlled, self-test.
+    function handleRelease(data) {
+      if (!sw || typeof sw.register !== 'function' || typeof fetchFn !== 'function') {
+        return Promise.resolve('unsupported');
+      }
+      if (data && data.kill === true) {
+        return teardown().then(function () { return 'killed'; });
+      }
+      var releaseSha = data ? normalizeSha(data.sha) : null;
+      if (!releaseSha) return Promise.resolve('unsupported');
+      return withTimeout(sw.register('sw.js'), 'register')
+        .then(function () { return selfTest(releaseSha); })
+        .catch(function () {
+          // Registration failing is doubt, and doubt is fail-closed:
+          // tear down any older registration rather than leave a
+          // worker this release could not prove. (On a source-served
+          // tree with no sw.js there is nothing to tear down, so
+          // this is a no-op there — exactly as before Option G.)
+          return teardown().then(function () { return 'absent'; });
+        });
+    }
+
+    return {
+      handleRelease: handleRelease,
+      selfTest: selfTest,
+      teardown: teardown,
+      pickAsset: pickAsset,
+    };
+  }
+
   function createChecker(deps) {
     deps = deps || {};
     var fetchFn = deps.fetchFn;
@@ -209,6 +388,7 @@
     var pageSha = deps.pageSha !== undefined
       ? normalizeSha(deps.pageSha)
       : (deps.doc ? getPageSha(deps.doc) : null);
+    var onRelease = typeof deps.onRelease === 'function' ? deps.onRelease : null;
     var inFlight = null;
 
     function getStored(key) {
@@ -237,6 +417,10 @@
           if (!data || typeof data.sha !== 'string') return false;
           var fetched = normalizeSha(data.sha);
           if (!fetched) return false;
+          // Option G: the keeper bootstrap/kill switch sees every
+          // fresh release payload first; it never affects the
+          // reload decision and never throws into it.
+          notifyRelease(onRelease, data);
           var stored = getStored(keys.stored);
           var reloadedFor = getStored(keys.reloadedFor);
           if (!shouldReload({ pageSha: pageSha, fetchedSha: fetched, storedSha: stored, reloadedForSha: reloadedFor })) {
@@ -296,6 +480,7 @@
     function reloadAllowed() {
       return !leaving && !interacted;
     }
+    var keeper = buildKeeper(win, doc);
     var checker = createChecker({
       fetchFn: typeof win.fetch === 'function' ? win.fetch.bind(win) : undefined,
       storage: storage,
@@ -305,6 +490,7 @@
       environment: environmentFromPath(pathname),
       navigation: navigation,
       canReload: reloadAllowed,
+      onRelease: keeper ? function (data) { keeper.handleRelease(data); } : null,
     });
     function maybeCheck() {
       if (reloadAllowed()) checker.check();
@@ -331,6 +517,7 @@
 
   var api = {
     createChecker: createChecker,
+    createOfflineKeeper: createOfflineKeeper,
     shouldReload: shouldReload,
     isTestPath: isTestPath,
     isNavigationPath: isNavigationPath,

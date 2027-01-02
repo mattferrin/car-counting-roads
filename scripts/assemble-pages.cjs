@@ -438,6 +438,192 @@ function generatedFileBytes(rel) {
   throw new Error(`not an assembler-generated file: ${rel}`);
 }
 
+// --- Option G offline keeper: the assembler-generated service worker ---
+// sw.js is a generated file in EVERY slice (unlike the production-only
+// SEO files above): the assembler is its single source, a source tree
+// carrying its own sw.js is rejected, and verification re-derives its
+// exact bytes. Absence from an artifact is tolerated only for artifacts
+// assembled by the previously pinned assembler, the same rationale as
+// GENERATED_FILES. The worker seals one build: its manifest names
+// every deployed shell file (all slice files except audio — audio
+// passes through untouched — release.json, the SEO files, and sw.js
+// itself) with the full sha256 of that file's DEPLOYED bytes. At
+// install the worker fetches and hash-verifies every entry; any miss
+// or mismatch deletes the cache and fails the install, so a build is
+// served offline only whole, never mixed. See buildServiceWorker.
+// The manifest is the app SHELL: the browser-loaded file classes
+// (html/js/css/images/manifest/json data). Node-side files that
+// ride the slice (.cjs suites and registries, .md/.txt documents)
+// are deployed bytes, not shell — no page ever loads them, and
+// sealing them would make a weak tablet hash megabytes of test
+// code before the keeper could prove anything.
+const SW_FILE = 'sw.js';
+const SW_EXCLUDED_RELS = new Set([SW_FILE, 'release.json', ...GENERATED_FILES]);
+const SW_SHELL_EXTS = new Set(['.html', '.js', '.css', '.png', '.svg', '.ico', '.webmanifest', '.json']);
+
+function deployedBytesFor(rel, sourceDir, isProd, sliceSha, analyticsRelease) {
+  const from = sourcePath(sourceDir, rel, isProd);
+  if (rel.endsWith('.html')) {
+    return Buffer.from(transformHtml(fs.readFileSync(from, 'utf8'), rel, sourceDir, sliceSha, analyticsRelease, isProd).text, 'utf8');
+  }
+  if (rel.endsWith('.webmanifest')) {
+    return Buffer.from(transformManifest(fs.readFileSync(from, 'utf8'), rel, sourceDir, isProd).text, 'utf8');
+  }
+  return fs.readFileSync(from);
+}
+
+function swManifestEntries(sourceDir, isProd, sliceSha, analyticsRelease) {
+  return expectedSourceFiles(sourceDir, isProd)
+    .filter((rel) => !SW_EXCLUDED_RELS.has(rel) && !rel.endsWith('.mp3')
+      && SW_SHELL_EXTS.has(path.posix.extname(rel)))
+    .map((rel) => ({
+      u: rel,
+      h: sha256Hex(deployedBytesFor(rel, sourceDir, isProd, sliceSha, analyticsRelease)),
+    }))
+    .sort((a, b) => (a.u < b.u ? -1 : 1));
+}
+
+function swCoreLines(env, sliceSha, entries) {
+  return [
+    "'use strict';",
+    '/* Mathachoo! offline keeper (Option G) — ASSEMBLER-GENERATED.',
+    ' * Sealed per-build shell cache: this worker serves its build',
+    ' * offline only when the full manifest below is verified cached;',
+    ' * any miss invalidates the whole build cache. Navigations are',
+    ' * network-first, always; the cache is an offline fallback, never',
+    ' * an online shortcut. release.json, telemetry and audio pass',
+    ' * through untouched. The worker never claims open pages: a',
+    ' * running session finishes on its starting build. */',
+    `var BUILD_SHA = '${sliceSha}';`,
+    `var ENV_NAME = '${env}';`,
+    `var CACHE = 'mathachoo-shell:' + ENV_NAME + ':' + BUILD_SHA;`,
+    `var MANIFEST = ${JSON.stringify(entries)};`,
+    'var BY_URL = {};',
+    'MANIFEST.forEach(function (e) { BY_URL[e.u] = e.h; });',
+    'function keyFor(rel) { return new URL(rel, self.registration.scope).href; }',
+    'function hexOf(buf) {',
+    '  return Array.from(new Uint8Array(buf)).map(function (b) {',
+    "    return ('0' + b.toString(16)).slice(-2); }).join(''); }",
+    'function digestHex(buffer) {',
+    '  return crypto.subtle.digest("SHA-256", buffer).then(hexOf); }',
+    'function invalidate() { return caches.delete(CACHE); }',
+    'function sealed() {',
+    '  return caches.open(CACHE).then(function (cache) {',
+    '    return Promise.all(MANIFEST.map(function (e) {',
+    '      return cache.match(keyFor(e.u));',
+    '    })).then(function (rs) { return rs.every(Boolean); });',
+    '  });',
+    '}',
+    'function seal() {',
+    '  return caches.open(CACHE).then(function (cache) {',
+    '    var chain = Promise.resolve();',
+    '    MANIFEST.forEach(function (e) {',
+    '      chain = chain.then(function () {',
+    "        return fetch(keyFor(e.u), { cache: 'no-store' })",
+    '          .then(function (res) {',
+    '            if (!res.ok) throw new Error("seal fetch " + res.status + " " + e.u);',
+    '            return res.arrayBuffer();',
+    '          })',
+    '          .then(function (buf) {',
+    '            return digestHex(buf).then(function (hex) {',
+    '              if (hex !== e.h) throw new Error("seal hash mismatch " + e.u);',
+    '              return cache.put(keyFor(e.u), new Response(buf, {',
+    '                headers: { "Content-Type": resType(e.u) } }));',
+    '            });',
+    '          });',
+    '      });',
+    '    });',
+    '    return chain;',
+    '  }).catch(function (err) {',
+    '    return invalidate().then(function () { throw err; });',
+    '  });',
+    '}',
+    'function resType(rel) {',
+    '  if (rel.endsWith(".html")) return "text/html; charset=utf-8";',
+    '  if (rel.endsWith(".js")) return "text/javascript; charset=utf-8";',
+    '  if (rel.endsWith(".css")) return "text/css; charset=utf-8";',
+    '  if (rel.endsWith(".json")) return "application/json";',
+    '  if (rel.endsWith(".webmanifest")) return "application/manifest+json";',
+    '  if (rel.endsWith(".svg")) return "image/svg+xml";',
+    '  if (rel.endsWith(".png")) return "image/png";',
+    '  if (rel.endsWith(".ico")) return "image/x-icon";',
+    '  return "application/octet-stream";',
+    '}',
+  ];
+}
+
+function swFetchLines() {
+  return [
+    'self.addEventListener("install", function (event) {',
+    '  event.waitUntil(seal().then(function () { return self.skipWaiting(); }));',
+    '});',
+    'self.addEventListener("activate", function (event) {',
+    '  event.waitUntil(caches.keys().then(function (keys) {',
+    '    return Promise.all(keys.filter(function (k) {',
+    '      return k.indexOf("mathachoo-shell:") === 0 && k !== CACHE;',
+    '    }).map(function (k) { return caches.delete(k); }));',
+    '  }));',
+    '});',
+    'function relOf(url) {',
+    '  var scope = new URL(self.registration.scope).pathname;',
+    '  if (url.pathname.indexOf(scope) !== 0) return null;',
+    '  var rel = url.pathname.slice(scope.length);',
+    '  return rel === "" ? "index.html" : rel;',
+    '}',
+    'self.addEventListener("fetch", function (event) {',
+    '  var req = event.request;',
+    '  if (req.method !== "GET") return;',
+    '  var url = new URL(req.url);',
+    '  if (url.origin !== self.location.origin) return;',
+    '  if (url.pathname.endsWith("/release.json")) return;',
+    '  if (url.pathname.endsWith(".mp3")) return;',
+    '  if (url.pathname.endsWith("/__offline_probe__") ||',
+    '      url.pathname.endsWith("__offline_probe__")) {',
+    '    event.respondWith(sealed().then(function (ok) {',
+    '      var body = JSON.stringify(ok',
+    '        ? { sha: BUILD_SHA, sealed: true }',
+    '        : { sha: BUILD_SHA, sealed: false });',
+    '      return new Response(body, { status: ok ? 200 : 503,',
+    '        headers: { "Content-Type": "application/json",',
+    '          "Cache-Control": "no-store" } });',
+    '    }));',
+    '    return;',
+    '  }',
+    '  var rel = relOf(url);',
+    '  if (req.mode === "navigate") {',
+    '    event.respondWith(fetch(req).catch(function () {',
+    '      return caches.open(CACHE).then(function (cache) {',
+    '        return cache.match(keyFor(rel || "index.html"))',
+    '          .then(function (hit) {',
+    '            if (hit) return hit;',
+    '            return invalidate().then(function () {',
+    '              throw new Error("offline: page not in sealed build");',
+    '            });',
+    '          });',
+    '      });',
+    '    }));',
+    '    return;',
+    '  }',
+    '  if (rel && Object.prototype.hasOwnProperty.call(BY_URL, rel)) {',
+    '    event.respondWith(caches.open(CACHE).then(function (cache) {',
+    '      return cache.match(keyFor(rel)).then(function (hit) {',
+    '        if (hit) return hit;',
+    '        return invalidate().then(function () { return fetch(req); });',
+    '      });',
+    '    }));',
+    '  }',
+    '});',
+    '',
+  ];
+}
+
+function buildServiceWorker(sourceDir, isProd, sliceSha, analyticsRelease = 'unattributed') {
+  if (typeof isProd !== 'boolean') throw new Error(`buildServiceWorker isProd must be an explicit boolean, got: ${isProd}`);
+  const env = isProd ? 'production' : 'test';
+  const entries = swManifestEntries(sourceDir, isProd, sliceSha, analyticsRelease);
+  return swCoreLines(env, sliceSha, entries).concat(swFetchLines()).join('\n');
+}
+
 // Source pages carry no SEO tags of their own; the assembler is the
 // single source of canonical/noindex. A pre-existing tag would
 // duplicate or conflict with the injected one, so fail the build.
@@ -841,12 +1027,17 @@ function copyTree(src, dest, isProd, sliceSha, analyticsRelease = 'unattributed'
       fs.writeFileSync(path.join(dest, rel), generatedFileBytes(rel));
     }
   }
+  // The Option G offline keeper is generated for every slice.
+  fs.mkdirSync(dest, { recursive: true });
+  fs.writeFileSync(path.join(dest, SW_FILE),
+    buildServiceWorker(src, isProd, sliceSha, analyticsRelease));
 }
 
 function expectedSourceFiles(sourceDir, isProd) {
   const files = listFiles(sourceDir, sourceDir, true).filter((rel) => {
     if (DEV_FILES.includes(rel)) throw new Error('Reserved test asset: ' + rel);
     if (GENERATED_FILES.includes(rel)) throw new Error('Reserved assembler-generated file: ' + rel);
+    if (rel === SW_FILE) throw new Error('Reserved assembler-generated file: ' + rel);
     const top = rel.split('/')[0];
     if (EXCLUDE_TOP.has(top)) return false;
     if (isSensitiveFile(rel)) return false;
@@ -868,6 +1059,11 @@ function writeRelease(file, environment, sha, testSha) {
     sha,
     test_sha: testSha,
     built_at: new Date().toISOString(),
+    // Option G kill switch: when a later release.json sets this
+    // true, release-check unregisters the offline keeper and
+    // deletes its sealed caches (see release-check.js). Validators
+    // read release.json field by field and tolerate the added field.
+    kill: false,
   };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
@@ -887,9 +1083,22 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
   let refs = 0;
   const allowed = new Set(expectedSourceFiles(sourceDir, isProd));
   if (isProd) for (const rel of GENERATED_FILES) allowed.add(rel);
+  allowed.add(SW_FILE);
   for (const rel of artifactFiles) {
     if (!allowed.has(rel)) throw new Error(label + ': artifact file has no source: ' + rel);
     const artifactFile = path.join(artifactDir, rel);
+    if (rel === SW_FILE) {
+      // Assembler-generated in every slice: when present, the bytes
+      // must be exactly the generated worker for this slice's SHA
+      // and manifest. Absence is tolerated only for artifacts from
+      // the previously pinned assembler (see the header note).
+      const expected = buildServiceWorker(sourceDir, isProd, sliceSha, analyticsRelease);
+      if (fs.readFileSync(artifactFile, 'utf8') !== expected) {
+        throw new Error(`${label}: generated file is not the assembler's exact bytes: ${rel}`);
+      }
+      checked++;
+      continue;
+    }
     if (GENERATED_FILES.includes(rel)) {
       // Assembler-generated (production only; a nonproduction slice
       // carrying one already failed the allowed check above): when
@@ -947,6 +1156,7 @@ function verifySlice(artifactDir, sourceDir, label, isProd, sliceSha, analyticsR
     // Generated files are permitted in a production artifact but not
     // required of one (previously pinned assembler; see above).
     if (GENERATED_FILES.includes(rel)) continue;
+    if (rel === SW_FILE) continue;
     if (!artifactFiles.includes(rel)) throw new Error(`${label}: source file missing from artifact: ${rel}`);
   }
   // (The artifact root also holds the test/ subdirectory; that is
@@ -1038,6 +1248,10 @@ module.exports = {
   SITE_ORIGIN,
   SITEMAP_PAGES,
   GENERATED_FILES,
+  SW_FILE,
+  buildServiceWorker,
+  swManifestEntries,
+  writeRelease,
   sitemapUrlFor,
   buildSitemapXml,
   buildRobotsTxt,
