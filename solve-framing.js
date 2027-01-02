@@ -253,16 +253,24 @@
    *     (deps.hardMuted — the Parental settings choice)
    *     hides both buttons and shows the passive
    *     "sound off" note (deps.note, never a button), as
-   *     before. A SOFT kid mute or a FAILED verdict
-   *     (deps.muted without hardMuted) keeps the seats
-   *     standing in their muted face (ss-seat-muted):
-   *     the tap is live — it runs the owner's unmute /
-   *     recovery door (deps.seatUnmute, the sound icon's
-   *     own path) and then does its job; under a failed
-   *     verdict the tap is swallowed, the recovery runs,
-   *     and the seat replays itself once the state heals
-   *     (the render the heal triggers fires the armed
-   *     seat). A muted arrival never arms the gate: the
+   *     before. A SOFT kid mute (deps.muted without
+   *     hardMuted, and no failed verdict) keeps the seat
+   *     standing as the PLAIN button — no muted face
+   *     (Matt, 2027-01-01): Hear again is an action, not
+   *     a state display, so under a kid's own mute it
+   *     simply looks like a button. Sing, which reports
+   *     state, keeps its muted face; this seat does not.
+   *     A FAILED verdict (deps.failed) keeps the seat
+   *     standing in its muted face (ss-seat-muted) —
+   *     there the face reports the system's verdict,
+   *     not a preference. Either way the tap is live —
+   *     it runs the owner's unmute / recovery door
+   *     (deps.seatUnmute, the sound icon's own path) and
+   *     then does its job; under a failed verdict the
+   *     tap is swallowed, the recovery runs, and the
+   *     seat replays itself once the state heals (the
+   *     render the heal triggers fires the armed seat).
+   *     A muted arrival never arms the gate: the
    *     page deals and opens at once (see each arrival's
    *     begin), so a muted child can never be stranded
    *     behind a silent gate.
@@ -332,17 +340,24 @@
      * The plan is a pure function of the phase, the mute
      * state and the page's declared deps, so the seat
      * states can be reasoned about (and pinned) as data. */
-    function plan(top, lower, isMuted, isHard) {
+    function plan(top, lower, isMuted, isHard, isFailed) {
       var p = { top: null, lower: null };
       if (isHard || suspended) return p;
+      /* The seat plan's muted FACE follows the failed
+       * verdict alone (isFailed): under a soft kid mute
+       * the seat stands plain (see MUTED RENDERING,
+       * above). The DISABLED logic keeps following
+       * effectiveMuted (isMuted): under either silence
+       * the tap stays live, so it can run the unmute /
+       * recovery door. */
       if (phase === 'question') {
-        p.lower = { face: 'Hear again', muted: isMuted,
+        p.lower = { face: 'Hear again', muted: isFailed,
           disabled: isMuted ? false
             : !(deps.questionLive && deps.questionLive()) };
       } else { // open | none: the steady post-arrival state
         var applies = !deps.applies || deps.applies();
         if (lower && applies) {
-          p.lower = { face: 'Hear again', muted: isMuted,
+          p.lower = { face: 'Hear again', muted: isFailed,
             disabled: isMuted ? false
               : (deps.locked ? !!deps.locked() : null) };
         }
@@ -410,6 +425,7 @@
       var note = deps.note || null;
       var isMuted = mutedNow();
       var isHard = hardNow();
+      var isFailed = failedNow();
       if (note) {
         note.hidden = !isHard;
         if (isHard) ensureGhost(note);
@@ -418,7 +434,7 @@
         lower.classList.toggle(deps.speakingClass,
           !isMuted && phase === 'question');
       }
-      var p = plan(top, lower, isMuted, isHard);
+      var p = plan(top, lower, isMuted, isHard, isFailed);
       applySeat(top, p.top);
       applySeat(lower, p.lower);
       if (pendingReplay && !isMuted && !isHard) {

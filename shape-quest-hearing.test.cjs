@@ -290,12 +290,39 @@ async function postCorrectTaps(rec, tapFn, btns, label) {
 
 /* A whole settled board, either direction: the taps
  * speak (postCorrectTaps), a settled tap never pops,
- * and a find-shape card (pulseBtn, when given) pulses. */
+ * and a find-shape card (pulseBtn, when given) pulses.
+ * The pulse is proven by OBSERVING ITS ADD, never by
+ * sampling the class afterwards: the controller removes
+ * .sq-tap-pulse on a 450ms timer (shape-stage.js
+ * pulseCard), so a sample after the awaited settled
+ * taps races that timer — under load the taps outlast
+ * 450ms and the class is already gone (the 2027-01-01
+ * flake: 4 of 5 full-inventory runs, standalone always
+ * clean) — while a sample in the tap's own frame can
+ * read a STALE pulse still standing from the asking
+ * phase. A MutationObserver records the add itself:
+ * pulseCard's remove→add always produces the mutation
+ * during the settled window, a stale class produces
+ * none, and observer callbacks are microtasks — they
+ * are recorded before any 450ms timer can fire, under
+ * any load. The proof is unchanged, only the instrument
+ * is honest: the settled tap must put the pulse on the
+ * card during these taps. */
 async function settledBoard(rec, tapFn, btns, pulseBtn, label) {
   const popsBefore = rec.pops();
+  let pulsed = false;
+  let observer = null;
+  if (pulseBtn) {
+    const Win = pulseBtn.ownerDocument.defaultView;
+    observer = new Win.MutationObserver(() => {
+      if (pulseBtn.classList.contains('sq-tap-pulse')) pulsed = true;
+    });
+    observer.observe(pulseBtn,
+      { attributes: true, attributeFilter: ['class'] });
+  }
   await postCorrectTaps(rec, tapFn, btns, label);
-  if (pulseBtn) ok(pulseBtn.classList.contains('sq-tap-pulse'),
-    label + ': the settled tap pulses the card');
+  if (observer) observer.disconnect();
+  if (pulseBtn) ok(pulsed, label + ': the settled tap pulses the card');
   eq(rec.pops(), popsBefore, label + ': settled taps speak names, never pop');
 }
 

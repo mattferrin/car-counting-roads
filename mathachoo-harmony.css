@@ -3,6 +3,20 @@
  * geometry, controller, or configuration changes. Legacy routes
  * untouched. Direction B: Cars blue / Mermaids berry world actions,
  * with semantic place-value and operation colours kept distinct. */
+/* The design is light-only — a daylight scene in both worlds — and
+ * says so, here and in the color-scheme meta in every page's head:
+ * a browser's automatic darkening (Android Chrome's "darken
+ * websites", Samsung Internet's dark mode, WebView algorithmic
+ * darkening) otherwise rewrites a light-only page's colours
+ * element-by-element on its own heuristics. On 2027-01-01 that
+ * painted the body background's pale gradient black outside this
+ * sheet's cream radial fade — white cards floating on black, the pattern
+ * strip's panel darkened into the black, and in one session the
+ * late-shown ✓ darkened with its seat and vanished while still
+ * working. `only light` is the declaration that forbids the
+ * rewrite; the meta carries it before first paint, this rule
+ * carries it in the cascade. */
+:root { color-scheme: only light; }
 body:has(> :is(#gate,#games,#install), > .page .stacked-garages, > .page .wq-board, > .page .cq-board, > .page .sq-board) {
   --mh-paper: #FDF8EC;
   --mh-ink: #294B58;
