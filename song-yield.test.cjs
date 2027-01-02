@@ -168,7 +168,7 @@ const wordScripts = ['profiles.js', 'word-quest-settings.js',
   'pattern-state.js', 'pattern-play.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js',
   'word-quest-pattern.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
+  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-stage.js', 'word-stage.js', 'word-equation.js', 'word-quest.js']
   .map(read);
 const WORD_VOICES_IDX = wordScripts.indexOf(read('reading-voices.js'));
 const WORD_AUDIO_IDX = wordScripts.indexOf(read('quest-audio.js'));

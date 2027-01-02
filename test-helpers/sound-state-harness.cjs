@@ -166,7 +166,7 @@ const wordScripts = ['profiles.js', 'word-quest-settings.js',
   'quest-songs.js', 'quest-clip-preload.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js', 'word-quest-celebration.js',
   'solve-sound.js', 'solve-sound-judge.js', 'solve-party.js', 'reading-submit.js',
-  'solve-session.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
+  'solve-session.js', 'solve-stage.js', 'word-stage.js', 'word-equation.js', 'word-quest.js']
   .map(read);
 /* A word-page context: running, its clock advancing with
  * real time; clips end after their duration, songs sound
