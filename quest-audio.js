@@ -1499,9 +1499,24 @@ function create(options){
       }
       /* Silent abort of a not-yet-started attempt: nothing
        * sounds, the exercise slot stays unclaimed, and a later
-       * eligible move can still use it. */
+       * eligible move can still use it. A STARTED attempt is
+       * never aborted: it is a sounding song, not an attempt —
+       * releasing its handle here would orphan the source
+       * (still sounding, owned by nothing: playing() false,
+       * fade() empty-handed, the judge's clock blind to it),
+       * and the next fresh attempt would then start a second
+       * copy over it (Matt's doubled Count arrival song,
+       * 2027-01-01: Stop stopped the tracked copy, the
+       * orphan sang on). A started handle is released only
+       * by its source ending or by an explicit fade/close. */
       function abort() {
         if (settled) { release(); return; }
+        if (handle.started) {
+          settled = true;
+          clearDefer();
+          resolveAttempt(true);
+          return;
+        }
         settled = true;
         clearDefer();
         release();
@@ -1598,7 +1613,17 @@ function create(options){
         } catch (e) {}
       }
       function tryStart() {
-        if (settled) return;
+        /* A started attempt stands down the whole defer
+         * machinery: the poll and the kicked resume's settle
+         * both re-enter here, and after startNow their
+         * re-entry must be a no-op — the wait below counts
+         * sounding sources, the attempt's OWN source among
+         * them, so a re-entry that reached it held the
+         * sounding song "waiting" until the deadline and
+         * aborted it live (the doubled-song defect: see
+         * abort()). The song's ends are its source's end
+         * and the explicit fades, never the defer window. */
+        if (settled || handle.started) return;
         if (conditionsBroken()) { abort(); return; }
         if (state.audioCtx && state.audioCtx.state === 'running') sawRunning = true;
         if (!state.audioCtx || state.audioCtx.state !== 'running') {
