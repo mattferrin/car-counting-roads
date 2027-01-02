@@ -867,74 +867,41 @@
       if (reviewPhase === 'waiting' && reviewReceipt &&
           plannedChoices && reviewHistoryOnly()) {
         setReviewPhase('ready');
-        armSettledVisit();
         return true;
       }
       return false;
     }
-    /* One post-win screen (Matt, 2027-01-02): when the
-     * standing presentation's PERFORMANCE ends, the ready
-     * review settles into the pattern visit in place: the
-     * visit comes to the win screen instead of the review
-     * Next ferrying the player to a second screen. The arm
-     * waits on the performance door
-     * (hooks.presentationPerformanceDone), never on the
-     * song: the landing comes as the performance ends
-     * whether the celebration song is sounding, stopped,
-     * or finished, and no song event — its ending, a Stop
-     * press — can trigger or hold it (Matt, 2027-01-02).
-     * The ready beat itself is the
-     * receipt (performance start), so the review Next stands
-     * through the performance exactly as before, and a tap
-     * advances through the same transition at any moment;
-     * the settled transition is that tap's own move, taken
-     * at the presentation's end. A review superseded before
-     * then (the tap itself, a new win) leaves the arm inert,
-     * and a re-presentation (the seat's replay) mints a
-     * fresh performance door: the captured promise settles
-     * as cancelled, the arm sees the door has moved, and
-     * re-binds to the current presentation instead of
-     * settling the party that just re-staged. A host with
-     * no performance door (or a
-     * transition the guards refuse at that moment) keeps
-     * the standing review Next as the way forward. One hold:
-     * a win whose screen carries a replay the child may
-     * still choose (the completed pair's song button —
-     * hooks.reviewSettleHeld) is never settled out from
-     * under that choice; its review Next stands. */
-    var settledVisitArm = 0;
-    function armSettledVisit() {
-      var arm = ++settledVisitArm;
-      (function bind() {
-        var door = null;
-        try {
-          door = hooks.presentationPerformanceDone &&
-            hooks.presentationPerformanceDone();
-        } catch (e) { door = null; }
-        if (!door || !door.then) return;
-        door.then(function () {
-          if (arm !== settledVisitArm || reviewPhase !== 'ready') return;
-          var current = null;
-          try {
-            current = hooks.presentationPerformanceDone &&
-              hooks.presentationPerformanceDone();
-          } catch (e) { current = null; }
-          if (current && current !== door) { bind(); return; }
-          if (hooks.reviewSettleHeld && hooks.reviewSettleHeld()) return;
-          enterReviewVisit();
-        });
-      })();
-    }
+    /* One post-win screen, tap-only (amendment, Matt,
+     * 2027-01-02): an earlier build armed the ready review
+     * to settle into the pattern visit on its own when the
+     * standing presentation's performance ended. The
+     * ruling, restated literally: nothing auto-continues
+     * on any finish — not the song's end, not a Stop
+     * press, not the performance's end. The finished win
+     * screen STANDS for as long as the child cares to
+     * look at it, and the review Next's tap is the only
+     * way into the visit: the ready beat is the receipt
+     * (performance start), so the review Next stands
+     * through the performance exactly as before, and its
+     * tap advances through enterReviewVisit at any moment
+     * — the settled transition was always that tap's own
+     * move; it is now the only move. The performance door
+     * (hooks.presentationPerformanceDone) remains offered
+     * by the hosts as the performance's finish line; this
+     * module no longer reads it to move a screen, and the
+     * re-bind bookkeeping the arm kept is gone with it.
+     * The completed pair's screen (hooks.reviewSettleHeld)
+     * was already tap-only and is unchanged. */
     function attemptVisitSong() {
       if (hooks.patternSong) hooks.patternSong(patternVisitKey);
     }
     function stopVisitSong() {
       if (hooks.patternSongStop) hooks.patternSongStop();
     }
-    /* The review's move into the pattern visit, shared by the
-     * automatic ready beat above and the review Next's tap:
-     * every guard is the tap's own, so a refusal leaves the
-     * standing screen untouched. This move neither selects
+    /* The review's move into the pattern visit — the
+     * review Next tap's own move, and the only one: every
+     * guard is the tap's, so a refusal leaves the standing
+     * screen untouched. This move neither selects
      * nor replans an exercise. */
     function enterReviewVisit() {
       if (awaitingPresentation() || !plannedChoices ||

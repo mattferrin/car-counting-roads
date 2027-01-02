@@ -154,11 +154,9 @@
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
     soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); },
     /* One post-win screen (2027-01-02): the shared party
-     * module reads this page's pattern host (its settle
-     * watcher and the seat's second face are built there)
-     * and steps the encounter aside as a visit settles in. */
-    patternHost: function () { return patternHost; },
-    settleAside: function () { $('encounter').hidden = true; if (arrival) arrival.setSuspended(true); }
+     * module reads this page's pattern host (the seat's
+     * second face is built there). */
+    patternHost: function () { return patternHost; }
   });
   var party = solveParty.party;
   var currentTheme = solveParty.currentTheme;
@@ -536,7 +534,6 @@
   /* ---------- the party's present + the Next door (count-next.js) ---------- */
   var countNext = window.CountNext ? window.CountNext.create({
     $: $, party: party, theme: currentTheme,
-    watchPartySettle: function () { solveParty.watchPartySettle(); },
     mode: function () { return MODE; }, cur: function () { return cur; },
     buildPad: function () { buildPad(); },
     patternHost: function () { return patternHost; },

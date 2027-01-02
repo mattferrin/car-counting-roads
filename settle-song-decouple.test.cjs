@@ -1,38 +1,45 @@
 'use strict';
-/* THE SETTLE IS THE PERFORMANCE'S, NEVER THE SONG'S
- * (Matt, 2027-01-02). On the merged post-win screen the
- * pattern selection lands in place when the celebration
- * PERFORMANCE ends. The first build keyed that landing on
+/* THE FINISHED SCREEN STANDS (Matt, 2027-01-02, the
+ * ruling restated literally the same day): nothing
+ * auto-continues on any finish — not the song's end,
+ * not a Stop press, not the celebration performance's
+ * end. The finished screen stands for as long as the
+ * child cares to look at it; the child's own Continue
+ * tap is what moves on to the pattern selection.
+ *
+ * The day's first build keyed the post-win landing on
  * the shared done() gate, whose final-celebration form
  * also waits for the celebration song to settle — so a
  * song's natural ending, and even a Stop press, could
  * move the screen by themselves (device reports,
  * 2027-01-02: the app advanced when the song finished,
- * and advanced when Stop was pressed). The ruling: when
- * the song finishes, or is stopped, the app waits; only
- * the performance's own end settles the screen, and only
- * a tap moves the player on.
- *
- * The fix gives the shared celebration controller a
- * performance door — performanceDone() — that resolves
- * on the performance term alone, and points both settle
- * arms at it (the subjects' watcher in solve-party.js,
- * the arithmetic review's arm in power-of-ten.js through
- * its presentationPerformanceDone hook). done() itself
- * is unchanged for its other waiters. A re-presentation
- * (the seat's replay) mints a fresh door; a standing arm
- * whose captured door settles as cancelled re-binds to
- * the current presentation instead of retiring the party
- * that just re-staged.
+ * and advanced when Stop was pressed). The decoupling
+ * gave the shared celebration controller a performance
+ * door — performanceDone() — resolving on the
+ * performance term alone, and pointed both settle arms
+ * at it. The amendment then cut the arms themselves:
+ * the subjects' watcher (solve-party.js) and the
+ * arithmetic review's arm (power-of-ten.js) are gone;
+ * the pages' Next handlers' manual presentVisit path —
+ * always live beside the watcher — is the only way the
+ * visit lands, and the review Next's tap is the twins'
+ * only way in. performanceDone() remains, unchanged,
+ * as the performance's finish line for its other
+ * readers; done() is unchanged for its other waiters.
+ * A re-presentation (the seat's replay) mints a fresh
+ * door; a superseded door settles as cancelled, so no
+ * reader is left waiting on a performance that will
+ * not finish.
  *
  * Pins here: the door's semantics at the controller
  * level (virtual time, a mocked song), and the subjects'
- * arm end-to-end on the real Count page (the performance
- * ends with the song still sounding; the song ends early;
- * a replay tap does not land the visit). The arithmetic
- * arm's landing pin lives in sing-one-sing-math.test.cjs,
- * beside the seat pins it neighbours. Run with
- * NODE_PATH=<jsdom>. */
+ * standing behaviour end-to-end on the real Count page
+ * (the performance ends with the song still sounding;
+ * the song ends early; a replay re-presents — in every
+ * case the screen stands until the Next tap lands the
+ * visit). The arithmetic side's standing pin lives in
+ * sing-one-sing-math.test.cjs, beside the seat pins it
+ * neighbours. Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -168,7 +175,7 @@ async function doorRetryAtPerformanceEnd() {
     { label: 'the retry fires at the performance end' });
   await flush();
   eq(t.song.plays, 2, 'Retry: exactly one retry, fired by the gate at the performance end');
-  ok(perf, 'Retry: the performance door resolves at that same beat — the retried song starts as the selection lands');
+  ok(perf, 'Retry: the performance door resolves at that same beat — the retried song starts over the standing screen');
   ok(t.song.playing, 'Retry: the retried song is sounding');
   ok(!done, 'Retry: done() holds for the retried song, as before');
   await t.vt.advance(1200);
@@ -193,8 +200,8 @@ async function doorRebindAcrossReplay() {
   ok(!firstSettled, 'Rebind: the first door is still open mid-performance');
   /* A replay tap re-presents: the standing door settles
    * as its presentation is cancelled, and the controller
-   * mints a fresh one — the identity a settle arm checks
-   * before it may fire. */
+   * mints a fresh one — the identity a reader checks to
+   * know which presentation a door belongs to. */
   presentFinal(t);
   await flush();
   ok(firstSettled, 'Rebind: the superseded door settles as the replay re-presents');
@@ -209,7 +216,7 @@ async function doorRebindAcrossReplay() {
   t.close();
 }
 
-/* ============ the subjects' arm (the real Count page) ============ */
+/* ============ the subjects' standing screen (the real Count page) ============ */
 const { flush: cFlush, sleep, until, singOf, celebSingOf, absent,
   faceOf, FakeAudioContext, fakeFetch, speechSources, openingOf,
   closingOf, liveOf, endAllSpeech, banner, visitStands } =
@@ -278,55 +285,75 @@ const visitLanded = (doc) => doc.body.classList.contains('pattern-entry');
 
 async function armSongStillSounding() {
   const { dom, doc, from, durMs, t0 } = await driveToParty();
-  /* The song is never ended: the landing must come at the
-   * performance's end anyway — well before the old gate's
-   * song cap could have released it. */
-  await until(() => visitLanded(doc),
-    'the visit lands at the performance end', durMs + 6000);
-  ok(Date.now() - t0 < 10000,
-    'Arm: the landing came on the performance, not on the old gate cap');
+  /* The song is never ended, and the performance runs
+   * out: NOTHING lands. The finished screen stands — the
+   * stage unretired, the visit unpresented, no exercise
+   * dealt — however long it stands (the amendment,
+   * 2027-01-02: nothing auto-continues on any finish;
+   * only the child's own tap moves on). */
+  await sleep(durMs + 1500);
+  ok(Date.now() - t0 > durMs,
+    'Arm: the performance has run out');
+  ok(!visitLanded(doc),
+    'Arm: the performance ending landed nothing — the finished screen stands');
+  ok(!!doc.querySelector('#celebrate-banner .qc-stage'),
+    'Arm: the celebration stage still stands, unretired');
   eq(liveOf(closingOf(from)).length, 1,
-    'Arm: the celebration song is still sounding over the landed selection');
+    'Arm: the celebration song is still sounding over the standing screen');
   const sing = celebSingOf(doc);
   await until(() => faceOf(sing) === 'singing',
     'Arm: the seat wears Stop for the still-sounding song');
-  /* And the Stop press on the landed screen: it stops
-   * the song and advances nothing — the visit stands,
-   * no exercise is dealt. (The device report's other
+  /* The Stop press on the standing screen: it stops the
+   * song and advances nothing — the screen still stands,
+   * no visit, no exercise. (The device report's other
    * half: Stop used to complete the old gate and move
    * the screen by itself.) */
   sing.click();
   await until(() => liveOf(closingOf(from)).length === 0,
     'Arm: the Stop press stops the song');
   await sleep(700);
-  ok(visitLanded(doc), 'Arm: after Stop, the visit still stands — nothing advanced');
+  ok(!visitLanded(doc),
+    'Arm: after Stop, the screen still stands — nothing advanced');
+  /* The child's own Next tap is what moves on: it lands
+   * the visit in place on this screen, through the page
+   * Next handler's manual path. */
+  doc.getElementById('new-mystery').click();
+  await until(() => visitLanded(doc),
+    'Arm: the Next tap lands the visit in place');
   ok(visitStands(doc),
-    'Arm: after Stop, the banner still carries the visit (no exercise dealt over it)');
+    'Arm: after the tap, the banner carries the visit (no exercise dealt over it)');
   dom.window.close();
 }
 
 async function armSongEndsEarly() {
   const { dom, doc, from, durMs } = await driveToParty();
   /* The song ends almost at once; the performance has
-   * barely begun. The ending settles nothing: the visit
-   * lands only when the performance ends. */
+   * barely begun. The ending settles nothing — and when
+   * the performance itself ends, that settles nothing
+   * either: the screen stands until the tap. */
   liveOf(closingOf(from))[0].finish();
   await sleep(900);
   ok(!visitLanded(doc),
-    'Arm/early end: the song ending did not land the visit');
+    'Arm/early end: the song ending landed nothing');
+  await sleep(durMs + 600);
+  ok(!visitLanded(doc),
+    'Arm/early end: the performance ending landed nothing either — the screen stands');
+  ok(!!doc.querySelector('#celebrate-banner .qc-stage'),
+    'Arm/early end: the celebration stage still stands, unretired');
+  doc.getElementById('new-mystery').click();
   await until(() => visitLanded(doc),
-    'Arm/early end: the visit lands at the performance end', durMs + 6000);
+    'Arm/early end: the Next tap lands the visit in place');
   dom.window.close();
 }
 
-async function armReplayDoesNotLand() {
-  const { dom, doc, from, durMs } = await driveToParty();
+async function armReplayStandsUntilTap() {
+  const { dom, doc, from } = await driveToParty();
   const sing = celebSingOf(doc);
   /* End the song, then replay it from the seat: the tap
-   * re-presents the party. The standing watcher must not
-   * retire the party that just re-staged — it re-binds
-   * to the re-presented performance, and the visit lands
-   * only when THAT performance ends. */
+   * re-presents the party. Nothing may retire the party
+   * that just re-staged — not at the tap, and not when
+   * the re-presented performance ends: the screen stands
+   * until the Next tap. */
   liveOf(closingOf(from))[0].finish();
   await until(() => faceOf(sing) === 'quiet',
     'Replay: the seat settles quiet after the song ends');
@@ -335,13 +362,20 @@ async function armReplayDoesNotLand() {
   await until(() => closingOf(from).length > before &&
     liveOf(closingOf(from)).length === 1,
     'Replay: the tap re-presents and the song sounds again');
-  ok(!!doc.querySelector('#celebrate-banner .qc-stage'),
-    'Replay: the re-presented stage stands (not retired by the watcher)');
+  const restaged = doc.querySelector('#celebrate-banner .qc-stage');
+  ok(!!restaged, 'Replay: the re-presented stage stands');
+  const dur2 = parseInt((restaged &&
+    restaged.style.getPropertyValue('--qc-dur')) || '0', 10);
+  ok(dur2 > 1000, 'Replay: the re-presented performance declares its duration');
   await sleep(700);
   ok(!visitLanded(doc),
     'Replay: the visit did not land at the replay tap');
+  await sleep(dur2 + 900);
+  ok(!visitLanded(doc),
+    'Replay: the re-presented performance ending landed nothing — the screen stands');
+  doc.getElementById('new-mystery').click();
   await until(() => visitLanded(doc),
-    'Replay: the visit lands at the re-presented performance end', durMs + 6000);
+    'Replay: the Next tap lands the visit in place');
   dom.window.close();
 }
 
@@ -352,6 +386,6 @@ async function armReplayDoesNotLand() {
   await doorRebindAcrossReplay();
   await armSongStillSounding();
   await armSongEndsEarly();
-  await armReplayDoesNotLand();
+  await armReplayStandsUntilTap();
   console.log('settle-song-decouple: ' + checks + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

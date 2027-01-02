@@ -476,9 +476,18 @@ pending.push(async () => {
   ok(binding.includes('transport.fadeJingles()') &&
      binding.includes('function fadeMusic()'),
     'wiring: the narration-begins fade is the transport\u2019s full song sweep');
-  ok(binding.includes('songInterrupted') &&
-     binding.includes('if (isInterrupted()) return null;'),
-    'wiring: an interrupted presentation\u2019s celebration song cannot (re)start');
+  /* Re-pinned to the restructured binding (the
+   * createBindingController extraction): the guard call
+   * stands verbatim inside createController, which takes
+   * the interrupt reading as its isInterrupted dep, and
+   * createBindingController wires that dep to the shared
+   * state box's latch. The old local name this pin used
+   * to assert (songInterrupted) was the extraction's
+   * casualty — the guard and its wiring never moved. */
+  ok(binding.includes('if (isInterrupted()) return null;') &&
+     binding.includes('function createController(deps, transport, ensureAudioCtx, isInterrupted, replay)') &&
+     binding.includes('function () { return state.interrupted; }'),
+    'wiring: an interrupted presentation\u2019s celebration song cannot (re)start — the guard reads the state latch through the isInterrupted dep');
   const chant = read('reading-chant.js');
   const replayAt = chant.indexOf('function createReplay');
   ok(replayAt !== -1 &&
@@ -511,9 +520,14 @@ pending.push(async () => {
   const transportSrc = read('quest-audio.js');
   ok(transportSrc.includes('SONG_LOAD_TIMEOUT_MS'),
     'wiring: song loads are bounded too — a wedged decode resolves as a retryable failure, never a silent life sentence');
+  /* The same restructure, the latch's write side: the
+   * interrupted staging sets the shared state box's
+   * latch (state.interrupted) where the old local
+   * (songInterrupted) stood — the behaviour (the song
+   * suppressed for that presentation) is unchanged. */
   ok(binding.includes('opts.quietSong') &&
-     binding.includes('songInterrupted = true; return;'),
-    'wiring: an interrupted presentation is staged with its song suppressed');
+     binding.includes('if (opts && opts.quietSong) { state.interrupted = true; return; }'),
+    'wiring: an interrupted presentation is staged with its song suppressed — the staging sets the state latch');
   ok(chant.includes('speakRivalResponse(deps.bumpToken(), rivalId') &&
      chant.includes('runChant.activeTok === tok'),
     'wiring: the rival answer takes its own token; a chant\u2019s finish settles its own encounter');

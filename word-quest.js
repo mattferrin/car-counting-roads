@@ -126,8 +126,8 @@
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
     soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); },
-    /* One post-win screen (2027-01-02): the party module's host getter + settle aside. */
-    patternHost: function () { return patternHost; }, settleAside: function () { setEncounterAside(true); }
+    /* One post-win screen (2027-01-02): the party module's host getter. */
+    patternHost: function () { return patternHost; }
   });
   var party = solveParty.party;
   var reducedMotion = solveParty.reducedMotion;
@@ -497,10 +497,10 @@
     }
     party.fadeMusic();
     presentCelebration(patternCompletion, !!interrupted);
-    /* One post-win screen (2027-01-02): the shared party
-     * module's settle watcher stands the owed visit in
-     * this screen when the party settles. */
-    solveParty.watchPartySettle();
+    /* One post-win screen (2027-01-02): the owed visit is
+     * stood by this page's Next tap (word-stage.js's
+     * bindNext) when the child is ready — the finished
+     * party screen stands until then. */
   }
 
   /* The unified handoff lives with the Stage wiring (word-stage.js). */

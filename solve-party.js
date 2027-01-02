@@ -114,47 +114,22 @@
     };
   }
 
-  /* The settle watcher (one post-win screen, Matt,
-   * 2027-01-02): when the party's PERFORMANCE ends, an
-   * owed pattern visit stands IN the party's banner — the
-   * stage retires, the page steps its encounter aside
-   * (deps.settleAside, the same steps its Next handler's
-   * manual presentVisit takes), and the visit's
-   * opening-song attempt fires as the selection lands.
-   * One Next on this screen then deals. The watcher waits
-   * on the performance door (party.performanceDone),
-   * never on the song: the landing comes as the
-   * performance ends whether the celebration song is
-   * sounding, stopped, or finished, and no song event —
-   * its ending, a Stop press — can trigger or hold it
-   * (Matt, 2027-01-02). A Next tap during the party keeps
-   * the manual path; the watcher finds the visit already
-   * standing, or none due, and does nothing. The token
-   * (the caller's state slot) supersedes a watcher whose
-   * party was advanced past before it settled. A REPLAY
-   * tap re-presents the party and mints a fresh
-   * performance door: the captured promise settles as
-   * cancelled, the watcher sees the door has moved, and
-   * re-binds to the current presentation instead of
-   * retiring the party that just re-staged. */
-  function armSettleWatch(party, deps, state) {
-    var token = ++state.token;
-    if (!party.performanceDone) return;
-    (function bind() {
-      var door = party.performanceDone();
-      if (!door || !door.then) return;
-      door.then(function () {
-        if (token !== state.token) return;
-        if (party.performanceDone() !== door) { bind(); return; }
-        var host = deps.patternHost && deps.patternHost();
-        if (!host || !host.visitDueNow || !host.visitDueNow() ||
-            host.inVisit()) return;
-        party.retireStage();
-        if (!host.presentVisit()) return;
-        if (deps.settleAside) deps.settleAside();
-      });
-    })();
-  }
+  /* No settle watcher (amendment, Matt, 2027-01-02): an
+   * earlier build armed a watcher here that stood the
+   * owed pattern visit in the party's banner when the
+   * party's performance ended. The ruling, restated
+   * literally: nothing auto-continues on any finish —
+   * not the song's end, not a Stop press, not the
+   * performance's end. The finished party screen STANDS
+   * for as long as the child cares to look at it; the
+   * way on is the page Next handler's own manual path
+   * (its presentVisit, with the page's aside steps),
+   * which was always live beside the watcher and is now
+   * the only door. The celebration controller's
+   * performanceDone() door remains the performance's
+   * finish line for its other readers; no screen moves
+   * on it, and this module keeps no token or re-bind
+   * bookkeeping for a firing that no longer exists. */
 
   function create(deps) {
     var party = root.WordQuestCelebration.create({
@@ -244,11 +219,9 @@
         else done(false);
       } catch (e) { done(true); }
     }
-    var settleState = { token: 0 };
     return { party: party, currentTheme: currentTheme,
       reducedMotion: reducedMotion,
       celebrateCommitted: celebrateCommitted,
-      watchPartySettle: function () { armSettleWatch(party, deps, settleState); },
       hideCelebration: function () { party.cancel(); } };
   }
 

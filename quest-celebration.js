@@ -1546,19 +1546,22 @@
     /* The performance's own finish line, beside done():
      * performanceDone() resolves when the performance has
      * run its course, whether or not the celebration song
-     * has settled — the settle arms (the post-win screen's
-     * in-place visit landing) wait on THIS door, never on
-     * done(), so a song's ending, a song's stopping, or a
-     * song still sounding can neither trigger nor hold the
-     * landing (Matt, 2027-01-02: the app waits on the
-     * performance; only a tap moves the player on). At a
-     * final celebration the shared gate below resolves it
-     * on the performance term alone; at any other
-     * presentation done() is itself performance-scheduled,
-     * so finishDone resolves it alongside. A cancelled
-     * presentation resolves it as cancelled (cancelStage),
-     * which is what lets a standing arm re-bind to the
-     * presentation that superseded the one it captured. */
+     * has settled. It is a reading, never a trigger: no
+     * screen moves on it (Matt, 2027-01-02, restated the
+     * same day — nothing auto-continues on any finish;
+     * the finished screen stands until a tap moves the
+     * player on). The post-win settle arms that once
+     * waited on this door were cut the same day; the door
+     * remains the performance's finish line for any
+     * reader that needs the beat without the song's.
+     * At a final celebration the shared gate below
+     * resolves it on the performance term alone; at any
+     * other presentation done() is itself
+     * performance-scheduled, so finishDone resolves it
+     * alongside. A cancelled presentation resolves it as
+     * cancelled (cancelStage), so a reader holding a
+     * superseded presentation's door is never left
+     * waiting on a performance that will not finish. */
     var perfPromise = Promise.resolve();
     var perfResolve = null;
     function finishPerf(gen) {
@@ -1587,12 +1590,11 @@
      * or definitively never started with no retry left, so no
      * stage ever clears away mid-song. The gate's poll ALSO
      * resolves the performance door (performanceDone()) on
-     * the performance term alone: the post-win settle arms
-     * wait on that door, not on done(), so the selection
-     * lands as the performance ends whether the song is
-     * sounding, stopped, or finished (Matt, 2027-01-02 —
-     * a song's ending or stopping must never move the
-     * screen). A song attempt still in
+     * the performance term alone — a reading other code may
+     * take the beat from; nothing moves on it, and neither a
+     * song's ending nor its stopping nor the performance's
+     * own end moves the screen by itself (Matt, 2027-01-02 —
+     * the finished screen stands until a tap). A song attempt still in
      * flight counts as live — its outcome decides. A first
      * attempt that never started leaves its one permitted
      * retry still to come: the gate fires that retry itself,

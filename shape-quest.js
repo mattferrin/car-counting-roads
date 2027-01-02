@@ -148,7 +148,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }, patternHost: function () { return patternHost; }, settleAside: function () { $('encounter').hidden = true; $('chant-replay').hidden = true; }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }, patternHost: function () { return patternHost; }
   });
   var party = solveParty.party;
   function hideCelebration() { solveParty.hideCelebration(); }
@@ -533,7 +533,9 @@
     exercisesDone++;
     if (party && party.fadeMusic) party.fadeMusic();
     party.present(patternCompletion);
-    solveParty.watchPartySettle(); /* one post-win screen (2027-01-02): the owed visit stands here as the party settles */
+    /* one post-win screen (2027-01-02): the owed visit is stood by the
+     * Next tap below when the child is ready — the finished party
+     * screen stands until then (nothing auto-continues). */
   }
 
   $('new-mystery').addEventListener('click', function () {
