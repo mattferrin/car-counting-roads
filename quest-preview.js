@@ -102,9 +102,10 @@
  * real SolvePlanner through its own deals (planFor below),
  * so the seeded state is one the dealer itself can reach.
  * Its `stage` key names the state: `lesson` (the default —
- * a Power lesson for the link's operation is the standing
- * deal: finish the exercise on screen, press Next, and the
- * planner's directive raises the lesson on this page),
+ * the state stands one deal before a Power lesson for the
+ * link's operation: the pattern visit stands first, press
+ * Next, and the planner's directive raises the lesson on
+ * this page),
  * `pair` (an Inverse pair's first half is the standing
  * deal: Next plants the pair request, and the pair itself
  * starts after the following completion), or `due` (the

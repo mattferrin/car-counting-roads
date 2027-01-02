@@ -33,11 +33,11 @@
   /* The stored cfg carries no rng, so the live page's
    * planner replays a seeded state under Math.random. A
    * capture that stands BEFORE its named deal (the pair
-   * capture below) is therefore accepted only when the
-   * deal is forced by the state itself: probing the
-   * snapshot on clones across this battery — fixed seeds
-   * and the constant extremes — must deal the named deal
-   * for the link's operation every time. */
+   * and lesson captures below) is therefore accepted only
+   * when the deal is forced by the state itself: probing
+   * the snapshot on clones across this battery — fixed
+   * seeds and the constant extremes — must deal the named
+   * deal for the link's operation every time. */
   function probeDeals(spec, deps, baseCfg, state, kind) {
     var probeRngs = [
       function () { return deps.mulberry32(11); },
@@ -85,16 +85,61 @@
     return null;
   }
 
+  /* The lesson stage's capture: one deal before the
+   * lesson, never on it. A guided deal is raised at the
+   * boundary that DEALS it: SolvePlan.advance deals, then
+   * the same Next invocation consumes the directive. A
+   * lesson that merely stands while the entry visit exits
+   * is advanced to its chain step instead, and the
+   * directive never raises it. The stage's original
+   * choreography — the lesson surviving an intervening
+   * exercise to be raised by that exercise's Next — is
+   * one the dealer never performs, and the capture it
+   * would need (an ordinary deal standing, the lesson
+   * dealt at the SECOND boundary) is unreachable in the
+   * planner's own dynamics: the no-repeat guard bars the
+   * operation's own ordinary deal at the first boundary,
+   * and the post-win correction's rewind makes the other
+   * operation's deal the most starved pick at the second
+   * (probed exhaustively over dealer-reached states when
+   * the pair stage was fixed; see that change's record).
+   * The label therefore promises the flow this capture
+   * makes true: the pattern visit stands first, and the
+   * first Next deals the lesson and raises it on this
+   * page. The capture stands at the state the dealer
+   * reached just before dealing the lesson for the
+   * operation, probed (above) to deal exactly that at
+   * the page's first boundary — one advance with no
+   * served report, the entry visit's exit. One attempt's
+   * drive: up to 40 deals of the attempt's planner; null
+   * when it never deals a probed lesson for the
+   * operation. */
+  function lessonCapture(spec, deps, baseCfg, planner) {
+    var prevDeal = null, prevState = null, deal = null;
+    for (var i = 0; i < 40; i++) {
+      prevState = planner.snapshot();
+      prevDeal = deal;
+      deal = planner.deal();
+      if (!deal) break;
+      if (deal.kind === 'lesson' && deal.operation === spec.operation &&
+          prevDeal && probeDeals(spec, deps, baseCfg, prevState, 'lesson')) {
+        return record(spec, deps, baseCfg, prevDeal, prevState);
+      }
+    }
+    return null;
+  }
+
   /* The Solve plan record a kind=planner link seeds
    * (solve-session's own format, the planner branch of
    * begin): an all-enabled configuration driven through a
-   * real planner's own deals until the standing deal IS the
-   * stage the link names. The pair stage stands one deal
-   * earlier than its name (pairCapture above). `due` is the
-   * only stage a single drive may miss (the operation's
-   * first service can land well before its deadline), so
-   * the drive retries under derived seeds, deterministically
-   * from the link's seed. deps:
+   * real planner's own deals until the capture for the
+   * link's stage stands. The pair and lesson stages stand
+   * one deal earlier than their names (pairCapture /
+   * lessonCapture above); `due` stands on its named deal.
+   * `due` is the only stage a single drive may miss (the
+   * operation's first service can land well before its
+   * deadline), so the drive retries under derived seeds,
+   * deterministically from the link's seed. deps:
    * { createPlanner(cfg, state), deriveTable,
    * guidedEligibility(range, operations), mulberry32,
    * theme }. */
@@ -110,17 +155,16 @@
       pairEligible: !!elig.pair, superEnabled: true };
     var type = spec.operation === 'addition' ? 'add' : 'sub';
     var window = deps.deriveTable(baseCfg).window;
+    /* The `due` stage's capture predicate, the only stage
+     * still captured on its named deal: the first service
+     * standing at the deadline's edge — the coverage
+     * window's last two slots (with every subject on the
+     * window is 14), where only deadline pressure — not
+     * the ledger — can have brought it. */
     function captured(deal, planner) {
       if (!deal) return false;
-      if (spec.stage === 'due') {
-        /* The first service standing at the deadline's edge:
-         * the coverage window's last two slots (with every
-         * subject on the window is 14), where only deadline
-         * pressure — not the ledger — can have brought it. */
-        return deal.type === type && deal.slot >= window - 1 &&
-          planner.snapshot().served[type] === 1;
-      }
-      return deal.kind === 'lesson' && deal.operation === spec.operation;
+      return deal.type === type && deal.slot >= window - 1 &&
+        planner.snapshot().served[type] === 1;
     }
     for (var attempt = 0; attempt < 200; attempt++) {
       var cfg = Object.assign({}, baseCfg,
@@ -129,6 +173,11 @@
       if (spec.stage === 'pair') {
         var found = pairCapture(spec, deps, baseCfg, planner);
         if (found) return found;
+        continue;
+      }
+      if (spec.stage === 'lesson') {
+        var foundLesson = lessonCapture(spec, deps, baseCfg, planner);
+        if (foundLesson) return foundLesson;
         continue;
       }
       var deal = null;

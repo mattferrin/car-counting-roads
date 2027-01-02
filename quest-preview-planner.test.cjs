@@ -6,8 +6,11 @@
  * overlay with the unified planner standing at a named
  * state, built by driving a real planner through its own
  * deals — the seeded state is one the dealer itself reaches.
- * lesson (the default): a Power lesson for the link's
- * operation is the standing deal. pair: the state stands
+ * lesson (the default): the state stands one deal before
+ * a Power lesson for the link's operation, probed across
+ * an rng battery so the first Next — the entry visit's
+ * exit — deals that lesson and the planner's directive
+ * raises it on this page. pair: the state stands
  * one deal before an Inverse pair's first half, probed
  * across an rng battery so the first Next deals that half
  * and plants the pair request. due: the operation's first service
@@ -62,8 +65,6 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
     deriveTable: (cfg) => SP.deriveTable(cfg),
     guidedEligibility: (range, ops) => SP.guidedEligibility(QR, range, ops) };
   for (const [stage, opKey, operation, type] of [
-    ['lesson', 'add', 'addition', 'power-lesson'],
-    ['lesson', 'sub', 'cancellation', 'power-lesson'],
     ['due', 'add', 'addition', 'add'],
     ['due', 'sub', 'cancellation', 'sub']]) {
     const spec = QP.parseFragment('#v=1&kind=planner&op=' + opKey +
@@ -137,39 +138,111 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
         'first half for the operation at the next boundary, under any rng');
     }
   }
+
+  /* The lesson stage, re-pinned for the one-deal-early
+   * capture: the standing deal is the deal BEFORE the
+   * lesson for the link's operation (a lesson that merely
+   * stands is advanced to its chain step at the entry
+   * visit's exit, and the directive — which raises a deal
+   * only at the boundary that deals it — never raises it),
+   * and the seeded state must deal that lesson next under
+   * any rng — the stored cfg carries none, so the live
+   * page replays under Math.random. The probe battery is
+   * the pair block's own, above. */
+  for (const [opKey, operation] of [['add', 'addition'], ['sub', 'cancellation']]) {
+    const spec = QP.parseFragment('#v=1&kind=planner&op=' + opKey);
+    const plan = QP.planFor(spec, deps);
+    ok(!!plan, 'planner-lesson-' + opKey + ': a plan is built');
+    eq(plan.v, 1, 'planner-lesson-' + opKey + ': plan version');
+    deep(plan.subjects, ['numbers', 'counting', 'words', 'shapes'],
+      'planner-lesson-' + opKey + ': all four subjects in registry order');
+    ok(plan.deal.kind !== 'lesson',
+      'planner-lesson-' + opKey + ': the standing deal is not the lesson ' +
+      'itself — the capture stands one deal earlier');
+    eq(plan.turn, plan.deal.slot - 1,
+      'planner-lesson-' + opKey + ': the turn follows the deal');
+    eq(plan.planner.state.slots, plan.deal.slot,
+      'planner-lesson-' + opKey + ': the state committed the deal at deal time');
+    eq(plan.planner.state.chain, null,
+      'planner-lesson-' + opKey + ': no chain step is owed — the next deal ' +
+      'is a fresh pick, not a chain step');
+    eq(plan.planner.cfg.rng, undefined,
+      'planner-lesson-' + opKey + ': the stored cfg carries no live RNG');
+    deep(JSON.parse(JSON.stringify(plan)), plan,
+      'planner-lesson-' + opKey + ': the record is plain JSON');
+    for (const make of probeRngs) {
+      const probe = SP.create(Object.assign({}, plan.planner.cfg,
+        { rng: make() }), JSON.parse(JSON.stringify(plan.planner.state)));
+      const dealt = probe.deal();
+      ok(!!dealt && dealt.kind === 'lesson' && dealt.operation === operation,
+        'planner-lesson-' + opKey + ': the seeded state deals the lesson ' +
+        'for the operation at the next boundary, under any rng');
+    }
+  }
 }
 
 (async () => {
-  /* ---- loaded: the page reads the seeded plan back ---- */
+  /* ---- loaded lesson: the labelled flow, driven end to end ----
+   * The lesson label promises: the pattern visit stands
+   * first — press Next, and the planner directive raises
+   * the lesson on this page. On the pre-fix capture the
+   * standing deal WAS the lesson, the entry visit's exit
+   * advanced it to its chain step before any directive
+   * could raise it, and no lesson ever stood — this drive
+   * fails there at the pre-lesson pins and the raise
+   * assertions below. */
   for (const [page, opKey, operation] of [
     ['addition-quest.html', 'add', 'addition'],
     ['cancellation-quest.html', 'sub', 'cancellation']]) {
     const loaded = await drive.loadGolden(
       { id: 'planner-lesson-' + opKey, page, kind: 'planner' },
       '#v=1&kind=planner&op=' + opKey);
+    const game = loaded.game;
     try {
-      eq(loaded.previewActive, true, 'planner-' + opKey + ': preview active');
-      const raw = loaded.game.w.sessionStorage.getItem('solve-session:/test/');
-      ok(!!raw, 'planner-' + opKey + ': a plan record stands in the overlay');
-      const plan = JSON.parse(raw);
-      eq(plan.deal.kind, 'lesson',
-        'planner-' + opKey + ': the standing deal is a Power lesson');
-      eq(plan.deal.operation, operation,
-        'planner-' + opKey + ': the lesson names the page operation');
-      const deal = loaded.game.w.SolveSession.currentDeal();
-      ok(!!deal, 'planner-' + opKey + ': solve-session reads the plan back');
-      eq(deal.kind, 'lesson',
-        'planner-' + opKey + ': the page sees the lesson deal standing');
-      eq(deal.operation, operation,
-        'planner-' + opKey + ': the page sees the lesson operation');
+      eq(loaded.previewActive, true, 'planner-lesson-' + opKey + ': preview active');
+      eq(game.d.body.classList.contains('pattern-entry'), true,
+        'planner-lesson-' + opKey + ': the pattern visit stands at entry');
+      const raw = game.w.sessionStorage.getItem('solve-session:/test/');
+      ok(!!raw, 'planner-lesson-' + opKey + ': a plan record stands in the overlay');
+      const seeded = JSON.parse(raw);
+      ok(seeded.deal.kind !== 'lesson',
+        'planner-lesson-' + opKey + ': the standing deal is the pre-lesson ' +
+        'deal, not the lesson itself');
+      const deal = game.w.SolveSession.currentDeal();
+      ok(!!deal, 'planner-lesson-' + opKey + ': solve-session reads the plan back');
+      ok(deal.kind !== 'lesson',
+        'planner-lesson-' + opKey + ': the page sees the pre-lesson deal standing');
       eq(loaded.capture, '/test/' + page,
-        'planner-' + opKey + ': capture names no planner state — the plan ' +
+        'planner-lesson-' + opKey + ': capture names no planner state — the plan ' +
         'is invisible to capture, and the fresh journey captures to the empty link');
       eq(loaded.sentinels.session, 'REAL-SESSION-SENTINEL',
-        'planner-' + opKey + ': real session record untouched');
+        'planner-lesson-' + opKey + ': real session record untouched');
       eq(loaded.sentinels.config, 'REAL-CONFIG-SENTINEL',
-        'planner-' + opKey + ': real parent config untouched');
-    } finally { loaded.game.close(); }
+        'planner-lesson-' + opKey + ': real parent config untouched');
+      game.d.querySelector('#new-mystery').click();
+      await drive.settle(game, 3000);
+      const plan = JSON.parse(game.w.sessionStorage.getItem('solve-session:/test/'));
+      eq(plan.deal.kind, 'lesson',
+        'planner-lesson-' + opKey + ': the entry Next deals the lesson');
+      eq(plan.deal.operation, operation,
+        'planner-lesson-' + opKey + ': the dealt lesson names the page operation');
+      const after = JSON.parse(game.w.sessionStorage.getItem(drive.SESSION_KEY));
+      const standing = after.journey.obligation || after.journey.active;
+      ok(!!standing,
+        'planner-lesson-' + opKey + ': a journey unit stands after the Next');
+      eq(standing && standing.kind, 'power',
+        'planner-lesson-' + opKey + ': the directive raises the lesson — ' +
+        'the standing journey unit is the Power lesson');
+      eq(standing && standing.operation, operation,
+        'planner-lesson-' + opKey + ': the raised lesson names the page operation');
+      const panel = game.d.querySelector('.power-ten');
+      ok(!!panel && panel.hidden === false,
+        'planner-lesson-' + opKey + ': the Power lesson panel stands on this page');
+      eq(game.w.__solveForward, undefined,
+        'planner-lesson-' + opKey + ': no solve forward recorded');
+      eq(game.w.__questForward, undefined,
+        'planner-lesson-' + opKey + ': the flow stays on this page');
+    } finally { game.close(); }
   }
 
   /* ---- loaded pair: the labelled flow, driven end to end ----
