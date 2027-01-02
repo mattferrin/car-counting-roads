@@ -161,12 +161,26 @@
         '<span class="pattern-play-undo-label">Undo</span>';
       btn.setAttribute('aria-label', 'Undo the last move');
       btn.addEventListener('click', function () { deps.undoMove(); });
-      routeStepEl.appendChild(btn);
       routeStepEl._routeUndoBtn = btn;
     }
-    btn.hidden = !(deps.getStepIndex() > 0 && ordinarySolving() &&
+    /* Shown means IN the document; not shown means OUT
+     * of it — never a hidden stand-in. The button wears
+     * the pattern step's one Undo face (the
+     * pattern-play-undo class), and the pattern step
+     * counts that face document-wide: a hidden route
+     * button standing during the pattern visit reads as
+     * a second pattern Undo (pattern-victories, PR #500's
+     * verify). Detaching is also the app's own rule —
+     * hide, don't disable, taken at the document level. */
+    var show = deps.getStepIndex() > 0 && ordinarySolving() &&
       !deps.getAnimating() && deps.getClipsReady() &&
-      !deps.getKeypadOpen());
+      !deps.getKeypadOpen();
+    if (show) {
+      if (!btn.isConnected) routeStepEl.appendChild(btn);
+      btn.hidden = false;
+    } else if (btn.isConnected) {
+      btn.remove();
+    }
   }
 
   function createQuestSolveRoutes(deps) {

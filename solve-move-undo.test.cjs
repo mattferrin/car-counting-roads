@@ -83,6 +83,9 @@ function undoShown(t) {
     eq(q.left, 47, 'subtraction undo twice: left back to 47');
     eq(q.right, 26, 'subtraction undo twice: right back to 26');
     eq(undoShown(t), false, 'subtraction: no Undo at the first state');
+    eq(undoBtn(t), null,
+      'subtraction: the Undo button leaves the document at the ' +
+      'first state — never a hidden second pattern-play-undo');
     eq(boardKeys(dumpStorage(t.w)).length, 0,
       'subtraction: board record cleared at the first state');
 
@@ -140,6 +143,9 @@ function undoShown(t) {
     eq(q.left, 47, 'addition undo: left back to 47');
     eq(q.right, 26, 'addition undo: right back to 26');
     eq(undoShown(t), false, 'addition: no Undo at the first state');
+    eq(undoBtn(t), null,
+      'addition: the Undo button leaves the document at the ' +
+      'first state — never a hidden second pattern-play-undo');
     eq(boardKeys(dumpStorage(t.w)).length, 0,
       'addition: board record cleared by the undo');
     t.close();
