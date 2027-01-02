@@ -23,7 +23,16 @@
  * X-Robots-Tag noindex on the non-production slice (and its absence
  * on production), the slash redirect for /test, and
  * that the _redirects/_headers/wrangler.jsonc control files are not
- * served as assets.
+ * served as assets. It also asserts the Option G header contract
+ * per slice: the assembler-generated sw.js is present in the
+ * artifact, served byte-for-byte with Cache-Control exactly
+ * no-store (a joined "immutable, no-store" fails), and the one
+ * real hashed script URL is served with Cache-Control exactly
+ * "public, max-age=31536000, immutable" (a duplicated joined
+ * value fails). The 2027-01-01 release check found sw.js 404ing
+ * and ?h= assets still on the default revalidate header because
+ * the deploy ran the previously pinned tooling; these assertions
+ * are what catch that class live.
  *
  * Bounded retry for deployment propagation: Cloudflare documents
  * that deployment changes take time to reach every location, and
@@ -201,7 +210,24 @@ async function verifySlice([env, p]) {
   assert(script, `${p}: no hashed script reference in addition-quest.html`);
   assert.equal(script.h, sha(read(p + script.file)).slice(0, 12),
     `${p}${script.file}: ?h does not match deployed bytes`);
-  await exact(`${p}${script.file}?${script.query}`, p + script.file, false);
+  const scriptRes = await exact(`${p}${script.file}?${script.query}`, p + script.file, false);
+  if (cf) {
+    assert.equal((scriptRes.headers.get('cache-control') || '').trim(),
+      'public, max-age=31536000, immutable',
+      `${p}${script.file}: ?h= asset Cache-Control must be exactly immutable`);
+  }
+
+  // Option G keeper: the artifact must carry the generated worker
+  // and Cloudflare must serve it no-store. Absence in the artifact
+  // is a failure here, not a skip: this verifier runs only against
+  // artifacts assembled by the pinned assembler of the same
+  // tooling generation, which always generates sw.js.
+  if (cf) {
+    assert(exists(p + 'sw.js'), `${p}sw.js: missing from artifact`);
+    const swRes = await exact(p + 'sw.js');
+    assert.equal((swRes.headers.get('cache-control') || '').trim(), 'no-store',
+      `${p}sw.js: Cache-Control must be exactly no-store`);
+  }
 
   // Sample audio per voice. The pinned slice (1923d17) and HEAD both ship
   // audio/{boy,girl}/ with count-*/ones-*/hundreds-* clips plus a

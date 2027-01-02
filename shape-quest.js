@@ -496,7 +496,7 @@
     beginResult();
     if (btn) btn.classList.add('sq-result');
     if (cur.dir === 'find-shape') showDisplay(cur.shape);
-    if (shapeString) shapeString.landing(cur.dir, Bank.shape('circle')); // the answer lands: the gray-circle sprinkle takes the string's seat
+    if (shapeString) shapeString.landing(cur.dir, cur.shape); // the answer lands: the flourish sprinkles the ANSWERED shape in the scatter's seat
     /* The scored signal is the first SUBMIT (the rotation's field
      * keeps its shared name): only a wrong submit could spend it. */
     var firstSubmit = cur.clean;

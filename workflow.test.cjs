@@ -422,4 +422,46 @@ assert(calendarGate.body.includes("steps.fresh.outputs.deploy == 'true'"),
   'seasonal gate still always runs on main');
 checks++;
 
-console.log(`Deploy workflow passed: ${checks} cases — GitHub Pages retired (no job/permissions/environment/actions, no enablement gate), early check, cancellable verify+prepare, serialized Cloudflare-only publication needing verify+prepare with late freshness gate, shared artifact provenance, unconditional-on-main Cloudflare with visibly-failing configuration check and scoped credentials, pinned Wrangler and adapter templates, production pointer, two-slice assemble, full-SHA action pins, trusted-tooling isolation, main-only environments/manual dispatch, telemetry registration pending/manual with no CI token.`);
+// (12) Pin-lag guard (2027-01-01, the Option G release defect):
+// PR #466 changed the assembler and the _headers template at HEAD
+// but never advanced TRUSTED_TOOLING_SHA, so the deploy kept
+// running the previously pinned assembler (no sw.js generated:
+// live 404 on both slices) and the previously pinned _headers
+// (no immutable splats, no sw.js no-store). The invariant that
+// prevents this class: every file any job checks out from the
+// trusted SHA must be byte-identical between HEAD and the pinned
+// commit — a tooling change and its pin advance land together,
+// or not at all. Proved from git when a checkout is available
+// (the telemetry suite's precedent); an assembled slice carries
+// no .git and has nothing to prove.
+{
+  const { execFileSync } = require('node:child_process');
+  const pin = yaml.match(/TRUSTED_TOOLING_SHA: ([0-9a-f]{40})/)[1];
+  let pinAvailable = false;
+  try {
+    execFileSync('git', ['cat-file', '-e', `${pin}^{commit}`],
+      { cwd: root, stdio: 'pipe' });
+    pinAvailable = true;
+  } catch (e) {
+    if (fs.existsSync(path.join(root, '.git'))) throw e;
+  }
+  if (pinAvailable) {
+    const trustedFiles = new Set();
+    for (const m of yaml.matchAll(/sparse-checkout: \|\n((?:[ ]+scripts\/[^\n]+\n?)+)/g)) {
+      for (const line of m[1].split('\n')) {
+        const file = line.trim();
+        if (file) trustedFiles.add(file);
+      }
+    }
+    assert(trustedFiles.size >= 10,
+      `pin-lag guard found the trusted sparse-checkout files (${trustedFiles.size})`);
+    for (const file of trustedFiles) {
+      const pinned = execFileSync('git', ['show', `${pin}:${file}`], { cwd: root });
+      assert(pinned.equals(fs.readFileSync(path.join(root, file))),
+        `trusted tooling file differs from TRUSTED_TOOLING_SHA (${pin}): ${file} — advance the pin in this change or the deploy will keep running the old tooling`);
+    }
+  }
+  checks++;
+}
+
+console.log(`Deploy workflow passed: ${checks} cases — GitHub Pages retired (no job/permissions/environment/actions, no enablement gate), early check, cancellable verify+prepare, serialized Cloudflare-only publication needing verify+prepare with late freshness gate, shared artifact provenance, unconditional-on-main Cloudflare with visibly-failing configuration check and scoped credentials, pinned Wrangler and adapter templates, production pointer, two-slice assemble, full-SHA action pins, trusted-tooling isolation, main-only environments/manual dispatch, telemetry registration pending/manual with no CI token, trusted tooling byte-identical to the pin.`);
