@@ -10,11 +10,19 @@
  * truth about the song: singing (a tap stops) or quiet (a
  * tap plays from the top). The old press-while-sounding
  * restart is retired by the design: stop, then play, is how
- * a song is heard again. Run with NODE_PATH=<jsdom>. */
+ * a song is heard again. Since Matt's 2027-01-02 ruling a
+ * standing arithmetic celebration carries its OWN Sing too
+ * (the closing song's stop/replay; its pins live in
+ * sing-one-sing-math.test.cjs) — the Power completion pin
+ * below now proves the other half of that ruling: while
+ * the lesson seat stands, the celebration seat is covered
+ * and the screen carries exactly one standing Sing. Run
+ * with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const FakeTimers = require('@sinonjs/fake-timers');
 const { bootQuest, settleQuest } = require('./test-helpers/base.cjs');
-const { seedQuest } = require('./quest-test-harness.cjs');
+const { seedQuest, installVirtualTime } = require('./quest-test-harness.cjs');
+const { JSDOM } = require('jsdom');
 const { freshSession } = require('./quest-progression.js');
 const PV = require('./pattern-victories.js');
 const drive = require('./test-helpers/power-lesson-drive.cjs');
@@ -22,7 +30,7 @@ const { bootPowerQuest, settle, startLesson, tapAnswer,
   panelOf, choicesOf, isSong } = drive;
 const harness = require('./test-helpers/sing-math-harness.cjs');
 const { read, flush, absent, visitSing, songUnits,
-  bootEntryCanonical, visitStands, drainSongs, setupInverse } = harness;
+  bootEntryCanonical, bootActiveWin, visitStands, drainSongs, setupInverse } = harness;
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
@@ -191,8 +199,21 @@ async function powerCompletionSing() {
       'Power: the pill stands immediately BEFORE the banner\'s Next');
     ok(sing.classList.contains('qc-sing-inviting'),
       'Power: completion gives the ONE invitation pulse');
-    eq(t.d.querySelector('.qc-sing-celebration'), null,
-      'One Sing: no closing-song Sing stands beside the Power pill');
+    /* One Sing (Matt, 2027-01-02): the celebration seat IS
+     * built on this page now — and covered while the lesson
+     * seat stands, so the completion screen still carries
+     * exactly one standing Sing: the pill. (The Jan 1 pin
+     * asserted the element's absence; the seat's existence
+     * is the new truth, its covered standing the invariant
+     * that survives.) */
+    const celebSeat = t.d.querySelector('.qc-sing-celebration');
+    ok(!!celebSeat,
+      'One Sing: the celebration seat is built on the Power page');
+    ok(absent(celebSeat),
+      'One Sing: the lesson seat covers the celebration seat while it stands');
+    eq(t.d.querySelectorAll(
+      '#celebrate-banner .qc-sing:not(.qc-sing-absent)').length, 1,
+      'One Sing: exactly one Sing stands on the Power completion screen');
 
     await powerSingPresses(t, sing, op, seen);
   } finally { t.close(); }
@@ -319,19 +340,33 @@ function wiring() {
   ok(pot.includes("className: 'visit-sing'") || pot.includes('visit-sing'),
     'Wiring: the pattern visit builds its Sing in power-of-ten');
   const qc = read('quest-celebration.js');
-  /* The party seat, re-scoped (Matt, 2027-01-01 15:05 —
-   * "Keep it — stop or replay the party song"): the
-   * celebration controller seats its Sing ONLY for an
-   * owner offering the party replay door (the Solve
-   * subject pages' binding). The arithmetic controllers
-   * offer none, so no celebration seat stands on their
-   * completions — their ONE Sing is the lesson seat. */
+  /* The celebration seat (Matt, 2027-01-01 15:05 for the
+   * subject parties — "Keep it — stop or replay the party
+   * song" — and 2027-01-02 for the arithmetic
+   * celebrations): the controller seats its Sing for any
+   * owner offering the replay door. Both twin controllers
+   * offer it now, with the two-silences readings, the
+   * start's speech stopper and the One Sing covered
+   * reading, so a standing arithmetic celebration carries
+   * its seat — covered only while a lesson seat stands. */
   ok(qc.includes('qc-sing-celebration') &&
      qc.includes("typeof hooks.celebrationReplay === 'function'"),
-    'Wiring: the celebration seat is gated on the owner\u2019s party replay door (subject pages only)');
+    'Wiring: the celebration seat is gated on the owner\u2019s replay door');
+  ok(qc.includes('hooks.singCovered'),
+    'Wiring: the seat reads the owner\u2019s covered reading (One Sing on lesson screens)');
   for (const twin of ['addition-quest.js', 'cancellation-quest.js']) {
-    ok(!read(twin).includes('celebrationReplay'),
-      'Wiring: ' + twin + ' offers no party replay door — no celebration seat, exactly one Sing (the lesson seat)');
+    const src = read(twin);
+    ok(src.includes('celebrationReplay'),
+      'Wiring: ' + twin + ' offers the celebration replay door');
+    for (const hook of ['singMuted', 'singHardMuted', 'singUnmute',
+        'singStopSpeech', 'singCovered']) {
+      ok(src.includes(hook + ':'),
+        'Wiring: ' + twin + ' passes the celebration Sing\u2019s ' + hook + ' reading');
+    }
+    ok(src.includes('winSeq.replayCelebration()'),
+      'Wiring: ' + twin + '\u2019s replay door runs the win sequence\u2019s replay');
+    ok(src.includes('questAudio.resetLookAgainClaim()'),
+      'Wiring: ' + twin + '\u2019s replay door resets the closing claim first');
   }
   /* Ruling A wiring: the arithmetic keypad's sound-making
    * keys carry the shared sound-tap marker in the static
@@ -359,34 +394,9 @@ function wiring() {
  * that would make noise with sound on — un-mutes the one
  * global sound state and then speaks its digit. Under a
  * parent (hard) silence the same tap produces nothing
- * and un-mutes nothing. Both boots carry the committed
- * 47+26 exercise the celebration drive uses. */
-function bootActiveCanonical(hard) {
-  return bootQuest({
-    page: 'addition-quest.html',
-    url: 'https://example.org/test/addition-quest.html?theme=cars',
-    matchMediaMatches: true,
-    viewport: { width: 390, height: 844 },
-    audio: 'canonical',
-    setup(w) {
-      Object.defineProperty(w.document, 'hidden', { value: false, configurable: true });
-      w.__questProfile = 'default';
-      w.scrollTo = () => {}; /* jsdom: not implemented */
-    },
-    seed(w) {
-      seedQuest(w, { path: '/test/', quest: 'addition',
-        range: { lower: 10, upper: 50 },
-        active: { operation: 'addition', a: 47, b: 26, mode: null } });
-      if (hard) {
-        const key = 'quest-config:/test/:default';
-        const cfg = JSON.parse(w.localStorage.getItem(key));
-        cfg.soundAllowed = false;
-        w.localStorage.setItem(key, JSON.stringify(cfg));
-      }
-    },
-    scripts: { mode: 'document', exclude: ['release-check.js'] },
-  });
-}
+ * and un-mutes nothing. Both boots are the harness's
+ * bootActiveWin: the committed 47+26 exercise the
+ * celebration drive uses. */
 async function audioReady(t) {
   for (let i = 0; i < 200 && t.d.body.dataset.audio !== 'ready'; i++) {
     await t.vt.advance(50); await flush();
@@ -394,7 +404,7 @@ async function audioReady(t) {
   eq(t.d.body.dataset.audio, 'ready', 'the page settles its sound state');
 }
 async function keypadTapUnmuteSoft() {
-  const t = bootActiveCanonical(false);
+  const t = bootActiveWin(false);
   const doc = t.d;
   await settleQuest(t);
   eq(doc.body.dataset.phase, 'ready', 'Keypad: the seeded exercise stands ready');
@@ -416,7 +426,7 @@ async function keypadTapUnmuteSoft() {
   t.close();
 }
 async function keypadTapUnmuteHard() {
-  const t = bootActiveCanonical(true);
+  const t = bootActiveWin(true);
   const doc = t.d;
   await settleQuest(t);
   eq(doc.body.dataset.phase, 'ready', 'Keypad/hard: the seeded exercise stands ready');
@@ -432,6 +442,84 @@ async function keypadTapUnmuteHard() {
   t.close();
 }
 
+/* One Sing at the controller: the covered reading
+ * (Matt, 2027-01-02). While the owner's covered reading
+ * stands (a lesson seat is up), the celebration seat
+ * stays down; when it clears, the seat stands. The twins
+ * read it from their lesson seats — the Power pill in
+ * the banner (pinned on the full page above) and the
+ * inverse pair's pill, whose completion has no full-page
+ * drive in this harness family, so its half of the
+ * invariant is pinned here at the controller it rides. */
+function fakeCtx() {
+  return {
+    state: 'running', currentTime: 10, destination: {},
+    createOscillator() {
+      return { type: '', frequency: { setValueAtTime() {} },
+        connect() {}, start() {}, stop() {} };
+    },
+    createGain() {
+      return { gain: { value: 0.5, setValueAtTime() {},
+        exponentialRampToValueAtTime() {}, cancelScheduledValues() {} },
+        connect() {} };
+    },
+    resume() { this.state = 'running'; return Promise.resolve(); }
+  };
+}
+async function celebrationCoveredSeat() {
+  const dom = new JSDOM(
+    '<!DOCTYPE html><body><div id="celebrate-banner">' +
+    '<button id="review-next">Next</button></div></body>',
+    { url: 'https://example.org/test/', runScripts: 'outside-only',
+      pretendToBeVisual: true });
+  const w = dom.window;
+  installVirtualTime(w);
+  w.matchMedia = () => ({ matches: true });
+  w.HTMLElement.prototype.animate =
+    function () { return { finished: Promise.resolve() }; };
+  /* The page's own theme set first (the celebration's
+   * actor table comes from the runtime), then the
+   * controller's module. */
+  for (const f of ['theme-bundle-cars.js', 'theme-bundle-mermaids.js',
+      'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
+      'quest-celebration.js']) {
+    w.eval(read(f));
+  }
+  let covered = false;
+  const controller = w.QuestCelebration.createController({
+    banner: w.document.getElementById('celebrate-banner'),
+    soundOn: () => true,
+    audioContext: () => fakeCtx(),
+    reducedMotion: () => true,
+    seed: 11,
+    celebrationSong: {
+      play: () => null, isPlaying: () => false, stop: () => {},
+    },
+    celebrationReplay: () => {},
+    singMuted: () => false,
+    singHardMuted: () => false,
+    singUnmute: () => {},
+    singStopSpeech: () => {},
+    singCovered: () => covered,
+  });
+  controller.present({ kind: 'ordinary', theme: 'cars',
+    ready: Promise.resolve() });
+  await flush();
+  const seat = w.document.querySelector('.qc-sing-celebration');
+  ok(!!seat, 'Covered: the celebration seat is built');
+  seat.singRefresh();
+  ok(!absent(seat), 'Covered: the seat stands while nothing covers it');
+  covered = true;
+  seat.singRefresh();
+  ok(absent(seat),
+    'Covered: a standing covered reading retires the celebration seat');
+  covered = false;
+  seat.singRefresh();
+  ok(!absent(seat),
+    'Covered: the seat stands again when the covering seat leaves');
+  dom.window.close();
+}
+
 (async () => {
   wiring();
   await mathVisitSing();
@@ -441,5 +529,6 @@ async function keypadTapUnmuteHard() {
   await keypadTapUnmuteHard();
   await powerCompletionSing();
   await inverseCompletionSing();
+  await celebrationCoveredSeat();
   console.log('sing-control-math: ' + checks + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

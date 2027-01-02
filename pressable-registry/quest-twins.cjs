@@ -358,6 +358,27 @@ module.exports = [
     anchors: ['visit-sing', 'qc-sing'],
   },
 {
+    /* The celebration's own Sing (the Sing build,
+     * 2026-12-31; removed with the seat by the 2027-01-01
+     * One Sing re-scope and restored by Matt's 2027-01-02
+     * ruling): the shared Sing component seated by the
+     * celebration controller in the banner's right cluster
+     * immediately before its Next, standing exactly while a
+     * presentation stands (and no lesson seat covers it).
+     * Its face is the shared '.qc-sing' face the
+     * inverse-replay entry claims. */
+    id: 'celebration-sing-button', kind: 'pressable', pages: QUESTS,
+    element: { tag: 'button', classes: ['qc-sing-celebration', 'qc-sing'] },
+    ancestors: [{ id: 'celebrate-banner', classes: ['celebrate-banner'] }],
+    exception: null,
+    expect: {
+      rest: { background: '#ffffff', borderWidth: '2px', borderStyle: 'solid', borderColor: 'var(--pc-rim,#a1adb1)', shadow: 'var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)), 0 2.5px 0 2px #f2b23466' },
+      active: { shadow: 'var(--pc-pressed,0 2px 0 #66777d)' },
+    },
+    claims: [],
+    anchors: ['qc-sing-celebration', 'qc-sing'],
+  },
+{
     id: 'power-choices-button', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', classes: [] },
     ancestors: [{ classes: ['power-ten-choices'] }],
@@ -400,8 +421,8 @@ module.exports = [
      * (QuestCelebration.buildSing) wearing the pair's own
      * class as its declared variant — this entry claims the
      * component's one face source, which the Power lesson's
-     * Sing (power-speak-button) and the visit's Sing resolve
-     * through unchanged. */
+     * Sing (power-speak-button), the visit's Sing and the
+     * celebration's Sing resolve through unchanged. */
     id: 'inverse-replay', kind: 'pressable', pages: QUESTS,
     element: { tag: 'button', classes: ['iv-replay', 'qc-sing'] },
     ancestors: [],

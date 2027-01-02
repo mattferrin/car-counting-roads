@@ -3941,6 +3941,56 @@
            * the closing song; the party visuals are the
            * controller's, and they stand. */
           stop: function () { questAudio.fadeLookAgain(); }
+        },
+        /* The celebration Sing's replay door (Matt,
+         * 2027-01-02: a standing celebration carries its
+         * Sing): the closing song's claim resets (a
+         * deliberate replay is a fresh attempt), and the
+         * win sequence re-presents the celebration it
+         * committed — without its win identity, so no
+         * receipt settles twice. */
+        celebrationReplay: function () {
+          if (questAudio.resetLookAgainClaim) {
+            questAudio.resetLookAgainClaim();
+          }
+          if (winSeq && winSeq.replayCelebration) {
+            winSeq.replayCelebration();
+          }
+        },
+        /* The celebration Sing's two-silences readings,
+         * from this page's own sound state (the visit
+         * Sing's patternSong* readings, in the same
+         * words): the soft kinds — the kid's mute, a
+         * failed or unavailable verdict — wear the muted
+         * face; the parent's hard silence alone retires
+         * the seat; a muted press runs the page's one
+         * unmute door, the sound icon's own branch. */
+        singMuted: function () {
+          if (!soundOn) return true;
+          var st = questAudio.soundState && questAudio.soundState();
+          return st === 'off' || st === 'unavailable';
+        },
+        singHardMuted: function () { return !soundAllowed; },
+        singUnmute: function () { unmuteFromSing(); },
+        /* The start's speech preemption (Matt,
+         * 2027-01-01): the page's one speech stopper —
+         * a celebration Sing start silences sounding
+         * speech before the song, as every Sing start
+         * does. */
+        singStopSpeech: function () { stopSpeech(); },
+        /* One Sing (Matt, 2027-01-02): while a lesson
+         * seat stands in the banner — the Power lesson's
+         * pill at its completion, the inverse pair's pill
+         * on its completed board — that seat is this
+         * surface's one Sing (its facade already covers
+         * the closing song) and the celebration seat
+         * stays down; everywhere else the celebration
+         * stands, the celebration seat stands. */
+        singCovered: function () {
+          var pill = document.querySelector('.power-ten-speak');
+          if (pill && !pill.hidden &&
+              celebrateBanner.contains(pill)) return true;
+          return !!document.querySelector('.iv-replay');
         }
       });
     }
