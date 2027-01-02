@@ -15,6 +15,7 @@ module.exports = {
     bootSuites: [
       'durable-restore.test.cjs', 'idle-restore.test.cjs',
       'liveness-invariant.test.cjs', 'startup-resilience.test.cjs',
+      'waiting-room.test.cjs',
       'road-scene.test.cjs', 'porcelain-controls.test.cjs',
       'song-list.test.cjs', 'quest-clip-preload.test.cjs',
       'counting-audio-stall.test.cjs', 'number-trail.test.cjs',
