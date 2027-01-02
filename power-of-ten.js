@@ -660,6 +660,15 @@
         unmute: function () {
           if (hooks.patternSongUnmute) hooks.patternSongUnmute();
         },
+        /* The start's speech preemption (Matt, 2027-01-01):
+         * the host's relay of the page's one speech stopper
+         * — a visit Sing start silences a sounding Hear
+         * again replay before the song. Hosts with no
+         * speech door (the arithmetic pages) pass no hook
+         * and the start is as before. */
+        stopSpeech: function () {
+          if (hooks.patternSpeechStop) hooks.patternSpeechStop();
+        },
         active: function () { return patternVisitActive(); }
       });
       bannerButton.before(visitSing);
@@ -1673,38 +1682,44 @@
         x: (from.x + tip.x) / 2 + dy / dist * bow,
         y: (from.y + tip.y) / 2 - dx / dist * bow } }];
     }
-    /* A two-box moment's arc (Matt, 2027-01-01, live
-     * play verdict on the subtraction settle): ONE
-     * natural curve from the centre of the big "10"
-     * straight toward the centre of the box it names —
-     * the tip is where that line meets the box's
-     * outline, pulled back by the gap so the head stops
-     * at the edge and never paints over it — bowed
-     * gently toward the side AWAY from the moment's
-     * other box, so the pair fans out of the numeral
-     * like two pencil strokes instead of crossing or
-     * reversing. The routed two-arc road chain this
-     * replaces reversed direction on its way down and
-     * curved against its own travel; a direct curve has
-     * no direction to reverse. (The retired aside also
-     * lands here: aiming at the box's centre points the
-     * arc a little more up, closer to the boxed ten,
-     * than the old edge-midpoint tips did.) */
-    function calloutDirectArc(from, box, other) {
-      var dx = box.cx - from.x, dy = box.cy - from.y;
+    /* A two-box moment's arc (Matt, 2027-01-01: the
+     * curves passed his live-play verdict; the
+     * ENDPOINTS are his correction). ONE natural curve,
+     * bowed gently away from the moment's other box so
+     * the pair fans — that construction is unchanged.
+     * What the endpoints are:
+     *  - START: anchored on the centre of the big
+     *    "10", but the stroke itself begins a breath
+     *    clear of the digit — where the centre line
+     *    exits the numeral's own box, plus a hair —
+     *    near the digit, never on top of it.
+     *  - END: the head lands at the box's VERTICAL
+     *    CENTRE, on its near vertical edge, the gap
+     *    short of the outline, aimed into the box.
+     *    (The centre-line tip this replaces met
+     *    whichever edge the line happened to cross —
+     *    the stayed box's bottom end, and for the
+     *    cancelled group a point up on the garage
+     *    roof: the head never reached its box.) */
+    function calloutDirectArc(centre, glyph, box, other) {
+      var dx = box.cx - centre.x, dy = box.cy - centre.y;
       var dist = Math.hypot(dx, dy) || 1;
       var ux = dx / dist, uy = dy / dist;
-      var t = Infinity;
-      if (ux > 1e-6) t = Math.min(t, (box.left - from.x) / ux);
-      if (ux < -1e-6) t = Math.min(t, (box.right - from.x) / ux);
-      if (uy > 1e-6) t = Math.min(t, (box.top - from.y) / uy);
-      if (uy < -1e-6) t = Math.min(t, (box.bottom - from.y) / uy);
-      if (!isFinite(t) || t < CALLOUT_GAP) t = dist;
-      var tip = { x: from.x + ux * (t - CALLOUT_GAP),
-        y: from.y + uy * (t - CALLOUT_GAP) };
-      var bow = Math.max(8, Math.min(30, dist * 0.16));
-      var px = uy, py = -ux;
-      var mx = (from.x + tip.x) / 2, my = (from.y + tip.y) / 2;
+      var tip = centre.x >= box.cx
+        ? { x: box.right + CALLOUT_GAP, y: box.cy }
+        : { x: box.left - CALLOUT_GAP, y: box.cy };
+      var clearX = Math.abs(ux) > 1e-6
+        ? (glyph.w / 2) / Math.abs(ux) : Infinity;
+      var clearY = Math.abs(uy) > 1e-6
+        ? (glyph.h / 2) / Math.abs(uy) : Infinity;
+      var clear = Math.min(clearX, clearY);
+      var start = { x: centre.x + ux * (clear + 5),
+        y: centre.y + uy * (clear + 5) };
+      var vx = tip.x - start.x, vy = tip.y - start.y;
+      var vdist = Math.hypot(vx, vy) || 1;
+      var bow = Math.max(8, Math.min(30, vdist * 0.16));
+      var px = vy / vdist, py = -vx / vdist;
+      var mx = (start.x + tip.x) / 2, my = (start.y + tip.y) / 2;
       if (other) {
         var dPlus = Math.hypot(mx + px * bow - other.cx,
           my + py * bow - other.cy);
@@ -1712,7 +1727,7 @@
           my - py * bow - other.cy);
         if (dMinus > dPlus) { px = -px; py = -py; }
       }
-      return [{ from: from, to: tip, ctrl: {
+      return [{ from: start, to: tip, ctrl: {
         x: mx + px * bow, y: my + py * bow } }];
     }
     /* The callout's arrows (Matt, 2027-01-01, device
@@ -1740,14 +1755,14 @@
       var numW = seat.numW, numH = seat.numH;
       var numCx = numLeft + numW / 2, numCy = numTop + numH / 2;
       var still = reduced() || !animate;
-      function arc(segments) {
-        var built = root.ArrowRender.quadChainD(segments, false);
+      function arc(segments, head) {
+        var built = root.ArrowRender.quadChainD(segments, false, head);
         var sampler = root.ArrowRender.quadChainSampler(segments);
         var total = sampler.len + built.len;
         var duration = still ? 0 : Math.max(950, Math.min(1700,
           Math.round(total * 4)));
         calloutDraws.push(root.ArrowRender.drawArc(calloutSvg, {
-          segments: segments, hero: false,
+          segments: segments, hero: false, head: head,
           pathClass: 'power-ten-callout-arrow' + (still ? ' still' : ' draw'),
           dotClass: 'power-ten-callout-dot',
           duration: duration, onDone: null,
@@ -1763,9 +1778,10 @@
        * and the second question's arcs stand as built. */
       if (farBoxes.length) {
         var centre = { x: numCx, y: numCy };
-        arc(calloutDirectArc(centre, gridBox, farBoxes[0]));
+        var glyph = { w: numW, h: numH };
+        arc(calloutDirectArc(centre, glyph, gridBox, farBoxes[0]), 'triangle');
         farBoxes.forEach(function (box) {
-          arc(calloutDirectArc(centre, box, gridBox));
+          arc(calloutDirectArc(centre, glyph, box, gridBox), 'triangle');
         });
         return;
       }
@@ -2754,6 +2770,18 @@
        * shows the fresh pattern alone, and the
        * exercise-page box stays display-only, row alone. */
       if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
+      /* Content or nothing (Matt's pentagon report,
+       * 2027-01-01, root-caused by the Shapes build): a
+       * non-visit transcription with an EMPTY sequence —
+       * the slot settled at a submit while the pattern
+       * row still stands empty (no proposal, no icons,
+       * no stash: a cycle's first exercise) — appends no
+       * area at all. The shelf's CSS guard hides a shelf
+       * with no pattern-active; appending a contentless
+       * one defeated it, and the seated shelf stood as a
+       * visible empty cream strip for the whole praise
+       * and chant window until the party re-seated it. */
+      if (!visit && !seq.childElementCount) return false;
       (shelf._building || shelf).appendChild(area);
       if (visit) positionPatternUndo(area, play);
       return true;

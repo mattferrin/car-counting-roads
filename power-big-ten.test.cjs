@@ -189,11 +189,26 @@ function panelArrowPins(t, op, opts, drawCalls) {
  * the focal box — at its right edge on the crack seat,
  * at its middle on Matt's lane route — and the lane
  * route leaves from the numeral's left side. */
+/* The head's width across its base corners — the
+ * settle pair's cute triangle spans 19, the dart
+ * every other callout arc keeps spans 13. */
+function headWidth(d) {
+  const pts = Array.from(d.matchAll(/Q\s*-?[\d.]+ -?[\d.]+ (-?[\d.]+) (-?[\d.]+)/g))
+    .map((m) => [parseFloat(m[1]), parseFloat(m[2])]);
+  const b1 = pts[pts.length - 3], b2 = pts[pts.length - 2];
+  return Math.round(Math.hypot(b1[0] - b2[0], b1[1] - b2[1]));
+}
+
 function judgeQ2Ends(c, opts, op) {
 if (opts.q2End) {
   ok(c.ends.indexOf(opts.q2End) >= 0,
     op + ': the arc lands on the focal ten\'s green box (' +
       c.ends.join(' / ') + ')');
+}
+if (opts.q2End) {
+  ok(c.arrows.every((p) => headWidth(p.getAttribute('d')) === 13),
+    op + ': the second-question arcs keep the dart head (' +
+      c.arrows.map((p) => headWidth(p.getAttribute('d'))).join(' / ') + ')');
 }
 if (opts.q2Start) {
   const starts = c.arrows.map((p) => {
@@ -287,6 +302,21 @@ function judgeSettleEnds(t, c, opts, op) {
     ok(ci >= 0 && c.shaftQs[ci] === 1,
       op + ': the corridor arc is one natural curve, not a routed chain');
   }
+  if (opts.settleStarts) {
+    const starts = c.arrows.map((p) => {
+      const m = p.getAttribute('d').match(/M\s*(-?[\d.]+) (-?[\d.]+)/);
+      return m ? Math.round(parseFloat(m[1])) + ' ' +
+        Math.round(parseFloat(m[2])) : '';
+    });
+    ok(JSON.stringify(starts) === JSON.stringify(opts.settleStarts),
+      op + ': the pair starts a breath clear of the digit (' +
+        starts.join(' / ') + ', want ' + opts.settleStarts.join(' / ') + ')');
+  }
+  if (opts.corridorEnd || opts.settleGridEnd) {
+    ok(c.arrows.every((p) => headWidth(p.getAttribute('d')) === 19),
+      op + ': the settle pair finishes in the cute triangle head (' +
+        c.arrows.map((p) => headWidth(p.getAttribute('d'))).join(' / ') + ')');
+  }
   if (opts.settleGridEnd) {
     const gi = rends.indexOf(opts.settleGridEnd);
     ok(gi >= 0,
@@ -353,14 +383,14 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
     { operation: 'addition', a: 15, b: 6 }, later);
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
-    Object.assign({}, later, { settleArrows: 2, corridorEnd: '853 437', settleGridEnd: '657 261' }));
+    Object.assign({}, later, { settleArrows: 2, corridorEnd: '850 515', settleGridEnd: '612 281', settleStarts: ['739 255', '799 290'] }));
   /* 11 − 7, reduced motion: the ten is the single row
    * (union top 206..236), its box centre 221; the
    * numeral centres on the crack above it. */
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 11, b: 7 },
     { numLeft: '744px', numTop: '189px', q2End: '668 221',
-      still: true, reduced: true, settleArrows: 2, corridorEnd: '744 279', settleGridEnd: '221 221' });
+      still: true, reduced: true, settleArrows: 2, corridorEnd: '746 515', settleGridEnd: '338 221', settleStarts: ['739 222', '758 259'] });
   /* Portrait tablet (page 806, column right edge 720 —
    * an 86px margin): the seat adapts instead of falling
    * back — a 10px gap and the size capped by the margin
@@ -368,7 +398,7 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
     { numLeft: '730px', numTop: '224px', q2End: '668 281',
-      still: false, settleArrows: 2, corridorEnd: '853 450', settleGridEnd: '643 261', geo: GEO_PORTRAIT });
+      still: false, settleArrows: 2, corridorEnd: '850 515', settleGridEnd: '612 281', settleStarts: ['725 255', '779 285'], geo: GEO_PORTRAIT });
   /* Phone (page 540, the column filling the width): the
    * margin cannot hold the numeral, so it drops into the
    * focal garage's own count lane (stubbed at top 600,
@@ -390,7 +420,7 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
     { numLeft: '446px', numTop: '603px', q2End: '271 306', q2Start: '443 633.5',
-      still: false, settleArrows: 2, corridorEnd: '810 536', settleGridEnd: '481 629', geo: GEO_PHONE });
+      still: false, settleArrows: 2, corridorEnd: '850 515', settleGridEnd: '483 281', settleStarts: ['461 599', '527 621'], geo: GEO_PHONE });
   ok(!/addEventListener\('scroll'/.test(source),
     'the panel registers no scroll listener (document coordinates only)');
   console.log('power-big-ten: ' + checks + ' checks passed — the big-10 callout arcs to the green boxes of the focal ten, on both operations');

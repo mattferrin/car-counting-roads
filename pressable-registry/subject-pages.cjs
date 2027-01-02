@@ -146,7 +146,22 @@ module.exports = [
       disabled: { shadow: 'none' },
       active: { shadow: PRESSED },
     },
-    claims: ['.wq-key-small'],
+    // The pair variant (stage-4 guided steps): the word key
+    // bound to the word's current letter wears the world's
+    // action colour on its border seat and its glyph, with
+    // the pair glow — an outline treatment over this same
+    // live face, never a fill (the face stays Button Whites,
+    // per the entry above). The colour half lives in
+    // word-quest.css; the glow is a filter, not a face
+    // property in this registry's vocabulary.
+    variants: [
+      { name: 'pair', addClasses: ['wq-key-word', 'wq-key-pair'],
+        expect: { rest: { borderColor: 'var(--mh-action)', color: 'var(--mh-action)' } } },
+    ],
+    claims: [
+      '.wq-key-small',
+      '.wq-key-small.wq-key-word.wq-key-pair',
+    ],
     anchors: ['wq-key-small'],
   },
 {

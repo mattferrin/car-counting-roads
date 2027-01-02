@@ -89,6 +89,41 @@
       len: 2 * Math.hypot(HL, HW) * 1.12 + 2 * HW * 1.08 };
   }
 
+  /* The cute triangle head (Matt, 2027-01-01): the
+   * way people finish a hand-drawn arrow without
+   * lifting the pen — the stroke loops into a small
+   * CLOSED triangle at the tip and comes back to the
+   * point. Plumper than the dart and convex on every
+   * side: out to one base corner bowing outward,
+   * across the base bowing AWAY from the tip, and
+   * back up the other side to the point. One
+   * continuation of the same path, drawn by the same
+   * dash as the shaft. A declared variant, not the
+   * default: the dart above remains the head of the
+   * inverse arrows, the Word trace and the callout's
+   * one-box arcs; this triangle is, for now, the
+   * two-box callout pair's finish, the pair Matt
+   * asked to end the way the exercise's own arrows
+   * do. len is the head's share of the dash length. */
+  function triangleHeadFragment(to, ctrl) {
+    var ang = Math.atan2(to.y - ctrl.y, to.x - ctrl.x);
+    var TL = 14, TW = 9.5;
+    var ux = Math.cos(ang), uy = Math.sin(ang);
+    var px = -uy, py = ux;
+    var bx = to.x - ux * TL, by = to.y - uy * TL;
+    var b1x = bx + px * TW, b1y = by + py * TW;
+    var b2x = bx - px * TW, b2y = by - py * TW;
+    var c1x = (to.x + b1x) / 2 + px * TW * 0.55,
+      c1y = (to.y + b1y) / 2 + py * TW * 0.55;
+    var c2x = bx - ux * TL * 0.3, c2y = by - uy * TL * 0.3;
+    var c3x = (to.x + b2x) / 2 - px * TW * 0.55,
+      c3y = (to.y + b2y) / 2 - py * TW * 0.55;
+    return { d: ' Q ' + c1x + ' ' + c1y + ' ' + b1x + ' ' + b1y +
+        ' Q ' + c2x + ' ' + c2y + ' ' + b2x + ' ' + b2y +
+        ' Q ' + c3x + ' ' + c3y + ' ' + to.x + ' ' + to.y,
+      len: 2 * Math.hypot(TL, TW) * 1.06 + 2 * TW * 1.08 };
+  }
+
   /* A shaft of one or more quadratic arcs through
    * continuous segments ({from, ctrl, to} each, every
    * segment starting where the last ended), with the
@@ -96,9 +131,11 @@
    * direction from the last segment. len is the head's
    * share of the dash length (the shaft's share is the
    * matching sampler's len). */
-  function quadChainD(segments, hero) {
+  function quadChainD(segments, hero, headStyle) {
     var last = segments[segments.length - 1];
-    var head = headFragment(last.to, last.ctrl, hero);
+    var head = headStyle === 'triangle'
+      ? triangleHeadFragment(last.to, last.ctrl)
+      : headFragment(last.to, last.ctrl, hero);
     var d = 'M ' + segments[0].from.x + ' ' + segments[0].from.y;
     for (var i = 0; i < segments.length; i++) {
       d += ' Q ' + segments[i].ctrl.x + ' ' + segments[i].ctrl.y +
@@ -180,7 +217,7 @@
   function drawArc(svg, spec) {
     var segments = spec.segments ||
       [{ from: spec.from, ctrl: spec.ctrl, to: spec.to }];
-    var built = quadChainD(segments, spec.hero);
+    var built = quadChainD(segments, spec.hero, spec.head);
     var sampler = quadChainSampler(segments);
     var total = sampler.len + built.len;
     var doc = svg.ownerDocument;
