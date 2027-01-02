@@ -25,10 +25,13 @@
  * (2027-01-01: it once fell through to the plain path,
  * whose blend started in the tap's own frame and cut
  * the letter's sound before it could play): its sound
- * and congratulations sound as the same one plan, and
- * only when that plan ends does the completion — the
- * blend and its celebration — begin, through the
- * decode module's complete dep.
+ * sounds as the guide's plan, and only when that plan
+ * ends does the completion — the blend and its
+ * celebration, whose correct-answer sequence carries
+ * the praise — begin, through the decode module's
+ * complete dep. The final plan carries NO praise of its
+ * own: the completion's is the one "Good job!" (the two
+ * together doubled it, Matt's device, 2027-01-01).
  *
  * The two voices are roles within the encounter: the
  * teaching voice leads the whole word, the praise voice
@@ -40,6 +43,13 @@
  * only when the next instruction is issued, while the
  * underline (the encounter's seq, advanced by tapped()
  * itself) records her taps the moment they land.
+ * The current letter and its KEY read as one live pair
+ * (Matt, 2027-01-01): both wear the pair ring (the decode
+ * module renders it from the same guide letter), and a
+ * tap pulses BOTH in the tap's own frame — the pair
+ * treatment and pulse are the decode module's rendering
+ * of this module's state (deps.pulsePair), never a
+ * second mechanism here.
  *
  * The spoken instruction is a phrase clip
  * (tap-letter-<letter>, reading-plans.js): it speaks
@@ -85,6 +95,7 @@
      * disagree. */
     function issue() {
       var c = cur();
+      if (deps.clearPairPulse) deps.clearPairPulse();
       if (!active()) { paint(); return; }
       c.guidePos = c.seq;
       c.guideInstructedFor = c.seq;
@@ -115,6 +126,7 @@
      * starts at the first letter, not yet instructed. */
     function begin(c, isStage4) {
       run++;
+      if (deps.clearPairPulse) deps.clearPairPulse();
       if (!isStage4 || !c) return;
       c.guideTeach = teachGirl ? 'girl' : 'boy';
       c.guidePraise = teachGirl ? 'boy' : 'girl';
@@ -156,11 +168,25 @@
       if (letter !== c.word.units[c.seq].g) return false;
       var unit = c.word.units[c.seq];
       c.seq++;
+      /* The pair pulse seats BEFORE the renders, in the
+       * tap's own frame (Matt, 2027-01-01): the tapped
+       * letter in the word and its key are born wearing
+       * the pulse, so both react WITH the tap and the
+       * sound's start — never sequenced after the clip. */
+      if (deps.pulsePair) deps.pulsePair(c.seq - 1);
       deps.renderSlots();
       deps.rebuildBoard();
       var r = run;
       var last = c.seq >= c.word.units.length;
-      deps.speakGuidedTap(unit.sound, c.guideTeach, c.guidePraise,
+      /* The final step's plan is the letter's sound ALONE:
+       * the praise it hands over to lives in the completion
+       * (the correct-answer sequence opens with it) — when
+       * the guide's plan carried its own praise too, "Good
+       * job!" sounded twice at the finish (Matt's device,
+       * 2027-01-01). Every earlier step keeps its praise:
+       * no completion follows those. */
+      deps.speakGuidedTap(unit.sound, c.guideTeach,
+        last ? null : c.guidePraise,
         function () {
           if (r !== run) return;
           if (last) { if (deps.complete) deps.complete(); }
@@ -174,6 +200,7 @@
      * seat retire with it. */
     function finish() {
       run++;
+      if (deps.clearPairPulse) deps.clearPairPulse();
       paint();
       deps.renderSeats();
     }

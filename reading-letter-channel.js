@@ -147,7 +147,10 @@
       if (P && P.soundVouched(soundKey)) {
         plan.push([teachVoice, 'letter-sound-' + soundKey, 'phrase']);
       }
-      if (P && P.hasPhrase(shared.registry(), 'praise-good')) {
+      /* No praise voice named, no praise in the plan: the
+       * guide names none on the final step, whose praise
+       * belongs to the completion it hands over to. */
+      if (praiseVoice && P && P.hasPhrase(shared.registry(), 'praise-good')) {
         plan.push([praiseVoice, 'praise-good', 'phrase']);
       }
       if (!plan.length || !canPlay()) {
