@@ -24,7 +24,7 @@ const scripts = ['profiles.js', 'word-quest-settings.js', 'theme-bundle-cars.js'
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
   'solve-session.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
-  'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
+  'solve-stage.js', 'answer-band.js', 'shape-stage.js', 'shape-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const SHAPES_VOICES_IDX = 12; // shapes-voices.js, in the list's order (after the theme stack)
 const COUNTING_VOICES_IDX = 39; // counting-voices.js, in the list's order (after the theme stack)

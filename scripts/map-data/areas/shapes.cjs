@@ -43,7 +43,7 @@ const AREA = {
       // Cross-claims (homes in count / word / the quest area;
       // the Shape page loads all seven — see the header).
       'counting-bank.js', 'counting-transport.js', 'counting-voices.js', 'counting-numbers.js',
-      'narration-hold.js',
+      'narration-hold.js', 'answer-band.js', 'answer-band.css',
       'reading-rotation.js', 'rotation-progress.js', 'reading-submit.js',      'word-quest-celebration.js', 'little-treasures.css',
     ],
     suites: [

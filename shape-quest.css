@@ -87,27 +87,24 @@
 .sq-string-item svg { width: 100%; height: 100%; display: block; transform: rotate(var(--sqrot, 0deg)); }
 .sq-string .sq-fill { fill: var(--sqfill, #e9a13b); opacity: .2; }
 .sq-string .sq-seg, .sq-string .sq-point { display: none; }
-/* The landing sprinkle: the ANSWERED shape (each item
- * declares its gold shade as --sqfill) settles in once — a
- * short fade with a small downward drift, staggered left to
- * right by the inline animation-delay, then rest. One pass,
- * no loop; the asking scatter itself never animates. */
-.sq-string .sq-landing-item { animation: sq-sprinkle .5s ease-out both; }
-.sq-string .sq-landing-item .sq-fill { opacity: .55; }
-@keyframes sq-sprinkle {
-  from { opacity: 0; transform: translateY(-7px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sq-string .sq-landing-item { animation: none; }
-}
+/* The landing flourish no longer paints here: it lives
+ * in the shared answer band now (answer-band.css carries
+ * its settle-in), in a band beneath the question's
+ * content — the scatter hosts above carry the ASKING
+ * scatter only (shape-stage.js, the 2027-01-02 build). */
 
 .sq-display {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   padding: 10px 0 2px;
   position: relative;
 }
+/* Find-name's answer band takes the display zone's whole
+ * second row, beneath the pictured shape (answer-band.js
+ * paints it at the landing; the seat is roomless until
+ * then). */
+.sq-display .answer-band { flex: 0 0 100%; }
 /* The pictured shape stands ABOVE its string. */
 .sq-display-art { position: relative; z-index: 1; }
 .sq-display[hidden] { display: none !important; }

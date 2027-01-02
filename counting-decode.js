@@ -302,6 +302,15 @@
   function finishDecode(btn) {
     if (S.cur().done) return;
     S.cur().done = true;
+    /* The answered numeral wears the gold box, like every
+     * other answer in the app (Matt's answered-boxes
+     * audition, 2027-01-02): while asking it stood bare —
+     * it is the question — and at the commit it takes the
+     * revealed box, before the band paints beneath it
+     * (the controller's playCorrectFor renders the band
+     * first, anchored on this span). */
+    var numeral = S.$('count-equation').querySelector('span');
+    if (numeral) numeral.classList.add('q', 'revealed');
     syncSubmit(); // a finished encounter shows no submit
     S.beginResult({ chipEl: btn });
     S.noteChant(S.Bank.chantText(S.cur().value));

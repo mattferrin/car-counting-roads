@@ -280,7 +280,7 @@ body.startup-blocked .page{visibility:hidden}
 })();
 </script>
 <link rel="stylesheet" href="counting-base.css">
-  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="word-quest.css"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="brand-footer.css">
+  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="word-quest.css"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="answer-band.css"><link rel="stylesheet" href="brand-footer.css">
 <link rel="stylesheet" href="quest-celebration.css">
 <link rel="stylesheet" href="power-of-ten.css">
 <!--seasonal-assets-->
@@ -627,10 +627,9 @@ body.startup-blocked .page{visibility:hidden}
          picture lives INSIDE the question card, under the
          word — not floating between the card and the
          keyboard — and Hear again sits underneath the
-         picture, the card's own last row. The card's extra
-         room is also what lets the alphabet line's
-         neighbours stand clear of the answered box and the
-         card's edges at a completion. Before the session's
+         picture, the card's own last row. The answer band
+         stands beneath all of it at a completion, in its
+         own seat at the card's foot. Before the session's
          Start, the card shows the Start button alone: the
          word and the picture stay hidden until it is hit. -->
     <div class="wq-pic" id="pic-zone" hidden>
@@ -644,6 +643,10 @@ body.startup-blocked .page{visibility:hidden}
            in the seat the Hear again button vacates. -->
       <span id="wq-muted-note" class="wq-muted-note" hidden>Sound off</span>
     </div>
+    <!-- The answer band's seat (answer-band.js): beneath
+         the bar's content, inside the card — empty and
+         roomless until a completed word paints it. -->
+    <div class="answer-band" id="wq-band" aria-hidden="true"></div>
   </header>
   <!-- The chant is SPOKEN ONLY (Matt, 2026-12-28): its text is
        never displayed anywhere on this page — there is no chant
@@ -763,7 +766,7 @@ body.startup-blocked .page{visibility:hidden}
 </div>
 
 <footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="resize-observers.js"></script><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="theme-bundle-cars.js" defer></script><script src="theme-bundle-mermaids.js" defer></script><script src="theme-bundle-shared.js" defer></script><script src="theme-runtime.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="profiles.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="reading-words.js" defer></script><script src="reading-rotation.js" defer></script><script src="rotation-progress.js" defer></script><script src="reading-session.js" defer></script><script src="reading-glyph-centre.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="arrow-render.js" defer></script><script src="reading-trace-geometry.js" defer></script><script src="reading-guide.js" defer></script><script src="reading-trace.js" defer></script><script src="reading-decode.js" defer></script>
-<script src="reading-naked.js" defer></script><script src="reading-alpha.js" defer></script><script src="reading-keyboard.js" defer></script><script src="reading-word-clips.js" defer></script><script src="reading-letter-clips.js" defer></script><script src="reading-voice-warm.js" defer></script><script src="narration-hold.js" defer></script><script src="reading-letter-channel.js" defer></script><script src="reading-plans.js" defer></script><script src="reading-voices.js" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
+<script src="reading-naked.js" defer></script><script src="answer-band.js" defer></script><script src="reading-alpha.js" defer></script><script src="reading-keyboard.js" defer></script><script src="reading-word-clips.js" defer></script><script src="reading-letter-clips.js" defer></script><script src="reading-voice-warm.js" defer></script><script src="narration-hold.js" defer></script><script src="reading-letter-channel.js" defer></script><script src="reading-plans.js" defer></script><script src="reading-voices.js" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
 <script src="quest-songs.js"></script>
 <script src="quest-clip-preload.js"></script>
 <script src="tap-speech-dedupe.js" defer></script><script src="quest-audio.js" defer></script>

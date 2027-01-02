@@ -271,7 +271,7 @@ body.startup-blocked .page{visibility:hidden}
 })();
 </script>
 <link rel="stylesheet" href="counting-base.css">
-  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="shape-quest.css"><link rel="stylesheet" href="number-pad.css"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="little-treasures.css"><link rel="stylesheet" href="brand-footer.css">
+  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="shape-quest.css"><link rel="stylesheet" href="number-pad.css"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="answer-band.css"><link rel="stylesheet" href="little-treasures.css"><link rel="stylesheet" href="brand-footer.css">
 <link rel="stylesheet" href="quest-celebration.css">
 <link rel="stylesheet" href="power-of-ten.css">
 <!--seasonal-assets-->
@@ -370,6 +370,10 @@ body.startup-blocked .page{visibility:hidden}
            in the seat the Hear again button vacates. -->
       <span id="sq-muted-note" class="sq-muted-note" hidden>Sound off</span>
     </div>
+    <!-- The answer band's seat (answer-band.js): beneath
+         the prompt, inside the bar — empty and roomless
+         until a correct answer lands its flourish here. -->
+    <div class="answer-band" id="sq-band" aria-hidden="true"></div>
   </header>
   <!-- The chant is SPOKEN ONLY: its text is never displayed
        anywhere on this page. The shape NAME in find-shape is
@@ -388,6 +392,10 @@ body.startup-blocked .page{visibility:hidden}
              lives in the bar above. Only one is ever filled. -->
         <div class="sq-string sq-string-display" id="sq-string-display" aria-hidden="true"></div>
         <div class="sq-display-art" id="display-art"></div>
+        <!-- Find-name's answer band seat (answer-band.js):
+             beneath the pictured shape — empty and
+             roomless until the answer lands. -->
+        <div class="answer-band" id="sq-band-name" aria-hidden="true"></div>
       </div>
       <!-- The board: the answer surface. In find-shape it is
            three shapes; in find-name, three name chips —
@@ -449,7 +457,7 @@ body.startup-blocked .page{visibility:hidden}
 <script src="solve-party.js" defer></script>
 <script src="solve-framing.js" defer></script>
 <script src="solve-session.js" defer></script><script src="solve-planner-table.js" defer></script><script src="solve-planner.js" defer></script><script src="solve-plan.js" defer></script>
-<script src="narration-hold.js" defer></script><script src="counting-transport.js" defer></script><script src="counting-voices.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="reading-submit.js" defer></script><script src="solve-stage.js" defer></script><script src="shape-stage.js" defer></script><script src="shape-quest.js" defer></script>
+<script src="narration-hold.js" defer></script><script src="counting-transport.js" defer></script><script src="counting-voices.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="reading-submit.js" defer></script><script src="solve-stage.js" defer></script><script src="answer-band.js" defer></script><script src="shape-stage.js" defer></script><script src="shape-quest.js" defer></script>
 <script src="seasonal-calendar.js" defer></script><script src="holiday-engine.js" defer></script><script src="holiday-effects.js" defer></script>
 </body>
 </html>

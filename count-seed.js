@@ -1,13 +1,13 @@
 /* Count Solve — the state-link seeds (count-seed.js).
  *
- * The ribbon state links land on the completion moment
+ * The band state links land on the completion moment
  * itself: a session the CountingSession marked
  * startCompleted has no arrival (its opening song's turn
  * never happens) and its first exercise completes at boot,
  * through the correct door — the pad's own check submit
  * for encoding (the preview dealt full, then committed),
  * the target chip's tap and then the ✓ for decoding —
- * the finished number already showing, its ribbon behind
+ * the finished number already showing, its band beneath
  * it.
  *
  * The preview links land one beat earlier: a session

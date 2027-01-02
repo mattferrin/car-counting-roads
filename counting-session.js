@@ -62,8 +62,8 @@
     var pinned = spec.scenario === 'tens' || spec.scenario === 'decode-tens';
     if (pinned) span = { lower: 11, upper: 40 }; // the link IS the range
     /* The 47 link pins its own range the same way, so the
-     * number ribbon's window (40–54) shows both tens as
-     * landmarks around the answer. */
+     * number band's window (44–50) shows its ten as a
+     * landmark beside the answer. */
     var pinned47 = spec.scenario === 'ribbon-47';
     if (pinned47) span = { lower: 41, upper: 54 };
     var bank = bankFor(span);

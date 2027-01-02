@@ -271,7 +271,7 @@ body.startup-blocked .page{visibility:hidden}
 })();
 </script>
 <link rel="stylesheet" href="counting-base.css">
-  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="count-quest.css"><link rel="stylesheet" href="number-pad.css"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="little-treasures.css"><link rel="stylesheet" href="brand-footer.css">
+  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="count-quest.css"><link rel="stylesheet" href="number-pad.css"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="answer-band.css"><link rel="stylesheet" href="little-treasures.css"><link rel="stylesheet" href="brand-footer.css">
 <link rel="stylesheet" href="quest-celebration.css">
 <link rel="stylesheet" href="power-of-ten.css">
 <!--seasonal-assets-->
@@ -348,7 +348,8 @@ body.startup-blocked .page{visibility:hidden}
          box below ("How many?" over the counted things),
          and its answer stands there too, under the
          question — which stays standing, small above it —
-         with the number ribbon behind it — so the
+         with the answer band beneath the box's content —
+         so the
          bar's equation stays hidden and empty in EVERY
          encoding state, and the only "?" on the page is
          the entry strip's, where she types. In encoding
@@ -359,8 +360,8 @@ body.startup-blocked .page{visibility:hidden}
          count-arrival.js drives the shell's hidden flag.
          Decoding's question DOES stand here: its prompt
          line over its numeral, centred — the numeral is
-         the question, and its ribbon paints behind it
-         here. -->
+         the question, and at the finish its band paints
+         beneath it here. -->
     <!-- Decoding's question line, standing over its numeral
          in the bar (encoding's stands over its cars, in the
          question box below): one prompt treatment, the
@@ -370,6 +371,10 @@ body.startup-blocked .page{visibility:hidden}
          phrase, no colon. -->
     <p class="cq-question-prompt" id="eq-prompt" hidden>Tap</p>
     <div class="equation" id="count-equation" role="heading" aria-label="Number problem"></div>
+    <!-- Decoding's answer band seat (answer-band.js):
+         beneath the numeral, inside the bar — empty and
+         roomless until the exercise is finished. -->
+    <div class="answer-band" id="cq-band-dec" aria-hidden="true"></div>
     <!-- Decoding's Hear again seat, INSIDE the question
          bar, under the numeral (Matt, 2026-12-31): the
          shared arrival-controls pattern's lower seat for
@@ -405,11 +410,12 @@ body.startup-blocked .page{visibility:hidden}
            At the reveal the answer JOINS the question IN
            THIS BOX: the prompt stays standing, small
            above, and the committed number stands in the
-           reveal host beneath it, solid, with the number
-           ribbon running behind the box's contents — one
+           reveal host beneath it, solid, with the answer
+           band standing under the box's contents in its
+           seat — one
            question surface per page, the answer completing
            the question where it was asked. -->
-      <div class="cq-question" id="question-box">
+      <div class="cq-question eqbar" id="question-box">
         <p class="cq-question-prompt" id="question-prompt">How many?</p>
         <div class="cq-reveal equation" id="question-reveal" hidden></div>
         <div class="cq-quantity" id="quantity-zone"></div>
@@ -427,6 +433,10 @@ body.startup-blocked .page{visibility:hidden}
           <button type="button" id="entry-replay" class="pill" data-seat="lower"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-speak"></use></svg><span>Hear again</span></button>
           <span id="entry-muted-note" class="cq-muted-note" hidden>Sound off</span>
         </div>
+        <!-- The answer band's seat (answer-band.js): beneath
+             the box's content — empty and roomless until a
+             committed answer paints it. -->
+        <div class="answer-band" id="cq-band" aria-hidden="true"></div>
       </div>
       <!-- The board: the answer surface of the encounter. In
            encoding it is the digit pad; in decoding the
@@ -508,7 +518,7 @@ body.startup-blocked .page{visibility:hidden}
 <script src="solve-sound-judge.js" defer></script>
 <script src="solve-party.js" defer></script>
 <script src="solve-framing.js" defer></script>
-<script src="counting-cars.js" defer></script><script src="counting-alpha.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="count-entry-display.js" defer></script><script src="count-pad.js" defer></script><script src="count-arrival.js" defer></script>
+<script src="counting-cars.js" defer></script><script src="answer-band.js" defer></script><script src="counting-alpha.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="count-entry-display.js" defer></script><script src="count-pad.js" defer></script><script src="count-arrival.js" defer></script>
   <script src="count-seed.js" defer></script>
   <script src="solve-stage.js" defer></script><script src="count-next.js" defer></script><script src="solve-session.js" defer></script><script src="solve-planner-table.js" defer></script><script src="solve-planner.js" defer></script><script src="solve-plan.js" defer></script><script src="count-quest.js" defer></script>
 <script src="seasonal-calendar.js" defer></script><script src="holiday-engine.js" defer></script><script src="holiday-effects.js" defer></script>

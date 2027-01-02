@@ -136,21 +136,21 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * Part of the game (promoted from the scenario=alpha
  * experiment, 2026-12-28): the line belongs to the completion
  * moment only — when the word is completed and stays in
- * place, the alphabet fades in across it as a stream of
- * little boxes on one flowing curve through the answered
- * letter's box. The look is the one Matt iterated to
- * approval in mock-ups (2026-12-30): the stream's boxes wear
- * the answered box's rounded-square style, subdued — varying
- * pale greys and off-whites, quiet letters, faint borders —
- * its two neighbours the most present of the greys and a
+ * place, the alphabet fades in around the answered letter.
+ * The look is the one Matt iterated to approval in mock-ups
+ * (2026-12-30): the stream's boxes wear the answered box's
+ * rounded-square style, subdued — varying pale greys and
+ * off-whites, quiet letters, faint borders — the answered
+ * letter's station the most present of the greys and a
  * touch larger, letters far from the answered one fading
  * further, a whisper-faint path under the boxes. The word
- * stays the main thing. The stream's geometry (each box's
- * place and turn along the curve, the glyph-clearance
- * nudges — all measured from the real revealed box and
- * scaled from it) is set by reading-alpha.js; only the look
- * lives here. Sizes ride the --wq-alpha-u scale the module
- * sets on the wrap. */
+ * stays the main thing. Since the answered-boxes build
+ * (2027-01-02) the stream lives in the shared answer band
+ * (answer-band.js) beneath the card's content, scattered
+ * around the band's line: reading-alpha.js is Word's door
+ * to it and says when and which letter; the band owns the
+ * geometry. Only the look lives here. Sizes ride the
+ * --wq-alpha-u scale the band sets on the wrap. */
 /* The word is centred as a whole in its card, in the question
  * state and the completed state alike (Matt, 2026-12-28): the
  * shared sheets centre the equation only while no celebration
@@ -158,47 +158,43 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * the letter landed. Centred here, the group's centre is the
  * card's centre in both states — no layout shift. */
 .equation { position: relative; justify-content: center; }
-/* The card clips the alphabet line: the line lives inside the
- * card, behind the letters and the Hear again button, and can
- * never spill onto the picture or the keyboard below. */
+/* The card clips its own contents: nothing inside it can
+ * spill onto the keyboard below. */
 .eqbar { overflow: hidden; }
 /* One larger question box (Matt, 2026-12-30): the card now
  * carries the word, the picture and Hear again in one stack,
  * and wears more interior room than the shared sheet's
- * equation bar — the room the alphabet line's neighbours
- * need to stand clear of the answered box and the card's
- * edges at a completion (his ROBOT screenshot: Q clipped at
- * the card's top-left edge, S crowded behind the R box). */
+ * equation bar. (The extra room was first dealt for the
+ * alphabet line's neighbours, his ROBOT screenshot; the
+ * band makes its own room now, and the stack keeps the
+ * generous card it settled into.) */
 .eqbar { padding: 24px 18px 14px; }
 /* The completion composition (quest-celebration.css) compacts
  * every quest card's padding while the banner shows — on the
  * Solve cards, whose equation stands alone. This card carries
- * the word, the picture and the button, and the alphabet line
- * is laid out against the card at the completion: compacting
- * the padding under it would move the word inside its own
- * stream and take back the neighbours' room at exactly the
- * moment Matt reads them (his ROBOT screenshot is the party
- * state). The word card keeps its room in both states — the
- * compaction's selector, restated in the page's own sheet
- * with the header element named, so it holds. */
+ * the word, the picture, the button and the answer band:
+ * compacting the padding under them would move the word
+ * inside its own card at exactly the moment Matt reads it
+ * (his ROBOT screenshot is the party state). The word card
+ * keeps its room in both states — the compaction's selector,
+ * restated in the page's own sheet with the header element
+ * named, so it holds. */
 .page:has(#celebrate-banner.show) header.eqbar { padding: 24px 18px 14px; }
 /* The arrival cover hides the word until Start: the hidden
  * attribute is the whole rule, as for the picture. */
 #word-equation[hidden] { display: none; }
-/* The answered letter, much larger in its yellow box: the box
- * is the station the alphabet line streams through. Only the
+/* The answered letter, much larger in its yellow box: the
+ * band's answer station sits beneath this box. Only the
  * revealed box grows — the word's other letters keep their
  * size, and the shared .q face itself is untouched. */
 .equation .q.revealed { font-size: 1.8em; }
-/* The line runs BEHIND the word's letters: the stream sits at
- * the equation's floor and every letter span paints above it
- * (the answered letter has no stream box — its yellow box IS
- * the station, and the layout in reading-alpha.js guarantees
- * no stream glyph is ever covered by it). */
+/* The word's letter spans keep their own stacking inside
+ * the equation (the glyph-centring module's raised glyph
+ * treatment rides this too). */
 .equation > span { position: relative; z-index: 1; }
 .wq-alpha { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: wq-fade 700ms ease both; }
 /* The whisper-faint path under the boxes, joining their
- * centres across the whole card. */
+ * centres across the whole band. */
 .wq-alpha-path { position: absolute; overflow: visible; }
 .wq-alpha-path path {
   fill: none; stroke: rgba(122, 110, 85, .07);
@@ -206,9 +202,9 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   stroke-linejoin: round; stroke-linecap: round;
 }
 /* A stream box: the answered box's rounded square, subdued.
- * Its centre and turn are set inline by reading-alpha.js
+ * Its centre and turn are set inline by the band
  * (translate(-50%, -50%) rotate(…)); size, face and letter
- * live here, scaled by the module's --wq-alpha-u. */
+ * live here, scaled by the band's --wq-alpha-u. */
 .wq-alpha-cell {
   position: absolute; display: flex; align-items: center; justify-content: center;
   width: calc(23px * var(--wq-alpha-u, 1)); height: calc(23px * var(--wq-alpha-u, 1));
@@ -225,8 +221,9 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 .wq-alpha-g3 { background: #e5e1d1; }
 .wq-alpha-g4 { background: #edeade; }
 .wq-alpha-g5 { background: #e9e5d6; }
-/* The answered letter's two neighbours: the most present of
- * the greys, a touch larger. */
+/* The most present of the greys, a touch larger: worn in
+ * the band by the answer's own station, with the burst
+ * (answer-band.css). */
 .wq-alpha-cell.wq-alpha-near {
   width: calc(26px * var(--wq-alpha-u, 1)); height: calc(26px * var(--wq-alpha-u, 1));
   font-size: calc(13.5px * var(--wq-alpha-u, 1));

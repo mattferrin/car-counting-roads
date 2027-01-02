@@ -225,13 +225,18 @@ async function naturalDecoding() {
   /* The seats' homes (Matt, 2026-12-31): each operation's
    * Hear again stands INSIDE its question box, under the
    * question's content — decoding's in the bar, after the
-   * numeral; encoding's in the question box, after the
+   * numeral (with the answer band's seat between them
+   * since the 2027-01-02 build: numeral, band, Hear
+   * again); encoding's in the question box, after the
    * counted things. */
   const dSeat = doc.getElementById('decode-seat');
   eq(dSeat.parentElement, doc.querySelector('.eqbar'),
     'decoding: the decode seat stands in the question bar');
-  eq(dSeat.previousElementSibling, doc.getElementById('count-equation'),
-    'decoding: the decode seat stands under the numeral');
+  eq(dSeat.previousElementSibling, doc.getElementById('cq-band-dec'),
+    'decoding: the decode seat stands under the answer band');
+  eq(doc.getElementById('cq-band-dec').previousElementSibling,
+    doc.getElementById('count-equation'),
+    'decoding: the answer band stands under the numeral');
   const eSeat = doc.getElementById('entry-seat');
   eq(eSeat.parentElement, doc.getElementById('question-box'),
     'encoding: the entry seat stands in the question box');
