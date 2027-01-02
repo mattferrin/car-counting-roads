@@ -130,6 +130,45 @@
     };
   }
 
+  /* The move Undo (Matt, 2027-01-02, play-found: a move
+   * applied with no way back). The rule: a tap that changed
+   * the board can always be taken back while the exercise
+   * is in play — a move is a manipulation, not an answer,
+   * so it carries its own reverse gear in the action line.
+   * The button stands exactly while a played move can be
+   * reversed: ordinary solving with at least one move
+   * played, and none of the temporary locks (a move in
+   * flight, voices loading, the keypad open) — hidden
+   * outright under a lock, never merely disabled, like the
+   * I know! button. Created once, here, so both Solve
+   * pages carry the same button from this one source (the
+   * button itself is kept on the line's element); its face
+   * is the pattern step's Undo face (the registered
+   * .pattern-play-undo pressable) — the app's one Undo
+   * face — and the reversal itself is the hosting
+   * controller's undoMove dep. */
+  function paintRouteUndo(deps, ordinarySolving, routeStepEl) {
+    if (!routeStepEl || !deps.undoMove || !deps.iconHtml) return;
+    var btn = routeStepEl._routeUndoBtn;
+    if (!btn) {
+      btn = routeStepEl.ownerDocument.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pattern-play-undo route-undo';
+      btn.dataset.mode = 'undo';
+      btn.innerHTML =
+        deps.iconHtml('controls/pattern-pickup-mitten',
+          'pattern-play-mitten') +
+        '<span class="pattern-play-undo-label">Undo</span>';
+      btn.setAttribute('aria-label', 'Undo the last move');
+      btn.addEventListener('click', function () { deps.undoMove(); });
+      routeStepEl.appendChild(btn);
+      routeStepEl._routeUndoBtn = btn;
+    }
+    btn.hidden = !(deps.getStepIndex() > 0 && ordinarySolving() &&
+      !deps.getAnimating() && deps.getClipsReady() &&
+      !deps.getKeypadOpen());
+  }
+
   function createQuestSolveRoutes(deps) {
     /* Solve clarity: the two routes, derived from the same state
      * the controls themselves use — never a parallel state machine.
@@ -207,6 +246,7 @@
         routeTextEl.textContent = REASSURANCE_TEXT;
         routeTextEl.hidden = !showStep;
       }
+      paintRouteUndo(deps, ordinarySolving, routeStepEl);
     }
 
     /* Play the remaining moves, one after another, each with its usual

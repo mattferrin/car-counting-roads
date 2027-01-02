@@ -57,6 +57,7 @@ const AREA = {
       'tap-speech-dedupe.test.cjs',
       'narration-hold.test.cjs',
       'delete-visibility.test.cjs', 'choice-width.test.cjs',
+      'solve-move-undo.test.cjs',
       'theme-leak-guard.test.cjs',
       'place-value-highlight.test.cjs',
       'quest-super-mystery.test.cjs',
@@ -67,6 +68,7 @@ const AREA = {
 // allowed list is assembled from every area file + shared.cjs).
 const TOP_LEVEL_ALLOWED = [
 { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
+{ file: 'solve-move-undo.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Solve move Undo, Matt 2027-01-02: the action line\'s Undo button absent before the first move, one played move reversed per tap back to the first state in both operations, the persisted board record trimming with each step, and the reversal offered on a resumed board)' },
 { file: 'waiting-room.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the counting waiting room inside the shared startup guard — the complements-to-ten trade on the slow surface of all six guarded pages: the numerals==sizes invariant sampled across the trade, stepwise-by-one in both directions, theme-symbol selection from the body dataset, failed-mode absence, ready mid-cycle and the Keep-waiting restart)' },
 { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard, reshaped by the theme-consistency redesign, 2027-01-01: the one resolver\u2019s verdicts — config only, ?theme= and the stored session theme dead, no answer serves no world — the Count rendered smoke check, the plain top Back, the picker\u2019s world-silent Play links, the confinement scan over theme-exception-registry.cjs, and the settings-flip/begin() pins)' },
 { file: 'keypad-digit-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the arithmetic keypad\u2019s digit speech: every digit tap speaks its own name through the canonical door, repeats and capped taps included, Delete silent, Enter unchanged)' },
