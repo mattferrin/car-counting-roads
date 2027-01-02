@@ -180,7 +180,13 @@
         ? function () { return transport.unlockAudio(); }
         : ensureAudioCtx,
       /* The celebration Sing's replay door, supplied by
-       * the binding below (its own present, re-armed). */
+       * the binding below (its own present, re-armed,
+       * through the controller's replay snapshot — the
+       * party that returns is the party that stood). Its
+       * presence is also what seats the party Sing on the
+       * subject pages at all (the controller's ownership
+       * gate): the arithmetic controllers offer no such
+       * door and grow no second seat. */
       celebrationReplay: replay || null,
       celebrationSong: transport ? {
         play: function () {
@@ -192,10 +198,20 @@
          * song; the party visuals stand. */
         stop: function () { transport.fadeLookAgain(); }
       } : null,
-      /* The celebration Sing's absence rule, from the
-       * page's own sound state (its effectiveMuted). */
+      /* The celebration Sing's two-silences readings, from
+       * the page's own sound state: singMuted is the soft
+       * kinds (the kid's mute, a failed verdict — its
+       * effectiveMuted), singHardMuted the parent's hard
+       * silence alone, singUnmute the page's one
+       * unmute/recovery door. */
       singMuted: function () {
         return !!(deps.songMuted && deps.songMuted());
+      },
+      singHardMuted: function () {
+        return !!(deps.songHardMuted && deps.songHardMuted());
+      },
+      singUnmute: function () {
+        if (deps.songUnmute) deps.songUnmute();
       },
       reducedMotion: deps.reducedMotion,
       seed: 7
@@ -333,7 +349,9 @@
     var songInterrupted = false;
     /* The celebration Sing's replay: the closing song's
      * claim resets and this binding's present runs again
-     * with the standing presentation's own arguments. */
+     * with the standing presentation's own arguments,
+     * flagged a replay (the controller re-stages its
+     * snapshot — the same celebration, from the top). */
     var lastPresentArgs = null;
     var celebration = createController(deps, transport, ensureAudioCtx,
       function () { return songInterrupted; },
@@ -341,9 +359,7 @@
         if (transport && transport.resetLookAgainClaim) {
           transport.resetLookAgainClaim();
         }
-        if (lastPresentArgs) {
-          present(lastPresentArgs[0], lastPresentArgs[1]);
-        }
+        if (lastPresentArgs) present(lastPresentArgs[0], Object.assign({}, lastPresentArgs[1], { replay: true }));
       });
 
     function showBanner() {
@@ -366,6 +382,7 @@
       if (celebration) {
         celebration.present({ kind: 'ordinary', theme: deps.theme(),
           finalCelebration: true, ready: Promise.resolve(),
+          replay: !!(opts && opts.replay),
           patternPlay: patternCompletion || null });
         if (opts && opts.quietSong) { songInterrupted = true; return; }
         /* Look Again, the celebration song: the controller's

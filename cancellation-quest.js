@@ -125,7 +125,8 @@
     paintStatus: function () { return paintStatus.apply(null, arguments); },
     cancelAttemptFeedback: function () { return cancelAttemptFeedback.apply(null, arguments); },
     clearEmphasis: function () { return clearEmphasis.apply(null, arguments); },
-    emphasize: function () { return emphasize.apply(null, arguments); }
+    emphasize: function () { return emphasize.apply(null, arguments); },
+    unmuteForSoundTap: function () { unmuteFromSing(); }
   });
   var ensureAudioCtx = questAudio.ensureAudioCtx;
   var unlockAudio = questAudio.unlockAudio;
@@ -3464,9 +3465,19 @@
           play: function (lead) { return questAudio.playInverseSong ? questAudio.playInverseSong(lead) : null; },
           playing: function (lead) { return questAudio.inverseSongPlaying ? questAudio.inverseSongPlaying(lead) : false; },
           fade: function (lead) { return questAudio.fadeInverseSong ? questAudio.fadeInverseSong(lead) : null; },
-          /* The pair's Sing absence rule: no control stands
-           * while sound is off. */
-          muted: function () { return !soundOn; }
+          /* The pair's Sing presence rules (the
+           * two-silences rule): the muted face while
+           * sound is off, absent only under the parent's
+           * hard silence, its press the shared unmute. */
+          muted: function () { return !soundOn; },
+          hardMuted: function () { return !soundAllowed; },
+          unmute: function () { unmuteFromSing(); },
+          /* One Sing (Matt, Jan 1): the closing song's
+           * truth for the pair's one Sing — while it sounds
+           * the pill stops THAT song (the transport's own
+           * lookAgainPlaying / fadeLookAgain doors). */
+          closingPlaying: function () { return questAudio.lookAgainPlaying ? questAudio.lookAgainPlaying() : false; },
+          closingStop: function () { return questAudio.fadeLookAgain ? questAudio.fadeLookAgain() : null; }
         },
         /* The in-place advance's deferred stage start
          * releases the 'restoring' phase the Next handler
@@ -3628,6 +3639,24 @@
 
   
 
+  /* The Sing seats' unmute door (2027-01-01, the
+   * two-silences rule): the sound button's own unmute
+   * branch, shared — a Sing press while soft-muted runs
+   * exactly this (the transport's tap decides hurry /
+   * retry first; a soft mute lifts globally, preference
+   * saved and dual-written like the button's); under the
+   * parent's hard silence it does nothing. */
+  function unmuteFromSing() {
+    if (!soundAllowed) return;
+    var tap = questAudio.soundTap();
+    if (tap === 'hurry' || tap === 'retry') return;
+    if (soundOn) return;
+    soundOn = true;
+    store('sound', 'on');
+    try { localStorage.setItem('aq-sound', 'on'); } catch (e) {}
+    questAudio.recoverSound();
+    updateSoundToggle();
+  }
   function initQuest() {
     eqA = $('#eq-a'); eqB = $('#eq-b'); eqQ = $('#eq-q');
     leftNum = $('#left-num'); rightNum = $('#right-num');
@@ -3796,6 +3825,8 @@
         audioContext: function () { return ensureAudioCtx(); },
         cues: powerOfTenCues,
         soundOn: function () { return soundOn; },
+        soundHardMuted: function () { return !soundAllowed; },
+        soundUnmute: function () { unmuteFromSing(); },
         /* The lesson's "Make a Ten" song, through the transport
          * (see power-of-ten.js's speak button and question
          * triggers): this quest's operation picks the pieces,
@@ -3843,6 +3874,19 @@
           var st = questAudio.soundState && questAudio.soundState();
           return st === 'off' || st === 'unavailable';
         },
+        patternSongHardMuted: function () { return !soundAllowed; },
+        patternSongUnmute: function () { unmuteFromSing(); },
+        /* One Sing (Matt, Jan 1): the closing song's truth
+         * for the lesson's one Sing — while it sounds the
+         * pill stops THAT song (the transport's own
+         * lookAgainPlaying / fadeLookAgain doors). */
+        closingSongPlaying: function () {
+          return !!(questAudio.lookAgainPlaying &&
+            questAudio.lookAgainPlaying());
+        },
+        closingSongStop: function () {
+          if (questAudio.fadeLookAgain) questAudio.fadeLookAgain();
+        },
         anchors: function (spec) {
           var leftCars = $all('.obj', leftGrid), rightCars = $all('.obj', rightGrid);
           var selected = rightCars.length === spec.operand ? rightCars.slice(-spec.distance) : rightCars.slice();
@@ -3889,30 +3933,10 @@
             return closingKey === 'look-again' ? questAudio.playLookAgain() : null;
           },
           isPlaying: function () { return questAudio.lookAgainPlaying(); },
-          /* The celebration Sing's stop: fade the closing
-           * song; the party visuals are the controller's,
-           * and they stand. */
+          /* The closing song's stop door (Ruling B): fade
+           * the closing song; the party visuals are the
+           * controller's, and they stand. */
           stop: function () { questAudio.fadeLookAgain(); }
-        },
-        /* The celebration Sing's absence rule: no control
-         * stands while sound is off or unavailable. */
-        singMuted: function () {
-          if (!soundOn) return true;
-          var st = questAudio.soundState && questAudio.soundState();
-          return st === 'off' || st === 'unavailable';
-        },
-        /* The celebration Sing's replay door: the closing
-         * song's claim resets (a deliberate replay is a
-         * fresh attempt), and the win sequence re-presents
-         * the celebration it committed — without its win
-         * identity, so no receipt settles twice. */
-        celebrationReplay: function () {
-          if (questAudio.resetLookAgainClaim) {
-            questAudio.resetLookAgainClaim();
-          }
-          if (winSeq && winSeq.replayCelebration) {
-            winSeq.replayCelebration();
-          }
         }
       });
     }
