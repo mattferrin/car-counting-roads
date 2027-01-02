@@ -858,26 +858,12 @@ function assertThemeResolverScope(sourceText, artifactText, label, sourceDir) {
   return sourceText;
 }
 
-function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd, sourceDir) {
-  const seo = seoMeta(htmlRel, isProd);
-  assertNoSourceSeoTags(sourceText, htmlRel);
-  sourceText = seasonalMarkup(sourceText, htmlRel, sourceDir, isProd);
-  sourceText = assertThemeResolverScope(sourceText, artifactText, label, sourceDir);
-  // The transform inserts "\n<meta name="release-sha" ...>" after the
-  // opening <head...> (or <html...>), plus a trailing "\n" when the source
-  // has no newline there already — so the meta is always its own line.
-  // Re-derive that exact inserted string from the source and remove its
-  // one occurrence from the artifact; what remains must be the source
-  // with only v/h query params changed.
-  const metaMatch = /<meta name="release-sha" content="([0-9a-f]{40})">\n<meta name="analytics-release" content="([0-9a-f]{40}|unattributed)">/.exec(artifactText);
-  if (!metaMatch) throw new Error(`${label}: deployed HTML has no release-sha meta`);
-  const anchor = /<head(\s[^>]*)?>/i.exec(sourceText) || /<html(\s[^>]*)?>/i.exec(sourceText);
-  if (!anchor) throw new Error(`${label}: source has no <head> or <html> tag`);
-  const at = anchor.index + anchor[0].length;
-  // Nonproduction artifacts carry the error-trap tag as the last
-  // inserted line. Extract it from the artifact (path depth and ?h
-  // shape checked); when the source dir is given, require it to be
-  // exactly the tag this source's trap bytes produce.
+/* Nonproduction artifacts carry the error-trap tag as the last
+ * inserted line. Extract it from the artifact (path depth and ?h
+ * shape checked); when the source dir is given, require it to be
+ * exactly the tag this source's trap bytes produce. Returns the
+ * inserted text ('' when none). */
+function errorTrapInserted(artifactText, label, htmlRel, isProd, sourceDir) {
   let trapInserted = '';
   if (!isProd) {
     const depth = htmlRel.split('/').length - 1;
@@ -896,6 +882,26 @@ function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd, sourc
   if (isProd && artifactText.includes('error-trap')) {
     throw new Error(`${label}: production HTML must not reference the error trap`);
   }
+  return trapInserted;
+}
+
+function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd, sourceDir) {
+  const seo = seoMeta(htmlRel, isProd);
+  assertNoSourceSeoTags(sourceText, htmlRel);
+  sourceText = seasonalMarkup(sourceText, htmlRel, sourceDir, isProd);
+  sourceText = assertThemeResolverScope(sourceText, artifactText, label, sourceDir);
+  // The transform inserts "\n<meta name="release-sha" ...>" after the
+  // opening <head...> (or <html...>), plus a trailing "\n" when the source
+  // has no newline there already — so the meta is always its own line.
+  // Re-derive that exact inserted string from the source and remove its
+  // one occurrence from the artifact; what remains must be the source
+  // with only v/h query params changed.
+  const metaMatch = /<meta name="release-sha" content="([0-9a-f]{40})">\n<meta name="analytics-release" content="([0-9a-f]{40}|unattributed)">/.exec(artifactText);
+  if (!metaMatch) throw new Error(`${label}: deployed HTML has no release-sha meta`);
+  const anchor = /<head(\s[^>]*)?>/i.exec(sourceText) || /<html(\s[^>]*)?>/i.exec(sourceText);
+  if (!anchor) throw new Error(`${label}: source has no <head> or <html> tag`);
+  const at = anchor.index + anchor[0].length;
+  const trapInserted = errorTrapInserted(artifactText, label, htmlRel, isProd, sourceDir);
   const inserted = '\n<meta name="release-sha" content="' + metaMatch[1] + '">'
     + '\n<meta name="analytics-release" content="' + metaMatch[2] + '">'
     + seo
