@@ -213,6 +213,15 @@
       singUnmute: function () {
         if (deps.songUnmute) deps.songUnmute();
       },
+      /* The party Sing start's speech preemption (Matt,
+       * 2027-01-01): the page's one speech stopper, handed
+       * down from the Solve party module beside the unmute
+       * door — a Sing start silences a sounding Hear again
+       * replay, the mirror of fadeMusic's song yield when
+       * a replay begins. */
+      singStopSpeech: function () {
+        if (deps.stopSpeech) deps.stopSpeech();
+      },
       reducedMotion: deps.reducedMotion,
       seed: 7
     });

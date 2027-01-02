@@ -101,6 +101,12 @@
       songMuted: deps.songMuted,
       songHardMuted: deps.songHardMuted,
       songUnmute: deps.songUnmute,
+      /* The page's one speech stopper rides down beside
+       * the unmute door: it is the party Sing start's
+       * speech preemption (Matt, 2027-01-01 — Sing and
+       * Hear again cancel each other), the same stopper
+       * the exit duties below already run. */
+      stopSpeech: deps.stopSpeech,
       theme: currentTheme, reducedMotion: reducedMotion
     });
     root.addEventListener('pagehide', function () {

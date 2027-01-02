@@ -836,7 +836,15 @@
    * singInvite() is inert, and a press settles a standing
    * invitation. What a press DOES stays each surface's own,
    * behind the facade: start is the surface's fresh start
-   * (a new claim, position zero), stop its own fade. */
+   * (a new claim, position zero), stop its own fade. One
+   * press behaviour IS the component's own, on every
+   * surface: a start first stops the owner's speech
+   * (opts.stopSpeech, where the owner has a speech door) —
+   * Sing and Hear again cancel each other (Matt,
+   * 2027-01-01), so the song never starts over a sounding
+   * question; the mirror direction (a Hear again replay
+   * fading the songs) is the speech side's own begin duty,
+   * through the celebration binding's fadeMusic. */
   function singIconHtml() {
     var LT = root.LittleTreasures;
     return LT && LT.has && LT.has('controls/sing-quiet')
@@ -853,6 +861,25 @@
     function probe(fn) {
       try { return !!fn(); } catch (e) { return false; }
     }
+    /* A start preempts the owner's speech (Matt, 2027-01-01:
+     * Sing and Hear again cancel each other — the song a
+     * child asks for never starts over a sounding question,
+     * exactly as a Hear again replay fades the songs through
+     * the celebration binding's fadeMusic). The stop rides
+     * the owner's own relay (opts.stopSpeech: the page's one
+     * speech stopper), the same relay shape as the unmute
+     * door; a surface with no speech door (the arithmetic
+     * lesson seats) passes none and starts as before, and a
+     * stop with nothing sounding is the owner's no-op.
+     * Every start runs through here — the direct press and
+     * the muted press's armed start alike — so no start
+     * path can skip the preemption. */
+    function startSong() {
+      if (opts.stopSpeech) {
+        try { opts.stopSpeech(); } catch (e) { /* the stop never breaks the start */ }
+      }
+      if (song.start) song.start();
+    }
     var pendingStartUntil = 0;
     /* A muted tap armed a start (pendingStartUntil):
      * if the state healed inside the window, sing from
@@ -864,7 +891,7 @@
       if (s.singing) { pendingStartUntil = 0; return s; }
       if (!s.muted && Date.now() <= pendingStartUntil) {
         pendingStartUntil = 0;
-        if (song.start) song.start();
+        startSong();
         s.singing = probe(function () {
           return song.playing && song.playing();
         });
@@ -923,7 +950,7 @@
          * refresh() sings if the state heals in window. */
         if (opts.unmute) opts.unmute();
         pendingStartUntil = Date.now() + 4000;
-      } else if (song.start) song.start();
+      } else startSong();
       refresh();
     }
     btn.addEventListener('click', onSingClick);
@@ -1687,6 +1714,14 @@
         unmute: function () {
           try { if (hooks.singUnmute) hooks.singUnmute(); }
           catch (e) { /* the door's own contract decides */ }
+        },
+        /* The start's speech preemption (Matt, 2027-01-01):
+         * the owner's one speech stopper, relayed beside
+         * the unmute door — a party Sing start silences a
+         * sounding Hear again replay before the song. */
+        stopSpeech: function () {
+          try { if (hooks.singStopSpeech) hooks.singStopSpeech(); }
+          catch (e) { /* the stop never breaks the start */ }
         },
         active: function () {
           return !!stage &&
