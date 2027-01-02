@@ -67,10 +67,9 @@
 
     /* The framing door (the encounter opening and the
      * first-tap rescue alike): the chant runs at once. It
-     * used to wait behind the encounter's opening song;
+     * used to wait behind the encounter's opening song —
      * the song's home is the pattern visit now (Arrival
-     * Phases, 2026-12-31) and Ask is quiet. One function,
-     * so both callers share the token check. */
+     * Phases, 2026-12-31) and Ask is quiet. */
     function framedChant(tok, armWatchdog) {
       if (tok === token()) runChant(tok, armWatchdog);
     }
