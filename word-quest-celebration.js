@@ -170,6 +170,24 @@
    * the celebration controller retries a failed song attempt
    * once, and the retry must not sing over a chant the child
    * asked to hear, or over the encounter Next advanced to. */
+  /* The binding's controller over its shared presentation
+   * state: the interrupt guard reads the state's latch, and
+   * the celebration Sing's replay resets the closing song's
+   * claim and runs the binding's present again with the
+   * standing presentation's own arguments, flagged a replay
+   * (the controller re-stages its snapshot — the same
+   * celebration, from the top). */
+  function createBindingController(deps, transport, ensureAudioCtx, state, present) {
+    return createController(deps, transport, ensureAudioCtx,
+      function () { return state.interrupted; },
+      function () {
+        if (transport && transport.resetLookAgainClaim) {
+          transport.resetLookAgainClaim();
+        }
+        if (state.args) present(state.args[0], Object.assign({}, state.args[1], { replay: true }));
+      });
+  }
+
   function createController(deps, transport, ensureAudioCtx, isInterrupted, replay) {
     if (!window.QuestCelebration) return null;
     return window.QuestCelebration.createController({
@@ -355,24 +373,16 @@
     document.addEventListener('pointerdown',
       makeTapUnlock(transport, ensureAudioCtx));
     bindTapToEndFade(transport);
-    /* The interrupt guard: latched when a presentation's
+    /* The presentation state the controller's guard and
+     * replay closure share with this binding: interrupted
+     * (the interrupt guard — latched when a presentation's
      * audio is stopped, cleared at the next present();
-     * while latched, the song's play surface refuses. */
-    var songInterrupted = false;
-    /* The celebration Sing's replay: the closing song's
-     * claim resets and this binding's present runs again
-     * with the standing presentation's own arguments,
-     * flagged a replay (the controller re-stages its
-     * snapshot — the same celebration, from the top). */
-    var lastPresentArgs = null;
-    var celebration = createController(deps, transport, ensureAudioCtx,
-      function () { return songInterrupted; },
-      function () {
-        if (transport && transport.resetLookAgainClaim) {
-          transport.resetLookAgainClaim();
-        }
-        if (lastPresentArgs) present(lastPresentArgs[0], Object.assign({}, lastPresentArgs[1], { replay: true }));
-      });
+     * while latched, the song's play surface refuses) and
+     * args (the standing presentation's own present
+     * arguments, for the replay). */
+    var state = { interrupted: false, args: null };
+    var celebration = createBindingController(deps, transport,
+      ensureAudioCtx, state, present);
 
     function showBanner() {
       banner.hidden = false;
@@ -388,15 +398,15 @@
      * an interrupted presentation: the song latch is set,
      * never cleared; the trigger never pulled. */
     function present(patternCompletion, opts) {
-      lastPresentArgs = [patternCompletion, opts];
-      songInterrupted = false; // a new presentation re-arms its song
+      state.args = [patternCompletion, opts];
+      state.interrupted = false; // a new presentation re-arms its song
       showBanner();
       if (celebration) {
         celebration.present({ kind: 'ordinary', theme: deps.theme(),
           finalCelebration: true, ready: Promise.resolve(),
           replay: !!(opts && opts.replay),
           patternPlay: patternCompletion || null });
-        if (opts && opts.quietSong) { songInterrupted = true; return; }
+        if (opts && opts.quietSong) { state.interrupted = true; return; }
         /* Look Again, the celebration song: the controller's
          * one shared trigger, called once for this
          * completion as the presentation is staged.
@@ -430,13 +440,13 @@
      * the celebration's sound (and fades the jingles)
      * without touching the presentation. */
     function cancelAudio() {
-      songInterrupted = true;
+      state.interrupted = true;
       if (celebration && celebration.cancelAudio) celebration.cancelAudio();
       fadeSongs();
     }
 
     function cancel() {
-      songInterrupted = true;
+      state.interrupted = true;
       if (celebration) celebration.cancel();
       if (fallbackCelebration) {
         fallbackCelebration.cancel();
@@ -449,7 +459,7 @@
       nextBtn.classList.remove('show');
     }
 
-    function retireStage() { songInterrupted = true;
+    function retireStage() { state.interrupted = true;
       if (celebration) celebration.cancel(); if (fallbackCelebration) { fallbackCelebration.cancel(); fallbackCelebration = null; } }
     function presentationDone() { return celebration && celebration.done ? celebration.done() : Promise.resolve(); }
     /* The performance's own finish line (2027-01-02): the

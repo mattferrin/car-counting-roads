@@ -206,7 +206,7 @@ async function componentAbsencePins() {
   dom.window.close();
 }
 
-async function componentSeatPins() {
+async function componentInvitePins() {
   const { dom, doc, QC } = bootComponent();
 
   /* The invitation pulse: a declared property of the two
@@ -227,6 +227,11 @@ async function componentSeatPins() {
   inviting.click();
   ok(!inviting.classList.contains('qc-sing-inviting'),
     'Sing: a press settles the invitation');
+  dom.window.close();
+}
+
+async function componentSeatPins() {
+  const { dom, doc, QC } = bootComponent();
 
   /* The seat: immediately BEFORE the banner's standing
    * Next — the first of the row's two actions — which is
@@ -258,16 +263,18 @@ async function componentSeatPins() {
   QC.seatSing(doc, seated2, null);
   eq(seated2.nextElementSibling, reviewNext,
     'Sing: with a review Next standing, the control precedes the visible Next');
+  dom.window.close();
+}
+
+async function componentSeatParkedPins() {
+  const { dom, doc, QC } = bootComponent();
+
   /* A review Next merely PARKED in the banner — present
    * but hidden, no review standing (the subject pages
    * build it that way at birth) — is not the standing
    * control: the seat anchors on the ordinary Next, the
    * button actually standing. This is the seat flip the
    * device report caught (the row read [Next][Sing]). */
-  host.id = 'celebrate-banner-old';
-  next.id = 'new-mystery-old';
-  plainNext.id = 'new-mystery-old';
-  reviewNext.id = 'review-next-old';
   const host3 = doc.createElement('div');
   host3.id = 'celebrate-banner';
   const plainNext3 = doc.createElement('button');
@@ -553,7 +560,9 @@ async function shapeVisitSing() {
   await componentPins();
   await componentPresencePins();
   await componentAbsencePins();
+  await componentInvitePins();
   await componentSeatPins();
+  await componentSeatParkedPins();
   await wordVisitTwoSilences();
   await wordHearAgainSoftMute();
   await wordKeyTapUnmute();
