@@ -37,7 +37,9 @@
  *   id       stable name used in failure messages
  *   pattern  human-readable key shape (<env> is '/' or '/test/',
  *            <profile> the profile name, <exId> an exercise id)
- *   stores   ['session'], ['local'], or both
+ *   stores   ['session'], ['local'], ['cache'], or a combination
+ *            ('cache' is Cache Storage — the offline keeper's
+ *            sealed shell caches, claimed under release-sha)
  *   cls      gameplay | settings | consent | deploy-bookkeeping |
  *            test-tooling | cosmetic
  *   scope    how the key is namespaced

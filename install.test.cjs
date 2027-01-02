@@ -5,7 +5,9 @@
  * sibling of the gate (brand hero, van + mermaid together,
  * neutral whole-app harmony tokens,
  * raised tap grammar) and must never manufacture installability:
- * no service worker, no tracking, no settings writes. */
+ * no service worker registered by the page itself (the Option G
+ * offline keeper is the release-check bootstrap's, recorded in
+ * install.js), no tracking, no settings writes. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -237,7 +239,11 @@ async function main() {
       'install: adult-nav (Privacy link family) is the final stylesheet');
     ok(head.indexOf('install.css') < head.indexOf('mathachoo-harmony.css'),
       'install: page sheet loads before harmony tokens');
-    ok(!html.includes('serviceWorker'), 'install: no service worker manufactured');
+    ok(!html.includes('serviceWorker'), 'install: the page itself registers no service worker');
+    ok(read('install.js').includes('self-test-gated offline keeper'),
+      'install: install.js records the Option G reversal and its reason (enhancement-only worker, self-test gated)');
+    ok(!read('install.js').includes('serviceWorker.register'),
+      'install: install.js never registers a worker itself — registration is the release-check bootstrap\u2019s, for offline support, never for installability');
     ok(!html.includes('telemetry'), 'install: no tracking added');
     ok(!html.includes('mathachoo.com'), 'install: no absolute domain links (slice-relative)');
     ok(!html.includes('release-sha'), 'install: no committed release identity meta');

@@ -77,8 +77,20 @@ function boot(page, opts) {
       'one whole-number sprite per voice is queued');
     assert.deepEqual(t.requests,
       ['audio/boy/' + MANIFEST.files.boy + '.mp3',
-       'audio/girl/' + MANIFEST.files.girl + '.mp3'].concat(SONG_URLS),
-      'both sprites fetch eagerly at page load, then all the songs');
+       'audio/girl/' + MANIFEST.files.girl + '.mp3',
+       'audio/lets-find-out-why-a-major.mp3'],
+      'both sprites fetch eagerly at page load, then the opening song only (the arrival floor)');
+    assert.equal(preload.openingSong, 'lets-find-out-why-a-major',
+      'the opening song is the frame opening stem from quest-songs');
+    assert.deepEqual(Array.from(preload.eligibleSongs()), SONG_URLS.map((u) => u.slice(6, -4)),
+      'default settings: every song is eligible');
+    preload.idlePrefetch();
+    assert.deepEqual(t.requests.slice(3).sort(),
+      SONG_URLS.filter((u) => !u.includes('lets-find-out-why')).sort(),
+      'idle prefetch fetch-stores the remaining eligible songs, opening song not refetched');
+    preload.idlePrefetch();
+    assert.equal(t.requests.length, 2 + SONG_URLS.length,
+      'idle prefetch runs once: sprites + every eligible song exactly once');
     const first = preload.take('boy', MANIFEST.files.boy);
     assert(first, 'quest can take an in-flight fetch');
     assert.equal(preload.take('boy', MANIFEST.files.boy), null,
@@ -106,8 +118,11 @@ function boot(page, opts) {
     assert.equal((await preload.take('boy', MANIFEST.files.boy)).missing, true,
       'HTTP 404 miss is distinguished from transient failure');
     await flush();
+    assert.equal(t.requests.length, 3,
+      'eager queue is exactly the two sprites and the opening song');
+    preload.idlePrefetch();
     assert.equal(t.requests.length, 2 + SONG_URLS.length,
-      'queue fetches exactly the two sprites and every song in the table');
+      'idle prefetch adds every remaining eligible song, fetch-store only');
     t.close();
   }
 
@@ -156,8 +171,49 @@ function boot(page, opts) {
       'Explore acquires both sprites early like Solve');
     assert.deepEqual(on.requests,
       ['audio/boy/' + MANIFEST.files.boy + '.mp3',
-       'audio/girl/' + MANIFEST.files.girl + '.mp3'].concat(SONG_URLS));
+       'audio/girl/' + MANIFEST.files.girl + '.mp3',
+       'audio/lets-find-out-why-a-major.mp3'],
+      'Explore eager set is the arrival floor too');
     on.close();
+  }
+
+  {
+    // Settings-scoped eligibility (Option G): an age 3–4 style
+    // configuration (Arithmetic category off) makes both guided
+    // songs ineligible — they are never fetched, eagerly or at
+    // idle — while the rest of the eligible pool still prefetches.
+    // A range that cannot reach a ten-crossing does the same.
+    const setConfig = (t, cfg) => {
+      t.w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(cfg));
+    };
+    const guidedUrls = ['audio/make-a-ten.mp3',
+      'audio/now-we-go-up-down-single-d.mp3'];
+    const t = boot('addition-quest.html', {});
+    setConfig(t, { version: 2, operations: { addition: true, cancellation: true },
+      modes: { guided: true, free: true }, range: { lower: 0, upper: 20 },
+      wordQuest: { categories: { arithmetic: false } } });
+    const elig = t.w.QuestClipPreload.songEligibility(
+      JSON.parse(t.w.localStorage.getItem('quest-config:/test/:default')));
+    assert.equal(elig.power, false, 'arithmetic off: Power is not eligible');
+    assert.equal(elig.pair, false, 'arithmetic off: the pair is not eligible');
+    t.w.QuestClipPreload.idlePrefetch();
+    for (const url of guidedUrls) {
+      assert.ok(!t.requests.includes(url), 'ineligible guided song never fetched: ' + url);
+    }
+    assert.ok(t.requests.includes('audio/still-ten.mp3'),
+      'eligible songs still idle-prefetch under the same settings');
+    t.close();
+    const t2 = boot('addition-quest.html', {});
+    setConfig(t2, { version: 2, operations: { addition: true, cancellation: true },
+      modes: { guided: true, free: true }, range: { lower: 0, upper: 5 },
+      wordQuest: { categories: { arithmetic: true } } });
+    const elig2 = t2.w.QuestClipPreload.songEligibility(
+      JSON.parse(t2.w.localStorage.getItem('quest-config:/test/:default')));
+    assert.equal(elig2.power, false,
+      'range below a ten-crossing: Power ineligible');
+    assert.equal(elig2.pair, true,
+      'range below a ten-crossing: the pair still eligible');
+    t2.close();
   }
 
   {
