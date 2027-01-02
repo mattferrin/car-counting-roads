@@ -410,6 +410,15 @@ body.startup-blocked .page{visibility:hidden}
             <svg class="sq-submit-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg>
           </button>
         </div>
+        <!-- The settled checks (Matt's check-stays principle,
+             2027-01-01): the seat module (shape-stage.js) deals
+             pure-paint marks into this row — one greyed, quieter
+             check seated under each SUBMITTED pick, standing for
+             as long as its tile stands, in both outcomes. Never
+             controls: the marks are aria-hidden spans with
+             pointer-events none. The row stands only while a
+             mark stands in it — never an empty shell. -->
+        <div class="sq-settled-row" id="settled-row" hidden aria-hidden="true"></div>
       </div>
     </section>
     <div class="caption-bar" id="captions" aria-live="polite"></div>
@@ -437,7 +446,7 @@ body.startup-blocked .page{visibility:hidden}
 <script src="solve-party.js" defer></script>
 <script src="solve-framing.js" defer></script>
 <script src="solve-session.js" defer></script><script src="solve-planner-table.js" defer></script><script src="solve-planner.js" defer></script><script src="solve-plan.js" defer></script>
-<script src="counting-transport.js" defer></script><script src="counting-voices.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="reading-submit.js" defer></script><script src="solve-stage.js" defer></script><script src="shape-stage.js" defer></script><script src="shape-quest.js" defer></script>
+<script src="narration-hold.js" defer></script><script src="counting-transport.js" defer></script><script src="counting-voices.js" defer></script><script src="solve-submit-ledger.js" defer></script><script src="reading-submit.js" defer></script><script src="solve-stage.js" defer></script><script src="shape-stage.js" defer></script><script src="shape-quest.js" defer></script>
 <script src="seasonal-calendar.js" defer></script><script src="holiday-engine.js" defer></script><script src="holiday-effects.js" defer></script>
 </body>
 </html>

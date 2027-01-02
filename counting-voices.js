@@ -38,14 +38,113 @@
   /* The speech policy: chant runs and the one response,
    * composed over one transport instance. */
   function create(deps) {
+    var base = createDoorBase(deps);
+    var transport = base.transport, narration = base.narration;
+    var soundOn = base.soundOn, getToken = base.getToken, onSilentSettle = base.onSilentSettle;
+    var capable = base.capable, ensureCtx = base.ensureCtx;
+    var warm = base.warm, slice = base.slice, playBuffer = base.playBuffer;
+
+    /* The session machinery (module-level
+     * createSessionMachinery, below): one utterance at
+     * a time, and the chant-plan runner. */
+    var machinery = createSessionMachinery({ transport: transport, soundOn: soundOn,
+      getToken: getToken, onSilentSettle: onSilentSettle, supersede: narration.supersede });
+    var beginUtterance = machinery.beginUtterance, alive = machinery.alive, runPlan = machinery.runPlan;
+
+    /* The encounter chant: whole → counted → whole. */
+    function speakChantFor(token, n, voiceA, voiceB, cbs) {
+      var s = beginUtterance();
+      if (!Bank) { if (cbs && cbs.done) cbs.done(); return; }
+      ensureCtx();
+      warm();
+      runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB, cbs);
+    }
+
+    /* The tap entries (module-level makeTapEntries,
+     * below): the decoding count-aloud and the
+     * one-whole-number name. */
+    var tapEntries = makeTapEntries({ transport: transport, narration: narration,
+      beginUtterance: beginUtterance, runPlan: runPlan, capable: capable,
+      ensureCtx: ensureCtx, warm: warm, slice: slice, playBuffer: playBuffer });
+    var speakStepsFor = tapEntries.speakStepsFor, speakName = tapEntries.speakName;
+
+    var responses = makeResponses({ transport: transport, getToken: getToken,
+      beginUtterance: beginUtterance, alive: alive, runPlan: runPlan,
+      hold: narration.hold });
+
+    function loadEssential(voiceA) {
+    /* This subject's essential set for one encounter, as the
+     * sound judge's probe (solve-sound-judge.js): both number
+     * sprites and the feedback pair (the praise phrases in
+     * the lead voice). The prompt's tap clip rides the same
+     * loader so its latch is honest by encounter time, but
+     * it does not gate the verdict — the prompt collapses
+     * to the name alone without it, by design. Every load
+     * rides the bounded loader, so the probe always settles. */
+      if (!capable()) return Promise.resolve(false);
+      return Promise.all([
+        transport.loadSprites(),
+        transport.loadPhrase(voiceA, 'praise-good'),
+        transport.loadPhrase(voiceA, 'praise-right'),
+        transport.loadPhrase(voiceA, 'tap')
+      ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
+    }
+
+    var promptVoice = makePromptVoice({ transport: transport, beginUtterance: beginUtterance,
+      alive: alive, capable: capable, ensureCtx: ensureCtx, playBuffer: playBuffer, slice: slice, warm: warm });
+    return { create: null, capable: capable, warm: promptVoice.warmVoices,
+      speakChantFor: speakChantFor, speakStepsFor: speakStepsFor,
+      speakName: speakName, speakPrompt: promptVoice.speakPrompt, loadEssential: loadEssential,
+      speakCorrectResponse: responses.speakCorrectResponse,
+      /* The door's stop / reset release every narration
+       * hold with the transport (narration-hold.js): a
+       * Sing start's preemption stop, run through the
+       * page's stopSpeech to this stop, IS the held
+       * narration's one release. */
+      stop: function () { narration.releaseAll(); transport.stop(); },
+      resetCtx: function () { narration.releaseAll(); transport.resetCtx(); },
+      spritesReady: transport.spritesReady,
+      audioClock: transport.audioClock,
+      info: transport.info };
+  }
+
+  /* The door's base, as its own factory: the dep
+   * defaults, one transport instance, the narration
+   * hold, and the transport's method aliases every
+   * entry factory below consumes. */
+  function createDoorBase(deps) {
     deps = deps || {};
     var soundOn = deps.soundOn || function () { return true; };
     var getToken = deps.chantToken || function () { return 0; }; var onSilentSettle = deps.onSilentSettle || function () {}; // a silent march's settle report (Repro 19), owned by the page's sound judge
     var transport = root.CountingTransport.create(deps);
-    var capable = transport.capable, ensureCtx = transport.ensureCtx;
-    var warm = transport.warm, slice = transport.slice;
-    var playBuffer = transport.playBuffer, later = transport.later;
-    var chantReady = transport.chantReady;
+    /* The narration hold (narration-hold.js — ONE home,
+     * shared with the Word and Shape doors): this door's
+     * correct response holds the voice while it sounds,
+     * and the tap entries (speakName, speakStepsFor)
+     * yield while a hold stands. ONE VOICE AT A TIME,
+     * Matt, 2027-01-01 — Shape Solve's rule, adopted
+     * here from the single source. */
+    var narration = root.NarrationHold.create();
+    return { soundOn: soundOn, getToken: getToken, onSilentSettle: onSilentSettle,
+      transport: transport, narration: narration,
+      capable: transport.capable, ensureCtx: transport.ensureCtx,
+      warm: transport.warm, slice: transport.slice, playBuffer: transport.playBuffer };
+  }
+
+  /* The session machinery, as its own factory over one
+   * transport instance (the makeResponses pattern): one
+   * utterance at a time, and the chant-plan runner that
+   * marches a plan voiced or in paced silence. env:
+   * { transport, soundOn, getToken, onSilentSettle,
+   * supersede } — supersede is the narration hold's
+   * begin duty, handed in by the door that owns it. */
+  function createSessionMachinery(env) {
+    var transport = env.transport;
+    var soundOn = env.soundOn, getToken = env.getToken;
+    var onSilentSettle = env.onSilentSettle;
+    var ensureCtx = transport.ensureCtx, warm = transport.warm;
+    var slice = transport.slice, playBuffer = transport.playBuffer;
+    var later = transport.later, chantReady = transport.chantReady;
 
     /* One utterance at a time — the door's rule: every
      * entry below supersedes whatever is sounding (stops
@@ -57,6 +156,15 @@
     function beginUtterance() {
       session++;
       transport.stop();
+      /* The begin's supersede duty (narration-hold.js):
+       * this begin audibly cuts whatever is sounding, so
+       * any standing narration hold is released here,
+       * exactly once — a Hear again replay or a fresh
+       * question supersedes a held narration at its
+       * begin, never behind the bound. Tap entries
+       * yield BEFORE reaching this (below), so a tap
+       * never supersedes the narration it must not cut. */
+      env.supersede();
       return session;
     }
     function alive(s, token) {
@@ -135,14 +243,21 @@
       lock(Date.now() + START_BUDGET_MS);
     }
 
-    /* The encounter chant: whole → counted → whole. */
-    function speakChantFor(token, n, voiceA, voiceB, cbs) {
-      var s = beginUtterance();
-      if (!Bank) { if (cbs && cbs.done) cbs.done(); return; }
-      ensureCtx();
-      warm();
-      runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB, cbs);
-    }
+    return { beginUtterance: beginUtterance, alive: alive, runPlan: runPlan };
+  }
+
+  /* The tap entries, as their own factory over the
+   * session machinery (the makeResponses pattern): the
+   * door's tap-originated speech — the decoding
+   * count-aloud and the one-whole-number name — which
+   * yields while a narration hold stands. env:
+   * { transport, narration, beginUtterance, runPlan,
+   * capable, ensureCtx, warm, slice, playBuffer }. */
+  function makeTapEntries(env) {
+    var transport = env.transport, narration = env.narration;
+    var beginUtterance = env.beginUtterance, runPlan = env.runPlan;
+    var capable = env.capable, ensureCtx = env.ensureCtx, warm = env.warm;
+    var slice = env.slice, playBuffer = env.playBuffer;
 
     /* The counted steps ALONE — decoding's count-aloud
      * (Matt, 2026-12-30): a chip tap counts its group
@@ -152,6 +267,11 @@
      * alone, steps in voice B; zero is the single zero
      * step, supplied here. */
     function speakStepsFor(token, n, voiceA, voiceB, cbs) {
+      /* Tap-originated speech (a decoding chip's
+       * count-aloud): while a narration hold stands it
+       * yields at the door — settles at once, sounds
+       * nothing, queues nothing (narration-hold.js). */
+      if (narration.held()) { if (cbs && cbs.done) cbs.done(); return; }
       var s = beginUtterance();
       if (!Bank) { if (cbs && cbs.done) cbs.done(); return; }
       ensureCtx();
@@ -171,6 +291,13 @@
      * lock is ever held on a name (Matt, 2026-12-29). */
     function speakName(token, value, voice, done) {
       var finish = done || function () {};
+      /* Tap-originated speech (a pad key's name, a wrong
+       * pick's feedback name — this door has no separate
+       * wrong-pick response, see the header): while a
+       * narration hold stands it yields at the door —
+       * settles at once, sounds nothing, queues nothing,
+       * and claims no dedupe slot (narration-hold.js). */
+      if (narration.held()) { finish(); return; }
       /* Tap dedupe (Matt, 2026-12-31): while this digit's own
        * claim stands, a re-tap starts no new utterance (never
        * beginUtterance — that would cut the sound it rides on). */
@@ -193,36 +320,7 @@
       });
     }
 
-    var responses = makeResponses({ transport: transport, getToken: getToken,
-      beginUtterance: beginUtterance, alive: alive, runPlan: runPlan });
-
-    function loadEssential(voiceA) {
-    /* This subject's essential set for one encounter, as the
-     * sound judge's probe (solve-sound-judge.js): both number
-     * sprites and the feedback pair (the praise phrases in
-     * the lead voice). The prompt's tap clip rides the same
-     * loader so its latch is honest by encounter time, but
-     * it does not gate the verdict — the prompt collapses
-     * to the name alone without it, by design. Every load
-     * rides the bounded loader, so the probe always settles. */
-      if (!capable()) return Promise.resolve(false);
-      return Promise.all([
-        transport.loadSprites(),
-        transport.loadPhrase(voiceA, 'praise-good'),
-        transport.loadPhrase(voiceA, 'praise-right'),
-        transport.loadPhrase(voiceA, 'tap')
-      ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
-    }
-
-    var promptVoice = makePromptVoice({ transport: transport, beginUtterance: beginUtterance,
-      alive: alive, capable: capable, ensureCtx: ensureCtx, playBuffer: playBuffer, slice: slice, warm: warm });
-    return { create: null, capable: capable, warm: promptVoice.warmVoices,
-      speakChantFor: speakChantFor, speakStepsFor: speakStepsFor,
-      speakName: speakName, speakPrompt: promptVoice.speakPrompt, loadEssential: loadEssential,
-      speakCorrectResponse: responses.speakCorrectResponse, stop: transport.stop, resetCtx: transport.resetCtx,
-      spritesReady: transport.spritesReady,
-      audioClock: transport.audioClock,
-      info: transport.info };
+    return { speakStepsFor: speakStepsFor, speakName: speakName };
   }
 
   /* The one response, composed over the policy's session
@@ -337,18 +435,27 @@
     /* The correct answer's response: "Good job! You're
      * right.", then the number's own sequence — and only
      * when it ends does the party present (the controller's
-     * done). */
+     * done). The response is this door's post-submit
+     * narration, so it HOLDS the voice from here until
+     * its done settles (narration-hold.js): tap speech
+     * yields for exactly the praise + chant window, and
+     * the wrapped done releases the hold on every settle
+     * path the chain can take — completion, a cut, or no
+     * audio at all — with the hold's bound behind any
+     * path that never settles. */
     function speakCorrectResponse(token, n, voiceA, voiceB, cbs) {
       var s = env.beginUtterance();
       cbs = cbs || {};
+      var release = env.hold();
+      var done = function () { release(); if (cbs.done) cbs.done(); };
       if (cbs.begin) cbs.begin();
       playPhrase(s, token, voiceA, 'praise-good').then(function () {
         if (!env.alive(s, token)) return null;
         return playPhrase(s, token, voiceA, 'praise-right');
       }).then(function () {
-        if (!env.alive(s, token) || !Bank) { if (cbs.done) cbs.done(); return; }
+        if (!env.alive(s, token) || !Bank) { done(); return; }
         env.runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB,
-          { onStep: cbs.onStep, done: cbs.done });
+          { onStep: cbs.onStep, done: done });
       });
     }
 
