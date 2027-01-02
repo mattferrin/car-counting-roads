@@ -114,7 +114,7 @@
    * with the grid (preserveAspectRatio="none") so it fits R rows. */
 
   /* ---------- state ---------- */
-  var theme = window.__theme || document.body.dataset.theme || 'cars'; /* resolver verdict first (theme-consistency redesign); the dataset mirror is the same stamp, and suites simulate first paint by running the resolver itself */
+  var theme = window.__theme || document.body.dataset.theme || null; /* resolver verdict first (theme-consistency redesign); the dataset mirror is the same stamp, and suites simulate first paint by running the resolver itself. NO default world (follow-up, 2027-01-02): with no verdict the slot stays null — the resolver has already forwarded to the gate — and the boot stamps and paints no world that was never chosen. */
   /* Learning profile (P2): resolved in init() from the first-paint
    * window.__questProfile and profiles.js. The default preserves
    * today's behaviour exactly; a profile without mental answers
@@ -122,7 +122,7 @@
    * without strategic mode plays guided only. Capabilities are
    * independent of numeric range — no age or level is hardcoded. */
   var profileName = 'default';
-  var profile = { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars' };
+  var profile = { mentalAnswer: true, strategic: true, objectives: 'none', theme: null };
   var soundOn = true;
   var soundAllowed = true;
   var questAudio = window.QuestAudio.create({
@@ -1434,7 +1434,7 @@
   }
 
   function renderSide(which, value, flash) {
-    var T = THEMES[theme];
+    var T = THEMES[theme] || themeTable(); /* no verdict: the empty table — a forwarding page paints no world (follow-up, 2027-01-02) */
     var num = which === 'left' ? leftNum : rightNum;
     var grid = which === 'left' ? leftGrid : rightGrid;
     var sym = which === 'left' ? 'ones' : 'tens';
@@ -3469,7 +3469,7 @@
     if (inverse && authorized && authorized.inverse) {
       strategicMode = true;
       if (opts.inPlace) pair.advance(authorized);
-      else pair = inverse.mount(authorized, THEMES[theme], reducedMotion, choiceRowEl, {
+      else pair = inverse.mount(authorized, THEMES[theme] || themeTable(), reducedMotion, choiceRowEl, {
         /* The completed pair's speak button sings the full
          * inverse song through the transport (see
          * inverse-quest.js's replay): the lead operation
@@ -3626,8 +3626,8 @@
     clearCounting(); lastCounting = null;
     if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
     theme = THEMES[t] ? t : theme;
-    if (pair) pair.theme(THEMES[theme]);
-    document.body.dataset.theme = theme;
+    if (pair) pair.theme(THEMES[theme] || themeTable());
+    if (theme) document.body.dataset.theme = theme; /* no verdict: no stamp — never the string "null", never an invented world */
     if (celebration) celebration.themeChanged(theme);
     buildChoices();
     renderSideRoles();
@@ -3830,7 +3830,7 @@
         },
         badge: badgeHtml,
         things: function () {
-          var T = THEMES[theme];
+          var T = THEMES[theme] || themeTable();
           return { things: T.things, color: solution.sourceSide === 'left' ? T.leftColor : T.rightColor };
         },
         finished: function () { return celebrate({ power: true }); },
@@ -4180,7 +4180,7 @@
       }
     }, true);
 
-    document.body.dataset.theme = theme;
+    if (theme) document.body.dataset.theme = theme; /* the resolver's verdict, restamped; no verdict: no stamp (follow-up, 2027-01-02) */
     buildChoices();
     renderSideRoles();
     var direct = inverse && inverse.first && powerTen &&
