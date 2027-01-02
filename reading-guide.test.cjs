@@ -28,7 +28,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'answer-band.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-arrival.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -63,6 +63,8 @@ const pending = [];
   let slots = [...doc.querySelectorAll('#word-equation > span')];
   ok(slots[0].classList.contains('wq-lit'),
     'guide: the lit letter is the instructed letter at the deal');
+  eq(doc.querySelector('#wq-band .wq-pic-scatter'), null,
+    'scatter: no picture scatter while the question is open — the flourish is post-answer only');
   eq(dom.window.ReadingGuide.guideGapMs, 650,
     'guide: the gap between a step\u2019s praise and the next instruction is a declared 650 ms');
   /* Hear again replays the standing instruction: the press
@@ -109,6 +111,19 @@ const pending = [];
   }).then(() => {
     eq(doc.getElementById('celebrate-banner').hidden, false,
       'guide: once the final step\u2019s plan ends, the completion lands — the blend completes the word');
+    /* The stage-4 picture scatter (Matt, 2027-01-01): the
+     * answered word's picture sprinkled across the band at
+     * the card's foot — the shapes landing flourish's twin
+     * through the band's pic stations. */
+    const scatter = doc.querySelector('#wq-band .wq-pic-scatter');
+    ok(scatter, 'scatter: the answered word\u2019s picture scatters across the band at the completion');
+    const cats = scatter ? [...scatter.querySelectorAll('.ab-shape')] : [];
+    eq(cats.length, 10, 'scatter: ten cats settle across the band');
+    ok(cats.every((c) => c.querySelector('use') &&
+        c.querySelector('use').getAttribute('href') === '#pic-cat'),
+      'scatter: every station carries the answered word\u2019s own picture (the cat)');
+    ok(new Set(cats.map((c) => c.querySelector('svg').style.transform)).size > 5,
+      'scatter: the cats stand at various angles');
     eq(doc.getElementById('captions').textContent, '',
       'guide: the blend is spoken, never written — the captions stay empty at the completion (Matt, 2027-01-02)');
     eq(prompt.hidden, true,

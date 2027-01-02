@@ -457,6 +457,7 @@
   function decodeShared() {
     return { W: W, $: $, el: el, mode: MODE, targetPos: targetPos,
       speakSound: speakSound, speakBlend: speakBlend, speakWord: speakWordClip, speakInstruction: chant.speakInstruction, speakGuidedTap: chant.speakGuidedTap, speakReplay: chant.speakReplay,
+      bandScatter: function () { if (alpha) alpha.renderScatter(); },
       show: show, renderSeats: function () { if (arrival) arrival.renderSeats(); },
       syncMods: function () { kb.syncMods(); },
       syncKeyboardState: function () { kb.syncState(); },
@@ -583,7 +584,9 @@
   }) : null;
 
   /* ---------- boot: the arrival (word-arrival.js) deals first ---------- */
-  if (alpha) window.addEventListener('resize', alpha.renderLine);
+  if (alpha) window.addEventListener('resize', function () {
+    alpha.renderLine(); alpha.renderScatter();
+  });
   soundToggle.update();
   party.warmJingles();
   kb.seed(session.startShift, session.startCaps);
