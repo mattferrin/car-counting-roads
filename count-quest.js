@@ -66,6 +66,7 @@
      * (solve-sound.js): both reach the ONE detector. */
     retry: function (reset) { if (countNext) countNext.retrySound(reset); },
     hurry: function () { if (countNext) countNext.hurrySound(); }
+    /* The parent's hard silence gates the toggle by solve-sound.js's own default (parentAllowed). */
   });
   function soundOn() { return soundToggle.on(); }
 
@@ -151,7 +152,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }
   });
   var party = solveParty.party;
   var currentTheme = solveParty.currentTheme;
@@ -187,7 +188,7 @@
     reducedMotion: solveParty.reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
-    songMuted: function () { return soundToggle.effectiveMuted(); },
+    soundToggle: soundToggle,
     /* The strip Undo's return visit: available while one of
      * this page's own exercises is in progress; leaving it
      * resumes this exercise. */
@@ -212,47 +213,28 @@
     mode: function () { return MODE; }, cur: function () { return cur; },
     locked: function () { return !!(resultLock || replayLock); },
     judgeSound: function (opening, stood) { if (countNext) countNext.judgeSound(opening, stood); },
+    voicesReady: function () {
+      return !voices || !voices.spritesReady || voices.spritesReady() ||
+        (voices.capable && !voices.capable()) || soundToggle.effectiveMuted();
+    },
     runQuestion: function (done) { runArrivalQuestion(done); },
     setInput: function (open) { setArrivalInput(open); },
     stopSpeech: stopSpeech
   }) : null;
-  /* The arrival's question: the encounter's own opening utterance (see
-   * count-arrival.js for the sequence). It waits for its voices (Arrival Phases,
-   * 2026-12-31): the old song leg gave the sprites their decode time before the
-   * question ran; a boot-time deal can now reach it first, and a chant started
-   * before its sprite lands marches in silence. Bounded (a stuck wait never
-   * strands the arrival); a mute ends it early — a paced settle by design. The
-   * pending wait is held so a press can hurry it: a Hear again press while the
-   * question waits hurries THIS run instead of starting a second chant the
-   * question then cuts and restarts (Repro 19 follow-up, 2027-01-01: once
-   * runPlan learned to wait inside its start budget, a press's replay chant
-   * could voice first and race the question's own start, stranding the arrival
-   * in 'question'). The hurried run keeps runPlan's own readiness budget, so
-   * hurrying starts the question, never sacrifices it. */
-  var chantVoicesWait = null; // the pending wait's fire, while one stands
+  /* The arrival's question waits for its voices inside
+   * count-arrival.js (whenVoices / hurryVoices there —
+   * the wait's own record lives in that file's header);
+   * these two keep its call sites reading as they always
+   * have. Both are only ever reached while the arrival
+   * stands (its runQuestion door, its press guard), so
+   * the no-arrival fallback is never what runs a
+   * question. */
   function whenChantVoices(run) {
-    var ready = function () {
-      return !voices || !voices.spritesReady || voices.spritesReady() ||
-        (voices.capable && !voices.capable()) || soundToggle.effectiveMuted();
-    };
-    if (ready()) { run(); return; }
-    var waited = 0;
-    var iv = setInterval(function () {
-      waited += 100;
-      if (ready() || waited >= 4000) fire();
-    }, 100);
-    function fire() {
-      clearInterval(iv);
-      if (chantVoicesWait === fire) chantVoicesWait = null;
-      run();
-    }
-    chantVoicesWait = fire;
+    if (arrival && arrival.whenVoices) arrival.whenVoices(run);
+    else run();
   }
   function hurryChantVoices() {
-    if (!chantVoicesWait) return false;
-    chantVoicesWait();
-    return true;
-
+    return !!(arrival && arrival.hurryVoices && arrival.hurryVoices());
   }
   function runArrivalQuestion(done) {
     if (!cur) { done(); return; }

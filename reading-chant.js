@@ -307,6 +307,8 @@
     var controls = window.SolveFraming ? window.SolveFraming.arrivalControls({
       top: null, lower: btn, note: deps.note || null,
       muted: deps.muted, applies: deps.seatApplies,
+      hardMuted: deps.hardMuted, failed: deps.failed,
+      seatUnmute: deps.seatUnmute,
       locked: deps.locked
     }) : null;
     function phase() { return controls ? controls.phase() : 'none'; }

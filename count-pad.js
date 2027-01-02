@@ -185,6 +185,7 @@
       var b = el('button', isLive ? 'cq-key-live' : 'cq-key-small');
       if (d === '0') b.classList.add('cq-key-wide');
       b.type = 'button';
+      b.dataset.soundTap = '';
       b.dataset.digit = d;
       b.textContent = d;
       return b;
@@ -281,6 +282,7 @@
       var b = el('button', 'cq-key-live cq-key-act' +
         (hasPreview(cur) ? ' cq-armed' : ''));
       b.type = 'button';
+      b.dataset.soundTap = '';
       b.dataset.action = 'ok';
       b.setAttribute('aria-label', 'Guess this answer');
       b.innerHTML = '<svg class="lt-icon" aria-hidden="true" ' +

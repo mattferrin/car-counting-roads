@@ -244,6 +244,33 @@ function create(options){
     }, true);
   }
 
+  /* RULING A (Matt, 2027-01-01): under a kid (soft) mute,
+   * ANY tap on anything that would make noise with sound
+   * on un-mutes — answer keys included, one rule, no
+   * categories. The marker (data-sound-tap) is set at each
+   * sound-making control's builder; this ONE capture-phase
+   * arm runs the page's shared un-mute door (the
+   * controller's unmuteFromSing, passed in as
+   * options.unmuteForSoundTap) before the control's own
+   * handler, so the tap then makes its sound. The arm
+   * fires only in the soft-mute state itself: the parent's
+   * hard silence never un-mutes from a play surface
+   * (isSoundAllowed closes the arm), and with sound on
+   * there is nothing to un-mute. Pages that pass no door
+   * (Explore) carry no arm. */
+  if (typeof document !== 'undefined' && document.addEventListener &&
+      typeof options.unmuteForSoundTap === 'function') {
+    document.addEventListener('click', function (event) {
+      if (options.isSoundOn()) return;
+      if (options.isSoundAllowed && !options.isSoundAllowed()) return;
+      if (!event || !event.target ||
+          typeof event.target.closest !== 'function') return;
+      var marked = event.target.closest('[data-sound-tap]');
+      if (!marked || marked.disabled) return;
+      options.unmuteForSoundTap();
+    }, true);
+  }
+
   /* The silent prime: a one-sample buffer started on
    * the context inside the gesture — the belt-and-braces
    * unlock for builds where resume() alone lags starting

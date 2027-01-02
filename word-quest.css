@@ -241,7 +241,7 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
 .wq-krow { display: flex; gap: 4px; align-items: center; }
 
 .wq-key-live {
-  font: inherit; cursor: pointer; flex: none; width: 86px; height: 96px;
+  font: inherit; cursor: pointer; flex: 0 1 86px; min-width: 50px; height: 96px;
   color: var(--mh-ink);
   border: 3px solid var(--mh-ink); border-radius: 18px;
   font-size: 54px; font-weight: 800; padding: 0;
@@ -291,7 +291,7 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * lit letter in the word; no key wears a filled "current"
  * treatment. */
 .wq-key-small.wq-key-word {
-  flex: none; width: 86px; height: 96px;
+  flex: 0 1 86px; min-width: 50px; height: 96px;
   border-radius: 18px; font-size: 54px;
 }
 
@@ -299,24 +299,27 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * other rows: the ✓ submit at the Enter seat (below), and
  * the Enter is a full live-sized key (Matt, 2026-12-30: at
  * least as big as the blown-up letters, maybe a bit bigger).
- * Its size is funded by the row's minor keys and the row's
- * own span — the home row's gaps tighten to 2px and the
- * small keys' flex share absorbs what is left — never by
- * the blown-up keys below the size the crowded row landed
- * on in #321: in the home row alone they may give back a
- * little of their 86px (flex-shrink from that basis) when
- * the row is crowded, down to a structural 66px floor (the
- * min-width below), so the Enter key keeps a live key's
- * size and the row never overflows. In every state with
- * room they stand at the full 86px, exactly as the other
- * rows' keys do, and a preview standing or clearing never
- * changes any key's geometry — the live set, not the
- * preview, decides it. */
+ *
+ * Funding, one rule for every row (2027-01-01, measured on
+ * Matt's phone): the blown-up keys stand at their full
+ * 86px wherever the row has room, and in a crowded row
+ * they give back from that basis down to a 50px floor —
+ * the flex declared on .wq-key-live and .wq-key-word
+ * themselves, so no row can overflow on their account.
+ * The old shape funded only the home row (a 66px floor)
+ * and left the other rows' blown-up keys rigid: three of
+ * them in one row at phone width crushed the row's minor
+ * keys to nothing and pushed the row past the column —
+ * the home row's worst case (Caps + the Enter seat +
+ * three blown-up keys) came to 388px of minimum content
+ * in a 336px column. The Enter's own flex (0 1 118px,
+ * 72px floor, below) is the home row's other funder, the
+ * minor keys absorb what is left, and the home row's gaps
+ * stay tightened to 2px. A preview standing or clearing
+ * never changes any key's geometry — the live set, not
+ * the preview, decides it. The arithmetic is pinned in
+ * choice-width.test.cjs. */
 .wq-krow[data-row="asdfghjkl"] { gap: 2px; }
-.wq-krow[data-row="asdfghjkl"] .wq-key-live,
-.wq-krow[data-row="asdfghjkl"] .wq-key-small.wq-key-word {
-  flex: 0 1 86px; min-width: 66px;
-}
 
 .wq-mod {
   font: inherit; cursor: pointer; flex: none; width: 52px; height: 54px;

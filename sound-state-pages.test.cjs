@@ -2,9 +2,10 @@
 /* The TRUTHFUL SOUND STATE on the real pages (Matt,
  * 2026-12-30) — the page drives of sound-state.test.cjs's
  * promises, split out at the file cap: a failed essential
- * set on fresh entry renders the muted arrival BEFORE any
- * player interaction (icon off, no Start, no Hear again,
- * the sound-off note standing, progression working
+ * set on fresh entry renders the failed arrival BEFORE
+ * any player interaction (icon off, no Start, Hear again
+ * standing in its muted face as the recovery door — the
+ * two-silences rule, 2027-01-01 — progression working
  * silently into the next exercise, which is judged on its
  * own); a healthy set renders normally and the opening
  * song actually plays — a started, advancing source, not
@@ -76,8 +77,14 @@ async function countHealthy() {
 /* Partial failure — the song only — fails the WHOLE
  * exercise, before any player interaction. */
 async function countSongMissing() {
-  const dom = bootCount((url) => String(url).includes('lets-find-out-why')
-    ? Promise.resolve(notFound) : fakeFetch(url), { scenario: 'arrival' });
+  let songFetches = 0;
+  const dom = bootCount((url) => {
+    if (String(url).includes('lets-find-out-why')) {
+      songFetches++;
+      return Promise.resolve(notFound);
+    }
+    return fakeFetch(url);
+  }, { scenario: 'arrival' });
   const doc = dom.window.document;
   await until(() => doc.body.classList.contains('pattern-entry'),
     'song-missing: the pattern visit stands, silent');
@@ -88,14 +95,32 @@ async function countSongMissing() {
     '#lt-controls-sound-off', 'song-missing: the icon shows off');
   eq(doc.getElementById('chant-replay').hidden, true,
     'song-missing: NO Start for a song that isn\u2019t there');
-  eq(doc.getElementById('entry-replay').hidden, true,
-    'song-missing: no Hear again anywhere');
-  eq(doc.getElementById('entry-muted-note').hidden, false,
-    'song-missing: the sound-off note stands in the lower seat');
+  /* The two silences: a FAILED verdict is not the
+   * parent's silence — Hear again stands in its muted
+   * face as the recovery door, and the passive note
+   * stays down (the note is the hard silence's alone). */
+  eq(doc.getElementById('entry-replay').hidden, false,
+    'song-missing: Hear again stands under the failed verdict');
+  eq(doc.getElementById('entry-replay').classList.contains('ss-seat-muted'),
+    true, 'song-missing: the seat wears its muted face');
+  eq(doc.getElementById('entry-muted-note').hidden, true,
+    'song-missing: the passive note stays down under a failure');
   eq(dom.window.CountingQuest.arrivalState(), 'open',
     'song-missing: the arrival took the failed exit');
   eq(doc.getElementById('digit-zone').hidden, false,
     'song-missing: the exercise is open, silently');
+  /* The seat's press runs the recovery: the song is
+   * re-fetched (a genuine new attempt); still missing,
+   * the exercise re-judges failed and the seat stands
+   * honestly muted. */
+  const fetchesBefore = songFetches;
+  doc.getElementById('entry-replay').click();
+  await until(() => songFetches > fetchesBefore,
+    'song-missing: the seat press retries the load');
+  await until(() => toggleState(dom) === 'failed',
+    'song-missing: the unhealed recovery re-judges failed');
+  eq(doc.getElementById('entry-replay').classList.contains('ss-seat-muted'),
+    true, 'song-missing: the seat stands honestly muted after it');
   dom.window.close();
 }
 
@@ -147,8 +172,12 @@ async function countSuspended() {
     'suspended: the arrival took the failed exit');
   eq(doc.getElementById('chant-replay').hidden, true,
     'suspended: no Start — the top seat never stands');
-  eq(doc.getElementById('entry-muted-note').hidden, false,
-    'suspended: the sound-off note stands');
+  eq(doc.getElementById('entry-replay').hidden, false,
+    'suspended: Hear again stands in its muted face');
+  eq(doc.getElementById('entry-replay').classList.contains('ss-seat-muted'),
+    true, 'suspended: the seat wears its muted face');
+  eq(doc.getElementById('entry-muted-note').hidden, true,
+    'suspended: the passive note stays down under a failure');
   dom.window.close();
 }
 
@@ -284,10 +313,12 @@ async function wordLockedWindow() {
     'locked window: judged on the detector’s bound, not the song’s duration');
   eq(doc.getElementById('sound-toggle').dataset.soundState, 'failed',
     'locked window: the icon is off — NOT sound-on rendering');
-  eq(doc.getElementById('chant-replay').hidden, true,
-    'locked window: no Start — the top seat never stands');
-  eq(doc.getElementById('wq-muted-note').hidden, false,
-    'locked window: the sound-off note stands in its seat');
+  eq(doc.getElementById('chant-replay').hidden, false,
+    'locked window: Hear again stands in its muted face');
+  eq(doc.getElementById('chant-replay').classList.contains('ss-seat-muted'),
+    true, 'locked window: the seat wears its muted face');
+  eq(doc.getElementById('wq-muted-note').hidden, true,
+    'locked window: the passive note stays down under a failure');
   eq(doc.getElementById('word-equation').hidden, false,
     'locked window: the encounter is dealt, silently');
   dom.window.close();
@@ -301,10 +332,12 @@ async function wordSongMissing() {
   doc.getElementById('new-mystery').click();
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'word song-missing: the exercise judges failed');
-  eq(doc.getElementById('chant-replay').hidden, true,
-    'word song-missing: no Start for a song that isn\u2019t there');
-  eq(doc.getElementById('wq-muted-note').hidden, false,
-    'word song-missing: the sound-off note stands');
+  eq(doc.getElementById('chant-replay').hidden, false,
+    'word song-missing: Hear again stands in its muted face');
+  eq(doc.getElementById('chant-replay').classList.contains('ss-seat-muted'),
+    true, 'word song-missing: the seat wears its muted face');
+  eq(doc.getElementById('wq-muted-note').hidden, true,
+    'word song-missing: the passive note stays down under a failure');
   eq(doc.getElementById('word-equation').hidden, false,
     'word song-missing: the encounter is dealt, silently');
   /* Repro 13 (2026-12-30): the verdict is re-derived on
@@ -322,6 +355,8 @@ async function wordSongMissing() {
     'word song-missing: the note retires on the heal');
   eq(doc.getElementById('chant-replay').hidden, false,
     'word song-missing: Hear again returns on the heal');
+  eq(doc.getElementById('chant-replay').classList.contains('ss-seat-muted'),
+    false, 'word song-missing: the muted face retires on the heal');
   dom.window.close();
 }
 

@@ -199,4 +199,56 @@ ok(!/opacity:\s*0?\.\d+/.test(previewRule),
 ok(!/var\(--mh-muted\)/.test(previewRule),
   'entry preview: the entered digits are not muted — dimmed reads as unavailable');
 
+/* ---- Word keyboard: the blown-up keys fund their rows
+ * (Matt's device, via the VCR chat, 2027-01-01): on the
+ * encoding screens the three live choice keys render
+ * hugely enlarged in their true QWERTY places — that IS
+ * the design (the choices blow up in place; every other
+ * letter stays small for exploration) — but at phone
+ * width the rows could not pay for them: the top and
+ * bottom rows' blown-up keys were rigid (flex: none at
+ * 86px), the home row's funding floor was 66px, and the
+ * home row's worst case (Caps 52 + the Enter seat + three
+ * blown-up keys, the fish digraph's s/d/f) measured 388px
+ * of minimum content in a 336px column at 360px wide —
+ * the minor keys crushed to 0px wide (a, g, h, j, k, l
+ * invisible) and the row pushed past the column, at
+ * 360/320 past the viewport itself. The fix is one
+ * funding rule on the blown-up keys themselves, every
+ * row alike: flex from the 86px basis down to a floor,
+ * with the Enter's own flex as the home row's other
+ * funder. Pinned here as arithmetic over the declared
+ * measures, like everything in this suite. */
+const liveRule = rule(wq, '.wq-key-live');
+const wordRule = rule(wq, '.wq-key-small.wq-key-word');
+const blownFlex = (decl, m) => {
+  const hit = /flex: 0 1 (\d+)px/.exec(decl);
+  assert.ok(hit, m);
+  return Number(hit[1]);
+};
+eq(blownFlex(liveRule, 'live keys: shrinkable from their basis'), 86,
+  'live keys: the basis is the historical 86px — full size wherever the row has room');
+eq(blownFlex(wordRule, 'word keys: shrinkable from their basis'), 86,
+  'word keys: the basis is the historical 86px');
+const blownFloor = px(liveRule, /min-width: (\d+)px/, 'live keys: a floor is declared');
+eq(px(wordRule, /min-width: (\d+)px/, 'word keys: a floor is declared'), blownFloor,
+  'blown-up keys: one floor for both kinds — one funding rule, every row');
+const submitRule = rule(wq, '.wq-submit');
+eq(blownFlex(submitRule, 'submit: shrinkable from its basis'), 118,
+  'submit: the basis is its historical 118px seat');
+const submitFloor = px(submitRule, /min-width: (\d+)px/, 'submit: a floor is declared');
+const modRule = rule(wq, '.wq-mod');
+const modW = px(modRule, /width: (\d+)px/, 'mod keys: width declared');
+const krowGap = px(rule(wq, '.wq-krow'), /gap: (\d+)px/, 'keyboard rows: gap declared');
+const homeGap = px(rule(wq, '.wq-krow[data-row="asdfghjkl"]'), /gap: (\d+)px/, 'home row: its tightened gap is declared');
+for (const viewport of [320, 360, 390, 430]) {
+  const column = columnAt(viewport);
+  ok(3 * blownFloor + 9 * krowGap <= column,
+    'word keyboard at ' + viewport + 'px: the top row\u2019s worst case (three blown-up keys at their floor, nine gaps) fits the column');
+  ok(modW + submitFloor + 3 * blownFloor + 10 * homeGap <= column,
+    'word keyboard at ' + viewport + 'px: the home row\u2019s worst case (Caps + the Enter at its floor + three blown-up keys at theirs) fits the column');
+  ok(modW + 3 * blownFloor + 7 * krowGap <= column,
+    'word keyboard at ' + viewport + 'px: the bottom row\u2019s worst case (Shift + three blown-up keys at their floor) fits the column');
+}
+
 console.log('choice-width.test.cjs: ' + checks + ' checks passed');

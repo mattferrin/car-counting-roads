@@ -77,8 +77,9 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
 {
   const wordRule = /\.wq-key-small\.wq-key-word \{([^}]*)\}/.exec(wqCss);
   ok(wordRule, 'decode keys: the word-key rule exists');
-  ok(wordRule[1].includes('width: 86px') && wordRule[1].includes('height: 96px'),
-    'decode keys: word keys take the live keys\' size (86x96) — prominence by size');
+  ok(wordRule[1].includes('flex: 0 1 86px') && wordRule[1].includes('min-width: 50px') &&
+     wordRule[1].includes('height: 96px'),
+    'decode keys: word keys take the live keys\' size — the 86px flex basis at 96px tall, prominence by size, funded to a 50px floor before any row can overflow (the one funding rule, 2027-01-01)');
   ok(!wordRule[1].includes('background') && !wordRule[1].includes('color') &&
      !wordRule[1].includes('box-shadow'),
     'decode keys: the word-key rule paints nothing — the shared live face shows through');

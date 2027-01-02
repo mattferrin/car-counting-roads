@@ -537,12 +537,21 @@ body #celebrate-banner.show:has(> .qc-sing) > :is(.new-mystery, #review-next).sh
  * visit, the finished boards, the celebration). It wears NO
  * standing invitation: the quiet face rests plain. The two
  * moving states are the truth of the song, not decoration:
- * while the song really plays the notes are filled and the
- * icon breathes on the family's own pulse rhythm; at the
+ * while the song really plays the kid wears the stop square
+ * and the label reads Stop (the stop face — a shape change,
+ * not a fill change; filled-vs-outline notes did not read
+ * as stop on device, Matt 2027-01-01) and the icon breathes
+ * on the family's own pulse rhythm; at the
  * two lesson-completion seats a single invitation pulse
- * marks the completion moment, then rests. Absence while
- * sound is off/failed is a class (qc-sing-absent), so an
- * owner's parking (hidden) composes instead of fighting. */
+ * marks the completion moment, then rests. Absence is a
+ * class (qc-sing-absent), so an owner's parking (hidden)
+ * composes instead of fighting — and absence is now the
+ * parent's hard silence only: under a soft mute or a
+ * failed verdict the button stands in its muted face
+ * (the icon dimmed flat, in the sound-off rendering's
+ * language; the button's own raised white face and label
+ * stay, because the tap is live — it un-mutes or retries
+ * and then sings). */
 .qc-sing {height:44px; box-sizing:border-box; padding:0 15px 0 11px;
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
   font-family:inherit;
@@ -559,6 +568,7 @@ body #celebrate-banner.show:has(> .qc-sing) > :is(.new-mystery, #review-next).sh
 .qc-sing:active {box-shadow:var(--pc-pressed,0 2px 0 #66777d)}
 .qc-sing.qc-sing-singing {box-shadow:var(--pc-raised,0 5px 0 #66777d,0 7px 10px rgba(35,63,84,.12)),
   0 2.5px 0 2px #f2b23466, inset 0 0 0 2.5px #f2b23466}
+.qc-sing.qc-sing-muted svg {opacity:.45; filter:grayscale(1)}
 .qc-sing.qc-sing-singing svg {animation:qc-sing-breathe 1.5s ease-in-out infinite}
 @keyframes qc-sing-breathe {
   0%,100% {transform:scale(1)}

@@ -22,10 +22,11 @@
  *   - the hidden SVG <symbol> definitions each quest page
  *     carries for BOTH worlds (nothing renders until a <use>
  *     references one — this suite pins the uses, not the defs);
- *   - the startup-recovery Back: a plain text link by contract
+ *   - the startup-recovery Back: a plain link by contract
  *     (startup-resilience.test.cjs pins its exact markup — it
  *     is the surface for when nothing else ran, and it carries
- *     no artwork of either world).
+ *     no artwork of either world: its badge is the standard
+ *     Back arrow, the same on every page).
  * Run: NODE_PATH=<jsdom> node theme-leak-guard.test.cjs */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
