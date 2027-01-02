@@ -2754,6 +2754,18 @@
        * shows the fresh pattern alone, and the
        * exercise-page box stays display-only, row alone. */
       if (visit) main.appendChild(patternPlayControls(play, view, pickUsed));
+      /* Content or nothing (Matt's pentagon report,
+       * 2027-01-01, root-caused by the Shapes build): a
+       * non-visit transcription with an EMPTY sequence —
+       * the slot settled at a submit while the pattern
+       * row still stands empty (no proposal, no icons,
+       * no stash: a cycle's first exercise) — appends no
+       * area at all. The shelf's CSS guard hides a shelf
+       * with no pattern-active; appending a contentless
+       * one defeated it, and the seated shelf stood as a
+       * visible empty cream strip for the whole praise
+       * and chant window until the party re-seated it. */
+      if (!visit && !seq.childElementCount) return false;
       (shelf._building || shelf).appendChild(area);
       if (visit) positionPatternUndo(area, play);
       return true;
