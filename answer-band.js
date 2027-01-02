@@ -147,6 +147,34 @@
     });
   }
 
+  /* The picture scatter: the answered word's own picture,
+   * scattered around the line — the Word twin of the shape
+   * scatter above (Matt, 2027-01-01: after the answer on
+   * the stage-4 page, cats at various angles in a subdued
+   * colour across the question box's foot). The slots are
+   * pic-sized (bigger than the shape glyphs — a picture
+   * must read at a glance) and each carries its own turn,
+   * riding on the svg itself: the settle animation owns
+   * the station span's transform, so the angle lives on
+   * the artwork. Sizes and offsets keep every cat inside
+   * the band's strip. */
+  var PIC_SLOTS = [
+    { f: 0.05, dy: -6, s: 26, turn: -14 }, { f: 0.14, dy: 7, s: 20, turn: 9 },
+    { f: 0.23, dy: -9, s: 34, turn: -22 }, { f: 0.33, dy: 4, s: 22, turn: 16 },
+    { f: 0.43, dy: -3, s: 30, turn: -7 }, { f: 0.54, dy: 8, s: 20, turn: 20 },
+    { f: 0.64, dy: -7, s: 32, turn: -11 }, { f: 0.74, dy: 5, s: 22, turn: 13 },
+    { f: 0.84, dy: -4, s: 28, turn: -18 }, { f: 0.93, dy: 6, s: 24, turn: 7 }
+  ];
+  function picStations(svg) {
+    return PIC_SLOTS.map(function (slot, i) {
+      return { html: svg.replace('<svg',
+          '<svg style="transform: rotate(' + slot.turn + 'deg)"'),
+        cls: 'ab-shape', xFrac: slot.f,
+        dy: slot.dy, size: slot.s, fill: SHAPE_STONE[i % SHAPE_STONE.length],
+        delay: i * 70 };
+    });
+  }
+
   function lineSvg(pathCls, w, h) {
     var NS = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(NS, 'svg');
@@ -257,6 +285,7 @@
     numberStations: numberStations,
     letterStations: letterStations,
     shapeStations: shapeStations,
+    picStations: picStations,
     NUM_U: NUM_U, ALPHA_U: ALPHA_U
   };
 })();
