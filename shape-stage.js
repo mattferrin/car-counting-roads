@@ -331,54 +331,48 @@
   }
 
   /* ---------- the shape string ----------
-   * A decorative scatter of the TARGET shape in varied
-   * sizes across the background of the question area —
-   * Shapes' entry in the game's decorative-string language
-   * (Counting's number ribbon, Word's alphabet line). It
-   * began (2026-12-31) as a seven-glyph string across the
-   * bar; Matt (2027-01-01) asked for the asked shape
-   * SCATTERED across the question area, so the slot table
-   * is now a true scatter: twelve glyphs spread over the
-   * host's whole area, sizes varied, each turned a few
-   * degrees off upright (the turn rides the item's svg via
-   * --sqrot, so the landing's transform animation on the
-   * item itself can never eat it). ONE uniform rule for
-   * all nine shapes: this constant slot table (left %,
-   * top %, size px, turn deg) never changes; only the
-   * glyph does, drawn from the bank's one SVG builder, so
-   * a star scatter and a heart scatter are built exactly
-   * as a circle scatter is. Hosts follow the question —
-   * with ONE declared variant by direction (Matt,
+   * The question area's two decoration hosts (the bar's
+   * #sq-string, the display zone's #sq-string-display)
+   * and the scatter that used to stand in them. It began
+   * (2026-12-31) as a seven-glyph string of the TARGET
+   * shape across the bar — Shapes' entry in the game's
+   * decorative-string language (Counting's number ribbon,
+   * Word's alphabet line) — and Matt (2027-01-01) asked
+   * for the asked shape SCATTERED across the question
+   * area: twelve glyphs spread over the host's whole area
+   * on this constant slot table (left %, top %, size px,
+   * turn deg — the turn rides the item's svg via --sqrot,
+   * so a transform animation on the item itself can never
+   * eat it), ONE uniform rule for all nine shapes, only
+   * the glyph changing, drawn from the bank's one SVG
+   * builder. The ASKING scatter is now REMOVED in both
+   * directions, by two rulings. Find-shape first (Matt,
    * 2027-01-01: "apply it after they answer, not
-   * before"): the ASKING scatter is dealt in find-name
-   * only. In find-shape the choices are pictures and the
+   * before" — the choices there are pictures and the
    * prompt names the target, so a pre-answer backdrop of
-   * the target's glyph is a picture key — the child can
-   * match the choice that looks like the backdrop instead
-   * of recognising the shape — so find-shape's question
-   * area stands EMPTY while asking, and the scatter's
-   * only home on that page is the landing below. In
-   * find-name the answer is a word and the backdrop
-   * echoes the QUESTION — the pictured shape, already
-   * displayed big in the display zone the scatter crosses
-   * — so it adds nothing the question does not already
-   * show and cannot point at any chip; it stays (the
-   * Shapes owner's judgement, put to Matt via the VCR
-   * chat 2027-01-01 — the one open judgement on this
-   * mechanism; if he overrules, render deals nothing in
-   * either direction). The landing flourish is dealt in
-   * BOTH directions, each in its own host: the question
-   * BAR for find-shape, the DISPLAY ZONE for find-name
+   * the target's glyph is a picture key: a child can match
+   * the choice that looks like the backdrop instead of
+   * recognising the shape). Then find-name (Matt,
+   * 2027-01-02, overruling the Shapes owner's
+   * keep-judgement — which had held that find-name's
+   * backdrop only echoes the pictured question while the
+   * answer is a word: the pre-answer scatter is an
+   * outlier, and a future consistent scatter design is a
+   * separate, uncommissioned piece). So render deals
+   * NOTHING while asking: both hosts stand empty in both
+   * directions, and the scatter's only home in Shapes is
+   * the LANDING below — the flourish is dealt in BOTH
+   * directions, each in its own band seat, the bar's band
+   * for find-shape, the display zone's band for find-name
    * (whose pictured shape IS the question, so its scatter
    * crosses the zone behind it instead of stacking a
    * second pictured question in the bar above the real
-   * one). Exactly one host is filled per state; the other
-   * is emptied. Decoration only: fill-only paint
-   * (the page sheet hides the outline segments and point
-   * markers in string context), aria-hidden hosts,
-   * pointer-events none, no animation, and the copied svg
-   * carries no accessible name. Split here at
-   * shape-quest.js's size cap, as this file itself was.
+   * one). Decoration only: fill-only paint (the page
+   * sheet hides the outline segments and point markers in
+   * string context), aria-hidden hosts, pointer-events
+   * none, no animation, and the copied svg carries no
+   * accessible name. Split here at shape-quest.js's size
+   * cap, as this file itself was.
    * deps: { $, el(tag, cls), svgFor(shape) }. */
   function createShapeString(deps) {
     var $ = deps.$;
@@ -411,25 +405,19 @@
         window.AnswerBand.clear($('sq-band'));
         window.AnswerBand.clear($('sq-band-name'));
       }
-      /* The asking scatter's declared variant (see the
-       * header): find-name's display zone only. Find-shape
-       * renders the emptied hosts — no target glyph stands
-       * anywhere in its question area before the answer. */
-      if (dir !== 'find-name' || !displayHost || !shape) return;
-      var svg = deps.svgFor(shape)
-        .replace(' role="img"', '')
-        .replace(/ aria-label="[^"]*"/, '');
-      SLOTS.forEach(function (slot) {
-        var item = deps.el('span', 'sq-string-item');
-        paint(item, slot, svg);
-        displayHost.appendChild(item);
-      });
+      /* The asking scatter is removed in BOTH directions
+       * (see the header: find-shape by the 2027-01-01
+       * picture-key ruling, find-name by the 2027-01-02
+       * outlier ruling): render deals nothing while
+       * asking — the emptied hosts above are the whole
+       * asking state, and the scatter's only home is the
+       * landing below. (shape and dir stay in the
+       * signature: the controller's call is unchanged.) */
     }
     /* The landing moment: when the correct answer lands,
-     * the flourish is dealt in BOTH directions (in
-     * find-name the asking scatter gives way to it; in
-     * find-shape the question area stood empty while
-     * asking, per the variant above). It began (Matt,
+     * the flourish is dealt in BOTH directions (the
+     * question area stood empty while asking in both —
+     * the asking scatter is removed, per the header). It began (Matt,
      * 2026-12-31) as gray circles, his own proposal for
      * the landing; his 2027-01-01 refinement carried the
      * answered shape in shades of gold across this
@@ -453,10 +441,12 @@
        * band's meandering line, in the streams' neutral
        * stone dress, in a band beneath the question's
        * content — the bar's band for find-shape, the
-       * display zone's band for find-name. The asking
-       * scatter above is untouched: it is the question's
-       * own backdrop, and it gives way here exactly as
-       * it gave way to the sprinkle before. */
+       * display zone's band for find-name. The landing is
+       * the scatter's only home now: the asking scatter
+       * that once stood in the string hosts is removed in
+       * both directions (see the header), so nothing gives
+       * way here — the band opens on the empty question
+       * area, exactly as it did over the sprinkle before. */
       var seat = $(dir === 'find-name' ? 'sq-band-name' : 'sq-band');
       if (!seat) return;
       var svg = deps.svgFor(shape)
