@@ -427,13 +427,26 @@ function headers() {
       ok(h.includes(rule), 'headers: immutable rule for ' + rule);
     }
   }
-  ok((h.match(/immutable/g) || []).length === 16,
-    'headers: the four hashed-sprite rules plus the twelve ?h=-addressed asset rules (six extensions x two slices) are immutable (Option G)');
+  ok((h.match(/Cache-Control: public, max-age=31536000, immutable/g) || []).length === 10,
+    'headers: the four hashed-sprite rules plus the six ?h=-addressed asset rules are immutable (Option G)');
+  // One /*.<ext> splat covers both slices (a splat matches "/"
+  // too); a duplicate /test/*.<ext> rule would join a second
+  // identical immutable value onto every /test/ asset.
+  for (const ext of ['js', 'css', 'png', 'svg', 'ico', 'webmanifest']) {
+    ok(h.includes('/*.' + ext + '\n  Cache-Control: public, max-age=31536000, immutable'),
+      'headers: immutable splat rule for ?h= assets: *.' + ext);
+    ok(!h.includes('/test/*.' + ext),
+      'headers: no duplicate /test/ splat rule for *.' + ext);
+  }
   ok(h.includes('Cache-Control: public, max-age=31536000, immutable'),
     'headers: sprites are cached for a year, immutably (the name is the version)');
   for (const swRule of ['/sw.js', '/test/sw.js']) {
-    ok(h.includes(swRule + '\n  Cache-Control: no-store'),
-      'headers: the worker script itself is no-store: ' + swRule);
+    // The detach must come with the rule: /*.js also matches sw.js,
+    // and joined values would serve "immutable, no-store" instead
+    // of exactly no-store (matching rules run in pattern byte
+    // order, so /*.js applies first and the detach removes it).
+    ok(h.includes(swRule + '\n  ! Cache-Control\n  Cache-Control: no-store'),
+      'headers: the worker script itself is exactly no-store: ' + swRule);
   }
   for (const song of SONGS) {
     ok(!h.includes(song), 'headers: no cache rule names the song ' + song +
