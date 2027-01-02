@@ -100,11 +100,6 @@
   padding: 10px 0 2px;
   position: relative;
 }
-/* Find-name's answer band takes the display zone's whole
- * second row, beneath the pictured shape (answer-band.js
- * paints it at the landing; the seat is roomless until
- * then). */
-.sq-display .answer-band { flex: 0 0 100%; }
 /* The pictured shape stands ABOVE its string. */
 .sq-display-art { position: relative; z-index: 1; }
 .sq-display[hidden] { display: none !important; }

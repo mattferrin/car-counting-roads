@@ -268,20 +268,29 @@ function promptStands(doc, label) {
 }
 
 /* The landing flourish, standing after the correct submit: twelve items of the ANSWERED shape
- * scattered around the shared answer band's line, in the direction's own band seat — the
- * bar's seat for find-shape, the display zone's seat for find-name (Matt's answered-boxes
- * audition, 2027-01-02, superseding the 2027-01-01 gold ruling for the landing: the flourish
+ * scattered around the shared answer band's line, in the ONE band seat both directions share —
+ * the bar's seat, inside the question box, beneath the complete question (Matt's answered-boxes
+ * audition, 2027-01-02, for the band itself; his seat verdict the same day supersedes the
+ * audition's find-name seat: the band belongs underneath where the question was asked, inside
+ * the white box as one complete unit — never underneath the pictured shape's display piece,
+ * where find-name's own display-zone seat stood until this fix retired it: the flourish
  * carries the shape the child just answered — for a non-circle target the glyph must be the
  * target's own, the pictured shape's glyph — in the streams' neutral stone dress, and both
  * scatter hosts stand empty: the band is the landing's only home now). The gold pins this
  * replaces are superseded by the same ruling that changed the code, exactly as the gray
  * stand-in pins of 2026-12-31 were superseded before them. */
 function landingStands(doc, seatSel, label) {
-  const otherSeat = seatSel === '#sq-band' ? '#sq-band-name' : '#sq-band';
   const items = [...doc.querySelectorAll(seatSel + ' .ab-shape')];
   eq(items.length, 12, label + ': the landing flourish stands twelve items in its band seat');
-  eq(doc.querySelectorAll(otherSeat + ' .ab-shape').length, 0,
-    label + ': the other direction\u2019s seat stands empty at landing');
+  eq(doc.querySelectorAll('#display-zone .answer-band').length, 0,
+    label + ': no band seat stands in the display zone — the band never sits under the pictured shape');
+  eq(doc.querySelectorAll('#display-zone .ab-shape').length, 0,
+    label + ': no landing item stands in the display zone at landing');
+  const seatEl = doc.querySelector(seatSel);
+  ok(seatEl.closest('.eqbar') !== null,
+    label + ': the band seat stands inside the question box');
+  ok((doc.getElementById('eq-prompt').compareDocumentPosition(seatEl) & 4) !== 0,
+    label + ': the band stands beneath the question, inside its box');
   eq(doc.querySelectorAll('#sq-string .sq-string-item').length +
     doc.querySelectorAll('#sq-string-display .sq-string-item').length, 0,
     label + ': both scatter hosts stand empty at landing — the band is its only home');
@@ -428,7 +437,7 @@ async function hearingFindName() {
   await wrongSubmit(rec, w2, 'find-name: the second wrong submit');
   await completes(rec, tap, target, 'find-name');
   /* After the answer the chips go on speaking, exactly as before it. */
-  await settledBoard(rec, tap, [w1, target, w2], null, 'find-name post-correct'); landingStands(doc, '#sq-band-name', 'find-name settled');
+  await settledBoard(rec, tap, [w1, target, w2], null, 'find-name post-correct'); landingStands(doc, '#sq-band', 'find-name settled');
   oneHearAgain(doc, 'find-name: settled');
   dom.window.close();
 }
