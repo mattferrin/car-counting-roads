@@ -147,16 +147,21 @@ function assertContract(out, label, theme) {
     assertFlags(nr.play, ['addition', 'cancellation'],
       `${label} needsResolution.play`);
   }
-  /* The app's own reliance: a normalized config re-normalizes to
-   * itself, as a value and as stored JSON, and survives the
-   * save/load round-trip — with the one structural exception the
-   * redesign declares: a whole-record saveConfig preserves the
-   * STORED theme by construction (the field's only writer is
-   * Parental Settings' saveTheme), so the saved record carries
-   * the standing stored theme, never the draft's. */
+  /* The app's own reliance: a normalized config re-normalizes
+   * to itself, as a value and as stored JSON. */
   assert.deepEqual(P.normalizeConfig(out), out, `${label}: idempotent`);
   assert.deepEqual(P.normalizeConfig(JSON.stringify(out)), out,
     `${label}: idempotent via JSON`);
+  assertRoundTrip(out, label);
+}
+
+/* The save/load round-trip the app relies on — with the one
+ * structural exception the redesign declares: a whole-record
+ * saveConfig preserves the STORED theme by construction (the
+ * field's only writer is Parental Settings' saveTheme), so the
+ * saved record carries the standing stored theme, never the
+ * draft's, and loadConfig returns exactly that record. */
+function assertRoundTrip(out, label) {
   const saved = P.saveConfig('/', 'default', out, storage);
   assert.deepEqual(saved, { ...out, theme: STORED_THEME },
     `${label}: saveConfig preserves the stored theme, writes everything else`);

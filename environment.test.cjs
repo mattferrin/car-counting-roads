@@ -3,29 +3,22 @@
  * and the canonical pages render Classic E everywhere (Berry Star and
  * the /aliya/ runtime swap are gone; the old /ayan/ and /aliya/ paths
  * resolve to the production environment and the default profile).
- * /test/ is pure staging and renders exactly like production.
- * Titles carry no environment marker anywhere. Each page is booted with
- * only its inline scripts running (jsdom never loads the external scripts
- * without resources:'usable'), so this is the page exactly as it first
- * paints. The quest pages also resolve their profile at first paint
- * (window.__questProfile) from the serving path alone: always
- * 'default' — a stored profile choice is never honoured. Quest pages
- * start behind the static initial-presentation gate with no mode
- * picker.
- *
- * The landing gate is index.html and nothing else: the header and the
- * Start button (the splash is never shown), and below them the
- * collapsed Parental settings parent configuration — never the game cards,
- * no level cards, no profile picker or text links anywhere. The
- * config is deliberately not on games.html, where the kids are; the
- * game list only reads it and shows enabled modes/operations. The
- * game list lives on games.html, and the Explore board on
- * free-play.html; no page the child can reach links back to the
- * gate. Start forwards to games.html; the forward decision is
- * recorded as window.__gateForward, because jsdom cannot perform the
- * location.replace itself. The gate is themed from the stored parent
- * configuration — and with none stored it paints no world at all:
- * there is no default world (theme-consistency redesign).
+ * /test/ is pure staging and renders exactly like production. Titles
+ * carry no environment marker anywhere. Each page is booted with only
+ * its inline scripts running, so this is the page exactly as it first
+ * paints; the quest pages resolve their profile at first paint
+ * (window.__questProfile) from the serving path alone — always
+ * 'default', a stored profile choice is never honoured — and start
+ * behind the static initial-presentation gate with no mode picker.
+ * The landing gate is index.html and nothing else: header, Start
+ * button (the splash is never shown), collapsed Parental settings —
+ * never game cards, level cards, or a profile picker. The config is
+ * deliberately not on games.html; the game list only reads it and
+ * shows enabled modes/operations. No page the child can reach links
+ * back to the gate. Start forwards to games.html, recorded as
+ * window.__gateForward (jsdom cannot perform the location.replace).
+ * The gate is themed from the stored parent configuration — with
+ * none stored it paints no world: there is no default world.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -36,8 +29,8 @@ const PAGES = ['index.html', 'games.html', 'addition-quest.html', 'cancellation-
 const ENVS = [
   { path: '', mermaid: 'classic-e-mermaid.png', label: 'production', profile: 'default' },
   { path: '/test', mermaid: 'classic-e-mermaid.png', label: 'test', profile: 'default' },
-  // The retired kid environments: their old paths now resolve to the
-  // production environment, the default profile and Classic E.
+  // The retired kid environments resolve to production, the
+  // default profile and Classic E.
   { path: '/ayan', mermaid: 'classic-e-mermaid.png', label: 'legacy /ayan/', profile: 'default' },
   { path: '/aliya', mermaid: 'classic-e-mermaid.png', label: 'legacy /aliya/', profile: 'default' },
 ];
@@ -46,17 +39,12 @@ let activeVt = null; // virtual time, installed in beforeParse below
 const sleep = (ms) => activeVt.advance(ms);
 
 function boot(page, envPath, query = '', storedProfile, storedLevel, seed) {
-  /* Boot the ASSEMBLED first paint (the assembler's resolver
-   * inline applied to the source), exactly as the deploy
-   * serves it: since the theme-consistency redesign the source
-   * page carries only the resolver token, and its first-paint
-   * profile/world resolution lives in that inlined script. */
+  /* Boot the ASSEMBLED first paint (resolver inlined, as the
+   * deploy serves it): the source page carries only the token. */
   const html = require('./scripts/assemble-pages.cjs').themeResolverInline(
     fs.readFileSync(path.join(__dirname, page), 'utf8'), __dirname);
-  // The kid-route splash calls location.replace after ~1.5s; jsdom
-  // cannot navigate, so that surfaces as a jsdomError. The gate
-  // records the decision as window.__gateForward instead — swallow
-  // the noise here and assert on the record.
+  // The kid-route splash's location.replace surfaces as a
+  // jsdomError in jsdom — swallow it and assert on __gateForward.
   const vc = new VirtualConsole();
   vc.on('jsdomError', () => {});
   const dom = new JSDOM(html, {
@@ -67,13 +55,10 @@ function boot(page, envPath, query = '', storedProfile, storedLevel, seed) {
       // Inline first-paint scripts (kid splash ~1.5s) run on the
       // virtual clock; sleep() advances it explicitly.
       activeVt = installVirtualTime(window);
-      if (storedProfile !== undefined) {
-        window.localStorage.setItem('quest-profile:/test/', storedProfile);
-      }
+      if (storedProfile !== undefined) window.localStorage.setItem('quest-profile:/test/', storedProfile);
       if (seed) seed(window);
       if (storedLevel !== undefined) {
-        const levelKey = envPath === '/test' ? 'quest-level:/test/' : 'quest-level:/';
-        window.localStorage.setItem(levelKey, storedLevel);
+        window.localStorage.setItem(envPath === '/test' ? 'quest-level:/test/' : 'quest-level:/', storedLevel);
       }
     },
   });
@@ -138,9 +123,7 @@ function mermaidRefs(d) {
   // The merged first-paint script applies the visit's theme from
   // the parent configuration alone, behind the initial gate;
   // ?theme= is dead as a theme input (theme-consistency
-  // redesign) — a link naming the other world changes nothing —
-  // and no path forces a theme any more (the /aliya/ mermaids
-  // force is gone with the kid environments).
+  // redesign), and no path forces a theme any more.
   const seedConfig = (key, theme) => (w) => {
     w.localStorage.setItem(key, JSON.stringify({ version: 2, theme }));
   };
@@ -162,9 +145,8 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  // First-paint profile is environment-only: a stored /test/ choice
-  // is never honoured, and every profile starts behind the same
-  // initial gate with no mode picker.
+  // First-paint profile is environment-only: a stored /test/
+  // choice is never honoured; every profile starts gated.
   for (const game of ['addition', 'cancellation']) {
     for (const storedProfile of ['aliya', 'ayan', 'mermaids']) {
       const stored = boot(`${game}-quest.html`, '/test', '', storedProfile, undefined,
@@ -192,8 +174,7 @@ function mermaidRefs(d) {
     legacy.window.close();
     const unresolved = boot(`${game}-quest.html`, '/test', '', undefined, undefined, (w) => {
       w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
-        { quest: { addition: true, cancellation: false },
-          play: { addition: false, cancellation: true } }));
+        { quest: { addition: true, cancellation: false }, play: { addition: false, cancellation: true } }));
     });
     assert.equal(unresolved.window.document.querySelector('#mode-picker'), null,
       `${game}: unresolved legacy config has no picker at first paint`);
@@ -203,8 +184,7 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  // The quest pages load profiles.js so game code can call
-  // QuestProfiles.getProfile(window.__questProfile).
+  // The quest pages load profiles.js for QuestProfiles.getProfile.
   for (const game of ['addition', 'cancellation']) {
     const html = fs.readFileSync(path.join(__dirname, `${game}-quest.html`), 'utf8');
     assert(html.includes('<script src="profiles.js?v=1" defer></script>'),
@@ -215,8 +195,8 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  // The gate is index.html only: it holds no game cards and no board.
-  // The game list lives on games.html; the board on free-play.html.
+  // The gate holds no game cards and no board; the list is
+  // games.html, the board free-play.html.
   {
     const gateHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
     assert(!gateHtml.includes('Pick a game'), 'gate: no game-list header');
@@ -239,9 +219,8 @@ function mermaidRefs(d) {
 
   // The game-selection page: two game cards in markup (hidden
   // until games.js applies the parent configuration) — ONE
-  // unified Solve (Matt, 2026-12-29: never two Solve cards)
-  // and Explore — theme-only links, no picker, no switcher,
-  // no link back to the gate.
+  // unified Solve (never two Solve cards) and Explore —
+  // world-silent links, no picker, no link back to the gate.
   {
     const dom = boot('games.html', '');
     const d = dom.window.document;
@@ -264,8 +243,8 @@ function mermaidRefs(d) {
     checks++;
   }
 
-  // There is no profile picker on the gate anywhere: no element, no
-  // text links, and nothing writes a profile choice.
+  // No profile picker on the gate: no element, no text links,
+  // and nothing writes a profile choice.
   for (const envPath of ['', '/test', '/ayan', '/aliya']) {
     const dom = boot('index.html', envPath);
     const d = dom.window.document;
@@ -279,27 +258,20 @@ function mermaidRefs(d) {
   for (const storedProfile of ['ayan', 'aliya']) {
     // A stale stored kid profile on /test/ changes nothing: the
     // General Start gate shows, no splash — and no world is
-    // painted, because no world is configured and a stale
-    // profile neither forces one nor conjures a default
-    // (theme-consistency redesign: no answer never means cars).
+    // painted (none is configured; no answer never means cars).
     const dom = boot('index.html', '/test', '', storedProfile);
     const d = dom.window.document;
-    assert.equal(d.querySelector('#gate-start-wrap').hidden, false,
-      `gate /test/ stale ${storedProfile}: Start still shown`);
-    assert.equal(d.querySelector('#gate-splash').hidden, true,
-      `gate /test/ stale ${storedProfile}: no kid splash`);
+    assert.equal(d.querySelector('#gate-start-wrap').hidden, false, `gate /test/ stale ${storedProfile}: Start still shown`);
+    assert.equal(d.querySelector('#gate-splash').hidden, true, `gate /test/ stale ${storedProfile}: no kid splash`);
     assert.equal(d.body.dataset.theme, undefined, `gate /test/ stale ${storedProfile}: gate paints no world before a parent chooses one`);
-    assert.equal(dom.window.__gateForward, undefined,
-      `gate /test/ stale ${storedProfile}: nothing has moved forward yet`);
+    assert.equal(dom.window.__gateForward, undefined, `gate /test/ stale ${storedProfile}: nothing has moved forward yet`);
     dom.window.close();
     checks++;
   }
 
-  // The General gate: Start button plus collapsed Parental settings, themed
-  // by the stored configuration (cars here) with that world's art.
-  // Start forwards to games.html at once. A
-  // stored legacy level migrates to its range in the configuration
-  // (parent-settings rendering is covered by level-picker.test.cjs);
+  // The General gate: Start plus collapsed Parental settings,
+  // themed by the stored configuration (cars here). A stored
+  // legacy level migrates to its range in the configuration;
   // ?level= never overrides anything.
   {
     const dom = boot('index.html', '', '?level=big', undefined, undefined,
@@ -340,8 +312,7 @@ function mermaidRefs(d) {
     // The retired kid paths render the general gate: header and Play
     // shown, splash never shown, Classic E gate art. They resolve
     // to the production environment, so the production
-    // configuration themes them — the path itself chooses no
-    // world (no mermaid force at /aliya).
+    // configuration themes them — the path chooses no world.
     const dom = boot('index.html', envPath, '', undefined, undefined,
       seedConfig('quest-config:/:default', 'cars'));
     const d = dom.window.document;
@@ -367,15 +338,11 @@ function mermaidRefs(d) {
 
 
   // Parental settings disclosure on the gate (index.html, every
-  // environment): below Start — a first-ever visit (no stored
-  // setup) opens it once on its own — one shared
-  // configuration (operations, modes, independent answers,
-  // dual-handle range). It is deliberately NOT on games.html — the
-  // parent config lives on the first page, not where the kids are;
-  // the game list only reads the stored config and renders enabled
-  // modes/operations. Writing the config touches only the
-  // env+profile localStorage key — sessionStorage (the victory
-  // session) is never touched.
+  // environment): below Start — a first-ever visit opens it once
+  // on its own — one shared configuration (operations, modes,
+  // independent answers, dual-handle range). Deliberately NOT on
+  // games.html; writing it touches only the env+profile
+  // localStorage key — sessionStorage is never touched.
   {
     const gateHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
     assert(gateHtml.includes('<details class="parent-settings" id="parental-settings"><summary>') &&
@@ -407,9 +374,8 @@ function mermaidRefs(d) {
       const w = dom.window;
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
       for (const f of ['profiles.js', 'quest-range.js', 'theme-switch.js', 'dual-range.js', 'parent-settings.js',
-        'subject-badges.js', 'reading-words.js', 'counting-bank.js',
-        'settings-ui-kit.js', 'theme-vocab.js', 'counting-settings-ui.js', 'settings-op-sections.js', 'shapes-settings-ui.js', 'solve-session.js', 'parent-games.js',
-        'word-quest-settings.js']) {
+        'subject-badges.js', 'reading-words.js', 'counting-bank.js', 'settings-ui-kit.js', 'theme-vocab.js',
+        'counting-settings-ui.js', 'settings-op-sections.js', 'shapes-settings-ui.js', 'solve-session.js', 'parent-games.js', 'word-quest-settings.js']) {
         w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
       }
       return dom;
@@ -418,19 +384,17 @@ function mermaidRefs(d) {
       const dom = boot('games.html', envPath, '', undefined, undefined, seed);
       const w = dom.window;
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-      for (const f of ['profiles.js', 'word-quest-settings.js',
-        'solve-session.js', 'games.js']) {
+      for (const f of ['profiles.js', 'word-quest-settings.js', 'solve-session.js', 'games.js']) {
         w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
       }
       return dom;
     };
     const visibleCards = (d) => [...d.querySelectorAll('[data-card]')]
-      .filter((c) => !c.hidden)
-      .map((c) => [c.dataset.card, c.querySelector('h2').textContent]);
+      .filter((c) => !c.hidden).map((c) => [c.dataset.card, c.querySelector('h2').textContent]);
     const opBox = (d, op) => d.querySelector(`[data-operation="${op}"]`);
     const storedCfg = (w, key) => JSON.parse(w.localStorage.getItem(key));
-    // General gate (test env): new defaults, using Parental settings never
-    // forwards, Start still forwards afterwards.
+    // General gate (test env): new defaults; using Parental
+    // settings never forwards by itself.
     {
       const dom = loadGate('/test');
       const d = dom.window.document;
@@ -470,8 +434,7 @@ function mermaidRefs(d) {
       d.querySelector('[data-cat-toggle="counting"]').click();
       assert.deepEqual(storedCfg(dom.window, 'quest-config:/test/:default').modes,
         { guided: true, free: true },
-        'gate: subject changes never rewrite the game toggles — and the ' +
-        'last subject (Counting) refuses to turn off');
+        'gate: subject changes never rewrite the game toggles; the last subject refuses to turn off');
       assert.equal(d.querySelector('[data-cat-note="counting"]').hidden, false,
         'gate: the refusal shows at the Counting toggle');
       d.querySelector('[data-cat-toggle="words"]').click();
@@ -483,17 +446,15 @@ function mermaidRefs(d) {
       assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true, 'gate: its stored toggle is kept under the unavailability');
       d.querySelector('[data-cat-toggle="arithmetic"]').click();
       assert.equal(d.querySelector('[data-game-toggle="explore"]').disabled, false, 'gate: Explore\u2019s toggle is live again with Arithmetic back');
-      /* No world has been chosen yet in this drive, and every
-       * settings write above was a whole-record save — which
-       * never writes the theme — so Play still cannot forward:
-       * the gate asks first (theme-consistency redesign). */
+      /* No world chosen yet in this drive, and whole-record
+       * saves never write the theme — so Play cannot forward. */
       assert.equal(storedCfg(dom.window, 'quest-config:/test/:default').theme, null,
         'gate: whole-record settings saves never write the theme');
       d.querySelector('#gate-start').click();
       assert.equal(dom.window.__gateForward, undefined,
         'gate: Start does not forward while no world is chosen');
-      /* The parent chooses a world on the toggle — the theme
-       * field's only writer — and only then does Start move. */
+      /* The parent chooses a world on the toggle (the theme's
+       * only writer) — and only then does Start move. */
       d.querySelector('.world-choice[data-theme="cars"]').click();
       assert.equal(storedCfg(dom.window, 'quest-config:/test/:default').theme, 'cars',
         'gate: the world toggle writes the theme (saveTheme)');
@@ -513,18 +474,17 @@ function mermaidRefs(d) {
         'games: defaults show the one unified Solve card and the Explore card');
       const questCard = d.querySelector('[data-card="solve"]');
       assert.equal(questCard.querySelector('[data-solve-subtitle]').textContent, 'Puzzles with numbers.',
-        'games: the Solve card carries the subtitle composed from the default enabled subjects — the fuller description lives in Parental Settings');
+        'games: the Solve card subtitle is composed from the default enabled subjects');
       assert([...questCard.querySelectorAll('.choose-world')]
         .every((a) => a.textContent.trim() === 'Play' && a.querySelector('.choose-play')),
         'games: entry buttons are artwork + Play + triangle, no theme name');
       assert([...questCard.querySelectorAll('.choose-world')]
         .every((a) => a.getAttribute('href') === 'addition-quest.html'),
-        'games: mixed Quest links enter addition-quest.html carrying no theme — the world resolves from the configuration at the target');
+        'games: mixed Quest links enter addition-quest.html carrying no theme');
       dom.window.close();
     }
-    // Games reflect the shared config: the subjects derive the
-    // list (Words only → Solve alone; no subjects → no games),
-    // and an unresolved config forwards to the gate.
+    // Games reflect the shared config (Words only → Solve alone;
+    // no subjects → no games; unresolved → the gate).
     {
       const dom = loadGames('/test', (w) => {
         w.localStorage.setItem('quest-config:/test/:default', JSON.stringify(
@@ -571,9 +531,8 @@ function mermaidRefs(d) {
         'games: unresolved legacy config forwards to the landing page');
       dom.window.close();
     }
-    // Production gate: the splash never shows, the done-hint stays
-    // hidden on the general route, opening Parental settings never
-    // forwards, and config writes the production key only.
+    // Production gate: no splash, done-hint hidden, settings
+    // never forward, config writes the production key only.
     {
       const dom = loadGate('');
       const d = dom.window.document;
@@ -607,9 +566,8 @@ function mermaidRefs(d) {
         'gate /: Play forwards after the parent chooses a world');
       dom.window.close();
     }
-    // Config isolation on the game list: production reads the
-    // production key; a stored subtraction-only config shows
-    // Subtraction Quest + Play.
+    // Config isolation: production reads the production key; a
+    // subtraction-only config shows its Solve and Explore.
     {
       const dom = loadGames('', (w) => {
         w.localStorage.setItem('quest-config:/:default', JSON.stringify(
