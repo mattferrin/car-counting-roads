@@ -314,12 +314,14 @@ const pending = [];
 const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 pending.push((async () => {
   // PIG at its middle: the I's SOUND (ih) is the gate's
-  // silent one — the chant is whole / whole — so the
-  // correct tap sounds NOTHING (a tap speaks the sound, and
-  // ih has none: canonical or silent); the preview still
-  // stands. The SUBMIT speaks the letter's NAME, leading
-  // the completion — no silent submits, and the name is
-  // never the sound.
+  // silent one — the chant is whole / whole. A tap speaks
+  // the letter's NAME (the encoding standard), so the
+  // correct tap sounds the name i — the silent letter is
+  // the standard's clearest case: its sound stays silent
+  // everywhere, its name is what a tap can say. The
+  // preview still stands. The SUBMIT speaks the letter's
+  // NAME too, leading the completion — no silent submits,
+  // and the name is never the sound.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=pig-middle');
   const doc = start(dom);
@@ -327,25 +329,28 @@ pending.push((async () => {
     played.length >= 2, 'the PIG chant completes and the keys are up');
   deep(played.slice(-2), ['audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
     'uniform taps: PIG chants whole / whole — the ih middle stays silent');
-  const base = played.length;
+  let base = played.length;
   keyByLetter(doc, 'i').click();
-  await new Promise((r) => setTimeout(r, 150));
-  eq(played.length, base, 'uniform taps: the ih tap is silent — ih has no clip');
+  await until(() => played.length > base, 'the i tap sounds its name');
+  eq(played[base], 'audio/boy/letter-name-i.mp3',
+    'uniform taps: the I tap speaks its NAME — ih the sound stays silent, the name does not');
   eq(doc.querySelector('.wq-preview-letter').textContent, 'i',
-    'uniform taps: the silent tap still stands as the preview');
+    'uniform taps: the tap still stands as the preview');
+  base = played.length;
   doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 5, 'the correct response plays');
-  deep(played.slice(base), ['audio/boy/letter-name-i.mp3',
-      'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
-      'audio/girl/word-pig.mp3', 'audio/boy/word-pig.mp3'],
-    'uniform submits: the correct I speaks its NAME, leading the praise and the wholes');
+  deep(played.slice(base), ['audio/girl/letter-name-i.mp3',
+      'audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3',
+      'audio/boy/word-pig.mp3', 'audio/girl/word-pig.mp3'],
+    'uniform submits: the correct I speaks its NAME, leading the praise and the wholes (the tap’s name took the page’s one alternation step, so the submit’s name leads from the other voice)');
   ok(!played.some((p) => p.includes('letter-sound-ih')),
     'uniform taps: no ih sound sounds anywhere — the name is not the sound');
   dom.window.close();
 })());
 pending.push((async () => {
   // Stage 4, PIG letter by letter: each tap speaks its
-  // letter's sound (the I tap is silent — ih); each landed
+  // letter's NAME (the I's name included — its sound is
+  // the silent one); each landed
   // letter's name leads the next unit's chant, and the final
   // letter's name leads the completion sequence.
   const { dom, played } = bootClips(
@@ -356,8 +361,8 @@ pending.push((async () => {
   let base = played.length;
   keyByLetter(doc, 'p').click();
   await until(() => played.length > base, 'the p tap sounds');
-  eq(played[base], 'audio/boy/letter-sound-puh.mp3',
-    'uniform taps: the P tap speaks its sound');
+  eq(played[base], 'audio/boy/letter-name-p.mp3',
+    'uniform taps: the P tap speaks its NAME');
   base = played.length;
   doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 3, 'the advance chant plays');
@@ -366,26 +371,28 @@ pending.push((async () => {
     'uniform submits: P lands speaking its name, leading the I unit\u2019s chant (whole / whole)');
   base = played.length;
   keyByLetter(doc, 'i').click();
-  await new Promise((r) => setTimeout(r, 150));
-  eq(played.length, base, 'uniform taps: the stage-4 I tap is silent — ih again');
+  await until(() => played.length > base, 'the stage-4 i tap sounds its name');
+  eq(played[base], 'audio/boy/letter-name-i.mp3',
+    'uniform taps: the stage-4 I tap speaks its NAME — ih again, named not sounded');
+  base = played.length;
   doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 5, 'the advance chant plays');
-  deep(played.slice(base), ['audio/boy/letter-name-i.mp3',
-      'audio/girl/word-pig.mp3', 'audio/boy/letter-sound-guh.mp3',
-      'audio/girl/letter-sound-guh.mp3', 'audio/boy/word-pig.mp3'],
-    'uniform submits: I lands speaking its name, leading the G unit\u2019s chant');
+  deep(played.slice(base), ['audio/girl/letter-name-i.mp3',
+      'audio/boy/word-pig.mp3', 'audio/girl/letter-sound-guh.mp3',
+      'audio/boy/letter-sound-guh.mp3', 'audio/girl/word-pig.mp3'],
+    'uniform submits: I lands speaking its name, leading the G unit\u2019s chant (voices flipped from the pre-standard pin — the tap’s name now takes an alternation step)');
   base = played.length;
   keyByLetter(doc, 'g').click();
   await until(() => played.length > base, 'the g tap sounds');
-  eq(played[base], 'audio/girl/letter-sound-guh.mp3',
-    'uniform taps: the G tap speaks its sound');
+  eq(played[base], 'audio/boy/letter-name-g.mp3',
+    'uniform taps: the G tap speaks its NAME');
   base = played.length;
   doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 7, 'the correct response plays');
-  deep(played.slice(base), ['audio/boy/letter-name-g.mp3',
-      'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
-      'audio/girl/word-pig.mp3', 'audio/boy/letter-sound-guh.mp3',
-      'audio/girl/letter-sound-guh.mp3', 'audio/boy/word-pig.mp3'],
+  deep(played.slice(base), ['audio/girl/letter-name-g.mp3',
+      'audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3',
+      'audio/boy/word-pig.mp3', 'audio/girl/letter-sound-guh.mp3',
+      'audio/boy/letter-sound-guh.mp3', 'audio/girl/word-pig.mp3'],
     'uniform submits: G lands speaking its name, leading the completion sequence');
   dom.window.close();
 })());
@@ -395,10 +402,10 @@ pending.push((async () => {
   // amendment, 2027-01-01 — the Count keypad model): 'sh'
   // renders one seat per letter, the asked seat gold with
   // its '?', the waiting seat smaller and unquestioned.
-  // Tapping S stands it in its seat (sss sounds) and the
-  // '?' moves to H's seat on the tap itself — no submit
-  // between the letters. Tapping H stands it too (huh
-  // sounds). ONE submit judges the pair: the finishing
+  // Tapping S stands it in its seat (its name sounds)
+  // and the '?' moves to H's seat on the tap itself — no
+  // submit between the letters. Tapping H stands it too
+  // (its name sounds). ONE submit judges the pair: the finishing
   // H's name leads the completion and the pair reveals
   // as the one sound shh.
   const { dom, played } = bootClips(
@@ -423,8 +430,8 @@ pending.push((async () => {
   let base = played.length;
   live('s').click();
   await until(() => played.length > base, 'the s sound sounds');
-  eq(played[base], 'audio/girl/letter-sound-sss.mp3',
-    'digraph entry: the S tap speaks its own sound (sss — the key is the letter S, not the unit sh)');
+  eq(played[base], 'audio/girl/letter-name-s.mp3',
+    'digraph entry: the S tap speaks its NAME (the key is the letter S, not the unit sh — and no tap previews a sound)');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'digraph entry: half a grapheme entered is not a completion');
   eq(seatQ().length, 2,
@@ -440,8 +447,8 @@ pending.push((async () => {
   base = played.length;
   live('h').click();
   await until(() => played.length > base, 'the h sound sounds');
-  ok(played[base].endsWith('letter-sound-huh.mp3'),
-    'digraph entry: the H tap speaks its own sound');
+  ok(played[base].endsWith('letter-name-h.mp3'),
+    'digraph entry: the H tap speaks its NAME');
   eq(doc.getElementById('wq-submit').hidden, false,
     'digraph entry: the ✓ arms when every seat stands filled');
   base = played.length;

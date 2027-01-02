@@ -23,9 +23,10 @@ pending.push((async () => {
   // CAKE at its middle (Matt's own report: the far key said
   // nothing, another said something — the correct key was
   // the silent one). A wrong neighbour's tap speaks its
-  // sound and previews it; its SUBMIT speaks its name as it
-  // greys. The correct A's tap speaks ay; its submit speaks
-  // its name, leading the completion sequence.
+  // NAME and previews it; its SUBMIT speaks its name as it
+  // greys. The correct A's tap speaks its name too (the
+  // sound ay belongs to the submit, where it arrives in
+  // the completion sequence the name leads).
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=cake-middle');
   const doc = start(dom);
@@ -44,8 +45,8 @@ pending.push((async () => {
    * the chant's lead flip carries into the taps — the wrong
    * tap is boy-led because the girl led the chant. (Two
    * flip-flops once made this tap girl-led regardless.) */
-  eq(played[base], 'audio/boy/letter-sound-sss.mp3',
-    'uniform taps: a wrong tap speaks the letter\u2019s sound');
+  eq(played[base], 'audio/boy/letter-name-s.mp3',
+    'uniform taps: a wrong tap speaks the letter\u2019s NAME');
   eq(wrong.disabled, false, 'uniform taps: the wrong tap locks nothing');
   eq(doc.querySelector('.wq-preview-letter').textContent, wrong.dataset.letter,
     'uniform taps: the wrong tap stands as the preview');
@@ -74,8 +75,8 @@ pending.push((async () => {
   const base2 = played.length;
   keyByLetter(doc, 'a').click();
   await until(() => played.length > base2, 'the A tap sounds');
-  eq(played[base2], 'audio/boy/letter-sound-ay.mp3',
-    'uniform taps: the correct A tap speaks the unit\u2019s sound, ay');
+  eq(played[base2], 'audio/boy/letter-name-a.mp3',
+    'uniform taps: the correct A tap speaks its NAME — ay is the submit\u2019s, not the tap\u2019s');
   const base3 = played.length;
   doc.getElementById('wq-submit').click();
   await until(() => played.length >= base3 + 8, 'the correct response plays');

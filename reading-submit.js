@@ -355,11 +355,19 @@
       } else if (upper) {
         cur.preview.upper = true;
       }
-      var sound = (cur.letterIdx === 0 &&
-          (letter === unit.g ||
-            (cur.rival && letter === cur.rival.rivalLetter)))
-        ? unit.sound : deps.letterSound(letter);
-      deps.speakSound(sound);
+      /* A pre-answer tap speaks the letter's NAME, never
+       * its sound (the encoding standard, Matt's MELON
+       * ruling 2027-01-02, confirming the Sounds→Letters
+       * settlement): the mapping this hunt tests is
+       * sound→letter, so a sound-speaking tap hands over
+       * the tested mapping — a child can tap around,
+       * listen, and match, demonstrating no knowledge.
+       * The name confirms which letter she picked without
+       * giving away what it says; the sound belongs to
+       * the submit and the praise, where it arrives in
+       * full. (The settled board above keeps its sounds:
+       * the answer there is already demonstrated.) */
+      deps.speakName(letter);
       deps.renderEquation(false);
       deps.syncSubmit();
       deps.syncMods();
@@ -370,7 +378,8 @@
     }
     /* A multi-letter unit is ENTERED, not previewed
      * (Matt's amendment, 2027-01-01 — the Count keypad
-     * model: digits enter one at a time, each tap speaking,
+     * model: digits enter one at a time, each tap speaking
+     * the letter's name (the standard in hear() above),
      * and one submit judges the whole): the tap stands the
      * letter in its seat, the asked '?' moves to the next
      * seat on the tap itself, and cur.entered — judged whole
@@ -394,10 +403,12 @@
         entered.push({ letter: letter, upper: upper });
       }
       cur.letterIdx = entered.length;
-      var entrySound = (seatIdx === 0 &&
-          (cur.rival && letter === cur.rival.rivalLetter))
-        ? unit.sound : deps.letterSound(letter);
-      deps.speakSound(entrySound);
+      /* A pair entry's tap speaks the letter's NAME too
+       * (the same standard as the single-letter path
+       * above): neither letter's tap previews a sound,
+       * and the grapheme's one sound belongs to the
+       * reveal and the submit, never to a tap. */
+      deps.speakName(letter);
       if (entered.length < unit.g.length && deps.reveal) deps.reveal();
       deps.renderEquation(false);
       deps.syncSubmit();
