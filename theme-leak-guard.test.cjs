@@ -33,7 +33,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM } = require('jsdom');
+const { JSDOM, VirtualConsole } = require('jsdom');
 const assembler = require('./scripts/assemble-pages.cjs');
 const { ENTRIES } = require('./theme-exception-registry.cjs');
 
@@ -58,8 +58,18 @@ const CONFIG_KEY = {
  * deferred script is loaded. Seeds land in beforeParse, before
  * any page script can read storage. */
 function bootPaint(file, url, seed) {
+  /* The no-answer boots (seed.quiet) exist to prove the gate
+   * forward: jsdom cannot perform the navigation, so its
+   * "not implemented" report would only be noise next to the
+   * recorded decision — the environment.test.cjs idiom: give
+   * those boots a VirtualConsole that swallows jsdomError and
+   * assert on window.__themeForward, the resolver's record.
+   * Configured boots keep the default console, fully trapped. */
+  const vc = seed && seed.quiet ? new VirtualConsole() : undefined;
+  if (vc) vc.on('jsdomError', () => {});
   const dom = new JSDOM(assembled(file), {
     url, runScripts: 'dangerously', pretendToBeVisual: true,
+    virtualConsole: vc,
     beforeParse(window) {
       if (seed && seed.config !== undefined) {
         const env = url.includes('/test/') ? '/test/' : '/';
@@ -121,10 +131,10 @@ for (const file of PAINT_PAGES) {
   // No answer serves no world: nothing painted, gate forward
   // recorded. (Acceptance 3's unit half.)
   for (const [label, seed] of [
-    ['absent config', {}],
-    ['corrupt config', { config: '{corrupt' }],
-    ['unknown world', { config: JSON.stringify({ theme: 'purple' }) }],
-    ['unset theme (fresh setup)', { config: JSON.stringify({ theme: null }) }]
+    ['absent config', { quiet: true }],
+    ['corrupt config', { config: '{corrupt', quiet: true }],
+    ['unknown world', { config: JSON.stringify({ theme: 'purple' }), quiet: true }],
+    ['unset theme (fresh setup)', { config: JSON.stringify({ theme: null }), quiet: true }]
   ]) {
     dom = bootPaint(file, 'https://mathachoo.com/test/' + file, seed);
     eq(dom.window.__theme, null,
@@ -285,15 +295,21 @@ for (const theme of ['mermaids', 'cars']) {
      worldsCss.includes('body[data-theme="mermaids"] .choose-world.cars'),
     'picker: first-paint CSS hides the non-configured world\'s Play link');
   for (const theme of ['mermaids', 'cars']) {
-    const dom = new JSDOM(gamesHtml, {
-      url: 'https://mathachoo.com/test/games.html', runScripts: 'dangerously' });
-    const w = dom.window;
     const cfg = { version: 2, theme,
       operations: { addition: true, cancellation: true },
       modes: { guided: true, free: true },
       wordQuest: JSON.parse(JSON.stringify(SETTINGS)) };
-    w.localStorage.setItem(CONFIG_KEY['/test/'], JSON.stringify(cfg));
-    w.localStorage.setItem(CONFIG_KEY['/'], JSON.stringify(cfg));
+    /* The configuration lands in beforeParse, before the
+     * resolver's first paint reads it — seeding after
+     * construction would leave the resolver nothing to read
+     * and the page would forward to the gate. */
+    const dom = new JSDOM(gamesHtml, {
+      url: 'https://mathachoo.com/test/games.html', runScripts: 'dangerously',
+      beforeParse(window) {
+        window.localStorage.setItem(CONFIG_KEY['/test/'], JSON.stringify(cfg));
+        window.localStorage.setItem(CONFIG_KEY['/'], JSON.stringify(cfg));
+      } });
+    const w = dom.window;
     for (const src of cardScripts) w.eval(src);
     eq(w.document.querySelector('[data-card="count-quest"]'), null,
       'card (' + theme + '): no separate Count card stands — one Solve only');

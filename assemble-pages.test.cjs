@@ -766,7 +766,16 @@ function assembleTwo(srcDir, outDir, shas) {
       ['https://example.test/cancellation-quest.html', 'classic-e-mermaid.png', SHA_A, ''],
     ]) {
       const dom = new JSDOM(fs.readFileSync(path.join(outReal, sub, 'cancellation-quest.html'), 'utf8'),
-        { url, runScripts: 'dangerously' });
+        { url, runScripts: 'dangerously',
+          /* A configured device: the assembled page's resolver
+           * reads the parent configuration at first paint; with
+           * no world configured it would forward to the gate
+           * (theme-consistency redesign) instead of painting. */
+          beforeParse(window) {
+            const env = url.includes('/test/') ? '/test/' : '/';
+            window.localStorage.setItem('quest-config:' + env + ':default',
+              JSON.stringify({ version: 2, theme: 'cars' }));
+          } });
       const d = dom.window.document;
       const refs = [...d.querySelectorAll('image')].map((el) => el.getAttribute('href'))
         .concat([...d.querySelectorAll('img')].map((el) => el.getAttribute('src')))
@@ -798,7 +807,11 @@ function assembleTwo(srcDir, outDir, shas) {
       assert.equal(gd.querySelector('[data-level]'), null, 'assembled test gate: no level cards');
       testGate.window.close();
       const testGames = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'games.html'), 'utf8'),
-        { url: 'https://example.test/test/games.html', runScripts: 'dangerously' });
+        { url: 'https://example.test/test/games.html', runScripts: 'dangerously',
+          beforeParse(window) {
+            window.localStorage.setItem('quest-config:/test/:default',
+              JSON.stringify({ version: 2, theme: 'cars' }));
+          } });
       const td = testGames.window.document;
       assert.equal(td.querySelectorAll('article.choose-game').length, 2, 'assembled test games: two game cards in markup — the one unified Solve and Explore');
       assert([...td.querySelectorAll('article.choose-game')].every((c) => c.hidden),

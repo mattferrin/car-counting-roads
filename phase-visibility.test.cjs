@@ -52,8 +52,12 @@ for (const game of ['addition', 'cancellation']) {
     assert(!js.includes(forbidden), game + ': controller has no ' + forbidden);
     assert(!css.includes(forbidden), game + ': stylesheet has no ' + forbidden);
   }
-  assert(html.includes('<body data-theme="cars" class="quest-initializing">'),
+  assert(html.includes('<body class="quest-initializing">'),
     game + ': static initial gate class');
+  assert(!/<body[^>]*data-theme/.test(html),
+    game + ': no world is pre-stamped in the static body — the ' +
+    'resolver stamps the configured world at first paint, and ' +
+    'no configured world means no stamp (theme-consistency redesign)');
   assert(html.includes('<div class="page" inert>'),
     game + ': speculative page starts inert');
   assert(js.includes("var chosenMode = 'normal';"),

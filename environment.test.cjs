@@ -24,7 +24,8 @@
  * gate. Start forwards to games.html; the forward decision is
  * recorded as window.__gateForward, because jsdom cannot perform the
  * location.replace itself. The gate is themed from the stored parent
- * configuration (cars by default).
+ * configuration — and with none stored it paints no world at all:
+ * there is no default world (theme-consistency redesign).
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -45,7 +46,13 @@ let activeVt = null; // virtual time, installed in beforeParse below
 const sleep = (ms) => activeVt.advance(ms);
 
 function boot(page, envPath, query = '', storedProfile, storedLevel, seed) {
-  const html = fs.readFileSync(path.join(__dirname, page), 'utf8');
+  /* Boot the ASSEMBLED first paint (the assembler's resolver
+   * inline applied to the source), exactly as the deploy
+   * serves it: since the theme-consistency redesign the source
+   * page carries only the resolver token, and its first-paint
+   * profile/world resolution lives in that inlined script. */
+  const html = require('./scripts/assemble-pages.cjs').themeResolverInline(
+    fs.readFileSync(path.join(__dirname, page), 'utf8'), __dirname);
   // The kid-route splash calls location.replace after ~1.5s; jsdom
   // cannot navigate, so that surfaces as a jsdomError. The gate
   // records the decision as window.__gateForward instead — swallow
@@ -129,20 +136,27 @@ function mermaidRefs(d) {
   }
 
   // The merged first-paint script applies the visit's theme from
-  // ?theme= alone, behind the initial gate; no path forces a theme
-  // any more (the /aliya/ mermaids force is gone with the kid
-  // environments).
+  // the parent configuration alone, behind the initial gate;
+  // ?theme= is dead as a theme input (theme-consistency
+  // redesign) — a link naming the other world changes nothing —
+  // and no path forces a theme any more (the /aliya/ mermaids
+  // force is gone with the kid environments).
+  const seedConfig = (key, theme) => (w) => {
+    w.localStorage.setItem(key, JSON.stringify({ version: 2, theme }));
+  };
   for (const game of ['addition', 'cancellation']) {
-    const dom = boot(`${game}-quest.html`, '/test', '?theme=mermaids&a=47&b=26');
+    const dom = boot(`${game}-quest.html`, '/test', '?theme=cars&a=47&b=26',
+      undefined, undefined, seedConfig('quest-config:/test/:default', 'mermaids'));
     const d = dom.window.document;
-    assert.equal(d.body.dataset.theme, 'mermaids', `${game}: first-paint theme follows ?theme=`);
+    assert.equal(d.body.dataset.theme, 'mermaids', `${game}: first-paint theme follows the configuration, not ?theme=`);
     assert.equal(d.querySelector('#mode-picker'), null, `${game}: no mode picker`);
     assert(d.body.classList.contains('quest-initializing'), `${game}: initial gate closed at first paint`);
     assert(d.querySelector('.page').hasAttribute('inert'), `${game}: speculative page inert at first paint`);
     dom.window.close();
-    const cars = boot(`${game}-quest.html`, '/aliya', '?theme=cars&a=47&b=26');
+    const cars = boot(`${game}-quest.html`, '/aliya', '?theme=mermaids&a=47&b=26',
+      undefined, undefined, seedConfig('quest-config:/:default', 'cars'));
     const cd = cars.window.document;
-    assert.equal(cd.body.dataset.theme, 'cars', `${game}: legacy /aliya/ no longer forces the mermaid theme over ?theme=cars`);
+    assert.equal(cd.body.dataset.theme, 'cars', `${game}: legacy /aliya/ serves the configured cars — no mermaid force, and ?theme=mermaids is ignored`);
     assert.equal(cd.querySelector('#mode-picker'), null, `${game}: no mode picker at legacy /aliya/ either`);
     cars.window.close();
     checks++;
@@ -153,11 +167,12 @@ function mermaidRefs(d) {
   // initial gate with no mode picker.
   for (const game of ['addition', 'cancellation']) {
     for (const storedProfile of ['aliya', 'ayan', 'mermaids']) {
-      const stored = boot(`${game}-quest.html`, '/test', '?theme=cars', storedProfile);
+      const stored = boot(`${game}-quest.html`, '/test', '', storedProfile, undefined,
+        seedConfig('quest-config:/test/:default', 'cars'));
       assert.equal(stored.window.__questProfile, 'default',
         `${game}: /test/ ignores stored ${storedProfile}`);
       assert.equal(stored.window.document.body.dataset.theme, 'cars',
-        `${game}: /test/ stored ${storedProfile} does not force a theme`);
+        `${game}: /test/ stored ${storedProfile} does not force a theme — the configuration serves cars`);
       assert.equal(stored.window.document.querySelector('#mode-picker'), null,
         `${game}: new general setup has no picker at first paint`);
       assert(stored.window.document.body.classList.contains('quest-initializing'),
@@ -263,14 +278,17 @@ function mermaidRefs(d) {
   }
   for (const storedProfile of ['ayan', 'aliya']) {
     // A stale stored kid profile on /test/ changes nothing: the
-    // General Start gate shows, themed cars, no splash.
+    // General Start gate shows, no splash — and no world is
+    // painted, because no world is configured and a stale
+    // profile neither forces one nor conjures a default
+    // (theme-consistency redesign: no answer never means cars).
     const dom = boot('index.html', '/test', '', storedProfile);
     const d = dom.window.document;
     assert.equal(d.querySelector('#gate-start-wrap').hidden, false,
       `gate /test/ stale ${storedProfile}: Start still shown`);
     assert.equal(d.querySelector('#gate-splash').hidden, true,
       `gate /test/ stale ${storedProfile}: no kid splash`);
-    assert.equal(d.body.dataset.theme, 'cars', `gate /test/ stale ${storedProfile}: gate is themed cars`);
+    assert.equal(d.body.dataset.theme, undefined, `gate /test/ stale ${storedProfile}: gate paints no world before a parent chooses one`);
     assert.equal(dom.window.__gateForward, undefined,
       `gate /test/ stale ${storedProfile}: nothing has moved forward yet`);
     dom.window.close();
@@ -278,12 +296,14 @@ function mermaidRefs(d) {
   }
 
   // The General gate: Start button plus collapsed Parental settings, themed
-  // cars with car art. Start forwards to games.html at once. A
+  // by the stored configuration (cars here) with that world's art.
+  // Start forwards to games.html at once. A
   // stored legacy level migrates to its range in the configuration
   // (parent-settings rendering is covered by level-picker.test.cjs);
   // ?level= never overrides anything.
   {
-    const dom = boot('index.html', '', '?level=big');
+    const dom = boot('index.html', '', '?level=big', undefined, undefined,
+      seedConfig('quest-config:/:default', 'cars'));
     const d = dom.window.document;
     assert.equal(d.querySelector('#gate-title').textContent, 'Mathachoo!', 'gate /: heading');
     assert.equal(d.querySelector('#gate-header p:not(.version-tag-wrap), #gate-sub'), null,
@@ -318,8 +338,12 @@ function mermaidRefs(d) {
   }
   for (const envPath of ['/ayan', '/aliya']) {
     // The retired kid paths render the general gate: header and Play
-    // shown, splash never shown, Classic E gate art.
-    const dom = boot('index.html', envPath);
+    // shown, splash never shown, Classic E gate art. They resolve
+    // to the production environment, so the production
+    // configuration themes them — the path itself chooses no
+    // world (no mermaid force at /aliya).
+    const dom = boot('index.html', envPath, '', undefined, undefined,
+      seedConfig('quest-config:/:default', 'cars'));
     const d = dom.window.document;
     assert.equal(d.querySelector('[data-level]'), null, `gate ${envPath}: no level cards`);
     assert.equal(d.querySelector('#gate-start-wrap').hidden, false, `gate ${envPath}: Play button shows`);
@@ -327,7 +351,8 @@ function mermaidRefs(d) {
     assert.equal(d.querySelector('#gate-header').hidden, false, `gate ${envPath}: the chooser header shows`);
     const splash = d.querySelector('#gate-splash');
     assert(splash && splash.hidden === true, `gate ${envPath}: the splash never shows`);
-    assert.equal(d.body.dataset.theme, 'cars', `gate ${envPath}: themed cars like production`);
+    assert.equal(d.body.dataset.theme, 'cars', `gate ${envPath}: themed by the production configuration, like production — the path forces no world of its own`);
+    assert.equal(d.querySelector('#gate-art-mermaids').hasAttribute('hidden'), true, `gate ${envPath}: mermaid art not forced on`);
     assert.equal(d.querySelector('#splash-title').textContent, 'Mathachoo!', `gate ${envPath}: splash heading carries no profile variation`);
     assert.equal(dom.window.localStorage.getItem('quest-level:/test/'), null, `gate ${envPath}: no level choice is written`);
     assert(d.querySelector('.parent-settings'), `gate ${envPath}: Parental settings configuration present`);
@@ -381,7 +406,7 @@ function mermaidRefs(d) {
       const dom = boot('index.html', envPath, '', undefined, undefined, seed);
       const w = dom.window;
       w.sessionStorage.setItem('victory-session-sentinel', 'untouched');
-      for (const f of ['profiles.js', 'quest-range.js', 'dual-range.js', 'parent-settings.js',
+      for (const f of ['profiles.js', 'quest-range.js', 'theme-switch.js', 'dual-range.js', 'parent-settings.js',
         'subject-badges.js', 'reading-words.js', 'counting-bank.js',
         'settings-ui-kit.js', 'theme-vocab.js', 'counting-settings-ui.js', 'settings-op-sections.js', 'shapes-settings-ui.js', 'solve-session.js', 'parent-games.js',
         'word-quest-settings.js']) {
@@ -458,9 +483,23 @@ function mermaidRefs(d) {
       assert.equal(d.querySelector('[data-game-toggle="explore"]').checked, true, 'gate: its stored toggle is kept under the unavailability');
       d.querySelector('[data-cat-toggle="arithmetic"]').click();
       assert.equal(d.querySelector('[data-game-toggle="explore"]').disabled, false, 'gate: Explore\u2019s toggle is live again with Arithmetic back');
+      /* No world has been chosen yet in this drive, and every
+       * settings write above was a whole-record save — which
+       * never writes the theme — so Play still cannot forward:
+       * the gate asks first (theme-consistency redesign). */
+      assert.equal(storedCfg(dom.window, 'quest-config:/test/:default').theme, null,
+        'gate: whole-record settings saves never write the theme');
+      d.querySelector('#gate-start').click();
+      assert.equal(dom.window.__gateForward, undefined,
+        'gate: Start does not forward while no world is chosen');
+      /* The parent chooses a world on the toggle — the theme
+       * field's only writer — and only then does Start move. */
+      d.querySelector('.world-choice[data-theme="cars"]').click();
+      assert.equal(storedCfg(dom.window, 'quest-config:/test/:default').theme, 'cars',
+        'gate: the world toggle writes the theme (saveTheme)');
       d.querySelector('#gate-start').click();
       assert.equal(dom.window.__gateForward, 'games.html',
-        'gate: Start still forwards after Parental settings use');
+        'gate: Start forwards once a world is chosen');
       dom.window.close();
     }
     // Games defaults: one mixed Quest card + both Play cards, no settings surface.
@@ -479,8 +518,8 @@ function mermaidRefs(d) {
         .every((a) => a.textContent.trim() === 'Play' && a.querySelector('.choose-play')),
         'games: entry buttons are artwork + Play + triangle, no theme name');
       assert([...questCard.querySelectorAll('.choose-world')]
-        .every((a) => a.getAttribute('href').startsWith('addition-quest.html?theme=')),
-        'games: mixed Quest links enter addition-quest.html theme-only');
+        .every((a) => a.getAttribute('href') === 'addition-quest.html'),
+        'games: mixed Quest links enter addition-quest.html carrying no theme — the world resolves from the configuration at the target');
       dom.window.close();
     }
     // Games reflect the shared config: the subjects derive the
@@ -560,8 +599,12 @@ function mermaidRefs(d) {
       assert.equal(dom.window.__gateForward, undefined,
         'gate /: no auto-forward');
       d.querySelector('#gate-start').click();
+      assert.equal(dom.window.__gateForward, undefined,
+        'gate /: Play does not forward while no world is chosen');
+      d.querySelector('.world-choice[data-theme="cars"]').click();
+      d.querySelector('#gate-start').click();
       assert.equal(dom.window.__gateForward, 'games.html',
-        'gate /: Play forwards after Parental settings use');
+        'gate /: Play forwards after the parent chooses a world');
       dom.window.close();
     }
     // Config isolation on the game list: production reads the
