@@ -39,6 +39,11 @@
  * and stand as the evidence. A spent tap still stands no preview, arms no ✓, steals no standing
  * preview and submits nothing.
  *
+ * THE ECHO SCATTER'S DIRECTION RULE (Matt, 2027-01-01): the asking scatter of the target's
+ * glyph is dealt in FIND-NAME only. In find-shape it pictured the ANSWER before the answer
+ * ("after they answer, not before"), so its asking hosts stand empty below; the landing
+ * flourish — after the answer — is untouched in both directions.
+ *
  * Speech is counted AT THE DOOR (the page's one voice, shapes-voices.js, wrapped at create:
  * every speakShapeName, speakPromptSentence and tapPop call recorded), with sound working
  * throughout.
@@ -305,9 +310,18 @@ function stringStands(doc, hostSel, label) {
     label + ': scatter items are plain spans — decoration, never controls');
 }
 
+/* Find-shape's asking state (the header's direction rule): NO scatter stands in either
+ * host — a pre-answer backdrop of the target's glyph is a picture key; the glyph enters the
+ * question area only at the landing. */
+function echoAbsent(doc, label) {
+  eq(doc.querySelectorAll('#sq-string .sq-string-item').length, 0, label + ': the bar stands empty before the answer');
+  eq(doc.querySelectorAll('#sq-string-display .sq-string-item').length, 0, label + ': the display host stands empty before the answer');
+}
+
 /* The one-line find-shape prompt, identical in the asking and settled states: 'Tap' + the name
- * on one element, no period, no second prompt line, the aria-label matching the written line,
- * and the string standing in the bar. */
+ * on one element, no period, no second prompt line, the aria-label matching the written
+ * line. (The scatter beside it is each call site's own assertion now: stringStands where a
+ * scatter stands, echoAbsent where the direction rule deals none.) */
 function promptStands(doc, label) {
   eq(doc.getElementById('eq-prompt').textContent, 'Tap circle',
     label + ': the written prompt is one line naming the target, no period');
@@ -315,7 +329,6 @@ function promptStands(doc, label) {
     label + ': no second prompt line element stands');
   eq(doc.getElementById('eq-prompt').getAttribute('aria-label'), 'Tap circle',
     label + ': the aria-label matches the written line');
-  stringStands(doc, '#sq-string', label);
 }
 
 /* The landing flourish, standing after the correct submit: twelve items of the ANSWERED shape
@@ -360,7 +373,7 @@ async function hearingFindShape() {
   const doc = dom.window.document;
   const tap = (b, l) => tapPops(rec, b, l);
   /* The written prompt: ONE line, 'Tap' + the name, no period. */
-  promptStands(doc, 'find-shape');
+  promptStands(doc, 'find-shape'); echoAbsent(doc, 'find-shape');
   /* The arrival prompt speaks the full sentence, once; wait for it so the tap deltas below are
    * the taps' alone. The bare name is NOT spoken by the prompt. */
   await until(() => sentences.includes('tap-shape-circle'),
@@ -403,9 +416,9 @@ async function hearingFindShape() {
   await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
   /* A wrong submit earns NO flourish — it is the correct answer's alone. */
   eq(doc.querySelectorAll('.sq-landing-item').length, 0, 'find-shape: wrong submits sprinkle nothing — no landing items stand');
-  stringStands(doc, '#sq-string', 'find-shape after wrong submits');
+  echoAbsent(doc, 'find-shape after wrong submits');
   await completes(rec, tap, target, 'find-shape');
-  promptStands(doc, 'find-shape settled'); landingStands(doc, '#sq-string', 'find-shape settled');
+  promptStands(doc, 'find-shape settled'); stringStands(doc, '#sq-string', 'find-shape settled'); landingStands(doc, '#sq-string', 'find-shape settled');
   /* After the answer the tiles speak their names, spent cards included. */
   await settledBoard(rec, (b, l) => tapSpeaks(heard, b, b.dataset.shapeId, l),
     [w1, target, w2], w2, 'find-shape post-correct');

@@ -30,7 +30,7 @@ const NAMES = { circle: 'Circle', square: 'Square', triangle: 'Triangle', rectan
 const RIVALS = { circle: 'oval', square: 'rectangle', triangle: 'square', rectangle: 'square',
   oval: 'circle', diamond: 'square', heart: 'star', star: 'heart', pentagon: 'square' };
 const ORDER = Object.keys(NAMES);
-const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js', 'counting-bank.js',
+const scripts = ['profiles.js', 'word-quest-settings.js', 'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-numbers.js', 'counting-bank.js',
   'reading-rotation.js', 'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
@@ -210,7 +210,7 @@ async function main() {
     await settle();
     eq(doc.getElementById('encounter').hidden, false, 'the exercise is dealt at the visit exit');
     eq(doc.getElementById('eq-prompt').textContent, 'Tap circle', 'the first shape is Circle; the ONE-LINE prompt reads Tap + name, no period'); eq(doc.querySelector('#eq-prompt use').getAttribute('href'), '#lt-controls-point-up', 'find-shape: the point-up icon stands before the word Tap');
-    ok(doc.getElementById('shape-prompt') === null && doc.getElementById('eq-prompt').getAttribute('aria-label') === 'Tap circle' && doc.querySelectorAll('#sq-string .sq-string-item').length === 12 && doc.querySelectorAll('#sq-string-display .sq-string-item').length === 0, 'no second prompt line; the scatter stands in the bar only');
+    ok(doc.getElementById('shape-prompt') === null && doc.getElementById('eq-prompt').getAttribute('aria-label') === 'Tap circle' && doc.querySelectorAll('#sq-string .sq-string-item').length === 0 && doc.querySelectorAll('#sq-string-display .sq-string-item').length === 0, 'no second prompt line; no echo scatter stands before the answer in either host (Matt, 2027-01-01: after they answer, not before)');
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
     ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'), 'the rival Oval is absent before its introduction');

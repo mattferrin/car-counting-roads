@@ -2,7 +2,13 @@
 (function(root){'use strict';const doc=root.document,$=s=>doc.querySelector(s),P=root.CountingPresentation,M=root.FreePlayState,Q=root.QuestProfiles,config=Q.loadConfig(root.location.pathname).config;
 if(config.needsResolution||!config.modes.free){root.__questForward=config.needsResolution?'index.html':'games.html';root.location.replace(root.__questForward);return;}
 const enabled=Q.enabledOperations(config).map(o=>o==='cancellation'?'subtraction':o);if(!enabled.length){root.__questForward='games.html';root.location.replace(root.__questForward);return;}
-const theme=config.theme==='mermaids'?'mermaids':'cars',max=config.range.upper;doc.body.dataset.theme=theme;
+/* The world is the resolver's verdict (theme-consistency
+ * redesign): the inline resolver already read this same
+ * configuration before first paint and set <body data-theme>;
+ * an unconfigured world never reaches this line — the
+ * resolver forwarded to the gate, and needsResolution above
+ * is the second door. */
+const theme=root.__theme||config.theme,max=config.range.upper;
 const requested=new URLSearchParams(root.location.search).get('operation');const initialOperation=enabled.includes(requested)?requested:enabled[0];
 const Road=root.ExploreRoadControls,[startLeft,startRight]=Road.startingInventory(max);
 let state=M.create(startLeft,startRight,max,initialOperation),busy=false,gesture=null,continuation=null,executing=null;

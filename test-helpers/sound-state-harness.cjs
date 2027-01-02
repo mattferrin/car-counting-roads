@@ -79,8 +79,18 @@ function songSources() {
 const notFound = { ok: false, status: 404,
   arrayBuffer: () => Promise.reject(new Error('404')) };
 
-const countHtml = read('count-quest.html');
-const countScripts = ['profiles.js', 'word-quest-settings.js',
+/* The count boot assembles the page's first paint exactly as
+ * the deploy does (theme-consistency redesign): the resolver
+ * is inlined and the parent configuration seeded in
+ * beforeParse, and the script list carries the theme bundle
+ * stack in the page's own order, ahead of profiles.js — the
+ * celebration's actor table is bundle data now, and a boot
+ * without the bundles leaves it empty. */
+const countHtml = require('../scripts/assemble-pages.cjs')
+  .themeResolverInline(read('count-quest.html'), path.join(__dirname, '..'));
+const countScripts = ['theme-bundle-cars.js', 'theme-bundle-mermaids.js',
+  'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
+  'profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
   'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
@@ -100,7 +110,11 @@ function bootCount(fetchImpl, opts) {
   const dom = new JSDOM(countHtml, {
     url: 'https://mathachoo.com/test/count-quest.html#v=1&kind=counting&scenario=' +
       (opts.scenario || 'fresh'),
-    runScripts: 'dangerously', pretendToBeVisual: true });
+    runScripts: 'dangerously', pretendToBeVisual: true,
+    beforeParse(window) {
+      window.localStorage.setItem('quest-config:/test/:default',
+        JSON.stringify({ version: 2, theme: 'cars' }));
+    } });
   dom.window.Math.random = () => 0;
   dom.window.AudioContext = opts.ctx || ClockCtx;
   dom.window.fetch = fetchImpl || fakeFetch;
@@ -145,7 +159,7 @@ UnlockableClockCtx.gesture = false;
 const wordHtml = read('word-quest.html');
 const wordScripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'arrow-render.js', 'reading-trace-geometry.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
+  'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js',
   'reading-word-clips.js', 'reading-letter-clips.js',
   'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',

@@ -208,8 +208,7 @@ body.startup-blocked .page{visibility:hidden}
     if (!region) return null;
     var mermaids = document.body &&
       document.body.getAttribute('data-theme') === 'mermaids';
-    var syms = mermaids ? ['#mermaid-teal', '#mermaid-pink']
-      : ['#car-blue', '#car-gold'];
+    var syms = [window.__themeSyms.ones, window.__themeSyms.tens];
     region.setAttribute('data-theme', mermaids ? 'mermaids' : 'cars');
     var els = { region: region, a: byId('startup-wait-a'),
       b: byId('startup-wait-b'), aNum: byId('startup-wait-a-num'),
@@ -299,7 +298,7 @@ body.startup-blocked .page{visibility:hidden}
 <link rel="stylesheet" href="inverse-quest.css">
 <link rel="stylesheet" href="mathachoo-harmony.css"><link rel="stylesheet" href="adult-nav.css">
 </head>
-<body data-theme="cars" class="quest-initializing">
+<body class="quest-initializing">
 <nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
 <!-- Startup recovery surface: static markup, outside the gameplay
      region, shown only by the head's startup guard when startup is
@@ -386,40 +385,14 @@ body.startup-blocked .page{visibility:hidden}
   <!-- The gold wash for a super win: the whole screen flashes gold the
        instant the chest opens. CSS only, filled by JS. -->
   <div class="super-flash" id="super-flash" hidden aria-hidden="true"></div>
-  <!-- First-paint profile/theme/environment: this tiny inline script
-       (no dependencies) resolves them before the initial-presentation
-       gate can release. The gate itself is static: body carries
-       .quest-initializing and .page is inert, so speculative shell
-       content (including the hard-coded example equation) is neither
-       painted nor focusable while deferred scripts load. The quest
-       controller releases it in the same synchronous task that renders
-       the resolved activity, or keeps it closed while forwarding. -->
-  <script>
-  try {
-    // Profile: which quest this visit plays (see profiles.js, mirrored
-    // here so it resolves at first paint with no script-src dependency).
-    // The profile is always 'default', in every environment
-    // (production and /test/): the retired kid environments no
-    // longer resolve a personalized profile, and no stored or URL
-    // override is honoured. Game code reads window.__questProfile
-    // and QuestProfiles.getProfile(...) for the capabilities.
-    var _p = 'default';
-    window.__questProfile = _p;
-    var _t = new URLSearchParams(location.search).get('theme');
-    if (_t !== 'cars' && _t !== 'mermaids') { try { _t = localStorage.getItem('cq-theme'); } catch (e) { _t = null; } }
-    if (_t !== 'cars' && _t !== 'mermaids') {
-      try {
-        var _env = location.pathname.indexOf('/test/') !== -1 ? '/test/' : '/';
-        var _cfg = JSON.parse(localStorage.getItem(
-          'quest-config:' + _env + ':' + _p) || 'null');
-        if (_cfg && (_cfg.theme === 'cars' || _cfg.theme === 'mermaids')) _t = _cfg.theme;
-      } catch (e) {}
-    }
-    if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
-    document.body.dataset.theme = _t;
-
-  } catch (e) {}
-  </script>
+    <!-- First-paint theme resolution lives in ONE place: the
+       assembler inlines theme-resolver.js at the token below
+       (theme-consistency redesign, 2027-01-01). The resolver
+       reads only the parent configuration's world — no ?theme=,
+       no stored session theme — and no answer forwards to the
+       gate instead of serving a world. Source pages carry no
+       resolution logic of their own. -->
+  <!--theme-resolver-->
 
 
   <main>
@@ -533,7 +506,7 @@ body.startup-blocked .page{visibility:hidden}
      The remaining scripts defer in their existing order: the static
      initial gate holds speculative gameplay while they load, and
      deferred execution still completes before DOMContentLoaded/init. -->
-<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="resize-observers.js"></script><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="quest-songs.js"></script><script src="quest-clip-preload.js"></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="quest-range.js" defer></script><script src="cancellation-engine.js?v=16" defer></script><script src="addition-engine.js?v=16" defer></script>
+<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="resize-observers.js"></script><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="quest-songs.js"></script><script src="quest-clip-preload.js"></script><script src="theme-bundle-cars.js" defer></script><script src="theme-bundle-mermaids.js" defer></script><script src="theme-bundle-shared.js" defer></script><script src="theme-runtime.js" defer></script><script src="little-treasures-registry.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="quest-range.js" defer></script><script src="cancellation-engine.js?v=16" defer></script><script src="addition-engine.js?v=16" defer></script>
 <script src="cancellation-layout.js?v=16" defer></script>
 <script src="theme-switch.js?v=1" defer></script>
 <script src="prediction-engine.js?v=2" defer></script>

@@ -537,6 +537,10 @@ async function celebrationCase(opts, label) {
     for (let left = ms; left > 0; left -= 50) await vt.advance(Math.min(50, left));
   };
   w.eval(read('little-treasures.js'));
+  w.eval(read('theme-bundle-cars.js'));
+  w.eval(read('theme-bundle-mermaids.js'));
+  w.eval(read('theme-bundle-shared.js'));
+  w.eval(read('theme-runtime.js'));
   w.eval(read('quest-celebration.js'));
   const QC = w.QuestCelebration;
   const ctx = fakeCtx();

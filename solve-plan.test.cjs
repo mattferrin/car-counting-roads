@@ -79,11 +79,15 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
       'planner: navigation exactly on a subject/direction change (slot ' +
       deal.slot + ')');
     if (moved && deal.subject !== subject) {
+      /* World-silent handoff (theme-consistency redesign): no
+       * theme rides the forward — the target page's resolver
+       * reads the world from the parent configuration, which
+       * is this session's world by construction. */
       eq(w.__solveForward, deal.subject === 'words'
-        ? 'word-quest.html?theme=cars'
+        ? 'word-quest.html'
         : (deal.operation === 'cancellation'
-          ? 'cancellation-quest.html' : 'addition-quest.html') + '?theme=cars',
-      'planner: the handoff forwards to the dealt subject\u2019s page');
+          ? 'cancellation-quest.html' : 'addition-quest.html'),
+      'planner: the handoff forwards to the dealt subject\u2019s page, carrying no theme');
     }
     subject = deal.subject;
     mode = deal.direction;

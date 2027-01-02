@@ -42,12 +42,12 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       range: { lower: 0, upper: 50 }, seed: 7 }, Profiles),
     '#v=1&kind=power&op=sub&range=0-50&seed=7', 'non-defaults are named, in order');
   deep(QP.parseFragment('#v=1&kind=power&op=add'),
-    { kind: 'power', operation: 'addition', range: null, seed: 1, theme: null },
+    { kind: 'power', operation: 'addition', range: null, seed: 1 },
     'parse power-add');
   eq(QP.parseFragment('#v=2&kind=power&op=add'), null, 'future version rejected');
   eq(QP.parseFragment('#v=1&kind=power'), null, 'power without op rejected');
   deep(QP.parseFragment('#v=1&kind=solve&op=sub'),
-    { kind: 'solve', operation: 'cancellation', range: null, seed: 1, theme: null },
+    { kind: 'solve', operation: 'cancellation', range: null, seed: 1 },
     'parse solve-sub');
   eq(QP.parseFragment('#v=1&kind=solve'), null, 'solve without op rejected');
   eq(QP.buildFragment({ kind: 'solve', operation: 'addition' }, Profiles),
@@ -55,13 +55,13 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
   /* kind=solved's format and session pins live in
    * quest-preview-solved.test.cjs (split at the size cap). */
   deep(QP.parseFragment('#v=1&kind=super&op=add'),
-    { kind: 'super', operation: 'addition', range: null, seed: 1, theme: null, stage: 'promise' },
+    { kind: 'super', operation: 'addition', range: null, seed: 1, stage: 'promise' },
     'parse super-add (the promise stage is the default)');
   deep(QP.parseFragment('#v=1&kind=super&op=sub&stage=dialog'),
-    { kind: 'super', operation: 'cancellation', range: null, seed: 1, theme: null, stage: 'dialog' },
+    { kind: 'super', operation: 'cancellation', range: null, seed: 1, stage: 'dialog' },
     'parse super-sub with the dialog stage');
   deep(QP.parseFragment('#v=1&stage=dialog&kind=super&op=add'),
-    { kind: 'super', operation: 'addition', range: null, seed: 1, theme: null, stage: 'dialog' },
+    { kind: 'super', operation: 'addition', range: null, seed: 1, stage: 'dialog' },
     'stage is honoured whatever order the keys arrive in');
   eq(QP.parseFragment('#v=1&kind=super'), null, 'super without op rejected');
   eq(QP.parseFragment('#v=1&kind=solve&op=add&stage=dialog'), null,
@@ -75,10 +75,10 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
   eq(QP.buildFragment({ kind: 'super', operation: 'cancellation', stage: 'dialog' }, Profiles),
     '#v=1&kind=super&op=sub&stage=dialog', 'super-sub dialog canonical link');
   deep(QP.parseFragment('#v=1&kind=landing&op=add&range=0-40'),
-    { kind: 'landing', operation: 'addition', range: { lower: 0, upper: 40 }, seed: 1, theme: null },
+    { kind: 'landing', operation: 'addition', range: { lower: 0, upper: 40 }, seed: 1 },
     'parse landing-add with its range');
   deep(QP.parseFragment('#v=1&kind=landing&op=sub&range=0-50'),
-    { kind: 'landing', operation: 'cancellation', range: { lower: 0, upper: 50 }, seed: 1, theme: null },
+    { kind: 'landing', operation: 'cancellation', range: { lower: 0, upper: 50 }, seed: 1 },
     'parse landing-sub with its range');
   eq(QP.parseFragment('#v=1&kind=landing'), null, 'landing without op rejected');
   eq(QP.buildFragment({ kind: 'landing', operation: 'addition',
@@ -88,10 +88,10 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       range: { lower: 0, upper: 50 } }, Profiles),
     '#v=1&kind=landing&op=sub&range=0-50', 'landing-sub canonical link');
   deep(QP.parseFragment('#v=1&kind=inverse&op=add'),
-    { kind: 'inverse', operation: 'addition', range: null, seed: 1, theme: null },
+    { kind: 'inverse', operation: 'addition', range: null, seed: 1 },
     'parse inverse-add');
   deep(QP.parseFragment('#v=1&kind=inverse&op=sub'),
-    { kind: 'inverse', operation: 'cancellation', range: null, seed: 1, theme: null },
+    { kind: 'inverse', operation: 'cancellation', range: null, seed: 1 },
     'parse inverse-sub');
   eq(QP.parseFragment('#v=1&kind=inverse'), null, 'inverse without op rejected');
   eq(QP.parseFragment('#v=1&kind=inverse&op=add&stage=dialog'), null,
@@ -124,10 +124,12 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
   eq(QP.parseFragment('#v=1&kind=power&op=add&op=sub'), null, 'duplicate key rejected');
   eq(QP.parseFragment('#v=1&kind=power&op=add&bogus=1'), null, 'unknown key rejected');
   deep(QP.parseFragment('#v=1&kind=reset&range=0-5'),
-    { kind: 'reset', operation: null, range: { lower: 0, upper: 5 }, seed: 1, theme: null },
+    { kind: 'reset', operation: null, range: { lower: 0, upper: 5 }, seed: 1 },
     'reset with a named range parses');
   eq(QP.parseFragment(''), null, 'empty fragment is not a preview link');
   eq(QP.parseFragment('#theme=cars'), null, 'theme alone is not a preview link');
+  eq(QP.parseFragment('#v=1&kind=power&op=add&theme=mermaids'), null,
+    'a theme parameter invalidates the link (theme-consistency redesign: the fragment theme input is deleted; links are world-silent)');
 }
 
 /* ---- pure session: kind=super commits a Super exercise ---- */
@@ -533,7 +535,7 @@ const byId = Object.fromEntries(catalog.scenarios.map((s) => [s.id, s]));
       w.eval(celebrationSource); w.eval(inverseSource);
       return w;
     };
-    const S = (kind, operation) => ({ kind, operation, range: null, seed: 1, theme: null });
+    const S = (kind, operation) => ({ kind, operation, range: null, seed: 1 });
     const cases = [
       ['cancellation-quest.html', S('inverse', 'cancellation'), true, '&inverse=sub'],
       ['addition-quest.html', S('inverse', 'addition'), true, '&inverse=add'],

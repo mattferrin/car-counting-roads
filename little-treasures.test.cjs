@@ -37,7 +37,7 @@ for (const asset of manifest.assets) {
     '53ce894ab39cbf2238d51ec9e88b5aa117d8223f74db70776409a1f51a928bb2',
     'sound-off carries the approved replacement artwork');
   assert.equal(byPath['assets/controls/speak.svg'],
-    '5ef1194fa7ae61879b710dca3cca11d37a309bb53a828ad649a17cd816a533df',
+    '0d78bd03b735e56e66319113d5e598336bb9d5025f78393b89aebc5a6fe8fd3a',
     'speak carries the approved artwork');
   /* The Round 5 Challenger B inverse badges (owner-approved final
    * artwork): byte-exact approved SVGs under the outward/inverse

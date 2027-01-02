@@ -95,8 +95,11 @@
 
     function forwardToOperation(op) {
       disableBannerButtons();
-      window.__questForward = op + '-quest.html?theme=' + deps.getTheme() +
-        (deps.getInverse() && deps.getInverse().preview ? '&inverse=continue' : '');
+      /* No theme rides the forward (theme-consistency
+       * redesign): the destination's resolver reads the parent
+       * configuration, which is this journey's world too. */
+      window.__questForward = op + '-quest.html' +
+        (deps.getInverse() && deps.getInverse().preview ? '?inverse=continue' : '');
       try { location.replace(window.__questForward); } catch (e) {}
       return true;
     }

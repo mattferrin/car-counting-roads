@@ -170,7 +170,7 @@
     reducedMotion: solveParty.reducedMotion,
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
-    soundToggle: soundToggle,
+    soundToggle: soundToggle, stopSpeech: stopSpeech,
     returnAvailable: function () { return !!cur && !cur.complete; },
     onReturnVisit: function () { $('encounter').hidden = true; $('chant-replay').hidden = true; }
   }) : null;

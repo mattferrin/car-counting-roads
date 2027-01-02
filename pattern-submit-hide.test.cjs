@@ -207,6 +207,50 @@ function enterGuess(game, answer) {
     } finally { game.close(); }
   }
 
+  /* S4 — the empty shell (Matt's pentagon report,
+   * 2027-01-01, root-caused by the Shapes build): a first
+   * exercise whose pattern row is still EMPTY (no
+   * proposal yet, no icons, no stash) — pre-submit the
+   * strip carries the blank slot; at the correct submit
+   * the slot settles, the strip state collapses to none,
+   * and the shelf must then be CONTENT OR NOTHING. The
+   * defect stood a visible empty cream strip for the
+   * whole praise + chant window (~5.7s) because a
+   * contentless pattern-active area was appended anyway
+   * and the shelf's CSS guard keys on the area's
+   * presence, not its content. Sampled at every beat
+   * from the submit through the celebration: the strip
+   * never carries a pattern area with an empty
+   * sequence. */
+  {
+    const emptyRow = startSession([], 0);
+    emptyRow.patternPlay = JSON.parse(JSON.stringify(PP.createState()));
+    const game = boot('addition', { mode: 'normal',
+      problem: { a: 12, b: 7 }, range: RANGES.easy,
+      session: emptyRow });
+    try {
+      const stripSeq = () => game.d.querySelector(
+        '#quest-pattern-strip .pattern-play-sequence');
+      await waitFor(() => stripSeq() && stripSeq().childElementCount > 0,
+        'the strip carries the blank slot before the submit');
+      await waitFor(() => !game.d.querySelector('#i-know').disabled,
+        'I know ready');
+      game.d.querySelector('#i-know').click();
+      enterGuess(game, 19);
+      for (let beat = 0; beat < 64; beat++) {
+        const seq = stripSeq();
+        ok(!seq || seq.childElementCount > 0,
+          'S4: the strip is content or nothing at beat ' + beat +
+          ' after the submit (phase ' +
+          game.d.body.dataset.phase + ')');
+        if (game.d.body.dataset.phase === 'complete' && beat > 24) break;
+        await game.vt.advance(150);
+      }
+      await waitFor(() => game.d.body.dataset.phase === 'complete',
+        'the exercise completes');
+    } finally { game.close(); }
+  }
+
   /* U1 — the commit door itself: WinSequence settles the
    * slot exactly when it commits, and only then. */
   {
@@ -255,6 +299,10 @@ function enterGuess(game, answer) {
         pretendToBeVisual: true });
     const win = dom.window, doc = win.document;
     win.scrollTo = () => {};
+    win.eval(read('theme-bundle-cars.js'));
+    win.eval(read('theme-bundle-mermaids.js'));
+    win.eval(read('theme-bundle-shared.js'));
+    win.eval(read('theme-runtime.js'));
     win.eval(read('quest-celebration.js'));
     win.WordQuestCelebration = { create: () => ({
       present() {}, cancel() {}, cancelAudio() {}, scopeExercise() {}

@@ -193,8 +193,7 @@ body.startup-blocked .page{visibility:hidden}
     if (!region) return null;
     var mermaids = document.body &&
       document.body.getAttribute('data-theme') === 'mermaids';
-    var syms = mermaids ? ['#mermaid-teal', '#mermaid-pink']
-      : ['#car-blue', '#car-gold'];
+    var syms = [window.__themeSyms.ones, window.__themeSyms.tens];
     region.setAttribute('data-theme', mermaids ? 'mermaids' : 'cars');
     var els = { region: region, a: byId('startup-wait-a'),
       b: byId('startup-wait-b'), aNum: byId('startup-wait-a-num'),
@@ -279,7 +278,7 @@ body.startup-blocked .page{visibility:hidden}
 <link rel="stylesheet" href="solve-clarity.css">
 <link rel="stylesheet" href="mathachoo-harmony.css"><link rel="stylesheet" href="adult-nav.css">
 </head>
-<body data-theme="cars" class="quest-initializing">
+<body class="quest-initializing">
 <nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html#shapeQuest=session" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-pressed="true" aria-label="Sound on"><svg class="lt-icon lt-inline" aria-hidden="true" focusable="false"><use href="#lt-controls-sound-on"></use></svg></button></nav>
 <!-- Startup recovery surface: static markup, outside the gameplay
      region, shown only by the head's startup guard when startup is
@@ -316,49 +315,14 @@ body.startup-blocked .page{visibility:hidden}
   </defs>
 </svg>
 
-  <!-- First-paint profile/theme/environment, plus state-link
-       entry: the tiny inline script (no dependencies) the quest
-       pages carry, resolving theme before the initial gate can
-       release. Theme is the picker's ?theme= entry choice when
-       it is valid; otherwise the parent configuration's world —
-       the quest-config:<env>:default record, read directly here
-       because no script may load this early — and cars only when
-       neither speaks. A validated /test/ state link is direct entry —
-       the picker is a post-Play page — so a state-link arrival
-       records entry for this session exactly as the gate's Play
-       forward does (the registered mathachoo:entered:<env>
-       marker, session storage only). The controller re-validates
-       the fragment in full; a fragment that fails there simply
-       plays the ordinary session, marker or not. -->
-  <script>
-  try {
-    var _p = 'default';
-    window.__questProfile = _p;
-    var _t = new URLSearchParams(location.search).get('theme');
-    if (_t !== 'cars' && _t !== 'mermaids') {
-      try {
-        var _env = location.pathname.indexOf('/test/') !== -1 ? '/test/' : '/';
-        var _cfg = JSON.parse(localStorage.getItem(
-          'quest-config:' + _env + ':' + _p) || 'null');
-        _t = _cfg && (_cfg.theme === 'cars' || _cfg.theme === 'mermaids')
-          ? _cfg.theme : null;
-      } catch (e) { _t = null; }
-    }
-    if (_t !== 'cars' && _t !== 'mermaids') _t = 'cars';
-    document.body.dataset.theme = _t;
-    if (/^\/test\//.test(location.pathname || '') &&
-        /#v=1&kind=shapes&shape=/.test(location.hash || '')) {
-      try {
-        sessionStorage.setItem('mathachoo:entered:' + environment(), '1');
-      } catch (e) {}
-    }
-    function environment() {
-      var p = location.pathname;
-      if (p.indexOf('/test/') !== -1) return '/test/';
-      return '/';
-    }
-  } catch (e) {}
-  </script>
+    <!-- First-paint theme resolution lives in ONE place: the
+       assembler inlines theme-resolver.js at the token below
+       (theme-consistency redesign, 2027-01-01). The resolver
+       reads only the parent configuration's world — no ?theme=,
+       no stored session theme — and no answer forwards to the
+       gate instead of serving a world. Source pages carry no
+       resolution logic of their own. -->
+  <!--theme-resolver-->
 
 <div class="page" inert>
   <div class="journey-region">
@@ -461,7 +425,7 @@ body.startup-blocked .page{visibility:hidden}
   </main>
 </div>
 
-<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="resize-observers.js"></script><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="no-zoom.js?v=1" defer></script><script src="profiles.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="counting-numbers.js" defer></script><script src="counting-bank.js" defer></script><script src="reading-rotation.js" defer></script><script src="shapes-bank.js" defer></script><script src="rotation-progress.js" defer></script><script src="shapes-session.js" defer></script><script src="shapes-voices.js" defer></script><script src="pattern-victories.js" defer></script><script src="pattern-units.js" defer></script><script src="pattern-state.js" defer></script><script src="pattern-play.js" defer></script>
+<footer class="brand-footer"><div class="brand-footer-inner"><img class="brand-mark brand-mark--footer" src="mathachoo-brand.svg" alt="Mathachoo!" width="600" height="148" draggable="false"><p class="version-tag-wrap"><span class="version-tag" hidden></span></p></div></footer><script src="resize-observers.js"></script><script src="brand-footer.js"></script><script src="release-check.js?v=1"></script><script src="theme-bundle-cars.js" defer></script><script src="theme-bundle-mermaids.js" defer></script><script src="theme-bundle-shared.js" defer></script><script src="theme-runtime.js" defer></script><script src="no-zoom.js?v=1" defer></script><script src="profiles.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="counting-numbers.js" defer></script><script src="counting-bank.js" defer></script><script src="reading-rotation.js" defer></script><script src="shapes-bank.js" defer></script><script src="rotation-progress.js" defer></script><script src="shapes-session.js" defer></script><script src="shapes-voices.js" defer></script><script src="pattern-victories.js" defer></script><script src="pattern-units.js" defer></script><script src="pattern-state.js" defer></script><script src="pattern-play.js" defer></script>
 <script src="little-treasures-registry.js" defer></script><script src="little-treasures-quest.js" defer></script><script src="little-treasures-controls.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
 <script src="quest-songs.js"></script>
 <script src="quest-clip-preload.js"></script>

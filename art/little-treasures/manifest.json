@@ -115,15 +115,15 @@
     },
     {
       "path": "assets/controls/sing-quiet.svg",
-      "sha256": "c9af0790f4399db018dd73a351105fd8cd325ba91f68a1ff534dad242e24e069"
+      "sha256": "206246288a1c0c78c19320d773ddeea1c4e26b890fb5059f82da9e43e83ad0ef"
     },
     {
       "path": "assets/controls/sing-stop.svg",
-      "sha256": "8b7542f8fb2cec4660360b6873d5fd6a2723e28909efc00cd10958ba1d7f07b2"
+      "sha256": "ec9831efef49f96c674e59b65ef9e5090d6c1f1c4f44ef9bdbb1cab99842cfac"
     },
     {
       "path": "assets/controls/sing.svg",
-      "sha256": "712c9502b51222fddf2d254b0d8f788eca3e2d45d1c1790e31c19388d6b06057"
+      "sha256": "206246288a1c0c78c19320d773ddeea1c4e26b890fb5059f82da9e43e83ad0ef"
     },
     {
       "path": "assets/controls/sound-off.svg",
@@ -135,7 +135,7 @@
     },
     {
       "path": "assets/controls/speak.svg",
-      "sha256": "5ef1194fa7ae61879b710dca3cca11d37a309bb53a828ad649a17cd816a533df"
+      "sha256": "0d78bd03b735e56e66319113d5e598336bb9d5025f78393b89aebc5a6fe8fd3a"
     },
     {
       "path": "assets/controls/swap.svg",
