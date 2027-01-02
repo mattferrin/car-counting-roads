@@ -213,7 +213,20 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   border: 3px solid var(--mh-ink); border-radius: 18px;
   font-size: 54px; font-weight: 800; padding: 0;
 }
-.wq-key-live.locked { opacity: .35; cursor: default; }
+/* A locked key is a SUBMITTED wrong pick (the submit door
+ * is its only writer) — and under Matt's check-stays
+ * principle (2027-01-01) a submitted pick keeps its mark:
+ * the key keeps the selected key's dashed outline in past
+ * tense. The locked opacity mutes the whole key, outline
+ * included, so the kept mark reads greyed and quiet —
+ * chosen, not clickable — while the key still speaks its
+ * name on a re-tap, wearing it. A correct pick needs no
+ * such record on its key: its letter stands filled in the
+ * blank, which is the record, in the word itself. */
+.wq-key-live.locked {
+  opacity: .35; cursor: default;
+  outline: 3px dashed var(--mh-control-line); outline-offset: 2px;
+}
 /* The completed board (Matt, 2026-12-29): when the encounter
  * is complete and Next is the action, every key reads as
  * obviously off — muted, with the ledge already gone via the
