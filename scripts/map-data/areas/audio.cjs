@@ -43,6 +43,7 @@ const AREA = {
       'sing-control.test.cjs', 'sing-control-count.test.cjs',
       'sing-control-math.test.cjs',
       'sing-one-sing-math.test.cjs', 'sing-replay-identity.test.cjs',
+      'sing-speech-preemption.test.cjs',
       'audio-arbitration.test.cjs',
       'arrival-controls.test.cjs',
       'sound-state.test.cjs', 'sound-state-pages.test.cjs',
@@ -57,6 +58,7 @@ const AREA = {
 const TOP_LEVEL_ALLOWED = [
 { file: 'audio-load-retry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Quest transport\'s wedged-load recovery)' },
 { file: 'sing-control.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the shared component and the Word / Shapes subject pages)' },
+{ file: 'sing-speech-preemption.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing \u2194 Hear again mutual-preemption pins for the Solve subject pages — a Sing start stops in-flight question speech through the shared component\u2019s start door; a Hear again replay yields the song)' },
 { file: 'sing-control-count.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the Count subject page — the visit seat, the mute cycle, the failed visit — split from sing-control.test.cjs at the size cap)' },
 { file: 'sing-control-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the arithmetic pages, the Power of Ten lesson and the inverse pair)' },
 { file: 'sing-one-sing-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the One Sing pins for the arithmetic pages — the closing-song Stop treatment and the celebration seat removal — split from sing-control-math.test.cjs at the size cap)' },
