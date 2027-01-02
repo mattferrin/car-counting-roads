@@ -95,6 +95,30 @@
    * outside the factory, so the rule has one home. */
   var SUCCESSIVE_WHOLE_PAUSE_MS = 400;
 
+  /* ONE VOICE AT A TIME (Matt, 2027-01-01, from his
+   * play on the pentagon page): the post-submit
+   * narration — the correct response's praise + chant,
+   * the wrong submit's one spoken name — is the
+   * exercise's payoff, and taps on the choices were
+   * speaking OVER it, a tap landing as the narration
+   * said the name colliding into confusion. The rule:
+   * a narration sequence HOLDS this door's voice from
+   * its first clip until its chain settles, and
+   * tap-originated speech (speakShapeName) yields at
+   * the door while a hold stands — dropped, never
+   * queued, and the narration is never interrupted to
+   * make room; the tap's visual answer lives at the
+   * card, so a yielded tap still lands. The hold
+   * itself is single-sourced in narration-hold.js
+   * (ONE home, consumed by all three Solve doors —
+   * dedup is unconditional, Matt, 2027-01-01); this
+   * door passes it a reader for its own bound knob:
+   * the bound is the commit contract's own order of
+   * bound (solve-party.js's COMMIT_BOUND_MS), read at
+   * take time, exposed on ShapesVoices so suites can
+   * shorten it the way SolveParty exposes its bound. */
+  var NARRATION_HOLD_BOUND_MS = 20000;
+
   /* The wood tick's envelope, sampled from the approved
    * synthesis (the header's THE POP): each entry is
    * [milliseconds after the tap, gain], the gain being
@@ -195,84 +219,58 @@
     });
   }
 
-  function create(deps) {
-    deps = deps || {};
-    var soundOn = deps.soundOn || function () { return true; };
-    var getToken = deps.chantToken || function () { return 0; };
-    var popPending = false, popStamp = 0; // tapPop's first-tap deferral state
-    var transport = root.CountingVoices.transport({
-      soundOn: soundOn,
-      chantToken: getToken,
-      onSound: deps.onSound || function () {},
-      report: deps.report || function () {}
+  /* The one correct-answer response, composed over one
+   * door's pieces (chantWith's pattern): praise
+   * (exclusive to correct answers, the canonical pair),
+   * then the chant. cbs.done settles the chain for the
+   * commit contract. The response is the page's
+   * post-submit narration, so it HOLDS the voice from
+   * here until its done settles (the narration hold):
+   * tap speech yields for exactly the praise + chant
+   * window, and the wrapped done releases the hold on
+   * every settle path the chain can take — completion,
+   * a cut, or no audio at all — with the hold's bound
+   * behind any path that never settles. */
+  function correctResponseWith(door, token, id, voiceA, voiceB, cbs) {
+    cbs = cbs || {};
+    var release = door.hold();
+    var held = { begin: cbs.begin, onStep: cbs.onStep,
+      done: function () { release(); if (cbs.done) cbs.done(); } };
+    if (held.begin) held.begin();
+    door.playClip(token, voiceA, 'praise-good', null).then(function () {
+      if (!door.alive(token)) return null;
+      return door.playClip(token, voiceA, 'praise-right', null);
+    }).then(function () {
+      if (!door.alive(token)) { held.done(); return; }
+      door.speakChant(token, id, voiceA, voiceB, held);
     });
+  }
 
-    function alive(token) { return token === getToken() && soundOn(); }
-
-    /* One canonical clip through the transport, or paced
-     * silence when the clip is not on the device. Resolves
-     * when the sound ends (or the pace elapses, or the
-     * token moves on). */
-    function playClip(token, voice, kind, onStart) {
-      if (!alive(token)) return Promise.resolve();
-      return transport.loadPhrase(voice, kind).then(function (buf) {
-        if (!alive(token)) return null;
-        if (buf) return transport.playBuffer(token, buf, onStart);
-        return new Promise(function (resolve) {
-          transport.later(resolve, 450);
-        });
-      });
-    }
-
-    /* One counted step: the canonical number sprite slice
-     * for the value, or paced silence at its length. */
-    function playStep(token, voice, value, onStart) {
-      if (!alive(token)) return Promise.resolve();
-      var buf = transport.slice(voice, value);
-      if (buf) return transport.playBuffer(token, buf, onStart);
-      return new Promise(function (resolve) {
-        transport.later(resolve, transport.manifestMs(voice, value));
-      });
-    }
-
-    /* The name, spoken once — the wrong-pick response and
-     * the name chips' exploration voice. (The prompt spoke
-     * it until 2026-12-31.) Unlocked: it answers the tap
-     * it came from and holds nothing. */
-    function speakShapeName(token, id, voice, done) {
-      transport.ensureCtx();
-      playClip(token, voice, 'shape-' + id, null)
-        .then(function () { if (done) done(); });
-    }
-
-    /* The prompt sentence, spoken whole: the kind names
-     * the clip (tap-shape-<id> / tap-the-name); done fires
-     * when it has sounded (or its pace elapsed). */
-    function speakPromptSentence(token, kind, voice, done) {
-      transport.ensureCtx();
-      playClip(token, voice, kind, null)
-        .then(function () { if (done) done(); });
-    }
-
-    /* The find-shape tap's pop (header carries why). */
+  /* The find-shape tap's pop (the factory header's THE
+   * POP), one instance per door: the pop itself, and
+   * its first-tap deferral state. deps: { transport,
+   * soundOn, onSound }. */
+  function createTapPop(deps) {
+    var transport = deps.transport;
+    var popPending = false, popStamp = 0;
     /* The pop itself, on a context known running. */
     function soundPop(ctx) {
       woodTick(ctx);
       /* Demonstrated playback, reported like any clip start (2026-12-31): the pop is real sound on the shared context, but as an oscillator sound it bypassed the transport's playBuffer choke point — the judge's heal feed — so a failed verdict never learned its commonest sound was working. On a RUNNING context the tick sounds by construction; a suspended context schedules silence and reports nothing. */
       if (deps.onSound) deps.onSound();
     }
-
     function tapPop() {
-      /* The find-shape tap's pop (header carries why). On a
-       * running context it pops at once. While the context is
-       * still resuming — the first-tap case, this tap being
-       * the unlocking tap — the pop defers through the
-       * transport's ONE wait (whenRunning, the first-tap rule
-       * in counting-transport.js) instead of scheduling the
-       * tick onto a suspended context as silence: one pending
-       * pop stands for a whole burst, and the door's stop /
-       * reset retires it through popStamp. */
-      if (!soundOn()) return;
+      /* On a running context the pop sounds at once.
+       * While the context is still resuming — the
+       * first-tap case, this tap being the unlocking
+       * tap — the pop defers through the transport's
+       * ONE wait (whenRunning, the first-tap rule in
+       * counting-transport.js) instead of scheduling
+       * the tick onto a suspended context as silence:
+       * one pending pop stands for a whole burst, and
+       * the door's stop / reset retires it through
+       * retire(). */
+      if (!deps.soundOn()) return;
       var ctx = transport.ensureCtx();
       if (!ctx) return;
       if (ctx.state === 'running') { soundPop(ctx); return; }
@@ -280,9 +278,135 @@
       popPending = true; var stamp = popStamp;
       transport.whenRunning().then(function (running) {
         popPending = false;
-        if (!running || stamp !== popStamp || !soundOn()) return;
+        if (!running || stamp !== popStamp || !deps.soundOn()) return;
         if (ctx.state === 'running') soundPop(ctx);
       });
+    }
+    return { tapPop: tapPop, retire: function () { popStamp++; } };
+  }
+
+  /* This subject's essential set for one encounter, as
+   * the sound judge's probe (solve-sound-judge.js): both
+   * number sprites (the chant's counted steps are sliced
+   * from them) and the praise pair in the lead voice.
+   * The name and prompt-sentence clips are warmed here
+   * but deliberately NOT judged: their words are also
+   * shown, and the door paces their silence. */
+  function loadEssentialWith(transport, id, voiceA) {
+    if (!transport.capable()) return Promise.resolve(false);
+    return Promise.all([
+      transport.loadSprites(),
+      transport.loadPhrase(voiceA, 'praise-good'),
+      transport.loadPhrase(voiceA, 'praise-right'),
+      transport.loadPhrase(voiceA, 'shape-' + id),
+      transport.loadPhrase(voiceA, 'tap-shape-' + id),
+      transport.loadPhrase(voiceA, 'tap-the-name')
+    ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
+  }
+
+  /* One canonical clip through the transport, or paced
+   * silence when the clip is not on the device. Resolves
+   * when the sound ends (or the pace elapses, or the
+   * token moves on). */
+  function playClipWith(transport, alive, token, voice, kind, onStart) {
+    if (!alive(token)) return Promise.resolve();
+    return transport.loadPhrase(voice, kind).then(function (buf) {
+      if (!alive(token)) return null;
+      if (buf) return transport.playBuffer(token, buf, onStart);
+      return new Promise(function (resolve) {
+        transport.later(resolve, 450);
+      });
+    });
+  }
+
+  /* One counted step: the canonical number sprite slice
+   * for the value, or paced silence at its length. */
+  function playStepWith(transport, alive, token, voice, value, onStart) {
+    if (!alive(token)) return Promise.resolve();
+    var buf = transport.slice(voice, value);
+    if (buf) return transport.playBuffer(token, buf, onStart);
+    return new Promise(function (resolve) {
+      transport.later(resolve, transport.manifestMs(voice, value));
+    });
+  }
+
+  function create(deps) {
+    deps = deps || {};
+    var soundOn = deps.soundOn || function () { return true; };
+    var getToken = deps.chantToken || function () { return 0; };
+    var transport = root.CountingVoices.transport({
+      soundOn: soundOn,
+      chantToken: getToken,
+      onSound: deps.onSound || function () {},
+      report: deps.report || function () {}
+    });
+    /* The narration hold: the shared module's one
+     * instance for this door (narration-hold.js), its
+     * bound read through this door's own knob. */
+    var narration = root.NarrationHold.create({ boundMs: function () {
+      return (root.ShapesVoices &&
+        root.ShapesVoices.NARRATION_HOLD_BOUND_MS) ||
+        NARRATION_HOLD_BOUND_MS;
+    } });
+    var pop = createTapPop({ transport: transport, soundOn: soundOn, onSound: deps.onSound || function () {} });
+
+    function alive(token) { return token === getToken() && soundOn(); }
+
+    /* The transport clips (module-level playClipWith /
+     * playStepWith, over this door's transport + alive). */
+    function playClip(token, voice, kind, onStart) {
+      return playClipWith(transport, alive, token, voice, kind, onStart);
+    }
+    function playStep(token, voice, value, onStart) {
+      return playStepWith(transport, alive, token, voice, value, onStart);
+    }
+
+    /* The name, sounded once — one body under both name entries. */
+    function playName(token, id, voice, done) {
+      transport.ensureCtx();
+      playClip(token, voice, 'shape-' + id, null)
+        .then(function () { if (done) done(); });
+    }
+
+    /* The name, spoken once — the chips' exploration
+     * voice and the settled board's revealed-name
+     * answer. TAP-originated speech: while a narration
+     * hold stands it yields at the door (settles at
+     * once, sounds nothing, queues nothing); outside
+     * the window it answers its tap, holding nothing. */
+    function speakShapeName(token, id, voice, done) {
+      if (narration.held()) { if (done) done(); return; }
+      playName(token, id, voice, done);
+    }
+
+    /* The wrong submit's name — narration, not a tap:
+     * it holds the voice while it sounds. */
+    function speakSubmitName(token, id, voice, done) {
+      var release = narration.hold();
+      playName(token, id, voice, function () {
+        release();
+        if (done) done();
+      });
+    }
+
+    /* The prompt sentence, spoken whole: the kind names
+     * the clip (tap-shape-<id> / tap-the-name); done fires
+     * when it has sounded (or its pace elapsed). The
+     * sentence is a BEGIN through this door — the arrival
+     * question, and Hear again's replay of it during Play
+     * (the arrival/Sing contracts, 2027-01-01): a replay
+     * landing while a narration holds SUPERSEDES it —
+     * the transport stops (the audible cut: the held
+     * narration's chain settles at its boundary) and the
+     * hold's supersede duty releases the old hold exactly
+     * once at the begin — never queued behind the bound,
+     * never dropped, and never stacked under the replay. */
+    function speakPromptSentence(token, kind, voice, done) {
+      transport.stop();
+      narration.supersede();
+      transport.ensureCtx();
+      playClip(token, voice, kind, null)
+        .then(function () { if (done) done(); });
     }
 
     /* The chant (module-level chantWith, below): this
@@ -293,50 +417,28 @@
       chantWith(chantDoor, token, id, voiceA, voiceB, cbs);
     }
 
-    /* The one correct-answer response: praise (exclusive
-     * to correct answers, the canonical pair), then the
-     * chant. cbs.done settles the chain for the commit
-     * contract. */
+    /* The one correct-answer response (module-level
+     * correctResponseWith, over this door's pieces). */
+    var responseDoor = { alive: alive, playClip: playClip,
+      speakChant: speakChant, hold: narration.hold };
     function speakCorrectResponse(token, id, voiceA, voiceB, cbs) {
-      cbs = cbs || {};
-      if (cbs.begin) cbs.begin();
-      playClip(token, voiceA, 'praise-good', null).then(function () {
-        if (!alive(token)) return null;
-        return playClip(token, voiceA, 'praise-right', null);
-      }).then(function () {
-        if (!alive(token)) { if (cbs.done) cbs.done(); return; }
-        speakChant(token, id, voiceA, voiceB, cbs);
-      });
+      correctResponseWith(responseDoor, token, id, voiceA, voiceB, cbs);
     }
 
     function loadEssential(id, voiceA) {
-    /* This subject's essential set for one encounter, as
-     * the sound judge's probe (solve-sound-judge.js): both
-     * number sprites (the chant's counted steps are sliced
-     * from them) and the praise pair in the lead voice.
-     * The name and prompt-sentence clips are warmed here
-     * but deliberately NOT judged: their words are also
-     * shown, and the door paces their silence. */
-      if (!transport.capable()) return Promise.resolve(false);
-      return Promise.all([
-        transport.loadSprites(),
-        transport.loadPhrase(voiceA, 'praise-good'),
-        transport.loadPhrase(voiceA, 'praise-right'),
-        transport.loadPhrase(voiceA, 'shape-' + id),
-        transport.loadPhrase(voiceA, 'tap-shape-' + id),
-        transport.loadPhrase(voiceA, 'tap-the-name')
-      ]).then(function (r) { return !!(r[0] && r[1] && r[2]); });
+      return loadEssentialWith(transport, id, voiceA);
     }
 
     return {
       speakShapeName: speakShapeName,
+      speakSubmitName: speakSubmitName,
       speakPromptSentence: speakPromptSentence,
-      tapPop: tapPop,
+      tapPop: pop.tapPop,
       speakChant: speakChant,
       speakCorrectResponse: speakCorrectResponse,
       loadEssential: loadEssential, audioClock: function () { return transport.audioClock(); },
-      resetCtx: function () { popStamp++; transport.resetCtx(); },
-      stop: function () { popStamp++; transport.stop(); },
+      resetCtx: function () { pop.retire(); narration.releaseAll(); transport.resetCtx(); },
+      stop: function () { pop.retire(); narration.releaseAll(); transport.stop(); },
       warm: function () { transport.warm(); },
       capable: function () { return transport.capable(); },
       spritesReady: function () { return transport.spritesReady(); },
@@ -344,5 +446,6 @@
     };
   }
 
-  root.ShapesVoices = { create: create };
+  root.ShapesVoices = { create: create,
+    NARRATION_HOLD_BOUND_MS: NARRATION_HOLD_BOUND_MS };
 })(typeof window === 'undefined' ? globalThis : window);

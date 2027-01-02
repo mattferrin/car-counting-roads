@@ -39,6 +39,14 @@
         !!(window.AudioContext || window.webkitAudioContext);
     }
     function speakLetter(token, kind, key, voice, onend, onstart) {
+      /* Tap-originated speech: while a narration hold
+       * stands on the channel (narration-hold.js — the
+       * correct and rival responses hold the voice), a
+       * key tap yields at the door: it settles at once,
+       * sounds nothing, queues nothing and claims no
+       * dedupe slot; the tap still previews/selects at
+       * the keyboard, exactly as always. */
+      if (shared.narration.held()) { if (onend) onend(false); return; }
       var P = plans();
       var vouched = P && (kind === 'sound'
         ? P.soundVouched(key) : P.nameVouched(key));
@@ -89,6 +97,10 @@
      * word without a verified entry is silent, device
      * speech never substituted. */
     function speakWord(token, wordId, onend, onstart) {
+      /* Tap-originated speech (a choice picture's tap):
+       * the speakLetter yield — while a narration hold
+       * stands it settles at once and sounds nothing. */
+      if (shared.narration.held()) { if (onend) onend(false); return; }
       var P = plans();
       var entry = P ? P.rivalEntry(shared.registry(), wordId) : null;
       if (!entry || !canPlay()) {
@@ -127,6 +139,7 @@
         shared.visualChant(onend, onstart); // unvouched: silent
         return;
       }
+      shared.narration.supersede(); // a begin through the door: it supersedes any held narration (narration-hold.js)
       shared.startClipChant(token, [[voice, phraseId, 'phrase']],
         onend, onstart);
     }
@@ -142,6 +155,11 @@
      * visual settle, and the end still fires. */
     function speakGuidedTap(token, soundKey, teachVoice, praiseVoice,
         onend, onstart) {
+      /* Tap-originated feedback: the speakLetter yield —
+       * while a narration hold stands (the guide's own
+       * blend or replay, a response from the chant
+       * channel) it settles at once and sounds nothing. */
+      if (shared.narration.held()) { if (onend) onend(false); return; }
       var P = plans();
       var plan = [];
       if (P && P.soundVouched(soundKey)) {
@@ -180,7 +198,11 @@
         });
         push(wordObj.id, 'whole');
       });
-      shared.startClipChant(token, plan, onend, onstart);
+      /* The blend is the completed sequence's payoff —
+       * narration: it supersedes and holds the voice
+       * until its chain settles (narration-hold.js). */
+      shared.startClipChant(token, plan,
+        shared.narration.narrate(onend), onstart);
     }
     /* Hear again on the guide's screen: the replay of the
      * CURRENT instruction. While no tap-letter-<letter>
@@ -198,14 +220,20 @@
     function speakReplay(token, letter, soundKey, voice, onend, onstart) {
       var P = plans();
       var pid = P && P.tapInstructionId ? P.tapInstructionId(letter) : null;
+      /* Hear again is a BEGIN through this door (the
+       * arrival rule): its replay supersedes a held
+       * narration — one release for the old — and holds
+       * the voice for its own sounding, never queued
+       * behind the bound and never dropped (narration-
+       * hold.js). */
       if (pid && P.hasPhrase(shared.registry(), pid) && canPlay()) {
         shared.startClipChant(token, [[voice, pid, 'phrase']],
-          onend, onstart);
+          shared.narration.narrate(onend), onstart);
         return;
       }
       if (P && P.soundVouched(soundKey) && canPlay()) {
         shared.startClipChant(token, [[voice, 'letter-sound-' + soundKey, 'phrase']],
-          onend, onstart);
+          shared.narration.narrate(onend), onstart);
         return;
       }
       shared.visualChant(onend, onstart);
