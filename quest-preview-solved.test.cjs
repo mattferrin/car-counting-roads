@@ -125,28 +125,33 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
         'solved-add: the celebration banner stands');
       ok(d.querySelector('#celebrate-banner .qc-stage'),
         'solved-add: a celebration stage stands in the banner');
-      /* One post-win screen (2027-01-02): the standing's
-       * review no longer settles ready behind a review Next
-       * ferry — once the presentation receipt and the reward
-       * beats settle, the win's pattern visit stands on the
-       * standing's own screen, and the banner's one Next is
-       * the forward control. */
+      /* Nothing auto-continues on any finish (2027-01-02
+       * amendment, superseding the same-day one-post-win-screen
+       * settle): once the presentation receipt and the reward
+       * beats settle, the standing rests at its review — the
+       * review Next is the forward control, and its tap lands
+       * the win's pattern visit on the standing's own screen,
+       * where the visit's Next takes over. */
       await drive.settle(loaded.game, 6000);
-      eq(d.body.classList.contains('quest-review-ready'), false,
-        'solved-add: no review-ready ferry state stands');
-      eq(d.body.classList.contains('pattern-entry'), true,
-        'solved-add: the pattern visit stands on the solved screen');
-      ok(d.querySelector('.pattern-play-choice'),
-        'solved-add: the palette stands live on the solved screen');
+      eq(d.body.classList.contains('quest-review-ready'), true,
+        'solved-add: the finished standing stands at its review');
+      eq(d.body.classList.contains('pattern-entry'), false,
+        'solved-add: no pattern visit lands on its own');
       const reviewNext = d.querySelector('#review-next');
-      ok(reviewNext && reviewNext.hidden,
-        'solved-add: the review Next never stands as a ferry');
-      const bannerNext = d.querySelector('#new-mystery');
-      ok(bannerNext && !bannerNext.hidden,
-        'solved-add: the banner\u2019s one Next stands as the forward control');
+      ok(reviewNext && !reviewNext.hidden && !reviewNext.disabled,
+        'solved-add: the review Next stands as the forward control');
       eq(JSON.parse(loaded.game.w.sessionStorage.getItem(drive.SESSION_KEY))
         .journey.presentation, null,
         'solved-add: the presentation receipt has settled');
+      reviewNext.click();
+      await drive.settle(loaded.game, 2000);
+      eq(d.body.classList.contains('pattern-entry'), true,
+        'solved-add: the review Next tap lands the pattern visit on the solved screen');
+      ok(d.querySelector('.pattern-play-choice'),
+        'solved-add: the palette stands live on the solved screen');
+      const bannerNext = d.querySelector('#new-mystery');
+      ok(bannerNext && !bannerNext.hidden,
+        'solved-add: the visit\u2019s one Next stands as the forward control');
       eq(loaded.capture, null,
         'solved-add: capture names no solved state (entry-only)');
       eq(loaded.sentinels.session, 'REAL-SESSION-SENTINEL',

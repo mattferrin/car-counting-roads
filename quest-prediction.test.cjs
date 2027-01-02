@@ -548,10 +548,17 @@ function starCount(t) {
     assert.equal(t.d.body.dataset.phase === 'complete', false, 'the moves have not finished yet — the celebration came first');
     await drive(t, 30000, 'complete');
     assert.equal(t.d.body.dataset.phase, 'complete', 'voice-free auto-play still finishes');
+    /* Nothing auto-continues on any finish (2027-01-02
+     * amendment): the visit — and its opening-song attempt —
+     * waits for the child's tap on the standing review Next. */
+    advanceReview(t);
+    for (let i = 0; i < 100 && !heard.includes('audio/lets-find-out-why-a-major.mp3'); i++) {
+      await sleep(100); const u = t.pending.shift(); if (u) u.onend(); await tick();
+    }
     assert.deepEqual(heard,
       ['audio/girl/victory-got-it.mp3', 'audio/boy/victory-answer-is.mp3', 'seventy-three',
        'audio/look-again.mp3', 'audio/lets-find-out-why-a-major.mp3'],
-      'auto-play counting is silent; victory narration sounds, then the celebration song (Look Again) at the final celebration — and, one post-win screen (2027-01-02), the pattern visit\u2019s opening song is attempted as the settled win screen becomes the selection screen');
+      'auto-play counting is silent; victory narration sounds, then the celebration song (Look Again) at the final celebration — and, one post-win screen (2027-01-02), the pattern visit\u2019s opening song is attempted when the child\u2019s Next tap lands the selection on the standing win screen');
     assert.equal(cheer.hidden, true, 'ordinary guess never shows the old cheer pop');
     assert(starCount(t) > 26, `final victory still bursts scaled stars (got ${starCount(t)})`);
     assert.equal(eq(t).textContent, '73', 'answer still lands after the fast finish');
@@ -580,8 +587,16 @@ function starCount(t) {
     assert.equal(d.querySelector('#guess-cheer').hidden, true,
       'subtraction ordinary guess has no duplicated cheer pop');
     await drive(t, 30000, 'complete');
+    /* Nothing auto-continues on any finish (2027-01-02
+     * amendment): the visit's opening song is attempted
+     * when the child's tap on the standing review Next
+     * lands the selection on the standing win screen. */
+    advanceReview(t);
+    for (let i = 0; i < 100 && speaks < 5; i++) {
+      await sleep(100); const u = t.pending.shift(); if (u) u.onend(); await tick();
+    }
     assert.equal(speaks, 5,
-      `subtraction auto-play counting is silent; victory narration sounds, then the celebration song (Look Again) at the final celebration — and, one post-win screen (2027-01-02), the pattern visit\u2019s opening song as the settled win screen becomes the selection screen (heard ${speaks})`);
+      `subtraction auto-play counting is silent; victory narration sounds, then the celebration song (Look Again) at the final celebration — and, one post-win screen (2027-01-02), the pattern visit\u2019s opening song as the selection lands on the standing win screen (heard ${speaks})`);
     // Source-level: the auto-demo phase table really is collapsed —
     // 690 ms flights, faster than the 915 ms manual flight, never the
     // old 160 ms strobe.

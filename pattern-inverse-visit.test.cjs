@@ -152,9 +152,15 @@ async function solveBoard(t, answer, label) {
       'the standing stash landed in the pattern on the scheduling win');
 
     /* B: the pattern visit follows the scheduling win —
-     * on the win's own screen (one post-win screen,
-     * 2027-01-02): the settled win becomes the selection
-     * screen in place; no review Next ferries the player. */
+     * on the win's own screen: the finished win stands at
+     * its review (nothing auto-continues on any finish,
+     * 2027-01-02 amendment), and the standing review Next's
+     * tap lands the visit in place on that same screen. */
+    await drive(t, () => {
+      const r = d.querySelector('#review-next');
+      return r && !r.hidden && !r.disabled;
+    }, 'review Next stands');
+    d.querySelector('#review-next').click(); await flush();
     await drive(t, () =>
       d.body.classList.contains('pattern-entry') &&
       !!d.querySelector('.pattern-play-choice'), 'pattern visit opens');

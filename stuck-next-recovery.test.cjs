@@ -259,17 +259,21 @@ function setNavType(w, type) {
       'C: idle return with nothing pending leaves play untouched');
     await solveCancellation(t);
     await step(t, 30000);
-    /* One post-win screen (2027-01-02): the uninterrupted
-     * win settles into its pattern visit in place — the
-     * ready review's ferry no longer stands. */
-    ok(t.w.document.body.classList.contains('pattern-entry'),
-      'C: uninterrupted win settles into the pattern visit on its own screen');
-    ok(!t.w.document.body.classList.contains('quest-review-ready'),
-      'C: no review-ready ferry state stands');
+    /* Nothing auto-continues on any finish (2027-01-02
+     * amendment, superseding the same-day one-post-win-screen
+     * settle): the uninterrupted win's finished screen stands
+     * at its review — the pattern visit does NOT land on its
+     * own; the standing review Next is the only road on. */
+    ok(!t.w.document.body.classList.contains('pattern-entry'),
+      'C: uninterrupted win does not settle into the pattern visit on its own');
+    ok(t.w.document.body.classList.contains('quest-review-ready'),
+      'C: the finished screen stands at its review');
     ok(liveNext(t), 'C: uninterrupted win has a live Next');
     const before = sessionOf(t.w);
     liveNext(t).click();
     await step(t, 30000);
+    ok(t.w.document.body.classList.contains('pattern-entry'),
+      'C: the review Next tap lands the pattern visit on the win\u2019s own screen');
     eq(sessionOf(t.w).wins, before.wins,
       'C: proceeding records nothing twice');
     t.close();
