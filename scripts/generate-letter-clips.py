@@ -505,7 +505,18 @@ SOUND_SINGLE_VOICE = {"ay": "boy"}
 # real S at its steady portion; the first harvests carried
 # a /z/ remnant of "says" and a false-start S, both
 # removed before the pass.
-FRAME_PRODUCED = {("sss", "girl"): "S in such says suh."}
+#
+# ("lll", both voices): the same frame in "lucky". The
+# ladder's L takes were the continuant family's excess in
+# miniature \u2014 the girl's a 0.99s single hold, the boy's
+# a 1.44s 4-burst take; the harvests are single short
+# utterances (girl 0.49s, boy 0.41s), the stop family's
+# neighbourhood. Matt's ear passed both outright
+# (2027-01-02: "This is perfect. The contenders are
+# working. You can run with them.").
+FRAME_PRODUCED = {("sss", "girl"): "S in such says suh.",
+                  ("lll", "girl"): "L in lucky says luh.",
+                  ("lll", "boy"): "L in lucky says luh."}
 
 # The name twin of SOUND_SINGLE_VOICE: a letter NAME only
 # one voice says truly. The girl's name-A is a flat vowel,
