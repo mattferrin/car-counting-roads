@@ -171,27 +171,39 @@ function panelArrow(t) {
   return t.d.querySelector('.power-ten-panel-arrow');
 }
 
-/* The panel-ten arrow at the second-question checkpoint:
- * addition only — drawn once through the shared draw,
- * in the shared ink, travelling upward from the panel
- * to the board. */
+/* The panel-ten arrow is DELETED (Matt, 2027-01-01):
+ * the long violet perimeter arrow from the panel's
+ * bridge 10 up the board's right lane pointed from the
+ * wrong thing to the wrong thing, so it goes entirely —
+ * no element, and no draw call for it, at any point of
+ * the lesson, on either operation. */
 function panelArrowPins(t, op, opts, drawCalls) {
-  const pa = panelArrow(t);
-  if (op !== 'addition') {
-    ok(!pa, op + ': no panel-ten arrow (addition only)');
-    return;
-  }
-  ok(!!pa, 'addition: the panel-ten arrow stands through the second question');
-  ok(pa.getAttribute('stroke') === t.w.ArrowRender.INK,
-    'addition: the panel-ten arrow wears the shared arrow ink');
-  const nums = pa.getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
-  ok(nums[1] > nums[nums.length - 1],
-    'addition: the panel-ten arrow travels upward, panel to board (start y ' +
-      nums[1] + ', tip y ' + nums[nums.length - 1] + ')');
-  if (!opts.still) {
-    ok(drawCalls.filter((x) => x === 'power-ten-panel-arrow').length === 1,
-      'addition: the panel-ten arrow was drawn once, through the shared draw');
-  }
+  ok(!panelArrow(t),
+    op + ': no panel-ten arrow stands at the second question (deleted)');
+  ok(drawCalls.filter((x) => x === 'power-ten-panel-arrow').length === 0,
+    op + ': the panel-ten arrow is never drawn (deleted)');
+}
+
+/* The second question's arc ends (and, on the phone
+ * lane seat, its start): the tip lands a hair short of
+ * the focal box — at its right edge on the crack seat,
+ * at its middle on Matt's lane route — and the lane
+ * route leaves from the numeral's left side. */
+function judgeQ2Ends(c, opts, op) {
+if (opts.q2End) {
+  ok(c.ends.indexOf(opts.q2End) >= 0,
+    op + ': the arc lands on the focal ten\'s green box (' +
+      c.ends.join(' / ') + ')');
+}
+if (opts.q2Start) {
+  const starts = c.arrows.map((p) => {
+    const m = p.getAttribute('d').match(/M\s*(-?[\d.]+) (-?[\d.]+)/);
+    return m ? m[1] + ' ' + m[2] : '';
+  });
+  ok(starts.indexOf(opts.q2Start) >= 0,
+    op + ': the arc leaves from the pinned start (' +
+      starts.join(' / ') + ')');
+}
 }
 
 async function driveCallout(page, op, problem, opts) {
@@ -235,11 +247,7 @@ async function driveCallout(page, op, problem, opts) {
     ok(c.shaftQs.every((q) => q >= 1),
       op + ': the arc is a true curve, not a straight stub (shaft Qs ' +
         c.shaftQs.join(' / ') + ')');
-    if (opts.q2End) {
-      ok(c.ends.indexOf(opts.q2End) >= 0,
-        op + ': the arc lands on the focal ten\'s green box (' +
-          c.ends.join(' / ') + ')');
-    }
+    judgeQ2Ends(c, opts, op);
     ok(c.arrows.every((p) => p.getAttribute('class').includes(opts.still ? 'still' : 'draw')),
       op + ': the arrows ' + (opts.still ? 'stand whole under reduced motion' : 'draw on'));
     if (!opts.still) {
@@ -313,14 +321,14 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
   btn.click();
   await tick(t, 800);
   ok(!callout(t).num, op + ': the second answer retires the callout');
-  ok(!panelArrow(t), op + ': the second answer retires the panel-ten arrow');
+  ok(!panelArrow(t), op + ': still no panel-ten arrow after the second answer (deleted)');
   const speak = t.d.querySelector('.power-ten-speak');
   await settle(t, seen, () => panelOf(t).classList.contains('power-ten-complete') &&
       speak && !speak.hidden, op + ': the lesson completes');
   c = callout(t);
     ok(!!c.num, op + ': the callout stands again at the settle');
     ok(!panelArrow(t),
-      op + ': the panel-ten arrow does not return at the settle — it belongs to the first question');
+      op + ': no panel-ten arrow at the settle either (deleted)');
     ok(c.arrows.length === opts.settleArrows,
       op + ': the settle draws ' + opts.settleArrows + ' arrows (got ' + c.arrows.length + ')');
     ok(c.shaftQs.every((q) => q >= 1),
@@ -375,18 +383,22 @@ async function finishCallout(t, seen, spec, opts, scroll, c, op) {
    * focal garage's own count lane (stubbed at top 600,
    * height 67, right edge 530) — size capped by the lane
    * (61px), right-aligned (left 446), vertically centred
-   * (top 603). Its arc rises from the numeral's top to
-   * a hair below the focal box's bottom edge (box
-   * bottom 301, tip y 306 — the 5px gap — at x 445,
-   * inside the numeral's own span,
-   * under the box): short, curved, through the empty
-   * garage floor. At the settle the corridor cluster
+   * (top 603). At the second question its arc leaves
+   * the numeral's LEFT side (443, at the lane's centre
+   * height 633.5) and rises to the MIDDLE of the focal
+   * box (box centre x 271), stopping a hair below its
+   * bottom edge (box bottom 301, tip y 306 — the 5px
+   * gap): Matt's route (2027-01-01) — the old hop off
+   * the numeral's top read as a cramped tick above the
+   * "1". (The settle's lane arc keeps the top route —
+   * the final arrow he called perfect.) At the settle
+   * the corridor cluster
    * gets its own arc too (Matt, 2027-01-01: two green
    * boxes, two arcs, on every seat) — the two-arc road
    * sweep down the board's right side. */
   await driveCallout('cancellation-quest.html', 'cancellation',
     { operation: 'cancellation', a: 25, b: 6 },
-    { numLeft: '446px', numTop: '603px', q2End: '445 306',
+    { numLeft: '446px', numTop: '603px', q2End: '271 306', q2Start: '443 633.5',
       still: false, settleArrows: 2, corridorEnd: true, geo: GEO_PHONE });
   ok(!/addEventListener\('scroll'/.test(source),
     'the panel registers no scroll listener (document coordinates only)');

@@ -1433,12 +1433,23 @@
           g.every(function (el, j) { return el === b[i][j]; });
       });
     }
-    function showTenCallout(groups) {
+    function showTenCallout(groups, intermediate) {
       var kept = (groups || []).filter(function (g) { return g && g.length; });
       if (!kept.length) { clearTenCallout(); return; }
-      var drawn = !!(calloutState &&
-        sameCalloutGroups(calloutState.groups, kept) && calloutState.drawn);
-      calloutState = { groups: kept, drawn: drawn };
+      var same = !!(calloutState &&
+        sameCalloutGroups(calloutState.groups, kept));
+      var drawn = !!(same && calloutState.drawn);
+      /* The intermediate showing (the ten just made or
+       * landed, the second question standing) routes its
+       * lane-seat arc Matt's way (2027-01-01): off the
+       * numeral's left side, up to the middle of the box.
+       * The final showings keep the route he called
+       * perfect — the flag is theirs to not set, and a
+       * re-asserted showing carries its own route with
+       * its drawn flag. */
+      var route = same ? calloutState.route
+        : (intermediate ? 'side' : 'top');
+      calloutState = { groups: kept, drawn: drawn, route: route };
       renderCallout();
     }
     /* The callout's arrowheads come from ArrowRender, the
@@ -1608,7 +1619,8 @@
       calloutState.drawn = true;
       var gridBox = calloutBoxOf(gridGroup);
       var farBoxes = extras.map(calloutBoxOf).filter(function (b) { return !!b; });
-      if (gridBox) drawCalloutArrows(seat, gridBox, farBoxes, animate);
+      if (gridBox) drawCalloutArrows(seat, gridBox, farBoxes, animate,
+        calloutState.route);
     }
     /* A callout target's box — and Matt's hard geometry
      * rule (2027-01-01, the 9 + 7 settle): an arrow draws
@@ -1694,7 +1706,7 @@
      * moment; a re-render (the settle's syncs, a resize)
      * stands them whole, dotless, as does reduced
      * motion. */
-    function drawCalloutArrows(seat, gridBox, farBoxes, animate) {
+    function drawCalloutArrows(seat, gridBox, farBoxes, animate, route) {
       if (!root.ArrowRender || !root.ArrowRender.drawArc) return;
       var numLeft = seat.left, numTop = seat.top;
       var numW = seat.numW, numH = seat.numH;
@@ -1714,110 +1726,33 @@
           isDead: function () { return !calloutState; }
         }));
       }
-      var gridFrom = seat.kind === 'lane'
-        ? { x: numLeft + Math.round(numW * 0.3), y: numTop - 3 }
-        : { x: numLeft - 3, y: numCy };
-      var gridTip = seat.kind === 'lane'
+      /* The intermediate lane arc (Matt, 2027-01-01)
+       * leaves the numeral's LEFT side and rises to the
+       * MIDDLE of the box — the short hop off the
+       * numeral's top read as a cramped tick above the
+       * "1". Every other arc keeps its route: the final
+       * lane arc off the top is the one he called
+       * perfect, and the crack seat's arcs stand. */
+      var sideRoute = seat.kind === 'lane' && route === 'side';
+      var gridFrom = sideRoute
+        ? { x: numLeft - 3, y: numCy }
+        : seat.kind === 'lane'
+          ? { x: numLeft + Math.round(numW * 0.3), y: numTop - 3 }
+          : { x: numLeft - 3, y: numCy };
+      var gridTip = sideRoute
         ? { x: Math.max(gridBox.left + 18,
-              Math.min(gridBox.right - 12, gridFrom.x - 24)),
+              Math.min(gridBox.right - 12, gridBox.cx)),
             y: gridBox.bottom + CALLOUT_GAP }
-        : { x: gridBox.right + CALLOUT_GAP, y: gridBox.cy };
+        : seat.kind === 'lane'
+          ? { x: Math.max(gridBox.left + 18,
+                Math.min(gridBox.right - 12, gridFrom.x - 24)),
+              y: gridBox.bottom + CALLOUT_GAP }
+          : { x: gridBox.right + CALLOUT_GAP, y: gridBox.cy };
       arc(calloutBowedArc(gridFrom, gridTip));
       var farFrom = seat.kind === 'lane'
         ? { x: numLeft + 12, y: numTop + numH + 3 }
         : { x: numCx, y: numTop + numH + 3 };
       farBoxes.forEach(function (box) { arc(calloutRoadArc(farFrom, box)); });
-    }
-    /* The panel-ten arrow (Matt, 2026-12-31, from his
-     * Power addition play): at the moment everything
-     * stabilises after the first question's song — "here's
-     * the number 10" — a dot draws from just beside the 10
-     * in the panel's bridge line ("9 + ? = 10") all the
-     * way up to just beside the green focal box on the
-     * board, its head pointing right at the box: the 10
-     * she just named in the panel is THAT ten on the
-     * board. Drawn through ArrowRender.drawArc like every
-     * other arrow, in the shared arrow ink; routed up the
-     * board's right margin as two smooth arcs, never
-     * across the board (one bowed arc only where the
-     * margin lane does not fit). Addition's first question
-     * only: it stands through the second question and
-     * retires with the callout at the second answer. Its
-     * own overlay svg, like the callout's, so the main
-     * overlay's clearArt beats never take it early; a
-     * layout change re-seats it standing
-     * (syncPanelTenArrow), never re-draws it. */
-    var panelArrowState = null;
-    var panelArrowSvg = null;
-    var panelArrowHandle = null;
-    function clearPanelTenArrow() {
-      panelArrowState = null;
-      if (panelArrowHandle) { panelArrowHandle.cancel(); panelArrowHandle = null; }
-      if (panelArrowSvg) { panelArrowSvg.remove(); panelArrowSvg = null; }
-    }
-    function panelArrowBuild() {
-      if (!panelArrowState || !root.ArrowRender) return null;
-      var anchorEl = panel.querySelector('.power-ten-anchor');
-      if (!anchorEl) return null;
-      var a = docRect(anchorEl.getBoundingClientRect());
-      var g = rectOf(panelArrowState.cars);
-      if (!a.width || !g || !g.width) return null;
-      var start = { x: a.right + 7, y: a.top + a.height / 2 };
-      var tip = { x: g.right + 9, y: g.bottom - 8 };
-      var laneX = Math.max(g.right, a.right) + 16;
-      var docW = doc.documentElement.clientWidth || root.innerWidth || 0;
-      var segments;
-      if (laneX > tip.x + 4 && laneX <= docW - 10) {
-        var laneMid = { x: laneX, y: (start.y + tip.y) / 2 };
-        segments = [
-          { from: start, ctrl: { x: laneX, y: start.y }, to: laneMid },
-          { from: laneMid, ctrl: { x: laneX, y: tip.y }, to: tip }];
-      } else {
-        segments = [{ from: start, to: tip, ctrl: {
-          x: Math.min(docW - 6, Math.max(start.x, tip.x) + 14),
-          y: (start.y + tip.y) / 2 } }];
-      }
-      var built = root.ArrowRender.quadChainD(segments, true);
-      var sampler = root.ArrowRender.quadChainSampler(segments);
-      return { segments: segments, total: sampler.len + built.len };
-    }
-    function renderPanelTenArrow(animate) {
-      var made = panelArrowBuild();
-      if (!made) { clearPanelTenArrow(); return; }
-      if (panelArrowHandle) { panelArrowHandle.cancel(); panelArrowHandle = null; }
-      var dims = sizeOverlay();
-      if (!panelArrowSvg) {
-        panelArrowSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        panelArrowSvg.setAttribute('class', 'power-ten-panel-arrow-svg');
-        panelArrowSvg.setAttribute('aria-hidden', 'true');
-        overlay.appendChild(panelArrowSvg);
-      }
-      panelArrowSvg.setAttribute('viewBox', '0 0 ' + dims.width + ' ' + dims.height);
-      while (panelArrowSvg.firstChild) panelArrowSvg.removeChild(panelArrowSvg.firstChild);
-      var duration = animate && !reduced()
-        ? Math.max(1100, Math.min(2000, Math.round(made.total * 1.6)))
-        : 0;
-      panelArrowHandle = root.ArrowRender.drawArc(panelArrowSvg, {
-        segments: made.segments, hero: true,
-        pathClass: 'power-ten-panel-arrow',
-        dotClass: 'power-ten-panel-arrow-dot',
-        duration: duration, onDone: null,
-        isDead: function () { return !panelArrowState; }
-      });
-      if (panelArrowHandle.path) {
-        panelArrowHandle.path.setAttribute('stroke', root.ArrowRender.INK);
-      }
-      if (panelArrowHandle.dot) {
-        panelArrowHandle.dot.setAttribute('fill', root.ArrowRender.INK);
-      }
-    }
-    function drawPanelTenArrow(cars, animate) {
-      if (!cars || !cars.length) return;
-      panelArrowState = { cars: cars.slice() };
-      renderPanelTenArrow(animate);
-    }
-    function syncPanelTenArrow() {
-      if (panelArrowState) renderPanelTenArrow(false);
     }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });
@@ -6227,7 +6162,6 @@
         else if (!finalBox) sizeOverlay();
         queueFinalBox();
         if (calloutState) renderCallout();
-        syncPanelTenArrow();
       });
     }
     root.addEventListener('resize', redraw);
@@ -6536,18 +6470,12 @@
           boxAround(focalTenCars(A.anchorCars), COLORS.green, false, 'power-ten-tenbox');
           /* The big-10 callout stands with the box from the
            * ten's moment, through the second question. */
-          showTenCallout([focalTenCars(A.anchorCars)]);
+          showTenCallout([focalTenCars(A.anchorCars)], true);
           if (A.bridgingCars && A.bridgingCars.length) boxAround(A.bridgingCars, COLORS.gold, true);
           drawLines([{ kind: 'group-to-tile', approach: 'side', tileText: true, from: focalTenCars(A.anchorCars), to: panel.querySelector('.power-ten-anchor'), color: COLORS.green }]);
           await dance([panel.querySelector('.power-ten-base'), partEl(0, false)],
             panel.querySelector('.power-ten-anchor'), false, t);
           if (!alive(t)) return;
-          /* Stabilised — "here's the number 10": a dot
-           * draws from the panel's bridge 10 up to the
-           * green focal box (addition only; see the
-           * panel-ten arrow above). It stands through the
-           * second question. */
-          if (add) drawPanelTenArrow(focalTenCars(A.anchorCars), true);
           panel.dataset.stage = 1;
           question();
         } else {
@@ -6565,7 +6493,6 @@
           /* The second answer retires the callout: the ten
            * is opening (subtraction) or the result forming. */
           clearTenCallout();
-          clearPanelTenArrow();
           clearArt();
           boxAround(A.remainderCars, COLORS.purple, false);
           boxAround(focalTenCars(A.anchorCars), COLORS.green, true);
@@ -7508,7 +7435,6 @@
          * once. */
         parkSpeak();
         clearTenCallout();
-        clearPanelTenArrow();
         if (hooks.song && hooks.song.warm) hooks.song.warm();
         panel.hidden = false;
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
@@ -7532,10 +7458,7 @@
           /* Resumed at the anchor: the ten's moment already
            * happened, and the callout stands through the
            * second question here too. */
-          showTenCallout([focalTenCars(anchors().anchorCars)]);
-          /* The panel-ten arrow stands with it, already
-           * drawn (no fresh stroke on a resume). */
-          if (add) drawPanelTenArrow(focalTenCars(anchors().anchorCars), false);
+          showTenCallout([focalTenCars(anchors().anchorCars)], true);
         }
         /* Visit-led (opts.immediate): the pattern pick was
          * the door — Q1 arrives already open (establishNow). */
@@ -7568,7 +7491,6 @@
         parkSpeak();
         clearCues();
         clearTenCallout();
-        clearPanelTenArrow();
         clearArt();
         panel.classList.remove('power-ten-complete', 'power-ten-hint');
         doc.querySelectorAll('.power-ten-resolved').forEach(function (n) { n.classList.remove('power-ten-resolved'); });
