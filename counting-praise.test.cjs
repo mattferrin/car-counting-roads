@@ -196,6 +196,7 @@ async function main() {
   globalThis.fetch = fakeFetch;
   globalThis.AudioContext = FakeAudioContext;
   require('./counting-transport.js');
+      require('./narration-hold.js');
       require('./counting-voices.js');
   const token = 0;
   const voices = globalThis.CountingVoices.create({

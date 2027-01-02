@@ -71,7 +71,7 @@ const countHtml = fs.readFileSync(
   path.join(__dirname, 'count-quest.html'), 'utf8');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js',
   'pattern-play.js', 'little-treasures-registry.js',
   'little-treasures-controls.js', 'little-treasures-quest.js',

@@ -82,7 +82,7 @@ const notFound = { ok: false, status: 404,
 const countHtml = read('count-quest.html');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-clip-preload.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -148,7 +148,7 @@ const wordScripts = ['profiles.js', 'word-quest-settings.js',
   'arrow-render.js', 'reading-trace-geometry.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js',
   'reading-word-clips.js', 'reading-letter-clips.js',
-  'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
+  'reading-voice-warm.js', 'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
   'quest-songs.js', 'quest-clip-preload.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js', 'word-quest-celebration.js',
   'solve-sound.js', 'solve-sound-judge.js', 'solve-party.js', 'reading-submit.js',
@@ -302,7 +302,7 @@ const shapeScripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers
   'quest-range.js', 'addition-engine.js', 'cancellation-engine.js', 'quest-progression.js',
   'power-of-ten.js', 'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-sound-judge.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-transport.js', 'counting-voices.js', 'reading-submit.js', 'solve-submit-ledger.js', 'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
+  'solve-session.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js', 'reading-submit.js', 'solve-submit-ledger.js', 'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
   .map(read);
 function bootShape(fetchImpl, opts) {
   opts = opts || {};

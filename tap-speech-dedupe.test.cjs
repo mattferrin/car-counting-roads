@@ -178,6 +178,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     try {
       delete require.cache[require.resolve('./counting-voices.js')];
       require('./counting-transport.js');
+      require('./narration-hold.js');
       require('./counting-voices.js');
       const voices = globalThis.CountingVoices.create({
         soundOn: () => true, chantToken: () => 0, report: () => {} });
@@ -232,7 +233,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     const scripts = ['profiles.js', 'word-quest-settings.js',
       'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
       'counting-session.js', 'counting-decode.js', 'tap-speech-dedupe.js',
-      'counting-transport.js', 'counting-voices.js',
+      'narration-hold.js', 'counting-transport.js', 'counting-voices.js',
       'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
       'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
       'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -344,7 +345,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
       'solve-submit-ledger.js', 'reading-trace-geometry.js', 'reading-decode.js',
       'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js',
       'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js',
-      'reading-voice-warm.js', 'tap-speech-dedupe.js', 'reading-letter-channel.js',
+      'reading-voice-warm.js', 'tap-speech-dedupe.js', 'narration-hold.js', 'reading-letter-channel.js',
       'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js',
       'celebration-fallback.js', 'quest-celebration.js',
       'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js',

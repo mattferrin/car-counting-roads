@@ -68,8 +68,8 @@ function bootDoor() {
   });
   const w = dom.window;
   for (const f of ['counting-numbers.js', 'counting-bank.js',
-    'shapes-bank.js', 'counting-transport.js', 'counting-voices.js',
-    'shapes-voices.js']) {
+    'shapes-bank.js', 'narration-hold.js', 'counting-transport.js',
+    'counting-voices.js', 'shapes-voices.js']) {
     w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
   }
   const log = { loads: [], plays: [], stops: 0 };

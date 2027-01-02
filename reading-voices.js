@@ -153,6 +153,7 @@
     var chain = null;      // the in-flight clip chant, if any
     var heldChain = null, holdTimer = null, holdTimerFor = null; // a chant held on a non-running context, and the bound armed for it
     var leadGirl = true, tapGuard = window.TapSpeechDedupe ? window.TapSpeechDedupe.create() : null; // leadGirl: the lead voice flips per clip chant; tapGuard: this channel's dedupe guard instance (tap-speech-dedupe.js), handed to the letter channel through shared below
+    var narration = window.NarrationHold.create(); // the narration hold (narration-hold.js — ONE home, shared with the Count and Shape doors): at this door the blend and the guide's replay hold the voice while they sound and the letter channel's tap speech yields; the two submit responses are begins, not holds (their own comments); ONE VOICE AT A TIME, Matt, 2027-01-01
     function registry() { return window.ReadingWordClips || null; }
     function clipKey(voice, id, kind) { return voice + ':' + id + ':' + kind; }
     function clipUrl(voice, id, kind) {
@@ -246,6 +247,7 @@
     /* Warming: its own factory over this channel's loader. */
     var warm = window.ReadingVoiceWarm.create(loadClip, registry, soundVouched, soundClipVoice);
     function stop() {
+      narration.releaseAll(); // the stop duty releases every narration hold with the channel (narration-hold.js) — a Sing start's preemption stop, through the page's stopSpeech, is the held narration's one release
       if (tapGuard) tapGuard.clear(); liveSources.forEach(function (s) { // the tap claim drops with the stop
         try { s.stop(); } catch (e) {}
       });
@@ -480,11 +482,12 @@
     var chants = createChantCalls({
       startClipChant: startClipChant, visualChant: visualChant,
       registry: registry, chantPlan: chantPlanFor, rivalPlan: rivalPlanFor,
-      correctPlan: correctPlanFor });
+      correctPlan: correctPlanFor, narration: narration });
     /* The letter clips: their own factory (reading-letter-channel.js). */
     var letters = window.ReadingLetterChannel.create({
       startClipChant: startClipChant, visualChant: visualChant,
-      registry: registry, takeLead: takeLead, tapGuard: tapGuard });
+      registry: registry, takeLead: takeLead, tapGuard: tapGuard,
+      narration: narration });
     function loadEssential(wordObj, pos) {
     /* This subject's essential set for one encounter, as
      * the sound judge's probe (solve-sound-judge.js): every
@@ -523,7 +526,7 @@
     return { speakChantFor: chants.speakChantFor, speakRivalResponse: chants.speakRivalResponse,
       speakCorrectResponse: chants.speakCorrectResponse, speakLetter: letters.speakLetter,
       speakBlend: letters.speakBlend, speakWord: letters.speakWord, speakPhrase: letters.speakPhrase,
-      speakGuidedTap: letters.speakGuidedTap, speakReplay: letters.speakReplay, loadEssential: loadEssential, resetCtx: resetCtx, warm: warm, stop: stop, audioClock: audioClock };
+      speakGuidedTap: letters.speakGuidedTap, speakReplay: letters.speakReplay, loadEssential: loadEssential, resetCtx: function () { narration.releaseAll(); resetCtx(); }, warm: warm, stop: stop, audioClock: audioClock };
   }
 
   /* ================= chant calls =================
@@ -551,29 +554,29 @@
       shared.startClipChant(token, shared.chantPlan(wordObj, pos, nameKey),
         onend, onstart);
     }
-    /* The rival tap's answer: the gated almost line, then
-     * the rival word's own chant in the encounter pattern,
-     * voices alternating across the WHOLE response. An
-     * unvouched rival earns silence; an unvouched line
-     * drops out of the plan and the chant still sounds. */
+    /* The rival tap's answer: the gated almost line, then the rival word's own chant in the
+     * encounter pattern, voices alternating across the WHOLE response. An unvouched rival
+     * earns silence; an unvouched line drops out and the chant still sounds.
+     * For the narration hold (narration-hold.js) this entry is a BEGIN, never a hold:
+     * Matt's 2026-12-29 "ignore button presses" ruling — a press during the rival
+     * response is HEARD and pre-empts it (the framing suite's Drive F pins exactly
+     * that), so tap speech does not yield here; the entry only supersedes, releasing
+     * any hold standing at its begin like every other begin through this door. */
     function speakRivalResponse(token, rivalId, onend, onstart, lineId) {
       var reg = shared.registry();
       if ((!rivalEntry(reg, rivalId) && !hasPhrase(reg, lineId)) || !canPlay()) {
         shared.visualChant(onend, onstart);
         return;
       }
+      shared.narration.supersede();
       shared.startClipChant(token, shared.rivalPlan(rivalId, lineId),
         onend, onstart);
     }
-    /* The correct answer's response (both operations): the
-     * praise, then the target word's own chant — the
-     * caller presents the party only when the plan ends, so
-     * the jingle follows the sequence, never under it. An
-     * unvouched word earns the visual settle; an unvouched
-     * praise drops out and the chant sounds. The optional
-     * nameKey is encoding's completing letter, whose name
-     * leads the plan; decoding passes none, so its plan is
-     * the shape it has always been. */
+    /* The correct answer's response (both operations): the praise, then the target word's
+     * own chant — the caller presents the party only when the plan ends, so the jingle
+     * follows the sequence, never under it. An unvouched word earns the visual settle; an
+     * unvouched praise drops out and the chant sounds. The optional nameKey is encoding's
+     * completing letter, whose name leads the plan; decoding passes none. */
     function speakCorrectResponse(token, wordObj, pos, onend, onstart, onstep, nameKey) {
       var reg = shared.registry();
       var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
@@ -581,8 +584,9 @@
         shared.visualChant(onend, onstart);
         return;
       }
+      shared.narration.supersede();
       shared.startClipChant(token, shared.correctPlan(wordObj, pos, nameKey),
-        onend, onstart, onstep);
+        onend, onstart, onstep); // a BEGIN for the narration hold, never a hold itself: Word's post-submit sequences are interruptible by design (Matt, 2026-12-29 — a tap during the sequence is heard and pre-empts, and the party lands the interrupted, songless kind; the framing suite's Drives F and G pin it for the rival and correct responses alike), so this entry only supersedes like the rival response — the hold-taking entries at this door are the blend and the guide's replay, in the letter channel
     }
     return { speakChantFor: speakChantFor,
       speakRivalResponse: speakRivalResponse,

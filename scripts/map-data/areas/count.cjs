@@ -44,7 +44,7 @@ const AREA = {
       // Cross-claims (homes in word / the quest area; the Count
       // page loads all four — see the header).
       'reading-rotation.js', 'rotation-progress.js', 'word-quest-celebration.js',
-      'little-treasures.css', 'number-pad.css',
+      'little-treasures.css', 'number-pad.css', 'narration-hold.js',
     ],
     suites: [
       'count-quest.test.cjs', 'counting-bank.test.cjs',
@@ -66,6 +66,11 @@ const AREA = {
       // modules, the subset never ran this suite, and the
       // interaction only failed in the full inventory on main.
       'tap-speech-dedupe.test.cjs',
+      // The Count door's one-voice adoption pins: the door
+      // consumes the shared narration hold (home in the
+      // quest area), so a change to this area's door must
+      // select them.
+      'count-one-voice.test.cjs',
     ],
   };
 
@@ -101,6 +106,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'counting-bank.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve bank)' },
 { file: 'counting-praise.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (the Count Solve praise rebalance: praise exclusive to the correct answer, a wrong pick’s name the whole of its feedback, the vouched slices pinned byte-for-byte)' },
 { file: 'counting-silent-settle.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (Repro 19 at the channel: the counting chant’s silent-settle report — the bounded start budget absorbing a gesture’s async resume, the pending/dead reasons, a muted march reporting nothing, under an honestly modelled locked context)' },
+{ file: 'count-one-voice.test.cjs', reason: 'count silo suite: root with every other count suite, co-located with its subject (ONE VOICE AT A TIME at the Count door, Matt 2027-01-01: the correct response takes the shared narration hold — home in narration-hold.js, never a copy in the door — the pad’s name speech and the decoding count-aloud yield inside the window and speak again at its settle, a question begin supersedes, the door’s stop releases, the hold bounded; driven at the door over a hand-released transport stub)' },
 ];
 
 module.exports = { area: AREA, topLevelAllowed: TOP_LEVEL_ALLOWED };

@@ -108,15 +108,15 @@
    * the door while a hold stands — dropped, never
    * queued, and the narration is never interrupted to
    * make room; the tap's visual answer lives at the
-   * card, so a yielded tap still lands. The hold's
-   * bound is the commit contract's own order of bound
-   * (solve-party.js's COMMIT_BOUND_MS): a chain that
-   * never settles — the dead-audio hang that contract's
-   * watchdog covers — must not keep the voice past the
-   * presentation the fallback guarantees, so the hold
-   * releases itself at the bound, chain or no chain.
-   * Exposed on ShapesVoices so suites can shorten it,
-   * the way SolveParty exposes its bound. */
+   * card, so a yielded tap still lands. The hold
+   * itself is single-sourced in narration-hold.js
+   * (ONE home, consumed by all three Solve doors —
+   * dedup is unconditional, Matt, 2027-01-01); this
+   * door passes it a reader for its own bound knob:
+   * the bound is the commit contract's own order of
+   * bound (solve-party.js's COMMIT_BOUND_MS), read at
+   * take time, exposed on ShapesVoices so suites can
+   * shorten it the way SolveParty exposes its bound. */
   var NARRATION_HOLD_BOUND_MS = 20000;
 
   /* The wood tick's envelope, sampled from the approved
@@ -217,44 +217,6 @@
       if (!door.alive(token)) return null;
       return door.playClip(token, voiceA, 'shape-' + id, null);
     });
-  }
-
-  /* The narration hold — ONE VOICE AT A TIME's channel
-   * ownership, one instance per door (the chantWith
-   * pattern: a module-level mechanism the factory
-   * bundles). A narration entry takes a hold and
-   * releases it exactly once — at its chain's settle,
-   * at the bound (NARRATION_HOLD_BOUND_MS, read off the
-   * namespace at take time so suites can shorten it),
-   * or with the door's stop / reset, whichever comes
-   * first. Holds nest by count (a correct response can
-   * begin while a wrong submit's name is still
-   * sounding); the voice is held while any count
-   * stands. releaseAll bumps the generation, so a hold
-   * taken before a stop can never release one taken
-   * after it. */
-  function createNarrationHold() {
-    var gen = 0, holds = 0;
-    function hold() {
-      var myGen = gen;
-      holds++;
-      var released = false;
-      var boundMs = (root.ShapesVoices &&
-        root.ShapesVoices.NARRATION_HOLD_BOUND_MS) ||
-        NARRATION_HOLD_BOUND_MS;
-      var timer = setTimeout(release, boundMs);
-      if (timer && typeof timer.unref === 'function') timer.unref();
-      function release() {
-        if (released) return;
-        released = true;
-        clearTimeout(timer);
-        if (myGen === gen && holds > 0) holds--;
-      }
-      return release;
-    }
-    return { hold: hold,
-      held: function () { return holds > 0; },
-      releaseAll: function () { gen++; holds = 0; } };
   }
 
   /* The one correct-answer response, composed over one
@@ -378,7 +340,14 @@
       onSound: deps.onSound || function () {},
       report: deps.report || function () {}
     });
-    var narration = createNarrationHold();
+    /* The narration hold: the shared module's one
+     * instance for this door (narration-hold.js), its
+     * bound read through this door's own knob. */
+    var narration = root.NarrationHold.create({ boundMs: function () {
+      return (root.ShapesVoices &&
+        root.ShapesVoices.NARRATION_HOLD_BOUND_MS) ||
+        NARRATION_HOLD_BOUND_MS;
+    } });
     var pop = createTapPop({ transport: transport, soundOn: soundOn, onSound: deps.onSound || function () {} });
 
     function alive(token) { return token === getToken() && soundOn(); }
@@ -422,8 +391,19 @@
 
     /* The prompt sentence, spoken whole: the kind names
      * the clip (tap-shape-<id> / tap-the-name); done fires
-     * when it has sounded (or its pace elapsed). */
+     * when it has sounded (or its pace elapsed). The
+     * sentence is a BEGIN through this door — the arrival
+     * question, and Hear again's replay of it during Play
+     * (the arrival/Sing contracts, 2027-01-01): a replay
+     * landing while a narration holds SUPERSEDES it —
+     * the transport stops (the audible cut: the held
+     * narration's chain settles at its boundary) and the
+     * hold's supersede duty releases the old hold exactly
+     * once at the begin — never queued behind the bound,
+     * never dropped, and never stacked under the replay. */
     function speakPromptSentence(token, kind, voice, done) {
+      transport.stop();
+      narration.supersede();
       transport.ensureCtx();
       playClip(token, voice, kind, null)
         .then(function () { if (done) done(); });
