@@ -51,7 +51,7 @@ function bootWord(plan, opts) {
     runScripts: 'dangerously', pretendToBeVisual: true });
   dom.window.scrollTo = () => {}; /* jsdom: not implemented */
   const w = dom.window;
-  const audio = makeAudioKit('running');
+  const audio = makeAudioKit('running', opts && opts.kit);
   audio.kit.unlocked = true;
   w.fetch = audio.fetchImpl;
   w.AudioContext = audio.AudioContext;

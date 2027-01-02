@@ -349,7 +349,7 @@
       btn.classList.add('cq-spent');
     }
     countAloud(item);
-    syncSubmit(); // no preview stands: the ✓ goes home, and the spent chip's settled mark stands in its slot
+    syncSubmit(); // no preview stands: the check goes home, and the spent chip's settled mark stands in its slot
   }
 
   /* The reward, in place: the correct answer's response
