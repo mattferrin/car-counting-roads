@@ -489,22 +489,22 @@ SOUND_SINGLE_VOICE = {"ay": "boy"}
 # isolated ladder: the voice utters the sound as its own
 # standalone element after 'says', primed by the frame to
 # be the sound as it occurs in the carrier word ("S in
-# such says suh" — the frame's final element is the
+# such says suh" \u2014 the frame's final element is the
 # harvest; nothing is cut out of the carrier word). The
 # isolated ladder could not make these: the girl's sss
 # ladder takes said the NAME ("ess"), the same failure
 # class as the flat name-A (the spelling gate cannot hear
-# it). Matt's ear passed the frame harvest 2027-01-01 as
-# SUFFICIENT, with the imperfection named on the record:
-# the take carries a slight false-start S before the real
-# one ("they started to say S, kind of cut it off, and
-# then really said S") — acceptable, not blocking. The
-# shipped cut's head sits at the first voiceless-frication
-# frame, clear of the trailing /z/ of "says" (his ear
-# caught that remnant in the first cut; it was re-cut).
-# A regeneration vouches a frame-produced (sound, voice)
-# on this record and leaves its file untouched — the
-# harvest is re-made by the frame, never by the ladder.
+# it). A regeneration vouches a frame-produced (sound,
+# voice) on this record and leaves its file untouched \u2014
+# the harvest is re-made by the frame, never by the
+# ladder.
+#
+# ("sss", "girl"): Matt's ear passed the shipped cut
+# outright (2027-01-02: "nearly perfect \u2014 or as perfect
+# as I know. This is good."). The cut enters the element's
+# real S at its steady portion; the first harvests carried
+# a /z/ remnant of "says" and a false-start S, both
+# removed before the pass.
 FRAME_PRODUCED = {("sss", "girl"): "S in such says suh."}
 
 
