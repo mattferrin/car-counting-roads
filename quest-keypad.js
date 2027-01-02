@@ -329,6 +329,7 @@
           var speakerBtn = document.createElement('button');
           speakerBtn.type = 'button';
           speakerBtn.className = 'keypad-answer-speaker';
+          speakerBtn.setAttribute('data-sound-tap', '');
           speakerBtn.setAttribute('aria-label', 'Say the number aloud');
           speakerBtn.innerHTML = iconHtml('controls/speak');
           if (deps.getKeypadValue() === '') {

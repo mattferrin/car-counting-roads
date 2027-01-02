@@ -391,6 +391,19 @@ function bootKeypadQuest(root, game, theme, a, b, opts) {
     w.localStorage.setItem('aq-sound', 'off');
     w.localStorage.setItem('cq-sound', 'off');
   }
+  if (opts.hardSilent) {
+    /* The parent's HARD silence (Parental settings "Allow
+     * sound" off, the two-silences model): rewrite the
+     * seeded parent config before any script reads it. */
+    for (let i = 0; i < w.localStorage.length; i++) {
+      const k = w.localStorage.key(i);
+      if (k && k.indexOf('quest-config:') === 0) {
+        const cfg = JSON.parse(w.localStorage.getItem(k));
+        cfg.soundAllowed = false;
+        w.localStorage.setItem(k, JSON.stringify(cfg));
+      }
+    }
+  }
   for (const f of keypadQuestScripts(game)) {
     w.eval(read(f));
     if (f === 'quest-audio.js') {

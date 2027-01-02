@@ -173,6 +173,7 @@
       var col = S.el('div', 'cq-chip-col');
       var b = S.el('button', 'cq-chip');
       b.type = 'button';
+      b.dataset.soundTap = '';
       b.dataset.value = String(item.value);
       b.dataset.role = item.role;
       b.setAttribute('aria-label', item.value + ' ' +
