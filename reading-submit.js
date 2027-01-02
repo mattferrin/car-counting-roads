@@ -165,6 +165,19 @@
         } else {
           deps.speakName(entered[0].letter);
         }
+        /* The question restarts at the FIRST seat, so its
+         * choices must be re-served (Matt's device, 2027-01-02
+         * — the soft-lock): the entry reset above moves
+         * letterIdx back to 0, but the keyboard's live set
+         * is the one rolled for the SECOND seat (the window
+         * around its letter), cached on the encounter — and
+         * nothing re-revealed, so the first seat's letters
+         * could never be entered again and no completable
+         * entry existed. A single-letter wrong submit needs
+         * no re-reveal (its seat never moved); a pair's
+         * reset crosses seats, so it re-reveals here, after
+         * the rival response has read the standing rival. */
+        deps.reveal();
       }
       deps.syncKeyboard();
       deps.syncSubmit();
