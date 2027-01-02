@@ -46,7 +46,7 @@ const AREA = {
       'word-quest-chant.test.cjs', 'word-quest-band.test.cjs', 'word-quest-framing.test.cjs',
       'word-quest-keyboard.test.cjs', 'word-quest-keyboard-cake.test.cjs', 'word-quest-pattern.test.cjs',
       'reading-bank.test.cjs', 'age-band-scheduler.test.cjs',
-      'reading-decode.test.cjs', 'reading-guide.test.cjs', 'reading-decode-check.test.cjs', 'reading-trace.test.cjs',
+      'reading-decode.test.cjs', 'reading-guide.test.cjs', 'reading-decode-check.test.cjs', 'reading-trace.test.cjs', 'reading-glyph-centre.test.cjs',
       'song-yield.test.cjs',
       'word-one-voice.test.cjs',
     ],
@@ -97,6 +97,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'rotation-progress.js', reason: 'word silo subject at the root: the rotation\u2019s durable per-item record (stage and retirement per subject, restored at seed), loaded by all three Solve pages at the slice root path; home here with the rotation engine it serves' },
 { file: 'age-band-scheduler.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subjects (the age presets\u2019 working bands, the three session creators\u2019 band steering, and the durable record\u2019s two-day proof)' },
 { file: 'word-stage.js', reason: 'word silo subject at the root: Word Solve’s Solve Stage wiring + unified handoff (split from word-quest.js at the size cap), loaded by word-quest.html at the slice root path' },
+{ file: 'reading-glyph-centre.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the glyph centring corrections under a stubbed measurement world — the deferred correction must re-measure after an animation, never replay a stale page coordinate: the vanishing final letter at the stage-4 completion, Matt 2027-01-02)' },
 ];
 
 module.exports = { area: AREA, topLevelAllowed: TOP_LEVEL_ALLOWED };
