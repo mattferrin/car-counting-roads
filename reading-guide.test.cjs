@@ -17,6 +17,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const { bootFraming, until, clipsOf } =
+  require('./test-helpers/word-quest-framing-harness.cjs');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
@@ -26,7 +28,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-arrival.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -269,28 +271,33 @@ const pending = [];
     word: { units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }] } };
   const els = {};
   const planEnds = [];
+  const planPraises = [];
   let completes = 0;
   const guide3 = w3.ReadingGuide.create({
     $: (id) => (els[id] = els[id] || { hidden: true, textContent: '', setAttribute() {} }),
     cur: () => enc, displayCase: (g) => g,
     renderSlots: () => {}, rebuildBoard: () => {}, renderSeats: () => {},
     speakInstruction: () => {},
-    speakGuidedTap: (sound, t, p, onend) => { planEnds.push(onend); },
+    speakGuidedTap: (sound, t, p, onend) => { planEnds.push(onend); planPraises.push(p); },
     speakReplay: (l, s, v, d) => { if (d) d(); },
     complete: () => { completes++; }
   });
   guide3.begin(enc, true);
   guide3.deal();
   eq(guide3.tapped('c'), true, 'guide sequence: the first tap is the guide\u2019s');
+  ok(planPraises[0], 'guide sequence: an early step\u2019s plan carries its praise voice');
   planEnds.shift()();
   eq(completes, 0, 'guide sequence: no completion after the first step');
   eq(guide3.tapped('a'), true, 'guide sequence: the second tap is the guide\u2019s');
+  ok(planPraises[1], 'guide sequence: the middle step\u2019s plan carries its praise voice');
   planEnds.shift()();
   eq(completes, 0, 'guide sequence: no completion after the second step');
   eq(guide3.tapped('t'), true,
     'guide sequence: the FINAL tap is the guide\u2019s too — it no longer falls through to the plain path');
+  eq(planPraises[2], null,
+    'guide sequence: the final step\u2019s plan names NO praise voice — its praise is the completion\u2019s, so "Good job!" sounds once (Matt\u2019s device, 2027-01-01)');
   eq(completes, 0,
-    'guide sequence: the completion has NOT begun while the final step\u2019s sound and praise are still sounding');
+    'guide sequence: the completion has NOT begun while the final step\u2019s sound is still sounding');
   planEnds.shift()();
   eq(completes, 1,
     'guide sequence: the completion begins exactly when the final step\u2019s plan ends — the third sound completes first');
@@ -351,6 +358,34 @@ const pending = [];
     'guide scope: no Hear again seat on a stage-1 decoding screen');
   dom.window.close();
 }
+pending.push((async () => {
+  /* Hear again must SOUND on the stage-4 page (Matt's
+   * device, 2027-01-01: the seat stood, tappable, and
+   * inert). The chant's replay factory never received
+   * the stage4Replay door its handler guards on — the
+   * page passed it to create(), and create()'s curated
+   * subset for createReplay dropped it — so every press
+   * died on the missing dep. This drive boots through
+   * the shared framing harness (the page's own script
+   * list, the guide included) and hears the clip: the
+   * press replays the standing instruction. */
+  const { dom, doc, sounded } = bootFraming(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4',
+    'running');
+  await until(() => !doc.getElementById('decode-prompt').hidden,
+    'the stage-4 guide prompt stands');
+  eq(doc.getElementById('chant-replay').hidden, false,
+    'guide replay: the Hear again seat stands on the stage-4 page');
+  await new Promise((r) => setTimeout(r, 60));
+  const base = clipsOf(sounded).length;
+  doc.getElementById('chant-replay').click();
+  await until(() => clipsOf(sounded).length > base,
+    'Hear again sounds the instruction');
+  ok(clipsOf(sounded).slice(base)
+      .some((p) => p.endsWith('tap-letter-c.mp3')),
+    'guide replay: the press replays the standing instruction (tap letter C)');
+  dom.window.close();
+})());
 Promise.all(pending).then(() => {
   console.log(`reading-guide: ${checks} checks passed`);
 }, (err) => { console.error(err); process.exit(1); });

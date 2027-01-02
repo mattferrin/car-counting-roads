@@ -25,10 +25,13 @@
  * (2027-01-01: it once fell through to the plain path,
  * whose blend started in the tap's own frame and cut
  * the letter's sound before it could play): its sound
- * and congratulations sound as the same one plan, and
- * only when that plan ends does the completion — the
- * blend and its celebration — begin, through the
- * decode module's complete dep.
+ * sounds as the guide's plan, and only when that plan
+ * ends does the completion — the blend and its
+ * celebration, whose correct-answer sequence carries
+ * the praise — begin, through the decode module's
+ * complete dep. The final plan carries NO praise of its
+ * own: the completion's is the one "Good job!" (the two
+ * together doubled it, Matt's device, 2027-01-01).
  *
  * The two voices are roles within the encounter: the
  * teaching voice leads the whole word, the praise voice
@@ -175,7 +178,15 @@
       deps.rebuildBoard();
       var r = run;
       var last = c.seq >= c.word.units.length;
-      deps.speakGuidedTap(unit.sound, c.guideTeach, c.guidePraise,
+      /* The final step's plan is the letter's sound ALONE:
+       * the praise it hands over to lives in the completion
+       * (the correct-answer sequence opens with it) — when
+       * the guide's plan carried its own praise too, "Good
+       * job!" sounded twice at the finish (Matt's device,
+       * 2027-01-01). Every earlier step keeps its praise:
+       * no completion follows those. */
+      deps.speakGuidedTap(unit.sound, c.guideTeach,
+        last ? null : c.guidePraise,
         function () {
           if (r !== run) return;
           if (last) { if (deps.complete) deps.complete(); }
