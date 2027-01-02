@@ -95,8 +95,15 @@
      * disagree. */
     function issue() {
       var c = cur();
-      if (deps.clearPairPulse) deps.clearPairPulse();
+      /* The active check comes FIRST: a stale gap timer
+       * can fire issue() into a finished encounter (a fast
+       * final tap outrunning the previous step's timer),
+       * and clearing the pair there would tear down the
+       * final letter's hold the completion just seated.
+       * On a live guide the clear is the step advance's
+       * own: the new instruction retires the old pulse. */
       if (!active()) { paint(); return; }
+      if (deps.clearPairPulse) deps.clearPairPulse();
       c.guidePos = c.seq;
       c.guideInstructedFor = c.seq;
       deps.renderSlots();
@@ -197,10 +204,17 @@
 
     /* The completion: no pending gap timer may instruct a
      * finished word, and the guide's prompt and Hear again
-     * seat retire with it. */
+     * seat retire with it. The pair does NOT clear here:
+     * it retires through retirePair, which converts the
+     * final letter's standing pulse into the hold the
+     * completion's opening wears — the earlier letters
+     * kept the ring for their whole step, and the final
+     * letter, the climax, gets at least that (Matt's
+     * device, 2027-01-01). */
     function finish() {
       run++;
-      if (deps.clearPairPulse) deps.clearPairPulse();
+      if (deps.retirePair) deps.retirePair();
+      else if (deps.clearPairPulse) deps.clearPairPulse();
       paint();
       deps.renderSeats();
     }

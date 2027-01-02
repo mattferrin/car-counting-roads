@@ -40,14 +40,36 @@
    * is the tap itself, never a beat after it. The next
    * issue/finish/begin clears it. -1 = no pulse standing. */
   var pairPulsePos = -1;
+  var pairPulseAt = 0;
+  /* The final letter's HOLD (Matt's device, 2027-01-01):
+   * C and A keep their pair emphasis for their whole step
+   * — the pop runs its full course during the letter's
+   * sound, and no render interrupts it — but the final
+   * letter's emphasis was torn down by the completion's
+   * first render: its pop cut short, its ring gone with
+   * the lit state, at the sequence's climax. When the
+   * guide retires, the standing pulse converts to this
+   * hold: the pulse keeps its seat while it is still
+   * inside its own duration (the renders below test the
+   * timestamp, so the completion's opening render lets
+   * the pop finish instead of cutting it, and no later
+   * render can restart it), and the final letter and its
+   * key keep the pair ring through the completion's
+   * opening, until the party takes the stage or the next
+   * encounter begins. */
+  var pairHoldPos = -1;
+  function pairPulseLive() {
+    return pairPulsePos >= 0 && Date.now() - pairPulseAt < 500;
+  }
   function ensureGuide() {
     if (guide || !window.ReadingGuide) return;
     guide = window.ReadingGuide.create({
       $: function (id) { return S.$(id); }, cur: function () { return S.cur(); },
       displayCase: function (g) { return S.displayCase(g); },
       renderSlots: renderDecodeSlots, rebuildBoard: function () { buildDecodeKeyboard(); S.syncMods(); },
-      pulsePair: function (pos) { pairPulsePos = pos; },
-      clearPairPulse: function () { pairPulsePos = -1; },
+      pulsePair: function (pos) { pairPulsePos = pos; pairPulseAt = Date.now(); },
+      clearPairPulse: function () { pairPulsePos = -1; pairHoldPos = -1; },
+      retirePair: function () { pairHoldPos = pairPulsePos; },
       speakInstruction: function (l, v, d) { S.speakInstruction(l, v, d); }, speakGuidedTap: function (s, t, p, d) { S.speakGuidedTap(s, t, p, d); }, speakReplay: function (l, s, v, d) { S.speakReplay(l, s, v, d); }, complete: function () { completeStage4(); },
       renderSeats: function () { if (S.renderSeats) S.renderSeats(); }
     });
@@ -161,8 +183,10 @@ function renderDecodeSlots() {
        * letter wears the pair ring its key wears, so the two
        * read as one live pair; a just-tapped letter wears
        * the pulse in the tap's own frame. */
-      (isLit && S.cur().stage === 4 ? ' wq-pair' : '') +
-      (S.cur().stage === 4 && i === pairPulsePos ? ' wq-pair-pulse' : ''));
+      ((isLit || (S.cur().done && i === pairHoldPos)) &&
+        S.cur().stage === 4 ? ' wq-pair' : '') +
+      (S.cur().stage === 4 && i === pairPulsePos && pairPulseLive()
+        ? ' wq-pair-pulse' : ''));
     /* The lit letter rides in the glyph span: the module centres its ink horizontally in the highlight and pins it to the word's shared baseline (reading-glyph-centre.js). */
     if (isLit && window.ReadingGlyphCentre) window.ReadingGlyphCentre.wrap(slot, u.g);
     else slot.textContent = u.g;
@@ -213,6 +237,14 @@ function buildDecodeKeyboard() {
     if (pairPulsePos >= 0 && S.cur().word.units[pairPulsePos]) {
       pulseLetter = S.cur().word.units[pairPulsePos].g;
     }
+  } else if (S.cur().stage === 4 && pairHoldPos >= 0 &&
+      S.cur().word.units[pairHoldPos]) {
+    /* The hold's key end: the final letter's key keeps the
+     * ring while its letter in the word keeps it, and —
+     * while the pulse is still inside its own duration —
+     * its pop, so both ends finish the pulse together. */
+    pairLetter = S.cur().word.units[pairHoldPos].g;
+    if (pairPulseLive()) pulseLetter = pairLetter;
   }
   S.W.ROWS.forEach(function (rowStr, r) {
     var rowEl = S.el('div', 'wq-krow');
@@ -339,21 +371,11 @@ function revealDecodeChoices() {
  * shadow, no animation — the pulse is the armed button's
  * invitation, and this mark invites nothing. It is pure
  * paint: aria-hidden, pointer-events none, never a control;
- * the chip remains the only thing a tap can land on. The
- * LIVE mark can never land on a spent picture (a spent
- * picture can never hold a preview), and hearing a spent
- * word — which sets no preview — never moves it.
- * The SETTLED mark (Matt's check-stays principle,
- * 2027-01-01): a submitted pick KEEPS its check. The
- * submit no longer consumes it — the derivation paints
- * the same mark in its softened, greyed form under every
- * chip the ledger has spent, and under the target once
- * the encounter is done, so the pick that was made stays
- * marked through the settled state in both outcomes —
- * the spent choice that still speaks on a re-tap is
- * still wearing its mark. The settled form is a dress,
- * not a second signal: quieter, never the live statement
- * and never the correct ring. */
+ * the chip remains the only thing a tap can land on. A
+ * spent picture can never hold a preview, so the mark can
+ * never land on one, and hearing a spent word — which sets
+ * no preview — never moves it: the true choice keeps its
+ * check, unmoved. */
 function paintPreview() {
   var c = S.cur();
   var id = c && !c.done && c.preview ? c.preview.id : null;
@@ -363,16 +385,8 @@ function paintPreview() {
     var slot = chip.parentElement ?
       chip.parentElement.querySelector('.wq-chip-mark-slot') : null;
     if (!slot) return;
-    var settled = !chosen && !!c &&
-      (S.ledger().excluded(chip.dataset.word) ||
-        (c.done && chip.dataset.role === 'target'));
-    var want = chosen ? 'live' : (settled ? 'settled' : null);
-    var mark = slot.querySelector('.wq-chip-mark');
-    var has = mark ?
-      (mark.classList.contains('wq-chip-mark-settled') ? 'settled' : 'live') : null;
-    if (want === has) return;
-    slot.textContent = '';
-    if (want) slot.appendChild(decodeMark(want === 'settled'));
+    if (chosen && !slot.firstChild) slot.appendChild(decodeMark());
+    if (!chosen && slot.firstChild) slot.textContent = '';
   });
 }
 
@@ -384,10 +398,9 @@ function paintPreview() {
  * Android/SVG rule). Same shape, deliberately plainer dress:
  * the shape carries "the check belongs to the chosen one";
  * the flatness carries "status, not a button". */
-function decodeMark(settled) {
+function decodeMark() {
   var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class',
-    settled ? 'wq-chip-mark wq-chip-mark-settled' : 'wq-chip-mark');
+  svg.setAttribute('class', 'wq-chip-mark');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
   var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
@@ -423,16 +436,11 @@ function clearDecodePreview() {
 }
 
 /* The spent face, from the ledger at every render: a
- * wrong-submitted picture wears the locked face, never disabled.
- * The mark derivation re-runs here too (pin 10's rule: every
- * render of the choice row) — the submit door records the
- * wrong before it calls this, so the pick's settled check
- * lands in the submit's own frame, never a frame later. */
+ * wrong-submitted picture wears the locked face, never disabled. */
 function paintExcludedChips() {
   S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
     chip.classList.toggle('wq-chip-locked', S.ledger().excluded(chip.dataset.word));
   });
-  paintPreview();
 }
 
 /* The reward, in place: the picture and the correct
@@ -478,15 +486,28 @@ function finishDecode() {
   if (S.cur().done) return;
   S.cur().done = true;
   if (guide) guide.finish(); // the guide retires with the completion
+  /* The completion's opening frame is the decode module's
+   * own render: repaint the slots and the board so the
+   * final letter's hold (and its pulse's remainder) stand
+   * in it — before this, the first completion render was
+   * what tore the final letter's emphasis down. */
+  renderDecodeSlots();
+  buildDecodeKeyboard();
   if (trace) trace.finishNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
   markCorrectPick(); // the submit is obvious in its own frame
-  paintPreview(); // the pick's check settles, softened, in the same frame
   // The reward sequence is data, spoken by playCorrectFor.
   S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
   var firstSubmit = S.cur().clean;
   var events = S.recordCompletion(S.cur().id, { firstSubmit: firstSubmit, naked: false });
   S.playCorrectFor(S.cur().word, S.cur().pos, function (interrupted) {
+    /* The party takes the stage: the final letter's pair
+     * hold retires with the completion's opening. */
+    if (pairHoldPos >= 0) {
+      pairHoldPos = -1;
+      renderDecodeSlots();
+      buildDecodeKeyboard();
+    }
     S.showParty(S.cur().word, firstSubmit, events, false, interrupted);
   }, pulseAnchorOnStep);
 }

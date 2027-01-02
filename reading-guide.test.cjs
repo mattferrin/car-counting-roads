@@ -347,6 +347,95 @@ const pending = [];
     'pair seating: the completion clears the pulse with the guide');
 }
 {
+  /* The completion RETIRES the pair, never just clears
+   * it, when the decode module offers the conversion
+   * (Matt's device, 2027-01-01): the final letter's ring
+   * must survive into the completion's opening as the
+   * hold, the way the earlier letters' rings survived
+   * their whole steps. */
+  const w5 = new JSDOM('', { url: 'https://mathachoo.com/test/word-quest.html',
+    runScripts: 'dangerously' }).window;
+  w5.eval(fs.readFileSync(path.join(__dirname, 'reading-guide.js'), 'utf8'));
+  const enc5 = { decoding: true, stage: 4, done: false, seq: 0,
+    word: { units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }] } };
+  const calls5 = [];
+  const guide5 = w5.ReadingGuide.create({
+    $: (id) => ({ hidden: true, textContent: '', setAttribute() {} }),
+    cur: () => enc5, displayCase: (g) => g,
+    renderSlots: () => {}, rebuildBoard: () => {}, renderSeats: () => {},
+    pulsePair: () => { calls5.push('pulse'); },
+    clearPairPulse: () => { calls5.push('clear'); },
+    retirePair: () => { calls5.push('retire'); },
+    speakInstruction: () => {},
+    speakGuidedTap: (s, t, p, onend) => { if (onend) onend(); },
+    speakReplay: (l, s, v, d) => { if (d) d(); },
+    complete: () => {}
+  });
+  guide5.begin(enc5, true);
+  calls5.length = 0;
+  guide5.finish();
+  eq(calls5.join(','), 'retire',
+    'pair retire: the completion converts the final pulse into the hold — it does not clear it');
+}
+pending.push((async () => {
+  /* The final letter's hold, on the page: in the
+   * completion's opening render, T's slot and T's key
+   * wear the pair ring (the earlier letters wore theirs
+   * for their whole steps; T's was torn down by that
+   * very render before the fix). The silent harness
+   * settles the whole correct sequence at once, so the
+   * opening frame is OBSERVED (MutationObserver), never
+   * sampled after the fact — the shapes-suite pulse
+   * proof's technique. */
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4');
+  const doc = start(dom);
+  const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
+  key('c').click();
+  await new Promise((r) => setTimeout(r, 950));
+  key('a').click();
+  await new Promise((r) => setTimeout(r, 950));
+  const frames = [];
+  const keyClasses = [];
+  const snap = () => {
+    const slots = [...doc.querySelectorAll('#word-equation > span')];
+    frames.push({
+      pic: !doc.getElementById('pic-zone').hidden,
+      slot: slots.length === 3 ? slots[2].className : ''
+    });
+  };
+  /* The keyboard is REBUILT per render, so the key's ring
+   * is read off the mutation records' added nodes — a
+   * detached key still carries the class its render
+   * painted, even when the next render has replaced it. */
+  const obs = new dom.window.MutationObserver((records) => {
+    snap();
+    for (const rec of records) {
+      for (const node of rec.addedNodes || []) {
+        if (node.nodeType !== 1) continue;
+        const found = node.dataset && node.dataset.letter === 't'
+          ? node : node.querySelector && node.querySelector('[data-letter="t"]');
+        if (found) keyClasses.push(found.className);
+      }
+    }
+  });
+  obs.observe(doc.getElementById('word-equation'),
+    { childList: true, subtree: true, attributes: true });
+  obs.observe(doc.getElementById('keyboard'),
+    { childList: true, subtree: true, attributes: true });
+  key('t').click();
+  snap();
+  await new Promise((r) => setTimeout(r, 1500));
+  obs.disconnect();
+  const opening = frames.filter((f) => f.pic);
+  ok(opening.length > 0,
+    'pair hold: the completion began (its opening frames were observed)');
+  ok(opening.some((f) => f.slot.includes('wq-pair')),
+    'pair hold: the final letter keeps the pair ring into the completion\u2019s opening');
+  ok(keyClasses.some((c) => c.includes('wq-key-pair')),
+    'pair hold: the final letter\u2019s key keeps the pair ring with it');
+  dom.window.close();
+})());
+{
   /* The guide is stage 4's alone: a stage-1 decoding deal
    * carries no instruction prompt and no Hear again seat,
    * exactly as before. */
