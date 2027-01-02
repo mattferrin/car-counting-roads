@@ -831,6 +831,13 @@ async function settle(promise, limit) {
   const preview = read('quest-celebration-preview.html');
   assert(preview.includes('allCompositions()'), 'preview enumerates catalog');
   assert(preview.includes('quest-celebration.js'), 'preview loads module');
+  /* The fixture's answered-band cells wear the cq-num classes,
+   * whose one home is answer-band.css since the answered-band
+   * build moved them out of count-quest.css: the page must load
+   * that sheet or its lines render black and its stations
+   * unstyled (the train-10/11 silo miss, 2027-01-02). */
+  assert(preview.includes('answer-band.css'),
+    'preview loads the band sheet its band cells wear');
 
   assert(read('addition-quest.js').includes(
     "celebrateBanner.classList.contains('show')) return;"),
