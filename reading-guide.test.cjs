@@ -109,8 +109,8 @@ const pending = [];
   }).then(() => {
     eq(doc.getElementById('celebrate-banner').hidden, false,
       'guide: once the final step\u2019s plan ends, the completion lands — the blend completes the word');
-    eq(doc.getElementById('captions').textContent, 'kuh-ah-tuh… cat!',
-      'guide: the written blend lands with the completion, after the three sounds');
+    eq(doc.getElementById('captions').textContent, '',
+      'guide: the blend is spoken, never written — the captions stay empty at the completion (Matt, 2027-01-02)');
     eq(prompt.hidden, true,
       'guide: the instruction retires at the completion');
     eq(doc.getElementById('chant-replay').hidden, true,

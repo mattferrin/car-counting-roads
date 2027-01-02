@@ -432,11 +432,9 @@
     return { target: wordObj, rival: rival, items: items };
   }
 
-  /* The stage-4 blend: each sound in order, then the whole word. */
-  function blendText(wordObj) {
-    return wordObj.units.map(function (u) { return u.sound; }).join('-') +
-      '… ' + wordObj.word + '!';
-  }
+  /* The stage-4 blend, spoken form: each sound in order,
+   * then the whole word. (Its written twin is retired —
+   * the blend is never painted as text, Matt, 2027-01-02.) */
   function blendSpoken(wordObj) {
     return wordObj.units.map(function (u) { return u.sound; }).join('. ') +
       '… ' + wordObj.word + '!';
@@ -508,7 +506,7 @@
     chantDisplay: chantDisplay, chantSpoken: chantSpoken,
     LETTER_SOUNDS: LETTER_SOUNDS, letterSound: letterSound,
     decodeTrio: decodeTrio,
-    blendText: blendText, blendSpoken: blendSpoken,
+    blendSpoken: blendSpoken,
     examplesLine: examplesLine };
   root.ReadingWords = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
