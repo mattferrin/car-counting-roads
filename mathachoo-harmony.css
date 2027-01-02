@@ -197,8 +197,9 @@ body:has(> .page .stacked-garages) .pill.sound {background:var(--mh-paper);borde
  * on every page — the faces themselves are the ONE shared set
  * below (the block after next), keyed on the button's own
  * data-sound-state, never on the page. Explore's old private
- * treatments (a spinning ring for loading, a retry badge for
- * unavailable) are retired: one state, one face, everywhere. */
+ * retry badge for unavailable is retired, and its spinning
+ * ring for loading is now the ONE loading face everywhere:
+ * one state, one face, everywhere. */
 body:has(> .page .stacked-garages) .pill.sound {position:relative;}
 /* THE sound faces — one state, one face, on every page
  * (Repro 11, 2026-12-30, made universal 2026-12-31):
@@ -215,48 +216,56 @@ body:has(> .page .stacked-garages) .pill.sound {position:relative;}
  * WORKING (ready) is the live button as always:
  * coloured, raised. OFF — muted, off, failed and
  * unavailable are one face: flat, no raised ledge, the
- * speaker grey (the sprite's cross reads grey too: red
- * is for nothing in this app, and OFF is a state, not
- * an error), so off reads at a glance and at kid
- * distance. Before this unification the twins and
- * Explore, missing the treatment, showed the sprite's
- * raw colours — a coloured speaker with a pink-red
- * cross — for the very state the Solve pages showed
- * flat grey (Matt, 2026-12-31). LOADING: flat and grey
- * too, the icon's own arcs building one by one in a
- * loop (a left-to-right reveal — the in-progress read,
- * never a foreign spinner); static under reduced
- * motion. The muted seat's ghost (.ss-ghost, built by
- * solve-framing.js inside the sound-off note) is the
- * same flat grey speaker in the app's dashed
- * placeholder outline. */
+ * speaker in its full colours with the sprite's pink
+ * cross — the pink carries the state (a soft rose, not
+ * an alarm red, and OFF is a state, not an error), so
+ * off reads at a glance and at kid distance. Until
+ * 2027-01-02 these faces were also greyed and the
+ * Sing pill's muted face was greyed and dimmed; that
+ * grey treatment is retired — faces keep full colour
+ * in every state, and only the flat ledge tells off
+ * from working. LOADING: flat too, the icon in full
+ * colour while a ring turns around the button — the
+ * circular read, the one loading face on every page
+ * (a stepped arcs reveal stood here briefly and was
+ * retired 2027-01-02); static under reduced motion.
+ * The muted
+ * seat's ghost (.ss-ghost, built by solve-framing.js
+ * inside the sound-off note) is the same speaker in
+ * the app's dashed placeholder outline. */
 #sound-toggle[data-sound-state="failed"],
 #sound-toggle[data-sound-state="muted"],
 #sound-toggle[data-sound-state="off"],
 #sound-toggle[data-sound-state="unavailable"],
 #sound-toggle[data-sound-state="loading"] {box-shadow:none;opacity:1;}
-#sound-toggle[data-sound-state="failed"] .lt-icon,
-#sound-toggle[data-sound-state="muted"] .lt-icon,
-#sound-toggle[data-sound-state="off"] .lt-icon,
-#sound-toggle[data-sound-state="unavailable"] .lt-icon,
-#sound-toggle[data-sound-state="loading"] .lt-icon {filter:grayscale(1);}
-#sound-toggle[data-sound-state="loading"] .lt-icon {animation:ss-arcs-build 1.8s ease-in-out infinite;}
-@keyframes ss-arcs-build {
-  0% {clip-path:inset(0 46% 0 0);}
-  35% {clip-path:inset(0 24% 0 0);}
-  60%, 100% {clip-path:inset(0 0 0 0);}
-}
+/* No greyscale on any state face (retired 2027-01-02 —
+ * see the faces comment above). */
+/* The loading face (2027-01-02): a ring turning around the
+ * button while the sound state loads — the circular read,
+ * restored as the one loading face on every page after the
+ * stepped arcs reveal it briefly replaced was retired. The
+ * moving arc takes the app's control ink (each world's own
+ * action colour), never a generic spinner grey; the icon
+ * itself stands in full colour, unmoving — the pulse was
+ * not reused here, because that motion already means
+ * "speaking" on the Speak seats. The ring is the button's
+ * ::after, anchored by the loading state's own
+ * position:relative; under reduced motion it stands still
+ * as a full ring. */
+#sound-toggle[data-sound-state="loading"] {position:relative;}
+#sound-toggle[data-sound-state="loading"]::after {content:"";position:absolute;inset:3px;border-radius:50%;border:2px solid transparent;border-top-color:var(--mh-control-ink, currentColor);border-right-color:var(--mh-control-ink, currentColor);pointer-events:none;animation:mh-sound-spin 1s linear infinite;}
+@keyframes mh-sound-spin {to {transform:rotate(360deg);}}
 @media (prefers-reduced-motion: reduce) {
-  #sound-toggle[data-sound-state="loading"] .lt-icon {animation:none;}
+  #sound-toggle[data-sound-state="loading"]::after {animation:none;border-color:var(--mh-control-ink, currentColor);opacity:.55;}
 }
 .ss-ghost {display:inline-flex;align-items:center;justify-content:center;width:34px;height:24px;margin-right:6px;border:2px dashed var(--mh-line);border-radius:999px;vertical-align:middle;}
-.ss-ghost .lt-icon {width:17px;height:17px;filter:grayscale(1);opacity:.75;}
+.ss-ghost .lt-icon {width:17px;height:17px;opacity:.75;}
 /* The two-silences muted seat (solve-framing.js): under a soft
  * mute or a failed verdict the Hear again seat stands in its
  * muted face — its label dimmed flat in the ghost's language —
  * because its tap is live: it un-mutes or retries, then replays.
  * Under the parent's hard silence the seat is hidden instead. */
-.ss-seat-muted span {opacity:.55;filter:grayscale(1);}
+.ss-seat-muted span {opacity:.55;}
 body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(odd) {background:var(--mh-mist);}
 body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(even) {background:var(--mh-blush);}
 /* Explore's two wheel windows encode place value, not world identity.

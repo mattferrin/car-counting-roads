@@ -324,13 +324,14 @@ function iconStandard() {
     ok(harmony.includes('#sound-toggle[data-sound-state="' + st + '"]'),
       'icon: the shared faces cover the ' + st + ' state');
   }
-  ok(harmony.includes('#sound-toggle[data-sound-state="off"] .lt-icon'),
-    'icon: the OFF face greys the speaker (and its cross) — red is for nothing');
+  ok(!harmony.includes('grayscale'),
+    'icon: no state face is greyed — the grey treatment is retired (2027-01-02); the sprite\u2019s pink cross carries OFF, a state, not an error');
   ok(!/body:has\(> \.page \.(cq|wq|sq)-board\)[^{]*data-sound-state/.test(harmony) &&
      !/body:has\(> \.page \.stacked-garages\)[^{]*data-sound-state/.test(harmony),
     'icon: no per-board sound-face rule remains in harmony');
-  ok(!harmony.includes('mh-sound-spin'),
-    'icon: Explore\u2019s private loading spinner is retired');
+  ok(harmony.includes('#sound-toggle[data-sound-state="loading"]::after') &&
+     harmony.includes('mh-sound-spin'),
+    'icon: the loading ring (mh-sound-spin) is the ONE shared loading face, keyed on the button\u2019s own state (2027-01-02) — Explore\u2019s once-private ring, now universal');
   const countingBase = fs.readFileSync(path.join(__dirname, 'counting-base.css'), 'utf8');
   ok(!/\.pill\.sound\.ready\s*\{[^}]*opacity/.test(countingBase),
     'icon: the twins\u2019 private loading dim (counting-base) is retired');
