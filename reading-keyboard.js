@@ -87,7 +87,10 @@
         var locked = !!(c && c.locked && c.locked[b.dataset.letter]);
         b.classList.toggle('locked', locked);
         b.classList.toggle('wq-key-selected',
-          !!(c && c.preview && c.preview.letter === b.dataset.letter));
+          !!(c && ((c.preview && c.preview.letter === b.dataset.letter) ||
+            (c.entered && c.entered.some(function (e) {
+              return e.letter === b.dataset.letter;
+            })))));
       });
       $('caps-btn').disabled = done;
       $('shift-btn').disabled = done;

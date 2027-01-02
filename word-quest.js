@@ -301,20 +301,32 @@
    * being asked wears the standard .q box with its '?'; a letter
    * still waiting wears a smaller, neutral seat (.q-wait) with
    * NO question mark yet; a letter already submitted stands
-   * plain, banked like any completed letter of the word. Each
-   * letter is asked and submitted separately (the submit door's
-   * letterIdx already walks them one at a time — this render
-   * finally shows that shape). When the unit completes, the
+   * plain, banked like any completed letter of the word. The
+   * letters are ASKED one at a time — each tap stands its
+   * letter in its seat and the '?' moves on — and SUBMITTED
+   * together (Matt's amendment, later the same day, reversing
+   * his first ruling: the pair is judged once, as one unit —
+   * the Count keypad model; the submit door owns the entry
+   * and its one judgement). When the unit completes, the
    * revealed render above still shows the whole grapheme in
    * one box: the pair presents as one sound there. */
   function appendUnitSeats(host, u, filled) {
+    /* The unit's standing entry (the submit-together
+     * amendment): letters entered by taps but not yet
+     * submitted stand in their own seats in the preview
+     * treatment — the '?' seat is the first seat still
+     * empty, and only seats beyond it wait. */
+    var entered = cur.entered || [];
     for (var k = 0; k < u.g.length; k++) {
       if (k < filled.length) {
         host.appendChild(el('span', null, filled.charAt(k)));
-      } else if (k === filled.length) {
-        var seat = boxedSpan('q', '?');
-        if (cur.preview) window.ReadingSubmit.paintPreview(el, seat, cur.preview);
-        host.appendChild(seat);
+      } else if (k < filled.length + entered.length) {
+        var stood = boxedSpan('q', '');
+        window.ReadingSubmit.paintPreview(el, stood,
+          entered[k - filled.length]);
+        host.appendChild(stood);
+      } else if (k === filled.length + entered.length) {
+        host.appendChild(boxedSpan('q', '?'));
       } else {
         host.appendChild(boxedSpan('q-wait', '\u00A0'));
       }
@@ -400,6 +412,13 @@
   });
   var submitButton = window.ReadingSubmit.createButton({
     $: $, seated: true, cur: function () { return cur; },
+    /* A multi-letter unit's entry arms the ✓ only when
+     * every seat stands filled (the submit-together
+     * amendment): a partial pair is never judged. */
+    entryLive: function (c) {
+      return !!(c.entered && c.word && c.word.units[c.pos] &&
+        c.entered.length === c.word.units[c.pos].g.length);
+    },
     mode: function () { return MODE; },
     submit: function () {
       if (MODE === 'decoding') { window.ReadingDecode.submit(); return; }
@@ -413,6 +432,7 @@
   var encHear = window.ReadingSubmit.createEncodingHear({
     cur: function () { return cur; },
     speakName: speakName,
+    reveal: function () { kb.reveal(); },
     takeUpper: function () { return kb.takeUpper(); },
     letterSound: function (letter) { return W.letterSound(letter); },
     speakSound: speakSound,
