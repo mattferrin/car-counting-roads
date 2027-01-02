@@ -175,9 +175,7 @@ function decodeTargetPos() {
  * frame, while C and A keep theirs after their taps, so
  * T reacted plainer from the first frame. While a
  * letter's pulse stands it is lit, and the hold's slot
- * stays lit through the completion's opening — its
- * step — until the party. (Other stages keep their
- * final letter lit at the completion the same way.) */
+ * stays lit through the completion's opening. */
 function decodeSlotLit(i, lit) {
   var base = i === lit &&
     !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length);
@@ -316,8 +314,8 @@ function buildDecodeKeyboard() {
  * mid-pulse — the final letter gets the same reaction,
  * so while its pulse is inside its window the completion
  * waits out the remainder, blend included, unrepainted.
- * The hold alone was not the same emphasis: it swapped
- * the living pulse for a static ring at the first render. */
+ * The hold alone swapped the living pulse for a static
+ * ring at the completion's first render. */
 var completionDeferred = false;
 function completeStage4() {
   if (pairPulseLive() && !completionDeferred) {
@@ -331,7 +329,10 @@ function completeStage4() {
     return;
   }
   S.speakBlend(S.cur().word);
-  S.$('captions').textContent = S.W.blendText(S.cur().word);
+  /* The blend is SPOKEN, never written (Matt, 2027-01-02):
+   * its phonetic transcription painted in the caption bar
+   * as stray text under the keyboard; the word itself
+   * stands revealed in the equation, in its seat. */
   finishDecode();
 }
 
