@@ -476,14 +476,11 @@ pending.push(async () => {
   ok(binding.includes('transport.fadeJingles()') &&
      binding.includes('function fadeMusic()'),
     'wiring: the narration-begins fade is the transport\u2019s full song sweep');
-  /* Re-pinned to the restructured binding (the
-   * createBindingController extraction): the guard call
-   * stands verbatim inside createController, which takes
-   * the interrupt reading as its isInterrupted dep, and
-   * createBindingController wires that dep to the shared
-   * state box's latch. The old local name this pin used
-   * to assert (songInterrupted) was the extraction's
-   * casualty — the guard and its wiring never moved. */
+  /* Re-pinned to the restructured binding (the create-
+   * BindingController extraction): the guard stands
+   * verbatim in createController, fed by its isInterrupted
+   * dep, wired to the shared state box's latch. The old
+   * local (songInterrupted) was the extraction's casualty. */
   ok(binding.includes('if (isInterrupted()) return null;') &&
      binding.includes('function createController(deps, transport, ensureAudioCtx, isInterrupted, replay)') &&
      binding.includes('function () { return state.interrupted; }'),
@@ -521,10 +518,8 @@ pending.push(async () => {
   ok(transportSrc.includes('SONG_LOAD_TIMEOUT_MS'),
     'wiring: song loads are bounded too — a wedged decode resolves as a retryable failure, never a silent life sentence');
   /* The same restructure, the latch's write side: the
-   * interrupted staging sets the shared state box's
-   * latch (state.interrupted) where the old local
-   * (songInterrupted) stood — the behaviour (the song
-   * suppressed for that presentation) is unchanged. */
+   * staging sets the state box's latch (state.interrupted)
+   * where the old local (songInterrupted) stood. */
   ok(binding.includes('opts.quietSong') &&
      binding.includes('if (opts && opts.quietSong) { state.interrupted = true; return; }'),
     'wiring: an interrupted presentation is staged with its song suppressed — the staging sets the state latch');

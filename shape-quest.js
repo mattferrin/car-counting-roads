@@ -533,9 +533,7 @@
     exercisesDone++;
     if (party && party.fadeMusic) party.fadeMusic();
     party.present(patternCompletion);
-    /* one post-win screen (2027-01-02): the owed visit is stood by the
-     * Next tap below when the child is ready — the finished party
-     * screen stands until then (nothing auto-continues). */
+    /* one post-win screen (2027-01-02): the owed visit is stood by the Next tap below — the finished party screen stands until then. */
   }
 
   $('new-mystery').addEventListener('click', function () {
