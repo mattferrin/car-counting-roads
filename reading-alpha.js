@@ -94,8 +94,8 @@
      * and the correct picture stands as the answer, the
      * answered word's picture scatters across the band —
      * the shapes landing flourish's Word twin, through
-     * the band's own pic stations, in the subdued dress
-     * word-quest.css gives the wrap. Any other state
+     * the band's own pic stations, in the band's standard
+     * neutral dress (answer-band.css). Any other state
      * clears it; outside decoding this door never touches
      * the seat (the letter band owns it there).
      * Post-answer only, like every band painting: the
@@ -114,7 +114,7 @@
       window.AnswerBand.render({
         seat: seat,
         stations: window.AnswerBand.picStations(svg),
-        wrapCls: 'ab-shapes wq-pic-scatter', pathCls: 'ab-line' });
+        wrapCls: 'ab-shapes ab-pic-scatter', pathCls: 'ab-line' });
     }
 
     return { renderLine: renderLine, renderScatter: renderScatter };

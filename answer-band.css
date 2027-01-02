@@ -59,6 +59,19 @@
 }
 .answer-band .ab-shape svg { width: 100%; height: 100%; display: block; }
 .answer-band .ab-shape .sq-fill { fill: var(--sqfill, #e5e1d1); opacity: .55; }
+
+/* The picture scatter's dress: the band's standard
+ * neutral (Matt, 2027-01-02 — the DOG ruling): a
+ * picture's own colours, however softened, are not the
+ * neutral — the answered decorations wear the stone
+ * family the line and the stations wear. A picture
+ * cannot be re-filled (it is a many-coloured
+ * illustration, referenced whole), so it renders as a
+ * warm stone monochrome: greyscale warmed back toward
+ * the stone, at the shape scatter's strength. */
+.answer-band .ab-pic-scatter .ab-shape {
+  opacity: .55; filter: grayscale(1) sepia(.28) contrast(.92) brightness(1.06);
+}
 @keyframes ab-shape-in {
   from { opacity: 0; transform: translate(-50%, -58%); }
   to { opacity: 1; transform: translate(-50%, -50%); }
