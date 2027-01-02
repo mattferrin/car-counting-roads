@@ -226,6 +226,15 @@
       el: deps.el, mode: deps.mode, current: deps.current,
       party: party, bumpToken: deps.bumpToken,
       arrivalPress: deps.arrivalPress, seatRender: deps.seatRender,
+      /* The stage-4 door must be NAMED in this subset: it
+       * was not, from the replay's first wiring until
+       * 2027-01-01, so hearStage4's own guard read a dep
+       * that was never passed and every decoding
+       * Hear-again press died on it — the seat stood,
+       * tappable, and inert on the stage-4 page (Matt's
+       * device, 2027-01-01). The page passes the door to
+       * create(); create() forwards it here. */
+      stage4Replay: deps.stage4Replay,
       noteChant: noteChant, runChant: runChant });
     var guideDoors = createGuideDoors({ voices: voices, bumpToken: deps.bumpToken });
     return { playChant: playChant, runChant: runChant,

@@ -26,7 +26,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-arrival.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -35,6 +35,49 @@ function boot(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
   for (const src of scripts) dom.window.eval(src);
   return dom;
+}
+/* Boot with the clip transport stubbed to play instantly,
+ * recording every clip URL that sounds (the keyboard
+ * suite's harness shape) — for the pins that must hear a
+ * clip, not just watch a chain settle. */
+function bootClips(url) {
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
+    pretendToBeVisual: true });
+  const w = dom.window;
+  const played = [];
+  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  w.speechSynthesis = {
+    speak(u) { played.push('device:' + u.text); if (u.onend) u.onend(); },
+    cancel() {},
+    getVoices() { return [{ name: 'Samantha', lang: 'en-US' },
+      { name: 'Daniel', lang: 'en-GB' }]; }
+  };
+  w.fetch = (fetchUrl) => {
+    const ab = new ArrayBuffer(16);
+    ab.__url = fetchUrl;
+    return Promise.resolve({ ok: true,
+      arrayBuffer: () => Promise.resolve(ab) });
+  };
+  w.AudioContext = function () { this.state = 'running'; this.destination = {}; };
+  w.AudioContext.prototype.resume = function () { return Promise.resolve(); };
+  w.AudioContext.prototype.decodeAudioData = function (ab) {
+    return Promise.resolve({ duration: 0.4, __url: ab.__url });
+  };
+  w.AudioContext.prototype.createBufferSource = function () {
+    return { buffer: null,
+      connect() {}, disconnect() {},
+      start() { played.push(this.buffer.__url); if (this.onended) this.onended(); },
+      stop() {} };
+  };
+  for (const src of scripts) w.eval(src);
+  return { dom, played };
+}
+async function until(fn, what) {
+  const t0 = Date.now();
+  while (!fn()) {
+    if (Date.now() - t0 > 5000) throw new Error('until: timed out — ' + what);
+    await new Promise((r) => setTimeout(r, 25));
+  }
 }
 function start(dom) { return dom.window.document; }
 
@@ -269,28 +312,33 @@ const pending = [];
     word: { units: [{ g: 'c', sound: 'kuh' }, { g: 'a', sound: 'ah' }, { g: 't', sound: 'tuh' }] } };
   const els = {};
   const planEnds = [];
+  const planPraises = [];
   let completes = 0;
   const guide3 = w3.ReadingGuide.create({
     $: (id) => (els[id] = els[id] || { hidden: true, textContent: '', setAttribute() {} }),
     cur: () => enc, displayCase: (g) => g,
     renderSlots: () => {}, rebuildBoard: () => {}, renderSeats: () => {},
     speakInstruction: () => {},
-    speakGuidedTap: (sound, t, p, onend) => { planEnds.push(onend); },
+    speakGuidedTap: (sound, t, p, onend) => { planEnds.push(onend); planPraises.push(p); },
     speakReplay: (l, s, v, d) => { if (d) d(); },
     complete: () => { completes++; }
   });
   guide3.begin(enc, true);
   guide3.deal();
   eq(guide3.tapped('c'), true, 'guide sequence: the first tap is the guide\u2019s');
+  ok(planPraises[0], 'guide sequence: an early step\u2019s plan carries its praise voice');
   planEnds.shift()();
   eq(completes, 0, 'guide sequence: no completion after the first step');
   eq(guide3.tapped('a'), true, 'guide sequence: the second tap is the guide\u2019s');
+  ok(planPraises[1], 'guide sequence: the middle step\u2019s plan carries its praise voice');
   planEnds.shift()();
   eq(completes, 0, 'guide sequence: no completion after the second step');
   eq(guide3.tapped('t'), true,
     'guide sequence: the FINAL tap is the guide\u2019s too — it no longer falls through to the plain path');
+  eq(planPraises[2], null,
+    'guide sequence: the final step\u2019s plan names NO praise voice — its praise is the completion\u2019s, so "Good job!" sounds once (Matt\u2019s device, 2027-01-01)');
   eq(completes, 0,
-    'guide sequence: the completion has NOT begun while the final step\u2019s sound and praise are still sounding');
+    'guide sequence: the completion has NOT begun while the final step\u2019s sound is still sounding');
   planEnds.shift()();
   eq(completes, 1,
     'guide sequence: the completion begins exactly when the final step\u2019s plan ends — the third sound completes first');
@@ -351,6 +399,31 @@ const pending = [];
     'guide scope: no Hear again seat on a stage-1 decoding screen');
   dom.window.close();
 }
+pending.push((async () => {
+  /* Hear again must SOUND on the stage-4 page (Matt's
+   * device, 2027-01-01: the seat stood, tappable, and
+   * inert). The chant's replay factory never received
+   * the stage4Replay door its handler guards on — the
+   * page passed it to create(), and create()'s curated
+   * subset for createReplay dropped it — so every press
+   * died on the missing dep. This drive hears the clip:
+   * the press replays the standing instruction. */
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4');
+  const doc = start(dom);
+  await until(() => !doc.getElementById('decode-prompt').hidden,
+    'the stage-4 guide prompt stands');
+  eq(doc.getElementById('chant-replay').hidden, false,
+    'guide replay: the Hear again seat stands on the stage-4 page');
+  await new Promise((r) => setTimeout(r, 60));
+  const base = played.length;
+  doc.getElementById('chant-replay').click();
+  await until(() => played.length > base,
+    'Hear again sounds the instruction');
+  ok(played.slice(base).some((p) => p.endsWith('tap-letter-c.mp3')),
+    'guide replay: the press replays the standing instruction (tap letter C)');
+  dom.window.close();
+})());
 Promise.all(pending).then(() => {
   console.log(`reading-guide: ${checks} checks passed`);
 }, (err) => { console.error(err); process.exit(1); });
