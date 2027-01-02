@@ -1673,19 +1673,47 @@
         x: (from.x + tip.x) / 2 + dy / dist * bow,
         y: (from.y + tip.y) / 2 - dx / dist * bow } }];
     }
-    /* The long arc to a box across the board (the
-     * settle's corridor cluster): down the board's right
-     * road, then left into the box's right tip — two
-     * quadratic arcs through empty road, never a straight
-     * edge route and never across the board's face. */
-    function calloutRoadArc(from, box) {
-      var W = { x: box.right + 30, y: box.cy };
-      var tip = { x: box.right + CALLOUT_GAP, y: box.cy };
-      return [
-        { from: from, to: W, ctrl: {
-          x: Math.max(from.x, W.x) + 16, y: (from.y + W.y) / 2 } },
-        { from: W, to: tip, ctrl: {
-          x: (W.x + tip.x) / 2, y: W.y - 12 } }];
+    /* A two-box moment's arc (Matt, 2027-01-01, live
+     * play verdict on the subtraction settle): ONE
+     * natural curve from the centre of the big "10"
+     * straight toward the centre of the box it names —
+     * the tip is where that line meets the box's
+     * outline, pulled back by the gap so the head stops
+     * at the edge and never paints over it — bowed
+     * gently toward the side AWAY from the moment's
+     * other box, so the pair fans out of the numeral
+     * like two pencil strokes instead of crossing or
+     * reversing. The routed two-arc road chain this
+     * replaces reversed direction on its way down and
+     * curved against its own travel; a direct curve has
+     * no direction to reverse. (The retired aside also
+     * lands here: aiming at the box's centre points the
+     * arc a little more up, closer to the boxed ten,
+     * than the old edge-midpoint tips did.) */
+    function calloutDirectArc(from, box, other) {
+      var dx = box.cx - from.x, dy = box.cy - from.y;
+      var dist = Math.hypot(dx, dy) || 1;
+      var ux = dx / dist, uy = dy / dist;
+      var t = Infinity;
+      if (ux > 1e-6) t = Math.min(t, (box.left - from.x) / ux);
+      if (ux < -1e-6) t = Math.min(t, (box.right - from.x) / ux);
+      if (uy > 1e-6) t = Math.min(t, (box.top - from.y) / uy);
+      if (uy < -1e-6) t = Math.min(t, (box.bottom - from.y) / uy);
+      if (!isFinite(t) || t < CALLOUT_GAP) t = dist;
+      var tip = { x: from.x + ux * (t - CALLOUT_GAP),
+        y: from.y + uy * (t - CALLOUT_GAP) };
+      var bow = Math.max(8, Math.min(30, dist * 0.16));
+      var px = uy, py = -ux;
+      var mx = (from.x + tip.x) / 2, my = (from.y + tip.y) / 2;
+      if (other) {
+        var dPlus = Math.hypot(mx + px * bow - other.cx,
+          my + py * bow - other.cy);
+        var dMinus = Math.hypot(mx - px * bow - other.cx,
+          my - py * bow - other.cy);
+        if (dMinus > dPlus) { px = -px; py = -py; }
+      }
+      return [{ from: from, to: tip, ctrl: {
+        x: mx + px * bow, y: my + py * bow } }];
     }
     /* The callout's arrows (Matt, 2027-01-01, device
      * verdict on the first drawn build): ONE smooth arc
@@ -1726,6 +1754,21 @@
           isDead: function () { return !calloutState; }
         }));
       }
+      /* A two-box moment (the subtraction settle: the
+       * group that stayed, the group that was cancelled)
+       * draws Matt's direct pair from the numeral's
+       * centre — see calloutDirectArc. One-box moments
+       * keep the routes below untouched: addition's
+       * settle arc is the final arrow he called perfect,
+       * and the second question's arcs stand as built. */
+      if (farBoxes.length) {
+        var centre = { x: numCx, y: numCy };
+        arc(calloutDirectArc(centre, gridBox, farBoxes[0]));
+        farBoxes.forEach(function (box) {
+          arc(calloutDirectArc(centre, box, gridBox));
+        });
+        return;
+      }
       /* The intermediate lane arc (Matt, 2027-01-01)
        * leaves the numeral's LEFT side and rises to the
        * MIDDLE of the box — the short hop off the
@@ -1749,10 +1792,6 @@
               y: gridBox.bottom + CALLOUT_GAP }
           : { x: gridBox.right + CALLOUT_GAP, y: gridBox.cy };
       arc(calloutBowedArc(gridFrom, gridTip));
-      var farFrom = seat.kind === 'lane'
-        ? { x: numLeft + 12, y: numTop + numH + 3 }
-        : { x: numCx, y: numTop + numH + 3 };
-      farBoxes.forEach(function (box) { arc(calloutRoadArc(farFrom, box)); });
     }
     function stopSongDance() {
       songDanceTimers.forEach(function (t) { root.clearTimeout(t); });

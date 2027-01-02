@@ -59,16 +59,20 @@
 .eqbar .toggles { position: relative; z-index: 1; }
 
 /* ---- the shape string ----
- * A decorative string of the target shape in varied sizes
+ * A decorative scatter of the target shape in varied sizes
  * across the background of the question area (the bar in
  * find-shape, the display zone in find-name — the controller
  * fills exactly one host per encounter). Fill ONLY, in the
  * shapes' own gold at backdrop strength: no outline segments,
  * no point markers, no border, shadow or ledge, nothing that
  * reads as a card or a button. Atmosphere, not furniture:
- * pointer-events none, the asking string never animates (the
+ * pointer-events none, the asking scatter never animates (the
  * landing sprinkle below is the one animated moment), and the
- * container is aria-hidden in the markup. */
+ * container is aria-hidden in the markup. Each item's svg
+ * carries the slot's scatter turn (--sqrot, declared inline
+ * by the builder): the turn lives on the svg, not the item,
+ * so the landing's transform animation on the item can
+ * never eat it. */
 .sq-string {
   position: absolute;
   inset: 0;
@@ -80,14 +84,14 @@
   position: absolute;
   display: block;
 }
-.sq-string-item svg { width: 100%; height: 100%; display: block; }
+.sq-string-item svg { width: 100%; height: 100%; display: block; transform: rotate(var(--sqrot, 0deg)); }
 .sq-string .sq-fill { fill: var(--sqfill, #e9a13b); opacity: .2; }
 .sq-string .sq-seg, .sq-string .sq-point { display: none; }
-/* The landing sprinkle: gray circles (each item declares its
- * shade as --sqfill) settle in once — a short fade with a
- * small downward drift, staggered left to right by the inline
- * animation-delay, then rest. One pass, no loop; the asking
- * string itself never animates. */
+/* The landing sprinkle: the ANSWERED shape (each item
+ * declares its gold shade as --sqfill) settles in once — a
+ * short fade with a small downward drift, staggered left to
+ * right by the inline animation-delay, then rest. One pass,
+ * no loop; the asking scatter itself never animates. */
 .sq-string .sq-landing-item { animation: sq-sprinkle .5s ease-out both; }
 .sq-string .sq-landing-item .sq-fill { opacity: .55; }
 @keyframes sq-sprinkle {

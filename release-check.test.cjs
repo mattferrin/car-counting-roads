@@ -706,5 +706,120 @@ function makeChecker({ pageSha, fetchedSha, storage, pathname, reloaded = 0, now
     checks++;
   }
 
-  console.log(`Release check passed: ${checks} cases — identity decision matrix, env-scoped keys, meta identity, short embedded-SHA tag in every environment, stale first visit / env switch / mixed assets / identity-match / legacy fallback, silent failures, single-flight, install + navigation interaction/pagehide races + gameplay guards, head wiring on navigation pages, jsdom tag.`);
+  // (10) Option G offline keeper: kill switch, registration
+  // bootstrap, and the fail-closed self-test, all on fakes.
+  {
+    const { webcrypto } = require('node:crypto');
+    const assetBytes = Buffer.from('keeper asset bytes');
+    const assetHash = require('node:crypto').createHash('sha256')
+      .update(assetBytes).digest('hex').slice(0, 12);
+    const assetUrl = 'release-check.js?h=' + assetHash;
+    function keeperRig(over) {
+      over = over || {};
+      const state = { registered: 0, unregistered: 0, deleted: [], fetches: [] };
+      const reg = { unregister: () => { state.unregistered++; return Promise.resolve(true); } };
+      const swFake = {
+        controller: over.controlled === false ? null : { scriptURL: 'sw.js' },
+        register: over.register || (() => { state.registered++; return Promise.resolve(reg); }),
+        getRegistration: () => Promise.resolve(reg),
+      };
+      const cachesFake = {
+        keys: () => Promise.resolve(['mathachoo-shell:test:' + NEW_SHA, 'unrelated-cache']),
+        delete: (k) => { state.deleted.push(k); return Promise.resolve(true); },
+      };
+      const docFake = {
+        querySelectorAll: () => [{
+          getAttribute: (n) => (n === 'src' ? (over.assetUrl || assetUrl) : null),
+        }],
+      };
+      const fetchFn = over.fetchFn || ((url) => {
+        state.fetches.push(url);
+        if (url.startsWith('__offline_probe__')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(over.probe || { sha: NEW_SHA, sealed: true }) });
+        }
+        return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(assetBytes) });
+      });
+      const keeper = ReleaseCheck.createOfflineKeeper({
+        fetchFn, serviceWorker: swFake, cachesObj: cachesFake,
+        subtle: webcrypto.subtle, doc: docFake, nowFn: () => 7, timeoutMs: 500,
+      });
+      return { keeper, state };
+    }
+    // Verified: probe SHA matches release.json, asset bytes hash
+    // to the page's ?h= — the keeper stays.
+    {
+      const { keeper, state } = keeperRig();
+      assert.equal(await keeper.handleRelease({ sha: NEW_SHA }), 'verified',
+        'keeper: matching probe + asset hash verifies');
+      assert.equal(state.registered, 1, 'keeper: registered sw.js once');
+      assert.equal(state.unregistered, 0, 'keeper: verified keeper is not unregistered');
+      checks++;
+    }
+    // Probe SHA mismatch: feature absent — unregister + delete
+    // sealed caches only.
+    {
+      const { keeper, state } = keeperRig({ probe: { sha: OLD_SHA, sealed: true } });
+      assert.equal(await keeper.handleRelease({ sha: NEW_SHA }), 'absent',
+        'keeper: probe SHA mismatch reads as feature absent');
+      assert.equal(state.unregistered, 1, 'keeper: mismatch unregisters');
+      assert.deepEqual(state.deleted, ['mathachoo-shell:test:' + NEW_SHA],
+        'keeper: mismatch deletes only sealed caches');
+      checks++;
+    }
+    // Asset hash mismatch: same fail-closed path.
+    {
+      const { keeper, state } = keeperRig({ assetUrl: 'release-check.js?h=000000000000' });
+      assert.equal(await keeper.handleRelease({ sha: NEW_SHA }), 'absent',
+        'keeper: asset hash mismatch reads as feature absent');
+      assert.equal(state.unregistered, 1, 'keeper: hash mismatch unregisters');
+      checks++;
+    }
+    // Probe unreachable (offline / 404): absent, never a hang.
+    {
+      const { keeper, state } = keeperRig({
+        fetchFn: () => Promise.reject(new Error('offline')),
+      });
+      assert.equal(await keeper.handleRelease({ sha: NEW_SHA }), 'absent',
+        'keeper: probe failure reads as feature absent');
+      assert.equal(state.unregistered, 1, 'keeper: probe failure unregisters');
+      checks++;
+    }
+    // Unsealed probe answer: absent.
+    {
+      const { keeper } = keeperRig({ probe: { sha: NEW_SHA, sealed: false } });
+      assert.equal(await keeper.handleRelease({ sha: NEW_SHA }), 'absent',
+        'keeper: unsealed build reads as feature absent');
+      checks++;
+    }
+    // Kill switch: consulted BEFORE registering — register is
+    // never called, the worker is unregistered, caches deleted.
+    {
+      const { keeper, state } = keeperRig();
+      assert.equal(await keeper.handleRelease({ sha: NEW_SHA, kill: true }), 'killed',
+        'keeper: kill payload applies the kill switch');
+      assert.equal(state.registered, 0, 'keeper: kill state is consulted before registering');
+      assert.equal(state.unregistered, 1, 'keeper: kill unregisters');
+      assert.deepEqual(state.deleted, ['mathachoo-shell:test:' + NEW_SHA],
+        'keeper: kill deletes the sealed caches');
+      checks++;
+    }
+    // Not yet controlled (first load, worker still sealing):
+    // deferred — neither verified nor torn down.
+    {
+      const { keeper, state } = keeperRig({ controlled: false });
+      assert.equal(await keeper.handleRelease({ sha: NEW_SHA }), 'deferred',
+        'keeper: an uncontrolled page defers the verdict');
+      assert.equal(state.unregistered, 0, 'keeper: deferral never unregisters');
+      checks++;
+    }
+    // No serviceWorker support: unsupported, nothing happens.
+    {
+      const keeper = ReleaseCheck.createOfflineKeeper({ fetchFn: () => Promise.reject(new Error('x')) });
+      assert.equal(await keeper.handleRelease({ sha: NEW_SHA }), 'unsupported',
+        'keeper: no serviceWorker API is a silent no-op');
+      checks++;
+    }
+  }
+
+  console.log(`Release check passed: ${checks} cases — identity decision matrix, env-scoped keys, meta identity, short embedded-SHA tag in every environment, stale first visit / env switch / mixed assets / identity-match / legacy fallback, silent failures, single-flight, install + navigation interaction/pagehide races + gameplay guards, head wiring on navigation pages, jsdom tag, Option G keeper (kill switch, verified / mismatch / unsealed / probe-failure fail-closed, deferral).`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
