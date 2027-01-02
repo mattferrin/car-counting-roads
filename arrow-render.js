@@ -93,18 +93,25 @@
    * way people finish a hand-drawn arrow without
    * lifting the pen — the stroke loops into a small
    * CLOSED triangle at the tip and comes back to the
-   * point. Plumper than the dart and convex on every
-   * side: out to one base corner bowing outward,
-   * across the base bowing AWAY from the tip, and
-   * back up the other side to the point. One
-   * continuation of the same path, drawn by the same
-   * dash as the shaft. A declared variant, not the
-   * default: the dart above remains the head of the
-   * inverse arrows, the Word trace and the callout's
-   * one-box arcs; this triangle is, for now, the
-   * two-box callout pair's finish, the pair Matt
-   * asked to end the way the exercise's own arrows
-   * do. len is the head's share of the dash length. */
+   * point. Its curves SCOOP, like the dart's: each
+   * side's control is pulled INWARD toward the shaft
+   * axis, so the sides are gently concave, and the
+   * stroke across the base dips TOWARD the tip, like
+   * the top of a heart. (Matt, 2027-01-02: the first
+   * cut of this head bowed every side OUTWARD —
+   * convex — and read not cute; concave is the
+   * standard form, the one the original arrows have.
+   * Bowing outward makes a leaf outline, not an
+   * arrowhead — the same warning the dart carries
+   * above.) One continuation of the same path, drawn
+   * by the same dash as the shaft. A declared
+   * variant, not the default: the dart above remains
+   * the head of the inverse arrows, the Word trace
+   * and the callout's one-box arcs; this triangle is,
+   * for now, the two-box callout pair's finish, the
+   * pair Matt asked to end the way the exercise's
+   * own arrows do. len is the head's share of the
+   * dash length. */
   function triangleHeadFragment(to, ctrl) {
     var ang = Math.atan2(to.y - ctrl.y, to.x - ctrl.x);
     var TL = 14, TW = 9.5;
@@ -113,11 +120,11 @@
     var bx = to.x - ux * TL, by = to.y - uy * TL;
     var b1x = bx + px * TW, b1y = by + py * TW;
     var b2x = bx - px * TW, b2y = by - py * TW;
-    var c1x = (to.x + b1x) / 2 + px * TW * 0.55,
-      c1y = (to.y + b1y) / 2 + py * TW * 0.55;
-    var c2x = bx - ux * TL * 0.3, c2y = by - uy * TL * 0.3;
-    var c3x = (to.x + b2x) / 2 - px * TW * 0.55,
-      c3y = (to.y + b2y) / 2 - py * TW * 0.55;
+    var c1x = (to.x + b1x) / 2 - px * TW * 0.45,
+      c1y = (to.y + b1y) / 2 - py * TW * 0.45;
+    var c2x = bx + ux * TL * 0.3, c2y = by + uy * TL * 0.3;
+    var c3x = (to.x + b2x) / 2 + px * TW * 0.45,
+      c3y = (to.y + b2y) / 2 + py * TW * 0.45;
     return { d: ' Q ' + c1x + ' ' + c1y + ' ' + b1x + ' ' + b1y +
         ' Q ' + c2x + ' ' + c2y + ' ' + b2x + ' ' + b2y +
         ' Q ' + c3x + ' ' + c3y + ' ' + to.x + ' ' + to.y,

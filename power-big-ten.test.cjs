@@ -199,6 +199,32 @@ function headWidth(d) {
   return Math.round(Math.hypot(b1[0] - b2[0], b1[1] - b2[1]));
 }
 
+/* Concavity (Matt, 2027-01-02): the standard head
+ * SCOOPS inward — every head curve's midpoint lies
+ * strictly inside the straight triangle tip–b1–b2.
+ * A convex head bulges out, its midpoints fall
+ * outside, and it reads not cute. */
+function headScoopsIn(d) {
+  const segs = Array.from(d.matchAll(/Q\s*(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)/g))
+    .map((m) => ({ c: [parseFloat(m[1]), parseFloat(m[2])],
+      e: [parseFloat(m[3]), parseFloat(m[4])] }));
+  const head = segs.slice(-3);
+  const tip = segs[segs.length - 4].e;
+  const b1 = head[0].e, b2 = head[1].e;
+  const mid = (p0, c, p1) => [0.25 * p0[0] + 0.5 * c[0] + 0.25 * p1[0],
+    0.25 * p0[1] + 0.5 * c[1] + 0.25 * p1[1]];
+  const inside = (p) => {
+    const s = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) -
+      (b[1] - a[1]) * (c[0] - a[0]);
+    const d1 = s(tip, b1, p), d2 = s(b1, b2, p), d3 = s(b2, tip, p);
+    return (d1 > 0.5 && d2 > 0.5 && d3 > 0.5) ||
+      (d1 < -0.5 && d2 < -0.5 && d3 < -0.5);
+  };
+  return inside(mid(tip, head[0].c, b1)) &&
+    inside(mid(b1, head[1].c, b2)) &&
+    inside(mid(b2, head[2].c, tip));
+}
+
 function judgeQ2Ends(c, opts, op) {
 if (opts.q2End) {
   ok(c.ends.indexOf(opts.q2End) >= 0,
@@ -316,6 +342,8 @@ function judgeSettleEnds(t, c, opts, op) {
     ok(c.arrows.every((p) => headWidth(p.getAttribute('d')) === 19),
       op + ': the settle pair finishes in the cute triangle head (' +
         c.arrows.map((p) => headWidth(p.getAttribute('d'))).join(' / ') + ')');
+    ok(c.arrows.every((p) => headScoopsIn(p.getAttribute('d'))),
+      op + ': the triangle head scoops concave on every side, never convex');
   }
   if (opts.settleGridEnd) {
     const gi = rends.indexOf(opts.settleGridEnd);
