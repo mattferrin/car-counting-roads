@@ -244,6 +244,28 @@ function evalScripts(game) {
     if (filename !== 'release-check.js') {
       game.w.eval(fs.readFileSync(path.join(ROOT, filename), 'utf8'));
     }
+    if (filename === 'quest-preview.js' &&
+        game.w.QuestPreview && game.w.QuestPreview.active) {
+      /* First paint, simulated the harness's way (cf.
+       * quest-test-harness's seedParentConfig): production's
+       * assembler inlines theme-resolver.js ahead of every
+       * deferred script, where it names the configured world
+       * or forwards to the gate — a page it forwards never
+       * deals a journey. This drive boots SOURCE pages (the
+       * token uninlined), so in fast mode nothing resolved
+       * the world before the overlay's committed journey
+       * dealt, a boot production never serves. With the
+       * overlay installed, storage IS the sealed preview
+       * space's storage, so running the resolver here reads
+       * the preview config — that space's declared world —
+       * and leaves exactly the verdict production leaves
+       * (window.__theme, the body stamp, __themeSyms) ahead
+       * of every consumer script: all quest modules load
+       * after quest-preview.js. Verify mode installs no
+       * overlay (no fragment), so this stays inert there
+       * and seedQuest's own resolver run stands. */
+      game.w.eval(fs.readFileSync(path.join(ROOT, 'theme-resolver.js'), 'utf8'));
+    }
   }
 }
 
