@@ -341,7 +341,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
     const scripts = ['profiles.js', 'word-quest-settings.js',
       'reading-words.js', 'reading-rotation.js', 'reading-session.js',
       'reading-glyph-centre.js',
-      'solve-submit-ledger.js', 'reading-trace-geometry.js', 'reading-decode.js',
+      'solve-submit-ledger.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js',
       'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js',
       'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js',
       'reading-voice-warm.js', 'tap-speech-dedupe.js', 'reading-letter-channel.js',

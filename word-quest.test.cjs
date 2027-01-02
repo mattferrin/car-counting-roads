@@ -349,7 +349,7 @@ function mulberry(seed) {
   const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   const letterSrc = read('reading-letter-channel.js');
   const voicesSrc = read('reading-voices.js');
-  const decodeSrc = read('reading-decode.js');
+  const decodeSrc = read('reading-trace.js', 'reading-decode.js');
   ok(!/letterLeadGirl/.test(letterSrc) && !/letterLeadGirl/.test(voicesSrc),
     'one alternation: no second lead flip-flop in either channel half');
   ok(!/ReadingLetterClips/.test(letterSrc),
