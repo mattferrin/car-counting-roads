@@ -367,13 +367,11 @@
    * chat 2027-01-01 — the one open judgement on this
    * mechanism; if he overrules, render deals nothing in
    * either direction). The landing flourish is dealt in
-   * BOTH directions, each in its own host: the question
-   * BAR for find-shape, the DISPLAY ZONE for find-name
-   * (whose pictured shape IS the question, so its scatter
-   * crosses the zone behind it instead of stacking a
-   * second pictured question in the bar above the real
-   * one). Exactly one host is filled per state; the other
-   * is emptied. Decoration only: fill-only paint
+   * BOTH directions into the ONE band seat inside the
+   * question box (see landing() below; the asking
+   * scatter's hosts are the two string hosts above, of
+   * which exactly one is filled per state and the other
+   * emptied). Decoration only: fill-only paint
    * (the page sheet hides the outline segments and point
    * markers in string context), aria-hidden hosts,
    * pointer-events none, no animation, and the copied svg
@@ -409,7 +407,6 @@
        * never to the next question. */
       if (window.AnswerBand) {
         window.AnswerBand.clear($('sq-band'));
-        window.AnswerBand.clear($('sq-band-name'));
       }
       /* The asking scatter's declared variant (see the
        * header): find-name's display zone only. Find-shape
@@ -445,19 +442,28 @@
         if (h) h.textContent = '';
       });
       if (!shape || !window.AnswerBand) return;
-      /* The landing flourish's new home (Matt's
-       * answered-boxes audition, rounds 5–8, approved
-       * 2027-01-02 — superseding the 2027-01-01 gold
-       * refinement above for the landing only): the
-       * answered shape scattered around the shared
-       * band's meandering line, in the streams' neutral
-       * stone dress, in a band beneath the question's
-       * content — the bar's band for find-shape, the
-       * display zone's band for find-name. The asking
-       * scatter above is untouched: it is the question's
-       * own backdrop, and it gives way here exactly as
-       * it gave way to the sprinkle before. */
-      var seat = $(dir === 'find-name' ? 'sq-band-name' : 'sq-band');
+      /* The landing flourish's home (Matt's answered-
+       * boxes audition, rounds 5–8, approved 2027-01-02
+       * — superseding the 2027-01-01 gold refinement
+       * above for the landing only): the answered shape
+       * scattered around the shared band's meandering
+       * line, in the streams' neutral stone dress, in
+       * the band inside the question box, beneath the
+       * question's content. ONE seat for both directions
+       * — the bar's band (Matt's seat verdict,
+       * 2027-01-02): the band belongs underneath where
+       * the question was asked, inside the white box,
+       * the question standing as one complete unit with
+       * the band beneath it — never underneath the
+       * pictured shape's display piece, where the
+       * audition first seated find-name's band and
+       * where it broke that unit. Find-name's display-
+       * zone band seat is retired with this verdict;
+       * the asking scatter above is untouched: it is
+       * the question's own backdrop, and it gives way
+       * here exactly as it gave way to the sprinkle
+       * before. */
+      var seat = $('sq-band');
       if (!seat) return;
       var svg = deps.svgFor(shape)
         .replace(' role="img"', '')
