@@ -17,6 +17,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const { bootFraming, until, clipsOf } =
+  require('./test-helpers/word-quest-framing-harness.cjs');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
@@ -35,49 +37,6 @@ function boot(url) {
   const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
   for (const src of scripts) dom.window.eval(src);
   return dom;
-}
-/* Boot with the clip transport stubbed to play instantly,
- * recording every clip URL that sounds (the keyboard
- * suite's harness shape) — for the pins that must hear a
- * clip, not just watch a chain settle. */
-function bootClips(url) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: true });
-  const w = dom.window;
-  const played = [];
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = {
-    speak(u) { played.push('device:' + u.text); if (u.onend) u.onend(); },
-    cancel() {},
-    getVoices() { return [{ name: 'Samantha', lang: 'en-US' },
-      { name: 'Daniel', lang: 'en-GB' }]; }
-  };
-  w.fetch = (fetchUrl) => {
-    const ab = new ArrayBuffer(16);
-    ab.__url = fetchUrl;
-    return Promise.resolve({ ok: true,
-      arrayBuffer: () => Promise.resolve(ab) });
-  };
-  w.AudioContext = function () { this.state = 'running'; this.destination = {}; };
-  w.AudioContext.prototype.resume = function () { return Promise.resolve(); };
-  w.AudioContext.prototype.decodeAudioData = function (ab) {
-    return Promise.resolve({ duration: 0.4, __url: ab.__url });
-  };
-  w.AudioContext.prototype.createBufferSource = function () {
-    return { buffer: null,
-      connect() {}, disconnect() {},
-      start() { played.push(this.buffer.__url); if (this.onended) this.onended(); },
-      stop() {} };
-  };
-  for (const src of scripts) w.eval(src);
-  return { dom, played };
-}
-async function until(fn, what) {
-  const t0 = Date.now();
-  while (!fn()) {
-    if (Date.now() - t0 > 5000) throw new Error('until: timed out — ' + what);
-    await new Promise((r) => setTimeout(r, 25));
-  }
 }
 function start(dom) { return dom.window.document; }
 
@@ -406,21 +365,24 @@ pending.push((async () => {
    * the stage4Replay door its handler guards on — the
    * page passed it to create(), and create()'s curated
    * subset for createReplay dropped it — so every press
-   * died on the missing dep. This drive hears the clip:
-   * the press replays the standing instruction. */
-  const { dom, played } = bootClips(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4');
-  const doc = start(dom);
+   * died on the missing dep. This drive boots through
+   * the shared framing harness (the page's own script
+   * list, the guide included) and hears the clip: the
+   * press replays the standing instruction. */
+  const { dom, doc, sounded } = bootFraming(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4',
+    'running');
   await until(() => !doc.getElementById('decode-prompt').hidden,
     'the stage-4 guide prompt stands');
   eq(doc.getElementById('chant-replay').hidden, false,
     'guide replay: the Hear again seat stands on the stage-4 page');
   await new Promise((r) => setTimeout(r, 60));
-  const base = played.length;
+  const base = clipsOf(sounded).length;
   doc.getElementById('chant-replay').click();
-  await until(() => played.length > base,
+  await until(() => clipsOf(sounded).length > base,
     'Hear again sounds the instruction');
-  ok(played.slice(base).some((p) => p.endsWith('tap-letter-c.mp3')),
+  ok(clipsOf(sounded).slice(base)
+      .some((p) => p.endsWith('tap-letter-c.mp3')),
     'guide replay: the press replays the standing instruction (tap letter C)');
   dom.window.close();
 })());
