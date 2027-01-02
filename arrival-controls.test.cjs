@@ -26,11 +26,15 @@
  *      it is decides the seats (the two silences, Matt,
  *      2027-01-01): the parent's HARD silence hides both
  *      buttons and stands the passive sound-off note; a
- *      SOFT kid mute or a FAILED verdict keeps the seat
- *      standing in its muted face (ss-seat-muted), its tap
- *      live — it runs the unmute/recovery door and then
- *      does its job (under a failure, once the state
- *      heals).
+ *      SOFT kid mute keeps the seat standing as the PLAIN
+ *      button — no muted face (Matt, 2027-01-01: Hear
+ *      again is an action, not a state display; Sing
+ *      keeps its muted face because it reports state,
+ *      this seat does not) — and a FAILED verdict keeps
+ *      the seat standing in its muted face
+ *      (ss-seat-muted). Either way its tap is live — it
+ *      runs the unmute/recovery door and then does its
+ *      job (under a failure, once the state heals).
  *   4. The faces have ONE source: no file but
  *      solve-framing.js assigns a seat face ('Start' /
  *      'Hear again' / the retired 'Listen') as a label.
@@ -108,16 +112,18 @@ const label = (b) => b.querySelector('span').textContent;
   eq(lower.hidden, false, 'open: and returns when it applies again');
   SF.assertSeatInvariant(dom.window.document.body); checks++;
 
-  /* SOFT muted, in every phase: the seat STANDS in its
-   * muted face — its tap is the unmute door — and the
-   * passive note stays down. */
+  /* SOFT muted, in every phase: the seat STANDS as the
+   * PLAIN button — no muted face (Matt, 2027-01-01:
+   * Hear again acts, it does not report state) — its
+   * tap is the unmute door, and the passive note stays
+   * down. */
   for (const p of ['question', 'open', 'none']) {
     muted = true; c.setPhase(p);
     eq(top.hidden, true, 'soft-muted/' + p + ': the top seat never stands');
     eq(lower.hidden, false, 'soft-muted/' + p + ': Hear again stands');
-    eq(lower.classList.contains('ss-seat-muted'), true,
-      'soft-muted/' + p + ': the seat wears its muted face');
-    eq(lower.disabled, false, 'soft-muted/' + p + ': the muted seat is tappable');
+    eq(lower.classList.contains('ss-seat-muted'), false,
+      'soft-muted/' + p + ': the seat stands PLAIN — no muted face');
+    eq(lower.disabled, false, 'soft-muted/' + p + ': the plain seat is tappable');
     eq(note.hidden, true, 'soft-muted/' + p + ': the passive note stays down');
     SF.assertSeatInvariant(dom.window.document.body); checks++;
   }
@@ -153,8 +159,10 @@ const label = (b) => b.querySelector('span').textContent;
   eq(label(lower), 'Hear again', 'single-seat/open: Hear again from the deal on');
   muted = true; c.render();
   eq(lower.hidden, false, 'single-seat/soft-muted: the seat stands');
-  eq(lower.classList.contains('ss-seat-muted'), true,
-    'single-seat/soft-muted: the seat wears its muted face');
+  eq(lower.classList.contains('ss-seat-muted'), false,
+    'single-seat/soft-muted: the seat stands PLAIN — no muted face');
+  eq(lower.disabled, false,
+    'single-seat/soft-muted: the plain seat is tappable');
   eq(note.hidden, true, 'single-seat/soft-muted: the note stays down');
   hard = true; c.render();
   eq(lower.hidden, true, 'single-seat/hard-muted: the seat retires');
@@ -205,9 +213,9 @@ const label = (b) => b.querySelector('span').textContent;
     'suspension: a soft mute stands no note while the seat is set aside');
   c.setSuspended(false);
   eq(lower.hidden, false,
-    'suspension: the restored seat follows the mute — standing, in its muted face');
-  eq(lower.classList.contains('ss-seat-muted'), true,
-    'suspension: the restored seat wears the CURRENT mute');
+    'suspension: the restored seat follows the mute — standing, as the plain button');
+  eq(lower.classList.contains('ss-seat-muted'), false,
+    'suspension: the restored seat follows the CURRENT mute — plain, no muted face');
   eq(note.hidden, true, 'suspension: the note stays down after the restore');
   muted = false; c.render();
   eq(lower.hidden, false, 'suspension: unmuted, the seat returns');
@@ -238,8 +246,14 @@ const label = (b) => b.querySelector('span').textContent;
 
   /* Failed: the door runs, the click is swallowed (the
    * replay must not fire into the failure), and once the
-   * state heals the render fires the seat itself. */
+   * state heals the render fires the seat itself. The
+   * failed verdict is the ONE state whose seat still
+   * wears the muted face — it reports the system's
+   * verdict, not a preference (Matt, 2027-01-01). */
   failed = true; pageClicks = 0;
+  c.render();
+  eq(lower.classList.contains('ss-seat-muted'), true,
+    'tap/failed: the seat wears its muted face under a failed verdict');
   lower.click();
   eq(unmuteCalls, 2, 'tap/failed: the recovery door runs');
   eq(pageClicks, 0, 'tap/failed: the tap is swallowed while failed');

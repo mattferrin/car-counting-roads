@@ -307,8 +307,11 @@ async function wordVisitTwoSilences() {
 
 /* Hear again under a kid mute (Word): once the dealt
  * exercise judges ready, mute from the sound icon — the
- * seat stands in its muted face; its press un-mutes the
- * whole page and the question replays. */
+ * seat stands as the PLAIN button, no muted face (Matt,
+ * 2027-01-01: Hear again acts, it does not report
+ * state — Sing keeps its muted face, this seat does
+ * not); its press un-mutes the whole page and the
+ * question replays. */
 async function wordHearAgainSoftMute() {
   const { dom, doc, sounded } = bootWord(planSeed('words'));
   await until(() => sounded.filter((u) => /lets-find-out-why/.test(u)).length === 1,
@@ -320,9 +323,11 @@ async function wordHearAgainSoftMute() {
     'Word: the toggle reads ready');
   doc.getElementById('sound-toggle').click();
   const seat = doc.getElementById('chant-replay');
-  await until(() => !!seat && !seat.hidden &&
-      seat.classList.contains('ss-seat-muted'),
-    'Hear again: the seat stands in its muted face under a kid mute');
+  await until(() =>
+      doc.getElementById('sound-toggle').dataset.soundState === 'muted' &&
+      !!seat && !seat.hidden && !seat.disabled &&
+      !seat.classList.contains('ss-seat-muted'),
+    'Hear again: the seat stands as the plain button under a kid mute');
   const heardBefore = sounded.length;
   seat.click();
   await until(() => doc.getElementById('sound-toggle').dataset.soundState !== 'muted',
