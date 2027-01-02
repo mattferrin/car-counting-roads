@@ -171,7 +171,7 @@
  * base sheet's .equation); the shared sheet's
  * display:flex would otherwise defeat its hidden flag. */
 #question-reveal[hidden] { display: none; }
-.cq-question .cq-quantity { padding-top: 4px; }
+
 .eqbar .cq-question-prompt { margin: 0 0 2px; }
 .eqbar .cq-question-prompt[hidden] { display: none; }
 
@@ -180,7 +180,37 @@
  * group of ten is ten separate cars in their frame. Tens are
  * gold, ones are blue — hue is place value, the app's colour
  * rule. A counted car lights as the chant reaches it. */
-.cq-quantity { text-align: center; padding-top: 10px; }
+/* ---- the objects' box (2027-01-02, round 1) ----
+ * The counted objects live IN a box: a light frame
+ * around the quantity zone, standing on every encoding
+ * deal — the objects' home, drawn in the tenframe's own
+ * quiet line (--mh-line) at a slightly larger radius,
+ * over a whisper of the world's own tint (--mh-tint
+ * resolves per world, so this one rule serves both
+ * worlds and neither is named here). It is a frame, not
+ * a card: no white ground, no shadow, nothing that
+ * competes with the question standing over it. And it
+ * RESERVES its room: the minimum height seats a full
+ * tenframe with air around it, so the box stands at the
+ * same height empty as full and the scene never grows
+ * or collapses as objects arrive or don't — at zero the
+ * box stands visibly empty, and the standing empty box
+ * is what says zero (no glyph stands in for the absence;
+ * the frame is the zone's own, never a child of it).
+ * The two minimums are this iteration's steering knobs:
+ * declared once, here, as the rule's own properties. */
+.cq-quantity {
+  --cq-box-min-h: 108px;
+  --cq-box-min-w: min(300px, 100%);
+  box-sizing: border-box;
+  min-height: var(--cq-box-min-h);
+  min-width: var(--cq-box-min-w);
+  padding: 10px 8px;
+  border: 2px solid var(--mh-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--mh-tint) 50%, transparent);
+  text-align: center;
+}
 .cq-quantity[hidden] { display: none; }
 .cq-cars { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-start; }
 /* A tenframe is ONE unit at every width: it stands at its
