@@ -150,43 +150,11 @@ const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
     'decode: the page markup seats the pictures above the keyboard');
 }
 
-/* ---- the page and its state links ---- */
-const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
-  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
-
-function boot(url, rngValue, spoken) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously' });
-  if (rngValue !== undefined) dom.window.Math.random = () => rngValue;
-  if (spoken) {
-    // A recording speech synthesiser: every spoken line lands
-    // in `spoken`, so a test can prove a tap said NOTHING.
-    // Utterances end as soon as they are spoken, so chained
-    // speech (the reward chant) runs to completion.
-    dom.window.SpeechSynthesisUtterance = function (text) { this.text = text; };
-    dom.window.speechSynthesis = {
-      speak: function (u) {
-        spoken.push(u.text);
-        if (u.onstart) u.onstart();
-        if (u.onend) u.onend();
-      },
-      cancel: function () {},
-      getVoices: function () { return []; },
-      addEventListener: function () {},
-    };
-  }
-  for (const src of scripts) dom.window.eval(src);
-  return dom;
-}
-function start(dom) {
-  // No start gate: booting the page IS starting the game.
-  return dom.window.document;
-}
+/* ---- the page and its state links ----
+ * The boot lives in the shared decode harness
+ * (test-helpers/word-quest-decode-harness.cjs). */
+const { boot, start } =
+  require('./test-helpers/word-quest-decode-harness.cjs');
 
 /* ---- decoding: the exact inverse, on the same page ---- */
 {
@@ -420,6 +388,9 @@ function start(dom) {
 /* Async blocks (the voices step-event block below settles
  * in promise time) collect here; the pass line waits. */
 const pending = [];
+const waitFor = async (fn) => {
+  for (let i = 0; i < 60 && !fn(); i++) await new Promise((r) => setTimeout(r, 50));
+};
 {
   /* The pulses ride the sequence's own step events: a
    * voices channel created directly (its own deps, the
@@ -526,7 +497,7 @@ const pending = [];
     'decode-rival: straight onto the CAT/KITE moment');
   dom.window.close();
 }
-{
+pending.push((async () => {
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4');
   const doc = start(dom);
   const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
@@ -536,12 +507,16 @@ const pending = [];
   let slots = [...doc.querySelectorAll('#word-equation > span')];
   ok(!slots[0].classList.contains('wq-done'), 'decode stage 4: an out-of-order key does not advance the blend');
   key('c').click(); key('a').click(); key('t').click();
+  /* The completion begins only after the final letter's
+   * pulse runs its course (Matt, 2027-01-02): wait for
+   * the blend instead of sampling the tap's own frame. */
+  await waitFor(() => doc.getElementById('captions').textContent);
   eq(doc.getElementById('captions').textContent, 'kuh-ah-tuh… cat!',
     'decode stage 4: the taps blend into the word');
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode stage 4: the blend completes in place');
   eq(doc.getElementById('pic-zone').hidden, false, 'decode stage 4: the picture arrives as the reward');
   dom.window.close();
-}
+})());
 {
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-naked');
   const doc = start(dom);
@@ -578,7 +553,7 @@ const pending = [];
   deep(spoken, [], 'decode (heard): key taps speak NO device speech — letter clips or silence');
   dom.window.close();
 }
-{
+pending.push((async () => {
   // The stage-4 blend, heard: the written blend still lands
   // in the captions, but the spoken blend is the letter
   // clips joined, never the device voice reading the line.
@@ -587,12 +562,13 @@ const pending = [];
   const doc = start(dom);
   const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
   key('c').click(); key('a').click(); key('t').click();
+  await waitFor(() => doc.getElementById('captions').textContent); // the completion waits out the final pulse
   eq(doc.getElementById('captions').textContent, 'kuh-ah-tuh… cat!',
     'decode stage 4 (heard): the written blend still shows for a sound-off room');
   ok(!spoken.some((t) => t.includes('kuh-ah-tuh')),
     'decode stage 4 (heard): the blend is never device-spoken');
   dom.window.close();
-}
+})());
 Promise.all(pending).then(() => {
   console.log(`reading-decode: ${checks} checks passed`);
 }, (err) => { console.error(err); process.exit(1); });
