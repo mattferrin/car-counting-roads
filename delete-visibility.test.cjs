@@ -5,10 +5,13 @@
  * exists only while there is something to delete —
  * hidden while the entry is empty, and on a settled
  * board, where the committed entry still stands, it
- * stands with the pad in the pad's own settled
- * treatment (small and disabled, like every digit —
- * Matt's second photo: everything shrank after the
- * correct answer except Delete). Its seat in the shared area
+ * stands with the pad — at the LIVE size, disabled like
+ * every other key (layout identity, Matt, 2027-01-02,
+ * superseding the settled shrink his second photo
+ * prompted on 2026-12-31: the pad no longer changes
+ * shape when it settles at all, so there is nothing for
+ * Delete to match but the live pad itself — pinned as
+ * full layout identity below). Its seat in the shared area
  * map (number-pad.css) stands empty at full size in both
  * states, so no key moves or resizes when it comes and
  * goes. Matt's words: "shouldn't have the option to hit
@@ -47,6 +50,7 @@ const { JSDOM } = require('jsdom');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
+const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 
@@ -99,28 +103,38 @@ const stagedCur = () => ({ staged: true, value: 57, digits: ['5', '7'], pos: 0,
   eq(d.act('ok'), null, 'count direct, cleared: check is gone with it');
   d.dom.window.close();
 }
-/* Settled board (Matt's second photo, 2026-12-31): the
+/* Settled board (RE-PINNED on purpose, 2027-01-02 —
+ * Matt's layout-identity ruling supersedes the settled
+ * shrink this block pinned on 2026-12-31): the
  * committed entry still stands, so Delete stands with
- * it — but shrunk with the rest of the pad. Every digit
- * key takes the small non-choice face when the board
- * completes (the live set empties); Delete takes the
- * same face, disabled like every other key. A full-size
- * Delete under a shrunken pad is the defect this pins. */
+ * it — at the live size, like every other key. The
+ * settled pad derives exactly what the live pad derives
+ * (the live set does NOT empty at completion); disabled
+ * is the only settled difference. A shrunken key of any
+ * kind on the settled pad is the defect this pins. */
 {
   const done = directCur(); done.complete = true; done.preview = '5';
   const d1 = padDrive(done);
   const back = d1.act('back');
   ok(back, 'count direct, settled: Delete stands with the committed entry');
   eq(back.disabled, true, 'count direct, settled: Delete is disabled like every key');
-  ok(back.className.includes('cq-key-small') && !back.className.includes('cq-key-live'),
-    'count direct, settled: Delete wears the small face — the pad\u2019s one settled rule');
-  ok(d1.key('5').className.includes('cq-key-small'),
-    'count direct, settled: the digit keys wear the same small face');
+  ok(back.className.includes('cq-key-live') && !back.className.includes('cq-key-small'),
+    'count direct, settled: Delete wears the LIVE face — the settled pad is the live pad');
+  ok(d1.key('5').className.includes('cq-key-live'),
+    'count direct, settled: the choice digit keeps the live face — nothing shrinks');
+  ok(d1.act('ok'), 'count direct, settled: the check stands beside the committed entry');
+  eq(d1.act('ok').disabled, true, 'count direct, settled: the check is inert — disabled');
+  ok(!d1.act('ok').classList.contains('cq-armed'),
+    'count direct, settled: the check stands unarmed — no invitation on a settled board');
   d1.dom.window.close();
   const stagedDone = stagedCur(); stagedDone.complete = true; stagedDone.entry = '57';
   const d2 = padDrive(stagedDone);
-  ok(d2.act('back') && d2.act('back').className.includes('cq-key-small'),
-    'count staged, settled: Delete stands, small, with the composed entry');
+  ok(d2.act('back') && d2.act('back').className.includes('cq-key-live') &&
+    d2.act('back').disabled,
+    'count staged, settled: Delete stands live-sized and disabled, with the composed entry');
+  ok(d2.act('ok') && d2.act('ok').disabled &&
+    !d2.act('ok').classList.contains('cq-armed'),
+    'count staged, settled: the check stands inert beside the composed entry');
   d2.dom.window.close();
   /* The result lock (the correct answer's sequence
    * playing): keys stand live-sized but disabled — and
@@ -130,6 +144,40 @@ const stagedCur = () => ({ staged: true, value: 57, digits: ['5', '7'], pos: 0,
   ok(d3.act('back') && d3.act('back').disabled && d3.act('back').className.includes('cq-key-live'),
     'count direct, result lock: Delete stands disabled, live-sized like the digits');
   d3.dom.window.close();
+}
+/* Layout identity, whole pad (Matt, 2027-01-02): the
+ * settled pad's key signature — every key, in seat
+ * order, with its size class — is the live pad's,
+ * exactly. The signature is taken from the DOM the two
+ * drives build, so a key that appears, vanishes, moves
+ * or changes size at completion fails here, in either
+ * entry mode. The only settled differences left are the
+ * disabled flags and the check's lost invitation. */
+{
+  const sig = (d) => [...d.dom.window.document.querySelectorAll('#digit-pad > button')]
+    .map((b) => (b.dataset.digit || b.dataset.action) + ':' +
+      (b.className.includes('cq-key-small') ? 'small' : 'live') +
+      (b.className.includes('cq-key-wide') ? ':wide' : ''));
+  const allDisabled = (d) =>
+    [...d.dom.window.document.querySelectorAll('#digit-pad > button')]
+      .every((b) => b.disabled);
+  const liveD = directCur(); liveD.preview = '5';
+  const dl = padDrive(liveD);
+  const doneD = directCur(); doneD.complete = true; doneD.preview = '5';
+  const dd = padDrive(doneD);
+  deep(sig(dd), sig(dl),
+    'identity (direct): the settled pad is the live pad, key for key, size for size');
+  eq(allDisabled(dd), true, 'identity (direct): every settled key is disabled');
+  eq(allDisabled(dl), false, 'identity (direct): the live pad\u2019s keys are not disabled');
+  dl.dom.window.close(); dd.dom.window.close();
+  const liveS = stagedCur(); liveS.entry = '57';
+  const sl = padDrive(liveS);
+  const doneS = stagedCur(); doneS.complete = true; doneS.entry = '57';
+  const sd = padDrive(doneS);
+  deep(sig(sd), sig(sl),
+    'identity (staged): the settled pad is the live pad, key for key, size for size');
+  eq(allDisabled(sd), true, 'identity (staged): every settled key is disabled');
+  sl.dom.window.close(); sd.dom.window.close();
 }
 /* Staged mode: compose, delete down to empty. */
 {
@@ -287,14 +335,14 @@ function dialogDrive() {
   const css = read('number-pad.css');
   eq((css.match(/"zero zero del enter"/g) || []).length, 2,
     'geometry: both pads keep the "zero zero del enter" area map');
-  /* The settled shrink is box AND glyph: the icon rides
-   * the button's font size (1.15em), and this sheet loads
-   * after count-quest.css, so without this combined rule
-   * the action key's 34px would override the small face's
-   * 17px and the settled Delete would keep a full-size
-   * glyph inside its small box. */
-  ok(/\.cq-key-small\.cq-key-act\s*\{\s*font-size:\s*17px/.test(css),
-    'settled: a small action key takes the small glyph size (17px), not the live 34px');
+  /* No settled shrink remains to keep honest
+   * (2027-01-02): the combined rule that gave a small
+   * action key the small glyph is GONE — an action key
+   * never wears the small face, so no rule may size one
+   * down. (The rule stood here because this sheet loads
+   * after count-quest.css; its absence is now the pin.) */
+  ok(!/\.cq-key-small\.cq-key-act/.test(css),
+    'settled: no small-action-key glyph rule — the settled pad keeps the live 34px glyph');
   /* The dialog half of the rule is a hidden attribute, so
    * no display rule may defeat it: in keypad-modal.css
    * every rule that sets display on a .keypad-key must be

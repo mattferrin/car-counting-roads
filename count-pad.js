@@ -33,13 +33,27 @@
  *   at the right of the bottom two rows is a named grid
  *   area that always stands, so the frame never moves,
  *   but the key itself is rendered only while a preview
- *   stands and the exercise is live — absent while the
- *   entry is empty, absent once settled — and while it
- *   stands it is always armed: the shared submit face,
- *   white, ringed in the confirm green, pulsing its
- *   invitation glow. Only a submit can be right or
- *   wrong, and scoring keys off the FIRST SUBMIT, never
- *   a tap.
+ *   stands — absent while the entry is empty — and while
+ *   the exercise is live it is always armed: the shared
+ *   submit face, white, ringed in the confirm green,
+ *   pulsing its invitation glow. Only a submit can be
+ *   right or wrong, and scoring keys off the FIRST
+ *   SUBMIT, never a tap.
+ *
+ *   THE SETTLED PAD IS THE LIVE PAD (Matt, 2027-01-02,
+ *   superseding the 2026-12-31 settled shrink and the
+ *   settled half of submit-visibility above): layout
+ *   never changes shape between the live and settled
+ *   states — the same keys, in the same seats, at the
+ *   same sizes, the committed entry still standing in
+ *   them. Inert is a STATE, not a different keypad: on
+ *   the settled board every key — digits, Delete, and
+ *   the check standing unarmed beside the committed
+ *   entry — is simply disabled, and the board's dimming
+ *   (count-quest.css's cq-board-done) is the only dress
+ *   that changes. What the live pad derives (which
+ *   digits stand enlarged, which keys stand at all)
+ *   the settled pad derives identically.
  *
  * What the answer's own shape still declares is only how
  * the preview composes:
@@ -63,11 +77,15 @@
  *     the equation (the composition IS the preview), a
  *     backspace edits, the check submits the composed
  *     number. Every digit stands full-size (any may be
- *     composed). Per-digit commit stays retired (Matt,
- *     2026-12-29, the 60 bug: judging each digit as it
- *     landed retired a "wrong" digit the answer still
- *     needed at a later position, and the exercise could
- *     not be completed).
+ *     composed), and every tap speaks its digit through
+ *     the same spoken-name door the direct taps use
+ *     (Matt, 2027-01-02: the composition is heard as it
+ *     is built — and the submit still speaks the whole
+ *     composed number; both, not either/or). Per-digit
+ *     commit stays retired (Matt, 2026-12-29, the 60
+ *     bug: judging each digit as it landed retired a
+ *     "wrong" digit the answer still needed at a later
+ *     position, and the exercise could not be completed).
  *
  * A wrong submit — either mode — earns exactly the old
  * wrong-pick feedback (Matt's near-miss correction,
@@ -152,7 +170,13 @@
     }
     function liveSet() {
       var cur = getCur();
-      if (cur.complete || cur.pos >= cur.digits.length) return {};
+      /* No settled bail (2027-01-02): the settled pad
+       * derives its enlarged set exactly as the live pad
+       * does — layout identity — and the keys' disabled
+       * state, not a smaller face, carries the inertness.
+       * (onDigit's own complete guard keeps a settled
+       * board from answering taps.) */
+      if (cur.pos >= cur.digits.length) return {};
       var target = cur.digits[cur.pos];
       var set = {};
       set[target] = true;
@@ -169,11 +193,13 @@
      * the tapped digit in direct mode — and it is not a
      * value this exercise has already spent (the ledger):
      * an excluded value standing in the entry arms
-     * nothing, so the Enter check EXISTS exactly while
-     * this is true and the exercise is live (buildPad's
-     * presence condition); submitPreview's own guard
-     * remains the backstop for the seed's programmatic
-     * commits, which reach the door without a key. */
+     * nothing. The Enter check's presence follows this in
+     * both states (actionKeys): armed while the exercise
+     * is live, inert on the settled board, where the
+     * committed entry still stands as the preview;
+     * submitPreview's own guard remains the backstop for
+     * the seed's programmatic commits, which reach the
+     * door without a key. */
     function hasPreview(cur) {
       var ledger = Ledger.forCur(cur);
       return cur.staged
@@ -227,39 +253,42 @@
     }
 
     function actionKeys(pad, cur, resultLock) {
-      /* The pad's two action keys, each present only
-       * while it can act (number-pad.css states the rule
-       * once). Delete-visibility (Matt, 2026-12-31): the
-       * back key is the check's mirror — built only while
-       * there is something to delete, on the RAW entry
-       * (staged: the composed text; direct: the standing
-       * preview). Raw, not hasPreview: a spent value arms
-       * no submit, but a child who composed one must still
-       * be able to delete it — Delete edits, it never
-       * submits. On the settled board the committed entry
-       * still stands, so the key stands with it in the
-       * pad's small settled face (the shrink is one rule;
-       * Delete is in it, not sized apart). actionKey's
-       * disabled derivation covers settled and locked. */
+      /* The pad's two action keys (number-pad.css states
+       * the geometry once). Delete-visibility (Matt,
+       * 2026-12-31): the back key is the check's mirror —
+       * built only while there is something to delete, on
+       * the RAW entry (staged: the composed text; direct:
+       * the standing preview). Raw, not hasPreview: a
+       * spent value arms no submit, but a child who
+       * composed one must still be able to delete it —
+       * Delete edits, it never submits. On the settled
+       * board the committed entry still stands, so both
+       * keys stand with it — at the live size, disabled
+       * (the settled pad is the live pad, 2027-01-02;
+       * actionKey's disabled derivation covers settled
+       * and locked). The check's presence follows the
+       * preview in both states: live it stands only while
+       * it can act (never under the result lock, which on
+       * this pad only ever follows a completion); settled
+       * it stands inert beside the committed entry. */
       var deletable = cur.staged ? cur.entry.length > 0 : cur.preview != null;
       if (deletable) {
         pad.appendChild(actionKey('back', '#lt-controls-delete',
-          'Delete last digit', onBack, !!cur.complete));
+          'Delete last digit', onBack));
       }
-      if (hasPreview(cur) && !cur.complete && !resultLock) {
+      if (hasPreview(cur) && (!resultLock || cur.complete)) {
         pad.appendChild(checkKey());
       }
     }
 
-    function actionKey(action, icon, label, handler, small) {
+    function actionKey(action, icon, label, handler) {
       var cur = getCur();
       var resultLock = getResultLock();
-      /* The one key-face derivation the digits use: live
-       * while the exercise is live, the small non-choice
-       * face when it is not (a settled board) — the back
-       * key's settled shrink rides this same class choice,
-       * never a size of its own. */
-      var b = el('button', (small ? 'cq-key-small' : 'cq-key-live') + ' cq-key-act');
+      /* The action keys wear the live face in every state
+       * (2027-01-02): no settled size of their own exists —
+       * disabled carries the inert state, exactly as it
+       * does for the digit keys. */
+      var b = el('button', 'cq-key-live cq-key-act');
       b.type = 'button';
       b.dataset.action = action;
       b.setAttribute('aria-label', label);
@@ -270,23 +299,26 @@
       return b;
     }
 
-    /* The Enter check — built only while a submit is
-     * possible (buildPad's presence condition), so it is
-     * always armed when it stands: the shared submit face
-     * — white, confirm-green ring, invitation glow
-     * (mathachoo-harmony.css). It has no unarmed or
-     * disabled rendering; absence is its only other
-     * state. */
+    /* The Enter check: while a submit is possible it
+     * stands armed — the shared submit face, white,
+     * confirm-green ring, invitation glow
+     * (mathachoo-harmony.css). On the settled board it
+     * stands in the same seat at the same size, inert:
+     * unarmed and disabled, the committed entry's
+     * companion (2027-01-02 — absence is now only the
+     * empty entry's state, never the settled board's). */
     function checkKey() {
       var cur = getCur();
+      var settled = !!cur.complete;
       var b = el('button', 'cq-key-live cq-key-act' +
-        (hasPreview(cur) ? ' cq-armed' : ''));
+        (!settled && hasPreview(cur) ? ' cq-armed' : ''));
       b.type = 'button';
       b.dataset.soundTap = '';
       b.dataset.action = 'ok';
       b.setAttribute('aria-label', 'Guess this answer');
       b.innerHTML = '<svg class="lt-icon" aria-hidden="true" ' +
         'focusable="false"><use href="#lt-controls-check"></use></svg>';
+      if (settled) b.disabled = true;
       b.addEventListener('click', function () { submitPreview(); });
       return b;
     }
@@ -295,26 +327,32 @@
       var cur = getCur();
       if (cur.complete || getResultLock()) return;
       if (cur.staged) {
-        /* The silent tap's cut (the controller's own rule:
-         * cutFeedback exists for a tap that starts no
-         * utterance of its own; speaking taps supersede at
-         * the door by construction, so they never needed
-         * this call — and since the tap dedupe (Matt,
-         * 2026-12-31) a speaking re-tap must not be cut
-         * here either, or the cut would restart the very
-         * sound the door is holding for it). */
-        cutFeedback();
-        /* A full composition ignores further digits, as a
+        /* A staged tap speaks its digit through the same
+         * spoken-name door the direct taps use (Matt,
+         * 2027-01-02, retiring the branch's old silence:
+         * the composition is heard as it is built, digit
+         * by digit — and the submit still speaks the whole
+         * composed number, both, not either/or). The tap
+         * starts an utterance of its own, so it supersedes
+         * at the door by construction and takes no
+         * cutFeedback: that cut exists for a tap that
+         * starts no utterance, and the old silent branch
+         * was its last caller here. The tap carries the
+         * digit key's [data-sound-tap] marker like every
+         * sound tap (digitKey sets it), so the soft-mute
+         * arm treats it as sound like any other.
+         * A full composition ignores further digits, as a
          * calculator's display does — nothing is judged
-         * yet. A leading zero is replaced, not kept — the
-         * answer keypad's rule ("0" then "5" is 5). Staged
-         * taps stay silent, as they always were: the
-         * composition is seen, and the submitted number is
-         * what speaks. */
-        if (cur.entry.length >= cur.digits.length) return;
-        cur.entry = cur.entry === '0' ? d : cur.entry + d;
-        renderEquation(false);
-        buildPad();
+         * yet, though the tap still hears its digit
+         * (hearing never ends). A leading zero is
+         * replaced, not kept — the answer keypad's rule
+         * ("0" then "5" is 5). */
+        if (cur.entry.length < cur.digits.length) {
+          cur.entry = cur.entry === '0' ? d : cur.entry + d;
+          renderEquation(false);
+          buildPad();
+        }
+        speakWrongName(Number(d));
         return;
       }
       var ledger = Ledger.forCur(cur);

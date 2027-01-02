@@ -35,12 +35,15 @@
  * moves — but the Enter KEY exists only while a submit
  * is possible (submit-visibility, Matt, 2026-12-30
  * 19:41, superseding the same morning's always-occupied
- * call): absent while the entry is empty or the
- * exercise settled, and present — wearing the shared
- * submit treatment (white face, confirm-green ring and
- * glow) — while an entry stands to submit. An empty
- * seat in the grid breaks nothing; a standing key that
- * cannot submit would be the broken thing.
+ * call): absent while the entry is empty, and present —
+ * wearing the shared submit treatment (white face,
+ * confirm-green ring and glow) — while an entry stands
+ * to submit. An empty seat in the grid breaks nothing;
+ * a standing key that cannot submit would be the broken
+ * thing. On Count's pad the settled board is the one
+ * exception, and it is a state, not an absence: the
+ * check stands there inert beside the committed entry
+ * (layout identity, Matt, 2027-01-02 — see below).
  *
  * The Delete key is the Enter key's mirror (Matt,
  * 2026-12-31): its seat likewise always stands, and the
@@ -48,15 +51,19 @@
  * delete — absent while the entry is empty, present
  * while an entry stands to edit. On a settled board the
  * committed entry still stands, so the Count pad's key
- * stands with it in the pad's own settled treatment —
- * the small non-choice face every digit takes — never a
- * full-size square under a shrunken pad (Matt's second
- * photo, same day). The dialog has no settled pad state
- * (its sheet closes on the answer); its Delete hides
- * through the post-answer beats with the confirm. Both
- * pads follow the one rule, each in its own renderer's
- * idiom (the dialog syncs the static key's hidden flag
- * via syncEntryKeys; the Count pad builds the key only
+ * stands with it — at the LIVE size, disabled: the
+ * settled pad is the live pad (Matt, 2027-01-02,
+ * superseding the 2026-12-31 settled shrink, under
+ * which the settled keys took the small non-choice
+ * face). Layout never changes shape between the live
+ * and settled states — same keys, same seats, same
+ * sizes; inert is expressed by the disabled state
+ * alone. The dialog has no settled pad state (its sheet
+ * closes on the answer); its Delete hides through the
+ * post-answer beats with the confirm. Both pads follow
+ * the one rule, each in its own renderer's idiom (the
+ * dialog syncs the static key's hidden flag via
+ * syncEntryKeys; the Count pad builds the key only
  * when its condition holds), pinned by
  * delete-visibility.test.cjs.
  *
@@ -200,14 +207,12 @@
 /* The action keys' glyphs ride the button font size
  * (the lt-icon is 1.15em). */
 .cq-key-act { font-size: 34px; }
-/* An action key wearing the small non-choice face takes
- * the small glyph too (the face's own font size, declared
- * here because this sheet loads after count-quest.css and
- * its .cq-key-act would otherwise override the small
- * face's 17px at equal specificity): the settled board's
- * Delete shrinks WITH the digits — box and glyph — under
- * the one settled rule (Matt, 2026-12-31). */
-.cq-key-small.cq-key-act { font-size: 17px; }
+/* No settled variant of that size exists (Matt,
+ * 2027-01-02, superseding the 2026-12-31 settled shrink
+ * this sheet used to carry): an action key never wears
+ * the small non-choice face — on the settled board the
+ * pad is the live pad, disabled, so Delete and the check
+ * keep the live glyph at the live size. */
 
 /* ---- Count's calculator box (Matt, 2026-12-30) ----
  * The pad sits inside a box in the arithmetic keypad

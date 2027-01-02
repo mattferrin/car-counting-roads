@@ -186,8 +186,8 @@ function answerEncoding(doc, digits) {
   eq(doc.getElementById('question-prompt').hidden, false, 'the question STAYS standing over the answer');
   eq(doc.getElementById('question-prompt').textContent, 'How many?', 'the standing line is the question itself');
   eq(doc.getElementById('count-equation').hidden, true, 'the bar stays hidden at the reveal — no tenant outside the song phase');
-  eq(actKey(doc, 'ok'), null,
-    'settled: the check is absent once the exercise is complete — Next is the live control (submit-visibility)');
+  ok(actKey(doc, 'ok') && actKey(doc, 'ok').disabled && !actKey(doc, 'ok').classList.contains('cq-armed'),
+    'settled: the check stands inert once the exercise is complete — Next is the live control (2027-01-02)');
   ok(dom.window.CountingQuest.statText().includes('Encounters completed: 1'),
     'the encounter is recorded');
   eq(doc.getElementById('cheer').textContent, '',
@@ -370,8 +370,8 @@ function answerEncoding(doc, digits) {
     [], 'tens: the bar carries no copy of the answer');
   eq(chipLabel(doc), '1 victories this session',
     'tens: the exercise counts');
-  eq(act('ok'), null,
-    'tens settled: the check is absent once the exercise is complete');
+  ok(act('ok') && act('ok').disabled,
+    'tens settled: the check stands inert once the exercise is complete (2027-01-02)');
   dom.window.close();
 }
 

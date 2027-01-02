@@ -365,6 +365,22 @@
   display: flex; align-items: center; justify-content: center;
 }
 .cq-submit-icon { width: 36px; height: 36px; }
+/* The settled mark (Matt's check-stays principle,
+ * 2027-01-01, applied to Count 2027-01-02 — counting-
+ * decode.js's paintSettledMarks): once a pick is
+ * submitted, its check is never removed — the flat
+ * check stands in the picked chip's submit slot, in the
+ * board's neutral control line, at the ✓ icon's own
+ * measure, and the settled form softens it to the
+ * spent face's own mute. Same mark, same seat; only the
+ * dress quiets. It is pure paint: no plate, no ring, no
+ * pulse — the pulse is the armed button's invitation,
+ * and this mark invites nothing. */
+.cq-chip-mark {
+  width: 36px; height: 36px; color: var(--mh-control-line);
+  pointer-events: none;
+}
+.cq-chip-mark.cq-chip-mark-settled { opacity: .45; }
 
 /* ---- decoding choices: three quantities carried by cars ---- */
 .cq-decode-zone { margin-top: 14px; }

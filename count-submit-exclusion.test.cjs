@@ -245,18 +245,19 @@ function padDrive(cur, lock) {
 }
 
 /* ---- presence: the settled and result-locked pad ----
- * Submit-visibility (Matt, 2026-12-30 19:41): the check
- * EXISTS only while a submit is possible. */
+ * Submit-visibility (Matt, 2026-12-30 19:41): the check exists only while
+ * a submit is possible — the settled board excepted (layout identity, 2027-01-02). */
 {
   const base = { staged: false, value: 5, digits: ['5'], pos: 0, filled: '',
     rival: null, entry: '', preview: '5', clean: true, complete: false };
   /* SETTLED: complete, with a preview-shaped state standing. */
   const d1 = padDrive({ ...base, complete: true });
-  eq(d1.act('ok'), null, 'settled: no check stands once the exercise is complete');
+  ok(d1.act('ok') && d1.act('ok').disabled && !d1.act('ok').classList.contains('cq-armed'),
+    'settled: the check stands inert beside the committed entry');
   d1.dom.window.close();
   /* RESULT LOCK: a no-submit state even while a preview stands. */
   const d2 = padDrive(base, { digit: '5', ok: true });
-  eq(d2.act('ok'), null, 'result lock: no check stands during the result beat');
+  eq(d2.act('ok'), null, 'result lock: no check stands during the result beat of an unfinished exercise');
   d2.dom.window.close();
 }
 
@@ -265,17 +266,16 @@ function padDrive(cur, lock) {
   const cur = { staged: true, value: 60, digits: ['6', '0'], pos: 0, filled: '',
     rival: null, entry: '', preview: null, clean: true, complete: false };
   const d = padDrive(cur);
-  /* No hearing at all in staged entry — never a
-   * rationing; composition is seen, not heard: digits
-   * are composition keys — composing 11 taps 1 twice,
-   * unjudged. */
+  /* Staged taps SPEAK their digits (Matt, 2027-01-02, retiring
+   * the old silence), counted at the pad's spoken-name door:
+   * composing 11 taps 1 twice, unjudged, hears "one" twice. */
   d.key('6').click();
   d.key('1').click();
   eq(cur.entry, '61', 'staged: digits compose');
-  deep(d.spoken, [], 'staged: composition taps stay silent, as they always were');
+  deep(d.spoken, [6, 1], 'staged: each composition tap speaks its digit');
   ok(d.act('ok').classList.contains('cq-armed'), 'staged: a composed entry arms the check');
   d.act('ok').click();
-  deep(d.spoken, [61], 'staged wrong submit: the composed number speaks its name once');
+  deep(d.spoken, [6, 1, 61], 'staged wrong submit: the taps\u2019 digits, then the whole number\u2019s name once');
   eq(cur.entry, '', 'CLEAR (staged): the wrong composition clears to empty at once');
   eq(d.act('ok'), null, 'CLEAR (staged): the check leaves the pad');
   eq(cur.clean, false, 'scoring (staged): the wrong submit spends the first-submit credit');
@@ -289,7 +289,7 @@ function padDrive(cur, lock) {
     'exclusion (staged): the spent value does not re-arm the check — no check stands');
   d.pad.submitPreview();
   eq(d.completed(), 0, 'exclusion (staged): the spent value cannot be submitted twice');
-  deep(d.spoken, [61], 'exclusion (staged): the blocked re-submit speaks nothing, spends nothing');
+  deep(d.spoken, [6, 1, 61, 6, 1], 'exclusion (staged): no whole number from the blocked re-submit');
   /* DELETE still edits by hand; a different value arms
    * and submits normally. */
   d.act('back').click();
@@ -347,7 +347,7 @@ function eqSpans(doc) {
   okKey().click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'page: the correct submit completes after the wrong one');
-  eq(okKey(), null, 'page settled: no check stands once the exercise completes');
+  ok(okKey() && okKey().disabled, 'page settled: the check stands inert once the exercise completes');
   dom.window.close();
 }
 

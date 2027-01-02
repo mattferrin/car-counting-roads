@@ -227,8 +227,9 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
   act(doc, 'ok').click();
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'staged: the corrected submission completes the exercise');
-  eq(act(doc, 'ok'), null,
-    'staged settled: no check stands once the exercise completes');
+  ok(act(doc, 'ok') && act(doc, 'ok').disabled &&
+    !act(doc, 'ok').classList.contains('cq-armed'),
+    'staged settled: the check stands inert once the exercise completes (layout identity, 2027-01-02)');
   /* The revealed span is the read (the word page's own for
    * completed states): the number ribbon shares the
    * question box behind it as aria-hidden decoration. */
@@ -238,8 +239,8 @@ for (const span of [{ lower: 58, upper: 62 }, { lower: 0, upper: 10 }]) {
     'staged: the question STAYS standing over the revealed numeral — the answer completes it');
   eq(doc.getElementById('count-equation').hidden, true,
     'staged: the bar stays hidden at the reveal — the answer lives in the question box');
-  eq(act(doc, 'ok'), null,
-    'staged: the finished board carries no check at all — absence, not inertness');
+  ok(act(doc, 'ok'),
+    'staged: the finished board carries the check — inertness, not absence (2027-01-02)');
   eq(key(doc, '6').disabled, true,
     'staged: the finished board\u2019s digits are inert too');
   const statsAfter = dom.window.CountingQuest.statText();

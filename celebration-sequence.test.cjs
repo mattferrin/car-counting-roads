@@ -222,9 +222,11 @@ async function countRapidTap() {
     'rapid: no celebration song during the praise, however much tapping');
   await drainChain(from, 0, 'rapid');
   /* The chain was exactly the undisturbed ladder: praise-good,
-   * praise-right, and the chant plan for 1 (whole, step, whole). */
-  eq(speech(from).length - speechBefore, 5,
-    'rapid: the mash started no extra speech — one chain of five parts');
+   * praise-right, and the count-off for 1 (zero, one) — the
+   * encoding correct response is the pure count from zero
+   * (2027-01-02 ruling), not the chant plan's bookends. */
+  eq(speech(from).length - speechBefore, 4,
+    'rapid: the mash started no extra speech — one chain of four parts');
   await expectSong(from, 1, 'rapid');
   dom.window.close();
 }

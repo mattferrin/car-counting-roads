@@ -53,6 +53,12 @@
  *   previewed or submitted again in this exercise; the
  *   other chips stay live. (Before this rule the preview
  *   stood and the same chip could be submitted forever.)
+ *   In BOTH outcomes the pick keeps its check, settled:
+ *   the spent chip wears the flat check in its slot in
+ *   its softened form, and the target keeps it through
+ *   the party once the encounter is done (Matt's
+ *   check-stays principle, 2027-01-01 — paintSettledMarks
+ *   below derives both from the encounter state).
  *   Its HEARING is not revoked (Matt's correction,
  *   2026-12-30: submitting is once; hearing is never
  *   revoked by a submit) — and hearing never ends: a
@@ -111,6 +117,62 @@
       S.$('cq-submit-home').appendChild(btn);
       S.$('cq-submit-home').hidden = true;
     }
+    paintSettledMarks();
+  }
+
+  /* The settled mark (Matt's check-stays principle,
+   * 2027-01-01, applied to Count 2027-01-02 — Word
+   * Solve's paintPreview is the pattern): a submitted
+   * pick KEEPS its check. The ✓ button is this surface's
+   * live mark — it stands in the previewed chip's slot
+   * while the choice is standing — and when a submit
+   * settles the pick, the button goes home but the check
+   * does not vanish with it: the same check, in its flat
+   * form, stands on in the picked chip's slot, softened
+   * — under every chip the ledger has spent, and under
+   * the target once the encounter is done — so the pick
+   * that was made stays marked through the settled state
+   * and the party, in both outcomes. It is pure paint:
+   * aria-hidden, pointer-events none, never a control —
+   * rendered as chosen, not clickable. One derivation,
+   * run at every syncSubmit, so the marks are derived
+   * from the same state that seats the ✓ and can never
+   * disagree with it. A spent chip can never preview
+   * again and a done encounter holds no preview, so a
+   * settled mark and the live ✓ never share a slot. */
+  function paintSettledMarks() {
+    var cur = S.cur();
+    if (!cur) return;
+    var chips = S.$('decode-choices').querySelectorAll('.cq-chip');
+    Array.prototype.forEach.call(chips, function (chip) {
+      var slot = chip.parentNode ?
+        chip.parentNode.querySelector('.cq-submit-slot') : null;
+      if (!slot) return;
+      var settled = S.ledger().excluded(Number(chip.dataset.value)) ||
+        (cur.done && chip.dataset.role === 'target');
+      var mark = slot.querySelector('.cq-chip-mark');
+      if (settled && !mark) slot.appendChild(settledMarkEl());
+      if (!settled && mark) slot.removeChild(mark);
+    });
+  }
+
+  /* The flat check itself: the registry check's
+   * silhouette as an SVG use of its flat twin
+   * (#lt-controls-check-flat — Word's settled mark uses
+   * the same glyph), never the ✓ button's dressed
+   * version and never a text glyph. Same shape,
+   * deliberately plainer dress: the shape carries "the
+   * check belongs to the chosen one"; the flatness and
+   * the softening carry "status, not a button". */
+  function settledMarkEl() {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'cq-chip-mark cq-chip-mark-settled');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#lt-controls-check-flat');
+    svg.appendChild(use);
+    return svg;
   }
 
   function startDecodeEncounter(entry) {
@@ -287,7 +349,7 @@
       btn.classList.add('cq-spent');
     }
     countAloud(item);
-    syncSubmit(); // no preview stands: the check goes home, hidden
+    syncSubmit(); // no preview stands: the check goes home, and the spent chip's settled mark stands in its slot
   }
 
   /* The reward, in place: the correct answer's response
@@ -311,7 +373,7 @@
      * first, anchored on this span). */
     var numeral = S.$('count-equation').querySelector('span');
     if (numeral) numeral.classList.add('q', 'revealed');
-    syncSubmit(); // a finished encounter shows no submit
+    syncSubmit(); // a finished encounter shows no live submit — the target's settled mark stands in its slot through the party
     S.beginResult({ chipEl: btn });
     S.noteChant(S.Bank.chantText(S.cur().value));
     var firstTap = S.cur().clean;
