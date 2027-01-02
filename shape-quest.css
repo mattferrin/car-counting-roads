@@ -130,10 +130,30 @@
 .sq-point.lit { fill: #e07b00; opacity: 1; }
 
 .sq-board { margin-top: 12px; padding: 12px 10px 4px; }
+/* The choice rows SPREAD (Matt, 2027-01-01, on the find-name
+ * pentagon page: "Where there's room for it I think we'd want
+ * to spread them more across the screen horizontally"): both
+ * rows are wrapping flex rows whose items keep their natural
+ * size, and space-evenly hands ALL the slack to the row —
+ * edges included — so at any width with room the three
+ * choices stand spread across the board's full width instead
+ * of clustered at its centre, and no item is ever pinned
+ * flush to an edge the way space-between would pin it. The
+ * room rule needs no hand-set breakpoint: it is the items'
+ * own natural widths — while they plus the 12px floor gap
+ * fit, they share one line; when they cannot fit (the long
+ * names — Rectangle, Pentagon, Triangle — on a narrow
+ * screen) the row wraps, and each line still spreads evenly,
+ * a lone wrapped item centred rather than stranded at an
+ * edge. One rule for both rows (cards and chips are the same
+ * mechanism); the ✓ is indifferent to where an item stands —
+ * its seat is measured from the previewed item's real rect
+ * (shape-stage.js's createSubmitSeat), never from an assumed
+ * row geometry. */
 .sq-choices {
   display: flex;
   gap: 12px;
-  justify-content: center;
+  justify-content: space-evenly;
   flex-wrap: wrap;
 }
 /* The zone not in play is hidden AND emptied (the controller
@@ -157,7 +177,7 @@
 .sq-chips {
   display: flex;
   gap: 12px;
-  justify-content: center;
+  justify-content: space-evenly;
   flex-wrap: wrap;
 }
 .sq-chips[hidden] { display: none !important; }
