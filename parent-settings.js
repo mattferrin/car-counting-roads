@@ -107,6 +107,26 @@
     return !!config.modes.guided;
   }
 
+  /* The world toggle is the theme field's ONLY writer
+   * (theme-consistency redesign): it goes through
+   * QuestProfiles.saveTheme, never through the panel's
+   * whole-record update — saveConfig preserves the stored
+   * theme by construction, so a draft mutation of the
+   * field would silently do nothing. */
+  function createWorldControl() {
+    if (worldToggle && root.SegmentedToggle) {
+      worldControl = root.SegmentedToggle.create(worldToggle, {
+        values: QP.THEMES,
+        value: config.theme,
+        onChange: function (theme) {
+          setNote('');
+          config = QP.saveTheme(root.location.pathname, profileName, theme);
+          render();
+        }
+      });
+    }
+  }
+
   function render() {
     /* The world choice previews immediately on the gate (background,
    * header art, splash, Start button) and is the default world the
@@ -139,23 +159,7 @@
     if (splashCars) splashCars.hidden = mermaids;
     if (splashMermaids) splashMermaids.hidden = !mermaids;
   }
-  if (worldToggle && root.SegmentedToggle) {
-    worldControl = root.SegmentedToggle.create(worldToggle, {
-      values: QP.THEMES,
-      value: config.theme,
-      onChange: function (theme) {
-        setNote('');
-        /* The world toggle is the theme field's ONLY writer
-         * (theme-consistency redesign): it goes through
-         * QuestProfiles.saveTheme, never through the panel's
-         * whole-record update — saveConfig preserves the stored
-         * theme by construction, so a draft mutation of the
-         * field would silently do nothing. */
-        config = QP.saveTheme(root.location.pathname, profileName, theme);
-        render();
-      }
-    });
-  }
+  createWorldControl();
 
     operationBoxes.forEach(function (box) {
       box.checked = !!config.operations[box.dataset.operation];

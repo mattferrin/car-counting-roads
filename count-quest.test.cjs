@@ -21,8 +21,8 @@ const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
+const scripts = ['profiles.js', 'word-quest-settings.js', 'theme-bundle-cars.js',
+  'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
   'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
@@ -40,21 +40,15 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
 const controllerSrc = scripts[scripts.length - 1];
 
 function boot(url, rngValue) {
-  const dom = new JSDOM(
-    require('./scripts/assemble-pages.cjs').themeResolverInline(html, __dirname),
-    { url, runScripts: 'dangerously', pretendToBeVisual: true,
-      beforeParse(window) {
-        window.localStorage.setItem('quest-config:/test/:default',
-          JSON.stringify({ version: 2, theme: 'cars' }));
-      } });
+  const dom = new JSDOM(require('./scripts/assemble-pages.cjs').themeResolverInline(html, __dirname),
+    { url, runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(window) {
+      window.localStorage.setItem('quest-config:/test/:default', JSON.stringify({ version: 2, theme: 'cars' })); } });
   if (rngValue !== undefined) dom.window.Math.random = () => rngValue;
   for (const src of scripts) dom.window.eval(src);
   return dom;
 }
-function chipLabel(doc) {
-  const chip = doc.querySelector('.victory-chip');
-  return chip ? chip.getAttribute('aria-label') : null;
-}
+function chipLabel(doc) { const chip = doc.querySelector('.victory-chip');
+  return chip ? chip.getAttribute('aria-label') : null; }
 function liveDigits(doc) {
   return [...doc.querySelectorAll('.cq-key-live[data-digit]')]
     .map((b) => b.dataset.digit);

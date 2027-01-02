@@ -358,10 +358,9 @@
       turn: 0,
       mathPage: opts.mathPage || 'addition-quest.html',
       /* The journey's world is the resolver's verdict at
-       * begin() (theme-consistency redesign): the picker passes
-       * window.__theme; the opts value is only the harness
-       * stand-in for it. No world resolved means no world
-       * claimed — never a silent cars. */
+       * begin(): the picker passes window.__theme; opts.theme
+       * is only the harness stand-in. No world resolved means
+       * no world claimed — never a silent cars. */
       theme: (opts.theme === 'mermaids' || opts.theme === 'cars')
         ? opts.theme
         : (typeof window !== 'undefined' && window.__theme) || null,
@@ -460,21 +459,15 @@
    * played) work out the next word turn's operation, and
    * countOps + countMode do the same for counting. */
   /* The word page's entry URL for a plan: NO theme rides the
-   * URL (theme-consistency redesign) — the destination page's
-   * resolver reads the parent configuration, which IS the
-   * session's world: the picker began this plan in the
-   * configured world, and only Parental Settings can change
-   * it. The plan's theme field is journey continuity
-   * (presentation state), never an entry input. */
+   * URL — the destination's resolver reads the configuration,
+   * which IS the session's world. plan.theme is journey continuity, never an entry input. */
   function wordPageFor(plan) {
     return 'word-quest.html';
   }
 
   /* The count page's entry URL for a plan, the word URL's
-   * twin: NO theme and NO fragment — the fragment is the state
-   * links' channel, and a plan arrival is told from one by its
-   * absence (countArrival); the world is the configuration's,
-   * read by the destination's resolver. */
+   * twin: NO theme and NO fragment — the world is the
+   * configuration's, read by the destination's resolver. */
   function countPageFor(plan) {
     return 'count-quest.html';
   }
@@ -552,8 +545,7 @@
     if (subject === 'numbers' && info.page) plan.mathPage = info.page;
     if (info.theme) {
       /* Journey continuity only: a valid reported world stands;
-       * an invalid one keeps the plan's world rather than
-       * silently becoming cars. */
+       * an invalid one keeps the plan's world. */
       plan.theme = (info.theme === 'mermaids' || info.theme === 'cars')
         ? info.theme : plan.theme;
     }

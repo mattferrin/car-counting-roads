@@ -168,14 +168,10 @@
       : { lower: 0, upper: 20 };
   }
   /* The preview space's declared world (theme-consistency
-   * redesign, 2027-01-01): state links are world-silent — the
-   * fragment theme parameter is DELETED, a theme input like
-   * any other — so the overlay config this module seeds
-   * dresses preview pages in this one declared world, and a
-   * captured link can never name another. Parental Settings
-   * remains the only source of truth on real pages; the
-   * preview overlay is a sealed test space, registered in the
-   * theme exception registry. */
+   * redesign): state links are world-silent — the fragment
+   * theme parameter is DELETED — so the overlay config this
+   * module seeds dresses preview pages in this one declared
+   * world. A sealed test space, registered as an exception. */
   var PREVIEW_THEME = 'cars';
 
   /* The canonical fragment for a spec: keys in one fixed order,

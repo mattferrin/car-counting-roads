@@ -200,50 +200,37 @@
     catch (e) { return false; }
   }
 
-  /* The current world, for the Back control's face and artwork.
-   * The theme resolver's verdict (window.__theme, mirrored on
-   * <body data-theme>) is the authority on pages that play. The
-   * standalone privacy page carries no resolver, so it reads the
-   * parent configuration — the same single source — directly.
-   * No configured world means NO artwork: the control never
-   * defaults to a world the family did not choose
-   * (theme-consistency redesign, 2027-01-01). */
+  /* The current world, for the Back control's face and artwork:
+   * the resolver's verdict (window.__theme, mirrored on <body
+   * data-theme>) on pages that play; the standalone privacy page
+   * has no resolver and reads the parent configuration — the same
+   * single source — directly. No world means NO artwork, never a silent default. */
   function currentTheme() {
-    if (typeof window !== 'undefined' &&
-        (window.__theme === 'cars' || window.__theme === 'mermaids')) {
-      return window.__theme;
-    }
-    var theme = document.body && document.body.dataset.theme;
-    if (theme === 'cars' || theme === 'mermaids') return theme;
+    var t = (typeof window !== 'undefined' && window.__theme) ||
+      (document.body && document.body.dataset.theme);
+    if (t === 'cars' || t === 'mermaids') return t;
     try {
       var config = JSON.parse(localStorage.getItem(
         'quest-config:' + environment() + ':' + profile()) || 'null');
-      if (config && (config.theme === 'cars' ||
-          config.theme === 'mermaids')) return config.theme;
+      if (config && (config.theme === 'cars' || config.theme === 'mermaids')) return config.theme;
     } catch (e) {}
     return null;
   }
 
   /* The themed artwork, from the current world's bundle navArt
-   * role (kind + ref): the two worlds' art are different element
-   * kinds, and the bundle — never this file — says which. */
+   * role (kind + ref): the bundle — never this file — says which
+   * element kind each world's art is. */
   function artwork() {
     var span = document.createElement('span');
     span.className = 'adult-back-art';
     span.setAttribute('aria-hidden', 'true');
-    var art = null;
-    if (window.ThemeRuntime && window.ThemeBundles) {
-      var b = window.ThemeRuntime.bundleFor(currentTheme());
-      art = b ? b.navArt : null;
-    }
+    var b = window.ThemeRuntime && window.ThemeRuntime.bundleFor(currentTheme());
+    var art = b ? b.navArt : null;
     if (art && art.kind === 'img') {
       var img = document.createElement('img');
-      img.alt = '';
-      img.src = art.ref;
-      span.appendChild(img);
+      img.alt = ''; img.src = art.ref; span.appendChild(img);
     } else if (art && art.kind === 'use') {
-      span.innerHTML = '<svg viewBox="' + (art.viewBox || '') +
-        '" aria-hidden="true"><use href="' + art.ref + '"/></svg>';
+      span.innerHTML = '<svg viewBox="' + (art.viewBox || '') + '" aria-hidden="true"><use href="' + art.ref + '"/></svg>';
     }
     return span;
   }
@@ -583,9 +570,8 @@
      * bottom, keeping the allowlisted return hrefs exactly as the
      * page's own routing set them. */
     if (standaloneReturns.length && !privacyLinks.length) {
-      if (!document.body.dataset.theme) {
-        document.body.dataset.theme = currentTheme();
-      }
+      var theme = currentTheme();
+      if (theme && !document.body.dataset.theme) document.body.dataset.theme = theme;
       standaloneReturns.forEach(function (link) {
         link.classList.add('adult-back');
         if (link.closest('main') &&
