@@ -227,37 +227,26 @@ async function settledBoard(rec, tapFn, btns, pulseBtn, label) {
   eq(rec.pops(), popsBefore, label + ': settled taps speak names, never pop');
 }
 
-/* The shape scatter standing: twelve items in the given host, the other empty, no copy
- * carrying an accessible name. Used for find-name's asking state — the one direction
- * dealing an asking scatter. (The landing's scatter lives in the band now: landingStands.)
- * The settled prompt must render exactly as asking did — the 2026-12-31 photos
- * showed it jump left at the banner. */
-function stringStands(doc, hostSel, label) {
-  const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
-  ok(doc.querySelectorAll(hostSel + ' .sq-string-item').length === 12 &&
-    doc.querySelectorAll(other + ' .sq-string-item').length === 0,
-    label + ': the shape scatter stands in its own host only');
-  ok([...doc.querySelectorAll(hostSel + ' .sq-string-item')].every((it) => {
-    const svg = it.querySelector('svg');
-    return svg && !svg.getAttribute('aria-label') && !svg.getAttribute('role');
-  }), label + ': scatter copies carry no accessible name');
-  ok([...doc.querySelectorAll(hostSel + ' .sq-string-item')].every((it) =>
-    it.tagName === 'SPAN'),
-    label + ': scatter items are plain spans — decoration, never controls');
-}
-
-/* Find-shape's asking state (the header's direction rule): NO scatter stands in either
- * host — a pre-answer backdrop of the target's glyph is a picture key; the glyph enters the
- * question area only at the landing. */
+/* The asking scatter is REMOVED in both directions (Matt, 2027-01-01 for find-shape —
+ * a pre-answer backdrop of the target's glyph is a picture key; Matt, 2027-01-02 for
+ * find-name, overruling the Shapes owner's keep-judgement: the pre-answer scatter is an
+ * outlier, and a future consistent scatter design is a separate, uncommissioned piece).
+ * So before the answer NO scatter stands in either host, in either direction — the glyph
+ * enters the question area only at the landing, in the band (landingStands). These pins
+ * replace the asking-state stringStands pins that asserted find-name's twelve standing
+ * items; the removal is asserted, not merely unpinned. */
 function echoAbsent(doc, label) {
   eq(doc.querySelectorAll('#sq-string .sq-string-item').length, 0, label + ': the bar stands empty before the answer');
   eq(doc.querySelectorAll('#sq-string-display .sq-string-item').length, 0, label + ': the display host stands empty before the answer');
+  eq(doc.querySelector('#sq-string').childElementCount +
+    doc.querySelector('#sq-string-display').childElementCount, 0,
+    label + ': both hosts stand childless before the answer — no decoration of any kind');
 }
 
 /* The one-line find-shape prompt, identical in the asking and settled states: 'Tap' + the name
  * on one element, no period, no second prompt line, the aria-label matching the written
- * line. (The scatter beside it is each call site's own assertion now: stringStands where a
- * scatter stands, echoAbsent where the direction rule deals none.) */
+ * line. (The scatter beside it is each call site's own assertion now: echoAbsent at every
+ * asking state — since the 2027-01-02 removal, no direction deals a pre-answer scatter.) */
 function promptStands(doc, label) {
   eq(doc.getElementById('eq-prompt').textContent, 'Tap circle',
     label + ': the written prompt is one line naming the target, no period');
@@ -398,7 +387,7 @@ async function hearingFindName() {
     'find-name: the prompt speaks only its own sentence');
   eq(heard.length, 0,
     'find-name: the prompt side never speaks the target name');
-  stringStands(doc, '#sq-string-display', 'find-name');
+  echoAbsent(doc, 'find-name');
   /* The seat now stands in this direction too. */
   await until(() => !seat(doc).hidden && !seat(doc).disabled,
     'find-name: the Hear again seat opens');
@@ -462,35 +451,29 @@ function promptContracts() {
     'the scatter turn rides the item svg (--sqrot), where the landing transform animation cannot eat it');
 }
 
-/* The string's uniform rule: the slot layout is identical for every target; only the glyph
- * changes. Driven in find-name — the direction dealing an asking scatter; find-shape deals
- * none (echoAbsent, hearingFindShape). */
+/* The removal's uniform rule: NO target deals an asking scatter, in either host — the
+ * removal is identical for every shape, exactly as the dealing was before it. (Before
+ * the 2027-01-02 removal this suite pinned the uniform slot layout across three
+ * find-name targets; the pins are rewritten to the removal, not dropped.) Driven in
+ * find-name — the direction that dealt an asking scatter until the removal; find-shape
+ * is pinned by echoAbsent in hearingFindShape. */
 async function stringUniformity() {
-  const layout = async (id) => {
+  const asking = async (id) => {
     const rec = bootHeard('https://mathachoo.com/test/shape-quest.html' +
       '#v=1&kind=shapes&shape=' + id + '&dir=find-name');
     const doc = rec.dom.window.document;
     await settle();
-    const items = [...doc.querySelectorAll('#sq-string-display .sq-string-item')];
-    const out = { styles: items.map((it) => it.getAttribute('style')),
-      glyphs: items.map((it) => it.querySelector('svg path').getAttribute('d')) };
+    const out = {
+      bar: doc.querySelectorAll('#sq-string .sq-string-item').length,
+      display: doc.querySelectorAll('#sq-string-display .sq-string-item').length };
     rec.dom.window.close();
     return out;
   };
-  const circle = await layout('circle');
-  const square = await layout('square');
-  const pentagon = await layout('pentagon');
-  ok(circle.styles.join('|') === square.styles.join('|') &&
-    square.styles.join('|') === pentagon.styles.join('|'),
-    'string uniformity: three targets share the exact slot layout');
-  ok(circle.glyphs.join() !== square.glyphs.join() &&
-    square.glyphs.join() !== pentagon.glyphs.join() &&
-    circle.glyphs.join() !== pentagon.glyphs.join(),
-    'string uniformity: only the glyph differs between targets');
-  [circle, square, pentagon].forEach((drive, i) => {
-    ok(drive.glyphs.every((g) => g === drive.glyphs[0]),
-      'string uniformity: drive ' + (i + 1) + ' scatters the asked shape\'s glyph and no other shape\'s');
-  });
+  for (const id of ['circle', 'square', 'pentagon']) {
+    const drive = await asking(id);
+    eq(drive.display, 0, 'string uniformity: ' + id + ' deals no asking scatter in the display host');
+    eq(drive.bar, 0, 'string uniformity: ' + id + ' deals no asking scatter in the bar host');
+  }
 }
 
 /* Check-stays, whole — the settled check's own drive (no check before a submit, no check
