@@ -49,7 +49,7 @@
           "zzz": true
     },
     names: {
-          "a": true,
+          "a": "boy",
           "b": true,
           "c": true,
           "d": true,

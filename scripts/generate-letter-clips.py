@@ -491,6 +491,30 @@ def sound_voices(key):
     return [only] if only else list(VOICES)
 
 
+# The names' twin of SOUND_SINGLE_VOICE, declared for the
+# same reason ay was: the girl's letter-name-a take does
+# not say the name. It is a flat low vowel with no /eI/
+# glide in its voiced frames — isolated, spelled-out and
+# in carrier sentences alike, where the boy's take glides
+# fully — yet it passed the name gate, whose tokens for
+# "a" are {"a", "ay"}: Whisper spells a flat "ah" as "a",
+# so the gate cannot hear the missing glide. Matt's
+# device caught it (2027-01-01): on CAKE's middle-sound
+# page the key tap preview (the ay clip) was right, but
+# the correct submit opens with the name lead, and when
+# the alternation dealt that lead to the girl, her
+# name-a said the wrong sound after the submit. The name
+# counts on the boy's take alone; every plan resolves
+# the name to his clip (reading-plans.js's clipVoice,
+# the names table included), exactly as ay resolves.
+NAME_SINGLE_VOICE = {"a": "boy"}
+
+
+def name_voices(key):
+    only = NAME_SINGLE_VOICE.get(key)
+    return [only] if only else list(VOICES)
+
+
 # ---------------- attempts ----------------
 
 def sound_attempts(sound):
@@ -531,7 +555,7 @@ def main():
         for voice in sound_voices(sound):
             jobs.append(("sound", sound, voice))
     for letter in NAME_SPELLING:
-        for voice in VOICES:
+        for voice in name_voices(letter):
             jobs.append(("name", letter, voice))
 
     def judge(kind, key, transcript, dur):
@@ -743,7 +767,7 @@ def main():
             ("name", "names", sorted(NAME_SPELLING))):
         for key in keys:
             required = (sound_voices(key) if kind == "sound"
-                        else list(VOICES))
+                        else name_voices(key))
             passed = [v for v in required
                       if results.get((kind, key, v))
                       and results[(kind, key, v)]["pass"]]

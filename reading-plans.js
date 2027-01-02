@@ -80,9 +80,10 @@
   }
   /* The name gate, the sound gate's twin: a letter name
    * counts only when the letter manifest vouches for its
-   * clip (all 26 stand vouched today; the check keeps the
-   * doctrine uniform — canonical-or-silent, never a
-   * substitute). */
+   * clip (all 26 stand vouched today — the name A on the
+   * boy's voice alone, his the only take that says it;
+   * the check keeps the doctrine uniform —
+   * canonical-or-silent, never a substitute). */
   function nameVouched(key) {
     var reg = window.ReadingLetterClips;
     return !!(reg && reg.names && reg.names[key]);
