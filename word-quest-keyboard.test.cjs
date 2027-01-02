@@ -536,8 +536,17 @@ pending.push((async () => {
   const liveLetters = () => [...doc.querySelectorAll('.wq-key-live')]
     .map((b) => b.dataset.letter);
   const submit = () => doc.getElementById('wq-submit').click();
-  const wrongFirst = () => liveLetters().find((g) => g !== 's');
-  const wrongSecond = () => liveLetters().find((g) => g !== 'h');
+  /* The wrong picks must be ENTERABLE letters: a live key
+   * that an earlier wrong pair already locked speaks its
+   * name and does not enter (the app is right; a drive
+   * that picks it submits the unrevised correct pair and
+   * completes the word instead — the flake this pin set
+   * shipped with, caught by train 13's CI). */
+  const enterable = () => [...doc.querySelectorAll('.wq-key-live')]
+    .filter((b) => !b.classList.contains('locked'))
+    .map((b) => b.dataset.letter);
+  const wrongFirst = () => enterable().find((g) => g !== 's');
+  const wrongSecond = () => enterable().find((g) => g !== 'h');
   // wrong pair one: wrong first letter, right second
   live(wrongFirst()).click(); live('h').click(); submit();
   await until(() => live('s'), 'the trio is re-served after wrong pair one');
