@@ -1,17 +1,21 @@
 'use strict';
-/* Shape Solve — CHECK-STAYS, whole (Matt's ruling, 2027-01-01 17:18; his device photo the
- * same evening: the submitted pentagon wore its outline but NO check under it — the submit
- * had consumed the \u2713). The settled state keeps a greyed, quieter neutral check on/under
- * the picked item: the check stays, it doesn't vanish at submit.
+/* Shape Solve — CHECK-STAYS, whole, as corrected (Matt's ruling, 2027-01-01 17:18; his
+ * device photo the same evening: the submitted pentagon wore its outline but NO check
+ * under it — the submit had consumed the \u2713; corrected by his ruling of 2027-01-02,
+ * watching the landed build: a check had stayed on a previously selected item that was
+ * no longer selected — "there should be no check mark" there). The subdued settled check
+ * stays on the CORRECT ANSWER after its submit, and nowhere else: the check stays, it
+ * doesn't vanish at submit — and a wrong pick keeps NO settled check, not at its submit
+ * and not later; its spent, faded face is its record, as it was before check-stays.
  *
  * This suite is the topic's own home, split out of shape-quest-hearing.test.cjs when the
  * three stacked hearing branches (the echo direction rule, check-stays, one voice) carried
  * that suite past the file cap combined: the per-submit pins ride the hearing suite's
  * wrongSubmit/completes, and this drive pins the rest — no check before a submit and never
- * an empty settled row, the mark's inertness, its seat (stubbed rects, the colocation
- * discipline: the mark's centre under its pick's, re-seats idempotent), and its standing
- * under a fresh preview until the target's settles beside it. Pentagon, both directions —
- * his screenshot's page.
+ * an empty settled row, no check on a wrong pick ever, the correct answer's mark alone:
+ * its inertness, its seat (stubbed rects, the colocation discipline: the mark's centre
+ * under its pick's, re-seats idempotent). Pentagon, both directions — his screenshot's
+ * page.
  *
  * Speech is counted the hearing suite's way, at the door, over the shared harness's
  * heard kit (shape-quest-harness.cjs's makeHeardKit — the one boot both suites count
@@ -28,13 +32,13 @@ const { bootHeard, settle, until, choices, chips, stat, seat, wrongSubmit } =
   require('./shape-quest-harness.cjs').makeHeardKit({ eq, ok });
 
 
-/* Check-stays, whole (Matt's ruling, 2027-01-01 17:18; his device photo the same evening: the
- * submitted pentagon wore its outline but NO check under it — the submit had consumed the ✓).
- * The per-submit pins ride wrongSubmit/completes above; this drive pins the rest: no check
- * before a submit and never an empty settled row, the mark's inertness, its seat (stubbed rects,
- * the colocation discipline — the mark's centre under its pick's, re-seats idempotent), and its
- * standing under a fresh preview until the target's settles beside it. Pentagon, both directions
- * — his screenshot's page. */
+/* Check-stays, whole, as corrected (Matt, 2027-01-02): the subdued settled check stays on
+ * the correct answer after its submit — alone. The per-submit pins ride wrongSubmit/
+ * completes in the hearing suite; this drive pins the rest: no check before a submit and
+ * never an empty settled row, no check on the wrong pick at its submit or under a later
+ * preview, the correct answer's mark: its inertness, its pure-paint dress, its seat
+ * (stubbed rects, the colocation discipline — the mark's centre under its pick's,
+ * re-seats idempotent). Pentagon, both directions — his screenshot's page. */
 function stubRect(el, left, width) {
   el.getBoundingClientRect = () => ({ left, width, right: left + width, top: 0, bottom: 64, height: 64 });
 }
@@ -54,12 +58,24 @@ async function checkStaysDrive(url, listFn, label) {
   eq(doc.getElementById('submit-row').hidden, false, label + ': the preview arms the ✓ as before');
   eq(marks().length, 0, label + ': a preview alone settles no check — only a submit does');
   await wrongSubmit(rec, wrong, label);
-  eq(marks().length, 1, label + ': one settled check stands after the wrong submit');
-  eq(marks()[0].dataset.shapeId, wrong.dataset.shapeId, label + ': the settled check stands on the submitted pick');
+  eq(marks().length, 0, label + ': the wrong pick keeps no settled check — its spent face is its record');
+  eq(doc.getElementById('settled-row').hidden, true, label + ': the settled row still stands hidden after the wrong submit');
+  target.click(); await settle();
+  eq(doc.getElementById('submit-row').hidden, false, label + ': a fresh preview re-arms the ✓');
+  eq(marks().length, 0, label + ': previewing the target settles no check either — only its submit does');
+  doc.getElementById('sq-submit').click(); await settle(); await settle();
+  eq(marks().length, 1, label + ': exactly one settled check stands after the correct submit');
+  eq(marks()[0].dataset.shapeId, 'pentagon', label + ': the settled check stands on the correct answer');
+  ok(!marks().some((m) => m.dataset.shapeId === wrong.dataset.shapeId),
+    label + ': no settled check stands under the wrong pick, even now');
+  ok(!marks().some((m) => m.dataset.shapeId === third.dataset.shapeId),
+    label + ': no settled check stands under an unsubmitted pick');
   marks()[0].click(); await settle();
   ok(!doc.querySelector('.sq-preview') && doc.getElementById('submit-row').hidden && marks().length === 1,
     label + ': tapping the settled check changes nothing — no preview, no ✓, no second mark');
-  stubRect(wrong, 100, 128);
+  ok(marks()[0].tagName === 'SPAN' && marks()[0].getAttribute('aria-hidden') === 'true',
+    label + ': the settled check is pure paint — a span, aria-hidden, never a control');
+  stubRect(target, 100, 128);
   const mark = marks()[0];
   let rendered = 0;
   mark.getBoundingClientRect = () => ({ left: 300 + rendered, width: 84, right: 384 + rendered, top: 0, bottom: 64, height: 64 });
@@ -72,15 +88,7 @@ async function checkStaysDrive(url, listFn, label) {
   rec.dom.window.dispatchEvent(new rec.dom.window.Event('resize'));
   eq(markDx(mark), rendered, label + ': re-seating the settled check does not drift');
   rec.dom.window.getComputedStyle = realCS;
-  target.click(); await settle();
-  eq(doc.getElementById('submit-row').hidden, false, label + ': a fresh preview re-arms the ✓');
-  eq(marks().length, 1, label + ': the spent pick keeps its check under the fresh preview');
-  doc.getElementById('sq-submit').click(); await settle(); await settle();
-  eq(marks().length, 2, label + ': the correct submit settles the target\u2019s check beside the spent pick\u2019s');
-  ok(marks().some((m) => m.dataset.shapeId === 'pentagon') &&
-    !marks().some((m) => m.dataset.shapeId === third.dataset.shapeId),
-    label + ': checks stand under both submitted picks and no other');
-  eq(doc.getElementById('submit-row').hidden, true, label + ': the settled board holds no live ✓ — the checks are the record');
+  eq(doc.getElementById('submit-row').hidden, true, label + ': the settled board holds no live ✓ — the check is the record');
   rec.dom.window.close();
 }
 async function checkStays() {
