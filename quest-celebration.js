@@ -981,16 +981,35 @@
    * actions. (The retired Speak seat placed its pill AFTER
    * Next; Sing's seat is that seat mirrored to the rule's
    * side.) The button precedes the Next the child actually
-   * sees — the review Next when the banner carries one —
-   * with the caller's fallback parent when the banner
-   * holds no Next of its own. */
+   * sees: the banner's ordinary Next, except while a review
+   * standing is pending on the arithmetic pages — there the
+   * review Next is the standing forward control, and the
+   * seat placed for its celebration precedes it. (The
+   * review element rides at the banner's end from birth on
+   * every page, hidden outside its standing; anchoring on
+   * its mere presence seated the Sing AFTER the ordinary
+   * Next on every subject party — the flipped row, device
+   * report 2027-01-02.) The caller's fallback parent serves
+   * when the banner holds no Next of its own. */
   function seatSing(doc, button, fallbackParent) {
     var banner = doc.getElementById('celebrate-banner');
-    var next = [doc.getElementById('review-next'),
-      doc.getElementById('new-mystery')]
-      .find(function (el) {
-        return el && banner && el.parentElement === banner;
-      });
+    var reviewNext = doc.getElementById('review-next');
+    var plainNext = doc.getElementById('new-mystery');
+    function inBanner(el) {
+      return !!(el && banner && el.parentElement === banner);
+    }
+    /* A review is pending while its Next stands unhidden
+     * (the ready beat) and through the waiting beat before
+     * it, which the body's review classes mark — the seat
+     * is placed during the celebration, for the standing
+     * that follows it. */
+    var reviewStanding = inBanner(reviewNext) &&
+      (!reviewNext.hidden || !!(doc.body &&
+        (doc.body.classList.contains('quest-review-waiting') ||
+         doc.body.classList.contains('quest-review-ready'))));
+    var next = reviewStanding ? reviewNext
+      : inBanner(plainNext) ? plainNext
+      : inBanner(reviewNext) ? reviewNext : null;
     if (next) { next.before(button); return banner; }
     if (fallbackParent) {
       fallbackParent.appendChild(button);
@@ -1524,10 +1543,33 @@
     var donePromise = Promise.resolve();
     var doneResolve = null;
     var doneTimer = null;
+    /* The performance's own finish line, beside done():
+     * performanceDone() resolves when the performance has
+     * run its course, whether or not the celebration song
+     * has settled — the settle arms (the post-win screen's
+     * in-place visit landing) wait on THIS door, never on
+     * done(), so a song's ending, a song's stopping, or a
+     * song still sounding can neither trigger nor hold the
+     * landing (Matt, 2027-01-02: the app waits on the
+     * performance; only a tap moves the player on). At a
+     * final celebration the shared gate below resolves it
+     * on the performance term alone; at any other
+     * presentation done() is itself performance-scheduled,
+     * so finishDone resolves it alongside. A cancelled
+     * presentation resolves it as cancelled (cancelStage),
+     * which is what lets a standing arm re-bind to the
+     * presentation that superseded the one it captured. */
+    var perfPromise = Promise.resolve();
+    var perfResolve = null;
+    function finishPerf(gen) {
+      if (gen != null && gen !== generation) return;
+      if (perfResolve) { var resolve = perfResolve; perfResolve = null; resolve('finished'); }
+    }
     function finishDone(gen, status) {
       if (gen != null && gen !== generation) return;
       if (doneTimer) { root.clearTimeout(doneTimer); doneTimer = null; }
       if (doneResolve) { var resolve = doneResolve; doneResolve = null; resolve(status || 'finished'); }
+      if (!finalCelebration) finishPerf(gen);
     }
     function finishDoneAfter(gen, ms, status) {
       if (doneTimer) root.clearTimeout(doneTimer);
@@ -1539,12 +1581,18 @@
      * stages (ordinary and pattern), replacing the pattern-only
      * gate and the ordinary stage's bare performance timer.
      * At a final celebration, done() — the presentation's
-     * own finish line, the beat its settle waits on —
-     * resolves only when BOTH the
+     * own finish line — resolves only when BOTH the
      * performance's own duration has elapsed AND the
      * celebration song is fully settled: ended after starting,
      * or definitively never started with no retry left, so no
-     * stage ever clears away mid-song. A song attempt still in
+     * stage ever clears away mid-song. The gate's poll ALSO
+     * resolves the performance door (performanceDone()) on
+     * the performance term alone: the post-win settle arms
+     * wait on that door, not on done(), so the selection
+     * lands as the performance ends whether the song is
+     * sounding, stopped, or finished (Matt, 2027-01-02 —
+     * a song's ending or stopping must never move the
+     * screen). A song attempt still in
      * flight counts as live — its outcome decides. A first
      * attempt that never started leaves its one permitted
      * retry still to come: the gate fires that retry itself,
@@ -1572,6 +1620,13 @@
             hooks.celebrationSong.isPlaying());
         } catch (e) {}
         var songLive = songInFlight || (songStarted && playing);
+        /* The performance door resolves on the performance
+         * term alone, in this same poll, whatever the song
+         * is doing — sounding, stopped, or finished. The
+         * gate's own cap bounds it too: past the deadline
+         * the performance is over by any measure. */
+        if (Date.now() - startedAt >= performanceMs ||
+            Date.now() > deadline) finishPerf(gen);
         if (Date.now() - startedAt >= performanceMs && !songLive) {
           if (songAttempted && !songStarted && songAttempts < 2) {
             /* The retry is still to come: fire it now, from
@@ -1794,7 +1849,15 @@
             selectionActive();
         }
       });
-      seatSing(doc, celebSing, null);
+      /* Park the newborn seat at the banner's end. It
+       * cannot stand until a presentation stands (its
+       * active() reads the stage), and present() re-seats
+       * it through seatSing for the standing row; a park
+       * inside the row would sit between the pattern
+       * visit's own Sing and its Next on pages that build
+       * that seat first. */
+      var birthBanner = doc.getElementById('celebrate-banner');
+      if (birthBanner) birthBanner.appendChild(celebSing);
     }
     /* The replay snapshot: what the standing presentation
      * DREW — the ordinary branch's composition, or the
@@ -2330,6 +2393,11 @@
       clearStage();
       /* A cancelled performance has no presentation receipt. */
       finishDone(null, 'cancelled');
+      /* Its performance door settles too, so a settle arm
+       * holding this presentation's promise wakes, sees the
+       * door has been superseded, and re-binds instead of
+       * firing on a stage that no longer stands. */
+      finishPerf(null);
     }
 
     /* The public cancel — the advance door: Next on every
@@ -2515,6 +2583,7 @@
       var gen = generation;
       if (getSeasonalAccent()) seasonalStops.add(stopSeasonal);
       donePromise = new Promise(function (resolve) { doneResolve = resolve; });
+      perfPromise = new Promise(function (resolve) { perfResolve = resolve; });
       /* Stall guard: a gated continuation (Power after pattern
        * completion) can never be held hostage by a stuck beat. */
       finishDoneAfter(gen, 30000, 'timed-out');
@@ -2977,6 +3046,17 @@
        * for every kind, and this promise remains only for
        * callers that need the presentation's own end. */
       done: function () { return donePromise; },
+      /* Resolves when the performance alone has run its
+       * course — at a final celebration, without waiting
+       * for the celebration song to end or stop. The
+       * post-win screen's settle arms wait on this door:
+       * the selection lands as the performance ends, and a
+       * song still sounding simply plays over it. Each
+       * present() mints a fresh promise; a superseded
+       * presentation's resolves as it is cancelled, so a
+       * waiter can tell its capture is stale by comparing
+       * against the controller's current promise. */
+      performanceDone: function () { return perfPromise; },
       /* Whether this controller grew its celebration seat
        * (the ownership gate above): a host whose seat stands
        * covers its pattern visit's own Sing on the merged

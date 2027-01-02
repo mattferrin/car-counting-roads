@@ -195,8 +195,8 @@ async function powerCompletionSing() {
     const banner = t.d.getElementById('celebrate-banner');
     ok(banner.contains(sing), 'Power: the pill is seated in the celebration banner');
     const after = sing.nextElementSibling;
-    ok(!!after && (after.id === 'review-next' || after.id === 'new-mystery'),
-      'Power: the pill stands immediately BEFORE the banner\'s Next');
+    eq(after, t.d.getElementById('new-mystery'),
+      'Power: the pill stands immediately BEFORE the banner\'s standing Next (the ordinary Next — no review stands on the completion screen)');
     ok(sing.classList.contains('qc-sing-inviting'),
       'Power: completion gives the ONE invitation pulse');
     /* One Sing (Matt, 2027-01-02): the celebration seat IS

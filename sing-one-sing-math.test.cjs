@@ -471,11 +471,60 @@ async function mathCelebrationSoftMute() {
   t.close();
 }
 
+/* The settle is the performance's, never the song's
+ * (Matt, 2027-01-02): the review's arm waits on the
+ * performance door (presentationPerformanceDone), not on
+ * the song-coupled done(). This pin holds the end state
+ * on the arithmetic pages: with the closing song still
+ * in flight (its unit never ended by the drive), the
+ * win's visit lands on the win screen at the
+ * performance's end, inside the performance's own
+ * duration — a song-coupled landing could only have
+ * come at the old gate's cap, far past it, or when the
+ * song's unit ended, which never happens here. The
+ * door's discriminating pins (a song sounding from the
+ * performance's start, a Stop press, an early song end,
+ * a replay) live in settle-song-decouple.test.cjs, at
+ * the controller and on the Count page, whose song
+ * starts with the performance. */
+async function mathSettleIgnoresSong() {
+  const { t, doc, stage } = await mathCelebrationWin();
+  ok(!!stage, 'Settle: the win celebration stands');
+  const durMs = parseInt(stage.style.getPropertyValue('--qc-dur') || '0', 10);
+  ok(durMs > 1000, 'Settle: the performance declares its duration');
+  /* Advance the win's clock, ending speech units as they
+   * surface (the drive's standing rule) but never a song
+   * unit: the closing song stays in flight throughout. */
+  let elapsed = 0, landed = false, closingUnit = null;
+  for (let i = 0; i < 200 && !landed; i++) {
+    await t.vt.advance(100); elapsed += 100;
+    for (let j = t.pending.length - 1; j >= 0; j--) {
+      if (!/\.mp3$/.test(t.pending[j].text || '')) {
+        const u = t.pending.splice(j, 1)[0];
+        if (u && u.onend) u.onend();
+      }
+    }
+    await flush();
+    if (!closingUnit) {
+      closingUnit = t.pending.find((u) => /look-again/.test(u.text || '')) || null;
+    }
+    landed = doc.body.classList.contains('pattern-entry');
+  }
+  ok(!!closingUnit, 'Settle: the closing song was in flight');
+  ok(landed, 'Settle: the visit lands with the song still in flight');
+  ok(elapsed <= durMs + 2500,
+    'Settle: the landing came at the performance end, not at the song gate cap');
+  ok(t.pending.includes(closingUnit),
+    'Settle: the closing song unit was never ended — the landing ignored it');
+  t.close();
+}
+
 (async () => {
   await powerClosingStop();
   await inverseClosingStop();
   await mathCelebrationSing();
   await mathSecondVisitSeat();
+  await mathSettleIgnoresSong();
   await mathSolvedStandingSing();
   await mathCelebrationHardSilence();
   await mathCelebrationSoftMute();

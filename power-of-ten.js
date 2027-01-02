@@ -873,18 +873,29 @@
       return false;
     }
     /* One post-win screen (Matt, 2027-01-02): when the
-     * standing presentation is fully done — performance and
-     * song both over — the ready review settles into the
-     * pattern visit in place: the visit comes to the win
-     * screen instead of the review Next ferrying the player
-     * to a second screen. The ready beat itself is the
+     * standing presentation's PERFORMANCE ends, the ready
+     * review settles into the pattern visit in place: the
+     * visit comes to the win screen instead of the review
+     * Next ferrying the player to a second screen. The arm
+     * waits on the performance door
+     * (hooks.presentationPerformanceDone), never on the
+     * song: the landing comes as the performance ends
+     * whether the celebration song is sounding, stopped,
+     * or finished, and no song event — its ending, a Stop
+     * press — can trigger or hold it (Matt, 2027-01-02).
+     * The ready beat itself is the
      * receipt (performance start), so the review Next stands
      * through the performance exactly as before, and a tap
      * advances through the same transition at any moment;
      * the settled transition is that tap's own move, taken
      * at the presentation's end. A review superseded before
      * then (the tap itself, a new win) leaves the arm inert,
-     * and a host with no presentation-done door (or a
+     * and a re-presentation (the seat's replay) mints a
+     * fresh performance door: the captured promise settles
+     * as cancelled, the arm sees the door has moved, and
+     * re-binds to the current presentation instead of
+     * settling the party that just re-staged. A host with
+     * no performance door (or a
      * transition the guards refuse at that moment) keeps
      * the standing review Next as the way forward. One hold:
      * a win whose screen carries a replay the child may
@@ -894,15 +905,25 @@
     var settledVisitArm = 0;
     function armSettledVisit() {
       var arm = ++settledVisitArm;
-      var done = null;
-      try { done = hooks.presentationDone && hooks.presentationDone(); }
-      catch (e) { done = null; }
-      if (!done || !done.then) return;
-      done.then(function () {
-        if (arm !== settledVisitArm || reviewPhase !== 'ready') return;
-        if (hooks.reviewSettleHeld && hooks.reviewSettleHeld()) return;
-        enterReviewVisit();
-      });
+      (function bind() {
+        var door = null;
+        try {
+          door = hooks.presentationPerformanceDone &&
+            hooks.presentationPerformanceDone();
+        } catch (e) { door = null; }
+        if (!door || !door.then) return;
+        door.then(function () {
+          if (arm !== settledVisitArm || reviewPhase !== 'ready') return;
+          var current = null;
+          try {
+            current = hooks.presentationPerformanceDone &&
+              hooks.presentationPerformanceDone();
+          } catch (e) { current = null; }
+          if (current && current !== door) { bind(); return; }
+          if (hooks.reviewSettleHeld && hooks.reviewSettleHeld()) return;
+          enterReviewVisit();
+        });
+      })();
     }
     function attemptVisitSong() {
       if (hooks.patternSong) hooks.patternSong(patternVisitKey);

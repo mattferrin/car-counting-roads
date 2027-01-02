@@ -229,10 +229,8 @@ async function countCelebrationSing() {
   ok(!!sing, 'Party Sing: the celebration carries its Sing seat again');
   ok(!absent(sing), 'Party Sing: the seat stands while the party stands');
   ok(banner(doc).contains(sing), 'Party Sing: the seat stands in the banner row');
-  ok(!!sing.nextElementSibling &&
-    (sing.nextElementSibling.id === 'review-next' ||
-     sing.nextElementSibling.id === 'new-mystery'),
-    'Party Sing: the seat stands immediately before the banner\u2019s Next (the standard seat)');
+  eq(sing.nextElementSibling, doc.getElementById('new-mystery'),
+    'Party Sing: the seat stands immediately before the banner\u2019s standing Next (the ordinary Next — the review Next never stands on a subject page, and the seat no longer anchors on its parked element)');
   ok(!sing.classList.contains('qc-sing-inviting'),
     'Party Sing: NO invitation pulse at the party seat');
   const standing = [...doc.querySelectorAll('#celebrate-banner .qc-sing')]
@@ -392,10 +390,8 @@ async function countSecondVisitSeat() {
   await until(() => { const s = celebSingOf(doc); return !!s && !absent(s); },
     'Second visit: the celebration seat stands on the merged screen');
   const sing = celebSingOf(doc);
-  ok(!!sing.nextElementSibling &&
-    (sing.nextElementSibling.id === 'review-next' ||
-     sing.nextElementSibling.id === 'new-mystery'),
-    'One Sing: on the second visit the seat still stands immediately before the banner\u2019s Next');
+  eq(sing.nextElementSibling, doc.getElementById('new-mystery'),
+    'One Sing: on the second visit the seat still stands immediately before the banner\u2019s standing Next (the ordinary Next)');
   ok(absent(singOf(doc)),
     'One Sing: the visit\u2019s own Sing stands down on the merged screen');
   dom.window.close();

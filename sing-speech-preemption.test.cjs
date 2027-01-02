@@ -197,10 +197,13 @@ function wiringPins() {
  * a Hear again replay sounds, and a party Sing tap stops
  * EVERY sounding speech source at once and starts the
  * seat's song — the direction this fix adds. On the merged
- * post-win screen (one-post-win-screen), stopping the
- * party song settles the screen and the seat takes the
- * opening song, so the (a) tap starts THAT song; the
- * preemption it proves is unchanged. */
+ * post-win screen (one-post-win-screen), the party's
+ * performance ending settles the screen and the seat
+ * takes the opening song, so the (a) tap starts THAT
+ * song; the preemption it proves is unchanged. (The
+ * settle was re-keyed from the song to the performance
+ * the same day: a song's ending or stopping never moves
+ * the screen.) */
 const { FakeAudioContext, fakeFetch } =
   require('./test-helpers/count-fake-audio.cjs');
 const H = require('./test-helpers/sing-suite-helpers.cjs');
@@ -282,6 +285,11 @@ async function countPartyPins() {
     sing.click(); /* stop the song first: a quiet field */
     await until(() => H.liveOf(H.closingOf(from)).length === 0,
       'count (a): the party song stops');
+    /* The settle is the performance's, not the song's
+     * (2027-01-02): the stop settled nothing — the visit
+     * lands when the party's performance ends. */
+    await until(() => doc.body.classList.contains('pattern-entry'),
+      'count (a): the performance ends and the visit lands', 16000);
     doc.getElementById('entry-replay').click();
     await until(() => H.liveOf(H.speechSources(from)).length >= 1,
       'count (a): the Hear again replay sounds');
@@ -414,6 +422,11 @@ async function wordPartyPins() {
     sing.click();
     await until(() => liveClosing(sources).length === 0,
       'word (a): the party song stops');
+    /* The settle is the performance's, not the song's
+     * (2027-01-02): the visit lands when the party's
+     * performance ends. */
+    await until(() => doc.body.classList.contains('pattern-entry'),
+      'word (a): the performance ends and the visit lands', 16000);
     await untilQuiet(sources);
     const mark = await tapHearAgainWord(doc, sources);
     await until(() => sources.slice(mark).some(isSpeechSrc),
@@ -524,6 +537,11 @@ async function shapePartyPins() {
     sing.click();
     await until(() => H.liveOf(H.closingOf(from)).length === 0,
       'shapes (a): the party song stops');
+    /* The settle is the performance's, not the song's
+     * (2027-01-02): the visit lands when the party's
+     * performance ends. */
+    await until(() => doc.body.classList.contains('pattern-entry'),
+      'shapes (a): the performance ends and the visit lands', 16000);
     doc.getElementById('chant-replay').click();
     await until(() => liveShapeSpeech(from).length >= 1,
       'shapes (a): the Hear again replay sounds');

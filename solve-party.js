@@ -115,30 +115,45 @@
   }
 
   /* The settle watcher (one post-win screen, Matt,
-   * 2027-01-02): when the party's presentation settles
-   * (performance + song done), an owed pattern visit
-   * stands IN the party's banner — the stage retires, the
-   * page steps its encounter aside (deps.settleAside, the
-   * same steps its Next handler's manual presentVisit
-   * takes), and the visit's opening-song attempt fires as
-   * the selection lands. One Next on this screen then
-   * deals. A Next tap during the party keeps the manual
-   * path; the watcher finds the visit already standing,
-   * or none due, and does nothing. The token (the
-   * caller's state slot) supersedes a watcher whose party
-   * was advanced past before it settled. */
+   * 2027-01-02): when the party's PERFORMANCE ends, an
+   * owed pattern visit stands IN the party's banner — the
+   * stage retires, the page steps its encounter aside
+   * (deps.settleAside, the same steps its Next handler's
+   * manual presentVisit takes), and the visit's
+   * opening-song attempt fires as the selection lands.
+   * One Next on this screen then deals. The watcher waits
+   * on the performance door (party.performanceDone),
+   * never on the song: the landing comes as the
+   * performance ends whether the celebration song is
+   * sounding, stopped, or finished, and no song event —
+   * its ending, a Stop press — can trigger or hold it
+   * (Matt, 2027-01-02). A Next tap during the party keeps
+   * the manual path; the watcher finds the visit already
+   * standing, or none due, and does nothing. The token
+   * (the caller's state slot) supersedes a watcher whose
+   * party was advanced past before it settled. A REPLAY
+   * tap re-presents the party and mints a fresh
+   * performance door: the captured promise settles as
+   * cancelled, the watcher sees the door has moved, and
+   * re-binds to the current presentation instead of
+   * retiring the party that just re-staged. */
   function armSettleWatch(party, deps, state) {
     var token = ++state.token;
-    if (!party.done) return;
-    party.done().then(function () {
-      if (token !== state.token) return;
-      var host = deps.patternHost && deps.patternHost();
-      if (!host || !host.visitDueNow || !host.visitDueNow() ||
-          host.inVisit()) return;
-      party.retireStage();
-      if (!host.presentVisit()) return;
-      if (deps.settleAside) deps.settleAside();
-    });
+    if (!party.performanceDone) return;
+    (function bind() {
+      var door = party.performanceDone();
+      if (!door || !door.then) return;
+      door.then(function () {
+        if (token !== state.token) return;
+        if (party.performanceDone() !== door) { bind(); return; }
+        var host = deps.patternHost && deps.patternHost();
+        if (!host || !host.visitDueNow || !host.visitDueNow() ||
+            host.inVisit()) return;
+        party.retireStage();
+        if (!host.presentVisit()) return;
+        if (deps.settleAside) deps.settleAside();
+      });
+    })();
   }
 
   function create(deps) {

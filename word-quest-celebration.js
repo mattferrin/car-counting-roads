@@ -452,6 +452,10 @@
     function retireStage() { songInterrupted = true;
       if (celebration) celebration.cancel(); if (fallbackCelebration) { fallbackCelebration.cancel(); fallbackCelebration = null; } }
     function presentationDone() { return celebration && celebration.done ? celebration.done() : Promise.resolve(); }
+    /* The performance's own finish line (2027-01-02): the
+     * settle watcher's beat — the performance's end alone,
+     * never the song's end or stop. */
+    function presentationPerformanceDone() { return celebration && celebration.performanceDone ? celebration.performanceDone() : Promise.resolve(); }
     function seatStands() { return !!(celebration && celebration.hasSing && celebration.hasSing()); }
 
     var songDoor = createSongDoor(transport, deps);
@@ -475,7 +479,7 @@
       transport.warmLookAgain();
     }
 
-    return { present: present, cancel: cancel, cancelAudio: cancelAudio, scopeExercise: scopeExercise, done: presentationDone, hasSing: seatStands, retireStage: retireStage,
+    return { present: present, cancel: cancel, cancelAudio: cancelAudio, scopeExercise: scopeExercise, done: presentationDone, performanceDone: presentationPerformanceDone, hasSing: seatStands, retireStage: retireStage,
       playOpening: playOpening, playOpeningFresh: playOpeningFresh, openingAttempt: openingAttempt,
       openingPlaying: openingPlaying, fadeOpening: fadeOpening, songLoaded: songLoaded, celebrationSongLoaded: celebrationSongLoaded, openingClock: openingClock, unlockAudio: unlockAudio, resetAudio: resetAudio, fadeMusic: fadeMusic, warmJingles: warmJingles };
   }

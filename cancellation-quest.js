@@ -3813,6 +3813,15 @@
           return celebration && celebration.done
             ? celebration.done() : null;
         },
+        /* The performance's own finish line (2027-01-02):
+         * the review's settled transition waits on THIS
+         * door — the performance's end alone, never the
+         * song's end or stop, so no song event can trigger
+         * or hold the landing. */
+        presentationPerformanceDone: function () {
+          return celebration && celebration.performanceDone
+            ? celebration.performanceDone() : null;
+        },
         /* One post-win screen (2027-01-02): a completed
          * pair's screen carries its own replay — the song
          * button stands on the completed board by design,

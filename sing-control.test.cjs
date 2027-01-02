@@ -228,9 +228,9 @@ async function componentSeatPins() {
   ok(!inviting.classList.contains('qc-sing-inviting'),
     'Sing: a press settles the invitation');
 
-  /* The seat: immediately BEFORE the banner's Next — the
-   * first of the row's two actions — preferring the review
-   * Next when the banner carries one. */
+  /* The seat: immediately BEFORE the banner's standing
+   * Next — the first of the row's two actions — which is
+   * the review Next only while a review actually stands. */
   const banner = doc.createElement('div');
   banner.id = 'celebrate-banner';
   const next = doc.createElement('button');
@@ -258,6 +258,54 @@ async function componentSeatPins() {
   QC.seatSing(doc, seated2, null);
   eq(seated2.nextElementSibling, reviewNext,
     'Sing: with a review Next standing, the control precedes the visible Next');
+  /* A review Next merely PARKED in the banner — present
+   * but hidden, no review standing (the subject pages
+   * build it that way at birth) — is not the standing
+   * control: the seat anchors on the ordinary Next, the
+   * button actually standing. This is the seat flip the
+   * device report caught (the row read [Next][Sing]). */
+  host.id = 'celebrate-banner-old';
+  next.id = 'new-mystery-old';
+  plainNext.id = 'new-mystery-old';
+  reviewNext.id = 'review-next-old';
+  const host3 = doc.createElement('div');
+  host3.id = 'celebrate-banner';
+  const plainNext3 = doc.createElement('button');
+  plainNext3.id = 'new-mystery';
+  const reviewNext3 = doc.createElement('button');
+  reviewNext3.id = 'review-next';
+  reviewNext3.hidden = true;
+  host3.appendChild(plainNext3);
+  host3.appendChild(reviewNext3);
+  doc.body.appendChild(host3);
+  const seated3 = QC.buildSing(doc, { ariaLabel: 'Play the song', song: fakeSong() });
+  QC.seatSing(doc, seated3, null);
+  eq(seated3.nextElementSibling, plainNext3,
+    'Sing: a parked (hidden) review Next does not take the anchor — the seat precedes the standing ordinary Next');
+  /* While a review is being prepared the arithmetic
+   * pages hide the review Next but mark the wait on the
+   * body: the review is the standing control in spirit,
+   * and the seat keeps its review anchor through the
+   * wait. */
+  host3.id = 'celebrate-banner-old';
+  plainNext3.id = 'new-mystery-old';
+  reviewNext3.id = 'review-next-old';
+  const host4 = doc.createElement('div');
+  host4.id = 'celebrate-banner';
+  const plainNext4 = doc.createElement('button');
+  plainNext4.id = 'new-mystery';
+  const reviewNext4 = doc.createElement('button');
+  reviewNext4.id = 'review-next';
+  reviewNext4.hidden = true;
+  host4.appendChild(plainNext4);
+  host4.appendChild(reviewNext4);
+  doc.body.appendChild(host4);
+  doc.body.classList.add('quest-review-waiting');
+  const seated4 = QC.buildSing(doc, { ariaLabel: 'Play the song', song: fakeSong() });
+  QC.seatSing(doc, seated4, null);
+  eq(seated4.nextElementSibling, reviewNext4,
+    'Sing: a hidden review Next during the review wait still anchors the seat (the review is standing)');
+  doc.body.classList.remove('quest-review-waiting');
   dom.window.close();
 }
 
