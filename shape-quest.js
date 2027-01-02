@@ -22,11 +22,15 @@
  * a preview stands). Praise, the wrong-pick response and scoring run ONLY on the first
  * submit: the rotation's signal is the first SUBMIT, never a tap.
  *
- * CHECK-STAYS (Matt, 2027-01-01): a submitted pick KEEPS its check. The live ✓ is consumed by
- * the submit, but the seat (shape-stage.js) paints a settled mark — the ✓'s glyph, greyed and
- * quieter, pure paint, never a control — under every submitted pick (a wrong submit's spent
- * pick, and the target at the completion), in both directions, for as long as its tile stands.
- * Word decoding's settled chip mark is the register; the settledIds derivation is the source.
+ * CHECK-STAYS (Matt, 2027-01-01; corrected 2027-01-02): the CORRECT ANSWER keeps its check.
+ * The live ✓ is consumed by the submit, but once the correct submit settles the encounter
+ * the seat (shape-stage.js) paints a settled mark — the ✓'s glyph, greyed and quieter, pure
+ * paint, never a control — under the correct answer alone, in both directions, for as long
+ * as its tile stands. A WRONG pick keeps no check: the first build marked every submitted
+ * pick, and a check standing on an item that is no longer the selected answer reads as a
+ * selection that isn't there (Matt's correction, from watching the landed build) — the
+ * wrong pick's spent face is its record. Word decoding's settled chip mark is the register;
+ * the settledId derivation is the source.
  *
  * WHO SPEAKS THE NAME (Matt's settled decision, 2026-12-31, superseding the hearing-never-ends
  * reading shipped the day before): exactly one side per direction may speak a shape's name.
@@ -306,17 +310,12 @@
     previewId: function () { return cur && cur.preview ? cur.preview.id : null; },
     rowHidden: function () { return $('submit-row').hidden; },
     choiceEl: choiceEl,
-    /* The settled picks (check-stays): every ledger-spent id on
-     * the live board, plus the target once the encounter
-     * completes — derived from the board at every seat sync. */
-    settledIds: function () {
-      if (!cur) return [];
-      var ids = Array.prototype.map.call(
-        document.querySelectorAll('.sq-choice, .sq-chip'),
-        function (b) { return b.dataset.shapeId; })
-        .filter(function (id) { return ledger().excluded(id); });
-      if (cur.complete) ids.push(cur.id);
-      return ids;
+    /* The settled pick (check-stays, as corrected): the correct
+     * answer alone, and only once the encounter completes —
+     * derived at every seat sync. A wrong pick is never in it:
+     * its spent face is its record. */
+    settledId: function () {
+      return cur && cur.complete ? cur.id : null;
     }
   }) : null;
   function syncSubmit() {
@@ -483,14 +482,14 @@
     cur.clean = false;
     ledger().recordWrong(id); // spent: the state sync paints its face
     syncChoiceStates();
-    syncSubmit(); // the spent pick's settled check lands in the submit's own frame
+    syncSubmit(); // the live check withdraws with the consumed preview; no check settles on a wrong pick
     speakItemName(id, true);
   }
 
   function completeEncounter(btn) {
     if (cur.complete) return;
     cur.complete = true;
-    syncSubmit(); // complete: the submit row closes with the encounter
+    syncSubmit(); // complete: the submit row closes, and the correct answer's settled check lands in the same frame
     beginResult();
     if (btn) btn.classList.add('sq-result');
     if (cur.dir === 'find-shape') showDisplay(cur.shape);

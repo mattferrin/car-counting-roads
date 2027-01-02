@@ -21,87 +21,17 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM } = require('jsdom');
+const { html, scripts, controllerSrc, kbSrc, submitSrc,
+  wqCss, boot, bootClips, until, start, liveLetters,
+  keyByLetter } = require('./test-helpers/word-quest-keyboard-harness.cjs');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
-const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'celebration-fallback.js',
-  'quest-celebration.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
-  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
-const controllerSrc = scripts[scripts.length - 1];
-const kbSrc = fs.readFileSync(path.join(__dirname, 'reading-keyboard.js'), 'utf8');
-const submitSrc = fs.readFileSync(path.join(__dirname, 'reading-submit.js'), 'utf8');
-const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
-
-function boot(url, plain) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: !plain });
-  for (const src of scripts) dom.window.eval(src);
-  return dom;
-}
-
 /* Async blocks (the canonical clip plans settle in promise
  * time) collect here; the pass line waits for all of them. */
 const pending = [];
-
-/* Boot with a WebAudio + fetch stub whose clips play the
- * instant they start, recording every clip that sounds, in
- * order — the chant suite's harness, carried here for the
- * uniform key-tap pins below. */
-function bootClips(url) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: true });
-  const w = dom.window;
-  const played = [];
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = {
-    speak(u) { played.push('device:' + u.text); if (u.onend) u.onend(); },
-    cancel() {},
-    getVoices() { return [{ name: 'Samantha', lang: 'en-US' },
-      { name: 'Daniel', lang: 'en-GB' }]; }
-  };
-  w.fetch = (fetchUrl) => {
-    const ab = new ArrayBuffer(16);
-    ab.__url = fetchUrl;
-    return Promise.resolve({ ok: true,
-      arrayBuffer: () => Promise.resolve(ab) });
-  };
-  w.AudioContext = function () { this.state = 'running'; this.destination = {}; };
-  w.AudioContext.prototype.resume = function () { return Promise.resolve(); };
-  w.AudioContext.prototype.decodeAudioData = function (ab) {
-    return Promise.resolve({ duration: 0.4, __url: ab.__url });
-  };
-  w.AudioContext.prototype.createBufferSource = function () {
-    return { buffer: null,
-      connect() {}, disconnect() {},
-      start() { played.push(this.buffer.__url); if (this.onended) this.onended(); },
-      stop() {} };
-  };
-  for (const src of scripts) w.eval(src);
-  return { dom, played };
-}
-async function until(fn, what) {
-  const t0 = Date.now();
-  while (!fn()) {
-    if (Date.now() - t0 > 5000) throw new Error('until: timed out — ' + what);
-    await new Promise((r) => setTimeout(r, 25));
-  }
-}
-function start(dom) { return dom.window.document; }
-function liveLetters(doc) {
-  return [...doc.querySelectorAll('.wq-key-live')]
-    .map((b) => b.dataset.letter).sort().join('');
-}
-function keyByLetter(doc, letter) {
-  return doc.querySelector(`#keyboard [data-letter="${letter}"]`);
-}
 
 /* ---- the wiring: one machine, state-derived rendering ---- */
 {
@@ -459,8 +389,14 @@ pending.push((async () => {
   const baseDone = played.length;
   keyByLetter(doc, 'a').click();
   await until(() => played.length > baseDone, 'the settled tap sounds');
-  ok(played[baseDone].endsWith('letter-sound-ah.mp3'),
-    'settled board: the finished board\u2019s key still speaks its letter\u2019s sound');
+  /* Re-pinned on purpose (Matt's device, 2027-01-01): the
+   * settled A key used to speak the standalone ah on a
+   * page teaching ay — the finished board now speaks the
+   * word's own sound for a letter of the word, the
+   * decoding keyboard's standing rule. The 2026-12-30
+   * ruling stands: the board keeps its voice. */
+  ok(played[baseDone].endsWith('letter-sound-ay.mp3'),
+    'settled board: the finished board\u2019s A key speaks its sound in this word (ay in CAKE)');
   eq(doc.querySelector('.wq-preview-letter'), null,
     'settled board: no preview stands on a finished board');
   ok(!played.some((p) => p.indexOf('device:') === 0),
@@ -545,51 +481,113 @@ pending.push((async () => {
   dom.window.close();
 })());
 pending.push((async () => {
-  // A digraph's first letter (FISH's S in sh): the tap
-  // speaks the letter's own sound (sss — the key is the
-  // letter S, not the unit sh) and completes nothing; its
-  // submit speaks its name alone — the one correct-submit
-  // class beside the completing one. The H that finishes
-  // the grapheme leads the completion with its name.
+  // A digraph, entered letter by letter and submitted as
+  // ONE unit (Matt's seats, then his submit-together
+  // amendment, 2027-01-01 — the Count keypad model): 'sh'
+  // renders one seat per letter, the asked seat gold with
+  // its '?', the waiting seat smaller and unquestioned.
+  // Tapping S stands it in its seat (sss sounds) and the
+  // '?' moves to H's seat on the tap itself — no submit
+  // between the letters. Tapping H stands it too (huh
+  // sounds). ONE submit judges the pair: the finishing
+  // H's name leads the completion and the pair reveals
+  // as the one sound shh.
   const { dom, played } = bootClips(
     'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph');
   const doc = start(dom);
   await until(() => !doc.getElementById('trio-zone').hidden,
     'the digraph keys are up (its chant is seeded past)');
-  // Let the encounter's opening-song attempt settle into
-  // `played` before the base is taken (this suite's list
-  // carries the real song transport; the chant suite's does
-  // not, so its boots never hear the song at all).
   await new Promise((r) => setTimeout(r, 60));
   const live = (g) => [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === g);
+  const eqKids = () => [...doc.getElementById('word-equation').children];
+  const seatQ = () => eqKids().filter((s) => s.classList.contains('q'));
+  const seatWait = () => eqKids().filter((s) => s.classList.contains('q-wait'));
+  eq(seatQ().length, 1,
+    'digraph seats: exactly one asked box stands at the deal');
+  eq(seatQ()[0].textContent.trim(), '?',
+    'digraph seats: the asked box carries the question mark');
+  eq(seatWait().length, 1,
+    'digraph seats: the second letter waits in its own seat');
+  eq(seatWait()[0].textContent.includes('?'), false,
+    'digraph seats: the waiting seat has no question mark yet');
   let base = played.length;
   live('s').click();
   await until(() => played.length > base, 'the s sound sounds');
   eq(played[base], 'audio/girl/letter-sound-sss.mp3',
-    'uniform taps: half a grapheme\u2019s key speaks its own sound');
+    'digraph entry: the S tap speaks its own sound (sss — the key is the letter S, not the unit sh)');
   eq(doc.getElementById('celebrate-banner').hidden, true,
-    'uniform taps: half a grapheme is not a completion');
-  base = played.length;
-  doc.getElementById('wq-submit').click();
-  await until(() => played.length > base, 'the s submit sounds');
-  eq(played[base], 'audio/boy/letter-name-s.mp3',
-    'uniform submits: half a grapheme still speaks its name');
-  eq(doc.getElementById('celebrate-banner').hidden, true,
-    'uniform submits: half a grapheme is not a completion');
+    'digraph entry: half a grapheme entered is not a completion');
+  eq(seatQ().length, 2,
+    'digraph entry: both seats are boxes once S stands in its seat');
+  eq(seatQ()[0].querySelector('.wq-preview-letter').textContent.toLowerCase(), 's',
+    'digraph entry: the entered S stands in its seat in the preview treatment');
+  eq(seatQ()[1].textContent.trim(), '?',
+    'digraph entry: the question mark moved to the H seat on the tap');
+  eq(seatWait().length, 0,
+    'digraph entry: no waiting seat once the second letter is asked');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'digraph entry: a partial pair cannot be submitted — the ✓ arms only on a full entry');
   base = played.length;
   live('h').click();
   await until(() => played.length > base, 'the h sound sounds');
-  eq(played[base], 'audio/girl/letter-sound-huh.mp3',
-    'uniform taps: the finishing key speaks its own sound');
+  ok(played[base].endsWith('letter-sound-huh.mp3'),
+    'digraph entry: the H tap speaks its own sound');
+  eq(doc.getElementById('wq-submit').hidden, false,
+    'digraph entry: the ✓ arms when every seat stands filled');
   base = played.length;
   doc.getElementById('wq-submit').click();
   await until(() => played.length >= base + 7, 'the correct response plays');
-  deep(played.slice(base), ['audio/boy/letter-name-h.mp3',
-      'audio/girl/praise-good.mp3', 'audio/boy/praise-right.mp3',
-      'audio/girl/word-fish.mp3', 'audio/boy/letter-sound-shh.mp3',
-      'audio/girl/letter-sound-shh.mp3', 'audio/boy/word-fish.mp3'],
-    'uniform submits: the finishing H speaks its name, leading FISH\u2019s sequence');
+  deep(played.slice(base).map((p) => p.split('/').pop()),
+    ['letter-name-h.mp3', 'praise-good.mp3', 'praise-right.mp3',
+      'word-fish.mp3', 'letter-sound-shh.mp3', 'letter-sound-shh.mp3',
+      'word-fish.mp3'],
+    'digraph submit: ONE submit judges the pair — the finishing H speaks its name, leading FISH\u2019s sequence (the voices alternate from wherever the entry left them; the order of parts is the pin)');
+  dom.window.close();
+})());
+pending.push((async () => {
+  // A wrong pair, judged once (the same amendment): a
+  // wrong first letter and the right second, submitted
+  // together, fail as ONE unit — the entry clears, the
+  // seats reset, the wrongly-seated letter locks, and
+  // the correctly-seated H does not lock for its partner.
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph');
+  const doc = start(dom);
+  await until(() => !doc.getElementById('trio-zone').hidden,
+    'the digraph keys are up (wrong-pair drive)');
+  await new Promise((r) => setTimeout(r, 60));
+  const live = (g) => [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => b.dataset.letter === g);
+  await until(() => [...doc.querySelectorAll('.wq-key-live')]
+      .some((b) => !'sh'.includes(b.dataset.letter)),
+    'a wrong live key stands for the pair');
+  const wrongKey = [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => !'sh'.includes(b.dataset.letter));
+  const wrongLetter = wrongKey.dataset.letter;
+  wrongKey.click();
+  live('h').click();
+  const base = played.length;
+  doc.getElementById('wq-submit').click();
+  await until(() => played.length > base, 'the wrong pair is answered');
+  ok(played[base].endsWith('letter-name-' + wrongLetter + '.mp3'),
+    'digraph wrong pair: the feedback names the entry\u2019s lead letter');
+  eq(doc.getElementById('celebrate-banner').hidden, true,
+    'digraph wrong pair: no completion');
+  const eqKids = () => [...doc.getElementById('word-equation').children];
+  const seatQ = () => eqKids().filter((s) => s.classList.contains('q'));
+  const seatWait = () => eqKids().filter((s) => s.classList.contains('q-wait'));
+  eq(seatQ().length, 1,
+    'digraph wrong pair: the seats reset — one asked box again');
+  eq(seatQ()[0].textContent.trim(), '?',
+    'digraph wrong pair: the first seat asks again');
+  eq(seatWait().length, 1,
+    'digraph wrong pair: the second seat waits again');
+  const keyEl = (g) => doc.querySelector('[data-letter="' + g + '"]');
+  ok(keyEl(wrongLetter).classList.contains('locked'),
+    'digraph wrong pair: the wrongly-seated letter locks');
+  ok(!keyEl('h').classList.contains('locked'),
+    'digraph wrong pair: the correctly-seated H does not lock for its partner');
   dom.window.close();
 })());
 

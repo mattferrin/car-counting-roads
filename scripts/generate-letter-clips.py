@@ -485,6 +485,28 @@ SOUND_EDGE = {
 # installs.
 SOUND_SINGLE_VOICE = {"ay": "boy"}
 
+# Clips produced by the 'says' FRAME instead of the
+# isolated ladder: the voice utters the sound as its own
+# standalone element after 'says', primed by the frame to
+# be the sound as it occurs in the carrier word ("S in
+# such says suh" \u2014 the frame's final element is the
+# harvest; nothing is cut out of the carrier word). The
+# isolated ladder could not make these: the girl's sss
+# ladder takes said the NAME ("ess"), the same failure
+# class as the flat name-A (the spelling gate cannot hear
+# it). A regeneration vouches a frame-produced (sound,
+# voice) on this record and leaves its file untouched \u2014
+# the harvest is re-made by the frame, never by the
+# ladder.
+#
+# ("sss", "girl"): Matt's ear passed the shipped cut
+# outright (2027-01-02: "nearly perfect \u2014 or as perfect
+# as I know. This is good."). The cut enters the element's
+# real S at its steady portion; the first harvests carried
+# a /z/ remnant of "says" and a false-start S, both
+# removed before the pass.
+FRAME_PRODUCED = {("sss", "girl"): "S in such says suh."}
+
 
 def sound_voices(key):
     only = SOUND_SINGLE_VOICE.get(key)
@@ -747,11 +769,17 @@ def main():
             passed = [v for v in required
                       if results.get((kind, key, v))
                       and results[(kind, key, v)]["pass"]]
+            if kind == "sound":
+                passed += [v for v in required
+                           if (key, v) in FRAME_PRODUCED
+                           and v not in passed]
             if set(passed) == set(required):
                 manifest[table][key] = (
                     True if len(required) == len(VOICES)
                     else required[0])
                 for voice in passed:
+                    if (key, voice) in FRAME_PRODUCED:
+                        continue  # the frame harvest stays
                     row = results[(kind, key, voice)]
                     dest = os.path.join(
                         REPO, "audio", voice,
