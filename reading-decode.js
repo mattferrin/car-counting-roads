@@ -339,11 +339,21 @@ function revealDecodeChoices() {
  * shadow, no animation — the pulse is the armed button's
  * invitation, and this mark invites nothing. It is pure
  * paint: aria-hidden, pointer-events none, never a control;
- * the chip remains the only thing a tap can land on. A
- * spent picture can never hold a preview, so the mark can
- * never land on one, and hearing a spent word — which sets
- * no preview — never moves it: the true choice keeps its
- * check, unmoved. */
+ * the chip remains the only thing a tap can land on. The
+ * LIVE mark can never land on a spent picture (a spent
+ * picture can never hold a preview), and hearing a spent
+ * word — which sets no preview — never moves it.
+ * The SETTLED mark (Matt's check-stays principle,
+ * 2027-01-01): a submitted pick KEEPS its check. The
+ * submit no longer consumes it — the derivation paints
+ * the same mark in its softened, greyed form under every
+ * chip the ledger has spent, and under the target once
+ * the encounter is done, so the pick that was made stays
+ * marked through the settled state in both outcomes —
+ * the spent choice that still speaks on a re-tap is
+ * still wearing its mark. The settled form is a dress,
+ * not a second signal: quieter, never the live statement
+ * and never the correct ring. */
 function paintPreview() {
   var c = S.cur();
   var id = c && !c.done && c.preview ? c.preview.id : null;
@@ -353,8 +363,16 @@ function paintPreview() {
     var slot = chip.parentElement ?
       chip.parentElement.querySelector('.wq-chip-mark-slot') : null;
     if (!slot) return;
-    if (chosen && !slot.firstChild) slot.appendChild(decodeMark());
-    if (!chosen && slot.firstChild) slot.textContent = '';
+    var settled = !chosen && !!c &&
+      (S.ledger().excluded(chip.dataset.word) ||
+        (c.done && chip.dataset.role === 'target'));
+    var want = chosen ? 'live' : (settled ? 'settled' : null);
+    var mark = slot.querySelector('.wq-chip-mark');
+    var has = mark ?
+      (mark.classList.contains('wq-chip-mark-settled') ? 'settled' : 'live') : null;
+    if (want === has) return;
+    slot.textContent = '';
+    if (want) slot.appendChild(decodeMark(want === 'settled'));
   });
 }
 
@@ -366,9 +384,10 @@ function paintPreview() {
  * Android/SVG rule). Same shape, deliberately plainer dress:
  * the shape carries "the check belongs to the chosen one";
  * the flatness carries "status, not a button". */
-function decodeMark() {
+function decodeMark(settled) {
   var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'wq-chip-mark');
+  svg.setAttribute('class',
+    settled ? 'wq-chip-mark wq-chip-mark-settled' : 'wq-chip-mark');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
   var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
@@ -404,11 +423,16 @@ function clearDecodePreview() {
 }
 
 /* The spent face, from the ledger at every render: a
- * wrong-submitted picture wears the locked face, never disabled. */
+ * wrong-submitted picture wears the locked face, never disabled.
+ * The mark derivation re-runs here too (pin 10's rule: every
+ * render of the choice row) — the submit door records the
+ * wrong before it calls this, so the pick's settled check
+ * lands in the submit's own frame, never a frame later. */
 function paintExcludedChips() {
   S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
     chip.classList.toggle('wq-chip-locked', S.ledger().excluded(chip.dataset.word));
   });
+  paintPreview();
 }
 
 /* The reward, in place: the picture and the correct
@@ -457,6 +481,7 @@ function finishDecode() {
   if (trace) trace.finishNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
   markCorrectPick(); // the submit is obvious in its own frame
+  paintPreview(); // the pick's check settles, softened, in the same frame
   // The reward sequence is data, spoken by playCorrectFor.
   S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
   var firstSubmit = S.cur().clean;
