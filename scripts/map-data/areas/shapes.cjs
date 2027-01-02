@@ -48,6 +48,7 @@ const AREA = {
     suites: [
       'shapes-bank.test.cjs', 'shape-quest.test.cjs', 'shape-quest-hearing.test.cjs',
       'shape-quest-chant-voices.test.cjs', 'shape-quest-color-scheme.test.cjs', 'shape-quest-layout.test.cjs',
+      'shape-quest-one-voice.test.cjs',
       'audio-load-settle.test.cjs', 'first-tap-speech.test.cjs', 'age-band-scheduler.test.cjs',      // Cross-claimed (homes in the quest/site areas): floor-absence
       // boots all three Solve subject pages, Shape Solve included —
       // the one-line prompt change (#410) removed the .equation
@@ -77,6 +78,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'shape-quest-chant-voices.test.cjs', reason: 'shapes silo suite (the Shape Solve chant’s two-voice pins, Matt 2026-12-31: phrases and pacing counted at the shared counting transport — the no-count shapes’ successive wholes get the pause and the other voice, the counting shapes’ chant is untouched, and the chain settles with sound on and off): root with every other shapes suite, co-located with its subject' },
 { file: 'shape-quest-color-scheme.test.cjs', reason: 'shapes silo suite (the light-only declaration pins, split from shape-quest.test.cjs at the size cap: every page’s color-scheme meta and the harmony sheet’s :root property, held after the 2027-01-01 automatic-darkening sighting on the Shape page): root with every other shapes suite, co-located with its subject' },
 { file: 'shape-quest-layout.test.cjs', reason: 'shapes silo suite (the Shape Solve choice rows’ spread pins, Matt 2027-01-01: both answer rows spread across the board’s width with space-evenly at natural item size, the wrap as the intrinsic room rule — split from shape-quest.test.cjs at the size cap): root with every other shapes suite, co-located with its subject' },
+{ file: 'shape-quest-one-voice.test.cjs', reason: 'shapes silo suite (the Shape Solve one-voice pins, Matt 2027-01-01: while a post-submit narration holds the Shapes door’s voice, tap speech yields at the door — dropped, never queued, the narration never cut — and speaks again the instant it ends; the hold bounded and released by the door’s stop; driven at the door over a hand-released transport stub and on the real page over a gated transport): root with every other shapes suite, co-located with its subject' },
 { file: 'shape-stage.js', reason: 'shapes silo subject at the root: Shape Solve’s Solve Stage wiring + unified handoff (split from shape-quest.js at the size cap), loaded by shape-quest.html at the slice root path' },
 ];
 

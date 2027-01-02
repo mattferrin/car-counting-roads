@@ -61,10 +61,10 @@
  * its pins below are unchanged and stand as the
  * evidence. A spent tap still stands no preview, arms
  * no ✓, steals no standing preview and submits nothing.
- *
+ * ONE VOICE AT A TIME (Matt, 2027-01-01, later still): the taps above never speak OVER the post-submit narration — while it sounds, tap speech yields at the door; shape-quest-one-voice.test.cjs pins it.
  * Speech is counted AT THE DOOR (the page's one voice,
- * shapes-voices.js, wrapped at create: every
- * speakShapeName, speakPromptSentence and tapPop call
+ * shapes-voices.js, wrapped at create: every speakShapeName,
+ * speakSubmitName, speakPromptSentence and tapPop call
  * recorded), with sound working throughout.
  *
  * The clips themselves: the nine shape names AND the ten
@@ -110,6 +110,8 @@ function bootHeard(url) {
           heard.push(id);
           return speakName(token, id, voice, done);
         };
+        if (v.speakSubmitName) { const speakSubmit = v.speakSubmitName; // the wrong submit's narration entry: a name heard is a name heard
+          v.speakSubmitName = function (token, id, voice, done) { heard.push(id); return speakSubmit(token, id, voice, done); }; }
         if (v.speakPromptSentence) {
           const speakSentence = v.speakPromptSentence;
           v.speakPromptSentence = function (token, kind, voice, done) {
@@ -132,6 +134,7 @@ function bootHeard(url) {
   });
   return { dom, heard, sentences, correct, pops: () => pops };
 }
+
 function settle(ms) { return new Promise((r) => setTimeout(r, ms || 30)); }
 async function until(fn, label) {
   for (let i = 0; i < 200; i++) { if (fn()) return; await settle(); }
@@ -271,10 +274,11 @@ async function completes(rec, tap, target, label) {
  * caller's tapFn is tapSpeaks) — the tile is never
  * disabled, and nothing else moves: no preview stands,
  * no ✓ arms, the correct response does not run again
- * and the recorded completion stands. These taps land
- * while the praise + chant sequence may still be
- * playing out: the celebration window is part of the
- * rule, not an exception to it. */
+ * and the recorded completion stands. Speech here is
+ * counted at the door (the calls the page makes); the
+ * ONE VOICE window — a tap landing while the narration
+ * actually sounds — is pinned at the transport in
+ * shape-quest-one-voice.test.cjs, where it is silent. */
 async function postCorrectTaps(rec, tapFn, btns, label) {
   const doc = rec.dom.window.document;
   for (const btn of btns) {

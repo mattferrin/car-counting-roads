@@ -210,20 +210,23 @@
  * repaint — the item keeps its Button Whites face. */
 .sq-choice.locked, .sq-chip.locked { opacity: .35; cursor: default; }
 
-/* The tapped find-shape card's answer on the shape
- * itself (the 2026-12-31 tap-sound build): while the
- * door's pop sounds, a ring in the focus colour swells
- * off the card's outline and fades — paint only, no
- * geometry moves, and the preview's dashed outline (or
- * the plain card) stands again when it ends. The
- * controller adds .sq-tap-pulse on the tap and removes
- * it just past the animation. Find-shape's cards only:
- * find-name's chips answer with their names. */
+/* The tapped item's answer on the item itself (the
+ * 2026-12-31 tap-sound build): while the tap's answer
+ * sounds, a ring in the focus colour swells off the
+ * item's outline and fades — paint only, no geometry
+ * moves, and the preview's dashed outline (or the plain
+ * item) stands again when it ends. The controller adds
+ * .sq-tap-pulse on the tap and removes it just past the
+ * animation. Find-shape's cards pulse with their pop;
+ * since ONE VOICE AT A TIME (2027-01-01) the revealed-
+ * name seats pulse in BOTH directions — the chip gains
+ * the pulse so a tap whose name is yielded to the
+ * post-submit narration still lands visibly. */
 @keyframes sq-tap-pulse {
   from { outline: 3px solid var(--mh-focus, #315f88); outline-offset: 2px; }
   to { outline: 3px solid transparent; outline-offset: 7px; }
 }
-.sq-choice.sq-tap-pulse { animation: sq-tap-pulse .4s ease-out; }
+.sq-choice.sq-tap-pulse, .sq-chip.sq-tap-pulse { animation: sq-tap-pulse .4s ease-out; }
 
 /* The previewed choice (the separate-submit model, shared
  * with Word Solve, 2026-12-30): a dashed outline — Pattern's
@@ -272,5 +275,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sq-seg, .sq-point, .sq-submit { transition: none; }
-  .sq-choice.sq-tap-pulse { animation: none; }
+  .sq-choice.sq-tap-pulse, .sq-chip.sq-tap-pulse { animation: none; }
 }

@@ -291,7 +291,7 @@
    * name, pop, Hear again — yield the music first; songs
    * only, never the praise/chant clips (#404's settlement). */
   function yieldSongs() { if (party && party.fadeMusic) party.fadeMusic(); }
-  function speakItemName(id) { yieldSongs(); if (voices && voices.speakShapeName) voices.speakShapeName(chantToken, id, voiceA(), null); }
+  function speakItemName(id, narration) { yieldSongs(); if (!voices) return; if (narration && voices.speakSubmitName) voices.speakSubmitName(chantToken, id, voiceA(), null); else if (voices.speakShapeName) voices.speakShapeName(chantToken, id, voiceA(), null); } /* One dispatch, the door's two name entries: the plain call is a tap answer (speakShapeName — it yields while a narration holds the voice); narration=true is the wrong submit's name (speakSubmitName — narration itself, holding the voice while it sounds). ONE VOICE AT A TIME, Matt, 2027-01-01. */
   function tapPop() { yieldSongs(); if (voices && voices.tapPop) voices.tapPop(); }
   var tapAnswers = window.ShapeStage ? window.ShapeStage.createTapAnswers({
     dir: function () { return cur ? cur.dir : null; },
@@ -486,7 +486,7 @@
     cur.clean = false;
     ledger().recordWrong(id); // spent: the state sync paints its face
     syncChoiceStates();
-    speakItemName(id);
+    speakItemName(id, true);
   }
 
   function completeEncounter(btn) {

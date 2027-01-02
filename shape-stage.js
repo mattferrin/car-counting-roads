@@ -240,8 +240,7 @@
     }
     /* The revealed-name answer, ONE body for its two seats:
      * once a choice's name is no longer the unknown being
-     * tested, its taps speak the name (find-shape's card
-     * pulses, as its taps always have; neither seat pops —
+     * tested, its taps speak the name (neither seat pops —
      * the name is the tap's answer). The name stands
      * revealed for the SPENT choice the moment its wrong
      * submit speaks it as feedback (respondSpent — Matt,
@@ -250,9 +249,16 @@
      * exercise (respondSettled). Unspent pre-submit taps in
      * find-shape keep respond's pop alone: their names are
      * still the prompt's alone. Find-name's chips speak on
-     * every tap in every seat, as they always have. */
+     * every tap in every seat, as they always have.
+     * The tapped item PULSES in both directions (the card
+     * always did; the chip gains the same pulse,
+     * 2027-01-01): under ONE VOICE AT A TIME a tap landing
+     * while the post-submit narration sounds has its name
+     * yielded at the door, and the pulse is what the tap
+     * lands with — no tap in these seats is ever dead,
+     * window or no window. */
     function speakRevealed(id, btn) {
-      if (deps.dir() === 'find-shape') pulseCard(btn);
+      pulseCard(btn);
       deps.speakItemName(id);
     }
     function respondSpent(id, btn) { speakRevealed(id, btn); }
