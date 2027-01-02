@@ -35,5 +35,5 @@ module.exports = {
   ],
   consumerAreas: ['preview'],
   memberFiles: ['quest-preview.js', 'quest-preview-early.js',
-    'quest-preview-solved.js'],
+    'quest-preview-solved.js', 'quest-preview-planner.js'],
 };

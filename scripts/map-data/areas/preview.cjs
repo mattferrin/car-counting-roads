@@ -25,7 +25,7 @@ const AREA = {
     files: [
       'quest-celebration-preview.html',
       'quest-preview.js', 'quest-preview-early.js',
-      'quest-preview-solved.js',
+      'quest-preview-solved.js', 'quest-preview-planner.js',
     ],
     suites: [
       'quest-preview.test.cjs', 'quest-preview-pattern.test.cjs',
@@ -42,6 +42,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'quest-preview.js', reason: 'quest silo subject at the root: shared Quest module loaded by both Solve pages at the slice root path, beside every other quest-* module' },
 { file: 'quest-preview-early.js', reason: 'quest silo subject at the root: the preview fragment parser, split from quest-preview.js so both Solve pages can load it ahead of adult-nav.js, beside every other quest-* module' },
 { file: 'quest-preview-solved.js', reason: 'quest silo subject at the root: the preview kind=solved seeding (a committed win built through the progression committer), split from quest-preview.js at the size cap, beside every other quest-* module' },
+{ file: 'quest-preview-planner.js', reason: 'quest silo subject at the root: the preview kind=planner seeding (a Solve plan record driven through a real planner\u2019s own deals), split from quest-preview.js at the size cap, beside every other quest-* module' },
 { file: 'quest-preview.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject' },
 { file: 'quest-preview-pattern.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the preview kind=pattern state links, split from quest-preview.test.cjs at the size cap)' },
 { file: 'quest-preview-planner.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the preview kind=planner state links for the unified Solve planner, beside the kind=pattern split)' },
