@@ -402,16 +402,14 @@ async function shapeFindName() {
   target.click(); await flush();
   doc.getElementById('sq-submit').click(); await flush();
 
-  /* THE CLIP LINE (PR #404, kept): a settled tap DURING
-   * the praise leaves the praise source sounding — the
-   * song rule never touches a speech clip. */
+  /* THE CLIP LINE (PR #404), narrowed by ONE VOICE AT A TIME (Matt, 2027-01-01): a settled tap DURING the praise starts NO name of its own (the narration owns the voice; tap speech yields at the door) and leaves every praise source sounding. The tap speaks again in the song's window, below. */
   await until(() => liveSpeech(from).length >= 1,
     'shapes find-name: the praise chain is sounding');
   const praiseSources = liveSpeech(from);
   const speechBefore = speech(from).length;
   wrong.click(); await flush();
-  ok(speech(from).length > speechBefore,
-    'shapes find-name: the settled tap speaks its name during the praise');
+  eq(speech(from).length, speechBefore,
+    'shapes find-name: the settled tap speaks nothing during the praise (one voice at a time)');
   ok(praiseSources.every((s) => s.live),
     'shapes find-name: no praise clip is stopped by the settled tap (clips are not songs)');
 

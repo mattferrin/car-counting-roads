@@ -167,7 +167,10 @@
   }
 
   /* ---------- the ✓ seat under the previewed choice ----------
-   * The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30):
+   * The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30);
+   * the same seat also carries the settled checks a submit
+   * leaves behind (check-stays, Matt, 2027-01-01 — paintMarks,
+   * below):
    * this row is no keyboard, so the button travels to the
    * previewed choice's centre. The seat is ABSOLUTE, computed
    * from the button's UNTRANSFORMED centre: a rect includes
@@ -189,26 +192,81 @@
       m = /translateX\((-?[\d.]+)px\)/.exec(t);
       return m ? parseFloat(m[1]) || 0 : 0;
     }
+    /* The one seat math, for the button and for every
+     * settled mark alike: the delta that centres ELM on
+     * TARGET, taken from ELM's untransformed centre. */
+    function seatDx(elm, target) {
+      var br = elm.getBoundingClientRect(), tr = target.getBoundingClientRect();
+      return Math.round(tr.left + tr.width / 2 -
+        (br.left - ownTranslateX(elm) + br.width / 2));
+    }
     function position() {
       var btn = $('sq-submit');
       if (!btn) return;
       var id = deps.previewId();
       var target = (id && !deps.rowHidden()) ? deps.choiceEl(id) : null;
       if (!target) { btn.style.transform = ''; return; }
-      var br = btn.getBoundingClientRect(), tr = target.getBoundingClientRect();
-      var dx = Math.round(tr.left + tr.width / 2 -
-        (br.left - ownTranslateX(btn) + br.width / 2));
+      var dx = seatDx(btn, target);
       btn.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
     }
+    /* ---------- the settled marks (check-stays) ----------
+     * Matt's check-stays principle (2027-01-01): a SUBMITTED
+     * pick keeps its check. The live ✓ above is consumed by
+     * the submit, as it must be — but the pick's record of
+     * the commit stays: one settled mark per settled pick
+     * (deps.settledIds — the ledger's spent picks, plus the
+     * target once the encounter completes), dealt into the
+     * settled row in the submit row's band and seated under
+     * its pick by the same seat math. The mark is Word
+     * decoding's settled chip mark in this page's register:
+     * the ✓'s own glyph in its own footprint, greyed and
+     * quieter (the sheet's dress), pure paint — an
+     * aria-hidden span, pointer-events none, never a
+     * control: it cannot submit, re-arm or re-score, and
+     * its tap lands on nothing. The derivation re-runs at
+     * every seat sync, so a mark lands in the submit's own
+     * frame and leaves with the encounter; the row's hidden
+     * flag is derived from the marks themselves, so the row
+     * never stands as an empty shell. */
+    function markFor(id) {
+      var m = document.createElement('span');
+      m.className = 'sq-settled-mark';
+      m.dataset.shapeId = id;
+      m.setAttribute('aria-hidden', 'true');
+      m.innerHTML = '<svg class="sq-settled-mark-icon" aria-hidden="true" focusable="false">' +
+        '<use href="#lt-controls-check"></use></svg>';
+      return m;
+    }
+    function paintMarks() {
+      var row = $('settled-row');
+      if (!row) return;
+      var wanted = deps.settledIds ? deps.settledIds() : [];
+      var standing = {};
+      Array.prototype.forEach.call(row.children, function (m) {
+        standing[m.dataset.shapeId] = m;
+      });
+      Object.keys(standing).forEach(function (id) {
+        if (wanted.indexOf(id) === -1) { row.removeChild(standing[id]); delete standing[id]; }
+      });
+      wanted.forEach(function (id) {
+        if (!standing[id]) { standing[id] = markFor(id); row.appendChild(standing[id]); }
+        var target = deps.choiceEl(id);
+        if (!target) return;
+        var dx = seatDx(standing[id], target);
+        standing[id].style.transform = dx ? 'translateX(' + dx + 'px)' : '';
+      });
+      row.hidden = wanted.length === 0;
+    }
+    function positionAll() { position(); paintMarks(); }
     var raf = 0;
     function sync() {
-      position();
+      positionAll();
       if (raf || !window.requestAnimationFrame) return;
-      raf = window.requestAnimationFrame(function () { raf = 0; position(); });
+      raf = window.requestAnimationFrame(function () { raf = 0; positionAll(); });
     }
-    window.addEventListener('resize', function () { position(); });
+    window.addEventListener('resize', function () { positionAll(); });
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { position(); });
+      document.fonts.ready.then(function () { positionAll(); });
     }
     return { sync: sync };
   }
@@ -240,8 +298,7 @@
     }
     /* The revealed-name answer, ONE body for its two seats:
      * once a choice's name is no longer the unknown being
-     * tested, its taps speak the name (find-shape's card
-     * pulses, as its taps always have; neither seat pops —
+     * tested, its taps speak the name (neither seat pops —
      * the name is the tap's answer). The name stands
      * revealed for the SPENT choice the moment its wrong
      * submit speaks it as feedback (respondSpent — Matt,
@@ -250,9 +307,16 @@
      * exercise (respondSettled). Unspent pre-submit taps in
      * find-shape keep respond's pop alone: their names are
      * still the prompt's alone. Find-name's chips speak on
-     * every tap in every seat, as they always have. */
+     * every tap in every seat, as they always have.
+     * The tapped item PULSES in both directions (the card
+     * always did; the chip gains the same pulse,
+     * 2027-01-01): under ONE VOICE AT A TIME a tap landing
+     * while the post-submit narration sounds has its name
+     * yielded at the door, and the pulse is what the tap
+     * lands with — no tap in these seats is ever dead,
+     * window or no window. */
     function speakRevealed(id, btn) {
-      if (deps.dir() === 'find-shape') pulseCard(btn);
+      pulseCard(btn);
       deps.speakItemName(id);
     }
     function respondSpent(id, btn) { speakRevealed(id, btn); }
