@@ -604,7 +604,10 @@ foot of the landing Parental settings disclosure (hidden when
 already standalone). It wears the
 brand hero with van and mermaid side by side in neutral whole-app
 colours (brand teal, blue/berry accents), registers no
-service worker, adds no tracking or settings writes, and leaves the
+service worker of its own (the Option G offline keeper below is
+registered by the release-check bootstrap, never by this page and
+never to manufacture installability), adds no tracking or settings
+writes, and leaves the
 manifest name/icons/start URL/scope untouched.
 
 Counting audio is canonical-or-silent (`quest-audio.js` for Solve
@@ -651,9 +654,23 @@ recorded canonical speech (the exact remaining-tries phrases in
 both voices, `audio/{boy,girl}/try-again-*.mp3` and
 `look-again.mp3`, one voice per exercise, whole-phrase highlight
 synced to actual clip playback); Solve uses no device speech.
-There is no service worker; warm reloads reuse the hashed sprites via
+Warm reloads reuse the hashed sprites via
 HTTP cache (`force-cache`, with a reload-mode retry so a cached
-error never latches).
+error never latches). Option G (2027-01-01) adds the one service
+worker: an assembler-generated `sw.js` per slice (a generated-file
+class, byte-verified like the sitemap), holding a sealed per-build
+shell cache (full manifest hash-verified at install; any miss
+invalidates the whole build cache), network-first HTML always,
+pass-through for `release.json`, telemetry and all audio, and no
+force-control of open pages. `release-check.js` is its
+registration bootstrap and kill switch: it consults each fresh
+`release.json`'s assembler-written `kill` field before registering,
+and after registration a fail-closed self-test (worker probe SHA
+vs `release.json` SHA, plus one `?h=` asset's hashed bytes) keeps
+or unregisters the worker — any doubt runs exactly as the
+no-worker app did. The worker script itself is served `no-store`
+and every `?h=`-addressed asset `immutable` (see
+`scripts/cloudflare/_headers`).
 
 Promotion is updating the `PRODUCTION_SHA` pointer to a
 verified HEAD commit; rollback is pointing it back. `/test/` follows
