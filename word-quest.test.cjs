@@ -309,24 +309,33 @@ function mulberry(seed) {
   ok(!rot4.retired.includes('sun'), 'the word is no longer retired');
 }
 
-/* ---- one token per speech start (the #279 discipline) ----
- * Every speech door takes its OWN token: a start that rides
- * the live token shares whatever chain is stepping under it,
+/* ---- the token discipline (2026-12-29, refined 2027-01-02) ----
+ * Every BEGIN takes its OWN token: a begin that rides the
+ * live token shares whatever chain is stepping under it,
  * and the channel's same-token guard swallows the new plan
- * whole — the defect that ate rival answers and key taps
- * (device, 2026-12-29). The controller's header asserts the
- * rule; the stage-4 blend was the last door still riding the
- * token (its letter chain is cut only because the call is
- * synchronous — a stepping chain would swallow the blend).
- * Pinned on the source so no future door can ride it. */
+ * whole — the defect that ate rival answers (device,
+ * 2026-12-29). TAP entries are the one exception, and the
+ * exception is the point (2027-01-02): a tap passes the
+ * STANDING token into the channel, whose tap entries take
+ * their fresh token at the sound point, after the
+ * narration-hold yield — so a yielded tap never moves the
+ * page token a held narration's step guard reads (the
+ * bump-at-the-call-site cut the stage-4 blend at its next
+ * boundary), while a sounding tap still cuts the one-shot
+ * before it. Pinned on the source so no door drifts. */
 {
   const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   const controller = read('word-quest.js');
-  ok(/voices\.speakLetter\(\+\+chantToken/.test(controller) &&
+  ok(/voices\.speakLetter\(chantToken/.test(controller) &&
+     /voices\.speakWord\(chantToken/.test(controller) &&
      /voices\.speakBlend\(\+\+chantToken/.test(controller),
-    'token discipline: every clip door in the controller takes its own token');
-  ok(!/voices\.speak\w+\(\s*chantToken\s*,/.test(controller),
-    'token discipline: no speech start rides the live token');
+    'token discipline: the tap doors pass the standing token; the blend, a begin, bumps');
+  ok(!/voices\.speakLetter\(\+\+chantToken/.test(controller) &&
+     !/voices\.speakWord\(\+\+chantToken/.test(controller),
+    'token discipline: no tap door bumps at the call site — the bump lives at the channel’s sound point');
+  const channelSrc = read('reading-letter-channel.js');
+  ok(channelSrc.includes('shared.bumpToken ? shared.bumpToken() : token'),
+    'token discipline: the channel’s tap entries take their fresh token where they sound, past the hold yield');
   const chantSrc = read('reading-chant.js');
   ok(chantSrc.includes('deps.bumpToken()') &&
      !/speakRivalResponse\(deps\.token\(\)/.test(chantSrc),

@@ -98,7 +98,18 @@
       var tap = claimTap(shared, 'letter-' + kind + '-' + key, onstart, onend);
       if (tap.deduped) return;
       var v = voice || (shared.takeLead() ? 'girl' : 'boy');
-      shared.startClipChant(token,
+      /* The tap takes its fresh token HERE, at the sound
+       * point (2027-01-02): the page passes the standing
+       * token in, so a tap that yields above (a narration
+       * hold standing) never moves the page token the held
+       * narration's step guard reads — the yield costs the
+       * narration nothing. A tap that will sound bumps
+       * first, so its chain cuts whatever one-shot is
+       * sounding (tap-to-tap pre-emption) and its own step
+       * guard reads its own token. The bump the page once
+       * did at the call site could not tell the two apart. */
+      var tk = shared.bumpToken ? shared.bumpToken() : token;
+      shared.startClipChant(tk,
         [[v, 'letter-' + kind + '-' + key, 'phrase']], function (interrupted) {
           releaseTap(shared, tap.claim);
           if (onend) onend(interrupted);
@@ -130,7 +141,8 @@
       var tap = claimTap(shared, 'word-' + wordId, onstart, onend);
       if (tap.deduped) return;
       var v = shared.takeLead() ? 'girl' : 'boy';
-      shared.startClipChant(token, [[v, wordId, 'whole']],
+      var tk = shared.bumpToken ? shared.bumpToken() : token; // the speakLetter rule: the fresh token is taken at the sound point
+      shared.startClipChant(tk, [[v, wordId, 'whole']],
         function (interrupted) {
           releaseTap(shared, tap.claim);
           if (onend) onend(interrupted);
