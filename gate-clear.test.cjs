@@ -108,7 +108,9 @@ function seedAll(window) {
 function boot(urlPath, seed) {
   const vc = new VirtualConsole();
   vc.on('jsdomError', () => {});
-  return new JSDOM(read('index.html'), {
+  return new JSDOM(
+    require('./scripts/assemble-pages.cjs').themeResolverInline(
+      read('index.html'), __dirname), {
     url: 'https://example.test' + urlPath,
     runScripts: 'dangerously',
     virtualConsole: vc,
@@ -177,17 +179,22 @@ function assertSettingsIntact(window, label) {
   dom.window.close();
 }
 
-/* A genuinely fresh arrival (nothing stored) is unaffected: the
- * gate paints, Play shows, Play forwards. */
+/* A genuinely fresh arrival (nothing stored): the gate paints
+ * and Play shows, but Play does not forward — no world has been
+ * chosen yet, and "no answer" never means cars (theme-consistency
+ * redesign): the adult chooses a world in Parental Settings
+ * first. */
 {
   const dom = boot('/index.html');
   const { window } = dom;
   eq(window.document.querySelector('#gate-start-wrap').hidden, false,
      'fresh gate: Play shows with empty storage');
+  eq(window.document.querySelector('#gate-start').disabled, true,
+     'fresh gate: Play is disabled until a world is chosen');
   window.document.querySelector('#gate-start').click();
-  eq(window.__gateForward, 'games.html', 'fresh gate: Play forwards');
-  eq(window.sessionStorage.getItem('mathachoo:entered:/'), '1',
-     'fresh gate: Play sets the entered marker');
+  eq(window.__gateForward, undefined, 'fresh gate: Play does not forward unconfigured');
+  eq(window.sessionStorage.getItem('mathachoo:entered:/'), null,
+     'fresh gate: no entered marker before a world is chosen');
   dom.window.close();
 }
 

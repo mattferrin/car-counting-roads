@@ -100,7 +100,9 @@ function boot(page, urlPath, seed) {
   const vc = new VirtualConsole();
   vc.on('jsdomError', () => {});
   let vt = null;
-  const dom = new JSDOM(read(page), {
+  const dom = new JSDOM(
+    require('./scripts/assemble-pages.cjs').themeResolverInline(
+      read(page), __dirname), {
     url: 'https://example.test' + urlPath,
     runScripts: 'dangerously',
     virtualConsole: vc,
@@ -139,6 +141,10 @@ function loadAdultNav(dom, fetchImpl) {
     ok: true, text: () => Promise.resolve(read('privacy.html')),
   }));
   window.eval(read('telemetry-ui.js'));
+  window.eval(read('theme-bundle-cars.js'));
+  window.eval(read('theme-bundle-mermaids.js'));
+  window.eval(read('theme-bundle-shared.js'));
+  window.eval(read('theme-runtime.js'));
   window.eval(read('adult-nav.js'));
 }
 
@@ -146,7 +152,10 @@ async function main() {
   /* Guidance on game selection: exact wording, no route onward,
    * Back restores focus. */
   {
-    const dom = boot('games.html', '/games.html');
+    const dom = boot('games.html', '/games.html', (window) => {
+      window.localStorage.setItem('quest-config:/:default',
+        JSON.stringify({ theme: 'cars' }));
+    });
     const { window } = dom;
     const d = window.document;
     stubTelemetry(window);
@@ -481,13 +490,33 @@ async function main() {
     ok(window.__gateForward === undefined,
        'legacy /aliya/: Back from privacy does not forward');
     const backArt = d.querySelector('.adult-overlay .adult-back-art');
-    ok(backArt && backArt.querySelector('use') &&
-       backArt.querySelector('use').getAttribute('href') === '#car-gold' &&
+    ok(backArt && !backArt.querySelector('use') && !backArt.querySelector('img') &&
        !d.querySelector('.adult-overlay').innerHTML.includes('berry-star'),
-       'legacy /aliya/: Back artwork is the gold car (default world), no Berry Star');
+       'legacy /aliya/: no configuration, so the Back carries no world artwork (no silent cars default), no Berry Star');
+    /* No configuration: Play is disabled — the gate asks for a
+     * world in Parental Settings first and never serves one by
+     * default (theme-consistency redesign). */
+    ok(d.querySelector('#gate-start').disabled,
+       'legacy /aliya/: Play is disabled until a world is chosen');
+    d.querySelector('#gate-start').click();
+    ok(window.__gateForward === undefined,
+       'legacy /aliya/: unconfigured Play does not forward');
+    dom.window.close();
+  }
+  {
+    /* Configured device at the retired path: Play forwards and
+     * marks the session under the production environment key. */
+    const dom = boot('index.html', '/aliya/index.html', (window) => {
+      window.localStorage.setItem('quest-config:/:default',
+        JSON.stringify({ theme: 'cars' }));
+    });
+    const { window } = dom;
+    const d = window.document;
+    stubTelemetry(window);
+    loadAdultNav(dom);
     d.querySelector('#gate-start').click();
     ok(window.__gateForward === 'games.html',
-       'legacy /aliya/: Play forwards to game selection');
+       'legacy /aliya/: configured Play forwards to game selection');
     ok(window.sessionStorage.getItem(
        'mathachoo:entered:/') === '1',
        'legacy /aliya/: Play sets the production entry marker');

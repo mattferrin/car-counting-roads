@@ -33,7 +33,12 @@
   const UPPER=parentConfig?parentConfig.range.upper:20;
   const doc=root.document,$=id=>doc.getElementById(id),NS='http://www.w3.org/2000/svg';
   $('game').hidden=false;
-  let theme=(parentConfig&&parentConfig.theme)||(params.get('theme')==='mermaids'?'mermaids':'cars'),state=initial(UPPER),busy=false,generation=0,serial=0,animation=0,themeControl=null;
+  /* The world is the resolver's verdict (theme-consistency
+   * redesign): Parental Settings' configuration, read by the
+   * inline resolver before first paint — never the URL, never
+   * a default. No verdict means the resolver has already
+   * forwarded this page to the gate. */
+  let theme=root.__theme||null,state=initial(UPPER),busy=false,generation=0,serial=0,animation=0;
   /* Spoken narration (CountingVoice): the digit being counted glows
    * in the equation and the matching garage caption glows with it.
    * The stored preference lives under 'cp-sound'; stop() silences
@@ -67,11 +72,17 @@
   if(!soundAllowed)$('sound-toggle').hidden=true;
   paintSoundButton();if(narrator&&narrator.isOn())narrator.preload();
   let ids={blue:Array.from({length:state.blue},()=>++serial),gold:[]},currentPositions=new Map();
-  const names=()=>theme==='mermaids'?['Teal','Pink','mermaids']:['Blue','Gold','cars'];
-  const sym=side=>theme==='mermaids'?'mermaid-'+(side==='blue'?'teal':'pink'):'car-'+(side==='blue'?'blue':'gold');
+  /* Side labels and symbols are the current world's bundle
+   * data, by role: 'blue' is the ones side, 'gold' the tens
+   * side (theme-consistency redesign). No world literal is
+   * constructed here. */
+  const bundle=()=>root.ThemeRuntime?root.ThemeRuntime.bundle():null;
+  const names=()=>{const b=bundle();return b?[b.colorOnes,b.colorTens,b.nouns.things]:['','',''];};
+  const symDatum=side=>root.ThemeRuntime?root.ThemeRuntime.sym(side==='blue'?'ones':'tens'):null;
+  const sym=side=>{const d=symDatum(side);return d?d.id:'';};
   const numberMarkup=n=>String(n).split('').map((digit,i,a)=>'<span class="d-'+(a.length-i>2?'hun':a.length-i===2?'tens':'ones')+'">'+digit+'</span>').join('');
   const svgNumber=n=>String(n).split('').map((digit,i,a)=>'<tspan class="digit-'+(a.length-i>2?'hun':a.length-i===2?'tens':'ones')+'">'+digit+'</tspan>').join('');
-  const svgUse=(side,x,y,w=12,h=10)=>'<svg x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" viewBox="'+(theme==='mermaids'?"0 0 460 266":"0 0 44 26")+'" aria-hidden="true"><use href="#'+sym(side)+'"/></svg>';
+  const svgUse=(side,x,y,w=12,h=10)=>{const d=symDatum(side);return '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" viewBox="'+(d?d.viewBox:'')+'" aria-hidden="true"><use href="#'+sym(side)+'"/></svg>';};
   const caption=n=>Math.floor(n/10)+(Math.floor(n/10)===1?' ten':' tens')+' · '+n%10+(n%10===1?' one':' ones');
   const routeDefs=[['top',10],['top',1],['bottom',10],['bottom',1],['entry',10],['entry',1],['exit',10],['exit',1]];
   const routeNodes=[];
@@ -158,7 +169,6 @@
       $('garages').appendChild(garage);
     }
     
-    themeControl?.refresh();
   }
   function finish(next,nextIds,oldPositions,movingSet,token,moveDesc){
     if(token!==generation)return;
@@ -169,7 +179,7 @@
       if(from&&!movingSet.has(id)&&(from.x!==to.x||from.y!==to.y))tweens.push({obj,from,to});
     }
     const ready=()=>{
-      if(token!==generation)return;busy=false;themeControl?.refresh();
+      if(token!==generation)return;busy=false;
       routeNodes.forEach(updateRoute);
       $('map').setAttribute('aria-busy','false');
       const [left,right]=names();$('feedback').textContent=left+' '+state.blue+', '+right+' '+state.gold+'. '+(state.blue+state.gold)+' altogether.';
@@ -219,13 +229,15 @@
     }
     animation=root.requestAnimationFrame(frame);
   }
-  function setTheme(value){
-    theme=value;doc.body.dataset.theme=theme;
-    const title=theme==='mermaids'?"Aliya's Mermaid World":"Ayan's Car World";
-    doc.title='Addition Explore — Mathachoo!';$('world-line').textContent=title+' · Addition Explore';
+  /* First paint under the resolver's world: the heading names
+   * the bundle's world; nothing here writes the theme anywhere
+   * (no URL parameter, no config write — Parental Settings is
+   * the only writer, theme-consistency redesign). */
+  function applyTheme(){
+    const b=bundle();
+    doc.title='Addition Explore — Mathachoo!';$('world-line').textContent=(b?b.label:'')+' · Addition Explore';
     $('game').querySelector('.equation').setAttribute('aria-label',names()[0]+' plus '+names()[1]+' equals total');
-    root.history.replaceState(null,'','?'+new URLSearchParams({theme}));
     buildTracks();render();
   }
-  setTheme(theme);
+  applyTheme();
 })(typeof window==='undefined'?globalThis:window);

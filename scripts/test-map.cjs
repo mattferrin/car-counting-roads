@@ -168,6 +168,7 @@ const CONTRACT_SCOPES = [
   require('./map-data/contracts/storage-ungrouped.cjs'),
   require('./map-data/contracts/storage-voice-parity.cjs'),
   require('./map-data/contracts/stylesheet-parity.cjs'),
+  require('./map-data/contracts/theme.cjs'),
   require('./map-data/contracts/twin-parity.cjs'),
   require('./map-data/contracts/ui-contracts.cjs'),
 ];

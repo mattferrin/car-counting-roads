@@ -167,10 +167,16 @@
       ? { lower: config.range.lower, upper: config.range.upper }
       : { lower: 0, upper: 20 };
   }
-  function defaultTheme(Profiles) {
-    var config = Profiles && Profiles.defaultConfig ? Profiles.defaultConfig() : null;
-    return (config && config.theme) || 'cars';
-  }
+  /* The preview space's declared world (theme-consistency
+   * redesign, 2027-01-01): state links are world-silent — the
+   * fragment theme parameter is DELETED, a theme input like
+   * any other — so the overlay config this module seeds
+   * dresses preview pages in this one declared world, and a
+   * captured link can never name another. Parental Settings
+   * remains the only source of truth on real pages; the
+   * preview overlay is a sealed test space, registered in the
+   * theme exception registry. */
+  var PREVIEW_THEME = 'cars';
 
   /* The canonical fragment for a spec: keys in one fixed order,
    * defaults omitted. The reset spec at defaults is the empty
@@ -180,12 +186,11 @@
   var OP_KINDS = { power: true, solve: true, super: true, landing: true, inverse: true, pattern: true, planner: true, solved: true };
 
   /* The trailing optional keys, in canonical order: range,
-   * seed, theme — each present only when it differs from the
-   * defined default. */
-  function pushOptionalParts(parts, spec, range, theme, isDefaultRange, Profiles) {
+   * seed — each present only when it differs from the defined
+   * default. (No theme key exists: links are world-silent.) */
+  function pushOptionalParts(parts, spec, range, isDefaultRange, Profiles) {
     if (!isDefaultRange) parts.push('range=' + rangeText(range));
     if (spec.seed && spec.seed !== DEFAULT_SEED) parts.push('seed=' + spec.seed);
-    if (spec.theme && theme !== defaultTheme(Profiles)) parts.push('theme=' + theme);
   }
 
   /* The stage a canonical fragment names, or null: each
@@ -204,13 +209,12 @@
     if (!spec || !spec.kind) return '';
     var range = spec.range || defaultRange(Profiles);
     var isDefaultRange = sameRange(range, defaultRange(Profiles));
-    var theme = spec.theme || defaultTheme(Profiles);
-    if (spec.kind === 'reset' && isDefaultRange && !spec.theme) return '';
+    if (spec.kind === 'reset' && isDefaultRange) return '';
     var parts = ['v=' + VERSION, 'kind=' + spec.kind];
     if (OP_KINDS[spec.kind]) parts.push('op=' + OPERATION_KEYS[spec.operation]);
     var stage = stagePart(spec);
     if (stage) parts.push('stage=' + stage);
-    pushOptionalParts(parts, spec, range, theme, isDefaultRange, Profiles);
+    pushOptionalParts(parts, spec, range, isDefaultRange, Profiles);
     return '#' + parts.join('&');
   }
 
@@ -224,7 +228,7 @@
       ? JSON.parse(JSON.stringify(Profiles.defaultConfig())) : {
           version: 2, operations: { addition: true, cancellation: true },
           modes: { guided: true, free: true }, independentAnswers: true,
-          soundAllowed: true, theme: 'cars', range: { lower: 0, upper: 20 } };
+          soundAllowed: true, theme: PREVIEW_THEME, range: { lower: 0, upper: 20 } };
     if (spec.range) config.range = { lower: spec.range.lower, upper: spec.range.upper };
     if (spec.kind === 'inverse' && spec.range) {
       /* The inverse pair is fixed and its pool is narrow
@@ -246,7 +250,7 @@
         config.range = { lower: seeded.lower, upper: seeded.upper };
       }
     }
-    if (spec.theme) config.theme = spec.theme;
+    config.theme = PREVIEW_THEME;
     config.operations = { addition: true, cancellation: true };
     config.modes = { guided: true, free: true };
     return config;
@@ -441,7 +445,7 @@
         turn: deal.slot - 1,
         mathPage: spec.operation === 'cancellation'
           ? 'cancellation-quest.html' : 'addition-quest.html',
-        theme: spec.theme || 'cars',
+        theme: PREVIEW_THEME,
         wordMode: 'encoding', wordSnapshot: null, pendingWord: false,
         countMode: 'encoding', countSnapshot: null, pendingCount: false,
         shapesSnapshot: null, pendingShapes: false,
@@ -477,15 +481,13 @@
     if (!config || !session) return null;
     var power = committedPower(session);
     var range = config.range || defaultRange(Profiles);
-    var theme = config.theme && config.theme !== defaultTheme(Profiles)
-      ? config.theme : null;
     if (!power) {
       if (!isFreshSession(session)) return null;
-      if (sameRange(range, defaultRange(Profiles)) && !theme) return '';
-      return buildFragment({ kind: 'reset', range: range, theme: theme }, Profiles);
+      if (sameRange(range, defaultRange(Profiles))) return '';
+      return buildFragment({ kind: 'reset', range: range }, Profiles);
     }
     return buildFragment({ kind: 'power', operation: power.operation,
-      range: range, seed: input.seed, theme: theme }, Profiles);
+      range: range, seed: input.seed }, Profiles);
   }
 
   /* In-memory Storage stand-in: the preview overlay. Seeded with

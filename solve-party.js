@@ -71,8 +71,13 @@
   'use strict';
 
   function currentTheme() {
-    return root.document.body.dataset.theme === 'mermaids'
-      ? 'mermaids' : 'cars';
+    /* The resolver's verdict (theme-consistency redesign):
+     * <body data-theme> as the inline resolver stamped it, or
+     * window.__theme — never a silent cars for an unstamped
+     * page. */
+    var t = root.document.body.dataset.theme;
+    if (t === 'mermaids' || t === 'cars') return t;
+    return root.__theme || null;
   }
   function reducedMotion() {
     return !!(root.matchMedia &&

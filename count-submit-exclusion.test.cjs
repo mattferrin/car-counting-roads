@@ -382,6 +382,9 @@ function decodeDom() {
   const doc = dom.window.document;
   dom.window.eval(fs.readFileSync(path.join(__dirname, 'solve-submit-ledger.js'), 'utf8'));
   dom.window.eval(fs.readFileSync(path.join(__dirname, 'counting-bank.js'), 'utf8'));
+  for (const f of ['theme-bundle-cars.js', 'theme-bundle-mermaids.js',
+    'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js'])
+    dom.window.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
   dom.window.eval(fs.readFileSync(path.join(__dirname, 'counting-decode.js'), 'utf8'));
   const Ledger = dom.window.SolveSubmitLedger;
   const Bank = dom.window.CountingBank;

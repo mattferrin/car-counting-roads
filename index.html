@@ -27,7 +27,8 @@
   <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="little-treasures.css"><link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="brand-footer.css"><link rel="stylesheet" href="counting-worlds.css?v=23">
 <!--seasonal-assets--><link rel="stylesheet" href="mathachoo-harmony.css"><link rel="stylesheet" href="adult-nav.css">
 <script src="release-check.js?v=1"></script>
-</head><body data-theme="cars">
+</head><body>
+  <!--theme-resolver-->
 <nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=index.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="actual" aria-expanded="false" aria-controls="parental-settings">Parental settings</button></span></span></nav>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -165,26 +166,23 @@
       try { location.replace('games.html'); } catch (e) {}
     }
     window.__gateForwardNow = forward;
-    var profile = currentProfile();
-    var storedTheme = null;
-    try {
-      var storedConfig = JSON.parse(localStorage.getItem(
-        'quest-config:' + environment() + ':' + profile) || 'null');
-      if (storedConfig && (storedConfig.theme === 'cars' || storedConfig.theme === 'mermaids')) {
-        storedTheme = storedConfig.theme;
-      }
-    } catch (e) {}
+    /* The world comes from the theme resolver's first-paint
+     * verdict (window.__theme), never from a gate-local re-read
+     * (theme-consistency redesign): a configured world paints its
+     * art; NO world chosen yet paints neither — the gate asks in
+     * Parental Settings, and Play stays disabled below until a
+     * world exists. */
+    var storedTheme = window.__theme || null;
     var mermaids = storedTheme === 'mermaids';
-    document.body.dataset.theme = mermaids ? 'mermaids' : 'cars';
-    if (artCars) artCars.toggleAttribute('hidden', mermaids);
+    if (artCars) artCars.toggleAttribute('hidden', storedTheme !== 'cars');
     if (artMermaids) artMermaids.toggleAttribute('hidden', !mermaids);
     if (header) header.hidden = false;
     splash.hidden = true;
     if (startWrap) startWrap.hidden = false;
     if (start) {
-      start.disabled = pending;
+      start.disabled = pending || !storedTheme;
       start.addEventListener('click', forward);
     }
   })();
-</script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="adult-nav.js" defer></script><script src="telemetry-ui.js" defer></script><script src="profiles.js?v=1" defer></script><script src="quest-range.js?v=1" defer></script><script src="theme-switch.js?v=1" defer></script><script src="dual-range.js?v=1" defer></script><script src="parent-settings.js?v=1" defer></script><script src="subject-badges.js?v=1" defer></script><script src="reading-words.js?v=1" defer></script><script src="counting-bank.js?v=1" defer></script><script src="settings-ui-kit.js?v=1" defer></script><script src="theme-vocab.js?v=1" defer></script><script src="counting-settings-ui.js?v=1" defer></script><script src="settings-op-sections.js?v=1" defer></script><script src="shapes-settings-ui.js?v=1" defer></script><script src="solve-session.js?v=1" defer></script><script src="parent-games.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="age-presets.js?v=1" defer></script><script src="parent-age.js?v=1" defer></script><script src="little-treasures-registry.js" defer></script><script src="seasonal-calendar.js" defer></script><script src="holiday-engine.js" defer></script><script src="holiday-effects.js" defer></script><script src="resize-observers.js"></script><script src="brand-footer.js"></script></body></html>
+</script><script src="theme-bundle-cars.js" defer></script><script src="theme-bundle-mermaids.js" defer></script><script src="theme-bundle-shared.js" defer></script><script src="theme-runtime.js" defer></script><script src="telemetry-registry.js" defer></script><script src="telemetry.js" defer></script><script src="adult-nav.js" defer></script><script src="telemetry-ui.js" defer></script><script src="profiles.js?v=1" defer></script><script src="quest-range.js?v=1" defer></script><script src="theme-switch.js?v=1" defer></script><script src="dual-range.js?v=1" defer></script><script src="parent-settings.js?v=1" defer></script><script src="subject-badges.js?v=1" defer></script><script src="reading-words.js?v=1" defer></script><script src="counting-bank.js?v=1" defer></script><script src="settings-ui-kit.js?v=1" defer></script><script src="theme-vocab.js?v=1" defer></script><script src="counting-settings-ui.js?v=1" defer></script><script src="settings-op-sections.js?v=1" defer></script><script src="shapes-settings-ui.js?v=1" defer></script><script src="solve-session.js?v=1" defer></script><script src="parent-games.js?v=1" defer></script><script src="word-quest-settings.js?v=1" defer></script><script src="age-presets.js?v=1" defer></script><script src="parent-age.js?v=1" defer></script><script src="little-treasures-registry.js" defer></script><script src="seasonal-calendar.js" defer></script><script src="holiday-engine.js" defer></script><script src="holiday-effects.js" defer></script><script src="resize-observers.js"></script><script src="brand-footer.js"></script></body></html>
 

@@ -30,7 +30,7 @@ const NAMES = { circle: 'Circle', square: 'Square', triangle: 'Triangle', rectan
 const RIVALS = { circle: 'oval', square: 'rectangle', triangle: 'square', rectangle: 'square',
   oval: 'circle', diamond: 'square', heart: 'star', star: 'heart', pentagon: 'square' };
 const ORDER = Object.keys(NAMES);
-const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js', 'counting-bank.js',
+const scripts = ['profiles.js', 'word-quest-settings.js', 'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-numbers.js', 'counting-bank.js',
   'reading-rotation.js', 'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',

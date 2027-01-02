@@ -96,7 +96,11 @@
  * @property {ModeFlags} modes
  * @property {boolean} independentAnswers
  * @property {boolean} soundAllowed
- * @property {ThemeName} theme
+ * @property {ThemeName|null} theme the family's world, or null when
+ *   no world has been chosen yet (theme-consistency redesign,
+ *   2027-01-01: an absent or invalid stored theme stays UNSET —
+ *   "no answer" never silently becomes a world; the gate asks, and
+ *   only Parental Settings' saveTheme may set the field)
  * @property {RangeBounds} range
  * @property {Object} [wordQuest] the Word Solve settings record,
  *   carried through untouched when present (word-quest-settings.js
@@ -146,6 +150,7 @@
  * @property {function(NormalizedConfig, *): boolean} effectiveIndependentAnswers
  * @property {function(string=, *): LoadedConfig} loadConfig
  * @property {function(string=, *, *, *): NormalizedConfig} saveConfig
+ * @property {function(string=, *, *, *): NormalizedConfig} saveTheme
  */
 (function (/** @type {*} */ root, /** @type {function(): QuestProfilesApi} */ factory) {
   var api = factory();
@@ -297,7 +302,11 @@
       modes: { guided: true, free: true },
       independentAnswers: !!prof.defaultIndependentAnswers,
       soundAllowed: true,
-      theme: prof.theme,
+      /* A fresh setup has NO world until a parent chooses one in
+       * Parental Settings (theme-consistency redesign): the
+       * profile's theme names the world legacy setups were served,
+       * and only the legacy migration below may still adopt it. */
+      theme: null,
       range: clone(prof.defaultRange)
     };
   }
@@ -370,7 +379,7 @@
           (typeof parsed.independentAnswers === 'boolean'
             ? parsed.independentAnswers : defaults.independentAnswers),
         soundAllowed: parsed.soundAllowed !== false,
-        theme: THEMES.indexOf(parsed.theme) !== -1 ? parsed.theme : defaults.theme,
+        theme: THEMES.indexOf(parsed.theme) !== -1 ? parsed.theme : null,
         range: normalizeRange(parsed.range, defaults.range, modes.guided)
       };
       out.range = rangeWithFeasibilityFloor(out.range, out.operations, modes.guided);
@@ -393,6 +402,12 @@
       var quest = legacyRow(parsed, 'quest');
       var play = legacyRow(parsed, 'play');
       var migrated = clone(defaults);
+      /* Legacy per-mode records predate the world choice and were
+       * served the profile's world by the old app; migration keeps
+       * the world those families actually had, recorded in the
+       * record itself — a one-time adoption, not a default: a
+       * record with no legacy rows (above) stays unset. */
+      migrated.theme = prof.theme;
       migrated.independentAnswers = !!prof.mentalAnswer;
       migrated.operations = {
         addition: quest.addition || play.addition,
@@ -519,14 +534,55 @@
       adoptedLegacyConfig: false
     };
   }
-  /** @param {string|undefined} pathname @param {*} name @param {*} config @param {*} [storage] @returns {NormalizedConfig} */
-  function saveConfig(pathname, name, config, storage) {
+  /** @param {string|undefined} pathname @param {*} name @param {NormalizedConfig} normalized @param {*} [storage] @returns {NormalizedConfig} */
+  function writeConfig(pathname, name, normalized, storage) {
     var store = storageOrNull(storage);
-    var normalized = normalizeConfig(config, name);
     try {
       if (store) store.setItem(configStorageKeyFor(pathname, name), JSON.stringify(normalized));
     } catch (e) {}
     return normalized;
+  }
+
+  /* The stored record's theme, read raw (never normalized through
+   * a caller's draft): the value saveConfig must preserve and the
+   * only thing that may carry a world across a whole-record save. */
+  /** @param {string|undefined} pathname @param {*} name @param {*} [storage] @returns {ThemeName|null} */
+  function storedTheme(pathname, name, storage) {
+    var store = storageOrNull(storage);
+    if (!store) return null;
+    try {
+      var parsed = parse(store.getItem(configStorageKeyFor(pathname, name)));
+      return isObject(parsed) && THEMES.indexOf(parsed.theme) !== -1
+        ? parsed.theme : null;
+    } catch (e) { return null; }
+  }
+
+  /** @param {string|undefined} pathname @param {*} name @param {*} config @param {*} [storage] @returns {NormalizedConfig} */
+  function saveConfig(pathname, name, config, storage) {
+    var normalized = normalizeConfig(config, name);
+    /* Theme is structurally unwritable through saveConfig
+     * (theme-consistency redesign): whole-record writers
+     * (word-quest-settings, parent-games, the settings panel's
+     * other fields) carry a possibly stale draft, so the field is
+     * preserved from the stored record by construction — a
+     * caller's theme value, right or wrong, never reaches storage.
+     * Parental Settings' world toggle writes through saveTheme,
+     * the field's only writer. */
+    normalized.theme = storedTheme(pathname, name, storage);
+    return writeConfig(pathname, name, normalized, storage);
+  }
+
+  /* The theme field's ONLY writer, called by Parental Settings'
+   * world toggle and by nothing else: set the stored record's
+   * world, preserving every other field as stored. An invalid
+   * world writes nothing and returns the current record. */
+  /** @param {string|undefined} pathname @param {*} name @param {*} theme @param {*} [storage] @returns {NormalizedConfig} */
+  function saveTheme(pathname, name, theme, storage) {
+    var current = loadConfig(pathname, storage).config;
+    if (THEMES.indexOf(theme) === -1) return current;
+    var next = clone(current);
+    next.theme = theme;
+    return writeConfig(pathname, name, normalizeConfig(next, name), storage);
   }
 
   return {
@@ -552,6 +608,7 @@
     isEnabled: isEnabled,
     effectiveIndependentAnswers: effectiveIndependentAnswers,
     loadConfig: loadConfig,
-    saveConfig: saveConfig
+    saveConfig: saveConfig,
+    saveTheme: saveTheme
   };
 });

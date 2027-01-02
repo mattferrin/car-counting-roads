@@ -40,7 +40,7 @@ const { boot, card, CONFIG, FULL_DEFAULTS } =
   eq(vocab.forTheme('cars').thingsTitle, 'Cars', 'cars: the title noun');
   eq(vocab.forTheme('mermaids').things, 'mermaids', 'mermaids: the plural noun');
   eq(vocab.forTheme('mermaids').thingsTitle, 'Mermaids', 'mermaids: the title noun');
-  eq(vocab.forTheme('purple').things, 'cars', 'an unknown world resolves to the default world');
+  eq(vocab.forTheme('purple').things, '', 'an unknown world resolves to no world’s nouns when none is resolved (theme-consistency redesign: no silent default world)');
 }
 
 /* ---- no settings copy source hard-codes the pair's names ---- */

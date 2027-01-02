@@ -207,9 +207,9 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     'plan: the word page cannot hand off on Numbers\u2019 turn');
   eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
     true, 'plan: the math Next boundary hands off to a word turn');
-  eq(w.__solveForward, 'word-quest.html?theme=cars',
-    'plan: the handoff forwards to the word page, carrying the ' +
-    'session\u2019s world as the entry choice');
+  eq(w.__solveForward, 'word-quest.html',
+    'plan: the handoff forwards to the word page, world-silent ' +
+    '(theme-consistency redesign: the destination resolver reads the configuration)');
   eq(plan().turn, 1, 'plan: the turn advanced');
   const arrival = S.wordArrival('fresh');
   eq(arrival.mode, 'encoding', 'plan: the word arrival carries the mode');
@@ -219,8 +219,8 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   eq(S.advanceFrom('words', { snapshot: snap, theme: 'mermaids',
     wordOps: { decoding: true, encoding: true }, wordMode: 'encoding' }), true,
     'plan: the word Next boundary hands back to math');
-  eq(w.__solveForward, 'addition-quest.html?theme=mermaids',
-    'plan: the return goes to the math page that was left, themed');
+  eq(w.__solveForward, 'addition-quest.html',
+    'plan: the return goes to the math page that was left, world-silent');
   eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
     true, 'plan: and the next math boundary hands off again');
   const arrival2 = S.wordArrival('decode');
@@ -261,7 +261,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
     'plan: no counting handoff on Numbers\u2019 turn');
   eq(S.advanceFrom('numbers', { page: 'addition-quest.html', theme: 'cars' }),
     true, 'plan: the math Next boundary hands off to a counting turn');
-  eq(w.__solveForward, 'count-quest.html?theme=cars',
+  eq(w.__solveForward, 'count-quest.html',
     'plan: handoff forwards to the count page, NO fragment');
   eq(plan().turn, 1, 'plan: the turn advanced to Counting');
   eq(plan().pendingCount, true, 'plan: the counting turn is pending');
@@ -273,7 +273,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   eq(S.advanceFrom('counting', { snapshot: csnap, theme: 'cars',
     countOps: { decoding: true, encoding: true }, countMode: 'encoding' }),
     true, 'plan: the counting boundary hands off to a word turn');
-  eq(w.__solveForward, 'word-quest.html?theme=cars',
+  eq(w.__solveForward, 'word-quest.html',
     'plan: the counting handoff forwards to the word page');
   deep(plan().countSnapshot, csnap, 'plan: the counting snapshot is stored');
   eq(S.advanceFrom('words', { snapshot: { active: [] }, theme: 'cars',
@@ -347,7 +347,7 @@ const EMPTY_LINE = 'No games are on. Turn one on in Parental settings.';
   deep(visibleCards(doc), ['solve', 'free-play'], 'defaults: both show');
   deep(glyphs(doc), ['2', '3'], 'defaults: the art is numbers');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
-  eq(link.getAttribute('href'), 'addition-quest.html?theme=cars',
+  eq(link.getAttribute('href'), 'addition-quest.html',
     'defaults: Play enters the math page');
   eq(doc.querySelectorAll('.wq-exp-tag').length, 0,
     'defaults: no EXPERIMENTAL on the picker');
@@ -401,7 +401,7 @@ const EMPTY_LINE = 'No games are on. Turn one on in Parental settings.';
   deep(glyphs(doc), [], 'shapes only: no text glyphs in the art');
   deep(shapeMarks(doc), ['triangle', 'square'], 'shapes only: shape pair');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
-  eq(link.getAttribute('href'), 'shape-quest.html?theme=cars',
+  eq(link.getAttribute('href'), 'shape-quest.html',
     'shapes only: Play enters the Shapes page');
   link.click();
   const plan = JSON.parse(dom.window.sessionStorage.getItem('solve-session:/test/'));
@@ -419,7 +419,7 @@ const EMPTY_LINE = 'No games are on. Turn one on in Parental settings.';
   deep(glyphs(doc), ['2'], 'numbers+shapes: the digit leads');
   deep(shapeMarks(doc), ['square'], 'numbers+shapes: shape in circle two');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
-  eq(link.getAttribute('href'), 'addition-quest.html?theme=cars',
+  eq(link.getAttribute('href'), 'addition-quest.html',
     'numbers+shapes: Play enters the math page');
   dom.window.close();
 }
@@ -444,7 +444,7 @@ const EMPTY_LINE = 'No games are on. Turn one on in Parental settings.';
   deep(visibleCards(doc), ['solve'], 'counting only: Solve shows alone');
   deep(glyphs(doc), ['•', '••'], 'counting only: the art is counting dots');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
-  eq(link.getAttribute('href'), 'count-quest.html?theme=cars',
+  eq(link.getAttribute('href'), 'count-quest.html',
     'counting only: Play enters the count page, no fragment');
   link.click();
   const plan = JSON.parse(dom.window.sessionStorage.getItem('solve-session:/test/'));
@@ -536,7 +536,7 @@ const EMPTY_LINE = 'No games are on. Turn one on in Parental settings.';
   const doc = dom.window.document;
   eq(emptyState(doc).hidden, true, 'cancellation only: the empty line hides');
   const link = doc.querySelector('[data-card="solve"] .choose-world.cars');
-  eq(link.getAttribute('href'), 'cancellation-quest.html?theme=cars',
+  eq(link.getAttribute('href'), 'cancellation-quest.html',
     'cancellation only: Play enters the enabled operation\u2019s page');
   dom.window.close();
 }

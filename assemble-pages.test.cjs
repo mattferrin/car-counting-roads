@@ -743,11 +743,12 @@ function assembleTwo(srcDir, outDir, shas) {
           assert(!pageHtml.includes('data-level='), `${sub || 'prod'}/index.html: no level cards`);
         }
         if (page === 'games.html') {
-          assert(pageHtml.includes('addition-quest.html?theme=cars'), 'page link query preserved');
+          assert(pageHtml.includes('addition-quest.html"'), 'picker Play link present');
+          assert(!/href="[^"]*\?theme=/.test(pageHtml), 'no page link carries a theme query (theme-consistency redesign: ?theme= is dead as a theme input)');
           assert(pageHtml.includes('free-play.html"'), 'Explore card links the unified free-play page');
           assert(!pageHtml.includes('max='), `${sub || 'prod'}/games.html: no capacity in card links`);
           assert(!pageHtml.includes('data-max='), `${sub || 'prod'}/games.html: no capacity picker`);
-          assert(!pageHtml.includes('index.html'), `${sub || 'prod'}/games.html: no link back to the gate`);
+          assert(!/href="index\.html/.test(pageHtml), `${sub || 'prod'}/games.html: no link back to the gate`);
         }
       }
       // Non-HTML, non-manifest files are byte-identical to source.

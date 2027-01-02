@@ -113,6 +113,20 @@
    * game list emphasises; the in-game toggle can still switch. */
   function applyTheme(theme) {
     var mermaids = theme === 'mermaids';
+    /* No world chosen yet (fresh setup): paint NEITHER world —
+     * the gate asks instead of dressing the page in cars. */
+    if (theme !== 'cars' && theme !== 'mermaids') {
+      delete doc.body.dataset.theme;
+      var artCars0 = doc.getElementById('gate-art-cars');
+      var artMermaids0 = doc.getElementById('gate-art-mermaids');
+      if (artCars0) artCars0.toggleAttribute('hidden', true);
+      if (artMermaids0) artMermaids0.toggleAttribute('hidden', true);
+      var splashCars0 = doc.getElementById('splash-art-cars');
+      var splashMermaids0 = doc.getElementById('splash-art-mermaids');
+      if (splashCars0) splashCars0.hidden = true;
+      if (splashMermaids0) splashMermaids0.hidden = true;
+      return;
+    }
     doc.body.dataset.theme = mermaids ? 'mermaids' : 'cars';
     var artCars = doc.getElementById('gate-art-cars');
     var artMermaids = doc.getElementById('gate-art-mermaids');
@@ -131,7 +145,14 @@
       value: config.theme,
       onChange: function (theme) {
         setNote('');
-        update(function (next) { next.theme = theme; });
+        /* The world toggle is the theme field's ONLY writer
+         * (theme-consistency redesign): it goes through
+         * QuestProfiles.saveTheme, never through the panel's
+         * whole-record update — saveConfig preserves the stored
+         * theme by construction, so a draft mutation of the
+         * field would silently do nothing. */
+        config = QP.saveTheme(root.location.pathname, profileName, theme);
+        render();
       }
     });
   }
@@ -174,7 +195,9 @@
     }
     settings.dataset.resolutionPending = resolving ? 'true' : 'false';
     var start = doc.getElementById('gate-start');
-    if (start) start.disabled = resolving;
+    /* Play stays disabled while no world is chosen: the gate
+     * asks first, and a world is never served by default. */
+    if (start) start.disabled = resolving || !config.theme;
   }
 
   function save() {
@@ -223,6 +246,20 @@
    * game list emphasises; the in-game toggle can still switch. */
   function applyTheme(theme) {
     var mermaids = theme === 'mermaids';
+    /* No world chosen yet (fresh setup): paint NEITHER world —
+     * the gate asks instead of dressing the page in cars. */
+    if (theme !== 'cars' && theme !== 'mermaids') {
+      delete doc.body.dataset.theme;
+      var artCars0 = doc.getElementById('gate-art-cars');
+      var artMermaids0 = doc.getElementById('gate-art-mermaids');
+      if (artCars0) artCars0.toggleAttribute('hidden', true);
+      if (artMermaids0) artMermaids0.toggleAttribute('hidden', true);
+      var splashCars0 = doc.getElementById('splash-art-cars');
+      var splashMermaids0 = doc.getElementById('splash-art-mermaids');
+      if (splashCars0) splashCars0.hidden = true;
+      if (splashMermaids0) splashMermaids0.hidden = true;
+      return;
+    }
     doc.body.dataset.theme = mermaids ? 'mermaids' : 'cars';
     var artCars = doc.getElementById('gate-art-cars');
     var artMermaids = doc.getElementById('gate-art-mermaids');
@@ -241,7 +278,14 @@
       value: config.theme,
       onChange: function (theme) {
         setNote('');
-        update(function (next) { next.theme = theme; });
+        /* The world toggle is the theme field's ONLY writer
+         * (theme-consistency redesign): it goes through
+         * QuestProfiles.saveTheme, never through the panel's
+         * whole-record update — saveConfig preserves the stored
+         * theme by construction, so a draft mutation of the
+         * field would silently do nothing. */
+        config = QP.saveTheme(root.location.pathname, profileName, theme);
+        render();
       }
     });
   }

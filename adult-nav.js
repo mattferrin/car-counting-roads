@@ -201,10 +201,18 @@
   }
 
   /* The current world, for the Back control's face and artwork.
-   * Pages that play carry it on <body data-theme>; the standalone
-   * privacy page resolves it the same way the gate does (saved
-   * world, else the personalized profile's world). */
+   * The theme resolver's verdict (window.__theme, mirrored on
+   * <body data-theme>) is the authority on pages that play. The
+   * standalone privacy page carries no resolver, so it reads the
+   * parent configuration — the same single source — directly.
+   * No configured world means NO artwork: the control never
+   * defaults to a world the family did not choose
+   * (theme-consistency redesign, 2027-01-01). */
   function currentTheme() {
+    if (typeof window !== 'undefined' &&
+        (window.__theme === 'cars' || window.__theme === 'mermaids')) {
+      return window.__theme;
+    }
     var theme = document.body && document.body.dataset.theme;
     if (theme === 'cars' || theme === 'mermaids') return theme;
     try {
@@ -213,23 +221,29 @@
       if (config && (config.theme === 'cars' ||
           config.theme === 'mermaids')) return config.theme;
     } catch (e) {}
-    return 'cars';
+    return null;
   }
 
-  /* The actual themed artwork: the gold car symbol every game page
-   * defines, or the mermaid image — Classic E, the only mermaid. */
+  /* The themed artwork, from the current world's bundle navArt
+   * role (kind + ref): the two worlds' art are different element
+   * kinds, and the bundle — never this file — says which. */
   function artwork() {
     var span = document.createElement('span');
     span.className = 'adult-back-art';
     span.setAttribute('aria-hidden', 'true');
-    if (currentTheme() === 'mermaids') {
+    var art = null;
+    if (window.ThemeRuntime && window.ThemeBundles) {
+      var b = window.ThemeRuntime.bundleFor(currentTheme());
+      art = b ? b.navArt : null;
+    }
+    if (art && art.kind === 'img') {
       var img = document.createElement('img');
       img.alt = '';
-      img.src = 'art/classic-e-mermaid.png';
+      img.src = art.ref;
       span.appendChild(img);
-    } else {
-      span.innerHTML = '<svg viewBox="0 0 44 26" aria-hidden="true">' +
-        '<use href="#car-gold"/></svg>';
+    } else if (art && art.kind === 'use') {
+      span.innerHTML = '<svg viewBox="' + (art.viewBox || '') +
+        '" aria-hidden="true"><use href="' + art.ref + '"/></svg>';
     }
     return span;
   }

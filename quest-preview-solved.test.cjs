@@ -23,7 +23,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 /* ---- pure link format ---- */
 {
   deep(QP.parseFragment('#v=1&kind=solved&op=add'),
-    { kind: 'solved', operation: 'addition', range: null, seed: 1, theme: null },
+    { kind: 'solved', operation: 'addition', range: null, seed: 1 },
     'parse solved-add');
   eq(QP.parseFragment('#v=1&kind=solved'), null, 'solved without op rejected');
   eq(QP.parseFragment('#v=1&kind=solved&op=add&stage=dialog'), null,

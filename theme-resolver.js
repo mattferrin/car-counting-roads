@@ -42,6 +42,16 @@ try {
   window.__theme = _theme;
   if (_theme) {
     document.body.dataset.theme = _theme;
+    /* First-paint symbol refs for the resolved world only, for
+     * the startup surfaces that paint before any deferred script
+     * (the bundles) can load. This table is part of the
+     * resolver's declared vocabulary — the same confinement the
+     * design gives the source-of-truth files — and the guard's
+     * exception registry names it; every later surface consumes
+     * the bundles by role instead. */
+    window.__themeSyms = _theme === 'mermaids'
+      ? { ones: '#mermaid-teal', tens: '#mermaid-pink', accent: '#mermaid-teal' }
+      : { ones: '#car-blue', tens: '#car-gold', accent: '#car-gold' };
   } else {
     var _isGate = /(^|\/)index\.html$/.test(location.pathname) ||
       location.pathname.charAt(location.pathname.length - 1) === '/';

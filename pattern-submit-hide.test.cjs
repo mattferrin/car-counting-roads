@@ -255,6 +255,10 @@ function enterGuess(game, answer) {
         pretendToBeVisual: true });
     const win = dom.window, doc = win.document;
     win.scrollTo = () => {};
+    win.eval(read('theme-bundle-cars.js'));
+    win.eval(read('theme-bundle-mermaids.js'));
+    win.eval(read('theme-bundle-shared.js'));
+    win.eval(read('theme-runtime.js'));
     win.eval(read('quest-celebration.js'));
     win.WordQuestCelebration = { create: () => ({
       present() {}, cancel() {}, cancelAudio() {}, scopeExercise() {}
