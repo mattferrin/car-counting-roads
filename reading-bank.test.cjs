@@ -91,7 +91,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -182,23 +182,39 @@ function activeIds(doc) {
   ok(dom.window.ReadingQuest.chantText().includes('shh, shh'),
     'digraph: the chant names the sh sound');
   const slots = () => [...doc.querySelectorAll('#word-equation > span')];
-  eq(slots()[2].textContent, '??', 'digraph: the sh slot starts as two blanks');
+  /* The seats + submit-together design (Matt, 2027-01-01,
+   * re-pinned here 2027-01-02 — this block still pinned the
+   * per-letter-submit choreography the amendment replaced,
+   * and the branch's gate drop had kept the suite from
+   * running on it): the sh unit renders ONE SEAT PER
+   * LETTER — the asked seat with its '?', the waiting seat
+   * without — taps ENTER the pair, and ONE submit judges
+   * it whole. */
+  eq(slots().length, 4, 'digraph: the sh unit stands as two seats');
+  eq(slots()[2].textContent, '?', 'digraph: the first seat asks');
+  ok(slots()[2].classList.contains('q'), 'digraph: the first seat is the asked box');
+  ok(slots()[3].classList.contains('q-wait'), 'digraph: the second seat waits');
+  eq(slots()[3].textContent.includes('?'), false,
+    'digraph: the waiting seat has no question mark yet');
   const live = (letter) => [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === letter);
   ok(live('s'), 'digraph: s is a live choice for the first letter of sh');
   live('s').click();
-  eq(slots()[2].textContent, 's?', 'digraph: the tapped s stands in the slot, the h still blank');
   ok(slots()[2].querySelector('.wq-preview-letter'),
     'digraph: the standing s is the preview — standing, not yet filled');
+  eq(slots()[2].querySelector('.wq-preview-letter').textContent.toLowerCase(), 's',
+    'digraph: the tapped s stands in its seat');
+  eq(slots()[3].textContent, '?', 'digraph: the question mark moved to the h seat');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'digraph: half a grapheme is not a completion');
-  doc.getElementById('wq-submit').click();
-  eq(slots()[2].textContent, 's?', 'digraph: the submitted s fills in, the h still blank');
-  ok(!slots()[2].querySelector('.wq-preview-letter'),
-    'digraph: the filled s stands solid — no preview remains');
+  eq(doc.getElementById('wq-submit').hidden, true,
+    'digraph: a partial pair cannot be submitted');
   ok(live('h'), 'digraph: h is a live choice for the second letter of sh');
   live('h').click();
+  eq(doc.getElementById('wq-submit').hidden, false,
+    'digraph: the pair arms the submit when every seat stands filled');
   doc.getElementById('wq-submit').click();
+  eq(slots().length, 3, 'digraph: the completed pair reveals as one box');
   eq(slots()[2].textContent, 'sh', 'digraph: the grapheme is spelled');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'digraph: completing the grapheme completes the word, in place');
@@ -224,8 +240,19 @@ function activeIds(doc) {
     ok(dom.window.ReadingQuest.chantText().includes(chant),
       `${scenario}: the chant names the won sound (${chant})`);
     const slots = [...doc.querySelectorAll('#word-equation > span')];
-    eq(slots[slotIdx].textContent, blank,
-      `${scenario}: the target slot starts blank`);
+    if (blank === '??') {
+      /* A two-letter target renders as seats now (the
+       * digraph design): the asked seat's '?' plus its
+       * waiting partner — the slot starts blank for both
+       * letters, one seat each. */
+      eq(slots[slotIdx].textContent, '?',
+        `${scenario}: the target's first seat starts blank`);
+      ok(slots[slotIdx + 1] && slots[slotIdx + 1].classList.contains('q-wait'),
+        `${scenario}: the target's second seat waits blank`);
+    } else {
+      eq(slots[slotIdx].textContent, blank,
+        `${scenario}: the target slot starts blank`);
+    }
     dom.window.close();
   }
 }

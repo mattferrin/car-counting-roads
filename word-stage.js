@@ -172,5 +172,77 @@
       judgeVisitSound: judgeVisitSound, judgeClearVisit: judgeClearVisit };
   }
 
-  window.WordStage = { create: create };
+  /* The Next button's one handler (moved from
+   * word-quest.js, 2027-01-02, at the size cap — the
+   * handoff it serves already lives here): a pattern
+   * visit, when one is standing, owns the press (its exit
+   * settles the visit; a return visit resumes its
+   * encounter through the Stage, never re-dealt); the
+   * pattern step a counted win planned presents instead
+   * of the next word; and at the plain boundary the
+   * unified handoff gets its chance before the next deal.
+   * deps: { $(id), patternHost(), arrival(),
+   *   stopForAdvance(), hideCelebration(), stage(),
+   *   playChant(frame), cur(), mode(), wordStage(),
+   *   nextTurn() }. */
+  function bindNext(deps) {
+    deps.$('new-mystery').addEventListener('click', function () {
+      var patternHost = deps.patternHost();
+      if (patternHost && patternHost.inVisit()) {
+        var visitKind = patternHost.leaveVisit();
+        deps.stopForAdvance();
+        if (visitKind === 'entry') {
+          var arrival = deps.arrival();
+          if (arrival) arrival.begin();
+          return;
+        }
+        if (visitKind === 'return') { resumeVisit(deps, patternHost); return; }
+        /* The visit was this turn's pattern step, so the
+         * turn is complete: the handoff gets its chance
+         * before the next word. */
+        if (deps.wordStage().tryHandoff()) return;
+        deps.nextTurn();
+        return;
+      }
+      deps.stopForAdvance();
+      /* The pattern step follows every counted win: when
+       * the last completion planned a visit, Next presents
+       * it instead of the next word, and the encounter
+       * sections and the seat step aside for it. */
+      if (patternHost && patternHost.presentVisit()) {
+        deps.$('encounter').hidden = true;
+        deps.$('naked').hidden = true;
+        var arrival2 = deps.arrival();
+        if (arrival2) arrival2.setSuspended(true);
+        return;
+      }
+      if (patternHost) patternHost.clearDue();
+      /* The same handoff at the plain boundary. */
+      if (deps.wordStage().tryHandoff()) return;
+      deps.nextTurn();
+    });
+  }
+  /* A return visit resumes the encounter it belongs to
+   * (Count resumes its exercise the same way) — no
+   * rotation advance, no handoff; the banner closes. The
+   * resume rides the Stage: same spec, never re-dealt. The
+   * stop that precedes it supersedes any chant in flight —
+   * safe for a new encounter, fatal for a resumed one whose
+   * current letter's choices never appeared — so this
+   * encounter's chant re-runs for its current letter (a
+   * letter advance's own call); its finish reveals them.
+   * Encoding only: decoding and the naked capstone gate
+   * nothing on a chant. */
+  function resumeVisit(deps, patternHost) {
+    deps.hideCelebration();
+    deps.stage().resume();
+    var cur = deps.cur();
+    if (cur && !cur.complete && deps.mode() === 'encoding' &&
+        cur.stage !== 5 &&
+        cur.liveFor !== cur.pos + ':' + (cur.letterIdx || 0)) {
+      deps.playChant(false);
+    }
+  }
+
+  window.WordStage = { create: create, bindNext: bindNext };
 })();
