@@ -497,6 +497,74 @@ pending.push((async () => {
     'digraph wrong pair: the wrongly-seated letter locks');
   ok(!keyEl('h').classList.contains('locked'),
     'digraph wrong pair: the correctly-seated H does not lock for its partner');
+  /* The way forward (Matt's device, 2027-01-02 — the
+   * soft-lock this drive used to stop short of): after a
+   * wrong pair the FIRST seat's choices must be served
+   * again. The reset moved letterIdx back to the first
+   * seat while the keyboard kept the second seat's live
+   * window cached, so S could never be entered again and
+   * no completable entry existed — the child was stuck
+   * with two empty seats and no ✓. The wrong submit now
+   * re-reveals the first seat's trio. */
+  ok(live('s'),
+    'digraph wrong pair: S is a live choice again — the first seat\u2019s trio is re-served');
+  live('s').click();
+  live('h').click();
+  eq(doc.getElementById('wq-submit').hidden, false,
+    'digraph wrong pair: the correct pair arms the ✓ after a wrong submit');
+  doc.getElementById('wq-submit').click();
+  await until(() => !doc.getElementById('celebrate-banner').hidden,
+    'the correct pair completes after the wrong one');
+  ok(true, 'digraph wrong pair: the word completes after a wrong pair — no dead end');
+  dom.window.close();
+})());
+pending.push((async () => {
+  // Repeated wrong pairs and a revised entry (the same
+  // invariant, stressed): wrong, wrong again with the
+  // other wrong letter, then a full entry revised before
+  // submitting — every wrong submit returns the encounter
+  // to a completable state, and the correct pair still
+  // completes at the end of the sequence.
+  const { dom, played } = bootClips(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=digraph');
+  const doc = start(dom);
+  await until(() => !doc.getElementById('trio-zone').hidden,
+    'the digraph keys are up (repeated-wrong drive)');
+  await new Promise((r) => setTimeout(r, 60));
+  const live = (g) => [...doc.querySelectorAll('.wq-key-live')]
+    .find((b) => b.dataset.letter === g);
+  const liveLetters = () => [...doc.querySelectorAll('.wq-key-live')]
+    .map((b) => b.dataset.letter);
+  const submit = () => doc.getElementById('wq-submit').click();
+  /* The wrong picks must be ENTERABLE letters: a live key
+   * that an earlier wrong pair already locked speaks its
+   * name and does not enter (the app is right; a drive
+   * that picks it submits the unrevised correct pair and
+   * completes the word instead — the flake this pin set
+   * shipped with, caught by train 13's CI). */
+  const enterable = () => [...doc.querySelectorAll('.wq-key-live')]
+    .filter((b) => !b.classList.contains('locked'))
+    .map((b) => b.dataset.letter);
+  const wrongFirst = () => enterable().find((g) => g !== 's');
+  const wrongSecond = () => enterable().find((g) => g !== 'h');
+  // wrong pair one: wrong first letter, right second
+  live(wrongFirst()).click(); live('h').click(); submit();
+  await until(() => live('s'), 'the trio is re-served after wrong pair one');
+  // wrong pair two: right first letter, wrong second
+  live('s').click(); live(wrongSecond()).click(); submit();
+  await until(() => live('s'), 'the trio is re-served after wrong pair two');
+  ok(!doc.querySelector('[data-letter="s"]').classList.contains('locked'),
+    'digraph repeated wrongs: S never locks — it belongs in its seat');
+  // a full entry, revised to a wrong letter, submitted
+  live('s').click(); live('h').click();
+  live(wrongSecond()).click(); // revises the second seat
+  submit();
+  await until(() => live('s'), 'the trio is re-served after the revised wrong pair');
+  // and the correct pair still completes
+  live('s').click(); live('h').click(); submit();
+  await until(() => !doc.getElementById('celebrate-banner').hidden,
+    'the correct pair completes after repeated wrongs');
+  ok(true, 'digraph repeated wrongs: no sequence of wrong pairs dead-ends the page');
   dom.window.close();
 })());
 
