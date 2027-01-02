@@ -33,14 +33,28 @@ const CAT_CHANT = ['audio/girl/word-cat.mp3', 'audio/boy/letter-sound-kuh.mp3',
  * transport's and the chant channel's alike): buffers carry
  * their URL, clips (short) end as soon as they start, songs
  * (long) sound until stopped, and resume() lands only when
- * the kit is unlocked — a gesture has happened. The kit is
- * a factory so other suites (arrival-phases) stand up the
- * same audio world without copying it. */
+ * the kit is unlocked — a gesture has happened. The clock
+ * is faithful: currentTime advances with wall time while
+ * the context runs and freezes while it does not — the
+ * property the transport's advancement watch reads (a
+ * running context whose clock never moves is the wedged
+ * shape, not a healthy fake). One opt manufactures a
+ * broken channel instead: failVoices 404s the reading
+ * voices' clip bank, so a page's sound verdict can land
+ * failed on the voices channel while a song sounds on a
+ * clock that proves fine. The kit is a factory so other
+ * suites (arrival-phases) stand up the same audio world
+ * without copying it. */
 function makeAudioKit(startState, opts) {
   const sounded = [];
   const sources = [];
   const kit = { unlocked: false };
   const fetchImpl = (fetchUrl) => {
+    if (opts && opts.failVoices &&
+        /audio\/(girl|boy)\//.test(String(fetchUrl))) {
+      return Promise.resolve({ ok: false, status: 404,
+        arrayBuffer: () => Promise.reject(new Error('404')) });
+    }
     const ab = new ArrayBuffer(16);
     ab.__url = String(fetchUrl);
     return Promise.resolve({ ok: true,
@@ -49,9 +63,14 @@ function makeAudioKit(startState, opts) {
   const AudioContext = class {
     constructor() {
       this.state = startState;
-      this.currentTime = 0;
+      this._t0 = Date.now();
+      this._frozen = 0;
       this.destination = {};
       this._listeners = {};
+    }
+    get currentTime() {
+      return this.state === 'running'
+        ? (Date.now() - this._t0) / 1000 : this._frozen;
     }
     addEventListener(type, fn) {
       (this._listeners[type] = this._listeners[type] || []).push(fn);

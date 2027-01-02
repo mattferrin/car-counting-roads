@@ -345,7 +345,15 @@ checks++;
 }
 assert(yaml.includes('branches: [main]'), 'push trigger is still main-only');
 assert(yaml.includes('workflow_dispatch:'), 'manual dispatch trigger is retained');
-assert(jobs.verify.includes("github.event_name == 'pull_request' || github.ref == 'refs/heads/main'"), 'verify runs for PRs and main only');
+assert(jobs.verify.includes("github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.ref == 'refs/heads/main'"), 'verify runs for PRs, main and merge groups');
+assert(yaml.includes('merge_group:'), 'merge queue groups trigger the workflow');
+assert(yaml.includes('checks_requested'), 'merge groups trigger on checks_requested');
+assert(step('verify', 'Skip if a newer run supersedes this one').body.includes("github.event_name != 'merge_group'"),
+  'freshness/deploy decision is skipped for merge groups (a group head is never main, so it would always read deploy=false)');
+assert(step('verify', 'Install jsdom and fake-timers for the test suites').body.includes("github.event_name == 'merge_group'"),
+  'suite dependencies install on merge groups');
+assert(suite.body.includes("github.event_name == 'merge_group'"),
+  'full suite step runs the full inventory on merge groups');
 for (const id of ['prepare', 'deploy-cloudflare']) {
   assert(jobs[id].includes("if: github.ref == 'refs/heads/main'"),
     `${id} job is restricted to main (manual dispatch from another ref publishes nothing)`);

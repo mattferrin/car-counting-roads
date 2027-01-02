@@ -324,7 +324,8 @@ async function componentSeatParkedPins() {
  * press un-mutes the whole page and sings again; Hear
  * again at the arrival follows the same model. */
 async function wordVisitTwoSilences() {
-  const { dom, doc, sounded } = bootWord(planSeed('words'));
+  const { dom, doc, sounded } = bootWord(planSeed('words'),
+    { kit: { failVoices: true } });
   const songs = () => sounded.filter((u) => /lets-find-out-why/.test(u)).length;
   await until(() => songs() === 1, 'Word: the song sounds on the visit');
   await until(() => { const s = singOf(doc); return !!s && !absent(s); },
@@ -332,12 +333,15 @@ async function wordVisitTwoSilences() {
   await until(() => faceOf(singOf(doc)) === 'singing',
     'Sing: the face sings on the Word visit');
 
-  /* In this harness the visit's judgement lands FAILED
-   * while the song sounds (the kit's clock never proves
-   * it) — defect 3's exact weather: the old rule withdrew
-   * the control the moment the state settled. Now the
-   * face follows the song while it sounds, and once it
-   * stops the control STANDS in its muted face. */
+  /* In this world the visit's judgement lands FAILED
+   * while the song sounds — the failure is the voices
+   * channel (the kit's clip bank never loads), while the
+   * song's own clock proves fine: defect 3's weather, a
+   * failed verdict standing over a sounding song. The
+   * old rule withdrew the control the moment the state
+   * settled. Now the face follows the song while it
+   * sounds, and once it stops the control STANDS in its
+   * muted face. */
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'Word: the visit judgement lands failed');
   eq(faceOf(singOf(doc)), 'singing',

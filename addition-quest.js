@@ -564,6 +564,8 @@
     remainingOf: function (st) { return st[solution.sourceSide]; },
     updateChoiceState: function () { return updateChoiceState.apply(null, arguments); },
     onChoice: function () { return onChoice.apply(null, arguments); },
+    undoMove: function () { return undoLastMove.apply(null, arguments); },
+    iconHtml: iconHtml,
     getSolution: function () { return solution; },
     getSolved: function () { return solved; },
     getSuperHidden: function () { return superHidden; },
@@ -2870,6 +2872,48 @@
       // the move-start check.
       ensureCaptionClear();
     }
+  }
+
+  /* Undo the last played move (Matt, 2027-01-02 — the
+   * missing-Undo defect, found in play on the subtraction
+   * page's 13 − 3 and swept to this twin in the same
+   * change). The rule: a move is a manipulation of the
+   * board, not an answer, so it always carries a reverse
+   * gear while the exercise is in play. States are a pure
+   * function of the played move amounts, so stepping back
+   * one move and repainting from the restored state — the
+   * repaint a resume performs — is the whole reversal;
+   * the persisted board record trims with the step, so a
+   * reload after an undo resumes at the restored state
+   * too. Attempts are untouched: a move never consumed
+   * one, so its reversal returns none. The Power panel
+   * owns the board while its lesson is active (its moves
+   * are the lesson's own answers, reached through the
+   * panel's flow), and a solved exercise is committed —
+   * neither state offers the reversal. The clears mirror
+   * this controller's own move start, so no trace of the
+   * reversed move outlives it. */
+  function undoLastMove() {
+    if (!solution || stepIndex <= 0 || animating || solved ||
+        autoCompleting || keypadOpen || superHidden) return;
+    if (powerTen && powerTen.active()) return;
+    stopSpeech();
+    stepIndex--;
+    var st = solution.states[stepIndex];
+    lastCounting = null;
+    clearRmHold();
+    clearCounting();
+    if (window.QuantityAnnotations) QuantityAnnotations.clear(document);
+    renderSide('left', st.left, false);
+    renderSide('right', st.right, false);
+    layoutPools(false);
+    if (pair && pair.restoreProgress) {
+      pair.restoreProgress(solution.moves.slice(0, stepIndex));
+    }
+    resetCounting(st.left, st.right);
+    persistBoardProgress();
+    refreshChoices();
+    updateChoiceState();
   }
 
   /* The final move's Ten in One moment. The song belongs to

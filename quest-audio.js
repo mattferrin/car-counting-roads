@@ -176,6 +176,34 @@ function create(options){
 
   function resetUnlock() { state.unlockRefused = false; state.unlockPromise = null; state.unlockSettled = false; }
 
+  /* The advancing probe — the transport's ONE clock test,
+   * shared by the proof watch below, the recovery door's
+   * settle proof (recoverSound) and the started songs'
+   * advancement watch (in createJingle): two samples of
+   * the shared clock, CLOCK_PROBE_GAP_MS apart, and the
+   * clock proves itself only when both samples read
+   * 'running' and the second's time is strictly past the
+   * first's. The verdict is three-valued: true (proved
+   * advancing), false (measured and not advancing), null
+   * (a clock that cannot be measured — no finite time —
+   * which never proves and never convicts; every consumer
+   * stands down on null). One test, one gap: a second
+   * probe shape or a second bound is a second standard
+   * for the same physical fact, and the copies drift. */
+  var CLOCK_PROBE_GAP_MS = 450;
+  function clockAdvancing(first, second) {
+    if (!first || !second) return null;
+    if (!isFinite(first.currentTime) || !isFinite(second.currentTime)) return null;
+    return first.state === 'running' && second.state === 'running' &&
+      second.currentTime > first.currentTime;
+  }
+  function probeClockAdvancing(first, done) {
+    setTimeout(function () {
+      var second = audioClock();
+      done(clockAdvancing(first, second), second);
+    }, CLOCK_PROBE_GAP_MS);
+  }
+
   /* The proof watch (Matt, 2026-12-31, the sound-
    * reliability fix): the twins' painted state had no
    * demotion path — soundState() called the page 'ready'
@@ -208,12 +236,9 @@ function create(options){
     if (!options.isSoundOn() || !spritesDecoded()) return;
     if (unlockInFlight()) { scheduleProofWatch(); return; }
     var first = audioClock();
-    setTimeout(function () {
+    probeClockAdvancing(first, function (advancing) {
       if (!options.isSoundOn()) return;
-      var second = audioClock();
-      if (!isFinite(first.currentTime) || !isFinite(second.currentTime)) return;
-      var advancing = first.state === 'running' && second.state === 'running' &&
-        second.currentTime > first.currentTime;
+      if (advancing === null) return;
       if (advancing) {
         state.proofWatchFails = 0;
         if (!state.audioProven) markProven();
@@ -228,7 +253,7 @@ function create(options){
         state.audioProven = false;
         markDegraded();
       } else scheduleProofWatch();
-    }, 450);
+    });
   }
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('pointerdown', function (e) {
@@ -382,18 +407,15 @@ function create(options){
         markDegraded();
         return clock;
       }
-      var t0 = clock.currentTime;
       return new Promise(function (resolve) {
-        setTimeout(function () {
-          var now = audioClock();
-          if (options.isSoundOn() && now.state === 'running' &&
-              isFinite(now.currentTime) && now.currentTime > t0) {
+        probeClockAdvancing(clock, function (advancing, now) {
+          if (options.isSoundOn() && advancing) {
             markProven();
           } else if (options.isSoundOn()) {
             markDegraded();
           }
           resolve(now);
-        }, 400);
+        });
       });
     });
   }
@@ -1412,6 +1434,68 @@ function create(options){
      * this distinction (see findOutWhySounding). */
     function sounding() { return !!(current && current.started); }
 
+    /* The advancement watch (the wedged-song fix,
+     * 2027-01-02): a start is a claim the context is
+     * running, but a context can read 'running' while its
+     * clock never advances — the iOS 'interrupted' shape
+     * the proof watch exists to detect, where resume()
+     * resolves and the state reads running yet no frame
+     * ever renders. Such a source never sounds and never
+     * ends: onended cannot fire on a clock that does not
+     * move, so without a watch the attempt latches
+     * sounding for the life of the page — the seat reads
+     * Stop over total silence, the song window stays
+     * occupied, the latched source exempts the proof
+     * watch forever (it stands in clipSources), and no
+     * later trigger recovers it (the toggle feeds new
+     * attempts only; a fresh attempt re-enters the same
+     * state). The watch reads the shared clock through
+     * the ONE advancing probe (probeClockAdvancing, the
+     * proof watch's own test and gap): a song whose clock
+     * advances is never touched, and release requires
+     * ZERO advancement since the start across a sample
+     * that reads 'running' — the source has provably
+     * rendered nothing. A context honestly paused at a
+     * sample (suspended / interrupted) is re-probed
+     * against the same start sample, bounded at four
+     * samples — the proof watch's own conviction horizon,
+     * two failed watches spanning about two seconds —
+     * after which zero advancement since the start is the
+     * verdict either way. A clock that cannot be measured
+     * never convicts (the probe's null), exactly as the
+     * proof watch stands down. Armed per started attempt
+     * from startNow; the attempt's liveness and release
+     * arrive as hooks, its closure state being play()'s
+     * own. The release the hooks perform stops the source
+     * FIRST — the clock never moved, so it has rendered
+     * nothing, and an immediate stop guarantees it can
+     * never sound later if the context resumes — then
+     * runs the natural-end settlement onended itself
+     * runs: the handle frees, the seat returns to Sing,
+     * and the song is owed to the layer's existing retry
+     * doors (the seat's replay, a later genuine trigger),
+     * exactly as a song that ended is; the claim taken at
+     * the start stands, and no self-retry is armed. The
+     * watch's release is the ONLY release of a started
+     * handle besides its natural end and an explicit
+     * fade: abort() still never releases one. */
+    function watchStartedSong(startClock, hooks) {
+      var probes = 0;
+      (function probe() {
+        probeClockAdvancing(startClock, function (advancing, second) {
+          if (!hooks.live()) return;
+          if (advancing === null || advancing) return;
+          if (second.state !== 'running' && probes < 3) {
+            probes++;
+            probe();
+            return;
+          }
+          hooks.stop();
+          hooks.settle();
+        });
+      })();
+    }
+
     /* Attempt playback now. Returns a handle { promise, started,
      * durationMs, cancel, fade } or null when this is not a
      * suitable opportunity at all (already played in this
@@ -1660,7 +1744,15 @@ function create(options){
           src.onended = function () { settled = true; clearDefer(); release(); };
           state.clipSources.push(src);
           if (dominant) dominantSources.push(src);
+          var startClock = audioClock();
           src.start();
+          watchStartedSong(startClock, {
+            live: function () { return !settled && current === handle; },
+            stop: function () { try { src.stop(); } catch (e) {} },
+            settle: function () {
+              settled = true; clearDefer(); release();
+            }
+          });
           resolveAttempt(true);
         } catch (e) {
           src = null;
