@@ -210,7 +210,7 @@ async function main() {
     await settle();
     eq(doc.getElementById('encounter').hidden, false, 'the exercise is dealt at the visit exit');
     eq(doc.getElementById('eq-prompt').textContent, 'Tap circle', 'the first shape is Circle; the ONE-LINE prompt reads Tap + name, no period'); eq(doc.querySelector('#eq-prompt use').getAttribute('href'), '#lt-controls-point-up', 'find-shape: the point-up icon stands before the word Tap');
-    ok(doc.getElementById('shape-prompt') === null && doc.getElementById('eq-prompt').getAttribute('aria-label') === 'Tap circle' && doc.querySelectorAll('#sq-string .sq-string-item').length === 7 && doc.querySelectorAll('#sq-string-display .sq-string-item').length === 0, 'no second prompt line; the string stands in the bar only');
+    ok(doc.getElementById('shape-prompt') === null && doc.getElementById('eq-prompt').getAttribute('aria-label') === 'Tap circle' && doc.querySelectorAll('#sq-string .sq-string-item').length === 12 && doc.querySelectorAll('#sq-string-display .sq-string-item').length === 0, 'no second prompt line; the scatter stands in the bar only');
     eq(choices(doc).length, 3, 'three shape choices stand');
     ok(choices(doc).some((b) => b.dataset.shapeId === 'circle'), 'the target is among the choices');
     ok(!choices(doc).some((b) => b.dataset.shapeId === 'oval'), 'the rival Oval is absent before its introduction');

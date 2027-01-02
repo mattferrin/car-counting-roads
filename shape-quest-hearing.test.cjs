@@ -326,21 +326,26 @@ async function settledBoard(rec, tapFn, btns, pulseBtn, label) {
   eq(rec.pops(), popsBefore, label + ': settled taps speak names, never pop');
 }
 
-/* The shape string in the asking state: seven items in the
- * direction's host, the other host empty, and no copy carries
- * an accessible name. The settled state (after the correct
- * submit) must render prompt and string exactly as asking
- * did — the 2026-12-31 device photos showed the prompt jump
- * left once the celebration banner stood. */
+/* The shape scatter in the asking state: twelve items in
+ * the direction's host, the other host empty, and no copy
+ * carries an accessible name. (Landing items wear the same
+ * item class, so this count also holds at the settled
+ * state.) The settled state (after the correct submit)
+ * must render the prompt exactly as asking did — the
+ * 2026-12-31 device photos showed the prompt jump left
+ * once the celebration banner stood. */
 function stringStands(doc, hostSel, label) {
   const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
-  ok(doc.querySelectorAll(hostSel + ' .sq-string-item').length === 7 &&
+  ok(doc.querySelectorAll(hostSel + ' .sq-string-item').length === 12 &&
     doc.querySelectorAll(other + ' .sq-string-item').length === 0,
-    label + ': the shape string stands in its own host only');
+    label + ': the shape scatter stands in its own host only');
   ok([...doc.querySelectorAll(hostSel + ' .sq-string-item')].every((it) => {
     const svg = it.querySelector('svg');
     return svg && !svg.getAttribute('aria-label') && !svg.getAttribute('role');
-  }), label + ': string copies carry no accessible name');
+  }), label + ': scatter copies carry no accessible name');
+  ok([...doc.querySelectorAll(hostSel + ' .sq-string-item')].every((it) =>
+    it.tagName === 'SPAN'),
+    label + ': scatter items are plain spans — decoration, never controls');
 }
 
 /* The one-line find-shape prompt, identical in the asking
@@ -357,32 +362,36 @@ function promptStands(doc, label) {
   stringStands(doc, '#sq-string', label);
 }
 
-/* The landing sprinkle, standing after the correct submit:
- * seven GRAY CIRCLE items in the direction's own host (never
- * the target's glyph — for a non-circle target the glyph must
- * still be the circle's), each declaring a gray shade, the
- * other host empty. */
+/* The landing flourish, standing after the correct submit:
+ * twelve items of the ANSWERED shape in the direction's own
+ * host (Matt, 2027-01-01: the flourish carries the shape the
+ * child just answered — for a non-circle target the glyph
+ * must be the target's own, the pictured shape's glyph),
+ * each declaring a shade of the shapes' gold, the other
+ * host empty. The circles this replaces (2026-12-31) were
+ * pinned here as neutral gray stand-ins; that pin is
+ * superseded by the same ruling that changed the code. */
 function landingStands(doc, hostSel, label) {
   const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
   const items = [...doc.querySelectorAll(hostSel + ' .sq-landing-item')];
-  eq(items.length, 7, label + ': the landing sprinkle stands seven circles in its host');
+  eq(items.length, 12, label + ': the landing flourish stands twelve items in its host');
   eq(doc.querySelectorAll(other + ' .sq-string-item').length, 0,
     label + ': the other host stands empty at landing');
   const paths = items.map((it) => it.querySelector('svg path').getAttribute('d'));
   ok(paths.every((p) => p === paths[0]),
-    label + ': every landing item carries the one circle glyph');
+    label + ': every landing item carries the one answered glyph');
   const art = doc.querySelector('#display-art svg path');
-  ok(!art || art.getAttribute('d') !== paths[0] || hostSel === '#sq-string',
-    label + ': the landing glyph is the neutral circle, not the pictured target');
+  ok(art && art.getAttribute('d') === paths[0],
+    label + ': the landing glyph IS the answered shape, the pictured target itself');
   ok(items.every((it) => /^#[0-9a-f]{6}$/i.test(it.style.getPropertyValue('--sqfill')) &&
     it.querySelector('svg path')),
-    label + ': every landing circle declares a gray shade');
+    label + ': every landing item declares a gold shade');
   ok(items.every((it) => {
     const fills = it.style.getPropertyValue('--sqfill');
     const n = parseInt(fills.slice(1), 16);
     const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    return Math.max(r, g, b) - Math.min(r, g, b) <= 16;
-  }), label + ': every landing shade is a true gray');
+    return r - b > 30 && r >= g && g >= b;
+  }), label + ': every landing shade is a warm gold, never a gray');
 }
 
 /* Direction A (find-shape), Circle: the prompt speaks the
@@ -428,8 +437,7 @@ async function hearingFindShape() {
   ok(w1.classList.contains('sq-preview'), 'find-shape: the tap stands its preview');
   await tap(w1, 'find-shape: the same choice tapped again');
   await tap(target, 'find-shape: the target tap');
-  ok(target.classList.contains('sq-preview') && !w1.classList.contains('sq-preview'),
-    'find-shape: the preview moves with the tap');
+  ok(target.classList.contains('sq-preview') && !w1.classList.contains('sq-preview'), 'find-shape: the preview moves with the tap');
   await tap(w1, 'find-shape: swapping back');
   eq(correct.length, 0, 'find-shape: taps alone earn no response');
   /* The wrong submit speaks the name once — and no pop. */
@@ -440,12 +448,13 @@ async function hearingFindShape() {
   await spentRetaps(rec, (b, l) => tapSpentSpeaks(rec, b, l), w1, 'find-shape: a spent card');
   /* The others keep popping; a spent tap steals no preview. */
   await tap(w2, 'find-shape: another choice after the spend');
-  ok(w2.classList.contains('sq-preview') && !doc.getElementById('submit-row').hidden,
-    'find-shape: the live choice previews and arms the ✓');
+  ok(w2.classList.contains('sq-preview') && !doc.getElementById('submit-row').hidden, 'find-shape: the live choice previews and arms the ✓');
   await tapSpentSpeaks(rec, w1, 'find-shape: the spent card beside a standing preview');
-  ok(w2.classList.contains('sq-preview'),
-    'find-shape: the spent tap leaves the standing preview alone');
+  ok(w2.classList.contains('sq-preview'), 'find-shape: the spent tap leaves the standing preview alone');
   await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
+  /* A wrong submit earns NO flourish — it is the correct answer's alone. */
+  eq(doc.querySelectorAll('.sq-landing-item').length, 0, 'find-shape: wrong submits sprinkle nothing — no landing items stand');
+  stringStands(doc, '#sq-string', 'find-shape after wrong submits');
   await completes(rec, tap, target, 'find-shape');
   promptStands(doc, 'find-shape settled'); landingStands(doc, '#sq-string', 'find-shape settled');
   /* After the answer the tiles speak their names, spent cards included. */
@@ -543,7 +552,12 @@ function promptContracts() {
   ok(controllerSrc.includes('createShapeString'), 'the string is built by the one slot-table builder (shape-stage.js)');
   ok(/\.sq-fill\s*\{[^}]*var\(--sqfill/.test(css) && css.includes('@keyframes sq-sprinkle') &&
     /\.sq-landing-item\s*\{[^}]*animation:\s*sq-sprinkle/.test(css),
-    'the landing sprinkle: per-item gray shades through --sqfill, one gentle keyframed settle');
+    'the landing flourish: per-item gold shades through --sqfill, one gentle keyframed settle');
+  ok(controllerSrc.includes('shapeString.landing(cur.dir, cur.shape)') &&
+    !controllerSrc.includes("Bank.shape('circle')"),
+    'the flourish payload is the answered shape itself — no neutral stand-in is dealt');
+  ok(/\.sq-string-item svg\s*\{[^}]*transform:\s*rotate\(var\(--sqrot/.test(css),
+    'the scatter turn rides the item svg (--sqrot), where the landing transform animation cannot eat it');
 }
 
 /* The string's uniform rule: the slot layout is identical
@@ -562,8 +576,18 @@ async function stringUniformity() {
   };
   const circle = await layout('circle');
   const square = await layout('square');
-  ok(circle.styles.join('|') === square.styles.join('|'), 'string uniformity: two targets share the exact slot layout');
-  ok(circle.glyphs.join() !== square.glyphs.join(), 'string uniformity: only the glyph differs between targets');
+  const pentagon = await layout('pentagon');
+  ok(circle.styles.join('|') === square.styles.join('|') &&
+    square.styles.join('|') === pentagon.styles.join('|'),
+    'string uniformity: three targets share the exact slot layout');
+  ok(circle.glyphs.join() !== square.glyphs.join() &&
+    square.glyphs.join() !== pentagon.glyphs.join() &&
+    circle.glyphs.join() !== pentagon.glyphs.join(),
+    'string uniformity: only the glyph differs between targets');
+  [circle, square, pentagon].forEach((drive, i) => {
+    ok(drive.glyphs.every((g) => g === drive.glyphs[0]),
+      'string uniformity: drive ' + (i + 1) + ' scatters the asked shape\'s glyph and no other shape\'s');
+  });
 }
 
 (async () => { promptContracts(); clipInventory(); await stringUniformity(); await hearingFindShape(); await hearingFindName();
