@@ -1,80 +1,65 @@
 /* Shape Solve — page controller.
  *
- * A first-class Solve page: shapes as the subject, declared to the
- * shared machinery the way Count Solve declares numbers. The page
- * wears the app's own chrome, presents its question in the shared
- * equation bar and celebrates through the shared QuestCelebration
- * system (word-quest-celebration.js via solve-party.js) — nothing
- * here has a song, celebration or speech channel of its own.
- * Speech goes through the one Shapes door (shapes-voices.js:
- * canonical clips or silence, never a device voice), and the first
- * question waits behind the shared framing gate (solve-framing.js).
+ * A first-class Solve page: shapes as the subject, declared to the shared machinery the way
+ * Count Solve declares numbers. The page wears the app's own chrome, presents its question in
+ * the shared equation bar and celebrates through the shared QuestCelebration system
+ * (word-quest-celebration.js via solve-party.js) — nothing here has a song, celebration or
+ * speech channel of its own. Speech goes through the one Shapes door (shapes-voices.js:
+ * canonical clips or silence, never a device voice), and the first question waits behind the
+ * shared framing gate (solve-framing.js).
  *
- * The two directions: find-shape (A) — the prompt speaks the
- * sentence "Tap <name>." and shows ONE written line, "Tap <name>"
- * (no period on screen or in its aria-label — the sentence lives
- * in the spoken clips); three choices appear: target, true rival,
- * one other, drawn only from shapes already introduced.
- * find-name (B) — the shape is shown unnamed; the prompt speaks
- * "Tap the name.", shows "Tap the name"; three NAME CHIPS appear, carrying
- * name text only, never shape artwork (artwork would give the answer away).
+ * The two directions: find-shape (A) — the prompt speaks the sentence "Tap <name>." and shows
+ * ONE written line, "Tap <name>" (no period on screen or in its aria-label — the sentence lives
+ * in the spoken clips); three choices appear: target, true rival, one other, drawn only from
+ * shapes already introduced. find-name (B) — the shape is shown unnamed; the prompt speaks
+ * "Tap the name.", shows "Tap the name"; three NAME CHIPS appear, carrying name text only,
+ * never shape artwork (artwork would give the answer away).
  *
- * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, #312's model applied
- * here the same day): TAPS NEVER ANSWER, in either direction. A
- * tap only HEARS (its per-direction answer, below) and stands the
- * item as a faint/dashed PREVIEW, freely changeable. Only the ✓
- * button commits, through the shared submit door
- * (reading-submit.js's button factory; the ✓ shows only while a
- * preview stands). Praise, the wrong-pick response and scoring run
- * ONLY on the first submit: the rotation's signal is the first
- * SUBMIT, never a tap.
+ * THE SEPARATE-SUBMIT MODEL (Matt, 2026-12-30, #312's model applied here the same day): TAPS
+ * NEVER ANSWER, in either direction. A tap only HEARS (its per-direction answer, below) and
+ * stands the item as a faint/dashed PREVIEW, freely changeable. Only the ✓ button commits,
+ * through the shared submit door (reading-submit.js's button factory; the ✓ shows only while
+ * a preview stands). Praise, the wrong-pick response and scoring run ONLY on the first
+ * submit: the rotation's signal is the first SUBMIT, never a tap.
  *
- * WHO SPEAKS THE NAME (Matt's settled decision, 2026-12-31,
- * superseding the hearing-never-ends reading shipped the day
- * before): exactly one side per direction may speak a shape's
- * name. Matt's catch: in find-shape BOTH the prompt and every
- * choice tap spoke it, so the child could match sounds instead of
- * recognising shapes. In FIND-SHAPE the name is the PROMPT's alone
- * — the prompt's spoken line, on arrival and on Hear again — and
- * a choice tap speaks NO name: it answers with the door's one
- * identical non-verbal pop and a brief outline pulse on the tapped
- * card, target, rivals and spent alike — the recorded, named
- * EXCEPTION to hearing-never-ends, this direction only: no tap is
- * ever dead, but the name is not a tap's to speak here. In
- * FIND-NAME the rule flips with the direction and
- * hearing-never-ends stands whole: a chip tap speaks the chip's
- * name on every tap; the prompt speaks only "Tap the name".
+ * CHECK-STAYS (Matt, 2027-01-01): a submitted pick KEEPS its check. The live ✓ is consumed by
+ * the submit, but the seat (shape-stage.js) paints a settled mark — the ✓'s glyph, greyed and
+ * quieter, pure paint, never a control — under every submitted pick (a wrong submit's spent
+ * pick, and the target at the completion), in both directions, for as long as its tile stands.
+ * Word decoding's settled chip mark is the register; the settledIds derivation is the source.
  *
- * A wrong SUBMIT follows the shared Count rule (post-#294): the
- * submitted shape's own name speaks once, and nothing else. The
- * preview is consumed, AND the submitted item is SPENT for the
- * exercise — the shared submit ledger's exclusion
- * (solve-submit-ledger.js): marked spent (the `locked` class,
- * greyed — Word's spent face), never previewable or submittable
- * again by any path. But spent is unsubmittable only, never
- * unanswerable or unclickable (HEARING NEVER ENDS, Matt,
- * 2026-12-30): the item is NOT disabled, and every later tap on
- * it is answered again — the chip's name in find-name, the pop
- * and pulse in find-shape. Preview taps BEFORE any submit stay
- * unlimited — only a wrong submit spends. Praise ("Good job!
- * You're right.") belongs to the correct submit alone, and its
- * sequence — praise, then the shape's chant, whole -> counted ->
- * whole while the outline traces one side per number — is the one
- * result the tap-result lock holds for.
+ * WHO SPEAKS THE NAME (Matt's settled decision, 2026-12-31, superseding the hearing-never-ends
+ * reading shipped the day before): exactly one side per direction may speak a shape's name.
+ * Matt's catch: in find-shape BOTH the prompt and every choice tap spoke it, so the child could
+ * match sounds instead of recognising shapes. In FIND-SHAPE the name is the PROMPT's alone — the
+ * prompt's spoken line, on arrival and on Hear again — and a choice tap speaks NO name: it
+ * answers with the door's one identical non-verbal pop and a brief outline pulse on the tapped
+ * card, target, rivals and spent alike — the recorded, named EXCEPTION to hearing-never-ends,
+ * this direction only: no tap is ever dead, but the name is not a tap's to speak here. In
+ * FIND-NAME the rule flips with the direction and hearing-never-ends stands whole: a chip tap
+ * speaks the chip's name on every tap; the prompt speaks only "Tap the name".
  *
- * AFTER THE ANSWER (Matt, 2026-12-31, from his Drop 6
- * play): the one-side rule protects the name only while
- * it is unknown. Once the correct submit settles the
- * exercise, the name is the lesson's content — so every
- * post-correct tap, during the celebration and for as
- * long as the tiles remain, speaks the tapped shape's
- * name (cards pulse too): memorisation, hearing-never-
- * ends' post-answer form. Nothing else changes — no
- * preview, no ✓ arm, no re-score, the advance stands — and pre-answer taps are untouched.
- * The pattern step is the shared session's, hosted exactly as Count
- * Solve hosts it (shape-quest-pattern.js over solve-pattern-host.js).
- * The entry model is Count Solve's: the page boots on any arrival —
- * a state link seeds its session, a Solve plan arrival plays its
+ * A wrong SUBMIT follows the shared Count rule (post-#294): the submitted shape's own name
+ * speaks once, and nothing else. The preview is consumed, AND the submitted item is SPENT for
+ * the exercise — the shared submit ledger's exclusion (solve-submit-ledger.js): marked spent
+ * (the `locked` class, greyed — Word's spent face), never previewable or submittable again by
+ * any path. But spent is unsubmittable only, never unanswerable or unclickable (HEARING NEVER
+ * ENDS, Matt, 2026-12-30): the item is NOT disabled, and every later tap on it is answered
+ * again — the chip's name in find-name, the pop and pulse in find-shape. Preview taps BEFORE
+ * any submit stay unlimited — only a wrong submit spends. Praise ("Good job! You're right.")
+ * belongs to the correct submit alone, and its sequence — praise, then the shape's chant,
+ * whole -> counted -> whole while the outline traces one side per number — is the one result
+ * the tap-result lock holds for.
+ *
+ * AFTER THE ANSWER (Matt, 2026-12-31, from his Drop 6 play): the one-side rule protects the
+ * name only while it is unknown. Once the correct submit settles the exercise, the name is the
+ * lesson's content — so every post-correct tap, during the celebration and for as long as the
+ * tiles remain, speaks the tapped shape's name (cards pulse too): memorisation, hearing-never-
+ * ends' post-answer form. Nothing else changes — no preview, no ✓ arm, no re-score, the
+ * advance stands — and pre-answer taps are untouched.
+ * The pattern step is the shared session's, hosted exactly as Count Solve hosts it
+ * (shape-quest-pattern.js over solve-pattern-host.js). The entry model is Count Solve's: the
+ * page boots on any arrival — a state link seeds its session, a Solve plan arrival plays its
  * plan turn, anything else plays the ordinary session. No flag.
  */
 (function () {
@@ -320,7 +305,19 @@
     $: $,
     previewId: function () { return cur && cur.preview ? cur.preview.id : null; },
     rowHidden: function () { return $('submit-row').hidden; },
-    choiceEl: choiceEl
+    choiceEl: choiceEl,
+    /* The settled picks (check-stays): every ledger-spent id on
+     * the live board, plus the target once the encounter
+     * completes — derived from the board at every seat sync. */
+    settledIds: function () {
+      if (!cur) return [];
+      var ids = Array.prototype.map.call(
+        document.querySelectorAll('.sq-choice, .sq-chip'),
+        function (b) { return b.dataset.shapeId; })
+        .filter(function (id) { return ledger().excluded(id); });
+      if (cur.complete) ids.push(cur.id);
+      return ids;
+    }
   }) : null;
   function syncSubmit() {
     if (submitButton) submitButton.sync();
@@ -486,6 +483,7 @@
     cur.clean = false;
     ledger().recordWrong(id); // spent: the state sync paints its face
     syncChoiceStates();
+    syncSubmit(); // the spent pick's settled check lands in the submit's own frame
     speakItemName(id);
   }
 

@@ -446,6 +446,15 @@ body.startup-blocked .page{visibility:hidden}
             <svg class="sq-submit-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg>
           </button>
         </div>
+        <!-- The settled checks (Matt's check-stays principle,
+             2027-01-01): the seat module (shape-stage.js) deals
+             pure-paint marks into this row — one greyed, quieter
+             check seated under each SUBMITTED pick, standing for
+             as long as its tile stands, in both outcomes. Never
+             controls: the marks are aria-hidden spans with
+             pointer-events none. The row stands only while a
+             mark stands in it — never an empty shell. -->
+        <div class="sq-settled-row" id="settled-row" hidden aria-hidden="true"></div>
       </div>
     </section>
     <div class="caption-bar" id="captions" aria-live="polite"></div>

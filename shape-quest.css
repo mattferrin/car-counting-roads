@@ -261,6 +261,32 @@
 }
 .sq-submit-icon { width: 36px; height: 36px; }
 
+/* ---- the settled checks (Matt's check-stays principle,
+ * 2027-01-01) ----
+ * The row stands in the submit row's band, directly under
+ * the choices, only while a mark stands in it (the seat
+ * module derives its hidden flag from the marks it deals —
+ * never an empty shell). A mark is the ✓'s own glyph in
+ * the ✓'s own footprint, in its settled dress: the neutral
+ * control line at half strength — greyed, quieter, no
+ * plate, no border, no ring, no glow (the ready face's
+ * green is the live submit's alone; the solid ring is the
+ * correct answer's alone). Pure paint, like Word
+ * decoding's settled chip mark: pointer-events none,
+ * aria-hidden in the markup — the picked tile remains the
+ * only thing a tap can land on, and the mark invites
+ * nothing. It travels by transform alone, on the ✓'s own
+ * timing, seated by the same measured seat. */
+.sq-settled-row { display: flex; justify-content: center; margin-top: 14px; }
+.sq-settled-row[hidden] { display: none; }
+.sq-settled-mark {
+  width: 84px; height: 64px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--mh-control-line); opacity: .5;
+  pointer-events: none; transition: transform .18s ease;
+}
+.sq-settled-mark-icon { width: 36px; height: 36px; }
+
 /* The correct submit while its result plays: an outline in
  * the focus colour, the cq-result treatment — the face
  * itself never repaints. */
@@ -271,6 +297,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sq-seg, .sq-point, .sq-submit { transition: none; }
+  .sq-seg, .sq-point, .sq-submit, .sq-settled-mark { transition: none; }
   .sq-choice.sq-tap-pulse { animation: none; }
 }
