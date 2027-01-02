@@ -83,11 +83,9 @@ async function solveBoard(t, label) {
 
 async function toPatternScreen(t, label) {
   const d = t.d;
-  await drive(t, () => {
-    const r = d.querySelector('#review-next');
-    return r && !r.hidden && !r.disabled;
-  }, 'review Next ready (' + label + ')');
-  d.querySelector('#review-next').click(); await flush();
+  /* One post-win screen (2027-01-02): the settled win screen
+   * IS the pattern screen — the palette stands on it when
+   * the celebration settles; no review-Next ferry. */
   await drive(t, () =>
     d.body.classList.contains('pattern-entry') &&
     !!d.querySelector('.pattern-play-choice'),

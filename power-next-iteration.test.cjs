@@ -252,11 +252,9 @@ async function guess38(game) {
   await waitFor(() => d.body.dataset.phase === 'complete');
 }
 async function toPatternScreen(game) {
-  await waitFor(() => {
-    const r = game.d.querySelector('#review-next');
-    return r && !r.hidden && !r.disabled;
-  });
-  game.d.querySelector('#review-next').click();
+  /* One post-win screen (2027-01-02): the settled win screen
+   * IS the pattern screen — the palette stands on it when
+   * the celebration settles; no review-Next ferry. */
   await waitFor(() => game.d.body.classList.contains('pattern-entry'));
 }
 

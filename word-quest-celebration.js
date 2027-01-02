@@ -222,6 +222,9 @@
       singStopSpeech: function () {
         if (deps.stopSpeech) deps.stopSpeech();
       },
+      /* One post-win screen (2027-01-02): the second song's doors. */
+      celebrationSelectionSong: deps.celebrationSelectionSong || null,
+      celebrationSelectionActive: deps.celebrationSelectionActive || null,
       reducedMotion: deps.reducedMotion,
       seed: 7
     });
@@ -446,6 +449,11 @@
       nextBtn.classList.remove('show');
     }
 
+    function retireStage() { songInterrupted = true;
+      if (celebration) celebration.cancel(); if (fallbackCelebration) { fallbackCelebration.cancel(); fallbackCelebration = null; } }
+    function presentationDone() { return celebration && celebration.done ? celebration.done() : Promise.resolve(); }
+    function seatStands() { return !!(celebration && celebration.hasSing && celebration.hasSing()); }
+
     var songDoor = createSongDoor(transport, deps);
     var playOpening = songDoor.playOpening, playOpeningFresh = songDoor.playOpeningFresh,
       openingAttempt = songDoor.openingAttempt, openingPlaying = songDoor.openingPlaying,
@@ -467,7 +475,7 @@
       transport.warmLookAgain();
     }
 
-    return { present: present, cancel: cancel, cancelAudio: cancelAudio, scopeExercise: scopeExercise,
+    return { present: present, cancel: cancel, cancelAudio: cancelAudio, scopeExercise: scopeExercise, done: presentationDone, hasSing: seatStands, retireStage: retireStage,
       playOpening: playOpening, playOpeningFresh: playOpeningFresh, openingAttempt: openingAttempt,
       openingPlaying: openingPlaying, fadeOpening: fadeOpening, songLoaded: songLoaded, celebrationSongLoaded: celebrationSongLoaded, openingClock: openingClock, unlockAudio: unlockAudio, resetAudio: resetAudio, fadeMusic: fadeMusic, warmJingles: warmJingles };
   }

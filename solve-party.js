@@ -84,6 +84,63 @@
       root.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
+  /* One post-win screen (2027-01-02): the celebration
+   * seat's second face, built here once for every subject
+   * page — the pattern visit's opening song, served through
+   * the host's own doors once the merged visit stands on
+   * the party's screen. The page hands over only its host
+   * getter (deps.patternHost); the doors read it at call
+   * time, exactly as the pages' own closures did. */
+  function selectionSong(getHost) {
+    return {
+      playing: function () {
+        var host = getHost();
+        return !!(host && host.visitSongPlaying());
+      },
+      start: function () {
+        var host = getHost();
+        if (host) host.attemptVisitSong();
+      },
+      stop: function () {
+        var host = getHost();
+        if (host) host.stopVisitSong();
+      }
+    };
+  }
+  function selectionActive(getHost) {
+    return function () {
+      var host = getHost();
+      return !!(host && host.mergedVisit && host.mergedVisit());
+    };
+  }
+
+  /* The settle watcher (one post-win screen, Matt,
+   * 2027-01-02): when the party's presentation settles
+   * (performance + song done), an owed pattern visit
+   * stands IN the party's banner — the stage retires, the
+   * page steps its encounter aside (deps.settleAside, the
+   * same steps its Next handler's manual presentVisit
+   * takes), and the visit's opening-song attempt fires as
+   * the selection lands. One Next on this screen then
+   * deals. A Next tap during the party keeps the manual
+   * path; the watcher finds the visit already standing,
+   * or none due, and does nothing. The token (the
+   * caller's state slot) supersedes a watcher whose party
+   * was advanced past before it settled. */
+  function armSettleWatch(party, deps, state) {
+    var token = ++state.token;
+    if (!party.done) return;
+    party.done().then(function () {
+      if (token !== state.token) return;
+      var host = deps.patternHost && deps.patternHost();
+      if (!host || !host.visitDueNow || !host.visitDueNow() ||
+          host.inVisit()) return;
+      party.retireStage();
+      if (!host.presentVisit()) return;
+      if (deps.settleAside) deps.settleAside();
+    });
+  }
+
   function create(deps) {
     var party = root.WordQuestCelebration.create({
       banner: deps.banner, cheer: deps.cheer, next: deps.next,
@@ -107,6 +164,9 @@
        * Hear again cancel each other), the same stopper
        * the exit duties below already run. */
       stopSpeech: deps.stopSpeech,
+      /* One post-win screen (2027-01-02): the selection-song doors. */
+      celebrationSelectionSong: deps.patternHost ? selectionSong(deps.patternHost) : null,
+      celebrationSelectionActive: deps.patternHost ? selectionActive(deps.patternHost) : null,
       theme: currentTheme, reducedMotion: reducedMotion
     });
     root.addEventListener('pagehide', function () {
@@ -169,9 +229,11 @@
         else done(false);
       } catch (e) { done(true); }
     }
+    var settleState = { token: 0 };
     return { party: party, currentTheme: currentTheme,
       reducedMotion: reducedMotion,
       celebrateCommitted: celebrateCommitted,
+      watchPartySettle: function () { armSettleWatch(party, deps, settleState); },
       hideCelebration: function () { party.cancel(); } };
   }
 

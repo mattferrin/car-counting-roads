@@ -196,7 +196,11 @@ function wiringPins() {
  * pinned so it cannot regress; (a) with the song stopped,
  * a Hear again replay sounds, and a party Sing tap stops
  * EVERY sounding speech source at once and starts the
- * song again — the direction this fix adds. */
+ * seat's song — the direction this fix adds. On the merged
+ * post-win screen (one-post-win-screen), stopping the
+ * party song settles the screen and the seat takes the
+ * opening song, so the (a) tap starts THAT song; the
+ * preemption it proves is unchanged. */
 const { FakeAudioContext, fakeFetch } =
   require('./test-helpers/count-fake-audio.cjs');
 const H = require('./test-helpers/sing-suite-helpers.cjs');
@@ -282,8 +286,8 @@ async function countPartyPins() {
     await until(() => H.liveOf(H.speechSources(from)).length >= 1,
       'count (a): the Hear again replay sounds');
     sing.click();
-    await until(() => H.liveOf(H.closingOf(from)).length === 1,
-      'count (a): the Sing tap starts the song again');
+    await until(() => H.liveOf(H.openingOf(from)).length === 1,
+      'count (a): the Sing tap starts the opening song');
     eq(H.liveOf(H.speechSources(from)).length, 0,
       'count (a): every sounding speech source stops at the Sing tap');
     dom.window.close();
@@ -320,6 +324,8 @@ function bootWordPage() {
 const isSpeechSrc = (s) => s.buffer && /audio\/(girl|boy)\//.test(s.buffer.__url);
 const isClosingSrc = (s) => s.buffer && /look-again/.test(s.buffer.__url);
 const liveClosing = (sources) => sources.filter((s) => isClosingSrc(s) && !s.stopped);
+const isOpeningSrc = (s) => s.buffer && /lets-find-out-why/.test(s.buffer.__url);
+const liveOpening = (sources) => sources.filter((s) => isOpeningSrc(s) && !s.stopped);
 /* The party presents while the completion chain's tail
  * is still stepping, and the replay lock is held until
  * it settles: a Hear again tap lands only once the page
@@ -414,8 +420,8 @@ async function wordPartyPins() {
       'word (a): the Hear again replay sounds');
     const sounding = sources.slice(mark).filter(isSpeechSrc);
     sing.click();
-    await until(() => liveClosing(sources).length === 1,
-      'word (a): the Sing tap starts the song again');
+    await until(() => liveOpening(sources).length === 1,
+      'word (a): the Sing tap starts the opening song');
     ok(sounding.every((s) => s.stopped),
       'word (a): the sounding speech clip stops at the Sing tap');
     await sleep(900);
@@ -522,8 +528,8 @@ async function shapePartyPins() {
     await until(() => liveShapeSpeech(from).length >= 1,
       'shapes (a): the Hear again replay sounds');
     sing.click();
-    await until(() => H.liveOf(H.closingOf(from)).length === 1,
-      'shapes (a): the Sing tap starts the song again');
+    await until(() => H.liveOf(H.openingOf(from)).length === 1,
+      'shapes (a): the Sing tap starts the opening song');
     eq(liveShapeSpeech(from).length, 0,
       'shapes (a): every sounding speech source stops at the Sing tap');
     dom.window.close();

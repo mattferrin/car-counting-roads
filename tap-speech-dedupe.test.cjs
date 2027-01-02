@@ -349,7 +349,7 @@ const eq = (a, b, msg) => { assert.equal(a, b, msg); checks++; };
       'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js',
       'celebration-fallback.js', 'quest-celebration.js',
       'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js',
-      'solve-stage.js', 'word-stage.js', 'word-quest.js']
+      'solve-stage.js', 'word-stage.js', 'word-equation.js', 'word-quest.js']
       .map(f => read(f));
     const started = [];
     class WordCtx {

@@ -117,6 +117,7 @@
       patternSpeechStop: function () {
         if (deps.stopSpeech) deps.stopSpeech();
       },
+      visitSingCovered: hostHooks.visitSingCovered,
       /* The strip Undo's return visit, hosted: presenting
        * the visit is the binding's own entry — the same
        * contract the Solve controllers fulfil through
@@ -169,6 +170,14 @@
       host = createHost(deps, {
         returnAvailable: function () {
           return !!(deps.returnAvailable && deps.returnAvailable());
+        },
+        /* One post-win screen (2027-01-02): on the merged
+         * screen the page's celebration seat serves the
+         * opening song, so the visit's own Sing stands
+         * down there — the page states the cover. */
+        visitSingCovered: function () {
+          return !!(deps.celebrationSeatCovers &&
+            deps.celebrationSeatCovers());
         },
         /* PowerOfTen has already set the stash aside and
          * planned the return visit; presenting it is the
@@ -286,6 +295,18 @@
     function presentExercise() {
       if (host && host.showPatternStrip) host.showPatternStrip();
     }
+    /* One post-win screen (2027-01-02): the merged-visit and owed-step readings, and the visit song's relay doors. */
+    function mergedVisit() { return state.inVisit && !state.entryVisit && !state.returnVisit; }
+    function visitDueNow() { return state.visitDue; }
+    function attemptVisitSong() {
+      if (host && host.attemptVisitSong) host.attemptVisitSong();
+    }
+    function stopVisitSong() {
+      if (host && host.stopVisitSong) host.stopVisitSong();
+    }
+    function visitSongPlaying() {
+      return !!(host && host.visitSongPlaying && host.visitSongPlaying());
+    }
     return { settle: settle, presentVisit: presentVisit,
       /* Submit beat (Matt, 2026-12-31): see settlePatternSlot. */
       noteCommitted: function () {
@@ -293,6 +314,8 @@
       },
       presentEntryVisit: presentEntryVisit,
       leaveVisit: leaveVisit, presentExercise: presentExercise,
+      mergedVisit: mergedVisit, visitDueNow: visitDueNow, visitSongPlaying: visitSongPlaying,
+      attemptVisitSong: attemptVisitSong, stopVisitSong: stopVisitSong,
       /* The shared session's state, read through the host —
        * subject pages never construct the session key
        * themselves (the key has exactly one owner). */

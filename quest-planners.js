@@ -241,6 +241,19 @@
         return startRequired();
       }
       if (problem) {
+        /* One post-win screen (2027-01-02): a landing whose
+         * leaving screen already carried the pattern pick —
+         * the player confirmed there, and this page's
+         * committed problem is that confirmation's exercise —
+         * deals it at once instead of standing the banner for
+         * a second confirmation. A plain return to a page
+         * with work in progress (no picked landing) keeps
+         * the banner exactly as before: the cut is the
+         * forward case only, told apart by the plan's
+         * picked-exit mark (deps.pickedArrival). */
+        if (deps.pickedArrival && deps.pickedArrival()) {
+          return startRequired();
+        }
         /* No entry board (Matt's transition ruling, 2026-12-30,
          * converting M1): the continuation banner stands over the
          * undealt board — the boot's entry commit releases the

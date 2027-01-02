@@ -151,17 +151,14 @@ async function solveBoard(t, answer, label) {
     ok(s.patternPlay.icons.includes(ROCKET),
       'the standing stash landed in the pattern on the scheduling win');
 
-    /* B: the pattern visit follows the scheduling win. */
-    await drive(t, () => {
-      const r = d.querySelector('#review-next');
-      return r && !r.hidden && !r.disabled;
-    }, 'review next after the scheduling win');
-    ok(true, 'review Next appeared after the scheduling win');
-    d.querySelector('#review-next').click(); await flush();
+    /* B: the pattern visit follows the scheduling win —
+     * on the win's own screen (one post-win screen,
+     * 2027-01-02): the settled win becomes the selection
+     * screen in place; no review Next ferries the player. */
     await drive(t, () =>
       d.body.classList.contains('pattern-entry') &&
       !!d.querySelector('.pattern-play-choice'), 'pattern visit opens');
-    ok(true, 'the pattern visit opened after the scheduling win');
+    ok(true, 'the pattern visit opened on the scheduling win\u2019s screen');
     const pick = d.querySelector('.pattern-play-choice[data-icon="' + ROCKET + '"]');
     ok(!!pick, 'the palette offers the rocket at the visit');
     pick.click(); await flush();

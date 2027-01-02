@@ -313,9 +313,34 @@ async function returnDrive(exit) {
   dom.window.close();
 }
 
+/* ============ 5. the picked landing ============ */
+/* One post-win screen (2027-01-02): a plan arrival whose
+ * leaving screen already carried the pattern pick deals at
+ * once — no entry visit stands on the receiving page. The
+ * plain arrivals above (the drive's first landing, the plan
+ * return) keep their entry visits exactly as before; this
+ * landing differs only by the plan's picked-exit mark. */
+async function pickedLandingDrive() {
+  const plan = planOf(['numbers', 'counting', 'words', 'shapes'], 3,
+    { pendingShapes: true, pickedExit: true });
+  const dom = bootShape('https://mathachoo.com/test/shape-quest.html',
+    { [PLAN_KEY]: JSON.stringify(plan) });
+  const doc = dom.window.document;
+  await settle();
+  ok(!doc.body.classList.contains('pattern-entry'),
+    'picked landing: no entry visit stands on the receiving page');
+  ok(doc.getElementById('eq-prompt').textContent.startsWith('Tap '),
+    'picked landing: the shapes exercise deals at boot (' +
+    doc.getElementById('eq-prompt').textContent + ')');
+  eq(JSON.parse(dom.window.sessionStorage.getItem(PLAN_KEY)).pickedExit,
+    false, 'picked landing: the picked-exit mark is consumed');
+  dom.window.close();
+}
+
 (async () => {
   await doorContract();
   const exit = await exitDrive();
   await returnDrive(exit);
+  await pickedLandingDrive();
   console.log('solve-handoff: ' + checks + ' checks passed');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -282,31 +282,27 @@ async function mathCelebrationSing() {
 async function mathSecondVisitSeat() {
   const { t, doc, stage } = await mathCelebrationWin();
   ok(!!stage, 'Second visit: the win celebration stands');
-  /* The win routes through the arithmetic review: its
-   * Next (the review Next, the banner's visible one) is
-   * the way forward to the returning pattern visit. */
+  /* One post-win screen, merged with the standing-celebration
+   * Sing (2027-01-02): the win settles straight into the
+   * returning pattern visit on its own screen — the review
+   * Next no longer ferries the player to a second screen —
+   * and the merged screen's one Sing is the celebration seat:
+   * it stands immediately before #review-next, and the
+   * visit's own Sing is covered by it. */
   const reviewNext = doc.querySelector('#review-next');
-  for (let i = 0; i < 200 &&
-       !(reviewNext.classList.contains('show') && !reviewNext.hidden); i++) {
-    await t.vt.advance(100); await flush();
-  }
-  ok(reviewNext.classList.contains('show') && !reviewNext.hidden,
-    'Second visit: the review Next stands');
-  reviewNext.click(); await flush();
   await visitStands(t);
   ok(doc.body.classList.contains('pattern-entry'),
-    'Second visit: the pattern visit returns');
-  /* The component re-derives its face on its light poll;
-   * the standing assertion waits for that derivation. */
-  for (let i = 0; i < 60; i++) {
-    const s = visitSing(doc);
-    if (s && !absent(s)) break;
-    await t.vt.advance(50); await flush();
-  }
-  const sing = visitSing(doc);
-  ok(!!sing && !absent(sing), 'Second visit: the visit Sing stands again');
-  eq(sing.nextElementSibling, doc.querySelector('#new-mystery'),
-    'One Sing: on the second visit the Sing still stands immediately before Next');
+    'Second visit: the pattern visit returns on the win’s screen');
+  ok(reviewNext.hidden,
+    'Second visit: the review Next never stands as a ferry');
+  const seat = await seatStanding(t);
+  ok(!!seat && !absent(seat),
+    'Second visit: the celebration seat stands as the merged screen’s one Sing');
+  eq(seat.nextElementSibling, doc.querySelector('#review-next'),
+    'One Sing: the celebration seat stands immediately before #review-next');
+  const covered = visitSing(doc);
+  ok(!covered || absent(covered),
+    'Second visit: the visit Sing is covered by the celebration seat');
   t.close();
 }
 

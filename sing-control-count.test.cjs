@@ -183,14 +183,15 @@ async function countVisitSing() {
 
 /* The celebration seat (Count) — restored by Matt's
  * 2027-01-01 15:05 ruling ("Keep it — stop or replay the
- * party song"): on the subject party screens the party
- * song is the only song the screen has, so the Sing in
- * the standard seat is the PARTY song's — it stands
- * beside Next, wears the Stop face while the party song
- * sounds, a tap stops the song while the party stands,
- * and a tap when stopped replays the party song AND its
- * celebration — the same celebration (replay identity:
- * the re-staged composition is the one that stood). */
+ * party song"): the Sing in the standard seat is the
+ * PARTY song's while the party stands — it stands beside
+ * Next, wears the Stop face while the party song sounds,
+ * and a tap stops the song while the party stands. One
+ * post-win screen (2027-01-02): when the party settles,
+ * the selection stands on the same screen and the seat
+ * becomes the opening song's (the two-song facade), with
+ * the visit's own Sing covered — exactly one Sing on the
+ * merged screen, and its one Next deals. */
 /* Drive a fresh Count page through its visit and exercise
  * to the standing party, its closing song sounding. */
 async function driveToCountParty() {
@@ -253,25 +254,60 @@ async function countCelebrationSing() {
     'Party Sing: the party stands after the stop');
   await until(() => faceOf(sing) === 'quiet', 'Party Sing: the face settles quiet after the stop');
   ok(!absent(celebSingOf(doc)), 'Party Sing: the control stands after a tap-stop');
+  dom.window.close();
+}
 
-  /* Tap again: the party song AND its celebration replay
-   * from the top — the re-staged composition is the one
-   * that stood (replay identity). */
-  const closingsBefore = closingOf(from).length;
+/* One post-win screen (2027-01-02): with the party song
+ * stopped, the party settles into the selection on the
+ * SAME screen — the stage retires, the palette stands in
+ * the banner, the visit's own Sing stands down (covered),
+ * and the seat becomes the opening song's: the selection's
+ * own attempt sounds it, the seat wears Stop for it, a
+ * tap stops it, and a second tap restarts it from the
+ * top. (The party song's own replay during the party —
+ * same composition re-staged — is pinned by
+ * sing-replay-identity and the Word party scenario.) */
+async function countMergedSelectionSing() {
+  const { dom, doc, from } = await driveToCountParty();
+  const sing = celebSingOf(doc);
+  ok(!!sing, 'Merged: the celebration seat stands at the party');
   sing.click();
-  await until(() => closingOf(from).length > closingsBefore &&
-    liveOf(closingOf(from)).length === 1,
-    'Party Sing: the second tap replays the party song from the top');
-  await until(() => {
-    const s = doc.querySelector('#celebrate-banner .qc-stage');
-    return !!s && s.dataset.composition === composition;
-  }, 'Party Sing: the replay re-stages the SAME composition (replay identity)');
-  await until(() => faceOf(celebSingOf(doc)) === 'singing',
-    'Party Sing: the face sings again with the replayed song');
+  await until(() => liveOf(closingOf(from)).length === 0,
+    'Merged: the party song stops, and the settle begins');
+  await until(() => visitStands(doc) &&
+    !!doc.querySelector('.pattern-play-choice'),
+    'Merged: the selection stands on the party screen', 20000);
+  ok(!doc.querySelector('#celebrate-banner .qc-stage'),
+    'Merged: the party stage retired as the selection landed');
+  const standingMerged = [...doc.querySelectorAll('#celebrate-banner .qc-sing')]
+    .filter((b) => !b.classList.contains('qc-sing-absent'));
+  eq(standingMerged.length, 1,
+    'Merged: exactly one Sing stands on the merged screen');
+  eq(standingMerged[0], sing,
+    'Merged: the standing Sing is the celebration seat');
+  ok(absent(singOf(doc)),
+    'Merged: the visit\u2019s own Sing stands down, covered by the seat');
+  await until(() => liveOf(openingOf(from)).length === 1,
+    'Merged: the opening song sounds from the selection\u2019s attempt');
+  await until(() => faceOf(sing) === 'singing',
+    'Merged: the seat wears Stop for the opening song');
+  sing.click();
+  await until(() => liveOf(openingOf(from)).length === 0,
+    'Merged: the seat\u2019s tap stops the opening song');
+  await until(() => faceOf(sing) === 'quiet',
+    'Merged: the seat settles quiet after the stop');
+  const openingsBefore = openingOf(from).length;
+  sing.click();
+  await until(() => openingOf(from).length > openingsBefore &&
+    liveOf(openingOf(from)).length === 1,
+    'Merged: the seat\u2019s second tap restarts the opening song from the top');
+  await until(() => faceOf(sing) === 'singing',
+    'Merged: the face sings again with the restarted opening song');
 
-  /* Next leaves the party for the pattern visit. */
+  /* The merged screen's one Next deals the exercise. */
   doc.getElementById('new-mystery').click();
-  await until(() => visitStands(doc), 'the pattern visit follows the party');
+  await until(() => dom.window.CountingQuest.arrivalState() !== 'none',
+    'Merged: the one Next deals at the merged screen\u2019s exit');
   dom.window.close();
 }
 
@@ -325,10 +361,13 @@ async function countPadTapHardSilence() {
   dom.window.close();
 }
 
-/* The pattern visit's seat on the SECOND visit (Count):
- * after a full round trip — exercise, party, Next — the
- * visit's Sing still stands immediately before Next, not
- * stranded above the shelf. */
+/* The seat on the SECOND visit (Count): after a full
+ * round trip — exercise, party, Next — the visit stands
+ * on the party's own screen (one post-win screen,
+ * 2027-01-02), so the Sing that stands immediately
+ * before Next is the celebration seat serving the
+ * opening song, not stranded above the shelf, and the
+ * visit's own Sing stands down, covered by it. */
 async function countSecondVisitSeat() {
   const from = FakeAudioContext.instances.length;
   const dom = bootCount('https://mathachoo.com/test/count-quest.html', null);
@@ -350,11 +389,15 @@ async function countSecondVisitSeat() {
   await until(() => visitStands(doc), 'the second visit stands');
   /* The component re-derives its face on its light poll;
    * the standing assertion waits for that derivation. */
-  await until(() => { const s = singOf(doc); return !!s && !absent(s); },
-    'Second visit: the visit Sing stands again');
-  const sing = singOf(doc);
-  eq(sing.nextElementSibling, doc.getElementById('new-mystery'),
-    'One Sing: on the second visit the Sing still stands immediately before Next');
+  await until(() => { const s = celebSingOf(doc); return !!s && !absent(s); },
+    'Second visit: the celebration seat stands on the merged screen');
+  const sing = celebSingOf(doc);
+  ok(!!sing.nextElementSibling &&
+    (sing.nextElementSibling.id === 'review-next' ||
+     sing.nextElementSibling.id === 'new-mystery'),
+    'One Sing: on the second visit the seat still stands immediately before the banner\u2019s Next');
+  ok(absent(singOf(doc)),
+    'One Sing: the visit\u2019s own Sing stands down on the merged screen');
   dom.window.close();
 }
 
@@ -433,6 +476,7 @@ async function countFailedNoSing() {
 (async () => {
   await countVisitSing();
   await countCelebrationSing();
+  await countMergedSelectionSing();
   await countPadTapUnmute();
   await countPadTapHardSilence();
   await countSecondVisitSeat();

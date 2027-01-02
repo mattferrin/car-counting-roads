@@ -28,7 +28,7 @@ const AREA = {
     prefixes: [],
     files: [
       'word-quest.html', 'word-quest.css', 'word-quest.js',
-      'word-quest-celebration.js', 'word-quest-pattern.js', 'word-arrival.js', 'word-stage.js', 'reading-words.js',
+      'word-quest-celebration.js', 'word-quest-pattern.js', 'word-arrival.js', 'word-stage.js', 'word-equation.js', 'reading-words.js',
       'reading-rotation.js', 'reading-session.js', 'rotation-progress.js',
       'reading-decode.js', 'reading-guide.js', 'reading-trace.js', 'reading-trace-geometry.js', 'reading-naked.js', 'reading-alpha.js',
       'reading-glyph-centre.js',
@@ -97,6 +97,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'rotation-progress.js', reason: 'word silo subject at the root: the rotation\u2019s durable per-item record (stage and retirement per subject, restored at seed), loaded by all three Solve pages at the slice root path; home here with the rotation engine it serves' },
 { file: 'age-band-scheduler.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subjects (the age presets\u2019 working bands, the three session creators\u2019 band steering, and the durable record\u2019s two-day proof)' },
 { file: 'word-stage.js', reason: 'word silo subject at the root: Word Solve’s Solve Stage wiring + unified handoff (split from word-quest.js at the size cap), loaded by word-quest.html at the slice root path' },
+{ file: 'word-equation.js', reason: 'word silo subject at the root: the Word Solve question renderer — the word as an equation, one renderer for every encounter kind (split from word-quest.js at the size cap), loaded by word-quest.html at the slice root path' },
 { file: 'reading-glyph-centre.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the glyph centring corrections under a stubbed measurement world — the deferred correction must re-measure after an animation, never replay a stale page coordinate: the vanishing final letter at the stage-4 completion, Matt 2027-01-02)' },
 ];
 

@@ -125,7 +125,9 @@
    * anchors (Back, startup recovery). */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); },
+    /* One post-win screen (2027-01-02): the party module's host getter + settle aside. */
+    patternHost: function () { return patternHost; }, settleAside: function () { setEncounterAside(true); }
   });
   var party = solveParty.party;
   var reducedMotion = solveParty.reducedMotion;
@@ -214,6 +216,12 @@
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
     soundToggle: soundToggle,
     stopSpeech: stopSpeech,
+    /* One post-win screen (2027-01-02): the party's seat
+     * covers the merged visit's own Sing. */
+    celebrationSeatCovers: function () {
+      return !!(party.hasSing && party.hasSing()) &&
+        !!(patternHost && patternHost.mergedVisit());
+    },
     /* The strip Undo's return visit (Count's page contract):
      * available while an encounter of this page's own is in
      * progress; leaving it resumes that encounter (Next). */
@@ -266,54 +274,13 @@
   window.ReadingQuest.soundState = function () { return soundToggle.state(); };
   ['statText', 'rotationText', 'logText'].forEach(function (k) { window.ReadingQuest[k] = stateText[k]; });
   /* ---------- the question, as an equation ----------
-   * One renderer for every encounter kind: known letters are
-   * plain spans, the asked-for unit is the dashed ? box (.q),
-   * a completed word reveals its answer in the box
-   * (.q.revealed); boxed spans come from the centring module. */
-  function boxedSpan(cls, text) { return window.ReadingGlyphCentre ? window.ReadingGlyphCentre.boxed(cls, text) : el('span', cls, text); }
-  function revealedSpan(host, u, text) { return window.ReadingGlyphCentre ? window.ReadingGlyphCentre.revealedInto(host, el, boxedSpan, u, text, cur) : boxedSpan('q revealed', text); }
-  function renderEquation(revealed) {
-    var host = $('word-equation');
-    host.textContent = '';
-    if (!cur) return;
-    var target = cur.stage === 5 ? -1 : cur.stage === 4 ? cur.pos
-      : targetPos({ id: cur.id, stage: cur.stage });
-    cur.word.units.forEach(function (u, i) {
-      appendUnitSpan(host, u, i, target, revealed);
-    });
-  /* One unit of the equation: the asked multi-letter unit
-   * renders as per-letter seats (the submit door's
-   * renderer); the asked single letter is the ? box with
-   * the standing preview painted in; a completed word
-   * reveals its answer in the box (a two-letter unit's
-   * reveal boxes its letters separately — revealedSpan,
-   * the FISH ruling); a stage-4 unit still to
-   * come is a box of ?s; anything else stands plain. */
-  function appendUnitSpan(host, u, i, target, revealed) {
-    var filled = cur['filled' + i] || '';
-    if (i === target && !revealed && u.g.length > 1) {
-      window.ReadingSubmit.appendUnitSeats(el, boxedSpan, host, cur, u, filled);
-      return;
-    }
-    var span;
-    if (i === target && !revealed) {
-      span = boxedSpan('q', filled + '?'.repeat(u.g.length - filled.length));
-      if (cur.preview) window.ReadingSubmit.paintPreview(el, span, cur.preview);
-    } else if (i === target && revealed) {
-      span = revealedSpan(host, u, filled || u.g);
-    } else if (cur.stage === 4 && i > cur.pos) {
-      span = boxedSpan('q', '?'.repeat(u.g.length));
-    } else {
-      span = el('span', null, filled || u.g);
-    }
-    host.appendChild(span);
-  }
-
-    host.setAttribute('aria-label', 'Word: ' + cur.word.word +
-      (target >= 0 && !revealed ? ' — find the missing letter' : ''));
-    if (window.ReadingGlyphCentre) window.ReadingGlyphCentre.centreAll(host);
-    if (alpha) alpha.renderLine();
-  }
+   * The renderer lives in word-equation.js (split at the
+   * size cap, in the word-stage.js shape): one renderer for
+   * every encounter kind, bound here to the same local name
+   * so no call site changed. */
+  var renderEquation = window.WordEquation.create({
+    $: $, el: el, cur: function () { return cur; },
+    targetPos: targetPos, alpha: alpha }).render;
 
   /* ---------- normal encounter ---------- */
   function startEncounter(id) {
@@ -530,6 +497,10 @@
     }
     party.fadeMusic();
     presentCelebration(patternCompletion, !!interrupted);
+    /* One post-win screen (2027-01-02): the shared party
+     * module's settle watcher stands the owed visit in
+     * this screen when the party settles. */
+    solveParty.watchPartySettle();
   }
 
   /* The unified handoff lives with the Stage wiring (word-stage.js). */
@@ -575,7 +546,8 @@
     beginArrival: function (openingId) { stage.commitArrival(openingId); },
     soundToggle: soundToggle,
     judgeSound: function (opening, stood) { wordStage.judgeArrivalSound(visitAttempt || opening, stood); },
-    presentEntryVisit: function () { return patternHost && (!!planArrival || session.holdStart) && patternHost.presentEntryVisit(); },
+    /* A picked landing (2027-01-02) deals at once — no entry visit. */
+    presentEntryVisit: function () { return patternHost && (!!planArrival || session.holdStart) && !(planArrival && planArrival.picked) && patternHost.presentEntryVisit(); },
     seatApplies: function () { return !$('encounter').hidden && !!cur && (MODE === 'encoding' || (MODE === 'decoding' && cur.stage === 4 && !cur.done)); },
     locked: function () { return chant.replayLocked(); },
     current: function () { return cur; }, mode: function () { return MODE; },
