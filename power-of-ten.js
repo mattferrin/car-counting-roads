@@ -660,6 +660,15 @@
         unmute: function () {
           if (hooks.patternSongUnmute) hooks.patternSongUnmute();
         },
+        /* The start's speech preemption (Matt, 2027-01-01):
+         * the host's relay of the page's one speech stopper
+         * — a visit Sing start silences a sounding Hear
+         * again replay before the song. Hosts with no
+         * speech door (the arithmetic pages) pass no hook
+         * and the start is as before. */
+        stopSpeech: function () {
+          if (hooks.patternSpeechStop) hooks.patternSpeechStop();
+        },
         active: function () { return patternVisitActive(); }
       });
       bannerButton.before(visitSing);

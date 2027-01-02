@@ -109,6 +109,14 @@
       patternSongUnmute: function () {
         if (deps.songUnmute) deps.songUnmute();
       },
+      /* The visit Sing start's speech preemption (Matt,
+       * 2027-01-01): the page's one speech stopper, relayed
+       * from the page's deps exactly as the visit song's
+       * own doors are — a Sing start silences a sounding
+       * Hear again replay before the song. */
+      patternSpeechStop: function () {
+        if (deps.stopSpeech) deps.stopSpeech();
+      },
       /* The strip Undo's return visit, hosted: presenting
        * the visit is the binding's own entry — the same
        * contract the Solve controllers fulfil through

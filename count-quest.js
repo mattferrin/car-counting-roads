@@ -189,6 +189,7 @@
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
     soundToggle: soundToggle,
+    stopSpeech: stopSpeech,
     /* The strip Undo's return visit: available while one of
      * this page's own exercises is in progress; leaving it
      * resumes this exercise. */
