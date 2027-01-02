@@ -53,14 +53,16 @@
  *   - the hold is bounded by the shared namespace
  *     bound, shortened here the way suites shorten
  *     SolveParty's;
- *   - and the one page friction: Word's tap call
- *     sites pre-bump the chant token the channel's
+ *   - and the page's standing-token discipline
+ *     (adopted 2027-01-02, closing the seam the
+ *     convergence recorded): Word's tap call sites
+ *     once pre-bumped the chant token the channel's
  *     step guard reads as its cut signal, so a
- *     yielded tap's bump ends a multi-clip held
- *     narration at its next clip boundary (the
- *     blend window drive pins it as observed; the
- *     page adopting the standing-token discipline
- *     the other two pages keep is the follow-up).
+ *     yielded tap ended a multi-clip held narration
+ *     at its next clip boundary; the tap entries now
+ *     pass the standing token, like Count's and
+ *     Shapes' pages, and the blend window drive
+ *     pins the blend running out whole past them.
  *
  * Method: the real door and the real letter channel
  * over a fake AudioContext whose sources the suite
@@ -70,8 +72,9 @@
  * so speech is counted at the sources that actually
  * started, by the clip they carry. The page's token
  * discipline is modelled as the page keeps it: every
- * entry call carries a freshly bumped token. Run
- * with NODE_PATH=<jsdom>. */
+ * entry call carries a freshly bumped token, and
+ * tap entries carry the standing one. Run with
+ * NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -129,15 +132,18 @@ function bootDoor(boundMs) {
     return Promise.resolve({
       ok: true, arrayBuffer: () => Promise.resolve(bytes) });
   };
-  /* The page's token discipline, modelled: every new
-   * speech entry carries a freshly bumped token (the
-   * page pre-increments at each call site), and the
-   * door reads the current one through chantToken. */
+  /* The page's token discipline, modelled as the page
+   * keeps it (2027-01-02): a BEGIN carries a freshly
+   * bumped token (T), a TAP entry carries the standing
+   * one (S) — the door reads the current token through
+   * chantToken either way. */
   let tok = 0;
   const door = w.ReadingVoices.create({
     soundOn: () => true, chantToken: () => tok,
+    bumpToken: () => ++tok,
     report: () => {}, onSound: () => {} });
   const T = () => ++tok;
+  const S = () => tok;
   const endOne = async () => {
     const src = live.shift();
     ok(!!src, 'a clip is sounding to end');
@@ -148,7 +154,7 @@ function bootDoor(boundMs) {
     for (let i = 0; i < 100 && sounded.length < n; i++) await tick(5);
     eq(sounded.length >= n, true, 'a clip started sounding');
   };
-  return { w, door, T, sounded, live, endOne, untilSounded };
+  return { w, door, T, S, sounded, live, endOne, untilSounded };
 }
 
 /* The door's own contract, undisturbed: with no tap
@@ -156,9 +162,9 @@ function bootDoor(boundMs) {
  * unit sounds, then the whole word — and settles
  * plainly, and taps speak again after it. */
 async function blendRunsWhole() {
-  const { w, door, T, sounded, endOne, untilSounded } = bootDoor();
+  const { w, door, T, S, sounded, endOne, untilSounded } = bootDoor();
   let letterEnd = null;
-  door.speakLetter(T(), 'sound', 'kuh', null,
+  door.speakLetter(S(), 'sound', 'kuh', null,
     (cut) => { letterEnd = cut; }, null);
   await untilSounded(1);
   ok(/letter-sound-kuh\.mp3$/.test(sounded[0]),
@@ -178,7 +184,7 @@ async function blendRunsWhole() {
   eq(blendCut, false, 'undisturbed: the blend ends plainly, not cut');
   ok(sounded.some((u) => /word-hammer\.mp3$/.test(u)),
     'the blend’s whole word sounded inside the window, uncut');
-  door.speakLetter(T(), 'sound', 'kuh', null, () => {}, null);
+  door.speakLetter(S(), 'sound', 'kuh', null, () => {}, null);
   await untilSounded(sounded.length + 1);
   ok(/letter-sound-kuh\.mp3$/.test(sounded[sounded.length - 1]),
     'after the blend: the same tap speaks again');
@@ -188,22 +194,18 @@ async function blendRunsWhole() {
 /* The window itself: while the blend sounds, the
  * tap entries yield at the door (settling at once,
  * sounding and loading nothing) and a burst queues
- * no backlog. One Word-page friction rides along and
- * is pinned as observed, NOT as desired: the page's
- * tap call sites pre-bump the chant token
- * (word-quest.js), and the channel's step guard
- * reads that token as its cut signal — so a yielded
- * tap's bump still ends the blend at its next clip
- * boundary, silently (the single-clip replay is
- * immune: it has no next boundary). Shape's and
- * Count's pages pass the standing token for taps, so
- * the rule holds end to end there; the Word page
- * adopting the same discipline (tap entries pass the
- * standing token, begins keep their bumps) is the
- * page owner's one-line-per-site follow-up, and this
- * pin flips when it lands. */
+ * no backlog — and the blend runs out WHOLE past
+ * them. That last clause is the page's standing-
+ * token discipline (2027-01-02): the tap entries
+ * carry the token the blend's own begin bumped to,
+ * so the channel's step guard never reads a cut.
+ * (Before the page adopted it, the taps' pre-bump
+ * ended the blend at its next clip boundary — the
+ * seam this drive pinned as friction until it
+ * landed; the single-clip replay was immune either
+ * way, having no next boundary.) */
 async function blendWindowYields() {
-  const { w, door, T, sounded, endOne, untilSounded } = bootDoor();
+  const { w, door, T, S, sounded, endOne, untilSounded } = bootDoor();
   const hammer = w.ReadingWords.wordById('hammer');
   let blendEnds = 0, blendCut = null;
   door.speakBlend(T(), hammer,
@@ -213,22 +215,25 @@ async function blendWindowYields() {
     'the blend opens with its first unit sounding');
 
   let yielded = 0;
-  door.speakLetter(T(), 'sound', 'ah', null, () => { yielded++; }, null);
-  door.speakWord(T(), 'cat', () => { yielded++; }, null, null);
+  door.speakLetter(S(), 'sound', 'ah', null, () => { yielded++; }, null);
+  door.speakWord(S(), 'cat', () => { yielded++; }, null, null);
   for (let i = 0; i < 3; i++) {
-    door.speakLetter(T(), 'name', 'c', null, () => { yielded++; }, null);
+    door.speakLetter(S(), 'name', 'c', null, () => { yielded++; }, null);
   }
   await tick();
   eq(yielded, 5, 'window: every yielded tap settles at once');
   eq(sounded.length, 1, 'window: the yielded taps and the burst sound nothing');
 
-  await endOne(); // the first unit ends; the step guard reads the bumped token
+  await endOne(); // the first unit ends; the step guard reads the standing token
   await tick();
-  eq(blendEnds, 1, 'window: the blend settles its end exactly once');
-  eq(blendCut, true,
-    'friction (page call sites, named in the header): a yielded tap’s token bump ends the blend at its next boundary');
-  ok(!sounded.some((u) => /word-hammer\.mp3$/.test(u)),
-    'friction: the blend’s whole word never sounds past the bumped boundary');
+  eq(blendEnds, 0,
+    'standing token: the blend does NOT settle at the boundary — the yielded taps cut nothing');
+  for (let i = 0; i < 40 && !blendEnds; i++) await endOne();
+  eq(blendEnds, 1, 'standing token: the blend settles its end exactly once, at its own end');
+  eq(blendCut, false,
+    'standing token: the blend ends plainly, not cut — the page’s taps pass the standing token (2027-01-02)');
+  ok(sounded.some((u) => /word-hammer\.mp3$/.test(u)),
+    'standing token: the blend’s whole word sounds past the yielded taps');
   const settledCount = sounded.length;
   await tick(30);
   eq(sounded.length, settledCount,
@@ -337,7 +342,7 @@ async function rivalIsABegin() {
  * the cut blend's end fires exactly once at the
  * begin; the hold does not outlive it. */
 async function beginSupersedes() {
-  const { w, door, T, sounded, endOne, untilSounded } = bootDoor();
+  const { w, door, T, S, sounded, endOne, untilSounded } = bootDoor();
   const hammer = w.ReadingWords.wordById('hammer');
   let blendEnds = 0;
   door.speakBlend(T(), hammer, () => { blendEnds++; }, null);
@@ -352,7 +357,7 @@ async function beginSupersedes() {
     'supersede: the replay sounds at once — never queued, never dropped');
   for (let i = 0; i < 40 && !chantEnds; i++) await endOne();
   eq(chantEnds, 1, 'supersede: the replay settles its own end once');
-  door.speakLetter(T(), 'sound', 'kuh', null, () => {}, null);
+  door.speakLetter(S(), 'sound', 'kuh', null, () => {}, null);
   await untilSounded(sounded.length + 1);
   ok(/letter-sound-kuh\.mp3$/.test(sounded[sounded.length - 1]),
     'supersede: after the replay, taps speak — no hold lingered');
