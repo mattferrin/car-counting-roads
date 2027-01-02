@@ -193,7 +193,7 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
  * treatment rides this too). */
 .equation > span { position: relative; z-index: 1; }
 .wq-alpha { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: wq-fade 700ms ease both; }
-/* The stage-4 picture scatter's subdued dress (Matt,
+/* The decoding picture scatter's subdued dress (Matt,
  * 2027-01-01): the answered word's pictures ride the
  * band's shape-scatter mechanics (answer-band.css) at
  * half strength and softened colour — decoration, never

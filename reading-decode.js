@@ -569,7 +569,7 @@ function finishDecode() {
   buildDecodeKeyboard();
   if (trace) trace.finishNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
-  if (S.bandScatter) S.bandScatter(); // the stage-4 picture scatter (the alpha door owns when)
+  if (S.bandScatter) S.bandScatter(); // the decoding picture scatter (the alpha door owns when)
   markCorrectPick(); // the submit is obvious in its own frame
   paintPreview(); // the pick's check settles, softened, in the same frame
   // The reward sequence is data, spoken by playCorrectFor.
