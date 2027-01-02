@@ -139,6 +139,10 @@
    * missing module disables only that kind, at its branch. */
   var Solved = root.QuestPreviewSolved ||
     (typeof require === 'function' ? require('./quest-preview-solved.js') : null);
+  /* The planner kind's seeding (quest-preview-planner.js): a
+   * missing module disables only that kind, at planFor. */
+  var Planner = root.QuestPreviewPlanner ||
+    (typeof require === 'function' ? require('./quest-preview-planner.js') : null);
 
   var VERSION = Early.VERSION;
   var DEFAULT_SEED = Early.DEFAULT_SEED;
@@ -388,67 +392,17 @@
     return { session: session, pair: pair };
   }
 
-  /* The Solve plan record a kind=planner link seeds
-   * (solve-session's own format, the planner branch of
-   * begin): an all-enabled configuration driven through a
-   * real planner's own deals until the standing deal IS the
-   * stage the link names, so the seeded state is one the
-   * dealer itself reaches — never a hand-assembled snapshot.
-   * `due` is the only stage a single drive may miss (the
-   * operation's first service can land well before its
-   * deadline), so the drive retries under derived seeds,
-   * deterministically from the link's seed. deps:
-   * { createPlanner, deriveTable,
-   * guidedEligibility(range, operations) }. */
+  /* The Solve plan record a kind=planner link seeds lives
+   * in quest-preview-planner.js (split at the size cap, the
+   * solved kind's precedent); this wrapper injects the two
+   * things the split module may not own — this module's
+   * mulberry32 and the preview theme. A missing module
+   * disables only this kind: planFor returns null and no
+   * plan is seeded. */
   function planFor(spec, deps) {
-    var range = spec.range || { lower: 0, upper: 20 };
-    var elig = deps.guidedEligibility(range, ['addition', 'cancellation']);
-    var baseCfg = {
-      mathOperations: ['addition', 'cancellation'],
-      countOperations: ['encoding', 'decoding'],
-      wordOperations: ['encoding', 'decoding'],
-      shapesOperations: ['find-shape', 'find-name'],
-      guided: true, powerEligible: !!elig.power,
-      pairEligible: !!elig.pair, superEnabled: true };
-    var type = spec.operation === 'addition' ? 'add' : 'sub';
-    var window = deps.deriveTable(baseCfg).window;
-    function captured(deal, planner) {
-      if (!deal) return false;
-      if (spec.stage === 'pair') {
-        return deal.kind === 'pair-1' && deal.operation === spec.operation;
-      }
-      if (spec.stage === 'due') {
-        /* The first service standing at the deadline's edge:
-         * the coverage window's last two slots (with every
-         * subject on the window is 14), where only deadline
-         * pressure — not the ledger — can have brought it. */
-        return deal.type === type && deal.slot >= window - 1 &&
-          planner.snapshot().served[type] === 1;
-      }
-      return deal.kind === 'lesson' && deal.operation === spec.operation;
-    }
-    for (var attempt = 0; attempt < 200; attempt++) {
-      var cfg = Object.assign({}, baseCfg,
-        { rng: mulberry32(spec.seed * 1000 + attempt) });
-      var planner = deps.createPlanner(cfg);
-      var deal = null;
-      for (var i = 0; i < 40 && !captured(deal, planner); i++) {
-        deal = planner.deal();
-      }
-      if (!captured(deal, planner)) continue;
-      return {
-        v: 1, subjects: ['numbers', 'counting', 'words', 'shapes'],
-        turn: deal.slot - 1,
-        mathPage: spec.operation === 'cancellation'
-          ? 'cancellation-quest.html' : 'addition-quest.html',
-        theme: PREVIEW_THEME,
-        wordMode: 'encoding', wordSnapshot: null, pendingWord: false,
-        countMode: 'encoding', countSnapshot: null, pendingCount: false,
-        shapesSnapshot: null, pendingShapes: false,
-        planner: { cfg: baseCfg, state: planner.snapshot() },
-        deal: deal };
-    }
-    return null;
+    if (!Planner) return null;
+    return Planner.planFor(spec, Object.assign({}, deps,
+      { mulberry32: mulberry32, theme: PREVIEW_THEME }));
   }
 
   /* Capture: derive the canonical fragment from a live config +
@@ -560,7 +514,7 @@
      * back through its own read() when the page's Next
      * boundary settles the standing deal. */
     var seededPlan = planFor(spec, {
-      createPlanner: function (cfg) { return root.SolvePlanner.create(cfg); },
+      createPlanner: function (cfg, state) { return root.SolvePlanner.create(cfg, state); },
       deriveTable: function (cfg) { return root.SolvePlanner.deriveTable(cfg); },
       guidedEligibility: function (range, ops) {
         return root.SolvePlanner.guidedEligibility(root.QuestRange, range, ops);

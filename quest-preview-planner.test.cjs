@@ -7,8 +7,10 @@
  * state, built by driving a real planner through its own
  * deals — the seeded state is one the dealer itself reaches.
  * lesson (the default): a Power lesson for the link's
- * operation is the standing deal. pair: an Inverse pair's
- * first half stands. due: the operation's first service
+ * operation is the standing deal. pair: the state stands
+ * one deal before an Inverse pair's first half, probed
+ * across an rng battery so the first Next deals that half
+ * and plants the pair request. due: the operation's first service
  * stands at the coverage deadline's edge. Entry-only like
  * solve: capture names no planner state. The general
  * preview contract stays pinned in quest-preview.test.cjs.
@@ -56,14 +58,12 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 /* ---- pure plan: the seeded record per stage ---- */
 {
   const deps = {
-    createPlanner: (cfg) => SP.create(cfg),
+    createPlanner: (cfg, state) => SP.create(cfg, state),
     deriveTable: (cfg) => SP.deriveTable(cfg),
     guidedEligibility: (range, ops) => SP.guidedEligibility(QR, range, ops) };
   for (const [stage, opKey, operation, type] of [
     ['lesson', 'add', 'addition', 'power-lesson'],
     ['lesson', 'sub', 'cancellation', 'power-lesson'],
-    ['pair', 'add', 'addition', 'inverse-1'],
-    ['pair', 'sub', 'cancellation', 'inverse-1'],
     ['due', 'add', 'addition', 'add'],
     ['due', 'sub', 'cancellation', 'sub']]) {
     const spec = QP.parseFragment('#v=1&kind=planner&op=' + opKey +
@@ -92,6 +92,49 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
         'planner-due-' + opKey + ': the standing deal is the first service');
       ok(plan.deal.slot >= 13,
         'planner-due-' + opKey + ': the first service stands at the window edge (14)');
+    }
+  }
+
+  /* The pair stage, re-pinned for the one-deal-early capture:
+   * the standing deal is the deal BEFORE the pair's first
+   * half (a standing pair-1 is advanced to its chain step at
+   * the entry visit's exit and the request is never planted),
+   * and the seeded state must deal that half next under any
+   * rng — the stored cfg carries none, so the live page
+   * replays under Math.random. The probe battery mirrors
+   * planFor's own: fixed seeds and the constant extremes. */
+  const probeRngs = [
+    () => QP.mulberry32(11), () => QP.mulberry32(222),
+    () => QP.mulberry32(3333), () => () => 0,
+    () => () => 0.999999999, () => () => 0.42];
+  for (const [opKey, operation] of [['add', 'addition'], ['sub', 'cancellation']]) {
+    const spec = QP.parseFragment('#v=1&kind=planner&op=' + opKey + '&stage=pair');
+    const plan = QP.planFor(spec, deps);
+    ok(!!plan, 'planner-pair-' + opKey + ': a plan is built');
+    eq(plan.v, 1, 'planner-pair-' + opKey + ': plan version');
+    deep(plan.subjects, ['numbers', 'counting', 'words', 'shapes'],
+      'planner-pair-' + opKey + ': all four subjects in registry order');
+    ok(plan.deal.type !== 'inverse-1',
+      'planner-pair-' + opKey + ': the standing deal is not the pair\u2019s ' +
+      'first half — the capture stands one deal earlier');
+    eq(plan.turn, plan.deal.slot - 1,
+      'planner-pair-' + opKey + ': the turn follows the deal');
+    eq(plan.planner.state.slots, plan.deal.slot,
+      'planner-pair-' + opKey + ': the state committed the deal at deal time');
+    eq(plan.planner.state.chain, null,
+      'planner-pair-' + opKey + ': no chain step is owed — the next deal ' +
+      'is a fresh pick, not a chain step');
+    eq(plan.planner.cfg.rng, undefined,
+      'planner-pair-' + opKey + ': the stored cfg carries no live RNG');
+    deep(JSON.parse(JSON.stringify(plan)), plan,
+      'planner-pair-' + opKey + ': the record is plain JSON');
+    for (const make of probeRngs) {
+      const probe = SP.create(Object.assign({}, plan.planner.cfg,
+        { rng: make() }), JSON.parse(JSON.stringify(plan.planner.state)));
+      const dealt = probe.deal();
+      ok(!!dealt && dealt.kind === 'pair-1' && dealt.operation === operation,
+        'planner-pair-' + opKey + ': the seeded state deals the pair\u2019s ' +
+        'first half for the operation at the next boundary, under any rng');
     }
   }
 }
@@ -127,6 +170,49 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
       eq(loaded.sentinels.config, 'REAL-CONFIG-SENTINEL',
         'planner-' + opKey + ': real parent config untouched');
     } finally { loaded.game.close(); }
+  }
+
+  /* ---- loaded pair: the labelled flow, driven end to end ----
+   * The pair label promises: press Next to plant the pair
+   * request; the pair itself starts after the following
+   * completion. On the pre-fix capture the standing pair-1
+   * was advanced to pair-2 by that same Next and the request
+   * was never planted — this drive fails there at the plant
+   * assertion. */
+  for (const [page, opKey, operation] of [
+    ['addition-quest.html', 'add', 'addition'],
+    ['cancellation-quest.html', 'sub', 'cancellation']]) {
+    const loaded = await drive.loadGolden(
+      { id: 'planner-pair-' + opKey, page, kind: 'planner' },
+      '#v=1&kind=planner&op=' + opKey + '&stage=pair');
+    const game = loaded.game;
+    try {
+      eq(loaded.previewActive, true, 'planner-pair-' + opKey + ': preview active');
+      eq(game.d.body.classList.contains('pattern-entry'), true,
+        'planner-pair-' + opKey + ': the pattern visit stands at entry');
+      const deal = game.w.SolveSession.currentDeal();
+      ok(!!deal && deal.kind !== 'pair-1',
+        'planner-pair-' + opKey + ': the standing deal is the pre-pair deal, ' +
+        'not the pair\u2019s first half');
+      const before = JSON.parse(game.w.sessionStorage.getItem(drive.SESSION_KEY));
+      eq(before.inverseRequested, false,
+        'planner-pair-' + opKey + ': no pair request stands at entry');
+      game.d.querySelector('#new-mystery').click();
+      await drive.settle(game, 3000);
+      const plan = JSON.parse(game.w.sessionStorage.getItem('solve-session:/test/'));
+      eq(plan.deal.kind, 'pair-1',
+        'planner-pair-' + opKey + ': the entry Next deals the pair\u2019s first half');
+      eq(plan.deal.operation, operation,
+        'planner-pair-' + opKey + ': the dealt half names the page operation');
+      const after = JSON.parse(game.w.sessionStorage.getItem(drive.SESSION_KEY));
+      eq(after.inverseRequested, true,
+        'planner-pair-' + opKey + ': the same Next plants the pair request');
+      eq(after.journey.active && after.journey.active.kind, 'ordinary',
+        'planner-pair-' + opKey + ': an ordinary exercise stands for the ' +
+        'following completion');
+      eq(game.w.__questForward, undefined,
+        'planner-pair-' + opKey + ': the flow stays on this page');
+    } finally { game.close(); }
   }
 
   console.log('quest-preview-planner: ' + checks + ' checks passed');
