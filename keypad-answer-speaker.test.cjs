@@ -9,7 +9,9 @@
  * (installCanonicalAudio: real quest-audio, sprites decoded, clips
  * land in `pending` as their number words). Replays are unlimited
  * and free: no attempt is consumed, nothing submits, the entry
- * does not change. Muted boots make no play call at all. With no
+ * does not change. Under the two silences (Matt, 2027-01-01) a
+ * soft kid-mute tap un-mutes globally and speaks, while the
+ * parent's hard silence makes no play call at all. With no
  * number entered the speaker takes no space at all (display:none),
  * so the empty box sits tight around the ?. The main
  * equation and the completed/celebration equation never get a
@@ -460,7 +462,13 @@ const pumpUntilPlaying = async (t) => { activeVt = t.vt; return pumpSpeakerPlayi
     t.close();
   }
 
-  /* ---------- muted: no play call at all ---------- */
+  /* ---------- the two silences (Matt, 2027-01-01). The
+   * boot's `muted` setup is the KID's in-play mute (the
+   * stored aq-/cq-sound preference) — a SOFT silence: the
+   * speaker is sound-tap marked (Ruling A), so its tap
+   * un-mutes the ONE global state and speaks. The parent's
+   * HARD silence (soundAllowed off) is never lifted from a
+   * play surface: no play call, no clip, nothing. ------- */
   for (const game of ['addition', 'cancellation']) {
     const t = boot(game, 'cars', 23, 18, { muted: true }), d = t.d;
     await drive(t);
@@ -468,17 +476,33 @@ const pumpUntilPlaying = async (t) => { activeVt = t.vt; return pumpSpeakerPlayi
     type(t, '47');
     const before = t.playCalls.length;
     speaker(t).click();
+    await pumpUntilPlaying(t);
+    ok(t.playCalls.slice(before).filter(c => c.frag === 'num-47').length === 1,
+       `${game}: soft-muted speaker tap un-mutes and speaks the entered number (Ruling A)`);
+    ok(t.w.localStorage.getItem(game === 'addition' ? 'aq-sound' : 'cq-sound') === 'on',
+       `${game}: the soft un-mute is global — the stored preference is on again`);
+    ok(q(t).textContent === '47' && dimmed(t).every(x => !x),
+       `${game}: soft-muted tap leaves entry and attempts untouched`);
+    t.close();
+  }
+  for (const game of ['addition', 'cancellation']) {
+    const t = boot(game, 'cars', 23, 18, { hardSilent: true }), d = t.d;
+    await drive(t);
+    d.querySelector('#i-know').click();
+    type(t, '47');
+    const before = t.playCalls.length;
+    speaker(t).click();
     await tick(); await sleep(200);
     ok(t.playCalls.slice(before).filter(c => c.frag === 'num-47').length === 0,
-       `${game}: muted speaker tap makes no play call`);
+       `${game}: parent-silenced speaker tap makes no play call`);
     ok(!t.pending.some(u => u.text === 'forty-seven'),
-       `${game}: muted speaker tap starts no clip`);
+       `${game}: parent-silenced speaker tap starts no clip`);
     ok(q(t).textContent === '47' && dimmed(t).every(x => !x),
-       `${game}: muted tap leaves entry and attempts untouched`);
+       `${game}: parent-silenced tap leaves entry and attempts untouched`);
     ok(speaker(t).disabled === false,
-       `${game}: muted tap never disables the speaker`);
+       `${game}: parent-silenced tap never disables the speaker`);
     t.close();
   }
 
-  console.log(`Keypad answer speaker passed: ${checks} checks (speaker only in the keypad clone's answer box, zero space when empty, num-<value> in the attempt voice with highlight sync, free unlimited replays, disabled for the whole utterance with re-enable on end/failure/mute/close, muted silence, main + completed equations speaker-free, white 44px circular face).`);
+  console.log(`Keypad answer speaker passed: ${checks} checks (speaker only in the keypad clone's answer box, zero space when empty, num-<value> in the attempt voice with highlight sync, free unlimited replays, disabled for the whole utterance with re-enable on end/failure/mute/close, soft-mute un-mute-and-speak vs parent-silence, main + completed equations speaker-free, white 44px circular face).`);
 })().catch(e => { console.error(e); process.exit(1); });

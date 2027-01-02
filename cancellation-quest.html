@@ -47,6 +47,23 @@
 .startup-recovery-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .startup-recovery-actions button,.startup-recovery-actions a{background:#ffffff;border:2px solid #315f88;border-radius:999px;color:#23405c;font:inherit;font-weight:800;padding:10px 22px;min-height:48px;min-width:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(35,63,84,.35)}
 body.startup-blocked .page{visibility:hidden}
+.startup-back-badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;color:#fff;background:linear-gradient(145deg,#287bd2,#1556a1);box-shadow:inset 0 1px 0 #ffffff55;margin-right:8px;flex:none}
+.startup-back-badge svg{width:14px;height:14px}
+#startup-wait{font-size:19px;padding:14px 30px;min-height:56px;flex:1 1 100%}
+#startup-back{font-size:14px;padding:8px 16px;min-height:44px}
+#startup-waiting[hidden]{display:none!important}
+#startup-waiting{display:flex;gap:12px;justify-content:center;margin:2px 0 18px}
+.startup-wait-group{position:relative;width:128px;height:128px;flex:none}
+.startup-wait-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:800}
+.startup-wait-ring{position:absolute;inset:0;animation:startup-wait-spin 14s linear infinite}
+.startup-wait-obj{position:absolute;left:50%;top:50%;width:36px;height:21px;margin:-10px 0 0 -18px;cursor:pointer}
+.startup-wait-obj svg{width:100%;height:100%;display:block}
+.startup-wait-obj.bump svg{animation:startup-wait-bob .45s ease}
+.startup-wait-fly{position:fixed;z-index:60;width:36px;height:21px;pointer-events:none;transition:left .82s linear,top .82s linear}
+.startup-wait-fly svg{width:100%;height:100%;display:block}
+@keyframes startup-wait-spin{to{transform:rotate(360deg)}}
+@keyframes startup-wait-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.startup-wait-ring{animation:none}.startup-wait-obj.bump svg{animation:none}.startup-wait-fly{transition:none}}
 </style>
 <script>
 (function () {
@@ -62,6 +79,7 @@ body.startup-blocked .page{visibility:hidden}
     slowTimer = setTimeout(function () { slowTimer = null; show('slow'); }, SLOW_MS);
   }
   function hide() {
+    waitStop();
     var el = byId('startup-recovery');
     if (el) el.hidden = true;
     if (document.body) document.body.classList.remove('startup-blocked');
@@ -103,6 +121,7 @@ body.startup-blocked .page{visibility:hidden}
       : 'This game is taking longer than usual to start. You can keep waiting, or go back and choose another game.';
     byId('startup-retry').hidden = !failed;
     byId('startup-wait').hidden = failed;
+    if (failed) waitStop(); else waitStart();
     el.hidden = false;
   }
   function ready() {
@@ -131,7 +150,7 @@ body.startup-blocked .page{visibility:hidden}
     if (target && target !== window) return;
     if (event && event.message) suspect();
   }, true);
-  window.addEventListener('pagehide', function () { clearSlow(); clearFail(); });
+  window.addEventListener('pagehide', function () { clearSlow(); clearFail(); waitStop(); });
   function wire() {
     var retry = byId('startup-retry'), wait = byId('startup-wait');
     if (retry) retry.addEventListener('click', function () { window.location.reload(); });
@@ -139,6 +158,126 @@ body.startup-blocked .page{visibility:hidden}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
   else wire();
+  /* Counting waiting room: while startup is merely slow, the
+   * recovery card hosts a complements-to-ten trade — two rings of
+   * the page's own themed objects (cars or mermaids, read from the
+   * body's data-theme at show time) travelling around the numeral
+   * that names their group. One traveller at a time steps the
+   * split 10|0, 9|1, ... 0|10 and back; the traveller counts in
+   * its source group until the landing tick moves it and updates
+   * both numerals in the same task, so the numerals always equal
+   * the group sizes and sum to ten. The room is silent (no audio
+   * code at all), tappable, unscored and ungated; readiness
+   * replaces it mid-cycle, and Keep waiting restarts the trade
+   * from 10|0. It exists only in slow mode: the failure surface
+   * stays the honest one, unchanged. */
+  var STEP_HOLD_MS = 600, FLY_MS = 850;
+  var waitTimer = null, waitLandTimer = null, waitFlyer = null;
+  var waitEls = null, waitSplit = 10, waitDir = -1, waitFlying = false;
+  function waitReduced() {
+    return !!(window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function waitMakeObj(sym) {
+    var s = document.createElement('span');
+    s.className = 'startup-wait-obj';
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<svg aria-hidden="true" focusable="false"><use href="' +
+      sym + '"></use></svg>';
+    s.addEventListener('click', function () {
+      s.classList.add('bump');
+      setTimeout(function () { s.classList.remove('bump'); }, 480);
+    });
+    return s;
+  }
+  function waitPlace(group) {
+    var kids = group.querySelectorAll('.startup-wait-obj');
+    for (var i = 0; i < kids.length; i++) {
+      var a = kids.length > 1 ? (360 / kids.length) * i : 0;
+      kids[i].style.transform =
+        'rotate(' + a + 'deg) translateY(-52px) rotate(' + (-a) + 'deg)';
+    }
+  }
+  function waitPaint() {
+    if (!waitEls) return;
+    waitEls.aNum.textContent = String(waitSplit);
+    waitEls.bNum.textContent = String(10 - waitSplit);
+  }
+  function waitBuild() {
+    var region = byId('startup-waiting');
+    if (!region) return null;
+    var mermaids = document.body &&
+      document.body.getAttribute('data-theme') === 'mermaids';
+    var syms = mermaids ? ['#mermaid-teal', '#mermaid-pink']
+      : ['#car-blue', '#car-gold'];
+    region.setAttribute('data-theme', mermaids ? 'mermaids' : 'cars');
+    var els = { region: region, a: byId('startup-wait-a'),
+      b: byId('startup-wait-b'), aNum: byId('startup-wait-a-num'),
+      bNum: byId('startup-wait-b-num') };
+    var ringA = els.a.querySelector('.startup-wait-ring');
+    var ringB = els.b.querySelector('.startup-wait-ring');
+    ringA.textContent = ''; ringB.textContent = '';
+    for (var i = 0; i < 10; i++) ringA.appendChild(waitMakeObj(syms[i % 2]));
+    waitPlace(els.a); waitPlace(els.b);
+    return els;
+  }
+  function waitLand() {
+    waitLandTimer = null;
+    if (!waitEls || !waitFlyer) { waitFlying = false; return; }
+    var obj = waitFlyer.obj, from = waitFlyer.from, to = waitFlyer.to;
+    if (obj.parentNode) obj.parentNode.removeChild(obj);
+    obj.style.visibility = '';
+    to.querySelector('.startup-wait-ring').appendChild(obj);
+    if (waitFlyer.el.parentNode)
+      waitFlyer.el.parentNode.removeChild(waitFlyer.el);
+    waitFlyer = null; waitFlying = false;
+    waitSplit += waitDir;
+    if (waitSplit <= 0) { waitSplit = 0; waitDir = 1; }
+    else if (waitSplit >= 10) { waitSplit = 10; waitDir = -1; }
+    waitPlace(from); waitPlace(to); waitPaint();
+    waitTimer = setTimeout(waitStep, STEP_HOLD_MS);
+  }
+  function waitStep() {
+    waitTimer = null;
+    if (!waitEls || waitFlying) return;
+    var from = waitDir < 0 ? waitEls.a : waitEls.b;
+    var to = waitDir < 0 ? waitEls.b : waitEls.a;
+    var obj = from.querySelector('.startup-wait-obj');
+    if (!obj) return;
+    waitFlying = true;
+    var r1 = obj.getBoundingClientRect(), r2 = to.getBoundingClientRect();
+    var fly = document.createElement('span');
+    fly.className = 'startup-wait-fly';
+    fly.setAttribute('aria-hidden', 'true');
+    fly.innerHTML = obj.innerHTML;
+    fly.style.left = r1.left + 'px'; fly.style.top = r1.top + 'px';
+    document.body.appendChild(fly);
+    obj.style.visibility = 'hidden';
+    waitFlyer = { el: fly, obj: obj, from: from, to: to };
+    setTimeout(function () {
+      fly.style.left = (r2.left + r2.width / 2 - 18) + 'px';
+      fly.style.top = (r2.top + 6) + 'px';
+    }, 30);
+    waitLandTimer = setTimeout(waitLand, waitReduced() ? 30 : FLY_MS);
+  }
+  function waitStart() {
+    waitStop();
+    waitEls = waitBuild();
+    if (!waitEls) return;
+    waitSplit = 10; waitDir = -1; waitFlying = false;
+    waitPaint();
+    waitEls.region.hidden = false;
+    waitTimer = setTimeout(waitStep, STEP_HOLD_MS);
+  }
+  function waitStop() {
+    if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+    if (waitLandTimer) { clearTimeout(waitLandTimer); waitLandTimer = null; }
+    if (waitFlyer && waitFlyer.el.parentNode)
+      waitFlyer.el.parentNode.removeChild(waitFlyer.el);
+    waitFlyer = null; waitFlying = false;
+    var region = byId('startup-waiting');
+    if (region) region.hidden = true;
+  }
   window.__mathachooStartup = {
     ready: ready,
     fail: fail,
@@ -170,10 +309,20 @@ body.startup-blocked .page{visibility:hidden}
   <div class="startup-recovery-card">
     <p class="startup-recovery-title" id="startup-recovery-title">Still loading…</p>
     <p class="startup-recovery-text" id="startup-recovery-text">This game is taking longer than usual to start.</p>
+    <div id="startup-waiting" hidden aria-hidden="true">
+      <div class="startup-wait-group" id="startup-wait-a">
+        <div class="startup-wait-num" id="startup-wait-a-num">10</div>
+        <div class="startup-wait-ring"></div>
+      </div>
+      <div class="startup-wait-group" id="startup-wait-b">
+        <div class="startup-wait-num" id="startup-wait-b-num">0</div>
+        <div class="startup-wait-ring"></div>
+      </div>
+    </div>
     <div class="startup-recovery-actions">
       <button type="button" id="startup-retry" hidden>Retry</button>
       <button type="button" id="startup-wait" hidden>Keep waiting</button>
-      <a href="games.html" id="startup-back">Back</a>
+      <a href="games.html" id="startup-back"><span class="startup-back-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span>Back</a>
     </div>
   </div>
 </div>
@@ -362,18 +511,18 @@ body.startup-blocked .page{visibility:hidden}
       <div class="attempt-treasures" id="attempt-treasures" role="img" aria-label="3 tries left"></div>
       <p class="keypad-feedback" id="keypad-feedback" aria-live="polite"></p>
       <div class="keypad-grid" id="keypad-grid">
-        <button type="button" class="keypad-key" data-digit="7">7</button>
-        <button type="button" class="keypad-key" data-digit="8">8</button>
-        <button type="button" class="keypad-key" data-digit="9">9</button>
-        <button type="button" class="keypad-key" data-digit="4">4</button>
-        <button type="button" class="keypad-key" data-digit="5">5</button>
-        <button type="button" class="keypad-key" data-digit="6">6</button>
-        <button type="button" class="keypad-key" data-digit="1">1</button>
-        <button type="button" class="keypad-key" data-digit="2">2</button>
-        <button type="button" class="keypad-key" data-digit="3">3</button>
-        <button type="button" class="keypad-key keypad-zero" data-digit="0">0</button>
+        <button type="button" class="keypad-key" data-digit="7" data-sound-tap>7</button>
+        <button type="button" class="keypad-key" data-digit="8" data-sound-tap>8</button>
+        <button type="button" class="keypad-key" data-digit="9" data-sound-tap>9</button>
+        <button type="button" class="keypad-key" data-digit="4" data-sound-tap>4</button>
+        <button type="button" class="keypad-key" data-digit="5" data-sound-tap>5</button>
+        <button type="button" class="keypad-key" data-digit="6" data-sound-tap>6</button>
+        <button type="button" class="keypad-key" data-digit="1" data-sound-tap>1</button>
+        <button type="button" class="keypad-key" data-digit="2" data-sound-tap>2</button>
+        <button type="button" class="keypad-key" data-digit="3" data-sound-tap>3</button>
+        <button type="button" class="keypad-key keypad-zero" data-digit="0" data-sound-tap>0</button>
         <button type="button" class="keypad-key keypad-back" data-digit="back" hidden aria-label="Delete last digit"><svg class="lt-icon keypad-delete-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-delete"></use></svg></button>
-        <button type="button" class="keypad-key confirm" data-digit="ok" id="keypad-ok" disabled aria-label="Guess this answer"><svg class="lt-icon keypad-check-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
+        <button type="button" class="keypad-key confirm" data-digit="ok" data-sound-tap id="keypad-ok" disabled aria-label="Guess this answer"><svg class="lt-icon keypad-check-icon" aria-hidden="true" focusable="false"><use href="#lt-controls-check"></use></svg></button>
       </div>
     </div>
   </dialog>

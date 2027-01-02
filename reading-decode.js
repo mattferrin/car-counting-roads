@@ -417,6 +417,7 @@ function revealDecodeChoices() {
     if (item.role !== 'target' && S.noteShown) S.noteShown(item.id);
     var b = S.el('button', 'wq-chip');
     b.type = 'button';
+    b.dataset.soundTap = '';
     b.dataset.word = item.id;
     b.dataset.role = item.role;
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

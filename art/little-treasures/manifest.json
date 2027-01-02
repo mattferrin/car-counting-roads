@@ -1,5 +1,5 @@
 {
-  "asset_count": 95,
+  "asset_count": 96,
   "assets": [
     {
       "path": "assets/celebrations/burst.svg",
@@ -116,6 +116,10 @@
     {
       "path": "assets/controls/sing-quiet.svg",
       "sha256": "c9af0790f4399db018dd73a351105fd8cd325ba91f68a1ff534dad242e24e069"
+    },
+    {
+      "path": "assets/controls/sing-stop.svg",
+      "sha256": "8b7542f8fb2cec4660360b6873d5fd6a2723e28909efc00cd10958ba1d7f07b2"
     },
     {
       "path": "assets/controls/sing.svg",

@@ -528,12 +528,15 @@ module.exports = [
   },
 {
     /* The celebration's own Sing (the Sing build,
-     * 2026-12-31): the shared Sing component seated by the
-     * celebration controller in the banner's right cluster
-     * immediately before its Next on every Solve subject
-     * page, standing exactly while a presentation stands.
-     * Its face is the shared '.qc-sing' face the quest-twins
-     * piece's inverse-replay entry claims. */
+     * 2026-12-31; removed by the One-Sing build and
+     * restored for the subject party screens by Matt's
+     * 2027-01-01 15:05 ruling): the shared Sing component
+     * seated by the celebration controller in the banner's
+     * right cluster immediately before its Next on every
+     * Solve subject page, standing exactly while a
+     * presentation stands. Its face is the shared
+     * '.qc-sing' face the quest-twins piece's
+     * inverse-replay entry claims. */
     id: 'subject-celebration-sing-button', kind: 'pressable',
     pages: ['word-quest', 'count-quest', 'shape-quest'],
     element: { tag: 'button', classes: ['qc-sing-celebration', 'qc-sing'] },

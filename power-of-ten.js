@@ -626,8 +626,10 @@
      * stopVisitSong — and its face reads the surface's own
      * reports: the host's patternSongPlaying for "is it
      * really sounding" and patternSongMuted for the
-     * absence rule (sound off or failed: no control stands,
-     * and the sound-off note owns the corner). It stands
+     * muted face (the two-silences rule: absent only
+     * under the parent's hard silence, patternSongHardMuted;
+     * a muted press runs patternSongUnmute, the sound
+     * icon's own unmute/recovery door). It stands
      * exactly while a pattern visit stands
      * (patternVisitActive — which already excludes a
      * standing celebration presentation, whose own Sing is
@@ -650,6 +652,13 @@
         },
         muted: function () {
           return !!(hooks.patternSongMuted && hooks.patternSongMuted());
+        },
+        hardMuted: function () {
+          return !!(hooks.patternSongHardMuted &&
+            hooks.patternSongHardMuted());
+        },
+        unmute: function () {
+          if (hooks.patternSongUnmute) hooks.patternSongUnmute();
         },
         active: function () { return patternVisitActive(); }
       });
@@ -1143,9 +1152,18 @@
       ariaLabel: 'Play the Make a Ten song',
       invite: true,
       song: {
+        /* One Sing (Matt, Jan 1): the pill is the surface's
+         * ONE song control — while the celebration's
+         * CLOSING song sounds (it auto-plays at the party),
+         * the pill wears the stop face for THAT song too,
+         * and a stop tap routes to the closing song first;
+         * the lesson song is neither started nor faded by
+         * it. Once the closing song ends, the pill is the
+         * lesson song's again. */
         playing: function () {
-          return !!(hooks.song && hooks.song.playingSong &&
-            hooks.song.playingSong());
+          return !!((hooks.song && hooks.song.playingSong &&
+            hooks.song.playingSong()) ||
+            (hooks.closingSongPlaying && hooks.closingSongPlaying()));
         },
         start: function () {
           if (!hooks.song || !hooks.song.playSong) return;
@@ -1154,6 +1172,11 @@
           startSongDance('song');
         },
         stop: function () {
+          if (hooks.closingSongPlaying && hooks.closingSongPlaying() &&
+              hooks.closingSongStop) {
+            hooks.closingSongStop();
+            return;
+          }
           if (hooks.song && hooks.song.fadeSong) hooks.song.fadeSong();
           stopSongDance();
         }
@@ -1161,6 +1184,12 @@
       muted: function () {
         if (!hooks.song || !hooks.song.playSong) return true;
         return !!(hooks.soundOn && !hooks.soundOn());
+      },
+      hardMuted: function () {
+        return !!(hooks.soundHardMuted && hooks.soundHardMuted());
+      },
+      unmute: function () {
+        if (hooks.soundUnmute) hooks.soundUnmute();
       }
     }) : null;
     if (speakBtn) {
@@ -3830,7 +3859,18 @@
     function shelfToBanner() {
       patternStrip.hidden = true;
       if (banner && bannerButton && shelf.parentNode !== banner) {
-        bannerButton.before(shelf);
+        /* The shelf returns BEFORE the banner's visit Sing
+         * when one stands (Ruling B, Matt Jan 1): the plain
+         * bannerButton.before(shelf) landed the shelf
+         * between the Sing and Next on every return visit,
+         * and the banner's :has(>.qc-sing) row rule then
+         * pushed the Sing above the pattern — the seat the
+         * first visit gets right by construction. The Sing
+         * keeps its right-cluster seat before Next; the
+         * shelf takes the row ahead of it. */
+        var singSeat = banner.querySelector(':scope > .qc-sing');
+        if (singSeat) singSeat.before(shelf);
+        else bannerButton.before(shelf);
         shelf.after(fusionLive);
       }
     }

@@ -1612,6 +1612,21 @@
       if (songHooks.fade) songHooks.fade(leadOf());
       stopDance(false, 'fade');
     }
+    /* One Sing (Matt, Jan 1): the closing song's share of
+     * the pair's one Sing — while the celebration's closing
+     * song sounds, the pill's face and stop are THAT song's;
+     * the pair song is neither started nor faded by it. */
+    function closingSongPlaying() {
+      return !!(songHooks && songHooks.closingPlaying &&
+        songHooks.closingPlaying());
+    }
+    function stopSongPress() {
+      if (closingSongPlaying() && songHooks.closingStop) {
+        songHooks.closingStop();
+        return;
+      }
+      stopReplayPress();
+    }
     /* The song button's presence gate (Matt, 2026-12-27):
      * the button belongs to the inverse completed board ONLY.
      * It is seated in the shared celebration banner, and the
@@ -1642,6 +1657,29 @@
       replayGate.observe(document.body,
         { attributes: true, attributeFilter: ['class'] });
     }
+    /* The pair's Sing, built through the shared component:
+     * its facade over the mount's song hooks (the pair song
+     * plus the closing song's share — see closingSongPlaying
+     * / stopSongPress). */
+    function buildPairSing(QC) {
+      return QC.buildSing(document, {
+        className: 'iv-replay',
+        ariaLabel: 'Play the inverse song',
+        invite: true,
+        song: {
+          playing: () => !!((songHooks && songHooks.playing &&
+            songHooks.playing(leadOf())) || closingSongPlaying()),
+          start: startReplayPress,
+          stop: stopSongPress
+        },
+        muted: () => !!(songHooks && songHooks.muted && songHooks.muted()),
+        hardMuted: () => !!(songHooks && songHooks.hardMuted &&
+          songHooks.hardMuted()),
+        unmute: () => {
+          if (songHooks && songHooks.unmute) songHooks.unmute();
+        }
+      });
+    }
     function showReplay() {
       if (replay) return;
       /* The button and its seat are the shared Sing
@@ -1661,18 +1699,7 @@
        * fallback seat if a page ever lacks the banner. */
       const QC = window.QuestCelebration;
       if (!QC || !QC.buildSing || !QC.seatSing) return;
-      replay = QC.buildSing(document, {
-        className: 'iv-replay',
-        ariaLabel: 'Play the inverse song',
-        invite: true,
-        song: {
-          playing: () => !!(songHooks && songHooks.playing &&
-            songHooks.playing(leadOf())),
-          start: startReplayPress,
-          stop: stopReplayPress
-        },
-        muted: () => !!(songHooks && songHooks.muted && songHooks.muted())
-      });
+      replay = buildPairSing(QC);
       QC.seatSing(document, replay, progress);
       replay.singInvite();
       /* Seated: arm the presence gate and run it once — the
