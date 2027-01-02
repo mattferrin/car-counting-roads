@@ -494,7 +494,14 @@ SOUND_SINGLE_VOICE = {"ay": "boy"}
 # isolated ladder could not make these: the girl's sss
 # ladder takes said the NAME ("ess"), the same failure
 # class as the flat name-A (the spelling gate cannot hear
-# it). Matt's ear passed the frame harvest 2027-01-01.
+# it). Matt's ear passed the frame harvest 2027-01-01 as
+# SUFFICIENT, with the imperfection named on the record:
+# the take carries a slight false-start S before the real
+# one ("they started to say S, kind of cut it off, and
+# then really said S") — acceptable, not blocking. The
+# shipped cut's head sits at the first voiceless-frication
+# frame, clear of the trailing /z/ of "says" (his ear
+# caught that remnant in the first cut; it was re-cut).
 # A regeneration vouches a frame-produced (sound, voice)
 # on this record and leaves its file untouched — the
 # harvest is re-made by the frame, never by the ladder.
