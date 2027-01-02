@@ -65,7 +65,6 @@ function mulberry(seed) {
         'decode trio (seed ' + seed + ', ' + w.id + '): every picture appears once, with one role');
     }
   }
-  eq(W.blendText(cat), 'kuh-ah-tuh… cat!', 'the blend joins the sounds, then the word');
   eq(W.letterSound('k'), 'kuh', 'letter sound map: k');
   eq(W.letterSound('s'), 'sss', 'letter sound map: s');
   eq(typeof W.soundLine, 'undefined',
@@ -510,9 +509,9 @@ pending.push((async () => {
   /* The completion begins only after the final letter's
    * pulse runs its course (Matt, 2027-01-02): wait for
    * the blend instead of sampling the tap's own frame. */
-  await waitFor(() => doc.getElementById('captions').textContent);
-  eq(doc.getElementById('captions').textContent, 'kuh-ah-tuh… cat!',
-    'decode stage 4: the taps blend into the word');
+  await waitFor(() => !doc.getElementById('pic-zone').hidden);
+  eq(doc.getElementById('captions').textContent, '',
+    'decode stage 4: the blend is spoken, never written — no phonetic text paints (Matt, 2027-01-02)');
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode stage 4: the blend completes in place');
   eq(doc.getElementById('pic-zone').hidden, false, 'decode stage 4: the picture arrives as the reward');
   dom.window.close();
@@ -554,17 +553,18 @@ pending.push((async () => {
   dom.window.close();
 }
 pending.push((async () => {
-  // The stage-4 blend, heard: the written blend still lands
-  // in the captions, but the spoken blend is the letter
-  // clips joined, never the device voice reading the line.
+  // The stage-4 blend, heard: the blend is the letter
+  // clips joined, never the device voice reading the line
+  // — and it is never written either (Matt, 2027-01-02):
+  // the captions stay empty at the completion.
   const spoken = [];
   const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4', undefined, spoken);
   const doc = start(dom);
   const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
   key('c').click(); key('a').click(); key('t').click();
-  await waitFor(() => doc.getElementById('captions').textContent); // the completion waits out the final pulse
-  eq(doc.getElementById('captions').textContent, 'kuh-ah-tuh… cat!',
-    'decode stage 4 (heard): the written blend still shows for a sound-off room');
+  await waitFor(() => !doc.getElementById('pic-zone').hidden); // the completion waits out the final pulse
+  eq(doc.getElementById('captions').textContent, '',
+    'decode stage 4 (heard): no phonetic text paints at the completion');
   ok(!spoken.some((t) => t.includes('kuh-ah-tuh')),
     'decode stage 4 (heard): the blend is never device-spoken');
   dom.window.close();

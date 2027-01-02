@@ -206,7 +206,20 @@
     var inner = outer.querySelector('.wq-glyph');
     if (!inner || !inner.textContent) return;
     if (deferIfAnimating(outer, function () {
-      centreOnBaseline(outer, sharedBaselineY);
+      /* Re-measure from a fresh pass, never the captured
+       * baseline (Matt's device, 2027-01-02 — the vanishing
+       * T): the shared baseline is a PAGE coordinate, and
+       * between this pass and the animation's end the layout
+       * can move — at the stage-4 completion the celebration
+       * arriving above shifts the whole word. Replaying the
+       * stale coordinate then translates the glyph by the
+       * layout's whole delta, out of its pill: the letter
+       * vanished at the completion's start while its plate
+       * and ring stood. A fresh centreAll lifts every
+       * correction and measures the word as it now stands. */
+      var root = outer.parentElement;
+      if (root) centreAll(root);
+      else centreOnBaseline(outer, null);
     })) return;
     inner.style.transform = '';
     var m = measure(inner);
