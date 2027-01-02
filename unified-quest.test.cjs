@@ -35,6 +35,18 @@ function snapshotStorage(w) {
   return { session: dump(w.sessionStorage), local: dump(w.localStorage) };
 }
 
+/* Production first paint: the theme resolver (inlined by the
+ * assembler) and the bundle stack it leaves behind, run over
+ * whatever config storage already holds — the same simulation
+ * seedParentConfig performs for seeded boots. */
+function runFirstPaint(w) {
+  for (const name of ['theme-resolver.js', 'theme-bundle-cars.js',
+    'theme-bundle-mermaids.js', 'theme-bundle-shared.js',
+    'theme-runtime.js']) {
+    w.eval(fs.readFileSync(name, 'utf8'));
+  }
+}
+
 function boot(quest, options = {}) {
   const path = options.path || '/test/';
   const theme = options.theme || 'cars';
@@ -64,6 +76,12 @@ function boot(quest, options = {}) {
     for (const [k, v] of Object.entries(options.storage.local || {})) {
       w.localStorage.setItem(k, v);
     }
+    /* A snapshot boot must run first paint over the stored config
+     * before the deferred stack, or the controllers boot with no
+     * verdict at all — a state production never serves (theme
+     * follow-up, 2027-01-02: the controllers no longer default
+     * the slot to cars). */
+    runFirstPaint(w);
   } else {
     /* Both operations enabled (the mixed journey is the point of
      * this suite) unless a case pins one via options.operations;

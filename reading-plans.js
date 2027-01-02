@@ -80,7 +80,8 @@
   }
   /* The name gate, the sound gate's twin: a letter name
    * counts only when the letter manifest vouches for its
-   * clip (all 26 stand vouched today; the check keeps the
+   * clip (all 26 stand vouched today — a's entry names the
+   * boy alone, his the one true take; the check keeps the
    * doctrine uniform — canonical-or-silent, never a
    * substitute). */
   function nameVouched(key) {

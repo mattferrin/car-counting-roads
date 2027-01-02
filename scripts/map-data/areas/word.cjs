@@ -44,7 +44,7 @@ const AREA = {
     suites: [
       'word-quest.test.cjs', 'word-quest-page.test.cjs',
       'word-quest-chant.test.cjs', 'word-quest-band.test.cjs', 'word-quest-framing.test.cjs',
-      'word-quest-keyboard.test.cjs', 'word-quest-pattern.test.cjs',
+      'word-quest-keyboard.test.cjs', 'word-quest-keyboard-cake.test.cjs', 'word-quest-pattern.test.cjs',
       'reading-bank.test.cjs', 'age-band-scheduler.test.cjs',
       'reading-decode.test.cjs', 'reading-guide.test.cjs', 'reading-decode-check.test.cjs', 'reading-trace.test.cjs',
       'song-yield.test.cjs',
@@ -87,6 +87,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'word-quest-band.test.cjs', reason: 'word silo suite (the Word Solve answer band: the post-answer alphabet band and the digraph reveal\u2019s split box — split from word-quest-chant.test.cjs at the size cap): root with every other word suite, co-located with its subject' },
 { file: 'word-quest-framing.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the Word Solve session framing — opening song, first-encounter announcement — and the Hear again audio interrupt)' },
 { file: 'word-quest-keyboard.test.cjs', reason: 'word silo suite (the Word Solve keyboard state: Hear again state fidelity, the completion board treatment and the Shift/Caps case machine — split from word-quest.test.cjs at the size cap): root with every other word suite, co-located with its subject' },
+{ file: 'word-quest-keyboard-cake.test.cjs', reason: 'word silo suite (the CAKE-middle keyboard drives: uniform tap/submit discipline and the settled board — split from word-quest-keyboard.test.cjs at the size cap, booting through its shared harness): root with every other word suite, co-located with its subject' },
 { file: 'word-quest-pattern.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (Pattern woven into Word Solve sessions: the shared strand, counter and celebration)' },
 { file: 'reading-bank.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the Word Solve bank)' },
 { file: 'reading-decode.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (Word Solve decoding)' },

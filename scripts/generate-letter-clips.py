@@ -507,9 +507,26 @@ SOUND_SINGLE_VOICE = {"ay": "boy"}
 # removed before the pass.
 FRAME_PRODUCED = {("sss", "girl"): "S in such says suh."}
 
+# The name twin of SOUND_SINGLE_VOICE: a letter NAME only
+# one voice says truly. The girl's name-A is a flat vowel,
+# not the name "ay" — the spelling gate cannot hear it
+# (NAME_TOKENS lets "a" pass for a flat take, the same
+# blindness as the sounds above) — but Matt's ear caught
+# it on the CAKE page (2027-01-01): after a correct
+# submit, the sequence's lead name sounded wrong whenever
+# the girl led. The boy's take is a true "ay"; the name
+# resolves to his voice alone, and the girl's file is not
+# part of the bank.
+NAME_SINGLE_VOICE = {"a": "boy"}
+
 
 def sound_voices(key):
     only = SOUND_SINGLE_VOICE.get(key)
+    return [only] if only else list(VOICES)
+
+
+def name_voices(key):
+    only = NAME_SINGLE_VOICE.get(key)
     return [only] if only else list(VOICES)
 
 
@@ -553,7 +570,7 @@ def main():
         for voice in sound_voices(sound):
             jobs.append(("sound", sound, voice))
     for letter in NAME_SPELLING:
-        for voice in VOICES:
+        for voice in name_voices(letter):
             jobs.append(("name", letter, voice))
 
     def judge(kind, key, transcript, dur):
@@ -765,7 +782,7 @@ def main():
             ("name", "names", sorted(NAME_SPELLING))):
         for key in keys:
             required = (sound_voices(key) if kind == "sound"
-                        else list(VOICES))
+                        else name_voices(key))
             passed = [v for v in required
                       if results.get((kind, key, v))
                       and results[(kind, key, v)]["pass"]]
