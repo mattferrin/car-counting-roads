@@ -4,8 +4,10 @@
  * (answer-band.js, the one home of the answered state's
  * decoration — Matt's answered-boxes audition, rounds
  * 5–8, approved 2027-01-02). It owns WHEN Word paints
- * and WHICH letter the answer is; the band owns how it
- * looks.
+ * and WHAT the answer is — the completed word's letter
+ * (renderLine, encoding) and the completed stage-4
+ * word's picture scatter (renderScatter, decoding);
+ * the band owns how they look.
  *
  * When a word is completed, the completed word stays in
  * place in the equation bar and the band opens beneath
@@ -84,7 +86,34 @@
         u: window.AnswerBand.ALPHA_U });
     }
 
-    return { renderLine: renderLine };
+    /* The stage-4 picture scatter (Matt, 2027-01-01):
+     * when a stage-4 decoding encounter completes and its
+     * picture stands, the answered word's picture scatters
+     * across the band — the shapes landing flourish's Word
+     * twin, through the band's own pic stations, in the
+     * subdued dress word-quest.css gives the wrap. Any
+     * other state clears it; outside decoding this door
+     * never touches the seat (the letter band owns it
+     * there). Post-answer only, like every band painting:
+     * the scatter never precedes the answer it echoes. */
+    function renderScatter() {
+      if (!window.AnswerBand) return;
+      if (deps.mode() !== 'decoding') return;
+      var seat = deps.$('wq-band');
+      if (!seat) return;
+      var cur = deps.cur();
+      if (!cur || !cur.done || cur.stage !== 4 || !cur.word.pic) {
+        window.AnswerBand.clear(seat); return;
+      }
+      var svg = '<svg class="wq-pic-svg" aria-hidden="true"><use href="#' +
+        cur.word.pic + '"></use></svg>';
+      window.AnswerBand.render({
+        seat: seat,
+        stations: window.AnswerBand.picStations(svg),
+        wrapCls: 'ab-shapes wq-pic-scatter', pathCls: 'ab-line' });
+    }
+
+    return { renderLine: renderLine, renderScatter: renderScatter };
   }
 
   window.ReadingAlpha = { create: create };
