@@ -100,6 +100,8 @@ function fixtureFiles(aJs = "console.log('a v1');\n", pic = 'PNG-BYTES-V1') {
     'install.html': '<!DOCTYPE html><html lang="en"><head><title>Install</title></head><body>i</body></html>\n',
     'a.js': aJs,
     'a.css': 'body { color: red; }\n',
+    'notes.md': 'fixture notes\n',
+    'tool.cjs': '/* node-side fixture */\n',
     'scripts/seasonal/error-trap.js': '/* fixture error trap */\n',
     'scripts/seasonal/dev-config.html': '<!DOCTYPE html><html><head><title>Dev</title></head><body>d</body></html>\n',
     'scripts/seasonal/seasonal-clock.js': '/* fixture seasonal clock */\n',
@@ -473,6 +475,82 @@ function assembleTwo(srcDir, outDir, shas) {
         /sitemap page missing from the production source: install\.html/,
         'missing sitemap page fails the production build');
       A.copyTree(incomplete, path.join(tmp, 'out-incomplete-test'), false, SHA_A);
+    }
+    checks++;
+
+    // (4e) Option G offline keeper: sw.js is assembler-generated in
+    // EVERY slice, byte-exact, with a sealed manifest naming the
+    // full sha256 of each shell file's deployed bytes (audio,
+    // release.json and sw.js itself excluded); a source-carried
+    // sw.js is rejected, a tampered worker fails verification, and
+    // absence is tolerated only for previously pinned artifacts.
+    {
+      const fullHash = (buf) => crypto.createHash('sha256')
+        .update(Buffer.isBuffer(buf) ? buf : Buffer.from(buf)).digest('hex');
+      for (const [sub, isProd] of [['', true], ['test', false]]) {
+        const swPath = path.join(outA, sub, 'sw.js');
+        assert(fs.existsSync(swPath), `${sub || 'prod'}: slice carries the generated sw.js`);
+        const swText = fs.readFileSync(swPath, 'utf8');
+        assert.equal(swText, A.buildServiceWorker(srcDir, isProd, SHA_A, SHA_A),
+          `${sub || 'prod'}: sw.js is the assembler's exact bytes`);
+        assert(swText.includes(`var BUILD_SHA = '${SHA_A}';`),
+          `${sub || 'prod'}: worker names its slice SHA`);
+        assert(swText.includes(`var ENV_NAME = '${isProd ? 'production' : 'test'}';`)
+          && swText.includes("var CACHE = 'mathachoo-shell:' + ENV_NAME + ':' + BUILD_SHA;"),
+          `${sub || 'prod'}: cache is keyed by slice + SHA`);
+        const manifest = JSON.parse(/var MANIFEST = (\[.*\]);/.exec(swText)[1]);
+        const byUrl = Object.fromEntries(manifest.map((e) => [e.u, e.h]));
+        assert.equal(byUrl['a.js'], fullHash("console.log('a v1');\n"),
+          `${sub || 'prod'}: manifest hashes a.js's deployed bytes`);
+        assert.equal(byUrl['index.html'],
+          fullHash(fs.readFileSync(path.join(outA, sub, 'index.html'))),
+          `${sub || 'prod'}: manifest hashes the TRANSFORMED index.html bytes`);
+        assert(!('sw.js' in byUrl) && !('release.json' in byUrl),
+          `${sub || 'prod'}: manifest excludes the worker and release.json`);
+        assert(manifest.every((e) => !e.u.endsWith('.mp3')),
+          `${sub || 'prod'}: manifest excludes audio (pass-through)`);
+        assert(!('notes.md' in byUrl) && !('tool.cjs' in byUrl),
+          `${sub || 'prod'}: manifest excludes node-side files (docs, .cjs suites) — the shell is what pages load`);
+        assert(swText.includes('url.pathname.endsWith("/release.json")'),
+          `${sub || 'prod'}: worker passes release.json through`);
+        assert(swText.includes('url.pathname.endsWith(".mp3")'),
+          `${sub || 'prod'}: worker passes audio through`);
+        assert(swText.includes('req.mode === "navigate"'),
+          `${sub || 'prod'}: worker navigations are network-first`);
+        assert(!swText.includes('clients.claim'),
+          `${sub || 'prod'}: worker never force-controls open pages`);
+      }
+      // Tampered worker bytes fail verification.
+      {
+        const tampered = path.join(tmp, 'tamper-sw');
+        fs.cpSync(outA, tampered, { recursive: true });
+        fs.appendFileSync(path.join(tampered, 'test', 'sw.js'), '// tampered\n');
+        expectVerifyThrows(tampered, sources, shas, 'tampered sw.js must fail verification');
+      }
+      // Absence tolerated (previously pinned assembler artifacts).
+      {
+        const predated = path.join(tmp, 'predated-sw');
+        fs.cpSync(outA, predated, { recursive: true });
+        fs.rmSync(path.join(predated, 'sw.js'));
+        fs.rmSync(path.join(predated, 'test', 'sw.js'));
+        A.verifyArtifact(predated, sources, shas);
+      }
+      // A source tree carrying its own sw.js is rejected.
+      {
+        const dirty = path.join(tmp, 'src-smuggled-sw');
+        writeTree(dirty, { ...fixtureFiles(), 'sw.js': 'smuggled\n' });
+        assert.throws(() => A.copyTree(dirty, path.join(tmp, 'out-smuggled-sw'), false, SHA_A),
+          /Reserved assembler-generated file/, 'source sw.js rejected');
+      }
+      // release.json gains the assembler-written kill field.
+      {
+        const relFile = path.join(tmp, 'release-out.json');
+        A.writeRelease(relFile, 'test', SHA_A, SHA_A);
+        const rel = JSON.parse(fs.readFileSync(relFile, 'utf8'));
+        assert.equal(rel.kill, false, 'release.json carries kill: false until a kill is ordered');
+        assert.equal(rel.environment, 'test', 'release.json environment unchanged');
+        assert.equal(rel.sha, SHA_A, 'release.json sha unchanged');
+      }
     }
     checks++;
 

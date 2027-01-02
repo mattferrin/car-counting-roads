@@ -26,9 +26,18 @@
  *     manual shortcut that launched this URL), it says so warmly and
  *     puts Play first. Not running standalone is never presented as
  *     "not installed".
- * No service worker is registered to manufacture installability:
- * the release-check design deliberately avoids stale service-worker
- * caching, and installation and offline support are separate.
+ * No service worker is registered BY THIS PAGE to manufacture
+ * installability — that deliberate no-worker stance is reversed
+ * only in this one recorded respect (Option G, 2027-01-01): the
+ * release-check bootstrap (release-check.js, loaded in this
+ * page's <head> like every page's) may register the
+ * assembler-generated, self-test-gated offline keeper, an
+ * enhancement-only worker with a sealed per-build cache and
+ * network-first HTML. It exists for offline support, never for
+ * installability: this page's native-prompt logic neither knows
+ * nor cares whether the keeper is present, and a device where
+ * the keeper's self-test fails runs exactly as this page always
+ * ran. Installation and offline support stay separate.
  * Every link on the page is relative, so each environment slice
  * (production or /test/)
  * stays inside itself. */

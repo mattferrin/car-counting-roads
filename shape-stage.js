@@ -238,27 +238,50 @@
       if (deps.dir() === 'find-shape') { pulseCard(btn); deps.tapPop(); }
       else deps.speakItemName(id);
     }
-    function respondSettled(id, btn) {
+    /* The revealed-name answer, ONE body for its two seats:
+     * once a choice's name is no longer the unknown being
+     * tested, its taps speak the name (find-shape's card
+     * pulses, as its taps always have; neither seat pops —
+     * the name is the tap's answer). The name stands
+     * revealed for the SPENT choice the moment its wrong
+     * submit speaks it as feedback (respondSpent — Matt,
+     * 2027-01-01: the re-tap is the teaching moment), and
+     * for every choice once the correct submit settles the
+     * exercise (respondSettled). Unspent pre-submit taps in
+     * find-shape keep respond's pop alone: their names are
+     * still the prompt's alone. Find-name's chips speak on
+     * every tap in every seat, as they always have. */
+    function speakRevealed(id, btn) {
       if (deps.dir() === 'find-shape') pulseCard(btn);
       deps.speakItemName(id);
     }
-    return { respond: respond, respondSettled: respondSettled };
+    function respondSpent(id, btn) { speakRevealed(id, btn); }
+    function respondSettled(id, btn) { speakRevealed(id, btn); }
+    return { respond: respond, respondSpent: respondSpent, respondSettled: respondSettled };
   }
 
   /* ---------- the shape string ----------
-   * A decorative string of the TARGET shape in varied sizes
-   * across the background of the question area — Shapes'
-   * entry in the game's decorative-string language
-   * (Counting's number ribbon, Word's alphabet line). ONE
-   * uniform rule for all nine shapes: this constant slot
-   * table (left %, top %, size px) never changes; only the
-   * glyph does, drawn from the bank's one SVG builder, so a
-   * star string and a heart string are built exactly as a
-   * circle string is. Hosts follow the question: find-shape
-   * strings across the question BAR behind the prompt;
-   * find-name's pictured shape IS the question, so its
-   * string crosses the DISPLAY ZONE behind it instead of
-   * stacking a second pictured question in the bar above
+   * A decorative scatter of the TARGET shape in varied
+   * sizes across the background of the question area —
+   * Shapes' entry in the game's decorative-string language
+   * (Counting's number ribbon, Word's alphabet line). It
+   * began (2026-12-31) as a seven-glyph string across the
+   * bar; Matt (2027-01-01) asked for the asked shape
+   * SCATTERED across the question area, so the slot table
+   * is now a true scatter: twelve glyphs spread over the
+   * host's whole area, sizes varied, each turned a few
+   * degrees off upright (the turn rides the item's svg via
+   * --sqrot, so the landing's transform animation on the
+   * item itself can never eat it). ONE uniform rule for
+   * all nine shapes: this constant slot table (left %,
+   * top %, size px, turn deg) never changes; only the
+   * glyph does, drawn from the bank's one SVG builder, so
+   * a star scatter and a heart scatter are built exactly
+   * as a circle scatter is. Hosts follow the question:
+   * find-shape scatters across the question BAR behind the
+   * prompt; find-name's pictured shape IS the question, so
+   * its scatter crosses the DISPLAY ZONE behind it instead
+   * of stacking a second pictured question in the bar above
    * the real one. Exactly one host is filled per encounter;
    * the other is emptied. Decoration only: fill-only paint
    * (the page sheet hides the outline segments and point
@@ -270,11 +293,21 @@
   function createShapeString(deps) {
     var $ = deps.$;
     var SLOTS = [
-      { l: 1, s: 30, t: 16 }, { l: 15, s: 46, t: 52 },
-      { l: 29, s: 24, t: 28 }, { l: 43, s: 54, t: 10 },
-      { l: 57, s: 28, t: 48 }, { l: 71, s: 42, t: 24 },
-      { l: 85, s: 26, t: 38 }
+      { l: 1, s: 30, t: 14, r: -14 }, { l: 10, s: 20, t: 62, r: 18 },
+      { l: 17, s: 46, t: 34, r: 8 }, { l: 27, s: 24, t: 6, r: -22 },
+      { l: 33, s: 34, t: 70, r: 12 }, { l: 44, s: 54, t: 22, r: -8 },
+      { l: 53, s: 22, t: 56, r: 24 }, { l: 61, s: 38, t: 4, r: 16 },
+      { l: 68, s: 26, t: 76, r: -18 }, { l: 76, s: 44, t: 40, r: 6 },
+      { l: 86, s: 24, t: 12, r: -12 }, { l: 90, s: 32, t: 66, r: 20 }
     ];
+    function paint(item, slot, svg) {
+      item.style.left = slot.l + '%';
+      item.style.top = slot.t + '%';
+      item.style.width = slot.s + 'px';
+      item.style.height = slot.s + 'px';
+      item.style.setProperty('--sqrot', slot.r + 'deg');
+      item.innerHTML = svg;
+    }
     function render(shape, dir) {
       var barHost = $('sq-string');
       var displayHost = $('sq-string-display');
@@ -288,45 +321,42 @@
         .replace(/ aria-label="[^"]*"/, '');
       SLOTS.forEach(function (slot) {
         var item = deps.el('span', 'sq-string-item');
-        item.style.left = slot.l + '%';
-        item.style.top = slot.t + '%';
-        item.style.width = slot.s + 'px';
-        item.style.height = slot.s + 'px';
-        item.innerHTML = svg;
+        paint(item, slot, svg);
         host.appendChild(item);
       });
     }
-    /* The landing moment (Matt, 2026-12-31): when the correct
-     * answer lands, the asking string gives way in the same
-     * host to GRAY CIRCLES — the same slot table, varied shades
-     * — the completion-moment cousin of Word's alphabet string
-     * and Counting's number ribbon. Circles are neutral: never
-     * the target's glyph, never a choice, in either direction.
-     * The page sheet animates them in (a gentle staggered
-     * sprinkle-settle, then rest); the next encounter's render
-     * replaces them with the asking string again. */
-    var SHADES = ['#8f979e', '#c6ccd1', '#767e85', '#d9dde0',
-      '#a7aeb4', '#bfc5ca', '#989fa5'];
-    function landing(dir, circle) {
+    /* The landing moment: when the correct answer lands,
+     * the asking scatter gives way in the same host to the
+     * flourish — the ANSWERED shape sprinkled across the
+     * same slot table. It began (Matt, 2026-12-31) as gray
+     * circles, his own proposal for the landing; his
+     * 2027-01-01 refinement keeps their artistic rendering
+     * — the slot weave, the varied sizes, a per-item shade
+     * declared as --sqfill, the staggered sprinkle-settle —
+     * and changes only the payload: the flourish carries
+     * the shape the child just answered, in varied shades
+     * of the shapes' own gold (the asking scatter's family,
+     * deepened), never a neutral stand-in. The page sheet
+     * animates them in, then rest; the next encounter's
+     * render replaces them with the asking scatter again. */
+    var SHADES = ['#e9a13b', '#d98a1f', '#f0b45a', '#c47a17',
+      '#e3962f', '#b96f12', '#edb96e'];
+    function landing(dir, shape) {
       var barHost = $('sq-string');
       var displayHost = $('sq-string-display');
       var host = dir === 'find-name' ? displayHost : barHost;
       [barHost, displayHost].forEach(function (h) {
         if (h) h.textContent = '';
       });
-      if (!host || !circle) return;
-      var svg = deps.svgFor(circle)
+      if (!host || !shape) return;
+      var svg = deps.svgFor(shape)
         .replace(' role="img"', '')
         .replace(/ aria-label="[^"]*"/, '');
       SLOTS.forEach(function (slot, i) {
         var item = deps.el('span', 'sq-string-item sq-landing-item');
-        item.style.left = slot.l + '%';
-        item.style.top = slot.t + '%';
-        item.style.width = slot.s + 'px';
-        item.style.height = slot.s + 'px';
+        paint(item, slot, svg);
         item.style.setProperty('--sqfill', SHADES[i % SHADES.length]);
         item.style.animationDelay = (i * 70) + 'ms';
-        item.innerHTML = svg;
         host.appendChild(item);
       });
     }
