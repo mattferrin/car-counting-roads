@@ -691,6 +691,30 @@ function seasonalMarkup(source, rel, root, isProd) {
   });
 }
 
+// --- Theme resolver inline (theme-consistency redesign, 2027-01-01) --
+// Source pages carry the token <!--theme-resolver--> in their
+// first-paint slot and NO theme-resolution logic of their own. The
+// transform replaces the token with the verbatim bytes of
+// theme-resolver.js (the one resolver: Parental Settings' config is
+// the only theme input; no answer serves no world) wrapped in a
+// script tag, on every slice — the resolver is an app mechanism,
+// not a dev asset, so the error-trap's nonproduction gating does
+// NOT apply. Deterministic and byte-verifiable like every other
+// transform step: assertHtmlScope re-derives the tag from the
+// source tree's resolver bytes.
+const THEME_RESOLVER_TOKEN = '<!--theme-resolver-->';
+function themeResolverTag(root) {
+  const file = path.join(root, 'theme-resolver.js');
+  if (!lstatOrNull(file)) throw new Error('Missing theme resolver source: theme-resolver.js');
+  const src = fs.readFileSync(file, 'utf8').replace(/\n$/, '');
+  if (src.includes('</script')) throw new Error('theme-resolver.js must not contain a script close tag');
+  return '<script data-theme-resolver>\n' + src + '\n</script>';
+}
+function themeResolverInline(source, root) {
+  if (!source.includes(THEME_RESOLVER_TOKEN)) return source;
+  return source.replace(THEME_RESOLVER_TOKEN, () => themeResolverTag(root));
+}
+
 // Dev assets (the DEV_FILES above) ride into a nonproduction slice
 // only when the source tree is the full app tree — the same rule
 // expectedSourceFiles applies, keyed on the seasonal calendar's
@@ -746,6 +770,7 @@ function transformHtml(sourceText, htmlRel, sliceDir, sliceSha, analyticsRelease
     });
   }).join('');
   rewrittenText = seasonalMarkup(rewrittenText, htmlRel, sliceDir, isProd);
+  rewrittenText = themeResolverInline(rewrittenText, sliceDir);
   // Page identity: one meta line immediately after the opening <head...>,
   // or after <html...> for a page with no <head>.
   // Exactly one new line: no blank line when a newline already follows.
@@ -820,6 +845,20 @@ function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd, sourc
   const seo = seoMeta(htmlRel, isProd);
   assertNoSourceSeoTags(sourceText, htmlRel);
   sourceText = seasonalMarkup(sourceText, htmlRel, sourceDir, isProd);
+  /* Theme resolver: the transform inlines the resolver bytes at the
+   * source token. Re-derive the same tag from the source tree when
+   * it is known (and require the artifact's block to be exactly it);
+   * with no source tree, collapse the artifact's block back to the
+   * token so the remaining comparison is token-to-token. */
+  if (sourceText.includes(THEME_RESOLVER_TOKEN)) {
+    if (sourceDir) {
+      const tag = themeResolverTag(sourceDir);
+      if (!artifactText.includes(tag)) {
+        throw new Error(`${label}: deployed HTML does not carry this source's theme resolver bytes`);
+      }
+      sourceText = themeResolverInline(sourceText, sourceDir);
+    }
+  }
   // The transform inserts "\n<meta name="release-sha" ...>" after the
   // opening <head...> (or <html...>), plus a trailing "\n" when the source
   // has no newline there already — so the meta is always its own line.
@@ -859,6 +898,10 @@ function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd, sourc
     + trapInserted
     + (sourceText[at] === '\n' ? '' : '\n');
   let stripped = artifactText.replace(inserted, '');
+  if (!sourceDir && sourceText.includes(THEME_RESOLVER_TOKEN)) {
+    stripped = stripped.replace(
+      /<script data-theme-resolver>\n[\s\S]*?\n<\/script>/, THEME_RESOLVER_TOKEN);
+  }
   /* Privacy notice only: the deployment-injected operator address
    * (or its pre-collection fallback) replaces the source token. */
   if (sourceText.includes('<!--OPERATOR_MAILING_ADDRESS-->')) {
@@ -1258,6 +1301,9 @@ module.exports = {
   generatedFileBytes,
   transformHtml,
   errorTrapTag,
+  THEME_RESOLVER_TOKEN,
+  themeResolverTag,
+  themeResolverInline,
   transformManifest,
   rewriteAssetUrl,
   contentHash12,

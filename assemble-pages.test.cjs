@@ -963,5 +963,50 @@ function assembleTwo(srcDir, outDir, shas) {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
-  console.log(`Assemble pages passed: ${checks} cases — ?h rewriting, release-sha meta, changed/unchanged URLs, rollback, tamper detection, manifest, real-repo assembly, audio residual, source containment.`);
+  // Theme resolver inline (theme-consistency redesign): a page
+  // carrying the token gets the source tree's resolver bytes
+  // verbatim, in BOTH slices (the resolver is not dev-gated), the
+  // scope check re-derives the tag exactly, and tampered resolver
+  // bytes in an artifact fail verification.
+  {
+    const dir = tmpdir();
+    try {
+      const resolverSrc = "try { window.__theme = null; } catch (e) {}\n";
+      writeTree(dir, {
+        'index.html': '<!DOCTYPE html><html><head>\n<title>T</title></head>'
+          + '<body><!--theme-resolver--><p>x</p></body></html>\n',
+        'theme-resolver.js': resolverSrc,
+        'favicon.ico': 'ICO',
+      });
+      for (const isProd of [false, true]) {
+        const out = A.transformHtml(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'),
+          'index.html', dir, SHA_A, 'unattributed', isProd).text;
+        assert(out.includes('<script data-theme-resolver>\n' + resolverSrc.replace(/\n$/, '') + '\n</script>'),
+          `resolver bytes inlined verbatim (isProd=${isProd})`);
+        assert(!out.includes('<!--theme-resolver-->'), 'token replaced');
+        A.assertHtmlScope(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'),
+          out, 'fixture', 'index.html', isProd, dir);
+        const tampered = out.replace('__theme = null', '__theme = "cars"');
+        assert.throws(() => A.assertHtmlScope(
+          fs.readFileSync(path.join(dir, 'index.html'), 'utf8'),
+          tampered, 'fixture', 'index.html', isProd, dir),
+          /theme resolver bytes/, 'tampered resolver bytes fail scope');
+      }
+      // A token with no resolver source in the tree fails the build.
+      const bare = tmpdir();
+      try {
+        writeTree(bare, {
+          'index.html': '<!DOCTYPE html><html><head></head><body><!--theme-resolver--></body></html>\n',
+          'favicon.ico': 'ICO',
+        });
+        assert.throws(() => A.transformHtml(
+          fs.readFileSync(path.join(bare, 'index.html'), 'utf8'),
+          'index.html', bare, SHA_A, 'unattributed', false),
+          /Missing theme resolver source/, 'token without resolver source fails');
+      } finally { fs.rmSync(bare, { recursive: true, force: true }); }
+      checks++;
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+
+  console.log(`Assemble pages passed: ${checks} cases — ?h rewriting, release-sha meta, changed/unchanged URLs, rollback, tamper detection, manifest, real-repo assembly, audio residual, source containment, theme-resolver inline.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });
