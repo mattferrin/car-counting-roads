@@ -250,11 +250,7 @@ async function mathCelebrationSing() {
     'One Sing: the seat stands immediately before Next');
   /* The closing song sounds at the party (the drive above
    * ends speech but never songs, so its unit is pending). */
-  let closing = [];
-  for (let i = 0; i < 100 && !closing.length; i++) {
-    closing = t.pending.filter((u) => /look-again/.test(u.text || ''));
-    if (!closing.length) { await t.vt.advance(100); await flush(); }
-  }
+  const closing = await closingUnits(t, 1);
   ok(closing.length >= 1,
     'One Sing: the closing song still sounds at the celebration');
   await t.vt.advance(400); await flush();
@@ -341,21 +337,11 @@ async function mathSolvedStandingSing() {
   });
   const doc = t.d;
   await settleQuest(t);
-  let stage = null;
-  for (let i = 0; i < 600 && !stage; i++) {
-    await t.vt.advance(100); await flush();
-    const s = doc.querySelector('#celebrate-banner .qc-stage');
-    if (s && s.dataset.composition) stage = s;
-  }
+  const stage = await stageStanding(t);
   ok(!!stage, 'Solved standing: the re-presented celebration stands');
   eq(doc.body.dataset.phase, 'complete',
     'Solved standing: the board stands complete');
-  /* The component re-derives its seat on its light poll;
-   * the standing assertion waits for that derivation. */
-  const sing = doc.querySelector('.qc-sing-celebration');
-  for (let i = 0; i < 60 && !(sing && !absent(sing)); i++) {
-    await t.vt.advance(50); await flush();
-  }
+  const sing = await seatStanding(t);
   ok(!!sing && !absent(sing),
     'Solved standing: the celebration seat stands');
   eq(sing.nextElementSibling, doc.querySelector('#review-next'),
@@ -365,11 +351,7 @@ async function mathSolvedStandingSing() {
   /* A press replays: a fresh song attempt sounds and the
    * same celebration re-stages. */
   sing.click(); await flush();
-  let units = [];
-  for (let i = 0; i < 100 && !units.length; i++) {
-    units = t.pending.filter((u) => /look-again/.test(u.text || ''));
-    if (!units.length) { await t.vt.advance(100); await flush(); }
-  }
+  const units = await closingUnits(t, 1);
   ok(units.length >= 1,
     'Solved standing: the press makes a fresh closing-song attempt');
   const restaged = doc.querySelector('#celebrate-banner .qc-stage');
@@ -397,6 +379,35 @@ async function mathSolvedStandingSing() {
  * un-mutes the whole page and replays the song. Both legs
  * drive the committed 47+26 win the celebration drives
  * use (the harness's bootActiveWin). */
+/* Shared waits for the celebration-seat pins: the stage
+ * standing with its composition, the seat standing (the
+ * component re-derives it on its light poll), and the
+ * closing song's pending units. */
+async function stageStanding(t) {
+  let stage = null;
+  for (let i = 0; i < 600 && !stage; i++) {
+    await t.vt.advance(100); await flush();
+    const s = t.d.querySelector('#celebrate-banner .qc-stage');
+    if (s && s.dataset.composition) stage = s;
+  }
+  return stage;
+}
+async function seatStanding(t) {
+  const seat = t.d.querySelector('.qc-sing-celebration');
+  for (let i = 0; i < 60 && !(seat && !absent(seat)); i++) {
+    await t.vt.advance(50); await flush();
+  }
+  return seat;
+}
+async function closingUnits(t, count, exclude) {
+  let units = [];
+  for (let i = 0; i < 100 && units.length < count; i++) {
+    units = t.pending.filter((u) => /look-again/.test(u.text || '') &&
+      !(exclude && exclude.includes(u)));
+    if (units.length < count) { await t.vt.advance(100); await flush(); }
+  }
+  return units;
+}
 async function solveWin(t) {
   const doc = t.d;
   await settleQuest(t);
@@ -408,13 +419,8 @@ async function solveWin(t) {
   }
   doc.querySelector('.keypad-key[data-digit="ok"]').click(); await flush();
   await driveTo(t, 'complete', 30000);
-  let stage = null;
-  for (let i = 0; i < 600 && !stage; i++) {
-    await t.vt.advance(100); await flush();
-    const s = doc.querySelector('#celebrate-banner .qc-stage');
-    if (s && s.dataset.composition) stage = s;
-  }
-  ok(!!stage, 'Celebration seat: the win celebration stage stands');
+  ok(!!(await stageStanding(t)),
+    'Celebration seat: the win celebration stage stands');
 }
 async function mathCelebrationHardSilence() {
   const t = bootActiveWin(true);
@@ -441,17 +447,10 @@ async function mathCelebrationSoftMute() {
   }
   eq(doc.body.dataset.audio, 'ready',
     'Soft mute: the sound state settles ready');
-  const seat = doc.querySelector('.qc-sing-celebration');
-  for (let i = 0; i < 60 && !(seat && !absent(seat)); i++) {
-    await t.vt.advance(50); await flush();
-  }
+  const seat = await seatStanding(t);
   ok(!!seat && !absent(seat),
     'Soft mute: the celebration seat stands at the win');
-  let heard = [];
-  for (let i = 0; i < 100 && !heard.length; i++) {
-    heard = t.pending.filter((u) => /look-again/.test(u.text || ''));
-    if (!heard.length) { await t.vt.advance(100); await flush(); }
-  }
+  const heard = await closingUnits(t, 1);
   eq(heard.length, 1, 'Soft mute: the closing song sounds at the celebration');
   const toggle = doc.querySelector('#sound-toggle');
   eq(toggle.dataset.soundState, 'ready', 'Soft mute: sound stands on');
@@ -465,11 +464,7 @@ async function mathCelebrationSoftMute() {
   eq(seat.dataset.singFace, 'muted',
     'Soft mute: the celebration seat wears the muted face');
   seat.click(); await flush();
-  let all = [];
-  for (let i = 0; i < 100 && all.length < 2; i++) {
-    all = t.pending.filter((u) => /look-again/.test(u.text || ''));
-    if (all.length < 2) { await t.vt.advance(100); await flush(); }
-  }
+  const all = await closingUnits(t, 2);
   eq(toggle.dataset.soundState, 'ready',
     'Soft mute: the seat press un-mutes the whole page');
   eq(all.length, 2,

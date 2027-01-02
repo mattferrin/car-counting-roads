@@ -140,18 +140,13 @@
         QC.scrollToCelebration(banner, null, deps.reducedMotion);
       } catch (e) { /* framing never breaks a presentation */ }
     }
-    /* The last presentation this door committed, kept for
-     * the celebration Sing's replay: a replay re-presents
-     * the same celebration WITHOUT its win identity — the
-     * receipt was settled by the original presentRequired
-     * and must never settle twice — flagged a replay, so
-     * the controller re-stages the standing presentation's
-     * own draw (the seat's contract on every surface: this
-     * party again, identical), and re-triggers its song
-     * through the controller. (Removed with the seat by
-     * the 2027-01-01 One Sing re-scope; restored by Matt's
-     * 2027-01-02 ruling that a standing celebration
-     * carries its Sing.) */
+    /* The last presentation this door committed, kept for the
+     * celebration Sing's replay: re-presented WITHOUT its win
+     * identity (the receipt settled by the original
+     * presentRequired never settles twice), flagged a replay
+     * so the controller re-stages the standing draw
+     * identically, its song re-triggered. (Removed with the
+     * seat 2027-01-01; restored by Matt's 2027-01-02 ruling.) */
     var lastInfo = null;
     function replayCelebration() {
       var celebration = deps.celebration();
