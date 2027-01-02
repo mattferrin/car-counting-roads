@@ -62,6 +62,11 @@
  * evidence. A spent tap still stands no preview, arms
  * no ✓, steals no standing preview and submits nothing.
  *
+ * THE ECHO SCATTER'S DIRECTION RULE (Matt, 2027-01-01):
+ * the asking scatter of the target's glyph is dealt in
+ * FIND-NAME only. In find-shape it pictured the ANSWER before the answer ("after they answer, not before"), so its asking
+ * hosts stand empty below; the landing flourish — after the answer — is untouched in both directions.
+ *
  * Speech is counted AT THE DOOR (the page's one voice,
  * shapes-voices.js, wrapped at create: every
  * speakShapeName, speakPromptSentence and tapPop call
@@ -270,11 +275,10 @@ async function completes(rec, tap, target, label) {
  * tap speaks the tapped shape's name exactly once (the
  * caller's tapFn is tapSpeaks) — the tile is never
  * disabled, and nothing else moves: no preview stands,
- * no ✓ arms, the correct response does not run again
- * and the recorded completion stands. These taps land
- * while the praise + chant sequence may still be
- * playing out: the celebration window is part of the
- * rule, not an exception to it. */
+ * no ✓ arms, the correct response does not run again and
+ * the recorded completion stands. These taps land while
+ * the praise + chant may still be playing out: the
+ * celebration window is part of the rule, no exception. */
 async function postCorrectTaps(rec, tapFn, btns, label) {
   const doc = rec.dom.window.document;
   for (const btn of btns) {
@@ -292,22 +296,14 @@ async function postCorrectTaps(rec, tapFn, btns, label) {
  * speak (postCorrectTaps), a settled tap never pops,
  * and a find-shape card (pulseBtn, when given) pulses.
  * The pulse is proven by OBSERVING ITS ADD, never by
- * sampling the class afterwards: the controller removes
- * .sq-tap-pulse on a 450ms timer (shape-stage.js
- * pulseCard), so a sample after the awaited settled
- * taps races that timer — under load the taps outlast
- * 450ms and the class is already gone (the 2027-01-01
- * flake: 4 of 5 full-inventory runs, standalone always
- * clean) — while a sample in the tap's own frame can
- * read a STALE pulse still standing from the asking
- * phase. A MutationObserver records the add itself:
- * pulseCard's remove→add always produces the mutation
- * during the settled window, a stale class produces
- * none, and observer callbacks are microtasks — they
- * are recorded before any 450ms timer can fire, under
- * any load. The proof is unchanged, only the instrument
- * is honest: the settled tap must put the pulse on the
- * card during these taps. */
+ * sampling the class afterwards: pulseCard removes
+ * .sq-tap-pulse on a 450ms timer, so a later sample
+ * races it (the 2027-01-01 flake: 4 of 5 full-inventory
+ * runs, standalone always clean) and a same-frame
+ * sample can read a STALE asking-phase pulse. A
+ * MutationObserver records the add itself — microtask
+ * callbacks land before any 450ms timer, under any
+ * load; a stale class produces no mutation. */
 async function settledBoard(rec, tapFn, btns, pulseBtn, label) {
   const popsBefore = rec.pops();
   let pulsed = false;
@@ -326,14 +322,13 @@ async function settledBoard(rec, tapFn, btns, pulseBtn, label) {
   eq(rec.pops(), popsBefore, label + ': settled taps speak names, never pop');
 }
 
-/* The shape scatter in the asking state: twelve items in
- * the direction's host, the other host empty, and no copy
- * carries an accessible name. (Landing items wear the same
- * item class, so this count also holds at the settled
- * state.) The settled state (after the correct submit)
- * must render the prompt exactly as asking did — the
- * 2026-12-31 device photos showed the prompt jump left
- * once the celebration banner stood. */
+/* The shape scatter standing: twelve items in the given
+ * host, the other empty, no copy carrying an accessible
+ * name. Used for find-name's asking state (the one
+ * direction dealing an asking scatter) and find-shape's
+ * settled state, whose landing items wear the same class.
+ * The settled prompt must render exactly as asking did —
+ * the 2026-12-31 photos showed it jump left at the banner. */
 function stringStands(doc, hostSel, label) {
   const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
   ok(doc.querySelectorAll(hostSel + ' .sq-string-item').length === 12 &&
@@ -348,10 +343,20 @@ function stringStands(doc, hostSel, label) {
     label + ': scatter items are plain spans — decoration, never controls');
 }
 
+/* Find-shape's asking state (the header's direction
+ * rule): NO scatter stands in either host — a pre-answer
+ * backdrop of the target's glyph is a picture key; the
+ * glyph enters the question area only at the landing. */
+function echoAbsent(doc, label) {
+  eq(doc.querySelectorAll('#sq-string .sq-string-item').length, 0, label + ': the bar stands empty before the answer');
+  eq(doc.querySelectorAll('#sq-string-display .sq-string-item').length, 0, label + ': the display host stands empty before the answer');
+}
+
 /* The one-line find-shape prompt, identical in the asking
  * and settled states: 'Tap' + the name on one element, no
  * period, no second prompt line, the aria-label matching
- * the written line, and the string standing in the bar. */
+ * the written line. What stands around it is state-pinned
+ * at each call site (nothing asking; the flourish settled). */
 function promptStands(doc, label) {
   eq(doc.getElementById('eq-prompt').textContent, 'Tap circle',
     label + ': the written prompt is one line naming the target, no period');
@@ -359,18 +364,15 @@ function promptStands(doc, label) {
     label + ': no second prompt line element stands');
   eq(doc.getElementById('eq-prompt').getAttribute('aria-label'), 'Tap circle',
     label + ': the aria-label matches the written line');
-  stringStands(doc, '#sq-string', label);
 }
 
 /* The landing flourish, standing after the correct submit:
  * twelve items of the ANSWERED shape in the direction's own
  * host (Matt, 2027-01-01: the flourish carries the shape the
- * child just answered — for a non-circle target the glyph
- * must be the target's own, the pictured shape's glyph),
- * each declaring a shade of the shapes' gold, the other
- * host empty. The circles this replaces (2026-12-31) were
- * pinned here as neutral gray stand-ins; that pin is
- * superseded by the same ruling that changed the code. */
+ * child just answered — the target's own glyph), each
+ * declaring a shade of the shapes' gold, the other host
+ * empty. The gray circles this replaces (2026-12-31) were
+ * pinned here as neutral stand-ins; that pin is superseded. */
 function landingStands(doc, hostSel, label) {
   const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
   const items = [...doc.querySelectorAll(hostSel + ' .sq-landing-item')];
@@ -394,14 +396,12 @@ function landingStands(doc, hostSel, label) {
   }), label + ': every landing shade is a warm gold, never a gray');
 }
 
-/* Direction A (find-shape), Circle: the prompt speaks the
- * SENTENCE (arrival + Hear again, never the bare name);
+/* Direction A (find-shape), Circle: the prompt speaks the SENTENCE (arrival + Hear again, never the bare name);
  * choice taps pop and preview, speaking nothing; a wrong
  * submit speaks the submitted name once and spends its
  * card; the spent card speaks its revealed name on every
  * re-tap, stands no preview, steals no standing preview,
- * and can never be submitted; the target completes on
- * praise + chant. */
+ * can never be submitted; the target completes. */
 async function hearingFindShape() {
   const rec = bootHeard(
     'https://mathachoo.com/test/shape-quest.html' +
@@ -410,7 +410,7 @@ async function hearingFindShape() {
   const doc = dom.window.document;
   const tap = (b, l) => tapPops(rec, b, l);
   /* The written prompt: ONE line, 'Tap' + the name, no period. */
-  promptStands(doc, 'find-shape');
+  promptStands(doc, 'find-shape'); echoAbsent(doc, 'find-shape');
   /* The arrival prompt speaks the full sentence, once;
    * wait for it so the tap deltas below are the taps'
    * alone. The bare name is NOT spoken by the prompt. */
@@ -454,9 +454,9 @@ async function hearingFindShape() {
   await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
   /* A wrong submit earns NO flourish — it is the correct answer's alone. */
   eq(doc.querySelectorAll('.sq-landing-item').length, 0, 'find-shape: wrong submits sprinkle nothing — no landing items stand');
-  stringStands(doc, '#sq-string', 'find-shape after wrong submits');
+  echoAbsent(doc, 'find-shape after wrong submits');
   await completes(rec, tap, target, 'find-shape');
-  promptStands(doc, 'find-shape settled'); landingStands(doc, '#sq-string', 'find-shape settled');
+  promptStands(doc, 'find-shape settled'); stringStands(doc, '#sq-string', 'find-shape settled'); landingStands(doc, '#sq-string', 'find-shape settled');
   /* After the answer the tiles speak their names, spent cards included. */
   await settledBoard(rec, (b, l) => tapSpeaks(heard, b, b.dataset.shapeId, l),
     [w1, target, w2], w2, 'find-shape post-correct');
@@ -465,10 +465,10 @@ async function hearingFindShape() {
 
 /* Direction B (find-name), Triangle: the chips speak
  * their names on every tap (hearing never ends, whole),
- * the prompt speaks "Tap the name" on arrival and on
- * its Hear again seat — which stands in this direction
- * once arrival opens and not during the song phase — and
- * the prompt side never speaks the target's name. */
+ * the prompt speaks "Tap the name" on arrival and on its
+ * Hear again seat — standing in this direction once
+ * arrival opens, not during the song phase — and the
+ * prompt side never speaks the target's name. */
 async function hearingFindName() {
   const rec = bootHeard(
     'https://mathachoo.com/test/shape-quest.html' +
@@ -535,8 +535,7 @@ async function hearingFindName() {
  * ratio 1.5:1 by construction (the verb at .67em of the line's
  * one size) — and no celebration-banner condition anywhere in
  * the Shapes sheet, whose borrowed .equation centring used to
- * switch off while the banner stood (the settled state's
- * left-aligned rendering on device). */
+ * switch off while the banner stood (the settled left-align). */
 function promptContracts() {
   ok(html.includes('class="sq-prompt" id="eq-prompt"') && html.includes('id="sq-prompt-name"') && !html.includes('id="shape-prompt"'),
     'the prompt is one element: verb span + name span, no second line element');
@@ -561,14 +560,16 @@ function promptContracts() {
 }
 
 /* The string's uniform rule: the slot layout is identical
- * for every target; only the glyph changes. */
+ * for every target; only the glyph changes. Driven in
+ * find-name — the direction dealing an asking scatter;
+ * find-shape deals none (echoAbsent, hearingFindShape). */
 async function stringUniformity() {
   const layout = async (id) => {
     const rec = bootHeard('https://mathachoo.com/test/shape-quest.html' +
-      '#v=1&kind=shapes&shape=' + id + '&dir=find-shape');
+      '#v=1&kind=shapes&shape=' + id + '&dir=find-name');
     const doc = rec.dom.window.document;
     await settle();
-    const items = [...doc.querySelectorAll('#sq-string .sq-string-item')];
+    const items = [...doc.querySelectorAll('#sq-string-display .sq-string-item')];
     const out = { styles: items.map((it) => it.getAttribute('style')),
       glyphs: items.map((it) => it.querySelector('svg path').getAttribute('d')) };
     rec.dom.window.close();
