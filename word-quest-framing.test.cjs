@@ -563,8 +563,8 @@ pending.push(async () => {
      arrivalBinding.includes('locked: deps.locked') &&
      arrivalBinding.includes('setSuspended: function (on) { arrival.setSuspended(on); }'),
     'wiring: no seat writer remains in the page \u2014 the set-aside and the Next pattern visit suspend the seat through the arrival controls, the show of an encounter lifts the suspension, and the replay lock reaches the seat as the controls\u2019 locked dep through the binding');
-  ok(page.includes('voices.speakLetter(++chantToken, kind, key'),
-    'wiring: key speech takes its own token — a tap pre-empts, never rides the chant\u2019s');
+  ok(page.includes('voices.speakLetter(chantToken, kind, key'),
+    'wiring: key speech passes the standing token — the channel bumps it at the sound point, so a tap pre-empts outside a hold and yields inside one (2027-01-02)');
   /* The Next handler moved to the Stage wiring (2027-01-02,
    * at the size cap): the page binds it, the stage module
    * owns it — and it still runs the advance stop first on

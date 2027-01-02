@@ -93,13 +93,20 @@
   function speakLetter(kind, key) {
     party.fadeMusic();
     if (voices && voices.speakLetter) {
-      voices.speakLetter(++chantToken, kind, key, null, null, null);
+      /* Tap entries pass the STANDING token (the discipline
+       * Count's and Shapes' pages keep, adopted 2027-01-02):
+       * a pre-bump reads to the channel's step guard as a
+       * cut, so a tap that should merely YIELD during a held
+       * narration (the stage-4 blend) ended it at its next
+       * clip boundary. Begins keep their bumps (speakBlend,
+       * the praise chain, the chant); the stop keeps its. */
+      voices.speakLetter(chantToken, kind, key, null, null, null);
     }
   }
   function speakName(letter) { speakLetter('name', letter); }
   function speakSound(sound) { speakLetter('sound', sound); }
   /* A decoding picture tap hears its word (its own token). */
-  function speakWordClip(id) { party.fadeMusic(); if (voices && voices.speakWord) voices.speakWord(++chantToken, id, null, null); }
+  function speakWordClip(id) { party.fadeMusic(); if (voices && voices.speakWord) voices.speakWord(chantToken, id, null, null); }
   function speakBlend(wordObj) { party.fadeMusic(); if (voices && voices.speakBlend) voices.speakBlend(++chantToken, wordObj, null, null); }
   function stopSpeech() {
     // The page's one speech stopper: token++ and clips stop.
@@ -169,6 +176,7 @@
   var voices = window.ReadingVoices ? window.ReadingVoices.create({
     soundOn: soundOn,
     chantToken: function () { return chantToken; },
+    bumpToken: function () { return ++chantToken; },
     report: function (info) { window.ReadingQuest.chantVoices = info; },
     onSound: function () { if (wordStage && wordStage.notePlayback) wordStage.notePlayback(); }
   }) : null;
