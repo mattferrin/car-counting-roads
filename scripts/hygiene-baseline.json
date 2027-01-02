@@ -42,6 +42,10 @@
    "reason": "declared: same canonical artwork filed under two Little Treasures collections"
   },
   {
+   "key": "duplicate-file:art/little-treasures/controls/sing-quiet.svg|art/little-treasures/controls/sing.svg",
+   "reason": "declared: sing-quiet is byte-identical to sing by design — the muted face is the same winning artwork under the button's CSS dimming (glyph winner registry, 2027-01-02)"
+  },
+  {
    "key": "duplicate-file:scripts/telemetry/registry.js|telemetry-registry.js",
    "reason": "declared: telemetry registry ships in both the site tree and the Worker tooling tree; the telemetry gate validates the call sites"
   },
