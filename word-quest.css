@@ -443,6 +443,13 @@ body.wq-naked .equation { font-size: clamp(44px, 13vw, 64px); letter-spacing: 3p
   width: 26px; height: 26px; color: var(--mh-control-line);
   pointer-events: none;
 }
+/* The settled mark (Matt's check-stays principle,
+ * 2027-01-01): once a pick is submitted, its check is
+ * never removed — it softens to this greyed, quieter
+ * form and stays under the picked chip through the
+ * settled state, in both outcomes. Same mark, same
+ * seat; only the dress quiets. */
+.wq-chip-mark.wq-chip-mark-settled { opacity: .45; }
 
 /* The spent chip (the universal submit rule, 2026-12-30):
  * a wrong submit spends the picture for the rest of the

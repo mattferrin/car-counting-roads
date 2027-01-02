@@ -14,8 +14,10 @@
  * It derives from the standing-preview state alone (the ✓'s
  * discipline): one derivation paints the dashed outline and
  * the mark together, so they can never disagree; the submit
- * door's state changes (pins 6–7) move and clear it with no
- * chip tap involved. Measured geometry and computed colour
+ * door's state changes (pins 6–7) settle it — softened,
+ * never removed, per Matt's check-stays principle
+ * (2027-01-01) — with no chip tap involved. Measured
+ * geometry and computed colour
  * are drive-pinned at 390px (jsdom has no layout); this
  * suite pins the DOM, the derivation and the dress.
  * Split from reading-decode.test.cjs at the size cap.
@@ -120,10 +122,16 @@ function markUnder(doc, chip) {
   dom.window.close();
 }
 
-/* Pin 6: a wrong submit consumes the mark with the preview
- * (a state change through the submit door, no chip tap);
- * afterwards, hearing a SPENT picture never moves the mark
- * off the true standing choice — Matt's exact scenario. */
+/* Pin 6 (RE-PINNED on purpose, 2027-01-01 — Matt's
+ * check-stays principle supersedes the removal this pin
+ * used to assert): a wrong submit SETTLES the pick's
+ * mark instead of consuming it — the softened check
+ * stays under the spent picture through the settled
+ * state (a state change through the submit door, no
+ * chip tap); afterwards the standing choice wears the
+ * LIVE mark beside it, and hearing the spent picture —
+ * which still speaks — moves neither: the spent pick
+ * keeps its settled mark, the true choice keeps its own. */
 {
   const dom = bootDecode();
   const doc = dom.window.document;
@@ -134,24 +142,39 @@ function markUnder(doc, chip) {
   doc.getElementById('wq-submit').click();
   ok(other.classList.contains('wq-chip-locked'),
     'check pin 6: the wrong submit spends the picture (the locked face)');
-  eq(marks(doc).length, 0,
-    'check pin 6: the marker is gone in the same state — the submit door cleared it');
-  target.click();
-  eq(markUnder(doc, target), marks(doc)[0],
-    'check pin 6: a new preview wears the marker');
-  other.click(); // the spent picture: hears its word, nothing more
   eq(marks(doc).length, 1,
-    'check pin 6: hearing a spent picture paints no marker for it');
-  eq(markUnder(doc, target), marks(doc)[0],
-    'check pin 6: the marker never leaves the true choice for a spent hearing');
-  eq(markUnder(doc, other), null,
-    'check pin 6: the spent picture never holds the marker');
+    'check pin 6: the mark STAYS through the submit — the check-stays principle');
+  eq(markUnder(doc, other), marks(doc)[0],
+    'check pin 6: the settled mark stands under the submitted pick');
+  ok(marks(doc)[0].classList.contains('wq-chip-mark-settled'),
+    'check pin 6: the kept mark wears its settled, softened form');
+  ok(!other.classList.contains('wq-chip-preview'),
+    'check pin 6: the outline still clears — only the check stays');
+  target.click();
+  eq(marks(doc).length, 2,
+    'check pin 6: a new preview adds its LIVE mark beside the settled one');
+  eq(markUnder(doc, target).classList.contains('wq-chip-mark-settled'), false,
+    'check pin 6: the standing preview wears the live form');
+  eq(markUnder(doc, other), marks(doc).find((m) =>
+    m.classList.contains('wq-chip-mark-settled')),
+    'check pin 6: the spent pick keeps its settled mark under the new preview');
+  other.click(); // the spent picture: hears its word, nothing more
+  eq(marks(doc).length, 2,
+    'check pin 6: hearing a spent picture paints no new marker');
+  eq(markUnder(doc, target).classList.contains('wq-chip-mark-settled'), false,
+    'check pin 6: the live mark never leaves the true choice for a spent hearing');
+  ok(markUnder(doc, other).classList.contains('wq-chip-mark-settled'),
+    'check pin 6: the spent picture keeps its settled mark while it speaks');
   dom.window.close();
 }
 
-/* Pin 7: a correct submit takes the mark away in the very
- * render where the chosen picture takes its correct
- * presentation — the two chosen-signals never coexist. */
+/* Pin 7 (RE-PINNED on purpose, 2027-01-01 — the same
+ * principle): a correct submit settles the pick's mark
+ * in the very render where the chosen picture takes its
+ * correct presentation. The two DO stand together now,
+ * told apart by their forms: the green ring is the
+ * verdict, the softened check is the record of the pick
+ * that earned it — the check stays. */
 {
   const dom = bootDecode();
   const doc = dom.window.document;
@@ -161,10 +184,12 @@ function markUnder(doc, chip) {
   doc.getElementById('wq-submit').click();
   ok(target.classList.contains('wq-chip-correct'),
     'check pin 7: the submit lands the correct presentation');
-  eq(marks(doc).length, 0,
-    'check pin 7: the marker is gone in the same render — no double-marking');
-  eq(markUnder(doc, target), null,
-    'check pin 7: no marker stands under the correct ring');
+  eq(marks(doc).length, 1,
+    'check pin 7: the mark STAYS in the same render — the check-stays principle');
+  eq(markUnder(doc, target), marks(doc)[0],
+    'check pin 7: the settled mark stands under the correct pick');
+  ok(marks(doc)[0].classList.contains('wq-chip-mark-settled'),
+    'check pin 7: the kept mark wears its settled, softened form — not a second live signal');
   dom.window.close();
 }
 
@@ -192,6 +217,13 @@ function markUnder(doc, chip) {
     'check pin 8: the slot never animates — the pulse is the armed button\u2019s alone');
   ok(markRule[1].includes('width: 26px') && markRule[1].includes('height: 26px'),
     'check pin 8: the mark is 26px — visibly smaller than the \u2713 button\u2019s 40px icon');
+  const settledRule = /\.wq-chip-mark\.wq-chip-mark-settled \{([^}]*)\}/.exec(css);
+  ok(settledRule, 'check pin 8: the settled form has its own rule');
+  ok(settledRule && /opacity: \.45/.test(settledRule[1]),
+    'check pin 8: the settled form softens by opacity — the greyed, quieter dress');
+  ok(settledRule && !settledRule[1].includes('color') &&
+     !settledRule[1].includes('width') && !settledRule[1].includes('animation'),
+    'check pin 8: the settled form changes nothing else — same mark, same seat, quieter');
 }
 
 /* Pin 9 (structure half): the chip itself is never touched
@@ -217,7 +249,7 @@ function markUnder(doc, chip) {
 /* Pin 10: the mark derives from state, not taps — one
  * derivation (paintPreview) reads the encounter's preview
  * and is what every render of the choice row runs; the
- * creation site is single. (Behaviourally: pins 6–7 clear
+ * creation site is single. (Behaviourally: pins 6–7 settle
  * and move it through the submit door, with no chip tap.) */
 {
   const src = fs.readFileSync(path.join(__dirname, 'reading-decode.js'), 'utf8');
@@ -229,6 +261,8 @@ function markUnder(doc, chip) {
     'check pin 10: the derivation reads the encounter\u2019s standing preview');
   ok(paint[1].includes('wq-chip-preview') && paint[1].includes('wq-chip-mark'),
     'check pin 10: outline and marker are the one derivation\u2019s two paints');
+  ok(paint[1].includes('wq-chip-mark-settled') && paint[1].includes('excluded'),
+    'check pin 10: the same derivation paints the settled form from the spent record — one source for both forms');
   const tap = /function onDecodePreview\(btn, item\) \{([\s\S]*?)\n\}/.exec(src);
   ok(tap && tap[1].includes('paintPreview()') &&
      !tap[1].includes('wq-chip-mark'),
