@@ -160,6 +160,62 @@ async function correctSection(voices, token) {
     'correct: the number\u2019s own chant follows the praise, as before');
 }
 
+/* ---- the count-off: the encoding submit's sequence ----
+ * (Matt, 2027-01-02 — a closed ruling, scoped to the
+ * encoding submit alone): with the bank's count-off plan
+ * passed, the response's counted sequence is the PURE
+ * count — zero, one, two, …, N, by ones, every number
+ * sounding once, in order, in the counting voice — with
+ * NO whole-number bookends: the target is not announced
+ * before the count and not repeated after it; the
+ * count's last word is the answer. The praise before it
+ * is untouched (a separate beat, not a bookend — the
+ * same two clips, in the same order, as correctSection
+ * pins). The separation stands beside it: correctSection
+ * above passes NO plan and pins the chant shape
+ * ([5, 1, 2, 3, 4, 5, 5]) — that is decoding's reward,
+ * unchanged; the chant itself is untouched too. */
+async function countOffSection(voices, token, Numbers) {
+  const range = (n) => Array.from({ length: n + 1 }, (_, v) => v);
+  const sliceLen = (voice, v) => Math.floor(Numbers[voice][v][1] * 100);
+  /* A teen target: 17. */
+  played.length = 0; fetched.length = 0;
+  const heard17 = [];
+  let done17 = false;
+  voices.speakCorrectResponse(token, 17, 'boy', 'girl', {
+    onStep: (v) => heard17.push(v),
+    done: () => { done17 = true; } },
+    globalThis.CountingBank.countOffPlan(17));
+  await endAll();
+  eq(done17, true, 'count-off (17): the response completes');
+  deep(voices.info().lastPlan, range(17),
+    'count-off (17): the plan is the pure count from zero by ones — no bookends');
+  deep(heard17, range(17),
+    'count-off (17): onStep marches from zero — the light starts at none and climbs by ones');
+  deep(played.filter((p) => p.file).map((p) => p.file),
+    ['audio/boy/praise-good.mp3', 'audio/boy/praise-right.mp3'],
+    'count-off (17): praise stands first, intact — a separate beat, not a bookend');
+  deep(played.filter((p) => p.sliceLen),
+    range(17).map((v) => ({ sliceLen: sliceLen('girl', v) })),
+    'count-off (17): every number 0–17 sounds once, in order, in the counting voice — nothing frames it');
+  /* A sub-ten target: 7. */
+  played.length = 0;
+  const heard7 = [];
+  let done7 = false;
+  voices.speakCorrectResponse(token, 7, 'boy', 'girl', {
+    onStep: (v) => heard7.push(v),
+    done: () => { done7 = true; } },
+    globalThis.CountingBank.countOffPlan(7));
+  await endAll();
+  eq(done7, true, 'count-off (7): the response completes');
+  deep(voices.info().lastPlan, range(7),
+    'count-off (7): the plan is the pure count from zero by ones');
+  deep(heard7, range(7), 'count-off (7): onStep marches from zero');
+  deep(played.filter((p) => p.sliceLen),
+    range(7).map((v) => ({ sliceLen: sliceLen('girl', v) })),
+    'count-off (7): every number 0–7 sounds once, in order');
+}
+
 /* ---- the wrong pick: its own name, and nothing else ----
  * A near miss (6 picked for 5) is the case that used to
  * earn the ceremony. Now the module does not know the
@@ -204,6 +260,7 @@ async function main() {
   voices.warm();
   await until(() => voices.spritesReady(), 'voices: sprites ready');
   await correctSection(voices, token);
+  await countOffSection(voices, token, Numbers);
   await wrongPickSection(voices, token, Numbers);
   console.log(`counting-praise: ${checks} checks passed`);
 }

@@ -22,8 +22,9 @@
  *     picked number's name, UNLOCKED: every input stays
  *     live, no key wears .cq-result, and any next tap cuts
  *     the name at the door and lands (a speaking tap
- *     supersedes it; the silent intermediate-digit tap
- *     cuts it through the controller's feedback cut). A
+ *     supersedes it — and since 2027-01-02 the staged
+ *     intermediate-digit taps are speaking taps too: each
+ *     speaks its digit through the same door). A
  *     wrong DECODING pick instead counts its group aloud —
  *     the counted steps alone, no whole bookends, no bare
  *     total (Matt, 2026-12-30: the bare name was the
@@ -361,8 +362,9 @@ async function encodingSection() {
  * the door and swaps the preview — and still nothing is
  * answered. The CHECK press is what engages the lock,
  * for the correct sequence alone; the check itself
- * leaves the pad for the lock's duration
- * (submit-visibility) and the party presents. */
+ * stands inert on the pad for the lock's duration (the
+ * settled pad is the live pad, 2027-01-02) and the
+ * party presents. */
 async function encodingRivalSection(doc, from) {
   const before = speechSources(from).length;
   key(doc, '2').click();
@@ -386,8 +388,9 @@ async function encodingRivalSection(doc, from) {
   await until(() => liveSpeech(from).length >= 1, 'correct: the ladder sounds');
   ok(allKeysDisabled(doc),
     'correct lock: every pad key is disabled during the correct sequence');
-  eq(doc.querySelector('#digit-pad [data-action="ok"]'), null,
-    'correct lock: the check is absent during the result beat — its seat stands empty (submit-visibility)');
+  ok(doc.querySelector('#digit-pad [data-action="ok"]') &&
+    doc.querySelector('#digit-pad [data-action="ok"]').disabled,
+    'correct lock: the check stands inert during the result beat — the settled pad keeps the whole keypad (layout identity, 2027-01-02)');
   await endAllSpeech(from);
   await flush();
   eq(doc.querySelectorAll('.cq-result').length, 0,
@@ -528,6 +531,9 @@ async function encodingCorrectLightSection() {
     'correct-light: the count lights the entities in step order — course ' + course.join(','));
   eq(course[course.length - 1], value,
     'correct-light: the count ends with the whole group lit');
+  deep(dom.window.CountingQuest.chantVoices.lastPlan,
+    dom.window.Array.from({ length: value + 1 }, (_, v) => v),
+    'correct-light: the page\u2019s encoding response ran the pure count-off plan — zero to the answer, by ones (2027-01-02)');
   dom.window.close();
 }
 

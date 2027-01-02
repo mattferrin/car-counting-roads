@@ -24,7 +24,11 @@
  * The chant plan (counting-bank.js) alternates voices as
  * the word chant does: whole in one voice, steps in the
  * other, whole again. The correct response is led by the
- * encounter's own voice — one shape for both operations.
+ * encounter's own voice; its praise is one shape for both
+ * operations, and the counted sequence after the praise
+ * is the caller's plan — encoding's count-off is the pure
+ * count from zero (Matt, 2027-01-02), decoding's reward
+ * keeps the chant plan (see makeResponses).
  */
 (function (root) {
   'use strict';
@@ -435,15 +439,21 @@
     /* The correct answer's response: "Good job! You're
      * right.", then the number's own sequence — and only
      * when it ends does the party present (the controller's
-     * done). The response is this door's post-submit
+     * done). The praise is one shape for both operations;
+     * the sequence after it is the CALLER's plan (the
+     * separation, Matt, 2027-01-02): the encoding submit
+     * passes the bank's count-off plan — the pure count
+     * from zero by ones — while decoding's reward passes
+     * nothing and keeps the chant plan's whole → counted
+     * → whole. The response is this door's post-submit
      * narration, so it HOLDS the voice from here until
      * its done settles (narration-hold.js): tap speech
-     * yields for exactly the praise + chant window, and
+     * yields for exactly the praise + sequence window, and
      * the wrapped done releases the hold on every settle
      * path the chain can take — completion, a cut, or no
      * audio at all — with the hold's bound behind any
      * path that never settles. */
-    function speakCorrectResponse(token, n, voiceA, voiceB, cbs) {
+    function speakCorrectResponse(token, n, voiceA, voiceB, cbs, plan) {
       var s = env.beginUtterance();
       cbs = cbs || {};
       var release = env.hold();
@@ -454,7 +464,7 @@
         return playPhrase(s, token, voiceA, 'praise-right');
       }).then(function () {
         if (!env.alive(s, token) || !Bank) { done(); return; }
-        env.runPlan(s, token, Bank.chantPlan(n), voiceA, voiceB,
+        env.runPlan(s, token, plan || Bank.chantPlan(n), voiceA, voiceB,
           { onStep: cbs.onStep, done: done });
       });
     }

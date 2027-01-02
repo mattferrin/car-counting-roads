@@ -335,13 +335,14 @@
         { onStep: onStep, done: done });
     } else { done(); }
   }
-  function correctWith(token, value, done, begin) {
+  /* The correct response (both operations); its counted plan is the caller's — encoding's count-off, else the chant plan (the separation, Matt, 2027-01-02). */
+  function correctWith(token, value, done, begin, plan) {
     if (voices && voices.capable && voices.capable()) {
       unlightCars(); /* every count presentation starts from a dark group, as playChant and the replay do — without the reset this count re-lit the group the question left fully lit and no march was visible (Matt, 2027-01-01; the full account is pinned in count-quest-speech) */
       voices.speakCorrectResponse(token, value, voiceA(), voiceB(), {
         begin: begin, done: done,
         onStep: function (v) { lightCars(v); }
-      });
+      }, plan);
     } else { begin(); done(); }
   }
   function speakDigitName(d, done) { if (promptSpeaker) promptSpeaker.speakDigitName(d, done); else if (done) done(); }
@@ -498,7 +499,7 @@
     stats.encounters++;
     if (firstTap) stats.firstTaps++;
     /* The committed answer, through the shared commit contract (solve-party.js). */
-    solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + cur.id, praise: function (done) { correctWith(++chantToken, cur.value, function () { done(false); }, function () { party.fadeMusic(); }); }, present: function () { endResult(); showParty(firstTap, events); } });
+    solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + cur.id, praise: function (done) { correctWith(++chantToken, cur.value, function () { done(false); }, function () { party.fadeMusic(); }, Bank.countOffPlan(cur.value)); }, present: function () { endResult(); showParty(firstTap, events); } });
   }
 
   /* ---------- the decoding module's window into this
@@ -522,8 +523,8 @@
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },
       playCorrectFor: function (value, done) {
-        /* The decoding commit: the band paints beneath
-         * the numeral from here, as encoding's at its reveal. */
+        /* The decoding commit: the band paints beneath the numeral
+         * from here, as encoding's at its reveal; no count-off plan. */
         if (numRibbon) numRibbon.renderLine();
         solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + value,
           praise: function (d) { correctWith(++chantToken, value, function () { d(false); }, function () { party.fadeMusic(); }); }, present: function () { if (done) done(); } });

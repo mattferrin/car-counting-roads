@@ -86,6 +86,28 @@
     return plan;
   }
 
+  /* The ENCODING count-off's plan (Matt, 2027-01-02 —
+   * a closed ruling, scoped to the encoding submit
+   * alone): after a correct encoding submit, the number
+   * is counted off PURE — zero, one, two, …, N, by ones,
+   * every segment a counted step in the counting voice.
+   * No whole-number bookends: the target is not announced
+   * before the count and not repeated after it; the
+   * count's last word IS the answer. This plan is
+   * deliberately NOT the chant's: the chant (chantPlan —
+   * the question chant, Hear again, and decoding's
+   * correct response) keeps its whole → counted → whole
+   * shape, and the count-aloud (countSteps) keeps the
+   * tens rule — the count-off is a third, separate plan
+   * so neither shape can drift the other. */
+  function countOffPlan(n) {
+    n = Math.floor(Number(n));
+    var plan = [];
+    if (!(n >= 0)) return plan;
+    for (var v = 0; v <= n; v++) plan.push({ value: v, part: 'step' });
+    return plan;
+  }
+
   function digitsOf(n) { return String(Math.floor(Number(n))).split(''); }
 
   /* The digit-swapped rival (34 → 43): the place-value rival,
@@ -202,6 +224,7 @@
 
   var api = { MAX_NUMBER: MAX_NUMBER, numberName: numberName,
     countSteps: countSteps, chantText: chantText, chantPlan: chantPlan,
+    countOffPlan: countOffPlan,
     digitsOf: digitsOf, swapDigits: swapDigits, rivalFor: rivalFor,
     trioFor: trioFor, examplesLine: examplesLine, LADDER: LADDER };
   root.CountingBank = api;
