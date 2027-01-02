@@ -16,7 +16,8 @@ const indexHtml = read('index.html');
 const FILES = ['theme-switch.js', 'profiles.js',
   'quest-range.js', 'dual-range.js', 'parent-settings.js',
   'subject-badges.js', 'reading-words.js', 'counting-bank.js',
-  'settings-ui-kit.js', 'theme-vocab.js', 'counting-settings-ui.js',
+  'settings-ui-kit.js', 'theme-bundle-cars.js', 'theme-bundle-mermaids.js',
+  'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-settings-ui.js',
   'settings-op-sections.js', 'shapes-settings-ui.js',
   'solve-session.js', 'parent-games.js', 'word-quest-settings.js'];
 

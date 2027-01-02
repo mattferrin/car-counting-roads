@@ -53,7 +53,7 @@
    * quest's live state (theme symbol, groupRows, caption bar,
    * last-scroll stamp) in the QuestAudio/WinSequence pattern. */
   var questDom = window.QuestDom.create({
-    themeLeftSym: function () { return THEMES[theme].leftSym; },
+    themeLeftSymDatum: function () { return window.ThemeRuntime ? window.ThemeRuntime.sym('ones') : null; },
     groupRows: function () { return groupRows.apply(null, arguments); },
     captionBar: function () { return captionBar; },
     lastUserScrollAt: function () { return lastUserScrollAt; }
@@ -83,21 +83,25 @@
   var retainOrder = questDom.retainOrder;
 
   /* ---------- themes ---------- */
+  /* The worlds' data lives in the theme bundles
+   * (theme-bundle-cars.js / theme-bundle-mermaids.js); this
+   * table is the shape the controller has always consumed,
+   * derived from the bundles' roles — no world literals here
+   * (theme-consistency redesign, 2027-01-01). */
+  function themeTable(b) {
+    b = b || {};
+    var nouns = b.nouns || {};
+    return {
+      label: b.label || '', thing: nouns.thing || '', things: nouns.things || '',
+      leftName: 'Ayan', rightName: 'Aliya',
+      leftSym: (b.symOnes || {}).id || '', rightSym: (b.symTens || {}).id || '',
+      leftColor: b.colorOnes || '', rightColor: b.colorTens || ''
+    };
+  }
   var THEMES = {
-    cars: {
-      label: "Ayan's Car World", thing: 'car', things: 'cars',
-      leftName: 'Ayan', rightName: 'Aliya',
-      leftSym: 'car-blue', rightSym: 'car-gold',
-      leftColor: 'Blue', rightColor: 'Gold'
-    },
-    mermaids: {
-      label: "Aliya's Mermaid World", thing: 'mermaid', things: 'mermaids',
-      leftName: 'Ayan', rightName: 'Aliya',
-      leftSym: 'mermaid-teal', rightSym: 'mermaid-pink',
-      leftColor: 'Teal', rightColor: 'Pink'
-    }
+    cars: themeTable(window.ThemeBundles && window.ThemeBundles.cars),
+    mermaids: themeTable(window.ThemeBundles && window.ThemeBundles.mermaids)
   };
-
 
   /* Storybook scene (A★), one per theme, painted INSIDE each panel
    * behind the grid: a winding dirt path through a meadow for cars,
@@ -106,7 +110,7 @@
    * with the grid (preserveAspectRatio="none") so it fits R rows. */
 
   /* ---------- state ---------- */
-  var theme = 'cars';
+  var theme = window.__theme || document.body.dataset.theme || 'cars'; /* resolver verdict first (theme-consistency redesign); the dataset mirror is the same stamp, and suites simulate first paint by running the resolver itself */
   /* Learning profile (P2): resolved in init() from the first-paint
    * window.__questProfile and profiles.js. The default preserves
    * today's behaviour exactly; a profile without mental answers
@@ -115,7 +119,6 @@
    * independent of numeric range — no age or level is hardcoded. */
   var profileName = 'default';
   var profile = { mentalAnswer: true, strategic: true, objectives: 'none', theme: 'cars' };
-  var themeControl = null;
   var soundOn = true;
   var soundAllowed = true;
   var questAudio = window.QuestAudio.create({
@@ -1238,7 +1241,7 @@
     var T = THEMES[theme];
     var num = which === 'left' ? leftNum : rightNum;
     var grid = which === 'left' ? leftGrid : rightGrid;
-    var sym = which === 'left' ? T.leftSym : T.rightSym;
+    var sym = which === 'left' ? 'ones' : 'tens';
     var old = num.innerHTML;
     num.innerHTML = digitSpans(value);
     if (flash && old !== num.innerHTML) {
@@ -1419,7 +1422,6 @@
     // The step-0 nudge lives on the row, not the buttons: the row is
     // what invites the first tap, and it never moves.
     if (choiceRowEl) choiceRowEl.classList.toggle('nudge', clipsReady && !animating && !solved && stepIndex === 0);
-    if (themeControl) themeControl.refresh();
     newMysteryBtn.disabled = animating || !solved ||
       !!(powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()));
     updatePredictionControl();
@@ -3600,7 +3602,7 @@
   function setTheme(t, keepProblem) {
     if (animating) return;
     clearCounting(); lastCounting = null;
-    theme = THEMES[t] ? t : 'cars';
+    theme = THEMES[t] ? t : theme;
     if (pair) pair.theme(THEMES[theme]);
     document.body.dataset.theme = theme;
     if (celebration) celebration.themeChanged(theme);
@@ -3612,14 +3614,14 @@
       var T = THEMES[theme];
       [leftGrid, rightGrid].forEach(function (grid, i) {
         $all('.obj', grid).forEach(function (node) {
-          paintObject(node, i === 0 ? T.leftSym : T.rightSym,
+          paintObject(node, i === 0 ? 'ones' : 'tens',
             theme === 'mermaids' ? null : T.emoji);
         });
       });
       if (corridorEl()) {
         $all('.obj', corridorEl()).forEach(function (node) {
           paintObject(node,
-            node.dataset.side === 'right' ? T.rightSym : T.leftSym,
+            node.dataset.side === 'right' ? 'tens' : 'ones',
             theme === 'mermaids' ? null : T.emoji);
         });
       }
@@ -3628,7 +3630,9 @@
     }
     if (powerTen) powerTen.refresh('theme');
     updateSuperUI();
-    store('theme', theme);
+    /* No stored session theme is written (theme-consistency
+     * redesign): the stored theme is deleted as a resolution
+     * input; the live slot above is this journey's world. */
     if (solution) syncUrl();
   }
 
@@ -3941,8 +3945,11 @@
       });
     }
     var pcTheme = parentConfig();
-    if (pcTheme && THEMES[pcTheme.theme]) theme = pcTheme.theme;
-    else if (profileName !== 'default' && profile.theme) theme = profile.theme;
+    /* The journey's world is the resolver's verdict — the parent
+     * configuration's theme, resolved at first paint — never the
+     * capability profile's legacy theme field, whose cars value
+     * silently dressed unset setups in cars. */
+    if (window.__theme && THEMES[window.__theme]) theme = window.__theme;
     if (!profile.mentalAnswer) chosenMode = 'normal';
     var storedSound = read('sound', null);
     if (storedSound == null) {
@@ -3981,7 +3988,6 @@
       updateSoundToggle();
     });
 
-    themeControl = window.ThemeSwitch.create(document.querySelector('.theme-switch'), { value: theme, isBusy: function () { return animating || !clipsReady; }, onChange: function (t) { setTheme(t); } });
     newMysteryBtn.addEventListener('click', function () {
       if (animating || !solved || (powerTen && (powerTen.awaitingPresentation() || powerTen.reviewPending()))) return;
       if (pair && exercise.inverse === 1 && continuationProblem()) {

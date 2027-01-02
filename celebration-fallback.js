@@ -115,7 +115,9 @@
         (achievement.completion ? 1 : 0) + (stamp ? 1 : 0) > 6;
     }
     el.className = 'qc-stage qc-static-fallback qc-fallback-celebration' +
-      ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
+      ' qc-theme-' + ((opts.theme === 'mermaids' || opts.theme === 'cars')
+        ? opts.theme
+        : (root.ThemeRuntime && root.ThemeRuntime.theme()) || 'cars') +
       (wide ? ' qc-fallback-wide' : '') +
       (opts.still ? ' qc-fallback-still qc-still' : '');
     el.setAttribute('role', 'status');

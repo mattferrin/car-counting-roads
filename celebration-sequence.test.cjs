@@ -103,6 +103,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 /* ================= Count encoding ================= */
 const countHtml = read('count-quest.html');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
   'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
@@ -231,6 +232,7 @@ async function countRapidTap() {
 /* ================= Word encoding ================= */
 const wordHtml = read('word-quest.html');
 const wordScripts = ['profiles.js', 'word-quest-settings.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js', 'reading-submit.js', 'reading-word-clips.js', 'reading-letter-clips.js',

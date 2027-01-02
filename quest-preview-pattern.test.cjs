@@ -28,13 +28,13 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 /* ---- pure link format ---- */
 {
   deep(QP.parseFragment('#v=1&kind=pattern&op=add'),
-    { kind: 'pattern', operation: 'addition', range: null, seed: 1, theme: null, stage: 'empty' },
+    { kind: 'pattern', operation: 'addition', range: null, seed: 1, stage: 'empty' },
     'parse pattern-add (the empty stage is the default)');
   deep(QP.parseFragment('#v=1&kind=pattern&op=sub&stage=stash'),
-    { kind: 'pattern', operation: 'cancellation', range: null, seed: 1, theme: null, stage: 'stash' },
+    { kind: 'pattern', operation: 'cancellation', range: null, seed: 1, stage: 'stash' },
     'parse pattern-sub with the stash stage');
   deep(QP.parseFragment('#v=1&stage=stash&kind=pattern&op=add'),
-    { kind: 'pattern', operation: 'addition', range: null, seed: 1, theme: null, stage: 'stash' },
+    { kind: 'pattern', operation: 'addition', range: null, seed: 1, stage: 'stash' },
     'pattern stage is honoured whatever order the keys arrive in');
   eq(QP.parseFragment('#v=1&kind=pattern'), null, 'pattern without op rejected');
   eq(QP.parseFragment('#v=1&kind=pattern&op=add&stage=dialog'), null,

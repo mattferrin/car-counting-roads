@@ -43,6 +43,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
 const controllerSrc = fs.readFileSync(path.join(__dirname, 'count-quest.js'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
   'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',

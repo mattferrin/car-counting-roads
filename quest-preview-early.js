@@ -69,10 +69,9 @@
       if (!/^\d{1,9}$/.test(value)) return false;
       spec.seed = Number(value); return true;
     },
-    theme: function (spec, value) {
-      if (['cars', 'mermaids'].indexOf(value) < 0) return false;
-      spec.theme = value; return true;
-    }
+    /* No theme handler (theme-consistency redesign): the
+     * fragment theme parameter is deleted — a link naming one
+     * is not a valid preview link, like any unknown key. */
   };
 
   function applyParam(spec, key, value) {
@@ -113,7 +112,7 @@
   function parseFragment(hash) {
     if (!hash || hash === '#') return null;
     var params = new URLSearchParams(hash.charAt(0) === '#' ? hash.slice(1) : hash);
-    var spec = { kind: null, operation: null, range: null, seed: DEFAULT_SEED, theme: null };
+    var spec = { kind: null, operation: null, range: null, seed: DEFAULT_SEED };
     var seen = {};
     for (var entry of params.entries()) {
       if (seen[entry[0]]) return null;

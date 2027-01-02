@@ -335,7 +335,7 @@ function countMatches(src, re) { return (src.match(re) || []).length; }
 /* ============ 4. Count drives ============ */
 const countHtml = read('count-quest.html');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
-  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
   'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
@@ -458,7 +458,7 @@ async function countSampledTransitionDrive() {
 /* ============ 5. Shapes drives ============ */
 const shapeHtml = read('shape-quest.html');
 const shapeScripts = ['profiles.js', 'word-quest-settings.js',
-  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
   'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',

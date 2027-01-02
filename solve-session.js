@@ -357,7 +357,13 @@
       subjects: subjects,
       turn: 0,
       mathPage: opts.mathPage || 'addition-quest.html',
-      theme: opts.theme === 'mermaids' ? 'mermaids' : 'cars',
+      /* The journey's world is the resolver's verdict at
+       * begin(): the picker passes window.__theme; opts.theme
+       * is only the harness stand-in. No world resolved means
+       * no world claimed — never a silent cars. */
+      theme: (opts.theme === 'mermaids' || opts.theme === 'cars')
+        ? opts.theme
+        : (typeof window !== 'undefined' && window.__theme) || null,
       wordMode: opts.wordMode === 'decoding' ? 'decoding' : 'encoding',
       wordSnapshot: null,
       pendingWord: false,
@@ -452,23 +458,18 @@
    * wordMode (the operations in force, the operation just
    * played) work out the next word turn's operation, and
    * countOps + countMode do the same for counting. */
-  /* The word page's entry URL for a plan: the session's world
-   * rides the entry choice, as it does for the math page —
-   * the word page's first paint otherwise resolves the parent
-   * configuration's world, which is not necessarily this
-   * session's (both worlds stay tappable on the game list). */
+  /* The word page's entry URL for a plan: NO theme rides the
+   * URL — the destination's resolver reads the configuration,
+   * which IS the session's world. plan.theme is journey continuity, never an entry input. */
   function wordPageFor(plan) {
-    return 'word-quest.html' + (plan && plan.theme
-      ? '?theme=' + plan.theme : '');
+    return 'word-quest.html';
   }
 
   /* The count page's entry URL for a plan, the word URL's
-   * twin: the world rides the entry choice, and NO fragment —
-   * the fragment is the state links' channel, and a plan
-   * arrival is told from one by its absence (countArrival). */
+   * twin: NO theme and NO fragment — the world is the
+   * configuration's, read by the destination's resolver. */
   function countPageFor(plan) {
-    return 'count-quest.html' + (plan && plan.theme
-      ? '?theme=' + plan.theme : '');
+    return 'count-quest.html';
   }
 
   /* The shapes page's entry URL, declared with its twins so
@@ -478,8 +479,7 @@
    * here is that build's, kept identical so the two merges
    * meet on the same text. */
   function shapesPageFor(plan) {
-    return 'shape-quest.html' + (plan && plan.theme
-      ? '?theme=' + plan.theme : '');
+    return 'shape-quest.html';
   }
 
   /* The leaving subject's rotation snapshot, stored under its
@@ -544,7 +544,10 @@
      * later numbers turn to the caller's own page. */
     if (subject === 'numbers' && info.page) plan.mathPage = info.page;
     if (info.theme) {
-      plan.theme = info.theme === 'mermaids' ? 'mermaids' : 'cars';
+      /* Journey continuity only: a valid reported world stands;
+       * an invalid one keeps the plan's world. */
+      plan.theme = (info.theme === 'mermaids' || info.theme === 'cars')
+        ? info.theme : plan.theme;
     }
     storeSnapshot(plan, subject, info.snapshot);
     if (info.wordOps && isMode(info.wordMode)) {
@@ -556,8 +559,7 @@
     var arrival = ARRIVALS[next];
     if (arrival) plan[arrival[0]] = true;
     save(plan);
-    navigate(arrival ? arrival[1](plan)
-      : plan.mathPage + '?theme=' + plan.theme);
+    navigate(arrival ? arrival[1](plan) : plan.mathPage);
     return true;
   }
 

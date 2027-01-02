@@ -1,7 +1,9 @@
 'use strict';
 /* Game list under parent configuration. The list shows only enabled
  * modes/operations, mixed Quest when both operations are on,
- * theme-only links, no capacity picker anywhere, and an unresolved
+ * world-silent links (no theme parameter — the world comes from
+ * the configuration, resolved at the target), no capacity picker
+ * anywhere, and an unresolved
  * legacy configuration forwards to the landing page.
  * (The per-operand upper-bound boots of the retired Play pages went
  * with those pages; Explore's bound lives in its movement model,
@@ -30,7 +32,7 @@ const {seedParentConfig}=require('./quest-test-harness.cjs');
   assert.deepEqual(g.visible,[['solve','Solve'],['free-play','Explore']],'both modes/operations: the one unified Solve + Explore');
   assert.equal(g.d.querySelector('[data-max]'),null,'no capacity picker on the game list');
   for(const link of g.d.querySelectorAll('.choose-world'))
-   assert.match(link.getAttribute('href'),/^(free-play\.html|.+\.html\?theme=(cars|mermaids))$/,'theme-only or Explore link');
+   assert.match(link.getAttribute('href'),/^(free-play\.html|.+\.html)$/,'world-silent or Explore link: no theme rides the link — the target page resolves the world from the parent configuration (theme-consistency redesign)');
   g.close();
  }
  const wqSection=(numbers,words)=>({minSounds:3,maxSounds:3,
@@ -58,5 +60,5 @@ const {seedParentConfig}=require('./quest-test-harness.cjs');
   assert.equal(g.w.__gamesForward,'index.html','unresolved config forwards to the landing page');
   g.close();
  }
- console.log('Game list parent config passed: the list derives from the enabled subjects, mixed Quest when both operations are on, theme-only links, no capacity picker, unresolved config forwards to the landing page.');
+ console.log('Game list parent config passed: the list derives from the enabled subjects, mixed Quest when both operations are on, world-silent links, no capacity picker, unresolved config forwards to the landing page.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

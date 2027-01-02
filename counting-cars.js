@@ -34,11 +34,14 @@
      * in tens rows; scattered, the same ranks are dealt across
      * the group by the encounter's seeded draw, so the counted
      * light-up still counts the cars in a true sequence. */
+    /* The counted objects' symbols come from the current
+     * world's bundle, by ROLE (theme-consistency redesign):
+     * tens take the tens role, ones the ones role; this file
+     * names no symbol of either world. */
     function carSymbol(tens) {
-      if (theme() === 'mermaids') {
-        return tens ? '#mermaid-pink' : '#mermaid-teal';
-      }
-      return tens ? '#car-gold' : '#car-blue';
+      var rt = root.ThemeRuntime;
+      var sym = rt ? rt.symFor(theme(), tens ? 'tens' : 'ones') : null;
+      return sym ? '#' + sym.id : '';
     }
     function oneCar(tens, rank) {
       var wrap = el('span', 'cq-car');

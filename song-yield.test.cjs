@@ -156,7 +156,7 @@ function expectYield(events, mark, speakLabel, label) {
 /* ================= Word Solve ================= */
 const wordHtml = read('word-quest.html');
 const wordScripts = ['profiles.js', 'word-quest-settings.js',
-  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js', 'reading-submit.js', 'reading-word-clips.js', 'reading-letter-clips.js',
   'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'little-treasures-registry.js',
@@ -273,7 +273,7 @@ async function wordEncodingKey() {
 /* ================= Count Solve ================= */
 const countHtml = read('count-quest.html');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
-  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
   'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
@@ -354,7 +354,7 @@ async function countDecoding() {
 /* ================= Shape Solve ================= */
 const shapeHarness = require('./shape-quest-harness.cjs');
 const SHAPE_VOICES_IDX = shapeHarness.SHAPES_VOICES_IDX;
-const SHAPE_AUDIO_IDX = 16; // quest-audio.js in the harness list's order
+const SHAPE_AUDIO_IDX = 21; // quest-audio.js in the harness list's order (after the theme stack)
 
 function bootShape(url) {
   const events = [];

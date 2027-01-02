@@ -293,23 +293,28 @@
      * writes the plan that mixes the rest. */
     Array.prototype.slice.call(solve.querySelectorAll('.choose-world'))
       .forEach(function (link) {
-        var theme = link.classList.contains('mermaids') ? 'mermaids' : 'cars';
+        /* Links carry NO theme (theme-consistency redesign,
+         * 2027-01-01): the world is the parent configuration's,
+         * resolved on the destination page by the theme
+         * resolver. Both worlds' Play links stay on the card
+         * (the picker's both-worlds surface) and land in the
+         * configured world; the session's world is the
+         * resolver's verdict, never the tapped link's class. */
         link.setAttribute('href', enabled.arithmetic
-          ? mathPage + '?theme=' + theme
+          ? mathPage
           : enabled.counting
-            ? 'count-quest.html?theme=' + theme
+            ? 'count-quest.html'
             : enabled.words
-              ? wordLink.replace('word-quest.html',
-                  'word-quest.html?theme=' + theme)
+              ? wordLink
               : enabled.shapes
-                ? 'shape-quest.html?theme=' + theme
+                ? 'shape-quest.html'
                 : 'games.html');
         link.addEventListener('click', function () {
           if (!SS) return;
           SS.begin({
             subjects: enabled,
             mathPage: mathPage,
-            theme: theme,
+            theme: window.__theme,
             wordMode: firstWordMode,
             countMode: firstCountMode,
             plannerCfg: plannerCfg,
@@ -336,10 +341,18 @@
   }
 
   /* The Grown-ups world choice themes this page and is the only
-   * world offered on each card; there is no in-game switch. */
-  doc.body.dataset.theme = config.theme === 'mermaids' ? 'mermaids' : 'cars';
+   * world offered on each card; there is no in-game switch. The
+   * theme resolver already painted the configured world on
+   * <body data-theme> at first paint; the config read here is
+   * only the stand-in for harnesses that boot this script
+   * without the resolver inline. */
+  var resolvedTheme = typeof window.__theme === 'string' && window.__theme
+    ? window.__theme : config.theme;
+  if (resolvedTheme === 'cars' || resolvedTheme === 'mermaids') {
+    doc.body.dataset.theme = resolvedTheme;
+  }
   Array.prototype.slice.call(doc.querySelectorAll('.choose-world')).forEach(function (link) {
-    var chosen = link.classList.contains(doc.body.dataset.theme);
+    var chosen = link.classList.contains(resolvedTheme);
     link.hidden = !chosen;
     link.classList.toggle('is-default', chosen);
   });

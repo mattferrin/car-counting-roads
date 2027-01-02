@@ -34,17 +34,26 @@
    * dataset the gate/list set from that same config) as the
    * fallback. The counting pair is named for this world. */
   function familyWorld() {
+    /* The family's world is Parental Settings' configuration —
+     * the resolver's verdict when this page carries one
+     * (theme-consistency redesign). No configured world yields
+     * no world here, never a silent cars. */
+    if (root.__theme === 'mermaids' || root.__theme === 'cars') {
+      return root.__theme;
+    }
     try {
       var QP = root.QuestProfiles;
       var loaded = QP && QP.loadConfig
         ? QP.loadConfig(root.location.pathname) : null;
-      if (loaded && loaded.config && loaded.config.theme === 'mermaids') {
-        return 'mermaids';
+      if (loaded && loaded.config &&
+          (loaded.config.theme === 'mermaids' ||
+           loaded.config.theme === 'cars')) {
+        return loaded.config.theme;
       }
     } catch (e) {}
-    return root.document && root.document.body &&
-      root.document.body.dataset.theme === 'mermaids'
-      ? 'mermaids' : 'cars';
+    var t = root.document && root.document.body &&
+      root.document.body.dataset.theme;
+    return (t === 'mermaids' || t === 'cars') ? t : null;
   }
 
   /* The pair's names, from the theme vocabulary: the
@@ -82,7 +91,8 @@
     var themedRows = {};
     var noteEl = null;
     function applyWorld(theme) {
-      worldNow = theme === 'mermaids' ? 'mermaids' : 'cars';
+      worldNow = (theme === 'mermaids' || theme === 'cars')
+        ? theme : worldNow;
       ['encoding', 'decoding'].forEach(function (op) {
         var rec = themedRows[op];
         if (!rec) return;

@@ -67,6 +67,10 @@ function bootQC(extraScripts) {
   Object.defineProperty(d, 'hidden', { value: false, configurable: true });
   w.eval(read('little-treasures.js'));
   for (const f of extraScripts || []) w.eval(read(f));
+  w.eval(read('theme-bundle-cars.js'));
+  w.eval(read('theme-bundle-mermaids.js'));
+  w.eval(read('theme-bundle-shared.js'));
+  w.eval(read('theme-runtime.js'));
   w.eval(read('quest-celebration.js'));
   return { w, d, QC: w.QuestCelebration };
 }

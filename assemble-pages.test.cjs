@@ -743,11 +743,12 @@ function assembleTwo(srcDir, outDir, shas) {
           assert(!pageHtml.includes('data-level='), `${sub || 'prod'}/index.html: no level cards`);
         }
         if (page === 'games.html') {
-          assert(pageHtml.includes('addition-quest.html?theme=cars'), 'page link query preserved');
+          assert(pageHtml.includes('addition-quest.html"'), 'picker Play link present');
+          assert(!/href="[^"]*\?theme=/.test(pageHtml), 'no page link carries a theme query (theme-consistency redesign: ?theme= is dead as a theme input)');
           assert(pageHtml.includes('free-play.html"'), 'Explore card links the unified free-play page');
           assert(!pageHtml.includes('max='), `${sub || 'prod'}/games.html: no capacity in card links`);
           assert(!pageHtml.includes('data-max='), `${sub || 'prod'}/games.html: no capacity picker`);
-          assert(!pageHtml.includes('index.html'), `${sub || 'prod'}/games.html: no link back to the gate`);
+          assert(!/href="index\.html/.test(pageHtml), `${sub || 'prod'}/games.html: no link back to the gate`);
         }
       }
       // Non-HTML, non-manifest files are byte-identical to source.
@@ -765,7 +766,16 @@ function assembleTwo(srcDir, outDir, shas) {
       ['https://example.test/cancellation-quest.html', 'classic-e-mermaid.png', SHA_A, ''],
     ]) {
       const dom = new JSDOM(fs.readFileSync(path.join(outReal, sub, 'cancellation-quest.html'), 'utf8'),
-        { url, runScripts: 'dangerously' });
+        { url, runScripts: 'dangerously',
+          /* A configured device: the assembled page's resolver
+           * reads the parent configuration at first paint; with
+           * no world configured it would forward to the gate
+           * (theme-consistency redesign) instead of painting. */
+          beforeParse(window) {
+            const env = url.includes('/test/') ? '/test/' : '/';
+            window.localStorage.setItem('quest-config:' + env + ':default',
+              JSON.stringify({ version: 2, theme: 'cars' }));
+          } });
       const d = dom.window.document;
       const refs = [...d.querySelectorAll('image')].map((el) => el.getAttribute('href'))
         .concat([...d.querySelectorAll('img')].map((el) => el.getAttribute('src')))
@@ -797,7 +807,11 @@ function assembleTwo(srcDir, outDir, shas) {
       assert.equal(gd.querySelector('[data-level]'), null, 'assembled test gate: no level cards');
       testGate.window.close();
       const testGames = new JSDOM(fs.readFileSync(path.join(outReal, 'test', 'games.html'), 'utf8'),
-        { url: 'https://example.test/test/games.html', runScripts: 'dangerously' });
+        { url: 'https://example.test/test/games.html', runScripts: 'dangerously',
+          beforeParse(window) {
+            window.localStorage.setItem('quest-config:/test/:default',
+              JSON.stringify({ version: 2, theme: 'cars' }));
+          } });
       const td = testGames.window.document;
       assert.equal(td.querySelectorAll('article.choose-game').length, 2, 'assembled test games: two game cards in markup — the one unified Solve and Explore');
       assert([...td.querySelectorAll('article.choose-game')].every((c) => c.hidden),
@@ -963,5 +977,50 @@ function assembleTwo(srcDir, outDir, shas) {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
-  console.log(`Assemble pages passed: ${checks} cases — ?h rewriting, release-sha meta, changed/unchanged URLs, rollback, tamper detection, manifest, real-repo assembly, audio residual, source containment.`);
+  // Theme resolver inline (theme-consistency redesign): a page
+  // carrying the token gets the source tree's resolver bytes
+  // verbatim, in BOTH slices (the resolver is not dev-gated), the
+  // scope check re-derives the tag exactly, and tampered resolver
+  // bytes in an artifact fail verification.
+  {
+    const dir = tmpdir();
+    try {
+      const resolverSrc = "try { window.__theme = null; } catch (e) {}\n";
+      writeTree(dir, {
+        'index.html': '<!DOCTYPE html><html><head>\n<title>T</title></head>'
+          + '<body><!--theme-resolver--><p>x</p></body></html>\n',
+        'theme-resolver.js': resolverSrc,
+        'favicon.ico': 'ICO',
+      });
+      for (const isProd of [false, true]) {
+        const out = A.transformHtml(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'),
+          'index.html', dir, SHA_A, 'unattributed', isProd).text;
+        assert(out.includes('<script data-theme-resolver>\n' + resolverSrc.replace(/\n$/, '') + '\n</script>'),
+          `resolver bytes inlined verbatim (isProd=${isProd})`);
+        assert(!out.includes('<!--theme-resolver-->'), 'token replaced');
+        A.assertHtmlScope(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'),
+          out, 'fixture', 'index.html', isProd, dir);
+        const tampered = out.replace('__theme = null', '__theme = "cars"');
+        assert.throws(() => A.assertHtmlScope(
+          fs.readFileSync(path.join(dir, 'index.html'), 'utf8'),
+          tampered, 'fixture', 'index.html', isProd, dir),
+          /theme resolver bytes/, 'tampered resolver bytes fail scope');
+      }
+      // A token with no resolver source in the tree fails the build.
+      const bare = tmpdir();
+      try {
+        writeTree(bare, {
+          'index.html': '<!DOCTYPE html><html><head></head><body><!--theme-resolver--></body></html>\n',
+          'favicon.ico': 'ICO',
+        });
+        assert.throws(() => A.transformHtml(
+          fs.readFileSync(path.join(bare, 'index.html'), 'utf8'),
+          'index.html', bare, SHA_A, 'unattributed', false),
+          /Missing theme resolver source/, 'token without resolver source fails');
+      } finally { fs.rmSync(bare, { recursive: true, force: true }); }
+      checks++;
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+
+  console.log(`Assemble pages passed: ${checks} cases — ?h rewriting, release-sha meta, changed/unchanged URLs, rollback, tamper detection, manifest, real-repo assembly, audio residual, source containment, theme-resolver inline.`);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

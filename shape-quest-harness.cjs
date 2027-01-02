@@ -15,7 +15,7 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const html = fs.readFileSync(path.join(__dirname, 'shape-quest.html'), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js', 'counting-bank.js',
+const scripts = ['profiles.js', 'word-quest-settings.js', 'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-numbers.js', 'counting-bank.js',
   'reading-rotation.js', 'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
@@ -26,8 +26,8 @@ const scripts = ['profiles.js', 'word-quest-settings.js', 'counting-numbers.js',
   'solve-session.js', 'counting-transport.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
   'solve-stage.js', 'shape-stage.js', 'shape-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
-const SHAPES_VOICES_IDX = 7; // shapes-voices.js, in the list's order
-const COUNTING_VOICES_IDX = 33; // counting-voices.js, in the list's order
+const SHAPES_VOICES_IDX = 12; // shapes-voices.js, in the list's order (after the theme stack)
+const COUNTING_VOICES_IDX = 38; // counting-voices.js, in the list's order (after the theme stack)
 
 /* The one JSDOM every Shape Solve boot stands up. */
 function bootDom(url) {

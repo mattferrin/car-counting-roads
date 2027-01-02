@@ -84,6 +84,14 @@ function examplesInRange(d, lower, upper) {
     assert.equal(handle(d, 'upper').getAttribute('role'), 'slider');
     examplesInRange(d, 0, 20);
     assert.equal(w.__gateForward, undefined);
+    /* A fresh setup has no world yet: Start waits until the
+     * parent chooses one in the auto-opened settings (no silent
+     * cars — theme-consistency redesign). */
+    assert.equal(d.querySelector('#gate-start').disabled, true,
+      'new general: Start waits for a world choice');
+    d.querySelector('.world-choice[data-theme="cars"]').click();
+    assert.equal(d.querySelector('#gate-start').disabled, false,
+      'new general: choosing a world enables Start');
     d.querySelector('#gate-start').click();
     assert.equal(w.__gateForward, 'games.html', 'Start forwards to the game list');
     t.close(); checks++;
@@ -97,7 +105,8 @@ function examplesInRange(d, lower, upper) {
     const mermaids = d.querySelector('.world-choice[data-theme="mermaids"]');
     assert.ok(cars && mermaids, 'world toggle present in Parental settings');
     assert.match(cars.textContent, /Cars/); assert.match(mermaids.textContent, /Mermaids/);
-    assert.equal(cars.getAttribute('aria-pressed'), 'true', 'general defaults to Cars');
+    assert.equal(cars.getAttribute('aria-pressed'), 'false', 'a fresh setup has no world chosen (no silent cars default)');
+    assert.equal(mermaids.getAttribute('aria-pressed'), 'false', 'a fresh setup has no world chosen (mermaids unchosen too)');
     mermaids.click();
     assert.equal(mermaids.getAttribute('aria-pressed'), 'true');
     assert.equal(d.body.dataset.theme, 'mermaids', 'gate previews the chosen world');
@@ -332,8 +341,12 @@ function examplesInRange(d, lower, upper) {
     assert.deepEqual(cfg.operations, { addition: true, cancellation: false });
     assert.equal(cfg.needsResolution, undefined);
     assert.equal(d.querySelector('.parent-resolution').hidden, true);
-    assert.equal(d.querySelector('#gate-start').disabled, false, 'Start unblocked after confirm');
+    /* The legacy config carries no world: Start still waits for
+     * a world choice after the resolution confirm. */
     assert.match(d.querySelector('.parent-settings-note').textContent, /Saved/);
+    assert.equal(d.querySelector('#gate-start').disabled, true, 'Start still waits for a world after confirm');
+    d.querySelector('.world-choice[data-theme="cars"]').click();
+    assert.equal(d.querySelector('#gate-start').disabled, false, 'Start unblocked after confirm + world choice');
     d.querySelector('#gate-start').click();
     assert.equal(w.__gateForward, 'games.html');
     t.close(); checks++;
@@ -356,6 +369,7 @@ function examplesInRange(d, lower, upper) {
     assert.equal(w.__gateForward, undefined, 'no auto-forward while configuring');
     d.querySelector('#gate-splash').click();
     assert.equal(w.__gateForward, undefined, 'no splash tap-forward remains');
+    d.querySelector('.world-choice[data-theme="cars"]').click();
     d.querySelector('#gate-start').click();
     assert.equal(w.__gateForward, 'games.html', 'Play forwards');
     t.close();
@@ -368,8 +382,9 @@ function examplesInRange(d, lower, upper) {
     r.d.querySelector('#gate-start').click();
     assert.equal(r.w.__gateForward, undefined, 'unresolved config blocks Play forwarding');
     r.d.querySelector('.parent-resolution-confirm').click();
+    r.d.querySelector('.world-choice[data-theme="cars"]').click();
     r.d.querySelector('#gate-start').click();
-    assert.equal(r.w.__gateForward, 'games.html', 'forwarding unblocked after resolution');
+    assert.equal(r.w.__gateForward, 'games.html', 'forwarding unblocked after resolution + world choice');
     r.close(); checks++;
   }
   console.log(`Landing parent config passed: ${checks} cases — defaults, checkbox invariants, independent answers parent-controlled, dual-handle keyboard+pointer, auto-save/isolation, legacy migration, resolution flow, Play-only forwarding, ?level= inert.`);

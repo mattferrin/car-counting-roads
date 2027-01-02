@@ -279,8 +279,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-dom.js",
-  "sharedHash": "ac5551bb55b13238",
-  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): badgeIconHtml was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "c8abd0a689692120",
+  "reason": "Single-source in quest-dom.js since the 2026-12-24 twin-controller unification (slice 1, leaf DOM/utilities): badgeIconHtml was byte-identical in both controllers; it now lives in the QuestDom factory and reads each quest's live state only through deps accessors. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2027-01-01 (theme-consistency redesign): the badge icon takes the ones-role symbol datum (id + viewBox) from the theme bundle through the themeLeftSymDatum dep; the aspect is the datum's own, never inferred from a symbol's name."
  },
  {
   "name": "badgeIconPx",
@@ -683,8 +683,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-planners.js",
-  "sharedHash": "184e4097dd9c3387",
-  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): forwardToOperation was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot).  Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
+  "sharedHash": "27a3de8f94b22c20",
+  "reason": "Single-source in quest-planners.js since the 2026-12-24 twin-controller unification (slice 11, planners/routes): forwardToOperation was byte-identical in both controllers; it now lives in the QuestPlanners factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. The page operation is the one declared parameter (deps.pageOperation, the hosting controller's own PAGE_OPERATION slot).  Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2027-01-01 (theme-consistency redesign): the forward URL no longer carries ?theme= — the destination page's resolver reads the parent configuration."
  },
  {
   "name": "gridWidths",
@@ -963,7 +963,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-boot.js",
-  "sharedHash": "4842e0a2eb49a8f2",
+  "sharedHash": "ee799ce76f9671ec",
   "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): parseParams was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value, and theme is written only through its set accessor. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-29 (theme alignment): with no valid ?theme= entry choice and no stored session theme, parseParams now falls back to the parent configuration's world (QuestProfiles.loadConfig), so a fresh direct arrival on a Mermaids profile no longer lands in Cars; the stored session theme still stands ahead of the config, as the first-paint script now orders it too."
  },
  {
@@ -1628,7 +1628,7 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-boot.js",
-  "sharedHash": "c1b6bdae4709a331",
+  "sharedHash": "5b33cd05109ce624",
   "reason": "Single-source in quest-boot.js since the 2026-12-24 twin-controller unification (slice 11, boot/config/presentation-gate): syncUrl was byte-identical in both controllers; it now lives in the QuestBoot factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. inverse/powerChallenge/powerFollowUp/theme are read only through getters over the hosting controller's own slots. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite."
  },
  {
@@ -1694,8 +1694,8 @@ const ENTRIES = [
    "cancellation": 0
   },
   "sharedIn": "quest-super.js",
-  "sharedHash": "c2c403bd87369ee0",
-  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): updateSuperUI was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value; refreshProfile (quest-boot.js) and updateChoiceState are apply-wrapped and updatePredictionControl is the hosting controller's QuestPrediction function passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-28 (Super promise screen): the body now also takes the promise screen down when Super is left (hideSuperPromise) and paints the Super dialog variant through paintSuperDialog; the superHidden reads are unchanged in number and order. Re-pinned 2026-12-29 for the Peek label polish: the board peek banner's word lost its period ('Peek', like 'Back' — Matt, 2026-12-29); the banner paint is otherwise unchanged."
+  "sharedHash": "2a19e7a04929cd9a",
+  "reason": "Single-source in quest-super.js since the 2026-12-24 twin-controller unification (slice 11, Super Mystery): updateSuperUI was byte-identical in both controllers; it now lives in the QuestSuper factory and reads each quest's live state only through deps accessors over the hosting controller's own var slots — direct slot reads and writes in the same call order and on the same synchronous paths as the mirrored body, so no call timing changes by construction. THEMES is the hosting page's own theme table passed as a value; refreshProfile (quest-boot.js) and updateChoiceState are apply-wrapped and updatePredictionControl is the hosting controller's QuestPrediction function passed as a value. Hash-pinned here so any change to the shared body is re-declared in the same change, and a private copy reappearing in a controller fails the suite. Re-pinned 2026-12-28 (Super promise screen): the body now also takes the promise screen down when Super is left (hideSuperPromise) and paints the Super dialog variant through paintSuperDialog; the superHidden reads are unchanged in number and order. Re-pinned 2026-12-29 for the Peek label polish: the board peek banner's word lost its period ('Peek', like 'Back' — Matt, 2026-12-29); the banner paint is otherwise unchanged. Re-pinned 2027-01-01 (theme-consistency redesign): the keypad return art is the theme bundle's accent role (symFor(theme, 'accent')), not a per-world symbol literal."
  },
  {
   "name": "userScrolledRecently",
@@ -1834,8 +1834,8 @@ const ENTRIES = [
    "cancellation": 1
   },
   "reason": "Bootstrap wiring differs where the boards differ: the element set (total-badge vs next-chip), the PowerOfTen.create options (operation name; keepFinalAnnotations on cancellation), and the anchors computation (destination/source cars vs left/right cars plus corridor bridging cars). Hashes re-pinned 2026-12-24 for PR #91 (audio preload, commit 57a6c51): its sound-toggle hurry/mute exemption landed inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-24 for the opening-song first-tap fix: the tap-to-end listener's sound-toggle exemption narrowed identically in both bodies to the song's pending state only (a sounding song now fades on a toggle tap too, via findOutWhySounding); the declared difference itself is unchanged. Re-pinned 2026-12-27 for the pattern Undo return visit: the onPatternReturnVisit hook landed inside this function identically in both bodies (refuse while animating, stop speech, present the pattern screen via showPatternEntry); the declared difference itself is unchanged. Re-pinned again 2026-12-27 for the \"Any tap is good.\" contender: the route element lookup changed identically in both bodies (#route-or -> #route-text, the invitation span in the new action line); the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Solve exit-door dedup: the inverse-preview stage-2 exit's raw location.replace('games.html') became a forwardToGames() call and the pagehide handler gained the celebration cancelAudio call its visibility-hidden branch already had, both identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten lesson song: the song hook (playCue / warm / playSong / playingSong / fadeSong through the transport's power surfaces) landed inside this function in both bodies, differing only by the operation name each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten dominance fix: the song hook gained a sounding entry (the transport's powerSounding, read by the lesson's own tone gate) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Make a Ten cue dance: the song hook gained a cues entry (the transport's declared POWER_CUES choreography data) inside this function identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-28 for the Super Mystery promise screen: the attempt view gained the identical peekBtn (#keypad-peek) option in both bodies, and the keypad Peek button wiring (revealSuperObjects while superHidden) landed identically in both bodies beside the keypad-close wiring; the declared difference itself is unchanged. Re-pinned again 2026-12-29 for the unified Solve session: the Next handler gained the identical clean-boundary handoff call in both bodies (SolveSession.advanceFrom before the fresh draw), differing only by the page filename each body passes, as the create options already did; the declared difference itself is unchanged. Re-pinned again 2026-12-30 for the Make a Ten replay split: the song hook's playSong / playingSong / fadeSong entries now pass the quest's operation name to the transport's power surfaces (the replay sings only its own operation's part of the recording), identically in both bodies apart from the operation name each passes; the declared difference itself is unchanged. Re-pinned 2026-12-30 (Solve Stage PR 2): the boot tail's pattern-entry attempt and gate release now route through the page's QuestStage (commitEntry/settleEntry) when one is loaded — the direct releaseInitialPresentation call remains only as the no-Stage harness fallback — and the fresh inverse deal names the 'inverse-direct' spec source. Re-pinned 2026-12-30 (transition ruling, F2): the Next handler's inverse stage-2 branch changed identically in both bodies — the stage-2 deal now happens AT the tap (the restore became the committed spec's opening presentation inside pair.advance), with the handler arming animating + the 'restoring' phase after a successful deal and settling to 'complete' on a refused one; the declared difference itself is unchanged. Re-pinned 2026-12-31 (leave door): the review advance and the pattern return visit gained the identical leaveSongWindows call beside stopSpeech, and the pagehide handler gained it too, identically in both bodies; the declared difference itself is unchanged. Re-pinned 2026-12-30 (planner recovery): the served report is guarded on the exercise record standing — on the pattern step's Next the completed exercise is already settled and the slot is empty, so the report is absent there and the plan settles the deal as dealt; identically in both bodies, the declared difference itself unchanged. Re-pinned 2026-12-31 (sound reliability): the sound-toggle handler's unmute branch became the transport's recoverSound() door (the reset — close and replace a wedged context, re-prove on a running, advancing clock) in place of the plain resume sequence that could never clear an iOS interrupted context, identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-31 (tap-to-end widening): the start-song tap-to-end listener's trigger became the interaction itself — any tap fades the sounding opening song — instead of only taps inside a <button> element (the board's own surfaces, cars and counting/quantity cards, are plain elements; a tap on the \"20\" card left the song playing on device), the sound-toggle pending exemption unchanged, identically in both bodies; the declared difference itself is unchanged. Re-pinned 2026-12-31 (Arrival Phases): the sound-toggle mute branch lost its stopSongDance call (the dance is gone with the arrival song) and the tap-to-end listener gained the pattern-visit exemption (a visit is the song\u2019s home now; taps there are pattern selection, and only leaving the visit or muting ends it), identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-31 (Arrival Phases, tap-to-end order): inside the listener, the sound-toggle-while-sounding fade now runs BEFORE the pattern-visit exemption — a toggle tap on a sounding visit song must still fade it (the 2026-12-24 first-exercise rule), while every other tap on the visit stays exempt — identically in both bodies; the declared difference itself is unchanged. Re-pinned again 2026-12-31 (merge with Power frame songs): the celebration song binding reads the kind\u2019s closing song from the one declared frame table (quest-songs.js FRAME) instead of naming playLookAgain directly — every kind names look-again today, so the played song is unchanged — identically in both bodies; the declared difference itself is unchanged. Re-pinned 2027-01-01 (Sing control): the celebration binding gained the Sing doors identically in both bodies — the song binding's stop (the transport's fade of the closing song), the singMuted reader, and the celebrationReplay door (reset the closing claim, re-present the recorded win through WinSequence.replayCelebration); the declared difference itself is unchanged. Re-pinned 2027-01-01 (two-silences Sing): the pattern-entry, celebration and Power deps gained the Sing presence doors identically in both bodies — patternSongHardMuted / patternSongUnmute, singHardMuted / singUnmute, and the Speak pill's soundHardMuted / soundUnmute, all reading the controller's soundAllowed and the shared unmuteFromSing; the declared difference itself is unchanged. Re-pinned 2027-01-01 (One Sing + Ruling A): the celebration binding lost its Sing doors — singMuted / singHardMuted / singUnmute and the celebrationReplay door are removed with the seat (the song binding's stop remains, as the closing song's stop door) — the Power deps gained closingSongPlaying / closingSongStop beside the patternSong doors, and the transport create gained the unmuteForSoundTap door (Ruling A's arm), identically in both bodies; the declared difference itself is unchanged.",
-  "addHash": "fe806e4c7da812b0",
-  "canHash": "3d1f2f9f5306cf25"
+  "addHash": "5852a55faf78172c",
+  "canHash": "46bee4e659a6b5af"
  },
  {
   "name": "layoutPools",
@@ -1960,9 +1960,9 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Flash and id details differ: cancellation suppresses the changed-flash when the digit HTML is unchanged; the fallback object-id construction differs (layout plan vs synthesised from the value).",
-  "addHash": "81d1f19b365787ea",
-  "canHash": "9843c92cf98e1075"
+  "reason": "Flash and id details differ: cancellation suppresses the changed-flash when the digit HTML is unchanged; the fallback object-id construction differs (layout plan vs synthesised from the value). Re-pinned 2027-01-01 (theme-consistency redesign): buildGrid is called with a role key ('ones'/'tens') instead of a symbol id.",
+  "addHash": "3a3df774d9df8adb",
+  "canHash": "341e5783db589086"
  },
  {
   "name": "restoreBoardProgress",
@@ -2004,9 +2004,20 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Theme repaint path differs by board: addition re-renders side roles and both sides; cancellation repaints the objects in both grids and in the corridor in place, and settles its displayed annotation.",
-  "addHash": "104226d327e06671",
-  "canHash": "fc6996cc1748f83d"
+  "reason": "Theme repaint path differs by board: addition re-renders side roles and both sides; cancellation repaints the objects in both grids and in the corridor in place, and settles its displayed annotation. Re-pinned 2027-01-01 (theme-consistency redesign): setTheme no longer writes the stored session theme (the aq-/cq- theme keys are dead as resolution inputs); it only applies the journey's resolver-given world, and an invalid themeChanged value keeps the current world instead of silently becoming cars.",
+  "addHash": "949f921f7bb7abcc",
+  "canHash": "2a057c201c07eb65"
+ },
+ {
+  "name": "themeTable",
+  "kind": "declared-difference",
+  "counts": {
+   "addition": 1,
+   "cancellation": 1
+  },
+  "reason": "Declared 2027-01-01 (theme-consistency redesign): each controller derives its THEMES table from the theme bundles (window.ThemeBundles) — symbols by role, colours, nouns — instead of declaring world literals. Cancellation's derivation additionally carries per-child display names (the leftName/rightName fields), which are family data, not world data; that is the one declared difference.",
+  "addHash": "cbe6bc88a9e3314c",
+  "canHash": "c11a63f87c2ae8b5"
  },
  {
   "name": "showDestRing",
@@ -2082,8 +2093,8 @@ const ENTRIES = [
    "cancellation": 1
   },
   "reason": "AUDIT ASYMMETRY 1 — classified, not fixed: addition guards `if (newMysteryBtn)` before disabling it and refreshes the theme control before the Power sync; cancellation dereferences newMysteryBtn unguarded and refreshes the theme control after. One side is defensive where the other is direct; recorded so any change re-declares it.",
-  "addHash": "619335a25dd47af7",
-  "canHash": "77cf484df8350a71"
+  "addHash": "b88732984639ad93",
+  "canHash": "758d1982975807b7"
  },
  {
   "name": "applyRmHold",

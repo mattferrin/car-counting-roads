@@ -165,6 +165,10 @@ function bootSolveDoor() {
     { url: 'https://localhost/', runScripts: 'dangerously',
       pretendToBeVisual: true });
   const win = dom.window, doc = win.document;
+  win.eval(read('theme-bundle-cars.js'));
+  win.eval(read('theme-bundle-mermaids.js'));
+  win.eval(read('theme-bundle-shared.js'));
+  win.eval(read('theme-runtime.js'));
   win.eval(read('quest-celebration.js'));
   /* The binding is stubbed: these drives pin the DOOR
    * (solve-party.js), not the binding — the real binding's
