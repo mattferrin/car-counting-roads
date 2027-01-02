@@ -286,7 +286,7 @@ body.startup-blocked .page{visibility:hidden}
 })();
 </script>
 <link rel="stylesheet" href="counting-base.css">
-  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="addition-quest.css?v=31"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="number-pad.css"><link rel="stylesheet" href="keypad-modal.css"><link rel="stylesheet" href="little-treasures.css">
+  <link rel="stylesheet" href="depth.css"><link rel="stylesheet" href="counting-board.css"><link rel="stylesheet" href="addition-quest.css?v=31"><link rel="stylesheet" href="quest-shared.css"><link rel="stylesheet" href="answer-band.css"><link rel="stylesheet" href="number-pad.css"><link rel="stylesheet" href="keypad-modal.css"><link rel="stylesheet" href="little-treasures.css">
 <link rel="stylesheet" href="storybook.css?v=32"><link rel="stylesheet" href="brand-footer.css">
 <link rel="stylesheet" href="quantity-annotations.css">
 <link rel="stylesheet" href="counting-presentation.css">
@@ -362,6 +362,10 @@ body.startup-blocked .page{visibility:hidden}
     <div class="equation" role="heading" aria-label="Addition problem">
       <span id="eq-a">47</span><span class="op op-sign" data-operation="addition">+</span><span id="eq-b">26</span><span class="op">=</span><span class="q" id="eq-q">?</span>
     </div>
+    <!-- The answer band's seat (answer-band.js): beneath
+         the equation, inside the bar — empty and roomless
+         until a committed answer paints it. -->
+    <div class="answer-band" id="answer-band" aria-hidden="true"></div>
   </header>
   <!-- Solve clarity: one action line directly above the move
        buttons, outside the equation box: the I know! button and
@@ -536,7 +540,7 @@ body.startup-blocked .page{visibility:hidden}
 <script src="quest-pattern-entry.js" defer></script>
 <script src="quest-emphasis.js" defer></script>
 <script src="quest-solve-routes.js" defer></script>
-<script src="quest-status.js" defer></script>
+<script src="answer-band.js" defer></script><script src="quest-status.js" defer></script>
 <script src="quest-song-dance.js" defer></script>
 <script src="win-sequence.js" defer></script>
 <script src="solve-session.js" defer></script><script src="solve-plan.js" defer></script><script src="solve-stage.js" defer></script><script src="quest-stage.js" defer></script><script src="addition-quest.js?v=31" defer></script>

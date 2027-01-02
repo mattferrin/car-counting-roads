@@ -42,9 +42,10 @@ const AREA = {
       'counting-decode.js', 'counting-transport.js', 'counting-voices.js', 'count-prompt.js', 'counting-cars.js',
       'counting-alpha.js', 'counting-numbers.js',
       // Cross-claims (homes in word / the quest area; the Count
-      // page loads all four — see the header).
+      // page loads them all — see the header).
       'reading-rotation.js', 'rotation-progress.js', 'word-quest-celebration.js',
       'little-treasures.css', 'number-pad.css', 'narration-hold.js',
+      'answer-band.js', 'answer-band.css',
     ],
     suites: [
       'count-quest.test.cjs', 'counting-bank.test.cjs',

@@ -400,6 +400,13 @@
       [barHost, displayHost].forEach(function (h) {
         if (h) h.textContent = '';
       });
+      /* A new encounter clears the landing band too:
+       * the flourish belongs to the answered moment,
+       * never to the next question. */
+      if (window.AnswerBand) {
+        window.AnswerBand.clear($('sq-band'));
+        window.AnswerBand.clear($('sq-band-name'));
+      }
       /* The asking scatter's declared variant (see the
        * header): find-name's display zone only. Find-shape
        * renders the emptied hosts — no target glyph stands
@@ -415,42 +422,46 @@
       });
     }
     /* The landing moment: when the correct answer lands,
-     * the flourish takes the scatter's seat in the same
-     * host (in find-name the asking scatter gives way to
-     * it; in find-shape the seat stood empty while asking,
-     * per the variant above) — the ANSWERED shape
-     * sprinkled across the same slot table. It began
-     * (Matt, 2026-12-31) as gray
-     * circles, his own proposal for the landing; his
-     * 2027-01-01 refinement keeps their artistic rendering
-     * — the slot weave, the varied sizes, a per-item shade
-     * declared as --sqfill, the staggered sprinkle-settle —
-     * and changes only the payload: the flourish carries
-     * the shape the child just answered, in varied shades
-     * of the shapes' own gold (the asking scatter's family,
-     * deepened), never a neutral stand-in. The page sheet
-     * animates them in, then rest; the next encounter's
-     * render replaces them with the asking scatter again. */
-    var SHADES = ['#e9a13b', '#d98a1f', '#f0b45a', '#c47a17',
-      '#e3962f', '#b96f12', '#edb96e'];
+     * the flourish is dealt in BOTH directions (in
+     * find-name the asking scatter gives way to it; in
+     * find-shape the question area stood empty while
+     * asking, per the variant above). It began (Matt,
+     * 2026-12-31) as gray circles, his own proposal for
+     * the landing; his 2027-01-01 refinement carried the
+     * answered shape in shades of gold across this
+     * module's slot table; the 2027-01-02 audition then
+     * moved the landing into the shared answer band
+     * (below) — the record of both earlier forms stands
+     * in this file's history and in shape-quest.css,
+     * whose landing-item rules are retired with them. */
     function landing(dir, shape) {
       var barHost = $('sq-string');
       var displayHost = $('sq-string-display');
-      var host = dir === 'find-name' ? displayHost : barHost;
       [barHost, displayHost].forEach(function (h) {
         if (h) h.textContent = '';
       });
-      if (!host || !shape) return;
+      if (!shape || !window.AnswerBand) return;
+      /* The landing flourish's new home (Matt's
+       * answered-boxes audition, rounds 5–8, approved
+       * 2027-01-02 — superseding the 2027-01-01 gold
+       * refinement above for the landing only): the
+       * answered shape scattered around the shared
+       * band's meandering line, in the streams' neutral
+       * stone dress, in a band beneath the question's
+       * content — the bar's band for find-shape, the
+       * display zone's band for find-name. The asking
+       * scatter above is untouched: it is the question's
+       * own backdrop, and it gives way here exactly as
+       * it gave way to the sprinkle before. */
+      var seat = $(dir === 'find-name' ? 'sq-band-name' : 'sq-band');
+      if (!seat) return;
       var svg = deps.svgFor(shape)
         .replace(' role="img"', '')
         .replace(/ aria-label="[^"]*"/, '');
-      SLOTS.forEach(function (slot, i) {
-        var item = deps.el('span', 'sq-string-item sq-landing-item');
-        paint(item, slot, svg);
-        item.style.setProperty('--sqfill', SHADES[i % SHADES.length]);
-        item.style.animationDelay = (i * 70) + 'ms';
-        host.appendChild(item);
-      });
+      window.AnswerBand.render({
+        seat: seat,
+        stations: window.AnswerBand.shapeStations(svg),
+        wrapCls: 'ab-shapes', pathCls: 'ab-line' });
     }
     return { render: render, landing: landing, slots: SLOTS };
   }

@@ -2,8 +2,10 @@
 /* Word Solve — the chant and its surface (split from
  * word-quest.test.cjs at the size cap, 2026-12-28): the
  * chant's alternating voices in the DEFAULT flow, its Hear
- * again control, the case keys' SVG icons, and the post-
- * answer alphabet line. Run with NODE_PATH=<jsdom>. */
+ * again control, and the case keys' SVG icons. The post-
+ * answer alphabet band's pins live in
+ * word-quest-band.test.cjs (split at the size cap,
+ * 2027-01-02). Run with NODE_PATH=<jsdom>. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,7 +18,7 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js', 'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-glyph-centre.js', 'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
+  'reading-glyph-centre.js', 'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'answer-band.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js',
   'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'celebration-fallback.js', 'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
@@ -405,69 +407,6 @@ pending.push((async () => {
   ok(!played.some((p) => p.indexOf('device:') === 0), 'rival (encoding): no device speech anywhere in the flow');
   dom.window.close();
 })());
-
-/* ---- the alphabet line (Matt, 2026-12-28): post-answer ----
- * Never there while the question is open; when the word is completed
- * the alphabet fades in as a stream of little boxes on one flowing curve through the answered letter's
- * box — the mock-approved look (2026-12-30), detailed in
- * reading-alpha.js. The alpha link completes its CAT on
- * arrival; the layout scales from the real box, which
- * measures zero here, so the scale floors at the mock's own
- * (u = 1) and the pins pin structure at mock scale. */
-function pickLive(doc, letter) {
-  [...doc.querySelectorAll('.wq-key-live')]
-    .find((b) => b.dataset.letter === letter).click();
-  doc.getElementById('wq-submit').click();
-}
-{
-  const { dom } = bootVoices(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha',
-    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
-  const doc = start(dom);
-  const w = dom.window;
-  eq(w.ReadingSession.parseScenario('#v=1&kind=reading&scenario=alpha', '/test/word-quest.html').scenario, 'alpha', 'alpha: the link parses');
-  ok(w.ReadingSession.SCENARIOS.includes('alpha'), 'alpha: scenario registered');
-  eq(doc.getElementById('trio-zone').hidden, false, 'alpha: lands on the encounter');
-  eq(doc.querySelector('.q.revealed').textContent, 'c', 'alpha: lands completed, c revealed');
-  eq(doc.getElementById('celebrate-banner').hidden, false, 'alpha: completed on arrival');
-  const line = doc.querySelector('.wq-alpha');
-  ok(line, 'alpha: the alphabet line is already across the completed word');
-  eq(line.style.getPropertyValue('--wq-alpha-u'), '1', 'alpha: scale from the box (mock floor here)');
-  const spans = [...line.querySelectorAll('.wq-alpha-cell')];
-  ok(spans.length === 25 && spans.map((s) => s.textContent).join('') === 'abdefghijklmnopqrstuvwxyz',
-    'alpha: a to z in order, c missing — its yellow box is the station');
-  eq(spans[1].className, 'wq-alpha-cell wq-alpha-g1 wq-alpha-near', 'alpha: b neighbours c');
-  eq(spans[2].className, 'wq-alpha-cell wq-alpha-g3 wq-alpha-near', 'alpha: d neighbours c');
-  ok(spans[0].className === 'wq-alpha-cell wq-alpha-g0' && spans.some((s) => s.className.includes('wq-alpha-g5')),
-    'alpha: the pale fills vary by letter');
-  ok(!spans[10].className.includes('wq-alpha-far') && spans[11].className.includes('wq-alpha-far') && spans[24].className.includes('wq-alpha-far'),
-    'alpha: the fade starts past 9 away (l full, m and z faded)');
-  const lefts = spans.map((s) => parseFloat(s.style.left));
-  ok(lefts.every((v, i) => i === 0 || v > lefts[i - 1]), 'alpha: boxes stream in order');
-  ok(lefts[1] - lefts[0] === 23.5 && lefts[2] - lefts[1] === 47 && lefts[3] - lefts[2] === 23.5, 'alpha: the pitch, snug either side');
-  const tops = spans.map((s) => parseFloat(s.style.top));
-  ok(tops[1] < 0 && Math.abs(tops[2] - 14.22) < 0.05, 'alpha: the curve dives through the station');
-  const tilt = (s) => parseFloat(s.style.transform.match(/rotate\((-?[\d.]+)deg\)/)[1]);
-  ok(spans.every((s) => Math.abs(tilt(s)) <= 32) && tilt(spans[1]) === tilt(spans[2]),
-    'alpha: boxes turn with the curve, clamped, symmetric about the station');
-  const dAttr = (line.querySelector('.wq-alpha-path path') || { getAttribute: () => '' }).getAttribute('d');
-  ok(dAttr.split(' L').length === 26, 'alpha: the soft path joins all 26 centres, the station included');
-  dom.window.close();
-}
-{
-  // The line is the game's, not the link's: an ordinary encounter earns it too, and Next leaves it behind.
-  const { dom } = bootVoices(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=fresh',
-    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
-  const doc = start(dom);
-  eq(doc.querySelector('.wq-alpha'), null, 'alpha: no line while the question is open');
-  pickLive(doc, 'c');
-  ok(doc.querySelector('.wq-alpha'), 'alpha: the ordinary completion earns the line');
-  doc.getElementById('new-mystery').click();
-  eq(doc.getElementById('celebrate-banner').hidden, true, 'alpha: Next moves on');
-  eq(doc.querySelector('.wq-alpha'), null, 'alpha: the next question opens without the line');
-  dom.window.close();
-}
 
 /* ---- the letter clips (Matt, 2026-12-28) ----
  * No device voice speaks for a KEY: key taps play the

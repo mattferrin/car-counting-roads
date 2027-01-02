@@ -510,7 +510,7 @@
       endResult: endResult,
       resultLocked: function () { return !!resultLock; },
       playCorrectFor: function (value, done) {
-        /* The decoding commit: the ribbon paints behind
+        /* The decoding commit: the band paints beneath
          * the numeral from here, as encoding's at its reveal. */
         if (numRibbon) numRibbon.renderLine();
         solveParty.celebrateCommitted({ exerciseId: 'cq-' + encountersStarted + '-' + value,

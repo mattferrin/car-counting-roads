@@ -40,6 +40,16 @@
  * registry declares these functions shared (hash-pinned in
  * quest-status.js) and its suite fails if a controller
  * re-introduces a private copy of any of them.
+ *
+ * One addition since the extraction (2027-01-02): the solved
+ * branch of renderEquation also drives the shared answer
+ * band (answer-band.js) — the arithmetic twins are that
+ * decoration's fourth door, and this factory is their one
+ * shared render path, so the band call lives here rather
+ * than as a copy in each controller. The band is guarded
+ * (module and seat both optional) and Power challenges are
+ * excluded by ruling; every other behaviour above is
+ * untouched.
  */
 (function (root) {
   'use strict';
@@ -96,6 +106,32 @@
         eqQ.textContent = deps.getPowerChallenge() ? '…' : '?';
         eqQ.classList.remove('revealed');
         eqQ.classList.remove('predicted');
+      }
+      /* The answer band (answer-band.js, the one home of
+       * the answered state's decoration): a committed
+       * answer opens the band beneath the equation — the
+       * number's neighbourhood scattered around its line,
+       * the answer's station beneath the revealed box —
+       * and every other state clears it. A prediction is
+       * not a commitment: no band. The module and the seat
+       * are both optional to this factory (a surface
+       * without them simply has no band), so the guard is
+       * the whole contract. Power of Ten is excluded by
+       * ruling: its panel keeps its own presentation, so
+       * a Power challenge's solve paints no band either. */
+      if (root.AnswerBand) {
+        var bandSeat = deps.$('#answer-band');
+        if (bandSeat) {
+          if (deps.getSolved() && !deps.getPowerChallenge()) {
+            root.AnswerBand.render({
+              seat: bandSeat, anchor: eqQ,
+              stations: root.AnswerBand.numberStations(solution.answer),
+              wrapCls: 'cq-num', pathCls: 'cq-num-path',
+              u: root.AnswerBand.NUM_U });
+          } else {
+            root.AnswerBand.clear(bandSeat);
+          }
+        }
       }
     }
 

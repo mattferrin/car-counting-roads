@@ -214,8 +214,15 @@ function activeIds(doc) {
   eq(doc.getElementById('wq-submit').hidden, false,
     'digraph: the pair arms the submit when every seat stands filled');
   doc.getElementById('wq-submit').click();
-  eq(slots().length, 3, 'digraph: the completed pair reveals as one box');
-  eq(slots()[2].textContent, 'sh', 'digraph: the grapheme is spelled');
+  /* The reveal boxes the grapheme's letters SEPARATELY
+   * (Matt, 2027-01-02 — the FISH ruling): the pair stands
+   * as two slots spelling sh between them, exactly one of
+   * them wearing the revealed box. */
+  eq(slots().length, 4, 'digraph: the revealed pair stands as two slots');
+  eq(slots()[2].textContent + slots()[3].textContent, 'sh',
+    'digraph: the grapheme is spelled, across its two slots');
+  eq(slots().filter((s) => s.classList.contains('revealed')).length, 1,
+    'digraph: exactly one of the pair wears the revealed box');
   eq(doc.getElementById('celebrate-banner').hidden, false,
     'digraph: completing the grapheme completes the word, in place');
   dom.window.close();

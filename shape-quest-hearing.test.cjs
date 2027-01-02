@@ -46,7 +46,8 @@
  * THE ECHO SCATTER'S DIRECTION RULE (Matt, 2027-01-01): the asking scatter of the target's
  * glyph is dealt in FIND-NAME only. In find-shape it pictured the ANSWER before the answer
  * ("after they answer, not before"), so its asking hosts stand empty below; the landing
- * flourish — after the answer — is untouched in both directions.
+ * flourish — after the answer — stands in both directions (in the shared answer band
+ * since the 2027-01-02 build; its pins below are the band's).
  *
  * Speech is counted AT THE DOOR (the page's one voice, shapes-voices.js, wrapped at create:
  * every speakShapeName, speakSubmitName, speakPromptSentence and tapPop call recorded), with sound working
@@ -71,6 +72,8 @@ const { bootHeard, settle, until, choices, chips, stat, seat, wrongSubmit } =
   require('./shape-quest-harness.cjs').makeHeardKit({ eq, ok });
 
 const css = fs.readFileSync(path.join(__dirname, 'shape-quest.css'), 'utf8');
+const bandSrc = fs.readFileSync(path.join(__dirname, 'answer-band.js'), 'utf8');
+const bandCss = fs.readFileSync(path.join(__dirname, 'answer-band.css'), 'utf8');
 const controllerSrc = scripts[scripts.length - 1];
 
 /* At most one Hear again can stand anywhere on the page, in any phase, in either direction —
@@ -225,9 +228,9 @@ async function settledBoard(rec, tapFn, btns, pulseBtn, label) {
 }
 
 /* The shape scatter standing: twelve items in the given host, the other empty, no copy
- * carrying an accessible name. Used for find-name's asking state (the one direction dealing
- * an asking scatter) and find-shape's settled state, whose landing items wear the same
- * class. The settled prompt must render exactly as asking did — the 2026-12-31 photos
+ * carrying an accessible name. Used for find-name's asking state — the one direction
+ * dealing an asking scatter. (The landing's scatter lives in the band now: landingStands.)
+ * The settled prompt must render exactly as asking did — the 2026-12-31 photos
  * showed it jump left at the banner. */
 function stringStands(doc, hostSel, label) {
   const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
@@ -265,32 +268,41 @@ function promptStands(doc, label) {
 }
 
 /* The landing flourish, standing after the correct submit: twelve items of the ANSWERED shape
- * in the direction's own host (Matt, 2027-01-01: the flourish carries the shape the child just
- * answered — for a non-circle target the glyph must be the target's own, the pictured shape's
- * glyph), each declaring a shade of the shapes' gold, the other host empty. The circles this
- * replaces (2026-12-31) were pinned here as neutral gray stand-ins; that pin is superseded by
- * the same ruling that changed the code. */
-function landingStands(doc, hostSel, label) {
-  const other = hostSel === '#sq-string' ? '#sq-string-display' : '#sq-string';
-  const items = [...doc.querySelectorAll(hostSel + ' .sq-landing-item')];
-  eq(items.length, 12, label + ': the landing flourish stands twelve items in its host');
-  eq(doc.querySelectorAll(other + ' .sq-string-item').length, 0,
-    label + ': the other host stands empty at landing');
+ * scattered around the shared answer band's line, in the direction's own band seat — the
+ * bar's seat for find-shape, the display zone's seat for find-name (Matt's answered-boxes
+ * audition, 2027-01-02, superseding the 2027-01-01 gold ruling for the landing: the flourish
+ * carries the shape the child just answered — for a non-circle target the glyph must be the
+ * target's own, the pictured shape's glyph — in the streams' neutral stone dress, and both
+ * scatter hosts stand empty: the band is the landing's only home now). The gold pins this
+ * replaces are superseded by the same ruling that changed the code, exactly as the gray
+ * stand-in pins of 2026-12-31 were superseded before them. */
+function landingStands(doc, seatSel, label) {
+  const otherSeat = seatSel === '#sq-band' ? '#sq-band-name' : '#sq-band';
+  const items = [...doc.querySelectorAll(seatSel + ' .ab-shape')];
+  eq(items.length, 12, label + ': the landing flourish stands twelve items in its band seat');
+  eq(doc.querySelectorAll(otherSeat + ' .ab-shape').length, 0,
+    label + ': the other direction\u2019s seat stands empty at landing');
+  eq(doc.querySelectorAll('#sq-string .sq-string-item').length +
+    doc.querySelectorAll('#sq-string-display .sq-string-item').length, 0,
+    label + ': both scatter hosts stand empty at landing — the band is its only home');
+  eq(doc.querySelector(seatSel).classList.contains('on'), true,
+    label + ': the seat opens — the frame makes the room');
   const paths = items.map((it) => it.querySelector('svg path').getAttribute('d'));
   ok(paths.every((p) => p === paths[0]),
     label + ': every landing item carries the one answered glyph');
   const art = doc.querySelector('#display-art svg path');
   ok(art && art.getAttribute('d') === paths[0],
     label + ': the landing glyph IS the answered shape, the pictured target itself');
-  ok(items.every((it) => /^#[0-9a-f]{6}$/i.test(it.style.getPropertyValue('--sqfill')) &&
+  const stone = [...bandSrc.matchAll(/#[0-9a-f]{6}/g)].map((m) => m[0]);
+  ok(items.every((it) => stone.includes(it.style.getPropertyValue('--sqfill')) &&
     it.querySelector('svg path')),
-    label + ': every landing item declares a gold shade');
+    label + ': every landing item declares a shade from the band\u2019s one stone table');
   ok(items.every((it) => {
     const fills = it.style.getPropertyValue('--sqfill');
     const n = parseInt(fills.slice(1), 16);
     const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    return r - b > 30 && r >= g && g >= b;
-  }), label + ': every landing shade is a warm gold, never a gray');
+    return Math.max(r, g, b) - Math.min(r, g, b) <= 45;
+  }), label + ': every landing shade is a subdued stone, never a saturated gold');
 }
 
 /* Direction A (find-shape), Circle: the prompt speaks the SENTENCE (arrival + Hear again,
@@ -348,10 +360,10 @@ async function hearingFindShape() {
   ok(w2.classList.contains('sq-preview'), 'find-shape: the spent tap leaves the standing preview alone');
   await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
   /* A wrong submit earns NO flourish — it is the correct answer's alone. */
-  eq(doc.querySelectorAll('.sq-landing-item').length, 0, 'find-shape: wrong submits sprinkle nothing — no landing items stand');
+  eq(doc.querySelectorAll('.ab-shape').length, 0, 'find-shape: wrong submits sprinkle nothing — no landing items stand');
   echoAbsent(doc, 'find-shape after wrong submits');
   await completes(rec, tap, target, 'find-shape');
-  promptStands(doc, 'find-shape settled'); stringStands(doc, '#sq-string', 'find-shape settled'); landingStands(doc, '#sq-string', 'find-shape settled');
+  promptStands(doc, 'find-shape settled'); echoAbsent(doc, 'find-shape settled'); landingStands(doc, '#sq-band', 'find-shape settled');
   /* After the answer the tiles speak their names, spent cards included. */
   await settledBoard(rec, (b, l) => tapSpeaks(heard, b, b.dataset.shapeId, l),
     [w1, target, w2], w2, 'find-shape post-correct');
@@ -416,7 +428,7 @@ async function hearingFindName() {
   await wrongSubmit(rec, w2, 'find-name: the second wrong submit');
   await completes(rec, tap, target, 'find-name');
   /* After the answer the chips go on speaking, exactly as before it. */
-  await settledBoard(rec, tap, [w1, target, w2], null, 'find-name post-correct'); landingStands(doc, '#sq-string-display', 'find-name settled');
+  await settledBoard(rec, tap, [w1, target, w2], null, 'find-name post-correct'); landingStands(doc, '#sq-band-name', 'find-name settled');
   oneHearAgain(doc, 'find-name: settled');
   dom.window.close();
 }
@@ -439,9 +451,10 @@ function promptContracts() {
   ok(/\.sq-string\s*\{[^}]*pointer-events:\s*none/.test(css) && /\.sq-string \.sq-seg[^{]*\{[^}]*display:\s*none/.test(css) && /\.sq-string \.sq-fill\s*\{[^}]*fill:\s*var\(--sqfill, #e9a13b\)/.test(css),
     'the string is inert fill-only paint: no segments, no points, no taps');
   ok(controllerSrc.includes('createShapeString'), 'the string is built by the one slot-table builder (shape-stage.js)');
-  ok(/\.sq-fill\s*\{[^}]*var\(--sqfill/.test(css) && css.includes('@keyframes sq-sprinkle') &&
-    /\.sq-landing-item\s*\{[^}]*animation:\s*sq-sprinkle/.test(css),
-    'the landing flourish: per-item gold shades through --sqfill, one gentle keyframed settle');
+  ok(bandCss.includes('@keyframes ab-shape-in') &&
+    /\.ab-shape\s*\{[^}]*animation:\s*ab-shape-in/.test(bandCss) &&
+    /\.ab-shape \.sq-fill\s*\{[^}]*fill:\s*var\(--sqfill/.test(bandCss),
+    'the landing flourish: per-item stone shades through --sqfill, one gentle keyframed settle — in the band\u2019s own sheet');
   ok(controllerSrc.includes('shapeString.landing(cur.dir, cur.shape)') &&
     !controllerSrc.includes("Bank.shape('circle')"),
     'the flourish payload is the answered shape itself — no neutral stand-in is dealt');

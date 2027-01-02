@@ -1,0 +1,127 @@
+/* The ANSWER BAND (answer-band.css) — the answered
+ * state's decoration, one home for every Solve subject
+ * (answer-band.js renders into it; the spec is Matt's
+ * answered-boxes audition, rounds 5–8, approved
+ * 2027-01-02).
+ *
+ * The seat: an in-flow strip inside the question's card,
+ * beneath its content. It takes room only while it is
+ * painted (.on) — the frame makes room for the backdrop,
+ * never the other way round — and the decoration inside
+ * it can therefore never run behind or under the
+ * question, the answer or the controls.
+ *
+ * This sheet also carries the NUMBER stations' palette
+ * (the .cq-num-* rules, moved here from count-quest.css
+ * unchanged): the band's number stations are worn by
+ * Count and by the arithmetic twins alike, and the twins
+ * load no Count sheet — the palette's one home is the
+ * band's. The LETTER stations' palette stays in
+ * word-quest.css (letters appear on the Word page only),
+ * and the two palettes remain the same stone family, as
+ * they were when the ribbons were mirrored. */
+
+.answer-band {
+  display: none;
+  position: relative;
+  height: 72px;
+  margin-top: 10px;
+}
+.answer-band.on { display: block; }
+
+/* The answer's own station: the subdued warm burst —
+ * this is where it fits. It rides whichever stream's
+ * station wears it (a number box or a letter cell). */
+.answer-band .ab-answer {
+  box-shadow: 0 0 0 4px rgba(233, 161, 59, .16),
+    0 0 16px 5px rgba(233, 161, 59, .30),
+    0 1px 2px rgba(90, 75, 40, .12);
+}
+
+/* The shapes' line: the streams' own whisper-faint
+ * stroke (the number and letter lines wear their own
+ * sheets' path rules, same values). */
+.ab-line { position: absolute; overflow: visible; }
+.ab-line path {
+  fill: none; stroke: rgba(122, 110, 85, .07);
+  stroke-width: 10px;
+  stroke-linejoin: round; stroke-linecap: round;
+}
+
+/* The shape scatter: the answered shape's glyph in the
+ * streams' stone dress, settling in staggered, then at
+ * rest — the landing sprinkle's own cadence, in the
+ * band. */
+.answer-band .ab-shapes { position: absolute; left: 0; top: 0; pointer-events: none; }
+.answer-band .ab-shape {
+  position: absolute; display: block; line-height: 0;
+  animation: ab-shape-in .5s ease-out both;
+}
+.answer-band .ab-shape svg { width: 100%; height: 100%; display: block; }
+.answer-band .ab-shape .sq-fill { fill: var(--sqfill, #e5e1d1); opacity: .55; }
+@keyframes ab-shape-in {
+  from { opacity: 0; transform: translate(-50%, -58%); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .answer-band .ab-shape { animation: none; }
+  .cq-num { animation: none; }
+}
+
+/* ---- the number stations (counting-alpha.js's boxes,
+ * rendered by answer-band.js) ----
+ * The wrap sits inside the band seat; its stations are
+ * the answered box's rounded square, subdued. A
+ * station's centre and turn are set inline by the band
+ * (negative stations turn a half-turn further); its
+ * digit-sized widths and the scale live here, riding
+ * the --cq-num-u the band sets on the wrap. */
+.cq-num { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; animation: cq-num-fade 700ms ease both; }
+@keyframes cq-num-fade { from { opacity: 0; } to { opacity: 1; } }
+/* The whisper-faint path under the boxes, joining their
+ * centres across the whole band — the alphabet's own
+ * stroke, width and colour. */
+.cq-num-path { position: absolute; overflow: visible; }
+.cq-num-path path {
+  fill: none; stroke: rgba(122, 110, 85, .07);
+  stroke-width: calc(13px * var(--cq-num-u, 1));
+  stroke-linejoin: round; stroke-linecap: round;
+}
+.cq-num-st {
+  position: absolute; display: flex; align-items: center; justify-content: center;
+  height: calc(32px * var(--cq-num-u, 1));
+  border-radius: calc(9px * var(--cq-num-u, 1));
+  border: 1px solid rgba(120, 112, 95, .12);
+  box-shadow: 0 1px 2px rgba(90, 75, 40, .12);
+  font-size: calc(15px * var(--cq-num-u, 1)); font-weight: 800; line-height: 1;
+  color: #a39d8e; background: #eceade;
+}
+.cq-num-w1 { width: calc(30px * var(--cq-num-u, 1)); }
+.cq-num-w2 { width: calc(42px * var(--cq-num-u, 1)); }
+.cq-num-w3 { width: calc(54px * var(--cq-num-u, 1)); }
+/* The varying pale fills — the alphabet line's own
+ * palette, assigned per station by the band and pinned
+ * equal across both sheets by counting-alpha.test.cjs. */
+.cq-num-g0 { background: #f0ede1; }
+.cq-num-g1 { background: #eae7d9; }
+.cq-num-g2 { background: #f4f1e7; }
+.cq-num-g3 { background: #e5e1d1; }
+.cq-num-g4 { background: #edeade; }
+.cq-num-g5 { background: #e9e5d6; }
+/* The most present of the greys, a touch larger: worn
+ * in the band by the answer's own station (its two
+ * neighbours wore it on the old ribbon; in the band the
+ * burst marks the answer, and the near dress goes with
+ * it). The module's widths ride along. */
+.cq-num-st.cq-num-near {
+  height: calc(38px * var(--cq-num-u, 1));
+  font-size: calc(17px * var(--cq-num-u, 1));
+  background: #d9d4c2; color: #6f6a5d; border-color: rgba(110, 100, 80, .25);
+}
+.cq-num-st.cq-num-near.cq-num-w1 { width: calc(35px * var(--cq-num-u, 1)); }
+.cq-num-st.cq-num-near.cq-num-w2 { width: calc(50px * var(--cq-num-u, 1)); }
+.cq-num-st.cq-num-near.cq-num-w3 { width: calc(64px * var(--cq-num-u, 1)); }
+/* Tens are landmarks: a deeper shade than any grey. */
+.cq-num-st.cq-num-ten { background: #ddd2b2; color: #7c7260; border-color: rgba(110, 100, 80, .22); }
+/* Stations far from the answered one recede further. */
+.cq-num-st.cq-num-far { opacity: .55; }

@@ -426,8 +426,8 @@
    * tap stands its letter and the '?' moves on) and
    * SUBMITTED together (createEncodingSubmit's pair
    * judgement). When the unit completes, the revealed
-   * render shows the whole grapheme in one box: the pair
-   * presents as one sound there. */
+   * render boxes its letters separately (the FISH ruling,
+   * reading-glyph-centre.js's revealedInto). */
   function appendUnitSeats(el, boxed, host, cur, u, filled) {
     var entered = cur.entered || [];
     for (var k = 0; k < u.g.length; k++) {

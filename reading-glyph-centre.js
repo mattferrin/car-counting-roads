@@ -305,5 +305,30 @@
     if (host) centreAll(host);
   });
 
-  window.ReadingGlyphCentre = { centre: centre, centreAll: centreAll, boxed: boxed, wrap: wrap };
+  /* The revealed unit's spans, appended into the equation
+   * host: the plain case is the one revealed box, returned
+   * for the caller's own append. A TWO-LETTER unit's reveal
+   * boxes its letters SEPARATELY (Matt's answered-boxes
+   * audition, 2027-01-02 — the FISH ruling): one of the
+   * two, chosen at random for the encounter and held on
+   * the encounter state (holder.bandPick) so every
+   * re-render keeps the same draw, wears the revealed box;
+   * the other stands plain beside it. The first span is
+   * appended here, the second returned. The alphabet band
+   * keys to the boxed letter (reading-alpha.js reads it
+   * off the box). */
+  function revealedInto(host, el, boxed, unit, text, holder) {
+    if (!unit || unit.g.length !== 2 || text.length !== 2) {
+      return boxed('q revealed', text);
+    }
+    if (holder.bandPick == null) holder.bandPick = Math.random() < 0.5 ? 0 : 1;
+    var first = holder.bandPick === 0
+      ? boxed('q revealed', text.charAt(0)) : el('span', null, text.charAt(0));
+    var second = holder.bandPick === 1
+      ? boxed('q revealed', text.charAt(1)) : el('span', null, text.charAt(1));
+    host.appendChild(first);
+    return second;
+  }
+
+  window.ReadingGlyphCentre = { centre: centre, centreAll: centreAll, boxed: boxed, wrap: wrap, revealedInto: revealedInto };
 })();
