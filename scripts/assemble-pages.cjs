@@ -841,24 +841,28 @@ function normalizeHtmlForScope(text) {
   }).join('');
 }
 
+/* Theme resolver scope: the transform inlines the resolver bytes
+ * at the source token. Re-derive the same tag from the source tree
+ * when it is known (and require the artifact's block to be exactly
+ * it); with no source tree, assertHtmlScope collapses the
+ * artifact's block back to the token so the remaining comparison
+ * is token-to-token. Returns the source text to compare. */
+function assertThemeResolverScope(sourceText, artifactText, label, sourceDir) {
+  if (sourceText.includes(THEME_RESOLVER_TOKEN) && sourceDir) {
+    const tag = themeResolverTag(sourceDir);
+    if (!artifactText.includes(tag)) {
+      throw new Error(`${label}: deployed HTML does not carry this source's theme resolver bytes`);
+    }
+    return themeResolverInline(sourceText, sourceDir);
+  }
+  return sourceText;
+}
+
 function assertHtmlScope(sourceText, artifactText, label, htmlRel, isProd, sourceDir) {
   const seo = seoMeta(htmlRel, isProd);
   assertNoSourceSeoTags(sourceText, htmlRel);
   sourceText = seasonalMarkup(sourceText, htmlRel, sourceDir, isProd);
-  /* Theme resolver: the transform inlines the resolver bytes at the
-   * source token. Re-derive the same tag from the source tree when
-   * it is known (and require the artifact's block to be exactly it);
-   * with no source tree, collapse the artifact's block back to the
-   * token so the remaining comparison is token-to-token. */
-  if (sourceText.includes(THEME_RESOLVER_TOKEN)) {
-    if (sourceDir) {
-      const tag = themeResolverTag(sourceDir);
-      if (!artifactText.includes(tag)) {
-        throw new Error(`${label}: deployed HTML does not carry this source's theme resolver bytes`);
-      }
-      sourceText = themeResolverInline(sourceText, sourceDir);
-    }
-  }
+  sourceText = assertThemeResolverScope(sourceText, artifactText, label, sourceDir);
   // The transform inserts "\n<meta name="release-sha" ...>" after the
   // opening <head...> (or <html...>), plus a trailing "\n" when the source
   // has no newline there already — so the meta is always its own line.
