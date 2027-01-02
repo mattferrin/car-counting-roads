@@ -364,7 +364,7 @@ pending.push((async () => {
   key('k').click();
   eq(key('k').disabled, false, 'rival (encoding): the tap locks nothing — it hears and previews');
   await until(() => played.length === 1, 'the rival tap sounds');
-  eq(played[0], 'audio/girl/letter-sound-kuh.mp3', 'rival (encoding): the rival tap speaks the sound it shares, kuh');
+  eq(played[0], 'audio/girl/letter-name-k.mp3', 'rival (encoding): the rival tap speaks its NAME — the shared sound it makes is the submit\u2019s lesson (the almost line), never the tap\u2019s giveaway');
   doc.getElementById('wq-submit').click();
   eq(key('k').disabled, false, 'rival (encoding): the SUBMIT locks the rival key out of submitting — never out of hearing');
   ok(key('k').classList.contains('locked'), 'rival (encoding): the locked class stands');
@@ -391,7 +391,7 @@ pending.push((async () => {
   const cKey = key('c');
   cKey.click();
   await until(() => played.length === 9, 'the target tap sounds');
-  eq(played[8], 'audio/girl/letter-sound-kuh.mp3', 'correct (encoding): the target tap speaks the unit\u2019s sound');
+  eq(played[8], 'audio/girl/letter-name-c.mp3', 'correct (encoding): the target tap speaks its NAME — the unit\u2019s sound is the submit\u2019s, in the sequence below');
   eq(cKey.disabled, false, 'correct (encoding): the tap leaves the board live — nothing has landed');
   doc.getElementById('wq-submit').click();
   eq(cKey.disabled, false, 'correct (encoding): the finished board is not disabled under its spoken sequence — its inertness lives in the doors, and its keys keep their voice');
@@ -410,10 +410,12 @@ pending.push((async () => {
 
 /* ---- the letter clips (Matt, 2026-12-28) ----
  * No device voice speaks for a KEY: key taps play the
- * letter's SOUND clip (decoding's free taps, encoding's
- * live taps under the separate-submit model), encoding's
- * minor-key taps play the letter's NAME clip, and a wrong
- * submit's feedback plays the NAME — the canonical letter
+ * letter's clips — decoding's free taps play the SOUND
+ * (there the sound is the teaching content), encoding's
+ * taps play the NAME, live and minor alike (the missing-
+ * letter hunt tests sound→letter; a sound-speaking tap
+ * would hand over the mapping), and a wrong submit's
+ * feedback plays the NAME — the canonical letter
  * clips (reading-letter-clips.js), voices alternating
  * across taps; a letter the gate did not vouch for would
  * be silent. The clips sound through the same harness as
@@ -450,9 +452,9 @@ pending.push((async () => {
   const wrong = [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => !['c', 'k'].includes(b.dataset.letter));
   wrong.click();
-  await until(() => played.length > base + 1, 'the wrong tap sounds its sound');
-  eq(played[base + 1], 'audio/girl/letter-sound-' + ({ x: 'ks', v: 'vvv' })[wrong.dataset.letter] + '.mp3',
-    'letter clips: a wrong tap speaks its SOUND clip, the other voice');
+  await until(() => played.length > base + 1, 'the wrong tap sounds its name');
+  eq(played[base + 1], 'audio/girl/letter-name-' + wrong.dataset.letter + '.mp3',
+    'letter clips: a wrong tap speaks its NAME clip, the other voice');
   const base2 = played.length;
   doc.getElementById('wq-submit').click();
   await until(() => played.length > base2, 'the wrong submit sounds its name');
