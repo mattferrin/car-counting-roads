@@ -296,7 +296,8 @@
   var tapAnswers = window.ShapeStage ? window.ShapeStage.createTapAnswers({
     dir: function () { return cur ? cur.dir : null; },
     speakItemName: speakItemName, tapPop: tapPop }) : null; // pre-answer + settled
-  var tapResponse = tapAnswers ? tapAnswers.respond : function () {}, postAnswerTap = tapAnswers ? tapAnswers.respondSettled : function () {};
+  var tapResponse = tapAnswers ? tapAnswers.respond : function () {},
+    spentTap = tapAnswers ? tapAnswers.respondSpent : function () {}, postAnswerTap = tapAnswers ? tapAnswers.respondSettled : function () {};
 
   /* ---------- encounter state ---------- */
   var cur = null;
@@ -427,20 +428,19 @@
   }
 
   /* A tap, either direction: HEAR + PREVIEW only — it answers
-   * (tapResponse: find-name's name, find-shape's pop + pulse)
-   * and stands the dashed preview; tapping another swaps it.
-   * The ✓ alone answers; a settled board's tap hears the
-   * name instead and previews nothing. */
+   * (tapResponse: find-name's name, find-shape's pop + pulse) and
+   * stands the dashed preview; tapping another swaps it. The ✓
+   * alone answers; a spent or settled tap hears its revealed name. */
   function onPreviewTap(id, btn) {
     if (btn.disabled || !cur) return;
     /* The settled board (AFTER THE ANSWER): the lock does not gate it. */
     if (cur.complete) { postAnswerTap(id, btn); return; }
     if (resultLock) return;
     /* A spent item keeps its answer (hearing never ends, Word
-     * decoding's spent-picture branch): its tap is answered
-     * the same way as any tap in its direction, and that is
-     * all — no preview stands for it. */
-    if (ledger().excluded(id)) { tapResponse(id, btn); return; }
+     * decoding's spent-picture branch): its tap speaks its name —
+     * the wrong submit revealed it, so the re-tap teaches it
+     * (Matt, 2027-01-01) — and that is all: no preview stands for it. */
+    if (ledger().excluded(id)) { spentTap(id, btn); return; }
     cur.preview = { id: id };
     Array.prototype.forEach.call(
       document.querySelectorAll('.sq-choice, .sq-chip'), function (b) {

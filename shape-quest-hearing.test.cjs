@@ -12,18 +12,19 @@
  * FIND-SHAPE (the prompt names the shape; the choices are
  * pictures): the PROMPT speaks — the full written
  * sentence "Tap <name>.", a canonical sentence clip, on
- * arrival and on Hear again — and the choice taps speak
- * NO name. Every choice tap (fresh, repeat, and spent
- * alike) answers with the one identical non-verbal pop
+ * arrival and on Hear again — and the UNSPENT choice
+ * taps speak NO name. Every unspent choice tap (fresh or
+ * repeat) answers with the one identical non-verbal pop
  * through the door, stands/moves the preview as before,
  * and pulses the tapped card's outline. This is the
  * recorded, named EXCEPTION to hearing-never-ends, this
  * direction only: hearing never ends here in the sense
  * that no tap is ever dead — it pops and previews — but
- * the name is the prompt's alone. A wrong SUBMIT still
- * speaks the submitted shape's name exactly once (the
- * feedback), and the correct submit's praise + chant are
- * untouched.
+ * an unrevealed name is the prompt's alone. A wrong
+ * SUBMIT still speaks the submitted shape's name exactly
+ * once (the feedback) — and thereby reveals it, which is
+ * where THE SPENT CARD SPEAKS TOO (below) takes over —
+ * and the correct submit's praise + chant are untouched.
  *
  * FIND-NAME (the shape is shown; the choices are name
  * chips): the chips keep hearing-never-ends whole — a
@@ -46,6 +47,20 @@
  * tap stands no preview, arms no ✓, runs no second
  * correct response and moves no recorded result.
  * Pre-answer pins above are untouched by this rule.
+ *
+ * THE SPENT CARD SPEAKS TOO (Matt, 2027-01-01): the
+ * same revealed-name rule, one seat earlier. A wrong
+ * submit speaks the picked name once as feedback; from
+ * then on that card's name is revealed, so in FIND-SHAPE
+ * its re-taps speak its name on EVERY tap (and pulse;
+ * they no longer pop — the name is the tap's answer),
+ * while unspent cards keep the pop-only tap above. In
+ * FIND-NAME the spent chip already spoke its name on
+ * every tap under hearing-never-ends whole; the audit
+ * for this ruling found that seat already compliant, so
+ * its pins below are unchanged and stand as the
+ * evidence. A spent tap still stands no preview, arms
+ * no ✓, steals no standing preview and submits nothing.
  *
  * Speech is counted AT THE DOOR (the page's one voice,
  * shapes-voices.js, wrapped at create: every
@@ -204,8 +219,26 @@ async function wrongSubmit(rec, btn, label) {
     label + ': the wrong submit consumes the preview and hides the ✓');
 }
 
+/* A spent find-shape card's re-tap (Matt, 2027-01-01):
+ * the name the wrong submit revealed speaks again —
+ * exactly once per tap, the card's own name — the card
+ * pulses, and it does NOT pop: the name is the tap's
+ * answer now. */
+async function tapSpentSpeaks(rec, btn, label) {
+  const heardBefore = rec.heard.length;
+  const popsBefore = rec.pops();
+  btn.click();
+  ok(btn.classList.contains('sq-tap-pulse'),
+    label + ': the spent card pulses its outline');
+  await settle();
+  eq(rec.heard.length, heardBefore + 1, label + ': the spent tap speaks exactly once');
+  eq(rec.heard[rec.heard.length - 1], btn.dataset.shapeId,
+    label + ': the spent tap speaks its own name');
+  eq(rec.pops(), popsBefore, label + ': the spent tap speaks its name, never pops');
+}
+
 /* A spent item's re-taps, both directions: each tap is
- * answered the direction's way (the caller's tap), and
+ * answered the seat's way (the caller's tap), and
  * nothing else happens — no preview stands, no ✓ arms,
  * nothing completes. */
 async function spentRetaps(rec, tap, btn, label) {
@@ -329,9 +362,10 @@ function landingStands(doc, hostSel, label) {
  * SENTENCE (arrival + Hear again, never the bare name);
  * choice taps pop and preview, speaking nothing; a wrong
  * submit speaks the submitted name once and spends its
- * card; the spent card pops on every re-tap, stands no
- * preview, steals no standing preview, and can never be
- * submitted; the target completes on praise + chant. */
+ * card; the spent card speaks its revealed name on every
+ * re-tap, stands no preview, steals no standing preview,
+ * and can never be submitted; the target completes on
+ * praise + chant. */
 async function hearingFindShape() {
   const rec = bootHeard(
     'https://mathachoo.com/test/shape-quest.html' +
@@ -375,13 +409,13 @@ async function hearingFindShape() {
   const popsBeforeSubmit = rec.pops();
   await wrongSubmit(rec, w1, 'find-shape');
   eq(rec.pops(), popsBeforeSubmit, 'find-shape: the submit does not pop');
-  /* Spent: every re-tap pops; nothing else happens. */
-  await spentRetaps(rec, tap, w1, 'find-shape: a spent card');
+  /* Spent: every re-tap speaks the revealed name; nothing else happens. */
+  await spentRetaps(rec, (b, l) => tapSpentSpeaks(rec, b, l), w1, 'find-shape: a spent card');
   /* The others keep popping; a spent tap steals no preview. */
   await tap(w2, 'find-shape: another choice after the spend');
   ok(w2.classList.contains('sq-preview') && !doc.getElementById('submit-row').hidden,
     'find-shape: the live choice previews and arms the ✓');
-  await tap(w1, 'find-shape: the spent card beside a standing preview');
+  await tapSpentSpeaks(rec, w1, 'find-shape: the spent card beside a standing preview');
   ok(w2.classList.contains('sq-preview'),
     'find-shape: the spent tap leaves the standing preview alone');
   await wrongSubmit(rec, w2, 'find-shape: the second wrong submit');
@@ -406,10 +440,9 @@ async function hearingFindName() {
   const { dom, heard, sentences, correct } = rec;
   const doc = dom.window.document;
   /* During the song phase the seat wears its Start face —
-   * no Hear again stands before the question has been
-   * asked. Sampled while the arrival sentence is still
-   * outstanding: a visible, enabled Hear again must never
-   * appear in that window. */
+   * no Hear again stands before the question has been asked.
+   * Sampled while the arrival sentence is still outstanding:
+   * a visible, enabled Hear again must never appear then. */
   let guard = 0;
   while (!sentences.length && guard++ < 200) {
     const s = seat(doc);
@@ -447,6 +480,7 @@ async function hearingFindName() {
   await tap(w1, 'find-name: the same chip tapped again');
   eq(rec.pops(), 0, 'find-name: chip taps never pop — they speak');
   await wrongSubmit(rec, w1, 'find-name');
+  /* Audit (2027-01-01): the spent chip already speaks on every re-tap — no change needed; these pins are the evidence. */
   await spentRetaps(rec, tap, w1, 'find-name: a spent chip');
   await tap(w2, 'find-name: another chip after the spend');
   await tap(w1, 'find-name: the spent chip beside a standing preview');
