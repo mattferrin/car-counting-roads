@@ -41,6 +41,36 @@ function bootEntryCanonical() {
     scripts: { mode: 'document', exclude: ['release-check.js'] },
   });
 }
+/* The committed-exercise boot (47+26 standing ready),
+ * shared by the keypad and celebration-seat suites;
+ * `hard` writes the parent silence into the stored
+ * configuration before the page reads it. */
+function bootActiveWin(hard) {
+  return bootQuest({
+    page: 'addition-quest.html',
+    url: 'https://example.org/test/addition-quest.html?theme=cars',
+    matchMediaMatches: true,
+    viewport: { width: 390, height: 844 },
+    audio: 'canonical',
+    setup(w) {
+      Object.defineProperty(w.document, 'hidden', { value: false, configurable: true });
+      w.__questProfile = 'default';
+      w.scrollTo = () => {}; /* jsdom: not implemented */
+    },
+    seed(w) {
+      seedQuest(w, { path: '/test/', quest: 'addition',
+        range: { lower: 10, upper: 50 },
+        active: { operation: 'addition', a: 47, b: 26, mode: null } });
+      if (hard) {
+        const key = 'quest-config:/test/:default';
+        const cfg = JSON.parse(w.localStorage.getItem(key));
+        cfg.soundAllowed = false;
+        w.localStorage.setItem(key, JSON.stringify(cfg));
+      }
+    },
+    scripts: { mode: 'document', exclude: ['release-check.js'] },
+  });
+}
 async function visitStands(t) {
   for (let i = 0; i < 60 && !t.d.body.classList.contains('pattern-entry'); i++) {
     await t.vt.advance(50); await flush();
@@ -78,4 +108,4 @@ function setupInverse(p) {
 }
 
 module.exports = { read, flush, absent, visitSing, SONG, songUnits,
-  bootEntryCanonical, visitStands, drainSongs, setupInverse };
+  bootEntryCanonical, bootActiveWin, visitStands, drainSongs, setupInverse };
