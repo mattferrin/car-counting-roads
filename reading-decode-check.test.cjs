@@ -33,7 +33,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -267,6 +267,68 @@ function markUnder(doc, chip) {
     path.join(__dirname, 'little-treasures-controls.js'), 'utf8');
   ok(sprite.includes('<symbol id=\\"lt-controls-check-flat\\"'),
     'check pin 11: the controls sprite carries the flat twin symbol');
+}
+
+/* ---- stage 4's live pair (Matt, 2027-01-01) ----
+ * The guided steps' key↔letter pair: at the deal, the
+ * guide's current letter wears the pair ring in the word
+ * AND its key wears the pair ring on the board — one pair,
+ * visible before any tap. A guided tap pulses BOTH ends
+ * in the tap's own frame (the classes stand when the
+ * click returns, rendered from the pulse the guide seated
+ * before its renders). The standing pair follows the
+ * guide's letter: through the gap it still names the
+ * tapped letter; the next letter pairs when its
+ * instruction issues. No other decode stage pairs. */
+{
+  const dom = new JSDOM(html, {
+    url: 'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4',
+    runScripts: 'dangerously', pretendToBeVisual: true });
+  for (const src of scripts) dom.window.eval(src);
+  const doc = dom.window.document;
+  const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
+  const slots = () => [...doc.querySelectorAll('#word-equation > span')];
+  ok(slots()[0].classList.contains('wq-pair'),
+    'pair pin 1: at the deal the lit letter wears the pair ring');
+  ok(key('c').classList.contains('wq-key-pair'),
+    'pair pin 1: at the deal the current letter\u2019s key wears the pair ring');
+  ok(!key('a').classList.contains('wq-key-pair') &&
+     !slots()[1].classList.contains('wq-pair'),
+    'pair pin 1: exactly one pair stands — the next letter is not paired yet');
+  key('c').click();
+  ok(slots()[0].classList.contains('wq-pair-pulse'),
+    'pair pin 2: the tap pulses the word letter in the tap\u2019s own frame');
+  ok(key('c').classList.contains('wq-pair-pulse'),
+    'pair pin 2: the same tap pulses the key in the same frame — one event, both ends');
+  ok(key('c').classList.contains('wq-key-pair') &&
+     !slots()[1].classList.contains('wq-pair'),
+    'pair pin 3: through the gap the pair still names the tapped letter — it moves when the next instruction issues, not before');
+  dom.window.close();
+}
+{
+  const dom = bootDecode();
+  const doc = dom.window.document;
+  eq(doc.querySelectorAll('.wq-key-pair').length, 0,
+    'pair pin 4: a stage-2 decode board pairs no key — the pairing is the guide\u2019s alone');
+  eq(doc.querySelectorAll('.wq-pair').length, 0,
+    'pair pin 4: and no letter wears the pair ring outside stage 4');
+  dom.window.close();
+}
+/* The pair's dress, at the sheet: one token (the world's
+ * action colour) on both ends, one keyframes, and the
+ * counted-object grow fitted per end. */
+{
+  const css = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
+  ok(css.includes('.equation .wq-lit.wq-pair') &&
+     css.includes('0 0 0 3px var(--mh-action)'),
+    'pair pin 5: the lit letter\u2019s pair ring is the world\u2019s action colour');
+  ok(css.includes('.wq-key-small.wq-key-word.wq-key-pair') &&
+     css.includes('border-color: var(--mh-action)'),
+    'pair pin 5: the key wears the same token on its border seat — no fill, the face stays the live white');
+  ok(css.includes('@keyframes wq-pair-pop') &&
+     css.includes('scale(var(--wq-pair-grow, 1.4))') &&
+     css.includes('.wq-key-small.wq-pair-pulse { --wq-pair-grow: 1.18; }'),
+    'pair pin 6: one pulse keyframes, fitted measures — the letter at its established 1.4 pop, the key at 1.18');
 }
 
 console.log(`reading-decode-check: ${checks} checks passed`);
