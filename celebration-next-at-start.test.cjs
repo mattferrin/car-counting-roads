@@ -159,10 +159,14 @@ async function assertNextLiveAtPerformanceStart(t, label) {
   return live;
 }
 /* Advance the arithmetic review (setup helper): one
- * post-win screen (2027-01-02) — the settled win becomes
- * the pattern-only view in place, so the helper only waits
- * for it to stand; no review Next ferries the player. */
+ * post-win screen (2027-01-02) — the finished win screen
+ * stands until the forward control's tap lands the
+ * pattern-only view in place (nothing auto-continues,
+ * 2027-01-02); no ferry to a second screen. */
 async function advanceReview(t, label) {
+  await waitFor(t, () => !!liveForward(t),
+    label + ': a forward control stands');
+  liveForward(t).click();
   await waitFor(t, () => t.d.body.classList.contains('pattern-entry'),
     label + ': pattern-only view entered');
 }

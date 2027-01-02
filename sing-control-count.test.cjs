@@ -229,10 +229,8 @@ async function countCelebrationSing() {
   ok(!!sing, 'Party Sing: the celebration carries its Sing seat again');
   ok(!absent(sing), 'Party Sing: the seat stands while the party stands');
   ok(banner(doc).contains(sing), 'Party Sing: the seat stands in the banner row');
-  ok(!!sing.nextElementSibling &&
-    (sing.nextElementSibling.id === 'review-next' ||
-     sing.nextElementSibling.id === 'new-mystery'),
-    'Party Sing: the seat stands immediately before the banner\u2019s Next (the standard seat)');
+  eq(sing.nextElementSibling, doc.getElementById('new-mystery'),
+    'Party Sing: the seat stands immediately before the banner\u2019s standing Next (the ordinary Next — the review Next never stands on a subject page, and the seat no longer anchors on its parked element)');
   ok(!sing.classList.contains('qc-sing-inviting'),
     'Party Sing: NO invitation pulse at the party seat');
   const standing = [...doc.querySelectorAll('#celebrate-banner .qc-sing')]
@@ -257,10 +255,12 @@ async function countCelebrationSing() {
   dom.window.close();
 }
 
-/* One post-win screen (2027-01-02): with the party song
- * stopped, the party settles into the selection on the
- * SAME screen — the stage retires, the palette stands in
- * the banner, the visit's own Sing stands down (covered),
+/* One post-win screen (2027-01-02): the finished party
+ * screen stands — with the party song stopped and the
+ * performance run out, nothing settles on its own — and
+ * the child's Next tap lands the selection on the SAME
+ * screen: the stage retires, the palette stands in the
+ * banner, the visit's own Sing stands down (covered),
  * and the seat becomes the opening song's: the selection's
  * own attempt sounds it, the seat wears Stop for it, a
  * tap stops it, and a second tap restarts it from the
@@ -271,12 +271,23 @@ async function countMergedSelectionSing() {
   const { dom, doc, from } = await driveToCountParty();
   const sing = celebSingOf(doc);
   ok(!!sing, 'Merged: the celebration seat stands at the party');
+  const stage = doc.querySelector('#celebrate-banner .qc-stage');
+  const durMs = parseInt((stage &&
+    stage.style.getPropertyValue('--qc-dur')) || '0', 10);
+  ok(durMs > 1000, 'Merged: the party performance declares its duration');
   sing.click();
   await until(() => liveOf(closingOf(from)).length === 0,
-    'Merged: the party song stops, and the settle begins');
+    'Merged: the party song stops');
+  await sleep(durMs + 1200);
+  ok(!doc.body.classList.contains('pattern-entry') &&
+    !doc.querySelector('.pattern-play-choice'),
+    'Merged: the performance ending landed nothing — the finished party screen stands');
+  ok(!!doc.querySelector('#celebrate-banner .qc-stage'),
+    'Merged: the party stage still stands, unretired');
+  doc.getElementById('new-mystery').click();
   await until(() => visitStands(doc) &&
     !!doc.querySelector('.pattern-play-choice'),
-    'Merged: the selection stands on the party screen', 20000);
+    'Merged: the Next tap lands the selection on the party screen', 20000);
   ok(!doc.querySelector('#celebrate-banner .qc-stage'),
     'Merged: the party stage retired as the selection landed');
   const standingMerged = [...doc.querySelectorAll('#celebrate-banner .qc-sing')]
@@ -392,10 +403,8 @@ async function countSecondVisitSeat() {
   await until(() => { const s = celebSingOf(doc); return !!s && !absent(s); },
     'Second visit: the celebration seat stands on the merged screen');
   const sing = celebSingOf(doc);
-  ok(!!sing.nextElementSibling &&
-    (sing.nextElementSibling.id === 'review-next' ||
-     sing.nextElementSibling.id === 'new-mystery'),
-    'One Sing: on the second visit the seat still stands immediately before the banner\u2019s Next');
+  eq(sing.nextElementSibling, doc.getElementById('new-mystery'),
+    'One Sing: on the second visit the seat still stands immediately before the banner\u2019s standing Next (the ordinary Next)');
   ok(absent(singOf(doc)),
     'One Sing: the visit\u2019s own Sing stands down on the merged screen');
   dom.window.close();

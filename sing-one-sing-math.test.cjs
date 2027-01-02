@@ -283,18 +283,27 @@ async function mathSecondVisitSeat() {
   const { t, doc, stage } = await mathCelebrationWin();
   ok(!!stage, 'Second visit: the win celebration stands');
   /* One post-win screen, merged with the standing-celebration
-   * Sing (2027-01-02): the win settles straight into the
-   * returning pattern visit on its own screen — the review
-   * Next no longer ferries the player to a second screen —
-   * and the merged screen's one Sing is the celebration seat:
-   * it stands immediately before #review-next, and the
-   * visit's own Sing is covered by it. */
+   * Sing (2027-01-02): the finished win screen stands until
+   * the review Next's tap lands the returning pattern visit
+   * on its own screen — the tap is the only way in (nothing
+   * auto-continues, 2027-01-02), and it is no ferry to a
+   * second screen — and the merged screen's one Sing is the
+   * celebration seat: it stands immediately before
+   * #review-next, and the visit's own Sing is covered by it. */
   const reviewNext = doc.querySelector('#review-next');
+  for (let i = 0; i < 60 && (reviewNext.hidden || reviewNext.disabled); i++) {
+    await t.vt.advance(50); await flush();
+  }
+  ok(!reviewNext.hidden && !reviewNext.disabled,
+    'Second visit: the review Next stands on the finished win screen');
+  ok(!doc.body.classList.contains('pattern-entry'),
+    'Second visit: nothing has moved on its own — the win screen stands');
+  reviewNext.click(); await flush();
   await visitStands(t);
   ok(doc.body.classList.contains('pattern-entry'),
-    'Second visit: the pattern visit returns on the win’s screen');
+    'Second visit: the tap lands the pattern visit on the win’s screen');
   ok(reviewNext.hidden,
-    'Second visit: the review Next never stands as a ferry');
+    'Second visit: the review Next steps aside once the visit stands');
   const seat = await seatStanding(t);
   ok(!!seat && !absent(seat),
     'Second visit: the celebration seat stands as the merged screen’s one Sing');
@@ -471,11 +480,75 @@ async function mathCelebrationSoftMute() {
   t.close();
 }
 
+/* The finished win screen STANDS (Matt, 2027-01-02,
+ * the ruling restated literally the same day): nothing
+ * auto-continues on any finish — not the song's end,
+ * not a Stop press, not the performance's end. An
+ * earlier build armed the review to settle into the
+ * visit when the performance ended (itself a decoupling
+ * from the song-coupled done()); the amendment cut the
+ * arm, and the review Next's tap is the only way in.
+ * This pin holds the end state on the arithmetic pages:
+ * with the closing song still in flight (its unit never
+ * ended by the drive), the clock runs well past the
+ * performance's end and the win screen still stands —
+ * no visit, the review Next up — until the tap lands
+ * the visit in place, the song still sounding over it.
+ * The door's discriminating pins (a song sounding from
+ * the performance's start, a Stop press, an early song
+ * end, a replay) live in settle-song-decouple.test.cjs,
+ * at the controller and on the Count page, whose song
+ * starts with the performance. */
+async function mathSettleWaitsForTap() {
+  const { t, doc, stage } = await mathCelebrationWin();
+  ok(!!stage, 'Settle: the win celebration stands');
+  const durMs = parseInt(stage.style.getPropertyValue('--qc-dur') || '0', 10);
+  ok(durMs > 1000, 'Settle: the performance declares its duration');
+  /* Advance the win's clock well past the performance's
+   * end, ending speech units as they surface (the
+   * drive's standing rule) but never a song unit: the
+   * closing song stays in flight throughout. */
+  let elapsed = 0, closingUnit = null;
+  for (let i = 0; i < 200 && elapsed < durMs + 2500; i++) {
+    await t.vt.advance(100); elapsed += 100;
+    for (let j = t.pending.length - 1; j >= 0; j--) {
+      if (!/\.mp3$/.test(t.pending[j].text || '')) {
+        const u = t.pending.splice(j, 1)[0];
+        if (u && u.onend) u.onend();
+      }
+    }
+    await flush();
+    if (!closingUnit) {
+      closingUnit = t.pending.find((u) => /look-again/.test(u.text || '')) || null;
+    }
+  }
+  ok(!!closingUnit, 'Settle: the closing song was in flight');
+  ok(elapsed > durMs, 'Settle: the clock ran past the performance end');
+  ok(!doc.body.classList.contains('pattern-entry'),
+    'Settle: the performance ending landed nothing — the win screen stands');
+  ok(t.pending.includes(closingUnit),
+    'Settle: the closing song unit was never ended — nothing settled on it');
+  const reviewNext = doc.querySelector('#review-next');
+  ok(!!reviewNext && !reviewNext.hidden && !reviewNext.disabled,
+    'Settle: the review Next stands on the finished screen');
+  /* The child's own tap is what moves on: the visit
+   * lands in place on the win screen, the song still
+   * sounding over the landed selection. */
+  reviewNext.click(); await flush();
+  await t.vt.advance(300); await flush();
+  ok(doc.body.classList.contains('pattern-entry'),
+    'Settle: the review Next tap lands the visit in place');
+  ok(t.pending.includes(closingUnit),
+    'Settle: the closing song still sounds over the landed selection');
+  t.close();
+}
+
 (async () => {
   await powerClosingStop();
   await inverseClosingStop();
   await mathCelebrationSing();
   await mathSecondVisitSeat();
+  await mathSettleWaitsForTap();
   await mathSolvedStandingSing();
   await mathCelebrationHardSilence();
   await mathCelebrationSoftMute();

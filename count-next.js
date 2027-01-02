@@ -118,7 +118,10 @@
     /* The party, full, every time, IN CONTEXT. No visible
      * celebratory words: the cheer stays empty and hidden,
      * as on every Solve page; the pattern step follows on
-     * the party's own screen (the shared settle watcher). */
+     * the party's own screen, stood by the Next tap below
+     * when the child is ready — the finished party screen
+     * itself stands until then (nothing auto-continues,
+     * 2027-01-02). */
     function showParty(firstTap, events) {
       $('cheer').textContent = ''; $('cheer').hidden = true;
       var cur = deps.cur();
@@ -129,10 +132,6 @@
       deps.bumpExercisesDone();
       deps.party.fadeMusic();
       deps.party.present(patternCompletion);
-      /* One post-win screen (2027-01-02): the shared party
-       * module's settle watcher stands the owed visit in
-       * this screen when the party settles. */
-      deps.watchPartySettle();
     }
 
     /* The unified handoff, one door for both Next paths

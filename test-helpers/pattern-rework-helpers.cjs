@@ -138,10 +138,16 @@ async function solveByMoves(game) {
   assert.equal(d.body.dataset.phase, 'complete', 'solved by moves');
 }
 async function toPatternScreen(game) {
-  /* One post-win screen (2027-01-02): the settled win screen
-   * IS the pattern screen — when the celebration settles,
-   * the palette stands on it in place; there is no
-   * review-Next ferry to click through. */
+  /* One post-win screen (2027-01-02): the win screen IS
+   * the pattern screen — the palette stands on it when
+   * the child taps the standing review Next; there is no
+   * ferry to a second screen, and nothing lands it
+   * automatically (nothing auto-continues, 2027-01-02). */
+  await waitFor(() => {
+    const next = game.d.querySelector('#review-next');
+    return !!next && !next.hidden && !next.disabled;
+  }, 'the review Next stands on the win screen');
+  game.d.querySelector('#review-next').click();
   await waitFor(() => game.d.body.classList.contains('pattern-entry') &&
     game.d.querySelector('.pattern-play-choice'), 'pattern screen with palette');
 }

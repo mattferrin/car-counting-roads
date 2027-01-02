@@ -43,7 +43,7 @@ const AREA = {
       'sing-control.test.cjs', 'sing-control-count.test.cjs',
       'sing-control-math.test.cjs',
       'sing-one-sing-math.test.cjs', 'sing-replay-identity.test.cjs',
-      'sing-speech-preemption.test.cjs',
+      'sing-speech-preemption.test.cjs', 'settle-song-decouple.test.cjs',
       'audio-arbitration.test.cjs',
       'arrival-controls.test.cjs',
       'sound-state.test.cjs', 'sound-state-pages.test.cjs',
@@ -67,6 +67,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'sing-control-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the arithmetic pages, the Power of Ten lesson and the inverse pair)' },
 { file: 'sing-one-sing-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the One Sing pins for the arithmetic pages — the closing-song Stop treatment and the celebration seat removal — split from sing-control-math.test.cjs at the size cap)' },
 { file: 'sing-replay-identity.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the party Sing replay-identity pins for the Solve subject pages — a replay re-stages the standing composition and motif, restored with the celebration seat by the 2027-01-01 15:05 ruling)' },
+{ file: 'settle-song-decouple.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the finished-screen-stands pins — the celebration controller\u2019s performanceDone door resolves on the performance term alone while done() keeps its own waiters, and on the real Count page no finish lands the post-win visit: not the song\u2019s end, not a Stop press, not the performance\u2019s end, and not a replay\u2019s re-presented end; the child\u2019s Next tap lands it)' },
 { file: 'solve-sound.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 shared sound toggle (the app\u2019s sound-button contract + the mute duties), loaded by word-quest.html and count-quest.html at the slice root path' },
 { file: 'solve-sound-judge.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared per-exercise sound detector (the essential-set judgement behind solve-sound.js\u2019s state: the dealt exercise\u2019s song + chant/question + feedback clips, judged at every deal on a bound, a suspended song start counted as failed), loaded by word-quest.html, count-quest.html and shape-quest.html at the slice root path' },
 ];

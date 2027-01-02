@@ -160,9 +160,16 @@ async function solveByGuess(game) {
     'problem complete');
 }
 async function toPatternScreen(game) {
-  /* One post-win screen (2027-01-02): the settled win screen
-   * IS the pattern screen — the palette stands on it when
-   * the celebration settles; no review-Next ferry. */
+  /* One post-win screen (2027-01-02): the win screen IS
+   * the pattern screen — the palette stands on it when
+   * the child taps the standing review Next; no ferry to
+   * a second screen, and nothing lands it automatically
+   * (nothing auto-continues, 2027-01-02). */
+  await waitFor(game, () => {
+    const next = game.d.querySelector('#review-next');
+    return !!next && !next.hidden && !next.disabled;
+  }, 'the review Next stands on the win screen');
+  game.d.querySelector('#review-next').click();
   await waitFor(game, () =>
     game.d.body.classList.contains('pattern-entry') &&
     !!game.d.querySelector('.pattern-play-choice'),
