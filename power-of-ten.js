@@ -669,7 +669,16 @@
         stopSpeech: function () {
           if (hooks.patternSpeechStop) hooks.patternSpeechStop();
         },
-        active: function () { return patternVisitActive(); }
+        /* One post-win screen (2027-01-02): on the merged
+         * screen the celebration seat serves both songs, so
+         * the visit's own Sing stands down there — the host
+         * says when its celebration seat covers the visit
+         * (hooks.visitSingCovered). Hosts without a covering
+         * seat keep the visit Sing exactly as before. */
+        active: function () {
+          return patternVisitActive() &&
+            !(hooks.visitSingCovered && hooks.visitSingCovered());
+        }
       });
       bannerButton.before(visitSing);
     }
@@ -858,9 +867,42 @@
       if (reviewPhase === 'waiting' && reviewReceipt &&
           plannedChoices && reviewHistoryOnly()) {
         setReviewPhase('ready');
+        armSettledVisit();
         return true;
       }
       return false;
+    }
+    /* One post-win screen (Matt, 2027-01-02): when the
+     * standing presentation is fully done — performance and
+     * song both over — the ready review settles into the
+     * pattern visit in place: the visit comes to the win
+     * screen instead of the review Next ferrying the player
+     * to a second screen. The ready beat itself is the
+     * receipt (performance start), so the review Next stands
+     * through the performance exactly as before, and a tap
+     * advances through the same transition at any moment;
+     * the settled transition is that tap's own move, taken
+     * at the presentation's end. A review superseded before
+     * then (the tap itself, a new win) leaves the arm inert,
+     * and a host with no presentation-done door (or a
+     * transition the guards refuse at that moment) keeps
+     * the standing review Next as the way forward. One hold:
+     * a win whose screen carries a replay the child may
+     * still choose (the completed pair's song button —
+     * hooks.reviewSettleHeld) is never settled out from
+     * under that choice; its review Next stands. */
+    var settledVisitArm = 0;
+    function armSettledVisit() {
+      var arm = ++settledVisitArm;
+      var done = null;
+      try { done = hooks.presentationDone && hooks.presentationDone(); }
+      catch (e) { done = null; }
+      if (!done || !done.then) return;
+      done.then(function () {
+        if (arm !== settledVisitArm || reviewPhase !== 'ready') return;
+        if (hooks.reviewSettleHeld && hooks.reviewSettleHeld()) return;
+        enterReviewVisit();
+      });
     }
     function attemptVisitSong() {
       if (hooks.patternSong) hooks.patternSong(patternVisitKey);
@@ -868,10 +910,14 @@
     function stopVisitSong() {
       if (hooks.patternSongStop) hooks.patternSongStop();
     }
-    function advanceReview() {
-      if (reviewPhase !== 'ready' || awaitingPresentation() || !plannedChoices ||
+    /* The review's move into the pattern visit, shared by the
+     * automatic ready beat above and the review Next's tap:
+     * every guard is the tap's own, so a refusal leaves the
+     * standing screen untouched. This move neither selects
+     * nor replans an exercise. */
+    function enterReviewVisit() {
+      if (awaitingPresentation() || !plannedChoices ||
           (hooks.canStartChoice && !hooks.canStartChoice())) return false;
-      // This tap neither selects nor replans an exercise.
       setReviewPhase('');
       /* The pattern view takes the page from here: a
        * completed lesson's speak button is parked out of the
@@ -885,6 +931,11 @@
       renderShelf(null);
       renderFork();
       attemptVisitSong();
+      return true;
+    }
+    function advanceReview() {
+      if (reviewPhase !== 'ready') return false;
+      if (!enterReviewVisit()) return false;
       try { root.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
       var first = gateButtons().find(function (button) {
         return !button.hidden && !button.disabled;
@@ -7366,6 +7417,23 @@
       },
       patternVisitDue: function () {
         return patternPlayEnabled() && !!patternVisitKey;
+      },
+      /* The visit song's doors, exposed for the celebration
+       * seat's second face (one post-win screen, 2027-01-02):
+       * on the merged screen the seat stops and replays the
+       * visit's opening song through the visit's own attempt
+       * door, so the attempt is judged exactly as the visit's
+       * own Sing would judge it. postWinVisit tells a merged
+       * post-win visit (its key names the win) from the entry
+       * and return visits, which keep their own Sing. */
+      attemptVisitSong: attemptVisitSong,
+      stopVisitSong: stopVisitSong,
+      visitSongPlaying: function () {
+        return !!(hooks.patternSongPlaying && hooks.patternSongPlaying());
+      },
+      postWinVisit: function () {
+        return patternVisitActive() && !!patternVisitKey &&
+          patternVisitKey.indexOf('win:') === 0;
       },
       refreshPatternSurface: function () { renderPatternSurface(); },
       startChoice: startChoice,

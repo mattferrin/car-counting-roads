@@ -199,15 +199,39 @@
     notePremise('noteInterest', subject, direction, itemId);
   }
 
+  /* The numbers arrival's picked reading (one post-win
+   * screen, 2027-01-02): the math pages carry no pending
+   * mark — their turn is read from the plan itself — so
+   * their boot asks this door (merged onto SolveSession
+   * below, with this module's other doors). It answers
+   * (and consumes) the plan's picked-exit mark only when
+   * the standing turn is the numbers turn; a mark
+   * addressed to another subject's landing is left for
+   * that page's own arrival door. */
+  function pickedArrival() {
+    var c = core();
+    var plan = c ? c.read() : null;
+    if (!plan || !plan.pickedExit) return false;
+    var standing = plan.planner
+      ? (plan.deal ? plan.deal.subject : null)
+      : root.SolveSession.subjectForTurn(plan, plan.turn);
+    if (standing !== 'numbers') return false;
+    plan.pickedExit = false;
+    c.save(plan);
+    return true;
+  }
+
   var api = { beginInto: beginInto, advance: advance,
     currentDeal: currentDeal, planPick: planPick,
-    noteShown: noteShown, noteInterest: noteInterest };
+    noteShown: noteShown, noteInterest: noteInterest,
+    pickedArrival: pickedArrival };
   root.SolvePlan = api;
   if (root.SolveSession) {
     root.SolveSession.currentDeal = currentDeal;
     root.SolveSession.planPick = planPick;
     root.SolveSession.noteShown = noteShown;
     root.SolveSession.noteInterest = noteInterest;
+    root.SolveSession.pickedArrival = pickedArrival;
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window === 'undefined' ? globalThis : window);

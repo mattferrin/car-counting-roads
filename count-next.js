@@ -117,7 +117,8 @@
 
     /* The party, full, every time, IN CONTEXT. No visible
      * celebratory words: the cheer stays empty and hidden,
-     * as on every Solve page; the pattern step is the Next handler's. */
+     * as on every Solve page; the pattern step follows on
+     * the party's own screen (the shared settle watcher). */
     function showParty(firstTap, events) {
       $('cheer').textContent = ''; $('cheer').hidden = true;
       var cur = deps.cur();
@@ -128,14 +129,22 @@
       deps.bumpExercisesDone();
       deps.party.fadeMusic();
       deps.party.present(patternCompletion);
+      /* One post-win screen (2027-01-02): the shared party
+       * module's settle watcher stands the owed visit in
+       * this screen when the party settles. */
+      deps.watchPartySettle();
     }
 
     /* The unified handoff, one door for both Next paths
      * below (the word page's trySolveHandoff, twin for twin). */
-    function tryCountHandoff() {
+    function tryCountHandoff(picked) {
       return !!(window.SolveSession && window.SolveSession.advanceFrom('counting', {
         theme: deps.theme, snapshot: deps.rotation.snapshot(),
         countOps: deps.countOpsInForce(), countMode: deps.mode(),
+        /* A visit-exit handoff leaves a selection screen:
+         * the landing deals at once (one post-win screen,
+         * 2027-01-02). */
+        picked: !!picked,
         served: { type: deps.mode() === 'encoding' ? 'count-enc' : 'count-dec',
           itemId: deps.rotation.lastPlayed } }));
     }
@@ -172,7 +181,7 @@
         /* The visit was this turn's pattern step, so the
          * turn is complete: the handoff gets its chance
          * first. */
-        if (tryCountHandoff()) return;
+        if (tryCountHandoff(true)) return;
         stage.deal();
         return;
       }

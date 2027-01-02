@@ -125,17 +125,25 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
         'solved-add: the celebration banner stands');
       ok(d.querySelector('#celebrate-banner .qc-stage'),
         'solved-add: a celebration stage stands in the banner');
-      /* The replay state's own forward control: the banner's
-       * Next is CSS-retired while a review stands, and the
-       * review Next goes live once the presentation receipt
-       * and the reward beats settle. */
+      /* One post-win screen (2027-01-02): the standing's
+       * review no longer settles ready behind a review Next
+       * ferry — once the presentation receipt and the reward
+       * beats settle, the win's pattern visit stands on the
+       * standing's own screen, and the banner's one Next is
+       * the forward control. */
       await drive.settle(loaded.game, 6000);
-      eq(d.body.classList.contains('quest-review-ready'), true,
-        'solved-add: the review settles ready');
+      eq(d.body.classList.contains('quest-review-ready'), false,
+        'solved-add: no review-ready ferry state stands');
+      eq(d.body.classList.contains('pattern-entry'), true,
+        'solved-add: the pattern visit stands on the solved screen');
+      ok(d.querySelector('.pattern-play-choice'),
+        'solved-add: the palette stands live on the solved screen');
       const reviewNext = d.querySelector('#review-next');
-      ok(reviewNext && !reviewNext.hidden && !reviewNext.disabled &&
-        reviewNext.classList.contains('show'),
-        'solved-add: the forward Next stands live');
+      ok(reviewNext && reviewNext.hidden,
+        'solved-add: the review Next never stands as a ferry');
+      const bannerNext = d.querySelector('#new-mystery');
+      ok(bannerNext && !bannerNext.hidden,
+        'solved-add: the banner\u2019s one Next stands as the forward control');
       eq(JSON.parse(loaded.game.w.sessionStorage.getItem(drive.SESSION_KEY))
         .journey.presentation, null,
         'solved-add: the presentation receipt has settled');

@@ -707,7 +707,15 @@
     getNewMysteryBtn: function () { return newMysteryBtn; },
     getSuperMysteryBtn: function () { return superMysteryBtn; },
     getNormalMysteryBtn: function () { return normalMysteryBtn; },
-    setStrategicOffers: function (v) { strategicOffers = v; }
+    setStrategicOffers: function (v) { strategicOffers = v; },
+    /* One post-win screen (2027-01-02): the plan's
+     * picked-exit reading, for showJourney's forward case —
+     * a landing that already carried the pattern pick deals
+     * its committed problem at once. */
+    pickedArrival: function () {
+      return !!(window.SolveSession && SolveSession.pickedArrival &&
+        SolveSession.pickedArrival());
+    }
   });
   var parentConfig = questPlanners.parentConfig;
   var guidedEnabled = questPlanners.guidedEnabled;
@@ -3796,6 +3804,24 @@
           return !!(stage && stage.classList &&
             stage.classList.contains('qc-playing'));
         },
+        /* One post-win screen (2027-01-02): the standing
+         * presentation's own end (performance + song), for
+         * the review's settled transition — the pattern
+         * visit lands on the win screen when the celebration
+         * is fully done, never mid-performance. */
+        presentationDone: function () {
+          return celebration && celebration.done
+            ? celebration.done() : null;
+        },
+        /* One post-win screen (2027-01-02): a completed
+         * pair's screen carries its own replay — the song
+         * button stands on the completed board by design,
+         * and the child may choose it before moving on — so
+         * the review's settled transition is held while it
+         * stands; the review Next remains the way forward. */
+        reviewSettleHeld: function () {
+          return !!document.querySelector('.iv-replay');
+        },
         onPresentationRecovered: function () {
           cancelFallbackCelebration();
           if (celebration) celebration.cancel();
@@ -3880,6 +3906,16 @@
         },
         patternSongHardMuted: function () { return !soundAllowed; },
         patternSongUnmute: function () { unmuteFromSing(); },
+        /* One post-win screen (2027-01-02): on the merged
+         * screen the celebration seat serves the opening
+         * song, so the visit's own Sing stands down there —
+         * the seat stands (this controller grew one) and a
+         * post-win visit is the one standing. */
+        visitSingCovered: function () {
+          return !!(celebration && celebration.hasSing &&
+            celebration.hasSing()) && !!(powerTen &&
+            powerTen.postWinVisit && powerTen.postWinVisit());
+        },
         /* One Sing (Matt, Jan 1): the closing song's truth
          * for the lesson's one Sing — while it sounds the
          * pill stops THAT song (the transport's own
@@ -3941,6 +3977,23 @@
            * the closing song; the party visuals are the
            * controller's, and they stand. */
           stop: function () { questAudio.fadeLookAgain(); }
+        },
+        /* One post-win screen (2027-01-02): the seat's
+         * second face — once the win's review settles into
+         * the pattern selection in place, the seat serves
+         * the visit's opening song through PowerOfTen's own
+         * doors. (The seat itself stands only when the owner
+         * also offers the celebration replay door.) */
+        celebrationSelectionSong: {
+          playing: function () {
+            return !!(powerTen && powerTen.visitSongPlaying());
+          },
+          start: function () { if (powerTen) powerTen.attemptVisitSong(); },
+          stop: function () { if (powerTen) powerTen.stopVisitSong(); }
+        },
+        celebrationSelectionActive: function () {
+          return !!(powerTen && powerTen.postWinVisit &&
+            powerTen.postWinVisit());
         }
       });
     }
@@ -4024,6 +4077,10 @@
        * session to a word turn. Every other case plays on here. */
       if (window.SolveSession && SolveSession.advanceFrom('numbers',
         { page: 'cancellation-quest.html', theme: theme,
+          /* Leaving a selection screen (the pattern entry
+           * stands): the landing deals at once — one
+           * post-win screen (2027-01-02). */
+          picked: document.body.classList.contains('pattern-entry'),
           served: exercise ? { kind: exercise.kind,
             operation: exercise.operation,
             inverse: exercise.inverse || 0, mode: exercise.mode }
@@ -4175,7 +4232,13 @@
       inverse.allowed(parentConfig()) &&
       dealProblem(PAGE_OPERATION === 'addition' ? 10 : 13, 3, { inverse: 1, mode: 'normal', stageSource: 'inverse-direct' });
     if (!direct && !showJourney()) {
-      if (questStage ? questStage.commitEntry() : showPatternEntry()) {
+      /* One post-win screen (2027-01-02): a picked landing
+       * deals at once — the pick was already made on the
+       * leaving screen, so no entry visit stands here. */
+      var pickedLanding = !!(window.SolveSession &&
+        SolveSession.pickedArrival && SolveSession.pickedArrival());
+      if (!pickedLanding &&
+          (questStage ? questStage.commitEntry() : showPatternEntry())) {
         /* The next board is authorized by the chosen stamp. */
       } else {
         newRandomProblem(false);

@@ -156,12 +156,16 @@
       deps.openEncounter(spec.exerciseId);
     }
 
-    function tryHandoff() {
+    function tryHandoff(picked) {
       var ops = deps.readOps ? deps.readOps() : null;
       return !!(window.SolveSession && window.SolveSession.advanceFrom &&
         window.SolveSession.advanceFrom('words', {
           snapshot: rotation.snapshot(), wordOps: ops,
           wordMode: deps.mode,
+          /* A visit-exit handoff leaves a selection screen:
+           * the landing deals at once (one post-win screen,
+           * 2027-01-02). */
+          picked: !!picked,
           served: { type: deps.mode === 'encoding' ? 'word-enc' : 'word-dec',
             itemId: rotation.lastPlayed } }));
     }
@@ -200,7 +204,7 @@
         /* The visit was this turn's pattern step, so the
          * turn is complete: the handoff gets its chance
          * before the next word. */
-        if (deps.wordStage().tryHandoff()) return;
+        if (deps.wordStage().tryHandoff(true)) return;
         deps.nextTurn();
         return;
       }

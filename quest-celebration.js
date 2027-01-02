@@ -1656,7 +1656,11 @@
      * exactly while a presentation stands (a stage is set
      * and no pattern visit stands over it — the visit
      * carries its own Sing), and retires when the
-     * presentation is cancelled (Next, by leaving).
+     * presentation is cancelled (Next, by leaving). On the
+     * merged post-win screen (the selection hooks below) it
+     * stands on through the selection beat instead, serving
+     * the opening song as its second face, and the visit's
+     * own Sing stands down — exactly one Sing on the screen.
      * The two silences (Matt, 2027-01-01) apply as to every
      * Sing: ABSENT under the owner's hard silence
      * (hooks.singHardMuted), the muted face under a soft
@@ -1676,6 +1680,29 @@
      * poll keeps its face true. */
     var lastPresentOpts = null;
     var celebSing = null;
+    /* One post-win screen (2027-01-02): an owner whose win
+     * screen becomes the pattern-selection screen in place
+     * hands the seat a second song (hooks.celebration
+     * SelectionSong) and says when the selection stands
+     * (hooks.celebrationSelectionActive). The seat is then a
+     * two-song facade, the lesson seat's shape: while the
+     * celebration song sounds it wears Stop for it; once the
+     * selection stands, the seat is the opening song's —
+     * Stop stops it, Sing replays it through the owner's own
+     * attempt door. Owners without the hooks keep the
+     * one-song seat exactly as before. */
+    function selectionActive() {
+      try {
+        return !!(hooks.celebrationSelectionActive &&
+          hooks.celebrationSelectionActive());
+      } catch (e) { return false; }
+    }
+    function selectionSongPlaying() {
+      try {
+        return selectionActive() && !!hooks.celebrationSelectionSong &&
+          !!hooks.celebrationSelectionSong.playing();
+      } catch (e) { return false; }
+    }
     if (hooks.celebrationSong && hooks.banner &&
         typeof hooks.celebrationReplay === 'function') {
       celebSing = buildSing(doc, {
@@ -1683,8 +1710,10 @@
         ariaLabel: 'Play the celebration song',
         song: {
           playing: function () {
-            try { return !!hooks.celebrationSong.isPlaying(); }
-            catch (e) { return false; }
+            var celeb = false;
+            try { celeb = !!hooks.celebrationSong.isPlaying(); }
+            catch (e) { celeb = false; }
+            return celeb || selectionSongPlaying();
           },
           start: function () {
             /* The replay goes through the owner's own
@@ -1694,12 +1723,26 @@
              * sing nothing). The door re-presents through
              * the replay snapshot, so the party that returns
              * is THIS party — same composition, same
-             * background, same song, from the top. */
-            try { hooks.celebrationReplay(); } catch (e) {}
+             * background, same song, from the top. On the
+             * merged screen the selection stands instead:
+             * the start is the opening song's, through the
+             * owner's selection attempt door. */
+            try {
+              if (selectionActive() && hooks.celebrationSelectionSong) {
+                hooks.celebrationSelectionSong.start();
+              } else {
+                hooks.celebrationReplay();
+              }
+            } catch (e) {}
           },
           stop: function () {
             if (hooks.celebrationSong.stop) {
               try { hooks.celebrationSong.stop(); } catch (e) {}
+            }
+            if (hooks.celebrationSelectionSong &&
+                hooks.celebrationSelectionSong.stop) {
+              try { hooks.celebrationSelectionSong.stop(); }
+              catch (e) {}
             }
           }
         },
@@ -1724,8 +1767,9 @@
           catch (e) { /* the stop never breaks the start */ }
         },
         active: function () {
-          return !!stage &&
-            !(doc.body && doc.body.classList.contains('pattern-entry'));
+          return (!!stage &&
+            !(doc.body && doc.body.classList.contains('pattern-entry'))) ||
+            selectionActive();
         }
       });
       seatSing(doc, celebSing, null);
@@ -2911,6 +2955,11 @@
        * for every kind, and this promise remains only for
        * callers that need the presentation's own end. */
       done: function () { return donePromise; },
+      /* Whether this controller grew its celebration seat
+       * (the ownership gate above): a host whose seat stands
+       * covers its pattern visit's own Sing on the merged
+       * post-win screen, and asks this instead of assuming. */
+      hasSing: function () { return !!celebSing; },
       cancel: cancel,
       cancelAudio: cancelAudio,
       themeChanged: themeChanged,

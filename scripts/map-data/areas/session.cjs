@@ -37,6 +37,7 @@ const AREA = {
       'solve-acceptance.test.cjs', 'solve-handoff.test.cjs',
       'solve-clarity.test.cjs', 'unified-quest.test.cjs',
       'arrival-phases.test.cjs', 'arrival-phases-math.test.cjs',
+      'post-win-landing.test.cjs',
       'stuck-next-recovery.test.cjs',
       'liveness-invariant.test.cjs',
       'phase-visibility.test.cjs',
@@ -48,6 +49,7 @@ const AREA = {
 const TOP_LEVEL_ALLOWED = [
 { file: 'arrival-phases.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Arrival Phases pins F1-F12 for the Solve subject pages: Count, Word, Shapes)' },
 { file: 'arrival-phases-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Arrival Phases pins for the arithmetic pages and the Power of Ten lesson)' },
+{ file: 'post-win-landing.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the one-post-win-screen landing pins: a picked plan landing deals at once on the numbers pages — fresh draw and committed problem — while plain landings keep the entry visit and the continuation banner)' },
 { file: 'solve-framing.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE shared framing gate (song\u2192question arbitration: arm, settle, bound, release), loaded by word-quest.html and count-quest.html at the slice root path' },
 { file: 'solve-stage.js', reason: 'quest silo subject at the root: the Solve subject pages\u2019 ONE paint door (the Solve Stage: the session layer resolves a fully-composed spec, the Stage commits it whole in one task, resume re-presents without re-dealing, and its first commit is the only gate release), loaded by count-quest.html, word-quest.html and shape-quest.html at the slice root path' },
 { file: 'solve-planner.js', reason: 'quest silo subject at the root: the unified Solve session\u2019s ONE scheduling policy (the share/deadline table and the deal: eligibility, hard guards, deadline pressure, chains, interest, deficit ledger), loaded by games.html and every Solve page ahead of solve-session.js at the slice root path' },

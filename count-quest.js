@@ -152,7 +152,13 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (countNext) countNext.judgeVisitSound(handle); }, visitJudgeClear: function () { if (countNext) countNext.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); },
+    /* One post-win screen (2027-01-02): the shared party
+     * module reads this page's pattern host (its settle
+     * watcher and the seat's second face are built there)
+     * and steps the encounter aside as a visit settles in. */
+    patternHost: function () { return patternHost; },
+    settleAside: function () { $('encounter').hidden = true; if (arrival) arrival.setSuspended(true); }
   });
   var party = solveParty.party;
   var currentTheme = solveParty.currentTheme;
@@ -190,6 +196,12 @@
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
     soundToggle: soundToggle,
     stopSpeech: stopSpeech,
+    /* One post-win screen (2027-01-02): the party's seat
+     * covers the merged visit's own Sing. */
+    celebrationSeatCovers: function () {
+      return !!(party.hasSing && party.hasSing()) &&
+        !!(patternHost && patternHost.mergedVisit());
+    },
     /* The strip Undo's return visit: available while one of
      * this page's own exercises is in progress; leaving it
      * resumes this exercise. */
@@ -524,6 +536,7 @@
   /* ---------- the party's present + the Next door (count-next.js) ---------- */
   var countNext = window.CountNext ? window.CountNext.create({
     $: $, party: party, theme: currentTheme,
+    watchPartySettle: function () { solveParty.watchPartySettle(); },
     mode: function () { return MODE; }, cur: function () { return cur; },
     buildPad: function () { buildPad(); },
     patternHost: function () { return patternHost; },
@@ -567,12 +580,15 @@
     markArrivalDone: function () { arrivalDone = true; } }) : null;
 
   /* ---------- boot: the entry visit, or straight in ----------
-   * A session entry presents the pattern visit first; the first deal is its exit. */
+   * A session entry presents the pattern visit first; the first deal is its exit.
+   * A picked landing (one post-win screen, 2027-01-02) deals
+   * at once: the pick was already made on the leaving screen. */
   if (numRibbon) window.addEventListener('resize', numRibbon.renderLine);
   soundToggle.update();
   party.warmJingles();
   entryVisitStood = !!(patternHost &&
     (!hasStateLink || spec.scenario === 'arrival') &&
+    !(planArrival && planArrival.picked) &&
     patternHost.presentEntryVisit());
   if (entryVisitStood) {
     $('encounter').hidden = true; setArrivalInput(false);

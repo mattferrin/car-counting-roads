@@ -140,7 +140,7 @@
       window.ShapeQuest.soundState = function () { return deps.soundToggle.state(); };
     }
 
-    function tryHandoff() {
+    function tryHandoff(picked) {
       /* No `page` in this info, deliberately — Word's and
        * Count's doors pass none either. The field is the
        * math pages' alone: advanceFrom stores it as the
@@ -155,6 +155,10 @@
         window.SolveSession.advanceFrom('shapes', {
           theme: deps.theme(),
           snapshot: rotation.snapshot(),
+          /* A visit-exit handoff leaves a selection screen:
+           * the landing deals at once (one post-win screen,
+           * 2027-01-02). */
+          picked: !!picked,
           served: { type: deps.lastDir() === 'find-name'
               ? 'shapes-dec' : 'shapes-enc',
             itemId: rotation.lastPlayed }

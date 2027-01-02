@@ -396,9 +396,9 @@
     if (scenario !== 'fresh' && scenario !== 'decode') return null;
     var plan = read();
     if (!plan || !plan.pendingWord) return null;
-    plan.pendingWord = false;
+    plan.pendingWord = false; var picked = !!plan.pickedExit; plan.pickedExit = false;
     save(plan);
-    return { mode: plan.wordMode, snapshot: plan.wordSnapshot || null };
+    return { mode: plan.wordMode, snapshot: plan.wordSnapshot || null, picked: picked };
   }
 
   /* The shapes page's arrival door, the word door's twin: a
@@ -409,9 +409,9 @@
   function shapesArrival() {
     var plan = read();
     if (!plan || !plan.pendingShapes) return null;
-    plan.pendingShapes = false;
+    plan.pendingShapes = false; var picked = !!plan.pickedExit; plan.pickedExit = false;
     save(plan);
-    return { snapshot: plan.shapesSnapshot || null };
+    return { snapshot: plan.shapesSnapshot || null, picked: picked };
   }
 
   /* The count page's arrival door, the word door's twin: a
@@ -427,9 +427,9 @@
   function countArrival() {
     var plan = read();
     if (!plan || !plan.pendingCount) return null;
-    plan.pendingCount = false;
+    plan.pendingCount = false; var picked = !!plan.pickedExit; plan.pickedExit = false;
     save(plan);
-    return { mode: plan.countMode, snapshot: plan.countSnapshot || null };
+    return { mode: plan.countMode, snapshot: plan.countSnapshot || null, picked: picked };
   }
 
   function navigate(target) {
@@ -518,13 +518,13 @@
     info = info || {};
     var plan = read();
     if (!plan) return false;
+    /* One post-win screen (2027-01-02): a selection-screen exit marks the landing picked (info.picked) — it deals at once; a failed advance clears the mark again. */
+    plan.pickedExit = !!info.picked;
     /* A planner plan's boundary is the planner's: settle the
      * served exercise, deal the next slot, route by the deal
      * (solve-plan.js). Legacy plans continue below. */
-    if (plan.planner && root.SolvePlan) {
-      return root.SolvePlan.advance(plan, subject, info);
-    }
-    return advanceLegacy(plan, subject, info);
+    var advanced = (plan.planner && root.SolvePlan) ? root.SolvePlan.advance(plan, subject, info) : advanceLegacy(plan, subject, info);
+    if (!advanced) { plan.pickedExit = false; save(plan); } return advanced;
   }
 
   /* The legacy engine: strict alternation over the plan's
@@ -590,7 +590,7 @@
      * shared rather than copied. Internal — pages use the
      * doors above (and SolvePlan's, merged onto this api by
      * solve-plan.js: currentDeal, planPick, noteShown,
-     * noteInterest). */
+     * noteInterest, pickedArrival). */
     _core: { read: read, save: save, navigate: navigate,
       arrivals: ARRIVALS, storeSnapshot: storeSnapshot }
   };

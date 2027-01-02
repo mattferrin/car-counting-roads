@@ -158,14 +158,11 @@ async function assertNextLiveAtPerformanceStart(t, label) {
     label + ': the presentation receipt has settled at performance start');
   return live;
 }
-/* Advance the arithmetic review (setup helper): waits for the
- * settled review Next and taps it into the pattern-only view. */
+/* Advance the arithmetic review (setup helper): one
+ * post-win screen (2027-01-02) — the settled win becomes
+ * the pattern-only view in place, so the helper only waits
+ * for it to stand; no review Next ferries the player. */
 async function advanceReview(t, label) {
-  await waitFor(t, () => {
-    const r = t.d.querySelector('#review-next');
-    return r && !r.hidden && !r.disabled;
-  }, label + ': review Next ready');
-  t.d.querySelector('#review-next').click();
   await waitFor(t, () => t.d.body.classList.contains('pattern-entry'),
     label + ': pattern-only view entered');
 }

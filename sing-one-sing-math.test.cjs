@@ -254,20 +254,16 @@ async function mathCelebrationNoSing() {
 async function mathSecondVisitSeat() {
   const { t, doc, stage } = await mathCelebrationWin();
   ok(!!stage, 'Second visit: the win celebration stands');
-  /* The win routes through the arithmetic review: its
-   * Next (the review Next, the banner's visible one) is
-   * the way forward to the returning pattern visit. */
+  /* One post-win screen (2027-01-02): the win settles
+   * straight into the returning pattern visit on its own
+   * screen — the review Next no longer ferries the player
+   * to a second screen, so no review Next stands. */
   const reviewNext = doc.querySelector('#review-next');
-  for (let i = 0; i < 200 &&
-       !(reviewNext.classList.contains('show') && !reviewNext.hidden); i++) {
-    await t.vt.advance(100); await flush();
-  }
-  ok(reviewNext.classList.contains('show') && !reviewNext.hidden,
-    'Second visit: the review Next stands');
-  reviewNext.click(); await flush();
   await visitStands(t);
   ok(doc.body.classList.contains('pattern-entry'),
-    'Second visit: the pattern visit returns');
+    'Second visit: the pattern visit returns on the win\u2019s screen');
+  ok(reviewNext.hidden,
+    'Second visit: the review Next never stands as a ferry');
   /* The component re-derives its face on its light poll;
    * the standing assertion waits for that derivation. */
   for (let i = 0; i < 60; i++) {

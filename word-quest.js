@@ -118,7 +118,9 @@
    * anchors (Back, startup recovery). */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (wordStage) wordStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (wordStage) wordStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); },
+    /* One post-win screen (2027-01-02): the party module's host getter + settle aside. */
+    patternHost: function () { return patternHost; }, settleAside: function () { setEncounterAside(true); }
   });
   var party = solveParty.party;
   var reducedMotion = solveParty.reducedMotion;
@@ -206,6 +208,12 @@
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
     soundToggle: soundToggle,
     stopSpeech: stopSpeech,
+    /* One post-win screen (2027-01-02): the party's seat
+     * covers the merged visit's own Sing. */
+    celebrationSeatCovers: function () {
+      return !!(party.hasSing && party.hasSing()) &&
+        !!(patternHost && patternHost.mergedVisit());
+    },
     /* The strip Undo's return visit (Count's page contract):
      * available while an encounter of this page's own is in
      * progress; leaving it resumes that encounter (Next). */
@@ -521,6 +529,10 @@
     }
     party.fadeMusic();
     presentCelebration(patternCompletion, !!interrupted);
+    /* One post-win screen (2027-01-02): the shared party
+     * module's settle watcher stands the owed visit in
+     * this screen when the party settles. */
+    solveParty.watchPartySettle();
   }
 
   /* The unified handoff lives with the Stage wiring (word-stage.js). */
@@ -566,7 +578,8 @@
     beginArrival: function (openingId) { stage.commitArrival(openingId); },
     soundToggle: soundToggle,
     judgeSound: function (opening, stood) { wordStage.judgeArrivalSound(visitAttempt || opening, stood); },
-    presentEntryVisit: function () { return patternHost && (!!planArrival || session.holdStart) && patternHost.presentEntryVisit(); },
+    /* A picked landing (2027-01-02) deals at once — no entry visit. */
+    presentEntryVisit: function () { return patternHost && (!!planArrival || session.holdStart) && !(planArrival && planArrival.picked) && patternHost.presentEntryVisit(); },
     seatApplies: function () { return !$('encounter').hidden && !!cur && (MODE === 'encoding' || (MODE === 'decoding' && cur.stage === 4 && !cur.done)); },
     locked: function () { return chant.replayLocked(); },
     current: function () { return cur; }, mode: function () { return MODE; },

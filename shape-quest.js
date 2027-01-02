@@ -148,7 +148,7 @@
   /* ---------- the shared celebration + exit duties ---------- */
   var solveParty = window.SolveParty.create({
     banner: $('celebrate-banner'), cheer: $('cheer'), next: $('new-mystery'),
-    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }
+    soundOn: soundOn, stopSpeech: stopSpeech, visitJudge: function (handle) { if (shapeStage) shapeStage.judgeVisitSound(handle); }, visitJudgeClear: function () { if (shapeStage) shapeStage.judgeClearVisit(); }, onCommit: function () { if (patternHost) patternHost.noteCommitted(); }, songMuted: function () { return soundToggle.effectiveMuted(); }, songHardMuted: function () { return soundToggle.hardMuted(); }, songUnmute: function () { soundToggle.unmuteOrRecover(); }, patternHost: function () { return patternHost; }, settleAside: function () { $('encounter').hidden = true; $('chant-replay').hidden = true; }
   });
   var party = solveParty.party;
   function hideCelebration() { solveParty.hideCelebration(); }
@@ -175,6 +175,7 @@
     visitSong: { attempt: function (key) { visitAttempt = party.playOpeningFresh('visit-' + key); return visitAttempt; },
       stop: function () { party.fadeOpening(); }, playing: function () { return party.openingPlaying(); } },
     soundToggle: soundToggle, stopSpeech: stopSpeech,
+    celebrationSeatCovers: function () { return !!(party.hasSing && party.hasSing()) && !!(patternHost && patternHost.mergedVisit()); },
     returnAvailable: function () { return !!cur && !cur.complete; },
     onReturnVisit: function () { $('encounter').hidden = true; $('chant-replay').hidden = true; }
   }) : null;
@@ -532,6 +533,7 @@
     exercisesDone++;
     if (party && party.fadeMusic) party.fadeMusic();
     party.present(patternCompletion);
+    solveParty.watchPartySettle(); /* one post-win screen (2027-01-02): the owed visit stands here as the party settles */
   }
 
   $('new-mystery').addEventListener('click', function () {
@@ -543,7 +545,7 @@
       /* The visit was this turn's pattern step, so the turn is
        * complete: the handoff gets its chance BEFORE the next shape
        * is dealt (shape-stage.js); this exit once dealt directly (M3). */
-      if (shapeStage.tryHandoff()) return;
+      if (shapeStage.tryHandoff(true)) return;
       beginTurn();
       return;
     }
@@ -590,7 +592,7 @@
    * the Stage, whose first commit is the gate release. */
   soundToggle.update();
   if (party && party.warmJingles) party.warmJingles();
-  entryVisitStood = !!(patternHost && !spec && patternHost.presentEntryVisit());
+  entryVisitStood = !!(patternHost && !spec && !(planArrival && planArrival.picked) && patternHost.presentEntryVisit());
   if (entryVisitStood) stage.commitEntry(); /* the visit's entry commit releases the gate */
   else beginTurn();
 })();

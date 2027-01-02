@@ -127,33 +127,49 @@ function strips(t,hidden){for(const s of t.d.querySelectorAll('.landmark-strip, 
   try {
    const order = [];
    for (let i = 0; i < 7; i++) {
-    await settle(t);
-    if (d.body.classList.contains('super-hidden')) {
-     // A rotation Super cannot be solved by moves; Peek reveals
-     // the objects and play continues as an ordinary quest.
-     d.querySelector('#super-peek-btn').click();
-     await settle(t);
+    /* One combined drive per win (one post-win screen,
+     * 2027-01-02): solve by moves when a board stands
+     * (a rotation Super is Peeked first — it cannot be
+     * solved by moves), catch the celebration stage while
+     * the win presents, and run until the win's screen
+     * settles — the pattern visit standing on it, or the
+     * review fallback. The stage pins below read the
+     * caught element: after the settle, the visit stands
+     * where the stage was and the stage has retired. (The
+     * first win is the seeded 7 − 0, which completes at
+     * boot: its presentation is caught the same way.) */
+    let stageEl = null, peeked = false;
+    const screenSettled = () =>
+     d.body.classList.contains('pattern-entry') ||
+     (() => { const r = d.querySelector('#review-next');
+       return r && !r.hidden && !r.disabled; })();
+    for (let guard = 0; guard < 2400 && !screenSettled(); guard++) {
+     if (!peeked && d.body.classList.contains('super-hidden')) {
+      d.querySelector('#super-peek-btn').click(); peeked = true;
+     } else if (d.body.dataset.phase === 'ready') {
+      d.querySelector('.choice-btn').click();
+     }
+     await tick();
+     const u = t.pending.shift(); if (u) u.onend();
+     await t.vt.advance(50);
+     if (!stageEl) stageEl = stage();
     }
-    while (d.body.dataset.phase !== 'complete') {
-     d.querySelector('.choice-btn').click();
-     await settle(t);
-    }
-    assert(stage());
-    assert.equal(stage().getAttribute('aria-hidden'), 'true');
-    assert(!stage().closest('.grid') && !stage().querySelector('.obj'));
+    assert(stageEl, 'the win presented its stage');
+    assert.equal(stageEl.getAttribute('aria-hidden'), 'true');
+    assert(!stageEl.closest('.grid') && !stageEl.querySelector('.obj'));
     assert(d.querySelector('#side-left.difference-found #left-num'));
     assert.equal(d.querySelectorAll('.stars').length, 0, 'ordinary wins use the stage performance instead of a particle burst');
-    assert(stage().dataset.composition, 'stage carries a composition');
-    assert(stage().dataset.motif, 'stage carries a musical motif');
-    order.push(stage().dataset.discovery);
+    assert(stageEl.dataset.composition, 'stage carries a composition');
+    assert(stageEl.dataset.motif, 'stage carries a musical motif');
+    order.push(stageEl.dataset.discovery);
     if (i === 0) {
      assert.equal(order[0], theme === 'cars' ? 'wheelie' : 'leap',
        'each theme leads with its delightful discovery');
-     assert(actor().querySelector('svg'), 'discovery actor is artwork in both themes');
-     if (theme === 'mermaids') assert(actor().querySelector('use[href="#lt-worlds-dolphin"]'), 'mermaid opening delight is the dolphin asset');
+     assert(stageEl.querySelector('.difference-actor svg'), 'discovery actor is artwork in both themes');
+     if (theme === 'mermaids') assert(stageEl.querySelector('use[href="#lt-worlds-dolphin"]'), 'mermaid opening delight is the dolphin asset');
     }
-    // Stage performance reviewed with the completed math; Next
-    // clears it and releases the stamp choices.
+    /* The settled screen's Next clears the stage remains
+     * and releases the stamp choices. */
     const review=d.querySelector('#review-next');
     if(review&&!review.hidden&&!review.disabled)review.click();
     assert.equal(d.querySelector('#new-mystery').disabled, false);
