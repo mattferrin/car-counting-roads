@@ -37,6 +37,9 @@
       button: $('chant-replay'),
       note: $('wq-muted-note'),
       muted: function () { return deps.soundToggle.effectiveMuted(); },
+      hardMuted: function () { return deps.soundToggle.hardMuted(); },
+      failed: function () { return deps.soundToggle.soundFailed(); },
+      seatUnmute: function () { deps.soundToggle.unmuteOrRecover(); },
       seatApplies: deps.seatApplies,
       locked: deps.locked,
       begin: beginFirstEncounter

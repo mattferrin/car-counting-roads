@@ -120,6 +120,7 @@
             displayCase(g));
           b.type = 'button';
           b.dataset.letter = g;
+          b.dataset.soundTap = '';
           b.dataset.row = rowStr;
           b.dataset.col = String(col);
           if (isLive) {

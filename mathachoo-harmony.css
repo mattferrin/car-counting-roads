@@ -237,6 +237,12 @@ body:has(> .page .stacked-garages) .pill.sound {position:relative;}
 }
 .ss-ghost {display:inline-flex;align-items:center;justify-content:center;width:34px;height:24px;margin-right:6px;border:2px dashed var(--mh-line);border-radius:999px;vertical-align:middle;}
 .ss-ghost .lt-icon {width:17px;height:17px;filter:grayscale(1);opacity:.75;}
+/* The two-silences muted seat (solve-framing.js): under a soft
+ * mute or a failed verdict the Hear again seat stands in its
+ * muted face — its label dimmed flat in the ghost's language —
+ * because its tap is live: it un-mutes or retries, then replays.
+ * Under the parent's hard silence the seat is hidden instead. */
+.ss-seat-muted span {opacity:.55;filter:grayscale(1);}
 body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(odd) {background:var(--mh-mist);}
 body:has(> .page .stacked-garages) .page .landmark-strip .landmark:nth-child(even) {background:var(--mh-blush);}
 /* Explore's two wheel windows encode place value, not world identity.

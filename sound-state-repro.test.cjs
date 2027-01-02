@@ -80,13 +80,23 @@ async function countArrivalLockedRepeats() {
       'arrival repeats: claimed=' + claim + ' took the failed exit');
     eq(doc.getElementById('chant-replay').hidden, true,
       'arrival repeats: claimed=' + claim + ' — no Start over silence (Start is retired)');
-    eq(doc.getElementById('entry-muted-note').hidden, false,
-      'arrival repeats: claimed=' + claim + ' — the note stands');
-    const ghost = doc.getElementById('entry-muted-note')
-      .querySelector('.ss-ghost');
-    ok(ghost && ghost.tagName === 'SPAN',
+    /* The two silences (Matt, 2027-01-01): the passive
+     * sound-off note is the parent's HARD silence's alone.
+     * A failed verdict is a silence nobody chose: the note
+     * stays hidden, no ghost stands, and the Hear again
+     * seat stands in its muted face instead — its tap is
+     * the recovery door. */
+    eq(doc.getElementById('entry-muted-note').hidden, true,
       'arrival repeats: claimed=' + claim +
-        ' — the dashed ghost stands in the muted seat (never a button)');
+        ' — no passive note under a failed verdict (the note is hard silence\u2019s alone)');
+    eq(doc.getElementById('entry-muted-note').querySelector('.ss-ghost'),
+      null,
+      'arrival repeats: claimed=' + claim +
+        ' — no ghost under a failed verdict');
+    const seat = doc.getElementById('entry-replay');
+    ok(seat.hidden === false && seat.classList.contains('ss-seat-muted'),
+      'arrival repeats: claimed=' + claim +
+        ' — Hear again stands in its muted face, its tap the recovery door');
     eq(songSources().length, 0,
       'arrival repeats: claimed=' + claim +
         ' — no song source ever sounded on a locked context');
@@ -133,8 +143,8 @@ async function countTapRejudge() {
   doc.getElementById('new-mystery').click();
   await until(() => toggleState(dom) === 'failed',
     'tap-rejudge: locked natural entry judges failed');
-  eq(doc.getElementById('entry-muted-note').hidden, false,
-    'tap-rejudge: the note stands before the tap');
+  eq(doc.getElementById('entry-muted-note').hidden, true,
+    'tap-rejudge: no passive note before the tap — under a failed verdict the note stays hidden (it is hard silence\u2019s alone)');
   /* The child's first tap: a pointerdown (the unlock
    * gesture) on a pad key, then the key's own press. */
   UnlockableClockCtx.gesture = true;
@@ -147,7 +157,7 @@ async function countTapRejudge() {
   eq(toggle(doc).querySelector('use').getAttribute('href'),
     '#lt-controls-sound-on', 'tap-rejudge: the icon is back on');
   eq(doc.getElementById('entry-muted-note').hidden, true,
-    'tap-rejudge: the note retires');
+    'tap-rejudge: the note stays hidden once healed (it never stood under the failed verdict)');
   eq(doc.getElementById('entry-replay').hidden, false,
     'tap-rejudge: Hear again returns');
   const startedBefore = FakeAudioContext.instances.reduce(
@@ -214,12 +224,21 @@ async function wordClaimedLockedRepeats() {
     doc.getElementById('new-mystery').click();
     await until(() => dom.window.ReadingQuest.soundState() === 'failed',
       'word claimed arrival ' + round + ': judges failed, not load-ready');
-    eq(doc.getElementById('chant-replay').hidden, true,
-      'word claimed arrival ' + round + ': no Start, no Hear again');
-    eq(doc.getElementById('wq-muted-note').hidden, false,
-      'word claimed arrival ' + round + ': the sound-off note stands');
-    ok(doc.getElementById('wq-muted-note').querySelector('.ss-ghost'),
-      'word claimed arrival ' + round + ': the dashed ghost stands in the seat');
+    /* The two silences (Matt, 2027-01-01): no Start
+     * (retired), and under a failed verdict the Hear again
+     * seat STANDS in its muted face — its tap is the
+     * recovery door. The passive sound-off note is the
+     * parent's hard silence's alone: hidden here, no
+     * ghost. */
+    const wseat = doc.getElementById('chant-replay');
+    ok(wseat.hidden === false && wseat.classList.contains('ss-seat-muted'),
+      'word claimed arrival ' + round +
+        ': Hear again stands in its muted face (no Start — retired)');
+    eq(doc.getElementById('wq-muted-note').hidden, true,
+      'word claimed arrival ' + round +
+        ': no passive note under a failed verdict (the note is hard silence\u2019s alone)');
+    eq(doc.getElementById('wq-muted-note').querySelector('.ss-ghost'), null,
+      'word claimed arrival ' + round + ': no ghost under a failed verdict');
     eq(doc.getElementById('word-equation').hidden, false,
       'word claimed arrival ' + round + ': the encounter is dealt, silently');
     eq(WordCtx.sounded.some((u) => String(u).includes('lets-find-out-why')),
@@ -242,13 +261,13 @@ async function wordClaimedLockedRepeats() {
 
 /* Repro 10 on the word page: locked natural entry judges
  * failed; the first tap — the unlock gesture — re-judges
- * and the verdict clears, the note retires and the seat
+ * and the verdict clears and the seat
  * returns. The state must not sit muted over the sound
  * the tap just made possible. */
 
 /* Repro 10 on the word page: locked natural entry judges
  * failed; the first tap — the unlock gesture — re-judges
- * and the verdict clears, the note retires and the seat
+ * and the verdict clears and the seat
  * returns. The state must not sit muted over the sound
  * the tap just made possible. */
 async function wordTapRejudge() {
@@ -260,15 +279,15 @@ async function wordTapRejudge() {
   doc.getElementById('new-mystery').click();
   await until(() => dom.window.ReadingQuest.soundState() === 'failed',
     'word tap-rejudge: locked entry judges failed');
-  eq(doc.getElementById('wq-muted-note').hidden, false,
-    'word tap-rejudge: the note stands before the tap');
+  eq(doc.getElementById('wq-muted-note').hidden, true,
+    'word tap-rejudge: no passive note before the tap — under a failed verdict the note stays hidden (it is hard silence\u2019s alone)');
   UnlockableWordCtx.gesture = true;
   doc.body.dispatchEvent(new dom.window.MouseEvent('pointerdown',
     { bubbles: true }));
   await until(() => dom.window.ReadingQuest.soundState() === 'ready',
     'word tap-rejudge: the first tap re-judges and clears');
   eq(doc.getElementById('wq-muted-note').hidden, true,
-    'word tap-rejudge: the note retires');
+    'word tap-rejudge: the note stays hidden once healed (it never stood under the failed verdict)');
   eq(doc.getElementById('chant-replay').hidden, false,
     'word tap-rejudge: the seat returns (Hear again)');
   UnlockableWordCtx.gesture = false;
@@ -308,12 +327,19 @@ async function shapeClaimedLocked() {
   doc.getElementById('new-mystery').click();
   await until(() => dom.window.ShapeQuest.soundState() === 'failed',
     'shapes claimed: judges failed, not load-ready');
-  eq(doc.getElementById('chant-replay').hidden, true,
-    'shapes claimed: no Start, no Hear again');
-  eq(doc.getElementById('sq-muted-note').hidden, false,
-    'shapes claimed: the sound-off note stands');
-  ok(doc.getElementById('sq-muted-note').querySelector('.ss-ghost'),
-    'shapes claimed: the dashed ghost stands in the seat');
+  /* The two silences (Matt, 2027-01-01): no Start
+   * (retired), and under a failed verdict the Hear again
+   * seat STANDS in its muted face — its tap is the
+   * recovery door. The passive sound-off note is the
+   * parent's hard silence's alone: hidden here, no
+   * ghost. */
+  const sseat = doc.getElementById('chant-replay');
+  ok(sseat.hidden === false && sseat.classList.contains('ss-seat-muted'),
+    'shapes claimed: Hear again stands in its muted face (no Start — retired)');
+  eq(doc.getElementById('sq-muted-note').hidden, true,
+    'shapes claimed: no passive note under a failed verdict (the note is hard silence\u2019s alone)');
+  eq(doc.getElementById('sq-muted-note').querySelector('.ss-ghost'), null,
+    'shapes claimed: no ghost under a failed verdict');
   eq(doc.getElementById('shape-choices').style.visibility, '',
     'shapes claimed: the choices are open, silently');
   dom.window.close();
