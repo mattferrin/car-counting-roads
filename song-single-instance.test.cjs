@@ -76,7 +76,16 @@ function freshTransport(opts) {
   class Ctx {
     constructor() {
       this.state = opts.running ? 'running' : 'suspended';
-      this.currentTime = 0; this.destination = {};
+      this._t0 = Date.now(); this._frozen = 0; this.destination = {};
+    }
+    /* A faithful clock: currentTime advances with wall
+     * time while the context runs and freezes while it
+     * does not — the property the transport's advancement
+     * watch reads (a running context whose clock never
+     * moves is the wedged shape, not a healthy fake). */
+    get currentTime() {
+      return this.state === 'running'
+        ? (Date.now() - this._t0) / 1000 : this._frozen;
     }
     resume() {
       if (!opts.holdResume) { this.state = 'running'; return Promise.resolve(); }

@@ -38,9 +38,20 @@ function freshSongAudio(opts) {
     getChannelData: () => masterData };
   function Ctx() {
     this.state = opts.ctxState || 'running';
-    this.currentTime = 0;
+    this._t0 = Date.now();
+    this._frozen = 0;
     this.destination = {};
   }
+  /* A faithful clock: currentTime advances with wall
+   * time while the context runs and freezes while it
+   * does not — the property the transport's advancement
+   * watch reads (a running context whose clock never
+   * moves is the wedged shape, not a healthy fake). */
+  Object.defineProperty(Ctx.prototype, 'currentTime', {
+    get() {
+      return this.state === 'running'
+        ? (Date.now() - this._t0) / 1000 : this._frozen;
+    } });
   Ctx.prototype.resume = function () {
     this.state = 'running';
     return Promise.resolve();
