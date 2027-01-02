@@ -143,6 +143,7 @@ function startDecodeEncounter(entry) {
   /* No seat write here: the shared arrival controls render it. */
   S.hideCelebration();
   S.$('pic-zone').hidden = true;   // the picture is the reward
+  if (S.bandScatter) S.bandScatter(); // a fresh deal clears any standing scatter
   S.$('pic-zone').classList.remove('wq-scaffold');
   S.$('word-equation').classList.remove('wq-eq-won');
   S.noteChant(''); // no chant exists before the answer
@@ -172,12 +173,9 @@ function decodeTargetPos() {
 /* Whether a slot stands lit: the guide's target — with
  * one correction (Matt, 2027-01-02): the seq>=length
  * clause drops the final letter's plate in its own tap
- * frame, while C and A keep theirs after their taps, so
- * T reacted plainer from the first frame. While a
- * letter's pulse stands it is lit, and the hold's slot
- * stays lit through the completion's opening — its
- * step — until the party. (Other stages keep their
- * final letter lit at the completion the same way.) */
+ * frame, while C and A keep theirs after their taps.
+ * While a letter's pulse stands it is lit, and the
+ * hold's slot stays lit through the completion. */
 function decodeSlotLit(i, lit) {
   var base = i === lit &&
     !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length);
@@ -316,8 +314,8 @@ function buildDecodeKeyboard() {
  * mid-pulse — the final letter gets the same reaction,
  * so while its pulse is inside its window the completion
  * waits out the remainder, blend included, unrepainted.
- * The hold alone was not the same emphasis: it swapped
- * the living pulse for a static ring at the first render. */
+ * The hold alone swapped the living pulse for a static
+ * ring at the completion's first render. */
 var completionDeferred = false;
 function completeStage4() {
   if (pairPulseLive() && !completionDeferred) {
@@ -331,7 +329,10 @@ function completeStage4() {
     return;
   }
   S.speakBlend(S.cur().word);
-  S.$('captions').textContent = S.W.blendText(S.cur().word);
+  /* The blend is SPOKEN, never written (Matt, 2027-01-02):
+   * its phonetic transcription painted in the caption bar
+   * as stray text under the keyboard; the word itself
+   * stands revealed in the equation, in its seat. */
   finishDecode();
 }
 
@@ -563,13 +564,12 @@ function finishDecode() {
   if (guide) guide.finish(); // the guide retires with the completion
   /* The completion's opening frame is the decode module's
    * own render: repaint the slots and the board so the
-   * final letter's hold (and its pulse's remainder) stand
-   * in it — before this, the first completion render was
-   * what tore the final letter's emphasis down. */
+   * final letter's hold stands in it. */
   renderDecodeSlots();
   buildDecodeKeyboard();
   if (trace) trace.finishNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
+  if (S.bandScatter) S.bandScatter(); // the stage-4 picture scatter (the alpha door owns when)
   markCorrectPick(); // the submit is obvious in its own frame
   paintPreview(); // the pick's check settles, softened, in the same frame
   // The reward sequence is data, spoken by playCorrectFor.

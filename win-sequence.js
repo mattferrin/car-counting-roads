@@ -7,8 +7,11 @@
  * over to the quest's own showVictory, the required-presentation
  * path (shared celebration controller, or the illustrated
  * fallback when that module is absent — including the no-code
- * failsafe that can never trap continuation), and the
- * committed-win replay presentation. What deliberately stays in
+ * failsafe that can never trap continuation), the committed-win
+ * replay presentation, and the celebration Sing's replay door
+ * (replayCelebration: the last committed presentation
+ * re-presented without its win identity, its song
+ * re-triggered — the receipt never settles twice). What deliberately stays in
  * each controller: showVictory itself (a declared twin-parity
  * difference — the answer flyer anchors differently per
  * operation), commitSolvedExercise (engine shapes differ), the
@@ -137,7 +140,27 @@
         QC.scrollToCelebration(banner, null, deps.reducedMotion);
       } catch (e) { /* framing never breaks a presentation */ }
     }
+    /* The last presentation this door committed, kept for the
+     * celebration Sing's replay: re-presented WITHOUT its win
+     * identity (the receipt settled by the original
+     * presentRequired never settles twice), flagged a replay
+     * so the controller re-stages the standing draw
+     * identically, its song re-triggered. (Removed with the
+     * seat 2027-01-01; restored by Matt's 2027-01-02 ruling.) */
+    var lastInfo = null;
+    function replayCelebration() {
+      var celebration = deps.celebration();
+      if (!celebration || !lastInfo) return;
+      var info = Object.assign({}, lastInfo);
+      delete info.id;
+      info.replay = true;
+      celebration.present(info);
+      if (celebration.playCelebrationSong) {
+        celebration.playCelebrationSong();
+      }
+    }
     function presentRequired(info) {
+      lastInfo = info;
       var celebration = deps.celebration();
       if (!celebration) {
         cancelFallbackCelebration();
@@ -290,6 +313,7 @@
       narrateVictory: narrateVictory,
       celebrate: celebrate,
       presentRequired: presentRequired,
+      replayCelebration: replayCelebration,
       presentCommitted: presentCommitted,
       cancelFallbackCelebration: cancelFallbackCelebration,
       commitSolvedExercise: commitSolvedExercise

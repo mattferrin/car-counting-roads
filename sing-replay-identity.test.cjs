@@ -124,7 +124,7 @@ function bootParty(ownerOpts) {
     b.present({ kind: 'ordinary', theme: 'cars', ready: Promise.resolve() });
     await tick();
     eq(b.sing(), null,
-      'gate: an owner with no party replay door (the arithmetic shape) seats NO celebration Sing');
+      'gate: an owner with no party replay door seats NO celebration Sing');
     b.dom.window.close();
   }
 

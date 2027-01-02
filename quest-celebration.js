@@ -1644,9 +1644,11 @@
     /* The celebration's Sing (Matt, approved 2026-12-31;
      * restored for the SUBJECT party screens by Matt's
      * 2027-01-01 15:05 ruling — "Keep it — stop or replay
-     * the party song"): the shared song control seated in
-     * the banner before its Next, riding the celebrationSong
-     * hooks. Its two presses are the celebration's own:
+     * the party song" — and for the ARITHMETIC celebrations
+     * by his 2027-01-02 ruling: a standing celebration
+     * carries its Sing, on every surface): the shared song
+     * control seated in the banner before its Next, riding
+     * the celebrationSong hooks. Its two presses are the celebration's own:
      * while the party song sounds, a press stops the SONG
      * only (the owner's stop hook) — the party visuals stand
      * and the moment does not re-run for a stop; while
@@ -1670,12 +1672,20 @@
      * belongs to the two lesson-completion seats.
      * OWNERSHIP GATE: the seat is built only for an owner
      * that offers the party replay door
-     * (hooks.celebrationReplay) — the Solve subject pages'
-     * binding is the one such owner. The arithmetic
-     * controllers pass celebrationSong but no replay door:
-     * their completion screens carry exactly ONE Sing (the
-     * lesson seat, whose facade already covers the closing
-     * song), and no second seat stands here for them.
+     * (hooks.celebrationReplay). The Solve subject pages'
+     * binding offered it first; the arithmetic controllers
+     * offer it too since Matt's 2027-01-02 ruling (a
+     * standing celebration carries its Sing — a party
+     * whose song cannot be replayed strands the child on
+     * a silent party, the solved standing above all, whose
+     * replay path attempts no song). ONE SING still holds
+     * on the arithmetic pages: where a lesson seat stands
+     * over this celebration (the Power lesson's pill at
+     * its completion, the inverse pair's pill on its
+     * completed board — each already covering the closing
+     * song through its own facade), the owner's covered
+     * reading (hooks.singCovered) keeps THIS seat down, so
+     * the screen carries exactly one standing Sing.
      * Built once, at the controller's birth; the component's
      * poll keeps its face true. */
     var lastPresentOpts = null;
@@ -1767,7 +1777,19 @@
           catch (e) { /* the stop never breaks the start */ }
         },
         active: function () {
-          return (!!stage &&
+          /* The covered reading (the arithmetic owners'
+           * lesson seats): while a lesson seat stands over
+           * this celebration it is the surface's one Sing,
+           * and this seat stays down — a standing
+           * condition, re-derived on the component's poll
+           * like every other face truth, never a birth
+           * gate or an after-the-fact removal. Owners
+           * without a lesson seat pass no hook and are
+           * never covered. */
+          var covered = false;
+          try { covered = !!(hooks.singCovered && hooks.singCovered()); }
+          catch (e) { covered = false; }
+          return (!!stage && !covered &&
             !(doc.body && doc.body.classList.contains('pattern-entry'))) ||
             selectionActive();
         }

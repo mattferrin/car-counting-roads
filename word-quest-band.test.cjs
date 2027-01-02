@@ -166,4 +166,41 @@ for (const [rng, boxedLetter, plainLetter, windowLetters] of [
 }
 
 
+/* ---- the visible-population rule (Matt, 2027-01-01,
+ * the alphabet-line note; the band build is its home):
+ * the band is populated only by stations actually
+ * visible in the frame — a station whose centre would
+ * fall off the band is not drawn, so an answer boxed
+ * near the card's edge peters its window on that side
+ * instead of running letters off-screen. Driven on the
+ * band module directly, with a narrow seat and the
+ * anchor near its left edge. */
+{
+  const { dom } = bootVoices(
+    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=alpha',
+    [{ name: 'Samantha', lang: 'en-US' }, { name: 'Daniel', lang: 'en-GB' }]);
+  const doc = start(dom);
+  const w = dom.window;
+  const seat = doc.createElement('div');
+  Object.defineProperty(seat, 'clientWidth', { value: 200 });
+  Object.defineProperty(seat, 'clientHeight', { value: 72 });
+  seat.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 72, right: 200, bottom: 72 });
+  const anchor = doc.createElement('span');
+  anchor.getBoundingClientRect = () => ({ left: 24, top: 0, width: 12, height: 20, right: 36, bottom: 20 });
+  doc.body.appendChild(seat);
+  w.AnswerBand.render({
+    seat: seat, anchor: anchor,
+    stations: w.AnswerBand.letterStations('c'),
+    wrapCls: 'wq-alpha', pathCls: 'wq-alpha-path',
+    u: w.AnswerBand.ALPHA_U });
+  const cells = [...seat.querySelectorAll('.wq-alpha-cell')];
+  eq(cells.map((s) => s.textContent).join(''), 'cdef',
+    'alpha petering: with the anchor near the edge, only the stations inside the frame are drawn — a and b peter off, never painted off-screen');
+  ok(cells.every((s) => { const x = parseFloat(s.style.left); return x >= 4 && x <= 196; }),
+    'alpha petering: every drawn station’s centre lies inside the band');
+  eq(cells.find((s) => s.classList.contains('ab-answer')).textContent, 'c',
+    'alpha petering: the answer’s own station always stands');
+  dom.window.close();
+}
+
 console.log('word-quest-band: ' + checks + ' checks passed');

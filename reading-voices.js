@@ -484,7 +484,7 @@
     var letters = window.ReadingLetterChannel.create({
       startClipChant: startClipChant, visualChant: visualChant,
       registry: registry, takeLead: takeLead, tapGuard: tapGuard,
-      narration: narration });
+      narration: narration, bumpToken: deps.bumpToken });
     function loadEssential(wordObj, pos) {
     /* This subject's essential set for one encounter, as
      * the sound judge's probe (solve-sound-judge.js): every
