@@ -459,8 +459,14 @@ pending.push((async () => {
   const baseDone = played.length;
   keyByLetter(doc, 'a').click();
   await until(() => played.length > baseDone, 'the settled tap sounds');
-  ok(played[baseDone].endsWith('letter-sound-ah.mp3'),
-    'settled board: the finished board\u2019s key still speaks its letter\u2019s sound');
+  /* Re-pinned on purpose (Matt's device, 2027-01-01): the
+   * settled A key used to speak the standalone ah on a
+   * page teaching ay — the finished board now speaks the
+   * word's own sound for a letter of the word, the
+   * decoding keyboard's standing rule. The 2026-12-30
+   * ruling stands: the board keeps its voice. */
+  ok(played[baseDone].endsWith('letter-sound-ay.mp3'),
+    'settled board: the finished board\u2019s A key speaks its sound in this word (ay in CAKE)');
   eq(doc.querySelector('.wq-preview-letter'), null,
     'settled board: no preview stands on a finished board');
   ok(!played.some((p) => p.indexOf('device:') === 0),

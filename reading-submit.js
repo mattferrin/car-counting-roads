@@ -309,7 +309,21 @@
       var cur = deps.cur();
       if (btn.disabled || !cur) return;
       if (cur.complete) {
-        deps.speakSound(deps.letterSound(letter));
+        /* The settled board keeps its voice (Matt,
+         * 2026-12-30) — and speaks with the page's own
+         * sounds: a letter that belongs to the finished
+         * word speaks its sound IN THIS WORD (the A of
+         * CAKE says ay here, exactly as it did during the
+         * exercise — Matt's device, 2027-01-01: the key
+         * said the standalone ah on a page teaching ay),
+         * and any other letter speaks its canonical
+         * letter sound. The decoding keyboard's taps
+         * already follow this one rule at every state. */
+        var wu = null;
+        cur.word.units.forEach(function (u) {
+          if (u.g === letter && !wu) wu = u;
+        });
+        deps.speakSound(wu ? wu.sound : deps.letterSound(letter));
         return;
       }
       if (cur.locked && cur.locked[letter]) {
