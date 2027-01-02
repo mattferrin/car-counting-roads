@@ -94,15 +94,18 @@ function advanceInfo(src) {
 const shapeHtml = read('shape-quest.html');
 const shapeScripts = ['profiles.js', 'word-quest-settings.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'shapes-bank.js', 'shapes-session.js', 'shapes-voices.js',
+  'shapes-bank.js', 'shapes-session.js', 'narration-hold.js', 'shapes-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
-  'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'quest-songs.js', 'quest-audio.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js',
+  'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
+  'celebration-fallback.js',
   'quest-celebration.js', 'quest-range.js', 'addition-engine.js',
   'cancellation-engine.js', 'quest-progression.js', 'power-of-ten.js',
   'quest-pattern-entry.js', 'solve-pattern-host.js', 'shape-quest-pattern.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'solve-framing.js',
-  'solve-session.js', 'counting-transport.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
+  'solve-session.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js', 'solve-submit-ledger.js', 'reading-submit.js',
   'solve-stage.js', 'shape-stage.js', 'shape-quest.js',
   /* The page's seasonal stack, in its page order (2026-12-31):
    * the pattern palette's atomic-reveal gate settles on the
@@ -170,7 +173,7 @@ async function doorContract() {
   eq(w.SolveSession.advanceFrom('shapes',
     { page: 'shape-quest.html', theme: 'cars', snapshot: null }), true,
     'door: the shapes advance forwards');
-  eq(w.__solveForward, 'addition-quest.html?theme=cars',
+  eq(w.__solveForward, 'addition-quest.html',
     'door: the forward target is the plan\u2019s math page, not the caller\u2019s');
   eq(JSON.parse(w.sessionStorage.getItem(PLAN_KEY)).mathPage,
     'addition-quest.html',
@@ -184,7 +187,7 @@ async function doorContract() {
   eq(w.SolveSession.advanceFrom('numbers',
     { page: 'cancellation-quest.html', theme: 'cars' }), true,
     'door: the numbers advance forwards');
-  eq(w.__solveForward, 'count-quest.html?theme=cars',
+  eq(w.__solveForward, 'count-quest.html',
     'door: the numbers advance hands off to the counting turn');
   eq(JSON.parse(w.sessionStorage.getItem(PLAN_KEY)).mathPage,
     'cancellation-quest.html',
@@ -242,7 +245,7 @@ async function exitDrive() {
   const sessionBefore = dom.window.sessionStorage.getItem(sessionKey(dom));
   doc.getElementById('new-mystery').click();
   await settle();
-  eq(dom.window.__solveForward, 'addition-quest.html?theme=cars',
+  eq(dom.window.__solveForward, 'addition-quest.html',
     'exit: the pattern-visit exit hands off to the numbers turn\u2019s page');
   const after = JSON.parse(dom.window.sessionStorage.getItem(PLAN_KEY));
   eq(after.mathPage, 'addition-quest.html',

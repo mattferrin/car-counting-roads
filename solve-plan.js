@@ -125,8 +125,7 @@
   function route(c, plan, subject, info, deal) {
     if (deal.subject !== subject) {
       var arrival = c.arrivals[deal.subject];
-      c.navigate(arrival ? arrival[1](plan)
-        : plan.mathPage + '?theme=' + plan.theme);
+      c.navigate(arrival ? arrival[1](plan) : plan.mathPage);
       return true;
     }
     var playedMode = subject === 'words' ? (info.wordMode || plan.wordMode)
@@ -148,7 +147,8 @@
     settleServed(plan, planner, subject, info.served);
     if (info.page) plan.mathPage = info.page;
     if (info.theme) {
-      plan.theme = info.theme === 'mermaids' ? 'mermaids' : 'cars';
+      plan.theme = (info.theme === 'mermaids' || info.theme === 'cars')
+        ? info.theme : plan.theme;
     }
     c.storeSnapshot(plan, subject, info.snapshot);
     var deal = planner.deal();

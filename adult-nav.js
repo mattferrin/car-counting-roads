@@ -200,36 +200,37 @@
     catch (e) { return false; }
   }
 
-  /* The current world, for the Back control's face and artwork.
-   * Pages that play carry it on <body data-theme>; the standalone
-   * privacy page resolves it the same way the gate does (saved
-   * world, else the personalized profile's world). */
+  /* The current world, for the Back control's face and artwork:
+   * the resolver's verdict (window.__theme, mirrored on <body
+   * data-theme>) on pages that play; the standalone privacy page
+   * has no resolver and reads the parent configuration — the same
+   * single source — directly. No world means NO artwork, never a silent default. */
   function currentTheme() {
-    var theme = document.body && document.body.dataset.theme;
-    if (theme === 'cars' || theme === 'mermaids') return theme;
+    var t = (typeof window !== 'undefined' && window.__theme) ||
+      (document.body && document.body.dataset.theme);
+    if (t === 'cars' || t === 'mermaids') return t;
     try {
       var config = JSON.parse(localStorage.getItem(
         'quest-config:' + environment() + ':' + profile()) || 'null');
-      if (config && (config.theme === 'cars' ||
-          config.theme === 'mermaids')) return config.theme;
+      if (config && (config.theme === 'cars' || config.theme === 'mermaids')) return config.theme;
     } catch (e) {}
-    return 'cars';
+    return null;
   }
 
-  /* The actual themed artwork: the gold car symbol every game page
-   * defines, or the mermaid image — Classic E, the only mermaid. */
+  /* The themed artwork, from the current world's bundle navArt
+   * role (kind + ref): the bundle — never this file — says which
+   * element kind each world's art is. */
   function artwork() {
     var span = document.createElement('span');
     span.className = 'adult-back-art';
     span.setAttribute('aria-hidden', 'true');
-    if (currentTheme() === 'mermaids') {
+    var b = window.ThemeRuntime && window.ThemeRuntime.bundleFor(currentTheme());
+    var art = b ? b.navArt : null;
+    if (art && art.kind === 'img') {
       var img = document.createElement('img');
-      img.alt = '';
-      img.src = 'art/classic-e-mermaid.png';
-      span.appendChild(img);
-    } else {
-      span.innerHTML = '<svg viewBox="0 0 44 26" aria-hidden="true">' +
-        '<use href="#car-gold"/></svg>';
+      img.alt = ''; img.src = art.ref; span.appendChild(img);
+    } else if (art && art.kind === 'use') {
+      span.innerHTML = '<svg viewBox="' + (art.viewBox || '') + '" aria-hidden="true"><use href="' + art.ref + '"/></svg>';
     }
     return span;
   }
@@ -569,9 +570,8 @@
      * bottom, keeping the allowlisted return hrefs exactly as the
      * page's own routing set them. */
     if (standaloneReturns.length && !privacyLinks.length) {
-      if (!document.body.dataset.theme) {
-        document.body.dataset.theme = currentTheme();
-      }
+      var theme = currentTheme();
+      if (theme && !document.body.dataset.theme) document.body.dataset.theme = theme;
       standaloneReturns.forEach(function (link) {
         link.classList.add('adult-back');
         if (link.closest('main') &&

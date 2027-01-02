@@ -28,13 +28,13 @@ const ok = (v, m) => { assert.ok(v, m); checks++; };
 /* ---- pure link format ---- */
 {
   deep(QP.parseFragment('#v=1&kind=planner&op=add'),
-    { kind: 'planner', operation: 'addition', range: null, seed: 1, theme: null, stage: 'lesson' },
+    { kind: 'planner', operation: 'addition', range: null, seed: 1, stage: 'lesson' },
     'parse planner-add (the lesson stage is the default)');
   deep(QP.parseFragment('#v=1&kind=planner&op=sub&stage=pair'),
-    { kind: 'planner', operation: 'cancellation', range: null, seed: 1, theme: null, stage: 'pair' },
+    { kind: 'planner', operation: 'cancellation', range: null, seed: 1, stage: 'pair' },
     'parse planner-sub with the pair stage');
   deep(QP.parseFragment('#v=1&stage=due&kind=planner&op=add'),
-    { kind: 'planner', operation: 'addition', range: null, seed: 1, theme: null, stage: 'due' },
+    { kind: 'planner', operation: 'addition', range: null, seed: 1, stage: 'due' },
     'planner stage is honoured whatever order the keys arrive in');
   eq(QP.parseFragment('#v=1&kind=planner'), null, 'planner without op rejected');
   eq(QP.parseFragment('#v=1&kind=planner&op=add&stage=stash'), null,

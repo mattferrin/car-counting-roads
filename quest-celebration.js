@@ -28,108 +28,33 @@
    * speed-puff trail behind, a flag is a destination, bubbles and
    * coins rise/emerge, sparkles burst, a glowing star glows
    * behind, a shell/heart/gem is a prop the actor plays to. */
-  var ACTORS = [
-    /* cars theme */
-    { id: 'truck', theme: 'cars', art: 'truck', kind: 'vehicle', label: 'monster truck',
-      secondaries: [
-        { art: 'worlds/speed-puff', role: 'trail' },
-        { art: 'worlds/flag', role: 'destination' },
-        { art: 'celebrations/sparkles', role: 'burst' },
-        { art: 'celebrations/burst', role: 'burst' }],
-      dances: ['wheelie', 'bounce', 'dash', 'hop', 'wiggle'],
-      personalities: ['playful', 'bouncy', 'adventurous'] },
-    { id: 'car', theme: 'cars', art: 'worlds/car', kind: 'vehicle', label: 'car',
-      secondaries: [
-        { art: 'worlds/speed-puff', role: 'trail' },
-        { art: 'worlds/flag', role: 'destination' },
-        { art: 'celebrations/star', role: 'prop' },
-        { art: 'celebrations/sparkles', role: 'burst' }],
-      dances: ['dash', 'bounce', 'sway', 'hop', 'duet'],
-      personalities: ['playful', 'bouncy', 'triumphant'] },
-    { id: 'taxi', theme: 'cars', art: 'worlds/taxi', kind: 'vehicle', label: 'taxi',
-      secondaries: [
-        { art: 'worlds/speed-puff', role: 'trail' },
-        { art: 'worlds/flag', role: 'destination' },
-        { art: 'celebrations/sparkles', role: 'burst' },
-        { art: 'celebrations/coin', role: 'emerge' }],
-      dances: ['dash', 'sway', 'bounce', 'wiggle', 'duet'],
-      personalities: ['playful', 'bouncy', 'triumphant'] },
-    { id: 'rocket', theme: 'cars', art: 'worlds/rocket', kind: 'sky', label: 'rocket',
-      secondaries: [
-        { art: 'worlds/flame', role: 'trail' },
-        { art: 'celebrations/glowing-star', role: 'glow' },
-        { art: 'celebrations/sparkles', role: 'burst' },
-        { art: 'celebrations/burst', role: 'burst' }],
-      dances: ['launch', 'float', 'spin', 'sway'],
-      personalities: ['adventurous', 'triumphant', 'magical'] },
-    /* mermaids theme */
-    { id: 'dolphin', theme: 'mermaids', art: 'worlds/dolphin', kind: 'water', label: 'dolphin',
-      secondaries: [
-        { art: 'worlds/water', role: 'trail' },
-        { art: 'worlds/bubbles', role: 'rise' },
-        { art: 'worlds/shell', role: 'prop' },
-        { art: 'celebrations/sparkles', role: 'burst' }],
-      dances: ['leap', 'glide', 'spin', 'bounce', 'duet'],
-      personalities: ['playful', 'gentle', 'bouncy'] },
-    { id: 'whale', theme: 'mermaids', art: 'worlds/whale', kind: 'water', label: 'whale',
-      secondaries: [
-        { art: 'worlds/bubbles', role: 'rise' },
-        { art: 'worlds/water', role: 'trail' },
-        { art: 'celebrations/star', role: 'prop' },
-        { art: 'celebrations/heart', role: 'prop' }],
-      dances: ['glide', 'sway', 'float', 'bounce'],
-      personalities: ['gentle', 'magical', 'playful'] },
-    { id: 'octopus', theme: 'mermaids', art: 'worlds/octopus', kind: 'water', label: 'octopus',
-      secondaries: [
-        { art: 'worlds/shell', role: 'prop' },
-        { art: 'worlds/bubbles', role: 'rise' },
-        { art: 'celebrations/gem', role: 'prop' },
-        { art: 'celebrations/heart', role: 'prop' }],
-      dances: ['wiggle', 'sway', 'bounce', 'spin', 'duet'],
-      personalities: ['playful', 'bouncy', 'gentle'] },
-    { id: 'mermaid', theme: 'mermaids', art: 'mermaid', kind: 'water', label: 'mermaid',
-      secondaries: [
-        { art: 'worlds/bubbles', role: 'rise' },
-        { art: 'worlds/shell', role: 'prop' },
-        { art: 'celebrations/sparkles', role: 'burst' },
-        { art: 'celebrations/gem', role: 'prop' }],
-      dances: ['glide', 'sway', 'spin', 'leap', 'duet'],
-      personalities: ['gentle', 'magical', 'playful'] },
-    /* theme-neutral treasures, at home in both worlds */
-    { id: 'chest', theme: 'both', art: 'celebrations/treasure-chest-closed', kind: 'treasure', label: 'treasure chest',
-      secondaries: [
-        { art: 'celebrations/coin', role: 'emerge' },
-        { art: 'celebrations/gem', role: 'emerge' },
-        { art: 'celebrations/sparkles', role: 'burst' },
-        { art: 'celebrations/glowing-star', role: 'glow' },
-        { art: 'celebrations/money-bag', role: 'prop' }],
-      dances: ['bounce', 'wiggle', 'hop', 'duet', 'spin'],
-      personalities: ['triumphant', 'magical', 'playful'] },
-    { id: 'star', theme: 'both', art: 'celebrations/star', kind: 'sky', label: 'smiling star',
-      secondaries: [
-        { art: 'celebrations/sparkles', role: 'burst' },
-        { art: 'celebrations/heart', role: 'prop' },
-        { art: 'celebrations/party', role: 'burst' },
-        { art: 'celebrations/glowing-star', role: 'glow' }],
-      dances: ['spin', 'bounce', 'float', 'sway', 'hop'],
-      personalities: ['magical', 'playful', 'gentle'] },
-    { id: 'gem', theme: 'both', art: 'celebrations/gem', kind: 'treasure', label: 'gem',
-      secondaries: [
-        { art: 'celebrations/sparkles', role: 'burst' },
-        { art: 'celebrations/glowing-star', role: 'glow' },
-        { art: 'celebrations/coin', role: 'prop' },
-        { art: 'celebrations/heart', role: 'prop' }],
-      dances: ['float', 'spin', 'bounce', 'sway'],
-      personalities: ['magical', 'gentle', 'triumphant'] },
-    { id: 'party', theme: 'both', art: 'celebrations/party', kind: 'sky', label: 'party popper',
-      secondaries: [
-        { art: 'celebrations/sparkles', role: 'burst' },
-        { art: 'celebrations/burst', role: 'burst' },
-        { art: 'celebrations/star', role: 'prop' },
-        { art: 'celebrations/heart', role: 'prop' }],
-      dances: ['bounce', 'wiggle', 'hop', 'spin'],
-      personalities: ['playful', 'bouncy', 'triumphant'] }
-  ];
+  /* The actor table is bundle data now (theme-consistency
+   * redesign, 2027-01-01): each world's bundle carries its own
+   * actors (theme-bundle-cars.js / theme-bundle-mermaids.js)
+   * and theme-bundle-shared.js the treasures at home in both;
+   * ThemeRuntime tags each with its world, exactly the
+   * membership this table used to declare inline. */
+  /* Built lazily on first use, not at load: harness boots eval
+   * this file in varying orders, and an empty table captured at
+   * load would silently empty every celebration. */
+  var ACTORS = null;
+  function actors() {
+    if (!ACTORS) {
+      /* Node realm (suites require this file directly): pull the
+       * bundle stack — it registers on the same root. Browser
+       * pages load the bundles before this file. */
+      if (!root.ThemeRuntime && typeof require === 'function') {
+        try {
+          require('./theme-bundle-cars.js');
+          require('./theme-bundle-mermaids.js');
+          require('./theme-bundle-shared.js');
+          require('./theme-runtime.js');
+        } catch (e) {}
+      }
+      ACTORS = root.ThemeRuntime ? root.ThemeRuntime.allActors() : [];
+    }
+    return ACTORS;
+  }
 
   /* Dance vocabulary. `rhythm` is the musical family the dance
    * moves to; `beats` are the expressive accents (fractions of
@@ -206,8 +131,19 @@
       cadence: [2, 4, 7, 9] }
   ];
 
+  /* The world a celebration paints for: the caller's declared
+   * world when it is one, otherwise the resolver's verdict for
+   * this page — never a silent cars for an undeclared world
+   * (theme-consistency redesign). */
+  function resolvedTheme(opts) {
+    var t = opts && opts.theme;
+    if (t === 'mermaids' || t === 'cars') return t;
+    var rt = root.ThemeRuntime;
+    return rt && rt.theme() ? rt.theme() : 'cars';
+  }
   function actorById(id) {
-    for (var i = 0; i < ACTORS.length; i++) if (ACTORS[i].id === id) return ACTORS[i];
+    var all = actors();
+    for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
     return null;
   }
   function motifById(id) {
@@ -215,7 +151,7 @@
     return null;
   }
   function actorsForTheme(theme) {
-    return ACTORS.filter(function (a) { return a.theme === theme || a.theme === 'both'; });
+    return actors().filter(function (a) { return a.theme === theme || a.theme === 'both'; });
   }
   function motifsFor(dance, personalities) {
     var rhythm = DANCES[dance] && DANCES[dance].rhythm;
@@ -276,7 +212,7 @@
    * the preview fixture enumerates exactly this list. */
   function allCompositions() {
     var out = [];
-    ACTORS.forEach(function (actor) {
+    actors().forEach(function (actor) {
       actor.secondaries.forEach(function (sec) {
         actor.dances.forEach(function (dance) {
           out.push({ actor: actor.id, theme: actor.theme, secondary: sec.art,
@@ -340,7 +276,7 @@
 
     function next(theme, opts) {
       opts = opts || {};
-      theme = theme === 'mermaids' ? 'mermaids' : 'cars';
+      theme = resolvedTheme({ theme: theme });
       var actor, secondary, dance;
       if (!seenTheme[theme] && !opts.skipFirstDelight) {
         /* A particularly delightful discovery, early — the
@@ -900,7 +836,15 @@
    * singInvite() is inert, and a press settles a standing
    * invitation. What a press DOES stays each surface's own,
    * behind the facade: start is the surface's fresh start
-   * (a new claim, position zero), stop its own fade. */
+   * (a new claim, position zero), stop its own fade. One
+   * press behaviour IS the component's own, on every
+   * surface: a start first stops the owner's speech
+   * (opts.stopSpeech, where the owner has a speech door) —
+   * Sing and Hear again cancel each other (Matt,
+   * 2027-01-01), so the song never starts over a sounding
+   * question; the mirror direction (a Hear again replay
+   * fading the songs) is the speech side's own begin duty,
+   * through the celebration binding's fadeMusic. */
   function singIconHtml() {
     var LT = root.LittleTreasures;
     return LT && LT.has && LT.has('controls/sing-quiet')
@@ -917,6 +861,25 @@
     function probe(fn) {
       try { return !!fn(); } catch (e) { return false; }
     }
+    /* A start preempts the owner's speech (Matt, 2027-01-01:
+     * Sing and Hear again cancel each other — the song a
+     * child asks for never starts over a sounding question,
+     * exactly as a Hear again replay fades the songs through
+     * the celebration binding's fadeMusic). The stop rides
+     * the owner's own relay (opts.stopSpeech: the page's one
+     * speech stopper), the same relay shape as the unmute
+     * door; a surface with no speech door (the arithmetic
+     * lesson seats) passes none and starts as before, and a
+     * stop with nothing sounding is the owner's no-op.
+     * Every start runs through here — the direct press and
+     * the muted press's armed start alike — so no start
+     * path can skip the preemption. */
+    function startSong() {
+      if (opts.stopSpeech) {
+        try { opts.stopSpeech(); } catch (e) { /* the stop never breaks the start */ }
+      }
+      if (song.start) song.start();
+    }
     var pendingStartUntil = 0;
     /* A muted tap armed a start (pendingStartUntil):
      * if the state healed inside the window, sing from
@@ -928,7 +891,7 @@
       if (s.singing) { pendingStartUntil = 0; return s; }
       if (!s.muted && Date.now() <= pendingStartUntil) {
         pendingStartUntil = 0;
-        if (song.start) song.start();
+        startSong();
         s.singing = probe(function () {
           return song.playing && song.playing();
         });
@@ -987,7 +950,7 @@
          * refresh() sings if the state heals in window. */
         if (opts.unmute) opts.unmute();
         pendingStartUntil = Date.now() + 4000;
-      } else if (song.start) song.start();
+      } else startSong();
       refresh();
     }
     btn.addEventListener('click', onSingClick);
@@ -1036,15 +999,18 @@
     return null;
   }
   /* ---------------- stage rendering ---------------- */
+  var _bundles = root.ThemeBundles || {};
+  var _carsSymTens = (_bundles.cars && _bundles.cars.symTens) || {};
+  var _mermaidsSymOnes = (_bundles.mermaids && _bundles.mermaids.symOnes) || {};
   var TRUCK = '<svg viewBox="0 0 90 60" width="90" height="60" focusable="false" aria-hidden="true">' +
-    '<use href="#car-gold" x="2" y="0" width="86" height="51"></use>' +
+    '<use href="#' + _carsSymTens.id + '" x="2" y="0" width="86" height="51"></use>' +
     '<path d="M24 44 H66" stroke="#433257" stroke-width="8"></path>' +
     '<circle cx="24" cy="44" r="14" fill="#212934" stroke="#654f69" stroke-width="3"></circle>' +
     '<circle cx="66" cy="44" r="14" fill="#212934" stroke="#654f69" stroke-width="3"></circle>' +
     '<circle cx="24" cy="44" r="5" fill="#c7dcf8"></circle>' +
     '<circle cx="66" cy="44" r="5" fill="#c7dcf8"></circle></svg>';
   var MERMAID = '<svg viewBox="0 0 460 266" width="104" height="60" focusable="false" aria-hidden="true">' +
-    '<use href="#mermaid-teal"></use></svg>';
+    '<use href="#' + _mermaidsSymOnes.id + '"></use></svg>';
 
   /* Registry membership is not proof of artwork (see
    * elementArtResolves in the controller): prefer the
@@ -1190,7 +1156,7 @@
     stage.className = 'qc-stage qc-pattern-stage qc-pattern-' + phase +
       (cells >= 13 ? ' qc-pattern-cells-13'
         : cells >= 9 ? ' qc-pattern-cells-9' : '') +
-      ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
+      ' qc-theme-' + resolvedTheme(opts) +
       (opts.still ? ' qc-still' : '');
     stage.dataset.patternStage = 'true';
     stage.dataset.patternPhase = phase;
@@ -1287,7 +1253,7 @@
     stage.className = 'qc-stage qc-pattern-stage qc-pattern-play-stage' +
       (cells >= 13 ? ' qc-pattern-cells-13'
         : cells >= 9 ? ' qc-pattern-cells-9' : '') +
-      ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
+      ' qc-theme-' + resolvedTheme(opts) +
       (opts.still ? ' qc-still' : '');
     stage.dataset.patternPlay = 'true';
     stage.dataset.patternPlayCore = core.join(',');
@@ -1390,7 +1356,7 @@
         (achievement.completion ? 1 : 0) + (stamp ? 1 : 0) > 6;
     }
     el.className = 'qc-stage qc-static-fallback qc-fallback-celebration' +
-      ' qc-theme-' + (opts.theme === 'mermaids' ? 'mermaids' : 'cars') +
+      ' qc-theme-' + resolvedTheme(opts) +
       (wide ? ' qc-fallback-wide' : '') +
       (opts.still ? ' qc-fallback-still qc-still' : '');
     el.setAttribute('role', 'status');
@@ -1748,6 +1714,14 @@
         unmute: function () {
           try { if (hooks.singUnmute) hooks.singUnmute(); }
           catch (e) { /* the door's own contract decides */ }
+        },
+        /* The start's speech preemption (Matt, 2027-01-01):
+         * the owner's one speech stopper, relayed beside
+         * the unmute door — a party Sing start silences a
+         * sounding Hear again replay before the song. */
+        stopSpeech: function () {
+          try { if (hooks.singStopSpeech) hooks.singStopSpeech(); }
+          catch (e) { /* the stop never breaks the start */ }
         },
         active: function () {
           return !!stage &&
@@ -2498,7 +2472,7 @@
        * committed, the Pattern Play bonus otherwise). */
       if (opts.patternPlay && opts.patternPlay.core &&
           opts.patternPlay.core.length) {
-        var ppTheme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
+        var ppTheme = resolvedTheme(opts);
         lastAchievement = opts.achievement || null;
         var ppMotif = (opts.replay && lastDraw && lastDraw.motif)
           ? lastDraw.motif
@@ -2568,7 +2542,7 @@
           (opts.achievement.completion || opts.achievement.discovery)) {
         var pCompletion = opts.achievement.completion;
         var pSubject = pCompletion || opts.achievement.discovery;
-        var pTheme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
+        var pTheme = resolvedTheme(opts);
         lastAchievement = opts.achievement;
         /* Discovery is gentler than completion: magical/gentle
          * motif even when the caller asked for triumphant (the
@@ -2623,7 +2597,7 @@
           });
         return current;
       }
-      var theme = opts.theme === 'mermaids' ? 'mermaids' : 'cars';
+      var theme = resolvedTheme(opts);
       lastAchievement = opts.achievement || null;
       var composition = (opts.replay && lastDraw && lastDraw.composition)
         ? lastDraw.composition
@@ -2946,7 +2920,8 @@
   }
 
   var api = {
-    ACTORS: ACTORS, DANCES: DANCES, MOTIFS: MOTIFS,
+    get ACTORS() { return actors(); },
+    DANCES: DANCES, MOTIFS: MOTIFS,
     actorById: actorById, motifById: motifById,
     actorsForTheme: actorsForTheme, motifsFor: motifsFor,
     motifBeats: motifBeats, motifDurationMs: motifDurationMs,
@@ -2976,4 +2951,4 @@
   };
   root.QuestCelebration = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-})(typeof self !== 'undefined' ? self : this);
+})(typeof window === 'undefined' ? globalThis : window);

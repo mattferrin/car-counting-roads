@@ -28,7 +28,7 @@
  * reads no other shared module — only DOM/window globals and,
  * for the four functions that touched live controller state,
  * deps accessors in the QuestAudio/WinSequence pattern
- * (themeLeftSym for badgeIconHtml, groupRows for badgeHtml,
+ * (themeLeftSymDatum for badgeIconHtml, groupRows for badgeHtml,
  * captionBar for setCaption, lastUserScrollAt for
  * userScrolledRecently). That is the answer to the load-order
  * risk of a shared leaf module: a failure here could break both
@@ -108,11 +108,16 @@
     /* One icon of the theme's primary (left-side) object — the blue car /
      * teal mermaid — reusing the existing SVG symbols, never emoji. */
     function badgeIconHtml(sizePx) {
-      var sym = deps.themeLeftSym();
-      var wide = sym.indexOf('mermaid') === 0;
-      var vb = wide ? '0 0 460 266' : '0 0 44 26';
-      var h = Math.max(2, Math.round(sizePx * (wide ? 266 / 460 : 26 / 44)));
-      return '<svg viewBox="' + vb + '" width="' + sizePx + '" height="' + h + '" aria-hidden="true"><use href="#' + sym + '"></use></svg>';
+      /* The symbol datum (id + viewBox) for the ones role comes
+       * from the theme bundle through the dep; the aspect is the
+       * datum's own, never inferred from a symbol's name
+       * (theme-consistency redesign). */
+      var datum = deps.themeLeftSymDatum ? deps.themeLeftSymDatum() : null;
+      if (!datum) return '';
+      var parts = String(datum.viewBox || '').split(/\s+/).map(Number);
+      var ratio = parts.length === 4 && parts[2] > 0 ? parts[3] / parts[2] : 1;
+      var h = Math.max(2, Math.round(sizePx * ratio));
+      return '<svg viewBox="' + datum.viewBox + '" width="' + sizePx + '" height="' + h + '" aria-hidden="true"><use href="#' + datum.id + '"></use></svg>';
     }
 
     /* Icon size for one badge row of n icons: the row budget is 62px

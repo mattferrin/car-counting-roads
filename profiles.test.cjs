@@ -80,7 +80,7 @@ checks++;
     removeItem: k => testStore.delete(k)
   };
   const testCfg = P.loadConfig('/test/games.html', testStorage).config;
-  assert.equal(testCfg.theme, 'cars', 'no migration into the test environment');
+  assert.equal(testCfg.theme, null, 'no migration into the test environment (and the default world is unset — no silent cars)');
   assert(!testStore.has('quest-config:/test/:default'), 'test key untouched by migration');
 }
 checks++;

@@ -35,13 +35,14 @@
  * starts), so the guard was always true; the shared body reads
  * the slot through its getter, which is the same test.
  *
- * Behaviour is the verbatim pre-extraction behaviour: same
- * theme-only URL choice, same gate release discipline, same
- * preload honesty rules. One declared change since (2026-12-29,
- * theme alignment): parseParams, when the URL carries no valid
- * theme and the quest has no stored session theme, now falls
- * back to the parent configuration's world — a fresh direct
- * arrival on a Mermaids profile no longer lands in Cars. A change here lands in both quests
+ * Behaviour is the verbatim pre-extraction behaviour, with
+ * the gate release discipline and preload honesty rules
+ * unchanged. One declared change since (2027-01-01,
+ * theme-consistency redesign): theme resolution left this file
+ * entirely — parseParams no longer reads ?theme= or the stored
+ * session theme; a journey receives the resolver's world
+ * (window.__theme, from the parent configuration) at begin(),
+ * and syncUrl no longer writes ?theme= into the URL. A change here lands in both quests
  * at once; the twin-parity registry declares these functions
  * shared (hash-pinned in quest-boot.js) and its suite fails
  * if a controller re-introduces a private copy of any of them.
@@ -60,41 +61,28 @@
     }
 
     function parseParams() {
-      /* Theme is the only URL entry choice. Parent configuration
-       * (operations, modes, independent answers, starting range)
-       * comes only from the landing page's stored configuration;
-       * level/a/b/powerProblem and any other URL values are ignored. */
-      var q = new URLSearchParams(location.search);
-      var t = q.get('theme');
-      if (deps.themes[t]) deps.setTheme(t);
-      else {
-        /* No valid entry choice: the quest's stored session
-         * theme (this journey's world, written by setTheme)
-         * stands first; behind it, the parent configuration's
-         * world — the same record the first-paint script read —
-         * themes a fresh arrival that has no session yet, so a
-         * direct landing on a Mermaids profile no longer falls
-         * back to Cars. */
-        var stored = deps.read('theme', null);
-        if (deps.themes[stored]) deps.setTheme(stored);
-        else {
-          var cfgTheme = null;
-          try {
-            var loaded = window.QuestProfiles && window.QuestProfiles.loadConfig
-              ? window.QuestProfiles.loadConfig(location.pathname) : null;
-            if (loaded && loaded.config && deps.themes[loaded.config.theme]) {
-              cfgTheme = loaded.config.theme;
-            }
-          } catch (e) {}
-          deps.setTheme(cfgTheme || 'cars');
-        }
+      /* Theme is NOT a URL entry choice any more
+       * (theme-consistency redesign, 2027-01-01): ?theme= is
+       * ignored entirely, and the quest's stored session theme
+       * is deleted as a resolution input. A journey receives its
+       * world from the theme resolver — the parent
+       * configuration's theme, resolved at first paint into
+       * window.__theme — here, at begin(). Mid-journey continuity
+       * is the controller's live theme slot (presentation state),
+       * never a storage source for a new arrival. When no world
+       * is resolved the resolver has already forwarded to the
+       * gate, and boot simply leaves the slot untouched. */
+      if (window.__theme && deps.themes[window.__theme]) {
+        deps.setTheme(window.__theme);
       }
-      if (!deps.themes[deps.getTheme()]) deps.setTheme('cars');
       return null;
     }
 
     function syncUrl() {
-      var q = '?theme=' + deps.getTheme() + (deps.getInverse() ? deps.getInverse().query : '');
+      /* The URL carries no theme (theme-consistency redesign):
+       * the world is the parent configuration's, never an
+       * entry choice a link can carry. */
+      var q = deps.getInverse() ? deps.getInverse().query : '';
       var powerStage = deps.getPowerChallenge() ? 'challenge' : deps.getPowerFollowUp() ? 'follow-up' : null;
       try { history.replaceState(powerStage ? { powerStage: powerStage } : null, '', q); } catch (e) {}
     }

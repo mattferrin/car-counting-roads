@@ -970,26 +970,47 @@
     el.textContent = operationGlyph(operation);
     el.dataset.operation = operation === 'addition' ? 'addition' : 'subtraction';
   }
-  function paintObject(obj, sym, emoji) {
+  /* Paint one countable object by ROLE KEY ('ones' | 'tens' |
+   * 'accent'), never by symbol id (theme-consistency redesign):
+   * the symbol and its viewBox are the current world's bundle
+   * data for the role, so a painter can neither name nor show
+   * another world's object, and no viewBox is inferred from a
+   * symbol's name. */
+  function themeRuntime() {
+    var g = typeof self !== 'undefined' ? self
+      : (typeof globalThis !== 'undefined' ? globalThis : {});
+    return g.ThemeRuntime || null;
+  }
+  function paintObject(obj, role, emoji) {
     obj.classList.toggle('emoji', !!emoji);
     if (emoji) obj.textContent = emoji;
-    else obj.innerHTML = '<svg viewBox="' + (sym.indexOf('mermaid') === 0 ? '0 0 460 266' : '0 0 44 26') + '" aria-hidden="true"><use href="#' + sym + '"></use></svg>';
+    else {
+      var rt = themeRuntime();
+      var sym = rt ? rt.sym(role) : null;
+      obj.innerHTML = sym
+        ? '<svg viewBox="' + sym.viewBox + '" aria-hidden="true"><use href="#' + sym.id + '"></use></svg>'
+        : '';
+    }
   }
-  function buildGrid(grid, ids, sym, emoji) {
+  function buildGrid(grid, ids, role, emoji) {
     // Initialization only. Moves and operation switches reconcile existing nodes.
     grid.innerHTML = '';
     ids.forEach(function(id) {
       var obj = grid.ownerDocument.createElement('span');
       obj.className = 'obj'; obj.dataset.id = id;
-      paintObject(obj, sym, emoji);
+      paintObject(obj, role, emoji);
       grid.appendChild(obj);
     });
   }
 
-  var SCENE_SVG = {
-    cars: '<svg class="scene" viewBox="0 0 162 220" preserveAspectRatio="none" aria-hidden="true"><path d="M81 0 C 30 45 140 80 81 120 C 30 155 120 185 81 220" fill="none" stroke="#e8c98a" stroke-width="14" stroke-linecap="round" opacity="0.55"/><path d="M81 0 C 30 45 140 80 81 120 C 30 155 120 185 81 220" fill="none" stroke="#d9b36c" stroke-width="2" stroke-dasharray="7 9" opacity="0.7"/><g fill="#ff8fb3"><circle cx="12" cy="96" r="3"/><circle cx="150" cy="70" r="3"/><circle cx="140" cy="150" r="3"/></g><g fill="#fff"><circle cx="12" cy="96" r="1.2"/><circle cx="150" cy="70" r="1.2"/><circle cx="140" cy="150" r="1.2"/></g><g fill="#7fc96b"><circle cx="24" cy="130" r="3"/><circle cx="138" cy="104" r="3"/></g></svg>',
-    mermaids: '<svg class="scene" viewBox="0 0 162 220" preserveAspectRatio="none" aria-hidden="true"><g stroke="#d9bd7a" stroke-width="2" fill="none" opacity="0.8"><path d="M0 190 Q 40 182 81 190 T 162 190"/><path d="M0 200 Q 40 192 81 200 T 162 200"/><path d="M0 210 Q 40 202 81 210 T 162 210"/></g><g fill="#ffb3c8"><path d="M18 92 l3 6 6 1 -4 5 1 6 -6 -3 -6 3 1 -6 -4 -5 6 -1z"/><path d="M142 128 l3 6 6 1 -4 5 1 6 -6 -3 -6 3 1 -6 -4 -5 6 -1z"/></g><g fill="#fff" opacity="0.85"><circle cx="130" cy="60" r="3.5"/><circle cx="140" cy="78" r="2.5"/><circle cx="26" cy="150" r="3"/><circle cx="36" cy="166" r="2.2"/></g><g fill="#ff9a3d"><path d="M148 88 l2.5 5 5 1 -3.5 4 1 5 -5 -2.5 -5 2.5 1 -5 -3.5 -4 5 -1z"/></g><g fill="#e85a9b"><circle cx="14" cy="60" r="4"/><circle cx="14" cy="60" r="1.6" fill="#fff"/></g></svg>'
-  };
+  /* The panel scene is the current world's bundle scene role
+   * (theme-consistency redesign); the per-world SVG strings live
+   * in the bundle files, not here. */
+  function sceneSvg(theme) {
+    var rt = themeRuntime();
+    var b = rt ? rt.bundleFor(theme) : null;
+    return b ? b.scene : '';
+  }
   function paintGarageDecorations(grid, theme, rows, hundreds) {
     /* Retained decorations (Stage 2, 2026-12-31): the scene and
      * its bands are rebuilt only when the decoration set
@@ -1022,7 +1043,7 @@
     }
     if (current) return;
     standing.forEach(function(n) { n.remove(); });
-    var html = SCENE_SVG[theme];
+    var html = sceneSvg(theme);
     rows.forEach(function(entry) {
       var bandCls=entry.kind, row=entry.box;
       var boundaryCls = bandCls === 'empty' ? '' : ' group-boundary';

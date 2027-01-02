@@ -28,7 +28,7 @@ const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
   'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
+  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-guide.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
   'quest-celebration.js',
   'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-arrival.js', 'word-quest.js']
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
@@ -143,7 +143,7 @@ const pending = [];
       start() { if (this.onended) this.onended(); }, stop() {} };
   };
   for (const f of ['reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js',
-      'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js']) {
+      'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js']) {
     w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
   }
   const voices = w.ReadingVoices.create({
@@ -191,7 +191,7 @@ const pending = [];
         start() { if (this.onended) this.onended(); }, stop() {} };
     };
     for (const f of ['reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js',
-        'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js']) {
+        'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js']) {
       w2.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
     }
     const v2 = w2.ReadingVoices.create({
@@ -239,7 +239,7 @@ const pending = [];
         start() { if (this.onended) this.onended(); }, stop() {} };
     };
     for (const f of ['reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js',
-        'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js']) {
+        'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js']) {
       w2.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
     }
     const v2 = w2.ReadingVoices.create({

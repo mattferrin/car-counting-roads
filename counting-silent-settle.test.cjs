@@ -108,7 +108,7 @@ function bootChannel(fetchImpl) {
   w.fetch = fetchImpl || ((url) => Promise.resolve({ ok: true,
     arrayBuffer: () => Promise.resolve({ file: String(url) }) }));
   for (const f of ['counting-numbers.js', 'counting-bank.js',
-    'tap-speech-dedupe.js', 'counting-transport.js', 'counting-voices.js']) w.eval(read(f));
+    'tap-speech-dedupe.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js']) w.eval(read(f));
   const reports = [];
   let sounded = 0;
   let on = true;

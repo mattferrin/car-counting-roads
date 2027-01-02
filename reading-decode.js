@@ -215,6 +215,50 @@ function renderDecodeSlots() {
  * Shift/Caps keep their real places, free
  * to press; case play changes only the labels, never a sound;
  * the ✓ keeps its Enter seat, hidden until a preview arms it. */
+/* The pair's two letters for this board (extracted from
+ * buildDecodeKeyboard, 2027-01-02, at the size cap): the
+ * guide's current letter (the ring) and the just-tapped
+ * letter (the pop) while the guide leads; at the
+ * completion, the hold's letter keeps the ring — and,
+ * while the pulse is still inside its own duration, its
+ * pop, so both ends finish the pulse together. Other
+ * stages pair nothing. */
+function decodePairLetters() {
+  var pairLetter = null, pulseLetter = null;
+  if (S.cur().stage === 4 && !S.cur().done) {
+    if (S.cur().seq < S.cur().word.units.length) {
+      pairLetter = S.cur().word.units[decodeTargetPos()].g;
+    }
+    if (pairPulsePos >= 0 && S.cur().word.units[pairPulsePos]) {
+      pulseLetter = S.cur().word.units[pairPulsePos].g;
+    }
+  } else if (S.cur().stage === 4 && pairHoldPos >= 0 &&
+      S.cur().word.units[pairHoldPos]) {
+    pairLetter = S.cur().word.units[pairHoldPos].g;
+    if (pairPulseLive()) pulseLetter = pairLetter;
+  }
+  return { pairLetter: pairLetter, pulseLetter: pulseLetter };
+}
+
+/* One decoding key: a word letter wears the word face,
+ * the pair's letter the ring, the pulsed letter the pop.
+ * The letter rides in its own span so the trace can
+ * measure the glyph's real box and anchor to its edges. */
+function decodeKeyButton(g, rowStr, col, wordLetters, pairLetter, pulseLetter) {
+  var cls = 'wq-key-small';
+  if (wordLetters.indexOf(g) >= 0) cls += ' wq-key-word';
+  if (g === pairLetter) cls += ' wq-key-pair';
+  if (g === pulseLetter) cls += ' wq-pair-pulse';
+  var b = S.el('button', cls);
+  b.type = 'button';
+  b.appendChild(S.el('span', 'wq-key-glyph', S.displayCase(g)));
+  b.dataset.letter = g;
+  b.dataset.row = rowStr;
+  b.dataset.col = String(col);
+  b.addEventListener('click', function () { onDecodeKey(g); });
+  return b;
+}
+
 function buildDecodeKeyboard() {
   var kb = S.$('keyboard');
   ['caps-btn', 'shift-btn', 'wq-submit'].forEach(function (id) { kb.appendChild(S.$(id)); });
@@ -229,43 +273,15 @@ function buildDecodeKeyboard() {
    * just-tapped unit's, in the tap's own frame. Other
    * stages mark nothing: their pointing stays the trace
    * and the lit letter alone (the audit in the header). */
-  var pairLetter = null, pulseLetter = null;
-  if (S.cur().stage === 4 && !S.cur().done) {
-    if (S.cur().seq < S.cur().word.units.length) {
-      pairLetter = S.cur().word.units[decodeTargetPos()].g;
-    }
-    if (pairPulsePos >= 0 && S.cur().word.units[pairPulsePos]) {
-      pulseLetter = S.cur().word.units[pairPulsePos].g;
-    }
-  } else if (S.cur().stage === 4 && pairHoldPos >= 0 &&
-      S.cur().word.units[pairHoldPos]) {
-    /* The hold's key end: the final letter's key keeps the
-     * ring while its letter in the word keeps it, and —
-     * while the pulse is still inside its own duration —
-     * its pop, so both ends finish the pulse together. */
-    pairLetter = S.cur().word.units[pairHoldPos].g;
-    if (pairPulseLive()) pulseLetter = pairLetter;
-  }
+  var pair = decodePairLetters();
   S.W.ROWS.forEach(function (rowStr, r) {
     var rowEl = S.el('div', 'wq-krow');
     rowEl.dataset.row = rowStr;
     if (r === 1) rowEl.appendChild(S.$('caps-btn'));
     if (r === 2) rowEl.appendChild(S.$('shift-btn'));
     rowStr.split('').forEach(function (g, col) {
-      var cls = 'wq-key-small';
-      if (wordLetters.indexOf(g) >= 0) cls += ' wq-key-word';
-      if (g === pairLetter) cls += ' wq-key-pair';
-      if (g === pulseLetter) cls += ' wq-pair-pulse';
-      var b = S.el('button', cls);
-      b.type = 'button';
-      // The letter rides in its own span so the trace can
-      // measure the glyph's real box and anchor to its edges.
-      b.appendChild(S.el('span', 'wq-key-glyph', S.displayCase(g)));
-      b.dataset.letter = g;
-      b.dataset.row = rowStr;
-      b.dataset.col = String(col);
-      b.addEventListener('click', function () { onDecodeKey(g); });
-      rowEl.appendChild(b);
+      rowEl.appendChild(decodeKeyButton(g, rowStr, col,
+        wordLetters, pair.pairLetter, pair.pulseLetter));
     });
     if (r === 1) rowEl.appendChild(S.$('wq-submit'));
     kb.appendChild(rowEl);
@@ -371,11 +387,21 @@ function revealDecodeChoices() {
  * shadow, no animation — the pulse is the armed button's
  * invitation, and this mark invites nothing. It is pure
  * paint: aria-hidden, pointer-events none, never a control;
- * the chip remains the only thing a tap can land on. A
- * spent picture can never hold a preview, so the mark can
- * never land on one, and hearing a spent word — which sets
- * no preview — never moves it: the true choice keeps its
- * check, unmoved. */
+ * the chip remains the only thing a tap can land on. The
+ * LIVE mark can never land on a spent picture (a spent
+ * picture can never hold a preview), and hearing a spent
+ * word — which sets no preview — never moves it.
+ * The SETTLED mark (Matt's check-stays principle,
+ * 2027-01-01): a submitted pick KEEPS its check. The
+ * submit no longer consumes it — the derivation paints
+ * the same mark in its softened, greyed form under every
+ * chip the ledger has spent, and under the target once
+ * the encounter is done, so the pick that was made stays
+ * marked through the settled state in both outcomes —
+ * the spent choice that still speaks on a re-tap is
+ * still wearing its mark. The settled form is a dress,
+ * not a second signal: quieter, never the live statement
+ * and never the correct ring. */
 function paintPreview() {
   var c = S.cur();
   var id = c && !c.done && c.preview ? c.preview.id : null;
@@ -385,8 +411,16 @@ function paintPreview() {
     var slot = chip.parentElement ?
       chip.parentElement.querySelector('.wq-chip-mark-slot') : null;
     if (!slot) return;
-    if (chosen && !slot.firstChild) slot.appendChild(decodeMark());
-    if (!chosen && slot.firstChild) slot.textContent = '';
+    var settled = !chosen && !!c &&
+      (S.ledger().excluded(chip.dataset.word) ||
+        (c.done && chip.dataset.role === 'target'));
+    var want = chosen ? 'live' : (settled ? 'settled' : null);
+    var mark = slot.querySelector('.wq-chip-mark');
+    var has = mark ?
+      (mark.classList.contains('wq-chip-mark-settled') ? 'settled' : 'live') : null;
+    if (want === has) return;
+    slot.textContent = '';
+    if (want) slot.appendChild(decodeMark(want === 'settled'));
   });
 }
 
@@ -398,9 +432,10 @@ function paintPreview() {
  * Android/SVG rule). Same shape, deliberately plainer dress:
  * the shape carries "the check belongs to the chosen one";
  * the flatness carries "status, not a button". */
-function decodeMark() {
+function decodeMark(settled) {
   var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'wq-chip-mark');
+  svg.setAttribute('class',
+    settled ? 'wq-chip-mark wq-chip-mark-settled' : 'wq-chip-mark');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
   var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
@@ -436,11 +471,16 @@ function clearDecodePreview() {
 }
 
 /* The spent face, from the ledger at every render: a
- * wrong-submitted picture wears the locked face, never disabled. */
+ * wrong-submitted picture wears the locked face, never disabled.
+ * The mark derivation re-runs here too (pin 10's rule: every
+ * render of the choice row) — the submit door records the
+ * wrong before it calls this, so the pick's settled check
+ * lands in the submit's own frame, never a frame later. */
 function paintExcludedChips() {
   S.$('decode-choices').querySelectorAll('.wq-chip').forEach(function (chip) {
     chip.classList.toggle('wq-chip-locked', S.ledger().excluded(chip.dataset.word));
   });
+  paintPreview();
 }
 
 /* The reward, in place: the picture and the correct
@@ -496,6 +536,7 @@ function finishDecode() {
   if (trace) trace.finishNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
   markCorrectPick(); // the submit is obvious in its own frame
+  paintPreview(); // the pick's check settles, softened, in the same frame
   // The reward sequence is data, spoken by playCorrectFor.
   S.noteChant(S.W.chantDisplay(S.cur().word, S.cur().pos));
   var firstSubmit = S.cur().clean;
