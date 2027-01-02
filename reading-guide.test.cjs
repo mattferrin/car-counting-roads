@@ -435,6 +435,63 @@ pending.push((async () => {
     'pair hold: the final letter\u2019s key keeps the pair ring with it');
   dom.window.close();
 })());
+pending.push((async () => {
+  /* The final letter's REACTION (Matt's device, 2027-01-02 —
+   * the hold was not the same emphasis): while T's pulse
+   * is running, the completion does not begin and no
+   * render touches the tap frame's elements — the pop
+   * plays out on the very key and slot the tap dressed,
+   * plate and ring standing — and only when the pulse's
+   * full course has run does the completion open, with
+   * T still wearing plate and ring into it. C and A
+   * always had exactly this: their steps never repaint
+   * mid-pulse. */
+  const dom = boot('https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=decode-stage4');
+  const doc = start(dom);
+  const key = (g) => doc.querySelector(`[data-letter="${g}"]`);
+  key('c').click();
+  await new Promise((r) => setTimeout(r, 950));
+  key('a').click();
+  await new Promise((r) => setTimeout(r, 950));
+  let firstPicAt = 0;
+  const openFrames = [];
+  const obs = new dom.window.MutationObserver(() => {
+    if (!doc.getElementById('pic-zone').hidden) {
+      if (!firstPicAt) firstPicAt = Date.now();
+      const slots = [...doc.querySelectorAll('#word-equation > span')];
+      if (slots.length === 3) openFrames.push(slots[2].className);
+    }
+  });
+  obs.observe(doc.getElementById('pic-zone'), { attributes: true });
+  obs.observe(doc.getElementById('word-equation'),
+    { childList: true, subtree: true, attributes: true });
+  const tapAt = Date.now();
+  key('t').click();
+  const keyAtTap = key('t');
+  const slotAtTap = [...doc.querySelectorAll('#word-equation > span')][2];
+  ok(keyAtTap.className.includes('wq-pair-pulse'),
+    'pair pulse: the final tap dresses its key with the pulse in the tap frame');
+  await new Promise((r) => setTimeout(r, 200));
+  eq(doc.getElementById('pic-zone').hidden, true,
+    'pair pulse: the completion has not begun while the pulse runs');
+  eq(key('t'), keyAtTap,
+    'pair pulse: no repaint touches the tapped key mid-pulse — the pop plays on the tap frame\u2019s own element');
+  const slotMid = [...doc.querySelectorAll('#word-equation > span')][2];
+  eq(slotMid, slotAtTap,
+    'pair pulse: the tapped slot is likewise untouched mid-pulse');
+  ok(slotMid.className.includes('wq-pair-pulse') &&
+     slotMid.className.includes('wq-pair') &&
+     slotMid.className.includes('wq-lit'),
+    'pair pulse: mid-pulse the final letter wears pulse, ring and plate — the same emphasis the earlier letters react with');
+  await new Promise((r) => setTimeout(r, 1500));
+  obs.disconnect();
+  ok(firstPicAt > 0, 'pair pulse: the completion did begin, after the wait');
+  ok(firstPicAt - tapAt >= 400,
+    'pair pulse: the completion began only after the pulse\u2019s full course (500ms window from the tap)');
+  ok(openFrames.some((c) => c.includes('wq-pair') && c.includes('wq-lit')),
+    'pair pulse: into the completion\u2019s opening the final letter keeps plate and ring together');
+  dom.window.close();
+})());
 {
   /* The guide is stage 4's alone: a stage-1 decoding deal
    * carries no instruction prompt and no Hear again seat,

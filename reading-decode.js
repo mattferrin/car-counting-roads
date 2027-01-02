@@ -169,14 +169,29 @@ function decodeTargetPos() {
   return S.targetPos({ id: S.cur().id, stage: S.cur().stage });
 }
 
+/* Whether a slot stands lit: the guide's target — with
+ * one correction (Matt, 2027-01-02): the seq>=length
+ * clause drops the final letter's plate in its own tap
+ * frame, while C and A keep theirs after their taps, so
+ * T reacted plainer from the first frame. While a
+ * letter's pulse stands it is lit, and the hold's slot
+ * stays lit through the completion's opening — its
+ * step — until the party. (Other stages keep their
+ * final letter lit at the completion the same way.) */
+function decodeSlotLit(i, lit) {
+  var base = i === lit &&
+    !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length);
+  if (base) return true;
+  return S.cur().stage === 4 && (i === pairPulsePos ||
+    (S.cur().done && i === pairHoldPos));}
+
 function renderDecodeSlots() {
   var host = S.$('word-equation');
   host.textContent = '';
   var lit = decodeTargetPos();
   S.cur().word.units.forEach(function (u, i) {
     var done = S.cur().stage === 4 && i < S.cur().seq;
-    var isLit = i === lit &&
-      !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length);
+    var isLit = decodeSlotLit(i, lit);
     var slot = S.el('span',
       (isLit ? 'wq-lit' : '') + (done ? ' wq-done' : '') +
       /* Stage 4's pair treatment (Matt, 2027-01-01): the lit
@@ -293,8 +308,28 @@ function buildDecodeKeyboard() {
 }
 
 /* The stage-4 completion, one source for both entries:
- * the guide's handover and the plain path's last letter. */
+ * the guide's handover and the plain path's last letter.
+ * It begins only after the final letter's pulse has run
+ * its full course (Matt's device, 2027-01-02): C and A
+ * react with the pop running uninterrupted on the tap
+ * frame's own elements, no render touching them
+ * mid-pulse — the final letter gets the same reaction,
+ * so while its pulse is inside its window the completion
+ * waits out the remainder, blend included, unrepainted.
+ * The hold alone was not the same emphasis: it swapped
+ * the living pulse for a static ring at the first render. */
+var completionDeferred = false;
 function completeStage4() {
+  if (pairPulseLive() && !completionDeferred) {
+    completionDeferred = true;
+    var enc = S.cur();
+    setTimeout(function () {
+      completionDeferred = false;
+      if (S.cur() !== enc || !enc || enc.done) return;
+      completeStage4();
+    }, 500 - (Date.now() - pairPulseAt));
+    return;
+  }
   S.speakBlend(S.cur().word);
   S.$('captions').textContent = S.W.blendText(S.cur().word);
   finishDecode();
