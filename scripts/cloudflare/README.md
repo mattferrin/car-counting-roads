@@ -55,11 +55,25 @@ preserved) so the established URLs are preserved exactly, including explicit
 `.html` paths; `not_found_handling: "none"` so missing assets/pages
 stay 404. `_headers` sets `Cache-Control: no-store` on the two
 `release.json` files and `X-Robots-Tag: noindex` on `/test/*`
-(production stays indexable). No blanket cache
-headers: default ETag/revalidation (`public, max-age=0,
-must-revalidate`) is kept. Noindex is not access control — the
-personalized paths and this public repo are already public; review
-before wide sharing.
+(production stays indexable). Option G adds the cache contract:
+one `/*.<ext>` splat rule per hashed-asset extension serves
+`Cache-Control: public, max-age=31536000, immutable` (a splat
+matches `/` too, so one rule covers both slices and every
+subdirectory; per-asset exact rules would need several hundred
+rules, over the file's 100-rule cap), and the two `sw.js` rules
+detach `Cache-Control` before setting `no-store`, so the worker
+script is served with exactly `no-store` rather than the joined
+`immutable, no-store` that two matching rules would produce.
+Everything else keeps the default ETag/revalidation
+(`public, max-age=0, must-revalidate`). Noindex is not access
+control — the personalized paths and this public repo are
+already public; review before wide sharing. `_headers` is a
+trusted-checkout template like the rest of this directory: a
+change here takes effect only when `TRUSTED_TOOLING_SHA`
+advances to a commit containing it (the 2027-01-01 Option G
+release defect was exactly a missing advance — the pinned
+assembler generated no `sw.js` and the pinned `_headers` had
+no immutable or worker rules, while HEAD carried both).
 
 Wrangler is pinned exactly (`package.json` + `package-lock.json`,
 installed with `npm ci --ignore-scripts` from the trusted tooling

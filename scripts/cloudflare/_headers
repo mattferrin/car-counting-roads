@@ -1,3 +1,16 @@
+# Workers Static Assets _headers (limits: 100 rules, 2,000 chars/line).
+# A splat greedily matches every character including "/", so one
+# /*.<ext> rule covers BOTH slices (production and /test/) and every
+# subdirectory. Per-asset exact rules for ?h=-addressed files are
+# impossible under the 100-rule cap: an assembled site carries
+# several hundred such files across the two slices. Matching rules
+# that set the same header JOIN their values with a comma, and
+# matching rules run in UTF-8 byte order of pattern (/*.js sorts
+# before /sw.js), so the sw.js rules detach Cache-Control first and
+# the worker script is served with exactly "no-store", never the
+# joined "immutable, no-store". Do not re-add /test/*.<ext> rules:
+# they only joined a second identical immutable value onto every
+# /test/ asset.
 /release.json
   Cache-Control: no-store
 /test/release.json
@@ -24,19 +37,9 @@
   Cache-Control: public, max-age=31536000, immutable
 /*.webmanifest
   Cache-Control: public, max-age=31536000, immutable
-/test/*.js
-  Cache-Control: public, max-age=31536000, immutable
-/test/*.css
-  Cache-Control: public, max-age=31536000, immutable
-/test/*.png
-  Cache-Control: public, max-age=31536000, immutable
-/test/*.svg
-  Cache-Control: public, max-age=31536000, immutable
-/test/*.ico
-  Cache-Control: public, max-age=31536000, immutable
-/test/*.webmanifest
-  Cache-Control: public, max-age=31536000, immutable
 /sw.js
+  ! Cache-Control
   Cache-Control: no-store
 /test/sw.js
+  ! Cache-Control
   Cache-Control: no-store
