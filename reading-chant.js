@@ -15,6 +15,16 @@
  * of the contract — the framing gate both the arrival and the
  * first-tap rescue pass through, and the rescue itself.
  *
+ * THE STAGE-4 DOOR (2027-01-01): the replay factory's env
+ * is a curated subset of create()'s deps, and the stage-4
+ * door (stage4Replay) must be NAMED in it — it was not,
+ * from the replay's first wiring until tonight, so
+ * hearStage4's own guard read a dep that was never passed
+ * and every decoding Hear-again press died on it: the seat
+ * stood, tappable, and inert on the stage-4 page at every
+ * step (Matt's device). The page passes the door to
+ * create(); create() forwards it into createReplay.
+ *
  * THE REPLAY: Hear again is AUDIO ONLY (Matt, 2026-12-29) —
  * it replays the chant and touches no encounter state. One
  * audio duty it DOES perform, the shared interrupt contract:
@@ -226,14 +236,6 @@
       el: deps.el, mode: deps.mode, current: deps.current,
       party: party, bumpToken: deps.bumpToken,
       arrivalPress: deps.arrivalPress, seatRender: deps.seatRender,
-      /* The stage-4 door must be NAMED in this subset: it
-       * was not, from the replay's first wiring until
-       * 2027-01-01, so hearStage4's own guard read a dep
-       * that was never passed and every decoding
-       * Hear-again press died on it — the seat stood,
-       * tappable, and inert on the stage-4 page (Matt's
-       * device, 2027-01-01). The page passes the door to
-       * create(); create() forwards it here. */
       stage4Replay: deps.stage4Replay,
       noteChant: noteChant, runChant: runChant });
     var guideDoors = createGuideDoors({ voices: voices, bumpToken: deps.bumpToken });
