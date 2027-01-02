@@ -177,7 +177,7 @@
       b.dataset.value = String(item.value);
       b.dataset.role = item.role;
       b.setAttribute('aria-label', item.value + ' ' +
-        (S.theme && S.theme() === 'mermaids' ? 'mermaids' : 'cars'));
+        window.ThemeVocab.forTheme(S.theme && S.theme()).things);
       var group = S.carGroup(item.value, cur.stage <= 2, 'mini');
       b.appendChild(group);
       /* The chip's own objects, held for the count-aloud's

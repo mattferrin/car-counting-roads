@@ -33,8 +33,8 @@ const css = fs.readFileSync(path.join(__dirname, 'count-quest.css'), 'utf8');
 const wordCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
 const carsSrc = fs.readFileSync(path.join(__dirname, 'counting-cars.js'), 'utf8');
 const scripts = ['profiles.js', 'word-quest-settings.js',
-  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
+  'counting-session.js', 'counting-decode.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -50,8 +50,23 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
   .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
 
 function boot(url, rngValue) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: true });
+  /* The world comes from the parent configuration, never the
+   * link (theme-consistency redesign): a ?theme= in the boot URL
+   * names the world this suite means to exercise, so seed it as
+   * the device's configuration and boot the assembled page,
+   * whose inlined resolver reads it at first paint. A boot URL
+   * with no ?theme= exercises the cars world these scenario
+   * drives have always run in — seeded as a configuration too,
+   * since an unconfigured page now forwards to the gate instead
+   * of painting a default world. */
+  const theme = new URL(url).searchParams.get('theme') || 'cars';
+  const dom = new JSDOM(
+    require('./scripts/assemble-pages.cjs').themeResolverInline(html, __dirname),
+    { url, runScripts: 'dangerously', pretendToBeVisual: true,
+      beforeParse(window) {
+        window.localStorage.setItem('quest-config:/test/:default',
+          JSON.stringify({ version: 2, theme }));
+      } });
   if (rngValue !== undefined) dom.window.Math.random = () => rngValue;
   for (const src of scripts) dom.window.eval(src);
   return dom;

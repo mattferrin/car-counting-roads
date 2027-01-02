@@ -35,14 +35,18 @@ const AREA = {
       'reading-keyboard.js', 'reading-chant.js', 'reading-submit.js',
       'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'reading-word-clips.js',
       'reading-letter-clips.js',
+      // Cross-claim (home in the quest area): the shared
+      // narration hold the Word door consumes.
+      'narration-hold.js',
     ],
     suites: [
       'word-quest.test.cjs', 'word-quest-page.test.cjs',
       'word-quest-chant.test.cjs', 'word-quest-framing.test.cjs',
-      'word-quest-keyboard.test.cjs', 'word-quest-pattern.test.cjs',
+      'word-quest-keyboard.test.cjs', 'word-quest-keyboard-cake.test.cjs', 'word-quest-pattern.test.cjs',
       'reading-bank.test.cjs', 'age-band-scheduler.test.cjs',
       'reading-decode.test.cjs', 'reading-guide.test.cjs', 'reading-decode-check.test.cjs', 'reading-trace.test.cjs',
       'song-yield.test.cjs',
+      'word-one-voice.test.cjs',
     ],
   };
 
@@ -69,6 +73,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'word-arrival.js', reason: 'word silo subject at the root: the Word Solve session arrival binding — the cover, the opening-song claim for the first encounter, and the deal (split from word-quest.js at the size cap; the arrival factory itself is reading-chant.js’s, Count’s one-button lifecycle on the shared framing gate), loaded by word-quest.html at the slice root path' },
 { file: 'reading-submit.js', reason: 'word silo subject at the root: the Word Solve separate submit — the hear/preview half of both operations and the check button that answers (taps only hear; the submit is the answer, 2026-12-30), loaded by word-quest.html at the slice root path' },
 { file: 'reading-voices.js', reason: 'word silo subject at the root: the Word Solve chant voices (the word bank’s canonical clips, alternating girl/guy), loaded by word-quest.html at the slice root path' },
+{ file: 'word-one-voice.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (ONE VOICE AT A TIME at the Word door, Matt 2027-01-01, entries classified by their own settled rulings: the blend and the guide’s replay take the shared narration hold, home in narration-hold.js, never a copy in the door, and tap speech yields inside their windows; the two submit responses are begins, not holds — Word’s post-submit sequences are interruptible by design since 2026-12-29 — and only supersede; a question begin supersedes, the door’s stop releases, the hold bounded, and the page’s tap-token friction pinned as observed; driven at the door over a fake clip context)' },
 { file: 'reading-voice-warm.js', reason: 'word silo subject at the root: the Word Solve chant channel’s warming half (split from reading-voices.js at the size cap), loaded by word-quest.html at the slice root path' },
 { file: 'reading-letter-channel.js', reason: 'word silo subject at the root: the Word Solve chant channel’s letter-clip half (split from reading-voices.js at the size cap), loaded by word-quest.html at the slice root path' },
 { file: 'reading-plans.js', reason: 'word silo subject at the root: the Word Solve chant channel’s plan builders (split from reading-voices.js at the size cap), loaded by word-quest.html at the slice root path' },
@@ -79,6 +84,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'word-quest-chant.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the Word Solve chant, its voices and its alpha line)' },
 { file: 'word-quest-framing.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the Word Solve session framing — opening song, first-encounter announcement — and the Hear again audio interrupt)' },
 { file: 'word-quest-keyboard.test.cjs', reason: 'word silo suite (the Word Solve keyboard state: Hear again state fidelity, the completion board treatment and the Shift/Caps case machine — split from word-quest.test.cjs at the size cap): root with every other word suite, co-located with its subject' },
+{ file: 'word-quest-keyboard-cake.test.cjs', reason: 'word silo suite (the CAKE-middle keyboard drives: uniform tap/submit discipline and the settled board — split from word-quest-keyboard.test.cjs at the size cap, booting through its shared harness): root with every other word suite, co-located with its subject' },
 { file: 'word-quest-pattern.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (Pattern woven into Word Solve sessions: the shared strand, counter and celebration)' },
 { file: 'reading-bank.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (the Word Solve bank)' },
 { file: 'reading-decode.test.cjs', reason: 'word silo suite: root with every other word suite, co-located with its subject (Word Solve decoding)' },

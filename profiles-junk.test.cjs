@@ -9,7 +9,11 @@
  *   - every field present, no extras;
  *   - version exactly 2;
  *   - operations/modes flag pairs, all boolean, at least one on;
- *   - theme one of the known themes;
+ *   - theme one of the known themes or null — null is the unset
+ *     state (no world chosen yet; theme-consistency redesign):
+ *     junk never invents a world, a valid stated v2 theme
+ *     survives, and only the legacy per-mode migration adopts
+ *     a world (the profile's, one time);
  *   - range bounds finite integers (never strings, never NaN),
  *     0 <= lower <= upper <= 100;
  *   - guided ranges have upper >= 1, and with addition enabled
@@ -69,7 +73,34 @@ function assertFlags(flags, keys, label, atLeastOne) {
   }
 }
 
-function assertContract(out, label) {
+/* The theme the contract expects for an input, mirroring
+ * normalizeConfig's three doors: a v2 record keeps its stated
+ * theme when it names a known world and drops to unset (null)
+ * otherwise; a legacy per-mode record (quest/play rows) adopts
+ * the profile's world once; everything else is unset. */
+function expectedTheme(raw, name) {
+  let parsed = raw;
+  if (typeof raw === 'string') {
+    try { parsed = JSON.parse(raw); } catch { parsed = null; }
+  }
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!isObj(parsed)) return null;
+  if (parsed.version === 2) {
+    return ['cars', 'mermaids'].includes(parsed.theme) ? parsed.theme : null;
+  }
+  if (isObj(parsed.quest) || isObj(parsed.play)) {
+    return P.getProfile(name).theme;
+  }
+  return null;
+}
+
+/* The fake store's standing theme: saveConfig never writes the
+ * theme (saveTheme is its only writer), so across every case
+ * below the stored record's theme stays whatever it began as —
+ * nothing. The round-trip assertions pin exactly that. */
+const STORED_THEME = null;
+
+function assertContract(out, label, theme) {
   assert.ok(out && typeof out === 'object' && !Array.isArray(out),
     `${label}: output is an object`);
   for (const key of Object.keys(out)) {
@@ -87,8 +118,8 @@ function assertContract(out, label) {
     `${label}: independentAnswers boolean`);
   assert.equal(typeof out.soundAllowed, 'boolean',
     `${label}: soundAllowed boolean`);
-  assert.ok(['cars', 'mermaids'].includes(out.theme),
-    `${label}: known theme`);
+  assert.equal(out.theme, theme,
+    `${label}: theme is the stated world, the adopted legacy world, or unset (null)`);
   assert.deepEqual(Object.keys(out.range).sort(), ['lower', 'upper'],
     `${label}: range keys`);
   const { lower, upper } = out.range;
@@ -116,22 +147,32 @@ function assertContract(out, label) {
     assertFlags(nr.play, ['addition', 'cancellation'],
       `${label} needsResolution.play`);
   }
-  /* The app's own reliance: a normalized config re-normalizes to
-   * itself, as a value and as stored JSON, and survives the
-   * save/load round-trip unchanged. */
+  /* The app's own reliance: a normalized config re-normalizes
+   * to itself, as a value and as stored JSON. */
   assert.deepEqual(P.normalizeConfig(out), out, `${label}: idempotent`);
   assert.deepEqual(P.normalizeConfig(JSON.stringify(out)), out,
     `${label}: idempotent via JSON`);
-  assert.deepEqual(P.saveConfig('/', 'default', out, storage), out,
-    `${label}: saveConfig returns the same config`);
-  assert.deepEqual(P.loadConfig('/', storage).config, out,
-    `${label}: loadConfig round-trips the same config`);
+  assertRoundTrip(out, label);
+}
+
+/* The save/load round-trip the app relies on — with the one
+ * structural exception the redesign declares: a whole-record
+ * saveConfig preserves the STORED theme by construction (the
+ * field's only writer is Parental Settings' saveTheme), so the
+ * saved record carries the standing stored theme, never the
+ * draft's, and loadConfig returns exactly that record. */
+function assertRoundTrip(out, label) {
+  const saved = P.saveConfig('/', 'default', out, storage);
+  assert.deepEqual(saved, { ...out, theme: STORED_THEME },
+    `${label}: saveConfig preserves the stored theme, writes everything else`);
+  assert.deepEqual(P.loadConfig('/', storage).config, saved,
+    `${label}: loadConfig round-trips the saved record`);
 }
 
 function attack(raw, name, legacy, label) {
   cases++;
   assertContract(P.normalizeConfig(raw, name, legacy),
-    label || `case ${cases}`);
+    label || `case ${cases}`, expectedTheme(raw, name));
 }
 
 /* ---- Scalar junk pools ------------------------------------------ */

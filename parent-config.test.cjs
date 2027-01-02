@@ -23,7 +23,7 @@ test('one default profile everywhere: defaults are uniform', () => {
     modes: { guided: true, free: true },
     independentAnswers: true,
     soundAllowed: true,
-    theme: 'cars',
+    theme: null,
     range: { lower: 0, upper: 20 }
   });
   // The retired kid paths resolve to the same default profile and
@@ -31,14 +31,14 @@ test('one default profile everywhere: defaults are uniform', () => {
   for (const kidPath of ['/ayan/', '/aliya/']) {
     const cfg = QP.loadConfig(kidPath, storage()).config;
     assert.deepEqual(cfg.range, { lower: 0, upper: 20 }, kidPath);
-    assert.equal(cfg.theme, 'cars', kidPath);
+    assert.equal(cfg.theme, null, kidPath);
     assert.equal(cfg.independentAnswers, true, kidPath);
     assert.equal(QP.effectiveIndependentAnswers(cfg, 'default'), true, kidPath);
   }
   assert.equal(QP.normalizeConfig({ version: 2, theme: 'mermaids' }, 'default').theme,
     'mermaids', 'a stored world choice survives normalization');
   assert.equal(QP.normalizeConfig({ version: 2, theme: 'space' }, 'default').theme,
-    'cars', 'an unknown world falls back to the profile default');
+    null, 'an unknown world normalizes to the unset default (theme-consistency redesign: no silent cars)');
   // Independent answers are now purely a parent-config choice: no
   // profile ceiling turns them off.
   const off = QP.normalizeConfig({ version: 2, independentAnswers: false }, 'default');

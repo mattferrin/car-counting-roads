@@ -31,6 +31,22 @@ function seedParentConfig(w, options = {}) {
   if (options.needsResolution) config.needsResolution = options.needsResolution;
   if (options.wordQuest) config.wordQuest = options.wordQuest;
   w.localStorage.setItem(`quest-config:${env}:${profile}`, JSON.stringify(config));
+  /* Production first paint runs the theme resolver (inlined by
+   * the assembler) before any deferred script; suites boot with
+   * runScripts:'outside-only', so the harness runs the same
+   * resolver and bundle stack here, right after the config it
+   * reads exists — window.__theme, <body data-theme> and
+   * ThemeRuntime are then exactly what production leaves
+   * behind (theme-consistency redesign, 2027-01-01). */
+  if (typeof w.eval === 'function' && w.document && w.document.body) {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    for (const name of ['theme-resolver.js', 'theme-bundle-cars.js',
+      'theme-bundle-mermaids.js', 'theme-bundle-shared.js',
+      'theme-runtime.js']) {
+      w.eval(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+    }
+  }
   return config;
 }
 
@@ -278,6 +294,8 @@ function installCanonicalAudio(w, pending) {
  * shape the hasOwn hardening is pinned against). */
 const FREE_PLAY_SCRIPTS = ['quest-range.js', 'profiles.js', 'theme-switch.js',
   'quest-geometry.js', 'cancellation-board.js', 'counting-plan.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js',
+  'theme-bundle-shared.js', 'theme-runtime.js',
   'counting-presentation.js', 'counting-numbers.js', 'quest-songs.js', 'quest-audio.js',
   'free-play-state.js', 'road-controls.js', 'road-motion.js',
   'road-transit.js', 'free-play-board.js', 'free-play-controller.js'];

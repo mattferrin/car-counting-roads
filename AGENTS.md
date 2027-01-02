@@ -18,7 +18,10 @@ Keep rendering differences out of the build: the assembler
 build-time transform — local asset URLs in HTML become
 `?h=<hash of that file's bytes in that slice>`, the manifest's icon
 URLs the same, and identity meta lines naming the slice SHA are
-injected after `<head>` — and its verifier re-derives that transform
+injected after `<head>` — plus one content step in the same family:
+each page's `<!--theme-resolver-->` token is replaced by the bytes
+of `theme-resolver.js` verbatim (the one first-paint theme
+resolver; see the theme rule below) — and its verifier re-derives that transform
 exactly from the source bytes. The one explicit exception to slice
 byte-identity is SEO, driven only by the assembler's `isProd` slice
 flag (never inferred from a SHA, and fail-closed if not a boolean):
@@ -68,7 +71,9 @@ Quest profiles and parent configuration (`profiles.js`): there is
 one profile, `default`; the serving path only decides the
 environment (`/test/` staging, everywhere else production). No
 stored or URL profile override is honoured. A new setup starts at
-0–20 with independent answers on, strategic movement and cars.
+0–20 with independent answers on, strategic movement and NO world:
+the configuration's theme is unset (null) until a parent chooses
+one in Parental Settings — there is no default world.
 One-time migration: when production has no stored parent
 configuration, `loadConfig` adopts the first legacy
 kid-environment configuration (`quest-config:/ayan/:ayan`, then
@@ -82,7 +87,8 @@ normalized, versioned
 configuration per environment + profile — world (Cars / Mermaids,
 the reusable segmented toggle in `theme-switch.js`, also fit for a
 future operation switch; previews on the gate and is the game
-list's default world, both worlds stay tappable there and in game),
+list's ONLY world: the game list renders only the configured
+world's Play links, and every page serves only that world),
 operations (Addition / Subtraction), learning modes (guided
 challenges / free exploration), independent answers (visible only
 with guided challenges), and a 0–100
@@ -116,7 +122,10 @@ On an environment's first-ever visit — no stored configuration,
 no legacy level choice, and nothing adopted from a retired kid
 environment, all reported by `loadConfig`'s provenance fields —
 the disclosure opens once on its own with a first-time line;
-closing it saves the configuration exactly as shown (that
+closing it saves the configuration exactly as shown — except the
+world, which stays unset until the parent actually touches the
+world toggle (whole-record saves never write the theme; the
+toggle's `saveTheme` is the field's only writer) — (that
 stored configuration is the marker; no extra key exists) and
 shows a confirmation outside the panel saying it will not open
 on its own again and where it lives from then on. Guided
@@ -539,9 +548,21 @@ enumeration finds at least two distinct ten-crossing problems for
 the operation; otherwise the due lesson defers without consuming
 credit and ordinary play continues, rechecked at each win and on
 reload/entry. Free Play permits each operand independently
-from zero through the upper bound. URLs carry only the theme entry
-choice; level/range/mode/operation/max/problem URL values never
-override parent configuration. Already-committed Quest exercises,
+from zero through the upper bound. URLs carry no theme entry
+choice: `?theme=` is not a theme input anywhere (picker Play
+links and state links are world-silent; the state-link fragment
+has no theme parameter), and level/range/mode/operation/max/
+problem URL values never override parent configuration. The
+world comes only from the parent configuration, resolved before
+first paint by the one resolver (`theme-resolver.js`, inlined by
+the assembler at each page's token): a valid configured world is
+served; no configured world means NO world is served — quest
+pages forward to the gate, where the adult chooses in Parental
+Settings. Pages consume the world as a bundle by role
+(`theme-bundle-cars.js` / `theme-bundle-mermaids.js` via
+`theme-runtime.js`): render helpers take role keys, never symbol
+ids, and world literals are confined to the bundle files, the
+resolver, and `theme-exception-registry.cjs`. Already-committed Quest exercises,
 presentations, reservations and Power/transfer obligations are
 honoured across settings changes; new settings apply to subsequent
 ordinary and Power opportunities. The pattern step (Pattern Rework, 2026-12-25) follows every counted

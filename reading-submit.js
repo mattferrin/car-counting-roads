@@ -80,7 +80,8 @@
     var btn = deps.btn ? deps.btn() : deps.$('wq-submit');
     function sync() {
       var c = deps.cur();
-      var live = !!(c && !c.complete && !c.done && c.preview);
+      var live = !!(c && !c.complete && !c.done &&
+        (c.preview || (deps.entryLive && deps.entryLive(c))));
       if (row) row.hidden = !live;
       if (deps.seated) {
         btn.disabled = false;
@@ -113,9 +114,69 @@
    * and costs the encounter its clean first-submit; the
    * preview is consumed either way. */
   function createEncodingSubmit(deps) {
+    /* The one submit for a multi-letter unit (Matt's
+     * amendment, 2027-01-01): the pair entered letter by
+     * letter (createEncodingHear) is judged WHOLE, once —
+     * the two letters together make the one sound, so the
+     * judgement is the pair's, on the exercise's normal
+     * paths. Correct: the entered letters bank into the
+     * unit and the encounter advances or completes exactly
+     * as a completing letter always has, the LAST entered
+     * letter leading as the completing letter. Wrong: the
+     * entry clears, the blank asks again, and a letter
+     * locks only where it stood in a seat it does not
+     * belong (a correctly-seated letter is never locked
+     * for its partner's error); the feedback is the
+     * rival's moment when the entry leads with the rival
+     * letter, else that lead letter's name. The ✓ arms
+     * only on a FULL entry (the button's entryLive), so a
+     * partial pair is never judged — a direct call with
+     * one is a no-op. */
+    function submitPair(cur, unit) {
+      var entered = cur.entered || [];
+      if (entered.length < unit.g.length) return;
+      var text = entered.map(function (e) { return e.letter; }).join('');
+      var lastLetter = entered[entered.length - 1].letter;
+      cur.entered = [];
+      cur.letterIdx = 0;
+      if (text === unit.g) {
+        cur['filled' + cur.pos] = entered.map(function (e) {
+          return e.upper ? e.letter.toUpperCase() : e.letter;
+        }).join('');
+        if (cur.stage === 4 &&
+            cur.pos < cur.word.units.length - 1) {
+          cur.pos++;
+          deps.renderEquation(false);
+          deps.playChant(false, lastLetter);
+        } else {
+          deps.renderEquation(true);
+          deps.completeEncounter(lastLetter);
+        }
+      } else {
+        cur.clean = false;
+        entered.forEach(function (e, i) {
+          if (e.letter !== unit.g.charAt(i)) cur.locked[e.letter] = true;
+        });
+        deps.renderEquation(false);
+        if (cur.rival && entered[0].letter === cur.rival.rivalLetter) {
+          deps.playRivalResponse(cur.rival.rivalId,
+            window.ReadingPlans.almostLineFor(cur.rival.rivalLetter,
+              cur.word.units[cur.rival.pos].sound));
+        } else {
+          deps.speakName(entered[0].letter);
+        }
+      }
+      deps.syncKeyboard();
+      deps.syncSubmit();
+    }
     function submit() {
       var cur = deps.cur();
-      if (!cur || cur.complete || !cur.preview) return;
+      if (!cur || cur.complete) return;
+      if (cur.word.units[cur.pos].g.length > 1) {
+        submitPair(cur, cur.word.units[cur.pos]);
+        return;
+      }
+      if (!cur.preview) return;
       var letter = cur.preview.letter;
       var upper = cur.preview.upper;
       cur.preview = null;
@@ -146,28 +207,32 @@
           deps.completeEncounter(letter);
         }
       } else {
-        cur.clean = false;
-        cur.locked[letter] = true; // tried: re-renders keep it locked
-        /* The preview letter leaves the box: it was never
-         * the answer, and the blank asks again. (A correct
-         * submit's branches all re-render as they land; a
-         * wrong one must too, or the heard letter would
-         * stand in the box as if it had filled it.) */
-        deps.renderEquation(false);
-        if (cur.rival && letter === cur.rival.rivalLetter) {
-          // A wrong answer that still teaches a true fact:
-          // the rival's moment is this submit (the almost
-          // line naming this letter and the sound it shares,
-          // + its chant).
-          deps.playRivalResponse(cur.rival.rivalId,
-            window.ReadingPlans.almostLineFor(cur.rival.rivalLetter,
-              cur.word.units[cur.word.rival.pos].sound));
-        } else {
-          deps.speakName(letter); // minimal feedback: the name, softly
-        }
+        submitWrong(cur, letter);
       }
       deps.syncKeyboard();
       deps.syncSubmit();
+    }
+    /* A wrong single-letter submit: the letter locks (it
+     * was tried), the preview leaves the box (it was never
+     * the answer, and the blank asks again — a correct
+     * submit's branches all re-render as they land; a wrong
+     * one must too, or the heard letter would stand in the
+     * box as if it had filled it), and the feedback is the
+     * rival's moment when the letter is the rival's (a wrong
+     * answer that still teaches a true fact: the almost line
+     * naming this letter and the sound it shares, + its
+     * chant), else the letter's name, softly. */
+    function submitWrong(cur, letter) {
+      cur.clean = false;
+      cur.locked[letter] = true; // tried: re-renders keep it locked
+      deps.renderEquation(false);
+      if (cur.rival && letter === cur.rival.rivalLetter) {
+        deps.playRivalResponse(cur.rival.rivalId,
+          window.ReadingPlans.almostLineFor(cur.rival.rivalLetter,
+            cur.word.units[cur.word.rival.pos].sound));
+      } else {
+        deps.speakName(letter); // minimal feedback: the name, softly
+      }
     }
     return { submit: submit };
   }
@@ -248,20 +313,35 @@
       var cur = deps.cur();
       if (btn.disabled || !cur) return;
       if (cur.complete) {
-        deps.speakSound(deps.letterSound(letter));
+        /* The settled board keeps its voice (Matt,
+         * 2026-12-30) — and speaks with the page's own
+         * sounds: a letter that belongs to the finished
+         * word speaks its sound IN THIS WORD (the A of
+         * CAKE says ay here, exactly as it did during the
+         * exercise — Matt's device, 2027-01-01: the key
+         * said the standalone ah on a page teaching ay),
+         * and any other letter speaks its canonical
+         * letter sound. The decoding keyboard's taps
+         * already follow this one rule at every state. */
+        var wu = null;
+        cur.word.units.forEach(function (u) {
+          if (u.g === letter && !wu) wu = u;
+        });
+        deps.speakSound(wu ? wu.sound : deps.letterSound(letter));
         return;
       }
       if (cur.locked && cur.locked[letter]) {
         deps.speakName(letter);
         return;
       }
+      var unit = cur.word.units[cur.pos];
       var upper = deps.takeUpper();
+      if (unit.g.length > 1) { enterPair(cur, unit, letter, upper); return; }
       if (!cur.preview || cur.preview.letter !== letter) {
         cur.preview = { letter: letter, upper: upper };
       } else if (upper) {
         cur.preview.upper = true;
       }
-      var unit = cur.word.units[cur.pos];
       var sound = (cur.letterIdx === 0 &&
           (letter === unit.g ||
             (cur.rival && letter === cur.rival.rivalLetter)))
@@ -275,6 +355,42 @@
        * from the encounter state, like every board state. */
       deps.syncKeyboardState();
     }
+    /* A multi-letter unit is ENTERED, not previewed
+     * (Matt's amendment, 2027-01-01 — the Count keypad
+     * model: digits enter one at a time, each tap speaking,
+     * and one submit judges the whole): the tap stands the
+     * letter in its seat, the asked '?' moves to the next
+     * seat on the tap itself, and cur.entered — judged whole
+     * by the one submit in createEncodingSubmit — is the
+     * unit's standing entry. A tap on a full entry revises
+     * its last seat (the swap the single-letter preview
+     * always allowed). The sound is the letter's own, seat
+     * by seat — the grapheme's one sound belongs to the
+     * reveal, not to either letter's tap. The next seat's
+     * choices stand with its question: the live trio is
+     * keyed by letterIdx (the partial submit's reveal, moved
+     * to the tap that fills the seat). A full entry keeps
+     * the last seat's trio — its keys stay live for a
+     * revision tap. */
+    function enterPair(cur, unit, letter, upper) {
+      var entered = cur.entered || (cur.entered = []);
+      var seatIdx = entered.length;
+      if (seatIdx >= unit.g.length) {
+        entered[entered.length - 1] = { letter: letter, upper: upper };
+      } else {
+        entered.push({ letter: letter, upper: upper });
+      }
+      cur.letterIdx = entered.length;
+      var entrySound = (seatIdx === 0 &&
+          (cur.rival && letter === cur.rival.rivalLetter))
+        ? unit.sound : deps.letterSound(letter);
+      deps.speakSound(entrySound);
+      if (entered.length < unit.g.length && deps.reveal) deps.reveal();
+      deps.renderEquation(false);
+      deps.syncSubmit();
+      deps.syncMods();
+      deps.syncKeyboardState();
+    }
     return { hear: hear };
   }
 
@@ -285,19 +401,64 @@
    * it), then the ?s still to come. The box itself never
    * moves, and the glyph centring still measures the box's
    * whole ink, preview included. */
-  function paintPreview(el, span, preview, filled, unit) {
+  /* Paint the standing preview into its seat: the previewed
+   * letter replaces the seat's '?' — one letter, one seat (the
+   * equation's per-letter seats are renderEquation's, in
+   * word-quest.js). */
+  function paintPreview(el, span, preview) {
     var glyph = span.querySelector('.wq-glyph') || span;
     glyph.textContent = '';
-    glyph.appendChild(document.createTextNode(filled));
     glyph.appendChild(el('span', 'wq-preview-letter',
       preview.upper ? preview.letter.toUpperCase() : preview.letter));
-    glyph.appendChild(document.createTextNode(
-      '?'.repeat(unit.g.length - filled.length - 1)));
+  }
+
+  /* The asked multi-letter unit's seats (moved from
+   * word-quest.js's renderEquation, 2027-01-02, at the size
+   * cap — the renderer already lived with the submit door
+   * through paintPreview): 'sh' is ONE sound but TWO
+   * letters, so the unit renders ONE SEAT PER LETTER. A
+   * letter already banked stands plain; a letter entered
+   * but not yet submitted stands in its seat in the preview
+   * treatment (paintPreview); the first still-empty seat
+   * wears the standard .q box with its '?'; a seat beyond
+   * it waits smaller and neutral (.q-wait), no question
+   * mark yet. The letters are ENTERED one at a time (each
+   * tap stands its letter and the '?' moves on) and
+   * SUBMITTED together (createEncodingSubmit's pair
+   * judgement). When the unit completes, the revealed
+   * render shows the whole grapheme in one box: the pair
+   * presents as one sound there. */
+  function appendUnitSeats(el, boxed, host, cur, u, filled) {
+    var entered = cur.entered || [];
+    for (var k = 0; k < u.g.length; k++) {
+      if (k < filled.length) {
+        host.appendChild(el('span', null, filled.charAt(k)));
+      } else if (k < filled.length + entered.length) {
+        var stood = boxed('q', '');
+        paintPreview(el, stood, entered[k - filled.length]);
+        host.appendChild(stood);
+      } else if (k === filled.length + entered.length) {
+        host.appendChild(boxed('q', '?'));
+      } else {
+        host.appendChild(boxed('q-wait', '\u00A0'));
+      }
+    }
+  }
+
+  /* Whether an encounter's standing entry arms the ✓: a
+   * multi-letter unit's entry counts only when every seat
+   * stands filled (a partial pair is never judged); any
+   * other encounter defers to its preview (createButton's
+   * own rule). word-quest.js's button deps delegate here. */
+  function entryLive(c) {
+    return !!(c.entered && c.word && c.word.units[c.pos] &&
+      c.entered.length === c.word.units[c.pos].g.length);
   }
 
   window.ReadingSubmit = { createButton: createButton,
     createEncodingSubmit: createEncodingSubmit,
     createDecodeSubmit: createDecodeSubmit,
     createEncodingHear: createEncodingHear,
-    paintPreview: paintPreview };
+    paintPreview: paintPreview,
+    appendUnitSeats: appendUnitSeats, entryLive: entryLive };
 })();

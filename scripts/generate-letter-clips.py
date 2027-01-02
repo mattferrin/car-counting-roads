@@ -485,29 +485,44 @@ SOUND_EDGE = {
 # installs.
 SOUND_SINGLE_VOICE = {"ay": "boy"}
 
+# Clips produced by the 'says' FRAME instead of the
+# isolated ladder: the voice utters the sound as its own
+# standalone element after 'says', primed by the frame to
+# be the sound as it occurs in the carrier word ("S in
+# such says suh" \u2014 the frame's final element is the
+# harvest; nothing is cut out of the carrier word). The
+# isolated ladder could not make these: the girl's sss
+# ladder takes said the NAME ("ess"), the same failure
+# class as the flat name-A (the spelling gate cannot hear
+# it). A regeneration vouches a frame-produced (sound,
+# voice) on this record and leaves its file untouched \u2014
+# the harvest is re-made by the frame, never by the
+# ladder.
+#
+# ("sss", "girl"): Matt's ear passed the shipped cut
+# outright (2027-01-02: "nearly perfect \u2014 or as perfect
+# as I know. This is good."). The cut enters the element's
+# real S at its steady portion; the first harvests carried
+# a /z/ remnant of "says" and a false-start S, both
+# removed before the pass.
+FRAME_PRODUCED = {("sss", "girl"): "S in such says suh."}
+
+# The name twin of SOUND_SINGLE_VOICE: a letter NAME only
+# one voice says truly. The girl's name-A is a flat vowel,
+# not the name "ay" — the spelling gate cannot hear it
+# (NAME_TOKENS lets "a" pass for a flat take, the same
+# blindness as the sounds above) — but Matt's ear caught
+# it on the CAKE page (2027-01-01): after a correct
+# submit, the sequence's lead name sounded wrong whenever
+# the girl led. The boy's take is a true "ay"; the name
+# resolves to his voice alone, and the girl's file is not
+# part of the bank.
+NAME_SINGLE_VOICE = {"a": "boy"}
+
 
 def sound_voices(key):
     only = SOUND_SINGLE_VOICE.get(key)
     return [only] if only else list(VOICES)
-
-
-# The names' twin of SOUND_SINGLE_VOICE, declared for the
-# same reason ay was: the girl's letter-name-a take does
-# not say the name. It is a flat low vowel with no /eI/
-# glide in its voiced frames — isolated, spelled-out and
-# in carrier sentences alike, where the boy's take glides
-# fully — yet it passed the name gate, whose tokens for
-# "a" are {"a", "ay"}: Whisper spells a flat "ah" as "a",
-# so the gate cannot hear the missing glide. Matt's
-# device caught it (2027-01-01): on CAKE's middle-sound
-# page the key tap preview (the ay clip) was right, but
-# the correct submit opens with the name lead, and when
-# the alternation dealt that lead to the girl, her
-# name-a said the wrong sound after the submit. The name
-# counts on the boy's take alone; every plan resolves
-# the name to his clip (reading-plans.js's clipVoice,
-# the names table included), exactly as ay resolves.
-NAME_SINGLE_VOICE = {"a": "boy"}
 
 
 def name_voices(key):
@@ -771,11 +786,17 @@ def main():
             passed = [v for v in required
                       if results.get((kind, key, v))
                       and results[(kind, key, v)]["pass"]]
+            if kind == "sound":
+                passed += [v for v in required
+                           if (key, v) in FRAME_PRODUCED
+                           and v not in passed]
             if set(passed) == set(required):
                 manifest[table][key] = (
                     True if len(required) == len(VOICES)
                     else required[0])
                 for voice in passed:
+                    if (key, voice) in FRAME_PRODUCED:
+                        continue  # the frame harvest stays
                     row = results[(kind, key, voice)]
                     dest = os.path.join(
                         REPO, "audio", voice,

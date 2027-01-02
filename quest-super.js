@@ -125,8 +125,15 @@
         keypadCloseBtn.innerHTML =
           deps.iconHtml('controls/back', 'keypad-back-arrow') +
           '<span class="keypad-back-label">Back</span>' +
-          '<svg class="keypad-return-art" viewBox="0 0 44 26" aria-hidden="true" focusable="false"><use href="#' +
-          (deps.getTheme() === 'mermaids' ? 'mermaid-teal' : 'car-gold') + '"></use></svg>';
+          /* The keypad return art is the bundle's ACCENT role
+           * (theme-consistency redesign): gold for cars, teal
+           * for mermaids — a pairing that matches neither the
+           * ones nor the tens role, which is why it is its own
+           * role in the bundle. */
+          '<svg class="keypad-return-art" viewBox="' +
+          ((root.ThemeRuntime && root.ThemeRuntime.symFor(deps.getTheme(), 'accent') || {}).viewBox || '') +
+          '" aria-hidden="true" focusable="false"><use href="#' +
+          ((root.ThemeRuntime && root.ThemeRuntime.symFor(deps.getTheme(), 'accent') || {}).id || '') + '"></use></svg>';
         keypadCloseBtn.setAttribute('aria-label', superHidden
           ? 'Peek at the ' + T.things : 'Back to the ' + T.things);
       }

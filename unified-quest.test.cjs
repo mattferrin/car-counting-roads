@@ -269,7 +269,7 @@ function baseSession(overrides = {}) {
         'the stash counts nothing');
       const next = game.d.querySelector('#new-mystery');
       next.click();
-      assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars',
+      assert.equal(game.w.__questForward, 'cancellation-quest.html',
         'Next forwards with theme only, no a/b in URL');
       session = sessionOf(game);
       assert.equal(session.journey.active.operation, 'cancellation');
@@ -381,7 +381,7 @@ function baseSession(overrides = {}) {
         'still no reservation after the transfer');
       const next = transfer.d.querySelector('#new-mystery');
       next.click();
-      assert.equal(transfer.w.__questForward, 'cancellation-quest.html?theme=cars',
+      assert.equal(transfer.w.__questForward, 'cancellation-quest.html',
         'the scheduler ordinary forwards to the contrast page');
       const active = sessionOf(transfer).journey.active;
       assert.equal(active.kind, 'ordinary');
@@ -416,7 +416,7 @@ function baseSession(overrides = {}) {
       const banner = game.d.querySelector('#new-mystery');
       await waitFor(() => !banner.hidden && !banner.disabled, 'plain continuation');
       banner.click();
-      assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=mermaids',
+      assert.equal(game.w.__questForward, 'cancellation-quest.html',
         'plain ordinary alternates to subtraction, theme preserved');
       assert.equal(sessionOf(game).journey.active.operation,
         'cancellation', 'plain foreign ordinary committed before forwarding');
@@ -433,7 +433,7 @@ function baseSession(overrides = {}) {
       const banner = arrived.d.querySelector('#new-mystery');
       await waitFor(() => !banner.hidden && !banner.disabled, 'plain continuation back');
       banner.click();
-      assert.equal(arrived.w.__questForward, 'addition-quest.html?theme=mermaids',
+      assert.equal(arrived.w.__questForward, 'addition-quest.html',
         'plain ordinary alternates back to addition');
     } finally { arrived.close(); }
     checks++;
@@ -459,7 +459,7 @@ function baseSession(overrides = {}) {
         'the rotation armed Super for the next ordinary exercise');
       const next = game.d.querySelector('#new-mystery');
       next.click();
-      assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars');
+      assert.equal(game.w.__questForward, 'cancellation-quest.html');
       const active = sessionOf(game).journey.active;
       assert.equal(active.mode, 'super', 'super mode committed across the forward');
       assert.equal(sessionOf(game).superNext, false, 'the rotation flag is consumed');
@@ -503,7 +503,7 @@ function baseSession(overrides = {}) {
       assert.equal(sessionOf(game).nextOrdinaryOperation, 'addition',
         'next ordinary is the only enabled operation');
       game.d.querySelector('#new-mystery').click();
-      assert.equal(game.w.__questForward, 'addition-quest.html?theme=cars');
+      assert.equal(game.w.__questForward, 'addition-quest.html');
       storage = game.snapshot();
     } finally { game.close(); }
     const arrived = boot('addition', { storage });
@@ -534,7 +534,7 @@ function baseSession(overrides = {}) {
         reservationOperation: null } });
     const game = boot('addition', { session });
     try {
-      assert.equal(game.w.__questForward, 'cancellation-quest.html?theme=cars',
+      assert.equal(game.w.__questForward, 'cancellation-quest.html',
         'foreign active forwards at boot');
       assert.equal(game.d.querySelector('.quest-resume-link'), null,
         'no resume link is ever rendered');
@@ -545,7 +545,7 @@ function baseSession(overrides = {}) {
     const disabled = boot('cancellation', {
       operations: { addition: true, cancellation: false } });
     try {
-      assert.equal(disabled.w.__questForward, 'addition-quest.html?theme=cars',
+      assert.equal(disabled.w.__questForward, 'addition-quest.html',
         'disabled page operation with nothing outstanding forwards at boot');
       assert.equal(disabled.d.querySelector('#mode-picker'), null,
         'no picker exists before the boot forward');

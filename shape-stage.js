@@ -167,7 +167,10 @@
   }
 
   /* ---------- the ✓ seat under the previewed choice ----------
-   * The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30):
+   * The ✓ stands under the PREVIEWED choice (Matt, 2026-12-30);
+   * the same seat also carries the settled mark the correct
+   * submit leaves behind (check-stays, Matt, 2027-01-01,
+   * corrected 2027-01-02 — paintMarks, below):
    * this row is no keyboard, so the button travels to the
    * previewed choice's centre. The seat is ABSOLUTE, computed
    * from the button's UNTRANSFORMED centre: a rect includes
@@ -189,26 +192,83 @@
       m = /translateX\((-?[\d.]+)px\)/.exec(t);
       return m ? parseFloat(m[1]) || 0 : 0;
     }
+    /* The one seat math, for the button and for every
+     * settled mark alike: the delta that centres ELM on
+     * TARGET, taken from ELM's untransformed centre. */
+    function seatDx(elm, target) {
+      var br = elm.getBoundingClientRect(), tr = target.getBoundingClientRect();
+      return Math.round(tr.left + tr.width / 2 -
+        (br.left - ownTranslateX(elm) + br.width / 2));
+    }
     function position() {
       var btn = $('sq-submit');
       if (!btn) return;
       var id = deps.previewId();
       var target = (id && !deps.rowHidden()) ? deps.choiceEl(id) : null;
       if (!target) { btn.style.transform = ''; return; }
-      var br = btn.getBoundingClientRect(), tr = target.getBoundingClientRect();
-      var dx = Math.round(tr.left + tr.width / 2 -
-        (br.left - ownTranslateX(btn) + br.width / 2));
+      var dx = seatDx(btn, target);
       btn.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
     }
+    /* ---------- the settled mark (check-stays) ----------
+     * Matt's check-stays principle (2027-01-01, corrected
+     * 2027-01-02): the CORRECT ANSWER keeps its check. The
+     * live ✓ above is consumed by the submit, as it must
+     * be — but the correct answer's record of the commit
+     * stays: one settled mark (deps.settledId — the target,
+     * once the encounter completes; never a wrong pick,
+     * whose spent face is its record — the first build
+     * marked every submitted pick, and a check standing on
+     * an item no longer selected reads as a selection that
+     * isn't there), dealt into the settled row in the
+     * submit row's band and seated under the answer by the
+     * same seat math. The mark is Word decoding's settled
+     * chip mark in this page's register: the ✓'s own glyph
+     * in its own footprint, greyed and quieter (the sheet's
+     * dress), pure paint — an aria-hidden span,
+     * pointer-events none, never a control: it cannot
+     * submit, re-arm or re-score, and its tap lands on
+     * nothing. The derivation re-runs at every seat sync,
+     * so the mark lands in the correct submit's own frame
+     * and leaves with the encounter; the row's hidden flag
+     * is derived from the mark itself, so the row never
+     * stands as an empty shell. */
+    function markFor(id) {
+      var m = document.createElement('span');
+      m.className = 'sq-settled-mark';
+      m.dataset.shapeId = id;
+      m.setAttribute('aria-hidden', 'true');
+      m.innerHTML = '<svg class="sq-settled-mark-icon" aria-hidden="true" focusable="false">' +
+        '<use href="#lt-controls-check"></use></svg>';
+      return m;
+    }
+    var standingMark = null;
+    function paintMarks() {
+      var row = $('settled-row');
+      if (!row) return;
+      var id = deps.settledId ? deps.settledId() : null;
+      if (standingMark && (!id || standingMark.dataset.shapeId !== id)) {
+        row.removeChild(standingMark); standingMark = null;
+      }
+      if (id && !standingMark) { standingMark = markFor(id); row.appendChild(standingMark); }
+      if (standingMark) {
+        var target = deps.choiceEl(id);
+        if (target) {
+          var dx = seatDx(standingMark, target);
+          standingMark.style.transform = dx ? 'translateX(' + dx + 'px)' : '';
+        }
+      }
+      row.hidden = !standingMark;
+    }
+    function positionAll() { position(); paintMarks(); }
     var raf = 0;
     function sync() {
-      position();
+      positionAll();
       if (raf || !window.requestAnimationFrame) return;
-      raf = window.requestAnimationFrame(function () { raf = 0; position(); });
+      raf = window.requestAnimationFrame(function () { raf = 0; positionAll(); });
     }
-    window.addEventListener('resize', function () { position(); });
+    window.addEventListener('resize', function () { positionAll(); });
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { position(); });
+      document.fonts.ready.then(function () { positionAll(); });
     }
     return { sync: sync };
   }
@@ -240,8 +300,7 @@
     }
     /* The revealed-name answer, ONE body for its two seats:
      * once a choice's name is no longer the unknown being
-     * tested, its taps speak the name (find-shape's card
-     * pulses, as its taps always have; neither seat pops —
+     * tested, its taps speak the name (neither seat pops —
      * the name is the tap's answer). The name stands
      * revealed for the SPENT choice the moment its wrong
      * submit speaks it as feedback (respondSpent — Matt,
@@ -250,9 +309,16 @@
      * exercise (respondSettled). Unspent pre-submit taps in
      * find-shape keep respond's pop alone: their names are
      * still the prompt's alone. Find-name's chips speak on
-     * every tap in every seat, as they always have. */
+     * every tap in every seat, as they always have.
+     * The tapped item PULSES in both directions (the card
+     * always did; the chip gains the same pulse,
+     * 2027-01-01): under ONE VOICE AT A TIME a tap landing
+     * while the post-submit narration sounds has its name
+     * yielded at the door, and the pulse is what the tap
+     * lands with — no tap in these seats is ever dead,
+     * window or no window. */
     function speakRevealed(id, btn) {
-      if (deps.dir() === 'find-shape') pulseCard(btn);
+      pulseCard(btn);
       deps.speakItemName(id);
     }
     function respondSpent(id, btn) { speakRevealed(id, btn); }
@@ -277,13 +343,33 @@
    * top %, size px, turn deg) never changes; only the
    * glyph does, drawn from the bank's one SVG builder, so
    * a star scatter and a heart scatter are built exactly
-   * as a circle scatter is. Hosts follow the question:
-   * find-shape scatters across the question BAR behind the
-   * prompt; find-name's pictured shape IS the question, so
-   * its scatter crosses the DISPLAY ZONE behind it instead
-   * of stacking a second pictured question in the bar above
-   * the real one. Exactly one host is filled per encounter;
-   * the other is emptied. Decoration only: fill-only paint
+   * as a circle scatter is. Hosts follow the question —
+   * with ONE declared variant by direction (Matt,
+   * 2027-01-01: "apply it after they answer, not
+   * before"): the ASKING scatter is dealt in find-name
+   * only. In find-shape the choices are pictures and the
+   * prompt names the target, so a pre-answer backdrop of
+   * the target's glyph is a picture key — the child can
+   * match the choice that looks like the backdrop instead
+   * of recognising the shape — so find-shape's question
+   * area stands EMPTY while asking, and the scatter's
+   * only home on that page is the landing below. In
+   * find-name the answer is a word and the backdrop
+   * echoes the QUESTION — the pictured shape, already
+   * displayed big in the display zone the scatter crosses
+   * — so it adds nothing the question does not already
+   * show and cannot point at any chip; it stays (the
+   * Shapes owner's judgement, put to Matt via the VCR
+   * chat 2027-01-01 — the one open judgement on this
+   * mechanism; if he overrules, render deals nothing in
+   * either direction). The landing flourish is dealt in
+   * BOTH directions, each in its own host: the question
+   * BAR for find-shape, the DISPLAY ZONE for find-name
+   * (whose pictured shape IS the question, so its scatter
+   * crosses the zone behind it instead of stacking a
+   * second pictured question in the bar above the real
+   * one). Exactly one host is filled per state; the other
+   * is emptied. Decoration only: fill-only paint
    * (the page sheet hides the outline segments and point
    * markers in string context), aria-hidden hosts,
    * pointer-events none, no animation, and the copied svg
@@ -311,24 +397,30 @@
     function render(shape, dir) {
       var barHost = $('sq-string');
       var displayHost = $('sq-string-display');
-      var host = dir === 'find-name' ? displayHost : barHost;
       [barHost, displayHost].forEach(function (h) {
         if (h) h.textContent = '';
       });
-      if (!host || !shape) return;
+      /* The asking scatter's declared variant (see the
+       * header): find-name's display zone only. Find-shape
+       * renders the emptied hosts — no target glyph stands
+       * anywhere in its question area before the answer. */
+      if (dir !== 'find-name' || !displayHost || !shape) return;
       var svg = deps.svgFor(shape)
         .replace(' role="img"', '')
         .replace(/ aria-label="[^"]*"/, '');
       SLOTS.forEach(function (slot) {
         var item = deps.el('span', 'sq-string-item');
         paint(item, slot, svg);
-        host.appendChild(item);
+        displayHost.appendChild(item);
       });
     }
     /* The landing moment: when the correct answer lands,
-     * the asking scatter gives way in the same host to the
-     * flourish — the ANSWERED shape sprinkled across the
-     * same slot table. It began (Matt, 2026-12-31) as gray
+     * the flourish takes the scatter's seat in the same
+     * host (in find-name the asking scatter gives way to
+     * it; in find-shape the seat stood empty while asking,
+     * per the variant above) — the ANSWERED shape
+     * sprinkled across the same slot table. It began
+     * (Matt, 2026-12-31) as gray
      * circles, his own proposal for the landing; his
      * 2027-01-01 refinement keeps their artistic rendering
      * — the slot weave, the varied sizes, a per-item shade

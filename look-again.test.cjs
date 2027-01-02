@@ -572,6 +572,10 @@ function bootCelebration(opts) {
   const w = dom.window, d = w.document;
   const vt = installVirtualTime(w);
   w.eval(read('little-treasures.js'));
+  w.eval(read('theme-bundle-cars.js'));
+  w.eval(read('theme-bundle-mermaids.js'));
+  w.eval(read('theme-bundle-shared.js'));
+  w.eval(read('theme-runtime.js'));
   w.eval(read('quest-celebration.js'));
   const QC = w.QuestCelebration;
   const ctx = fakeCtx();

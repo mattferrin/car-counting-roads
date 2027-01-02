@@ -43,6 +43,7 @@ const AREA = {
       'quest-prediction.js',
       'number-pad.css', 'keypad-modal.css',
       'tap-speech-dedupe.js',
+      'narration-hold.js',
       'little-treasures.js', 'little-treasures.css',
     ],
     suites: [
@@ -53,6 +54,7 @@ const AREA = {
       'keypad-answer-speaker.test.cjs',
       'keypad-digit-speech.test.cjs', 'keypad-modal.test.cjs',
       'tap-speech-dedupe.test.cjs',
+      'narration-hold.test.cjs',
       'delete-visibility.test.cjs', 'choice-width.test.cjs',
       'theme-leak-guard.test.cjs',
       'place-value-highlight.test.cjs',
@@ -65,11 +67,13 @@ const AREA = {
 const TOP_LEVEL_ALLOWED = [
 { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
 { file: 'waiting-room.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the counting waiting room inside the shared startup guard — the complements-to-ten trade on the slow surface of all six guarded pages: the numerals==sizes invariant sampled across the trade, stepwise-by-one in both directions, theme-symbol selection from the body dataset, failed-mode absence, ready mid-cycle and the Keep-waiting restart)' },
-{ file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
+{ file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard, reshaped by the theme-consistency redesign, 2027-01-01: the one resolver\u2019s verdicts — config only, ?theme= and the stored session theme dead, no answer serves no world — the Count rendered smoke check, the plain top Back, the picker\u2019s world-silent Play links, the confinement scan over theme-exception-registry.cjs, and the settings-flip/begin() pins)' },
 { file: 'keypad-digit-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the arithmetic keypad\u2019s digit speech: every digit tap speaks its own name through the canonical door, repeats and capped taps included, Delete silent, Enter unchanged)' },
 { file: 'choice-width.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the choice rows at phone width, cross-subject: Count decoding\u2019s tenframe cards and Word decoding\u2019s picture chips fit the page column by construction — the fit arithmetic over the sheets\u2019 declared measures, the tenframe scaling as one unit, and the Count chip\u2019s choice-key boundary)' },
 { file: 'tap-speech-dedupe.js', reason: 'quest silo subject at the root: the ONE shared tap-speech dedupe guard (Matt, 2026-12-31: a key re-tapped while its own sound still sounds does not restart it — the burst makes one sound, every tap still registers, different keys still cut in, nothing is queued), loaded by addition-quest.html, cancellation-quest.html, count-quest.html and word-quest.html ahead of quest-audio.js at the slice root path; each speech door (QuestAudio, CountingVoices, the ReadingVoices letter channel) creates its own instance' },
 { file: 'tap-speech-dedupe.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (tap speech dedupe at the three speech doors: the guard\u2019s claim/release pins, the arithmetic keypad burst on both twins, the Count door and Count pad, and the Word keyboard — one sound per burst, input registering on every tap)' },
+{ file: 'narration-hold.js', reason: 'quest silo subject at the root: the ONE shared narration hold (Matt, 2027-01-01: ONE VOICE AT A TIME, single-sourced — dedup is unconditional, so the hold lives in exactly one home behind a stable contained contract and no speech door carries a copy: take/release/yield occupancy, exactly-once release across settle, the 20s bound, supersede and stop, the generation discipline, the bound read at take time), loaded by count-quest.html, shape-quest.html and word-quest.html ahead of their speech doors at the slice root path; each door (CountingVoices, ShapesVoices, the ReadingVoices letter channel) creates its own instance' },
+{ file: 'narration-hold.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the narration hold\u2019s own pins, door-free: holds nesting by count, exactly-once release on every path, a pre-supersede or pre-stop release never freeing a later hold, the bound read at take time, the narrate wrap releasing ahead of the entry\u2019s own end)' },
 { file: 'delete-visibility.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (Delete-visibility, Matt 2026-12-31: the Delete key as Enter\u2019s mirror on the only two pads that carry one \u2014 the arithmetic dialog via quest-keypad.js renderKeypad and the Count pad via count-pad.js, the mermaid counting exercise being the same pad \u2014 present only while an entry stands to delete, absent while empty, standing small and disabled with the pad on a settled board, the spent-value deletability pin, and the audit scan pinning that no other surface carries a Delete key)' },
 { file: 'number-pad.css', reason: 'quest silo subject at the root: the ONE keypad language\u2019s geometry (calculator order, the 1.5x corner zero, backspace/check seats), single-source for Count Solve\u2019s digit pad and both arithmetic quests\u2019 answer keypad, loaded by all three pages at the slice root path' },
 ];

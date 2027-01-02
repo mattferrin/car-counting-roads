@@ -552,10 +552,11 @@ pending.push(async () => {
      arrivalBinding.includes('cover(true);') &&
      arrivalBinding.includes('cover(false);'),
     'wiring: the binding builds the chant module\u2019s arrival and works the cover at start and at the deal');
+  const stageWiring = read('word-stage.js');
   ok(!page.includes("$('chant-replay').hidden") &&
      page.includes("var ids = ['encounter', 'naked'];") &&
      page.includes('arrival.setSuspended(aside)') &&
-     page.includes('arrival.setSuspended(true)') &&
+     stageWiring.includes('arrival2.setSuspended(true)') &&
      page.includes('arrival.setSuspended(false); arrival.renderSeats()') &&
      page.includes('locked: function () { return chant.replayLocked(); }') &&
      page.includes('seatRender: function () { if (arrival) arrival.renderSeats(); }') &&
@@ -564,9 +565,13 @@ pending.push(async () => {
     'wiring: no seat writer remains in the page \u2014 the set-aside and the Next pattern visit suspend the seat through the arrival controls, the show of an encounter lifts the suspension, and the replay lock reaches the seat as the controls\u2019 locked dep through the binding');
   ok(page.includes('voices.speakLetter(++chantToken, kind, key'),
     'wiring: key speech takes its own token — a tap pre-empts, never rides the chant\u2019s');
-  const nextAt = page.indexOf("$('new-mystery').addEventListener");
-  ok(nextAt !== -1 &&
-     page.slice(nextAt, nextAt + 1400).includes('stopForAdvance()'),
+  /* The Next handler moved to the Stage wiring (2027-01-02,
+   * at the size cap): the page binds it, the stage module
+   * owns it — and it still runs the advance stop first on
+   * every path. */
+  const nextAt = stageWiring.indexOf("addEventListener('click'");
+  ok(page.includes('window.WordStage.bindNext') && nextAt !== -1 &&
+     stageWiring.slice(nextAt, nextAt + 1600).includes('deps.stopForAdvance()'),
     'wiring: Next runs the advance stop — speech and celebration together');
   const startAt = page.indexOf('function startEncounter');
   ok(startAt !== -1 &&

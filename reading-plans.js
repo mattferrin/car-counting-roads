@@ -80,10 +80,10 @@
   }
   /* The name gate, the sound gate's twin: a letter name
    * counts only when the letter manifest vouches for its
-   * clip (all 26 stand vouched today — the name A on the
-   * boy's voice alone, his the only take that says it;
-   * the check keeps the doctrine uniform —
-   * canonical-or-silent, never a substitute). */
+   * clip (all 26 stand vouched today — a's entry names the
+   * boy alone, his the one true take; the check keeps the
+   * doctrine uniform — canonical-or-silent, never a
+   * substitute). */
   function nameVouched(key) {
     var reg = window.ReadingLetterClips;
     return !!(reg && reg.names && reg.names[key]);
@@ -236,6 +236,26 @@
     });
   }
 
+  /* The encounter chant's plan: whole word, the target
+   * sound's clip repeated (soundReps; omitted when that
+   * sound is silent), whole word again — voices
+   * alternating from the caller's lead (the channel's
+   * one alternation state, flipped per chant by its
+   * takeLead). A stage-4 advance's landed letter leads
+   * with its name (pushNameLead). */
+  function chantPlan(wordObj, pos, girlLeads, nameKey) {
+    return buildPlan(girlLeads, function (push) {
+      pushNameLead(push, nameKey);
+      push(wordObj.id, 'whole');
+      var units = wordObj.units || [];
+      var anchor = units[pos];
+      if (anchor) {
+        pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
+      }
+      push(wordObj.id, 'whole');
+    });
+  }
+
   window.ReadingPlans = { rivalEntry: rivalEntry,
     hasPhrase: hasPhrase, tapInstructionId: tapInstructionId,
     almostLineFor: almostLineFor,
@@ -244,5 +264,5 @@
     soundClipVoice: soundClipVoice,
     resolvePlanVoices: resolvePlanVoices, soundReps: soundReps,
     pushSoundMiddle: pushSoundMiddle, pushNameLead: pushNameLead,
-    rivalPlan: rivalPlan, correctPlan: correctPlan };
+    chantPlan: chantPlan, rivalPlan: rivalPlan, correctPlan: correctPlan };
 })();

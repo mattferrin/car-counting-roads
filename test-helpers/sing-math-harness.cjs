@@ -67,6 +67,10 @@ function setupInverse(p) {
    * face pins below read the <use> they make possible. */
   window.eval(read('little-treasures-registry.js'));
   window.eval(read('little-treasures-controls.js'));
+  window.eval(read('theme-bundle-cars.js'));
+  window.eval(read('theme-bundle-mermaids.js'));
+  window.eval(read('theme-bundle-shared.js'));
+  window.eval(read('theme-runtime.js'));
   window.eval(read('quest-celebration.js'));
   window.eval(read('arrow-render.js'));
   window.eval(read('inverse-quest.js'));

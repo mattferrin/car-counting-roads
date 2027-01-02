@@ -21,9 +21,10 @@ const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
 const html = fs.readFileSync(path.join(__dirname, 'count-quest.html'), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js',
+const scripts = ['profiles.js', 'word-quest-settings.js', 'theme-bundle-cars.js',
+  'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js',
   'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
+  'counting-session.js', 'counting-decode.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -39,16 +40,15 @@ const scripts = ['profiles.js', 'word-quest-settings.js',
 const controllerSrc = scripts[scripts.length - 1];
 
 function boot(url, rngValue) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: true });
+  const dom = new JSDOM(require('./scripts/assemble-pages.cjs').themeResolverInline(html, __dirname),
+    { url, runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(window) {
+      window.localStorage.setItem('quest-config:/test/:default', JSON.stringify({ version: 2, theme: 'cars' })); } });
   if (rngValue !== undefined) dom.window.Math.random = () => rngValue;
   for (const src of scripts) dom.window.eval(src);
   return dom;
 }
-function chipLabel(doc) {
-  const chip = doc.querySelector('.victory-chip');
-  return chip ? chip.getAttribute('aria-label') : null;
-}
+function chipLabel(doc) { const chip = doc.querySelector('.victory-chip');
+  return chip ? chip.getAttribute('aria-label') : null; }
 function liveDigits(doc) {
   return [...doc.querySelectorAll('.cq-key-live[data-digit]')]
     .map((b) => b.dataset.digit);
@@ -489,8 +489,8 @@ function answerEncoding(doc, digits) {
     ok(!!btn, 'handoff: the palette offers the continuation');
     btn.click();
     doc.getElementById('new-mystery').click();
-    eq(dom.window.__solveForward, 'addition-quest.html?theme=cars',
-      'handoff: leaving the visit forwards to the math page');
+    eq(dom.window.__solveForward, 'addition-quest.html',
+      'handoff: leaving the visit forwards to the math page (no ?theme= — the world travels by configuration, never by link)');
     eq(storedPlan(dom).turn, 1, 'handoff: the plan turn advanced');
     ok(storedPlan(dom).countSnapshot,
       'handoff: the counting rotation snapshot is stored for the return');
@@ -583,8 +583,8 @@ function answerEncoding(doc, digits) {
   eq(dom.window.document.querySelector('[data-card="count-quest"]'), null,
     'card: counting only, still no Count card');
   eq(dom.window.document.querySelector('[data-card="solve"] a.choose-world.cars')
-    .getAttribute('href'), 'count-quest.html?theme=cars',
-    'card: counting only, Solve Play enters the count page');
+    .getAttribute('href'), 'count-quest.html',
+    'card: counting only, Solve Play enters the count page (no ?theme= — the world travels by configuration)');
   dom.window.close();
 
   const numbersOff = JSON.parse(JSON.stringify(SETTINGS));

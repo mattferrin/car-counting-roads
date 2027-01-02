@@ -156,10 +156,10 @@ function expectYield(events, mark, speakLabel, label) {
 /* ================= Word Solve ================= */
 const wordHtml = read('word-quest.html');
 const wordScripts = ['profiles.js', 'word-quest-settings.js',
-  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'reading-words.js', 'reading-rotation.js', 'reading-session.js',
   'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js',
   'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'word-arrival.js', 'reading-submit.js', 'reading-word-clips.js', 'reading-letter-clips.js',
-  'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'little-treasures-registry.js',
+  'reading-voice-warm.js', 'narration-hold.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'little-treasures-registry.js',
   'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'tap-speech-dedupe.js', 'quest-audio.js',
   'celebration-fallback.js', 'quest-celebration.js',
@@ -273,8 +273,8 @@ async function wordEncodingKey() {
 /* ================= Count Solve ================= */
 const countHtml = read('count-quest.html');
 const countScripts = ['profiles.js', 'word-quest-settings.js',
-  'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
-  'counting-session.js', 'counting-decode.js', 'counting-transport.js', 'counting-voices.js',
+  'theme-bundle-cars.js', 'theme-bundle-mermaids.js', 'theme-bundle-shared.js', 'theme-runtime.js', 'theme-vocab.js', 'counting-numbers.js', 'counting-bank.js', 'reading-rotation.js',
+  'counting-session.js', 'counting-decode.js', 'narration-hold.js', 'counting-transport.js', 'counting-voices.js',
   'pattern-victories.js', 'pattern-units.js', 'pattern-state.js', 'pattern-play.js',
   'little-treasures-registry.js', 'little-treasures-controls.js', 'little-treasures-quest.js',
   'quest-songs.js', 'tap-speech-dedupe.js', 'quest-audio.js', 'celebration-fallback.js',
@@ -354,7 +354,7 @@ async function countDecoding() {
 /* ================= Shape Solve ================= */
 const shapeHarness = require('./shape-quest-harness.cjs');
 const SHAPE_VOICES_IDX = shapeHarness.SHAPES_VOICES_IDX;
-const SHAPE_AUDIO_IDX = 16; // quest-audio.js in the harness list's order
+const SHAPE_AUDIO_IDX = 21; // quest-audio.js in the harness list's order (after the theme stack)
 
 function bootShape(url) {
   const events = [];
@@ -402,16 +402,14 @@ async function shapeFindName() {
   target.click(); await flush();
   doc.getElementById('sq-submit').click(); await flush();
 
-  /* THE CLIP LINE (PR #404, kept): a settled tap DURING
-   * the praise leaves the praise source sounding — the
-   * song rule never touches a speech clip. */
+  /* THE CLIP LINE (PR #404), narrowed by ONE VOICE AT A TIME (Matt, 2027-01-01): a settled tap DURING the praise starts NO name of its own (the narration owns the voice; tap speech yields at the door) and leaves every praise source sounding. The tap speaks again in the song's window, below. */
   await until(() => liveSpeech(from).length >= 1,
     'shapes find-name: the praise chain is sounding');
   const praiseSources = liveSpeech(from);
   const speechBefore = speech(from).length;
   wrong.click(); await flush();
-  ok(speech(from).length > speechBefore,
-    'shapes find-name: the settled tap speaks its name during the praise');
+  eq(speech(from).length, speechBefore,
+    'shapes find-name: the settled tap speaks nothing during the praise (one voice at a time)');
   ok(praiseSources.every((s) => s.live),
     'shapes find-name: no praise clip is stopped by the settled tap (clips are not songs)');
 

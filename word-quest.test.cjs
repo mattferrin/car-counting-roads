@@ -378,14 +378,16 @@ function mulberry(seed) {
       er: true, kuh: true, tuh: true }, names: { c: true } };
   const load = (f) => w.eval(fs.readFileSync(path.join(__dirname, f), 'utf8'));
   load('reading-words.js'); load('reading-plans.js');
+  load('narration-hold.js');
   load('reading-letter-channel.js');
   const captured = [];
   let leadCalls = 0;
   const letters = w.ReadingLetterChannel.create({
+    narration: w.NarrationHold.create(),
     registry: () => ({ clips: { hammer: {}, cat: {} } }),
     takeLead: () => { leadCalls++; return leadCalls % 2 === 1; },
     visualChant: () => { captured.push('visual'); },
-    startClipChant: (token, plan) => { captured.push(plan); }
+    startClipChant: (token, plan, onend) => { captured.push(plan); if (onend) onend(false); }
   });
   letters.speakBlend(1, w.ReadingWords.wordById('hammer'), null, null);
   deep(Array.from(captured[0], (p) => p[0]), ['girl', 'boy', 'girl', 'boy', 'girl'],

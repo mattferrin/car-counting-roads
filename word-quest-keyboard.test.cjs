@@ -21,87 +21,17 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM } = require('jsdom');
+const { html, scripts, controllerSrc, kbSrc, submitSrc,
+  wqCss, boot, bootClips, until, start, liveLetters,
+  keyByLetter } = require('./test-helpers/word-quest-keyboard-harness.cjs');
 
 let checks = 0;
 const eq = (a, b, m) => { assert.equal(a, b, m); checks++; };
 const ok = (v, m) => { assert.ok(v, m); checks++; };
 
-const html = fs.readFileSync(path.join(__dirname, 'word-quest.html'), 'utf8');
-const scripts = ['profiles.js', 'word-quest-settings.js',
-  'reading-words.js', 'reading-rotation.js', 'reading-session.js',
-  'reading-glyph-centre.js',
-  'solve-submit-ledger.js', 'arrow-render.js', 'reading-trace-geometry.js', 'reading-trace.js', 'reading-decode.js', 'reading-naked.js', 'reading-alpha.js', 'reading-keyboard.js', 'solve-framing.js', 'reading-chant.js', 'reading-word-clips.js', 'reading-letter-clips.js', 'reading-voice-warm.js', 'reading-letter-channel.js', 'reading-plans.js', 'reading-voices.js', 'quest-songs.js', 'quest-audio.js', 'celebration-fallback.js',
-  'quest-celebration.js',
-  'word-quest-celebration.js', 'solve-sound.js', 'solve-party.js', 'reading-submit.js', 'solve-stage.js', 'word-stage.js', 'word-quest.js']
-  .map((f) => fs.readFileSync(path.join(__dirname, f), 'utf8'));
-const controllerSrc = scripts[scripts.length - 1];
-const kbSrc = fs.readFileSync(path.join(__dirname, 'reading-keyboard.js'), 'utf8');
-const submitSrc = fs.readFileSync(path.join(__dirname, 'reading-submit.js'), 'utf8');
-const wqCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
-
-function boot(url, plain) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: !plain });
-  for (const src of scripts) dom.window.eval(src);
-  return dom;
-}
-
 /* Async blocks (the canonical clip plans settle in promise
  * time) collect here; the pass line waits for all of them. */
 const pending = [];
-
-/* Boot with a WebAudio + fetch stub whose clips play the
- * instant they start, recording every clip that sounds, in
- * order — the chant suite's harness, carried here for the
- * uniform key-tap pins below. */
-function bootClips(url) {
-  const dom = new JSDOM(html, { url, runScripts: 'dangerously',
-    pretendToBeVisual: true });
-  const w = dom.window;
-  const played = [];
-  w.SpeechSynthesisUtterance = function (text) { this.text = text; };
-  w.speechSynthesis = {
-    speak(u) { played.push('device:' + u.text); if (u.onend) u.onend(); },
-    cancel() {},
-    getVoices() { return [{ name: 'Samantha', lang: 'en-US' },
-      { name: 'Daniel', lang: 'en-GB' }]; }
-  };
-  w.fetch = (fetchUrl) => {
-    const ab = new ArrayBuffer(16);
-    ab.__url = fetchUrl;
-    return Promise.resolve({ ok: true,
-      arrayBuffer: () => Promise.resolve(ab) });
-  };
-  w.AudioContext = function () { this.state = 'running'; this.destination = {}; };
-  w.AudioContext.prototype.resume = function () { return Promise.resolve(); };
-  w.AudioContext.prototype.decodeAudioData = function (ab) {
-    return Promise.resolve({ duration: 0.4, __url: ab.__url });
-  };
-  w.AudioContext.prototype.createBufferSource = function () {
-    return { buffer: null,
-      connect() {}, disconnect() {},
-      start() { played.push(this.buffer.__url); if (this.onended) this.onended(); },
-      stop() {} };
-  };
-  for (const src of scripts) w.eval(src);
-  return { dom, played };
-}
-async function until(fn, what) {
-  const t0 = Date.now();
-  while (!fn()) {
-    if (Date.now() - t0 > 5000) throw new Error('until: timed out — ' + what);
-    await new Promise((r) => setTimeout(r, 25));
-  }
-}
-function start(dom) { return dom.window.document; }
-function liveLetters(doc) {
-  return [...doc.querySelectorAll('.wq-key-live')]
-    .map((b) => b.dataset.letter).sort().join('');
-}
-function keyByLetter(doc, letter) {
-  return doc.querySelector(`#keyboard [data-letter="${letter}"]`);
-}
 
 /* ---- the wiring: one machine, state-derived rendering ---- */
 {
@@ -382,106 +312,6 @@ function keyByLetter(doc, letter) {
  * silent). Driven on the clip harness: the exact clips, in
  * order. */
 const deep = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
-pending.push((async () => {
-  // CAKE at its middle (Matt's own report: the far key said
-  // nothing, another said something — the correct key was
-  // the silent one). A wrong neighbour's tap speaks its
-  // sound and previews it; its SUBMIT speaks its name as it
-  // greys. The correct A's tap speaks ay; its submit speaks
-  // its name, leading the completion sequence.
-  const { dom, played } = bootClips(
-    'https://mathachoo.com/test/word-quest.html#v=1&kind=reading&scenario=cake-middle');
-  const doc = start(dom);
-  await until(() => !doc.getElementById('trio-zone').hidden &&
-    played.length >= 5, 'the CAKE chant completes and the keys are up');
-  deep(played.slice(-5), ['audio/girl/word-cake.mp3', 'audio/boy/letter-sound-ay.mp3',
-      'audio/boy/letter-sound-ay.mp3', 'audio/boy/letter-sound-ay.mp3',
-      'audio/girl/word-cake.mp3'],
-    'uniform taps: the opening chant is unchanged — whole / ay x3 (boy) / whole');
-  const wrong = [...doc.querySelectorAll('.wq-key-live')]
-    .find((b) => b.dataset.letter !== 'a');
-  const base = played.length;
-  wrong.click();
-  await until(() => played.length > base, 'the wrong tap sounds');
-  /* One alternation state for the whole page (2026-12-29):
-   * the chant's lead flip carries into the taps — the wrong
-   * tap is boy-led because the girl led the chant. (Two
-   * flip-flops once made this tap girl-led regardless.) */
-  eq(played[base], 'audio/boy/letter-sound-sss.mp3',
-    'uniform taps: a wrong tap speaks the letter\u2019s sound');
-  eq(wrong.disabled, false, 'uniform taps: the wrong tap locks nothing');
-  eq(doc.querySelector('.wq-preview-letter').textContent, wrong.dataset.letter,
-    'uniform taps: the wrong tap stands as the preview');
-  const baseW = played.length;
-  doc.getElementById('wq-submit').click();
-  await until(() => played.length > baseW, 'the wrong submit sounds');
-  eq(played[baseW], 'audio/girl/letter-name-' + wrong.dataset.letter + '.mp3',
-    'uniform submits: a wrong submit speaks its letter\u2019s name');
-  eq(wrong.disabled, false,
-    'uniform submits: the wrong submit greys and locks — out of submitting, not out of hearing');
-  ok(wrong.classList.contains('locked'), 'uniform submits: the locked class stands');
-  /* Hearing is never revoked by a submit (Matt, 2026-12-30):
-   * the locked key keeps its voice — its NAME, on every
-   * tap — while never previewing or re-arming the ✓. */
-  for (let tap = 0; tap < 2; tap++) {
-    const baseL = played.length;
-    wrong.click();
-    await until(() => played.length > baseL, 'the locked tap sounds');
-    ok(played[baseL].endsWith('letter-name-' + wrong.dataset.letter + '.mp3'),
-      'locked taps: the locked key speaks its name, repeatably');
-    eq(doc.querySelector('.wq-preview-letter'), null,
-      'locked taps: no preview stands for a locked key');
-    eq(doc.getElementById('wq-submit').hidden, true,
-      'locked taps: the ✓ never re-arms for a locked key — the seat stays empty');
-  }
-  const base2 = played.length;
-  keyByLetter(doc, 'a').click();
-  await until(() => played.length > base2, 'the A tap sounds');
-  eq(played[base2], 'audio/boy/letter-sound-ay.mp3',
-    'uniform taps: the correct A tap speaks the unit\u2019s sound, ay');
-  const base3 = played.length;
-  doc.getElementById('wq-submit').click();
-  await until(() => played.length >= base3 + 8, 'the correct response plays');
-  /* The name lead is the BOY's even in a girl-led slot
-   * (re-pinned on purpose, 2027-01-01): the girl's
-   * letter-name-a take is a flat vowel that never says
-   * the name — the manifest now vouches name A on the
-   * boy's voice alone (NAME_SINGLE_VOICE in the
-   * generator), and the plan resolution rewrites the
-   * name to his clip, as it already did for the ay
-   * sound. Matt's device caught it: the tap preview
-   * (ay) was right, the post-submit name lead was not. */
-  deep(played.slice(base3), ['audio/boy/letter-name-a.mp3',
-      'audio/boy/praise-good.mp3', 'audio/girl/praise-right.mp3',
-      'audio/boy/word-cake.mp3',
-      'audio/boy/letter-sound-ay.mp3', 'audio/boy/letter-sound-ay.mp3',
-      'audio/boy/letter-sound-ay.mp3', 'audio/boy/word-cake.mp3'],
-    'uniform submits: the correct A speaks its name first, then the praise and CAKE\u2019s sequence');
-  eq(doc.getElementById('celebrate-banner').hidden, false,
-    'uniform submits: the party still presents when the sequence ends');
-  /* The settled board keeps its voice (Matt, 2026-12-30):
-   * a tap on the finished board hears the letter's sound
-   * and nothing more — no preview stands, and the Enter's
-   * seat stands empty. */
-  eq(doc.getElementById('wq-submit').hidden, true,
-    'settled board: the Enter is absent at the completion');
-  const baseDone = played.length;
-  keyByLetter(doc, 'a').click();
-  await until(() => played.length > baseDone, 'the settled tap sounds');
-  /* Re-pinned on purpose (Matt's device, 2027-01-01): the
-   * settled A key used to speak the standalone ah on a
-   * page teaching ay — the finished board now speaks the
-   * word's own sound for a letter of the word, the
-   * decoding keyboard's standing rule. The 2026-12-30
-   * ruling stands: the board keeps its voice. */
-  ok(played[baseDone].endsWith('letter-sound-ay.mp3'),
-    'settled board: the finished board\u2019s A key speaks its sound in this word (ay in CAKE)');
-  eq(doc.querySelector('.wq-preview-letter'), null,
-    'settled board: no preview stands on a finished board');
-  ok(!played.some((p) => p.indexOf('device:') === 0),
-    'uniform taps: no device speech sounds');
-  dom.window.close();
-})());
 pending.push((async () => {
   // PIG at its middle: the I's SOUND (ih) is the gate's
   // silent one — the chant is whole / whole — so the

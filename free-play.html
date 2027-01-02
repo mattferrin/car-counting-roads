@@ -208,8 +208,7 @@ body.startup-blocked .page{visibility:hidden}
     if (!region) return null;
     var mermaids = document.body &&
       document.body.getAttribute('data-theme') === 'mermaids';
-    var syms = mermaids ? ['#mermaid-teal', '#mermaid-pink']
-      : ['#car-blue', '#car-gold'];
+    var syms = [window.__themeSyms.ones, window.__themeSyms.tens];
     region.setAttribute('data-theme', mermaids ? 'mermaids' : 'cars');
     var els = { region: region, a: byId('startup-wait-a'),
       b: byId('startup-wait-b'), aNum: byId('startup-wait-a-num'),
@@ -298,7 +297,8 @@ body.startup-blocked .page{visibility:hidden}
 <link rel="stylesheet" href="free-play.css">
 <link rel="stylesheet" href="mathachoo-harmony.css"><link rel="stylesheet" href="adult-nav.css">
 </head>
-<body data-theme="cars" hidden>
+<body hidden>
+  <!--theme-resolver-->
 <nav class="top-nav" aria-label="Game navigation"><span class="top-nav-unit"><a class="top-home" href="games.html" aria-label="Back to games"><span class="top-home-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6"/><path d="m11 6-6 6 6 6"/></svg></span><span>Back</span></a><span class="adult-links"><a class="adult-link" data-adult-privacy href="privacy.html?return=games.html">Privacy</a><span class="adult-divider" aria-hidden="true"></span><button type="button" class="adult-link" data-adult-settings="guidance">Parental settings</button></span></span><button type="button" class="pill sound sound-nav" id="sound-toggle" aria-label="Getting sound ready…">…</button></nav>
 <!-- Startup recovery surface: static markup, outside the gameplay
      region, shown only by the head's startup guard when startup is
@@ -372,7 +372,7 @@ body.startup-blocked .page{visibility:hidden}
 <script defer src="road-motion.js"></script>
 <script defer src="road-transit.js"></script>
 <script defer src="free-play-board.js"></script>
-<script src="telemetry-registry.js" defer></script>
+<script src="theme-bundle-cars.js" defer></script><script src="theme-bundle-mermaids.js" defer></script><script src="theme-bundle-shared.js" defer></script><script src="theme-runtime.js" defer></script><script src="telemetry-registry.js" defer></script>
 <script src="telemetry.js" defer></script><script src="telemetry-ui.js" defer></script><script src="adult-nav.js" defer></script>
 <script defer src="free-play-controller.js"></script>
 <script src="seasonal-calendar.js" defer></script><script src="holiday-engine.js" defer></script><script src="holiday-effects.js" defer></script>

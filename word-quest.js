@@ -271,20 +271,34 @@
       : cur.stage === 4 ? cur.pos
       : targetPos({ id: cur.id, stage: cur.stage });
     cur.word.units.forEach(function (u, i) {
-      var filled = cur['filled' + i] || '';
-      var span;
-      if (i === target && !revealed) {
-        span = boxedSpan('q', filled + '?'.repeat(u.g.length - filled.length));
-        if (cur.preview) window.ReadingSubmit.paintPreview(el, span, cur.preview, filled, u);
-      } else if (i === target && revealed) {
-        span = boxedSpan('q revealed', filled || u.g);
-      } else if (cur.stage === 4 && i > cur.pos) {
-        span = boxedSpan('q', '?'.repeat(u.g.length));
-      } else {
-        span = el('span', null, filled || u.g);
-      }
-      host.appendChild(span);
+      appendUnitSpan(host, u, i, target, revealed);
     });
+  /* One unit of the equation: the asked multi-letter unit
+   * renders as per-letter seats (the submit door's
+   * renderer); the asked single letter is the ? box with
+   * the standing preview painted in; a completed word
+   * reveals its answer in the box; a stage-4 unit still to
+   * come is a box of ?s; anything else stands plain. */
+  function appendUnitSpan(host, u, i, target, revealed) {
+    var filled = cur['filled' + i] || '';
+    if (i === target && !revealed && u.g.length > 1) {
+      window.ReadingSubmit.appendUnitSeats(el, boxedSpan, host, cur, u, filled);
+      return;
+    }
+    var span;
+    if (i === target && !revealed) {
+      span = boxedSpan('q', filled + '?'.repeat(u.g.length - filled.length));
+      if (cur.preview) window.ReadingSubmit.paintPreview(el, span, cur.preview);
+    } else if (i === target && revealed) {
+      span = boxedSpan('q revealed', filled || u.g);
+    } else if (cur.stage === 4 && i > cur.pos) {
+      span = boxedSpan('q', '?'.repeat(u.g.length));
+    } else {
+      span = el('span', null, filled || u.g);
+    }
+    host.appendChild(span);
+  }
+
     host.setAttribute('aria-label', 'Word: ' + cur.word.word +
       (target >= 0 && !revealed ? ' — find the missing letter' : ''));
     if (window.ReadingGlyphCentre) window.ReadingGlyphCentre.centreAll(host);
@@ -370,6 +384,10 @@
   });
   var submitButton = window.ReadingSubmit.createButton({
     $: $, seated: true, cur: function () { return cur; },
+    /* A multi-letter unit's entry arms the ✓ only when
+     * every seat stands filled (the submit-together
+     * amendment): a partial pair is never judged. */
+    entryLive: function (c) { return window.ReadingSubmit.entryLive(c); },
     mode: function () { return MODE; },
     submit: function () {
       if (MODE === 'decoding') { window.ReadingDecode.submit(); return; }
@@ -383,6 +401,7 @@
   var encHear = window.ReadingSubmit.createEncodingHear({
     cur: function () { return cur; },
     speakName: speakName,
+    reveal: function () { kb.reveal(); },
     takeUpper: function () { return kb.takeUpper(); },
     letterSound: function (letter) { return W.letterSound(letter); },
     speakSound: speakSound,
@@ -504,56 +523,19 @@
 
   /* The unified handoff lives with the Stage wiring (word-stage.js). */
 
-  $('new-mystery').addEventListener('click', function () {
-    if (patternHost && patternHost.inVisit()) {
-      /* Leaving the pattern screen settles the visit through
-       * the shared door the Solve pages leave it by. A return
-       * visit is the exception: it resumes the encounter it
-       * belongs to (Count resumes its exercise the same way) —
-       * no rotation advance, no handoff; the banner closes. */
-      var visitKind = patternHost.leaveVisit();
-      stopForAdvance();
-      if (visitKind === 'entry') { if (arrival) arrival.begin(); return; }
-      if (visitKind === 'return') {
-        hideCelebration();
-        /* The resume rides the Stage: same spec, never re-dealt. */
-        stage.resume();
-        /* The stop above supersedes any chant in flight —
-         * safe for a new encounter, fatal for a resumed one
-         * whose current letter's choices never appeared.
-         * Re-run this encounter's chant for its current
-         * letter (a letter advance's own call); its finish
-         * reveals them. Encoding only: decoding and the
-         * naked capstone gate nothing on a chant. */
-        if (cur && !cur.complete && MODE === 'encoding' &&
-            cur.stage !== 5 &&
-            cur.liveFor !== cur.pos + ':' + (cur.letterIdx || 0)) {
-          playChant(false);
-        }
-        return;
-      }
-      /* The visit was this turn's pattern step, so the turn
-       * is complete: the handoff gets its chance before the
-       * next word. */
-      if (wordStage.tryHandoff()) return;
-      nextTurn();
-      return;
-    }
-    stopForAdvance();
-    /* The pattern step follows every counted win: when the
-     * last completion planned a visit, Next presents it
-     * instead of the next word, and the encounter sections
-     * and the seat step aside for it. */
-    if (patternHost && patternHost.presentVisit()) {
-      $('encounter').hidden = true;
-      $('naked').hidden = true;
-      if (arrival) arrival.setSuspended(true);
-      return;
-    }
-    if (patternHost) patternHost.clearDue();
-    /* The same handoff at the plain boundary. */
-    if (wordStage.tryHandoff()) return;
-    nextTurn();
+  /* The Next button's handler lives with the Stage
+   * wiring it serves (word-stage.js's bindNext). */
+  window.WordStage.bindNext({
+    $: $, patternHost: function () { return patternHost; },
+    arrival: function () { return arrival; },
+    stopForAdvance: stopForAdvance,
+    hideCelebration: hideCelebration,
+    stage: function () { return stage; },
+    playChant: function (frame) { playChant(frame); },
+    cur: function () { return cur; },
+    mode: function () { return MODE; },
+    wordStage: function () { return wordStage; },
+    nextTurn: function () { nextTurn(); }
   });
 
   /* Every turn is dealt through the Solve Stage (word-stage.js):

@@ -89,7 +89,7 @@
   var WATCHDOG_MARGIN_MS = 750;
   /* How long a chant may sit HELD on a not-running context
    * before it settles silent (the arming lives in
-   * holdUnlessClosed): the transport's own defer window
+   * createHeldChant's hold): the transport's own defer window
    * for a song waiting on a suspended context
    * (quest-audio.js's JINGLE_DEFER_MS) is the precedent —
    * the same 2500 ms.
@@ -114,9 +114,7 @@
    * first tap replays it whole. */
   var HOLD_BOUND_MS = 2500;
 
-  function create(deps) {
-    return createClipChannel(deps);
-  }
+  function create(deps) { return createClipChannel(deps); }
   /* The plan builders live in reading-plans.js (split at
    * the size cap, like the warming and letter halves):
    * the shapes this channel plays. Bound here under their
@@ -124,51 +122,99 @@
    * always have. */
   var PLANS = window.ReadingPlans;
   var rivalEntry = PLANS.rivalEntry, hasPhrase = PLANS.hasPhrase,
-    soundVouched = PLANS.soundVouched,
-    soundClipVoice = PLANS.soundClipVoice,
-    resolvePlanVoices = PLANS.resolvePlanVoices,
-    soundReps = PLANS.soundReps,
-    pushSoundMiddle = PLANS.pushSoundMiddle,
-    pushNameLead = PLANS.pushNameLead, buildPlan = PLANS.buildPlan,
+    soundVouched = PLANS.soundVouched, soundClipVoice = PLANS.soundClipVoice,
+    resolvePlanVoices = PLANS.resolvePlanVoices, chantPlan = PLANS.chantPlan,
     rivalPlan = PLANS.rivalPlan, correctPlan = PLANS.correctPlan;
   /* One settle in this channel must NOT claim the chant
    * began: the reacquire-exhausted settle in awaitClips,
    * where the clips never landed (on iOS a decode issued on
    * a locked context can stay pending past every bound —
    * the load timed out, it did not answer). Firing begin
-   * there told the chant's owner the chant had started, and
-   * its finish then cleared the first-tap rescue's pending
-   * mark — the encounter stood dealt and permanently
-   * silent, and no tap could ever replay it (Matt,
-   * 2026-12-30: a Word exercise handed off from a sounding
-   * Count exercise was silent from its start, taps
-   * included). That settle passes skipBegin; the owner's
-   * finish keeps the rescue armed and the first tap
-   * replays the chant on a live context. */
+   * there told the owner the chant had started, and its
+   * finish cleared the first-tap rescue's pending mark —
+   * the encounter stood dealt and permanently silent, no
+   * tap able to replay it (Matt, 2026-12-30: a Word
+   * exercise handed off from a sounding Count exercise was
+   * silent from its start, taps included). That settle
+   * passes skipBegin; the owner's finish keeps the rescue
+   * armed and the first tap replays it on a live context. */
+  /* The silent settles, as their own factory over the
+   * channel's report. */
+  function createSilentSettles(report) {
+    /* The visual-only settle. */
+    function settleSilent(my, onstart, skipBegin) {
+      report({ mode: 'clips-silent', girl: null, guy: null });
+      if (onstart && !skipBegin) onstart();
+      my.finish();
+    }
+    /* A chant that shows but does not sound (gate-flagged word,
+     * or a browser that cannot play clips): clips-silent. */
+    function visualChant(onend, onstart) {
+      report({ mode: 'clips-silent', girl: null, guy: null });
+      if (onstart) onstart();
+      if (onend) onend();
+    }
+    return { settleSilent: settleSilent, visualChant: visualChant };
+  }
+
+  /* The held chant, as its own factory over the
+   * channel's pieces: a chant held on a non-running
+   * context, the bound armed for it, and its retry when
+   * the context runs (startClipChant's adoption only).
+   * deps: { getCtx, settleSilent, runClipPlan }. */
+  function createHeldChant(deps) {
+    var heldChain = null, holdTimer = null, holdTimerFor = null; // a chant held on a non-running context, and the bound armed for it
+    function retry() {
+      var my = heldChain;
+      if (!my || my.done) return;
+      var ctx = deps.getCtx();
+      if (ctx && ctx.state === 'running') {
+        heldChain = null;
+        my.held = false;
+        deps.runClipPlan(my, my.plan, my.needed, my.token, my.onstart);
+      }
+    }
+    /* Hold for the rescue's adoption; a closed context settles. */
+    function hold(my, onstart) {
+      var ctx = deps.getCtx();
+      if (ctx && ctx.state !== 'closed') {
+        my.held = true; heldChain = my;
+        if (holdTimerFor !== my) {
+          if (holdTimer) clearTimeout(holdTimer);
+          holdTimerFor = my;
+          holdTimer = setTimeout(function () {
+            var mine = holdTimerFor;
+            holdTimer = null; holdTimerFor = null;
+            if (!mine || mine.done || heldChain !== mine) return;
+            var c = deps.getCtx();
+            if (c && c.state === 'running') {
+              retry(); return;
+            }
+            deps.settleSilent(mine, mine.onstart, true);
+          }, HOLD_BOUND_MS);
+        }
+        return;
+      }
+      deps.settleSilent(my, onstart);
+    }
+    /* A finished chain drops its held seat (its finish's duty). */
+    function release(my) { if (heldChain === my) heldChain = null; }
+    return { retry: retry, hold: hold, release: release };
+  }
+
   function createClipChannel(deps) {
     var audioCtx = null;
     var clipBuffers = {};  // "girl:cat:whole" -> AudioBuffer (or false)
     var clipPromises = {}; // key -> Promise<AudioBuffer|null>
     var liveSources = [];  // sounding sources, so stop() cuts them
     var chain = null;      // the in-flight clip chant, if any
-    var heldChain = null, holdTimer = null, holdTimerFor = null; // a chant held on a non-running context, and the bound armed for it
     var leadGirl = true, tapGuard = window.TapSpeechDedupe ? window.TapSpeechDedupe.create() : null; // leadGirl: the lead voice flips per clip chant; tapGuard: this channel's dedupe guard instance (tap-speech-dedupe.js), handed to the letter channel through shared below
+    var narration = window.NarrationHold.create(); // the narration hold (narration-hold.js — ONE home, shared with the Count and Shape doors): at this door the blend and the guide's replay hold the voice while they sound and the letter channel's tap speech yields; the two submit responses are begins, not holds (their own comments); ONE VOICE AT A TIME, Matt, 2027-01-01
     function registry() { return window.ReadingWordClips || null; }
     function clipKey(voice, id, kind) { return voice + ':' + id + ':' + kind; }
     function clipUrl(voice, id, kind) {
       if (kind === 'phrase') return 'audio/' + voice + '/' + id + '.mp3';
       return 'audio/' + voice + '/word-' + id + '.mp3';
-    }
-    /* The held chant's retry: when the context runs, the
-     * held chant starts (startClipChant's adoption only). */
-    function retryHeld() {
-      var my = heldChain;
-      if (!my || my.done) return;
-      if (audioCtx && audioCtx.state === 'running') {
-        heldChain = null;
-        my.held = false;
-        runClipPlan(my, my.plan, my.needed, my.token, my.onstart);
-      }
     }
     /* The reset door (Repros 12/16/17): a context that
      * will not run is closed and dropped (the next
@@ -245,16 +291,22 @@
     }
     /* Warming: its own factory over this channel's loader. */
     var warm = window.ReadingVoiceWarm.create(loadClip, registry, soundVouched, soundClipVoice);
+    /* The silent settles and the held chant (module-level
+     * factories, above), over this channel's pieces. */
+    var settles = createSilentSettles(deps.report);
+    var settleSilent = settles.settleSilent, visualChant = settles.visualChant;
+    var heldChant = createHeldChant({ getCtx: function () { return audioCtx; },
+      settleSilent: settleSilent, runClipPlan: runClipPlan });
     function stop() {
+      narration.releaseAll(); // the stop duty releases every narration hold with the channel (narration-hold.js) — a Sing start's preemption stop, through the page's stopSpeech, is the held narration's one release
       if (tapGuard) tapGuard.clear(); liveSources.forEach(function (s) { // the tap claim drops with the stop
         try { s.stop(); } catch (e) {}
       });
       liveSources = [];
       if (chain && !chain.done) chain.finish(true);
     }
-    /* One clip, in its voice. The buffer must already be in
-     * hand — the preflight decides canonical-or-silent, so a
-     * clip never waits or substitutes. */
+    /* One clip, in its voice; the buffer must already be in
+     * hand — the preflight decides canonical-or-silent. */
     function playClip(voice, id, kind, my) {
       var buffer = clipBuffers[clipKey(voice, id, kind)];
       if (!audioCtx || !buffer) return Promise.resolve(false);
@@ -302,39 +354,12 @@
         new Promise(function (res) { setTimeout(res, ms); })
       ]);
     }
-    /* The visual-only settle. */
-    function settleSilent(my, onstart, skipBegin) {
-      deps.report({ mode: 'clips-silent', girl: null, guy: null });
-      if (onstart && !skipBegin) onstart();
-      my.finish();
-    }
-    /* Hold for the rescue's adoption; a closed context settles. */
-    function holdUnlessClosed(my, onstart) {
-      if (audioCtx && audioCtx.state !== 'closed') {
-        my.held = true; heldChain = my;
-        if (holdTimerFor !== my) {
-          if (holdTimer) clearTimeout(holdTimer);
-          holdTimerFor = my;
-          holdTimer = setTimeout(function () {
-            var mine = holdTimerFor;
-            holdTimer = null; holdTimerFor = null;
-            if (!mine || mine.done || heldChain !== mine) return;
-            if (audioCtx && audioCtx.state === 'running') {
-              retryHeld(); return;
-            }
-            settleSilent(mine, mine.onstart, true);
-          }, HOLD_BOUND_MS);
-        }
-        return;
-      }
-      settleSilent(my, onstart);
-    }
     /* The clips are not all in hand. While the context is
      * locked nothing can be concluded — on iOS the decode
      * itself is gated on the lock (device, 2026-12-29). */
     function awaitClips(my, plan, token, onstart) {
       if (!audioCtx || audioCtx.state !== 'running') {
-        holdUnlessClosed(my, onstart); return;
+        heldChant.hold(my, onstart); return;
       }
       if (my.reacquired) { settleSilent(my, onstart, true); return; }
       my.reacquired = true;
@@ -356,7 +381,7 @@
       });
       if (!buffersReady) { awaitClips(my, plan, token, onstart); return; }
       if (!audioCtx || audioCtx.state !== 'running') {
-        holdUnlessClosed(my, onstart); return;
+        heldChant.hold(my, onstart); return;
       }
       my.stepping = true;
       deps.report({ mode: 'clips',
@@ -382,13 +407,6 @@
           .then(function () { step(i + 1); });
       })(0);
     }
-    /* A chant that shows but does not sound (gate-flagged word,
-     * or a browser that cannot play clips): clips-silent. */
-    function visualChant(onend, onstart) {
-      deps.report({ mode: 'clips-silent', girl: null, guy: null });
-      if (onstart) onstart();
-      if (onend) onend();
-    }
     /* The channel's ONE voice-alternation state: every plan it
      * plays draws its lead here and flips it (the letter half too). */
     function takeLead() {
@@ -396,25 +414,7 @@
       leadGirl = !leadGirl;
       return lead;
     }
-    /* The parts for one encounter: whole word, the target
-     * sound's clip repeated (soundReps; omitted when that
-     * sound is silent), whole word again — voices alternating,
-     * the lead flipping per chant. A stage-4 advance's landed
-     * letter leads with its name (pushNameLead). */
-    function clipPlan(wordObj, pos, nameKey) {
-      return buildPlan(takeLead(), function (push) {
-        pushNameLead(push, nameKey);
-        push(wordObj.id, 'whole');
-        var units = wordObj.units || [];
-        var anchor = units[pos];
-        if (anchor) {
-          pushSoundMiddle(push, anchor.sound, soundReps(pos, units.length));
-        }
-        push(wordObj.id, 'whole');
-      });
-    }
-    /* Start loading every distinct clip the plan needs (plus a
-     * context resume); returns the keys and the promises. */
+    /* Start loading every distinct clip the plan needs (plus a context resume); returns the keys and the promises. */
     function planLoads(plan) {
       var needed = [];
       plan.forEach(function (part) {
@@ -431,15 +431,14 @@
       }
       return { needed: needed, loads: loads };
     }
-    /* The clip chant's first half: own the chain, then hand
-     * the settled acquire to runClipPlan within the grace. */
+    /* The clip chant's first half: own the chain, then hand the settled acquire to runClipPlan within the grace. */
     function startClipChant(token, plan, onend, onstart, onstep) {
       plan = resolvePlanVoices(plan);
       if (chain && !chain.done) {
         /* A held chant re-entered under its own token (the
          * first-tap rescue) is ADOPTED, never replaced: its
          * retry is kicked; its callbacks still own its ending. */
-        if (chain.held && chain.token === token) { retryHeld(); return; }
+        if (chain.held && chain.token === token) { heldChant.retry(); return; }
         if (chain.stepping && chain.token === token) return;
         chain.finish(true);
       }
@@ -457,7 +456,7 @@
         if (my.done) return;
         my.done = true;
         if (chain === my) chain = null;
-        if (heldChain === my) heldChain = null;
+        heldChant.release(my);
         if (my.cancelClip) my.cancelClip();
         if (onend) onend(interrupted === true);
       };
@@ -470,7 +469,7 @@
       });
     }
     /* The chant calls are their own factory over this channel's plan machinery, below. */
-    function chantPlanFor(wordObj, pos, nameKey) { return clipPlan(wordObj, pos, nameKey); }
+    function chantPlanFor(wordObj, pos, nameKey) { return chantPlan(wordObj, pos, takeLead(), nameKey); }
     function rivalPlanFor(rivalId, lineId) {
       return rivalPlan(registry(), rivalId, takeLead(), lineId);
     }
@@ -480,11 +479,12 @@
     var chants = createChantCalls({
       startClipChant: startClipChant, visualChant: visualChant,
       registry: registry, chantPlan: chantPlanFor, rivalPlan: rivalPlanFor,
-      correctPlan: correctPlanFor });
+      correctPlan: correctPlanFor, narration: narration });
     /* The letter clips: their own factory (reading-letter-channel.js). */
     var letters = window.ReadingLetterChannel.create({
       startClipChant: startClipChant, visualChant: visualChant,
-      registry: registry, takeLead: takeLead, tapGuard: tapGuard });
+      registry: registry, takeLead: takeLead, tapGuard: tapGuard,
+      narration: narration });
     function loadEssential(wordObj, pos) {
     /* This subject's essential set for one encounter, as
      * the sound judge's probe (solve-sound-judge.js): every
@@ -523,7 +523,7 @@
     return { speakChantFor: chants.speakChantFor, speakRivalResponse: chants.speakRivalResponse,
       speakCorrectResponse: chants.speakCorrectResponse, speakLetter: letters.speakLetter,
       speakBlend: letters.speakBlend, speakWord: letters.speakWord, speakPhrase: letters.speakPhrase,
-      speakGuidedTap: letters.speakGuidedTap, speakReplay: letters.speakReplay, loadEssential: loadEssential, resetCtx: resetCtx, warm: warm, stop: stop, audioClock: audioClock };
+      speakGuidedTap: letters.speakGuidedTap, speakReplay: letters.speakReplay, loadEssential: loadEssential, resetCtx: function () { narration.releaseAll(); resetCtx(); }, warm: warm, stop: stop, audioClock: audioClock };
   }
 
   /* ================= chant calls =================
@@ -551,29 +551,29 @@
       shared.startClipChant(token, shared.chantPlan(wordObj, pos, nameKey),
         onend, onstart);
     }
-    /* The rival tap's answer: the gated almost line, then
-     * the rival word's own chant in the encounter pattern,
-     * voices alternating across the WHOLE response. An
-     * unvouched rival earns silence; an unvouched line
-     * drops out of the plan and the chant still sounds. */
+    /* The rival tap's answer: the gated almost line, then the rival word's own chant in the
+     * encounter pattern, voices alternating across the WHOLE response. An unvouched rival
+     * earns silence; an unvouched line drops out and the chant still sounds.
+     * For the narration hold (narration-hold.js) this entry is a BEGIN, never a hold:
+     * Matt's 2026-12-29 "ignore button presses" ruling — a press during the rival
+     * response is HEARD and pre-empts it (the framing suite's Drive F pins exactly
+     * that), so tap speech does not yield here; the entry only supersedes, releasing
+     * any hold standing at its begin like every other begin through this door. */
     function speakRivalResponse(token, rivalId, onend, onstart, lineId) {
       var reg = shared.registry();
       if ((!rivalEntry(reg, rivalId) && !hasPhrase(reg, lineId)) || !canPlay()) {
         shared.visualChant(onend, onstart);
         return;
       }
+      shared.narration.supersede();
       shared.startClipChant(token, shared.rivalPlan(rivalId, lineId),
         onend, onstart);
     }
-    /* The correct answer's response (both operations): the
-     * praise, then the target word's own chant — the
-     * caller presents the party only when the plan ends, so
-     * the jingle follows the sequence, never under it. An
-     * unvouched word earns the visual settle; an unvouched
-     * praise drops out and the chant sounds. The optional
-     * nameKey is encoding's completing letter, whose name
-     * leads the plan; decoding passes none, so its plan is
-     * the shape it has always been. */
+    /* The correct answer's response (both operations): the praise, then the target word's
+     * own chant — the caller presents the party only when the plan ends, so the jingle
+     * follows the sequence, never under it. An unvouched word earns the visual settle; an
+     * unvouched praise drops out and the chant sounds. The optional nameKey is encoding's
+     * completing letter, whose name leads the plan; decoding passes none. */
     function speakCorrectResponse(token, wordObj, pos, onend, onstart, onstep, nameKey) {
       var reg = shared.registry();
       var entry = reg && reg.clips ? reg.clips[wordObj.id] : null;
@@ -581,8 +581,9 @@
         shared.visualChant(onend, onstart);
         return;
       }
+      shared.narration.supersede();
       shared.startClipChant(token, shared.correctPlan(wordObj, pos, nameKey),
-        onend, onstart, onstep);
+        onend, onstart, onstep); // a BEGIN for the narration hold, never a hold itself: Word's post-submit sequences are interruptible by design (Matt, 2026-12-29 — a tap during the sequence is heard and pre-empts, and the party lands the interrupted, songless kind; the framing suite's Drives F and G pin it for the rival and correct responses alike), so this entry only supersedes like the rival response — the hold-taking entries at this door are the blend and the guide's replay, in the letter channel
     }
     return { speakChantFor: speakChantFor,
       speakRivalResponse: speakRivalResponse,

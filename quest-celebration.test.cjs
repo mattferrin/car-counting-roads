@@ -187,6 +187,10 @@ async function settle(promise, limit) {
     const w = dom.window, d = w.document;
     activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
+    w.eval(read('theme-bundle-cars.js'));
+    w.eval(read('theme-bundle-mermaids.js'));
+    w.eval(read('theme-bundle-shared.js'));
+    w.eval(read('theme-runtime.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
     const ctx = fakeCtx();
@@ -267,6 +271,10 @@ async function settle(promise, limit) {
     const w = dom.window, d = w.document;
     activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
+    w.eval(read('theme-bundle-cars.js'));
+    w.eval(read('theme-bundle-mermaids.js'));
+    w.eval(read('theme-bundle-shared.js'));
+    w.eval(read('theme-runtime.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
     const ctx = fakeCtx();
@@ -297,6 +305,10 @@ async function settle(promise, limit) {
     const w = dom.window, d = w.document;
     activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
+    w.eval(read('theme-bundle-cars.js'));
+    w.eval(read('theme-bundle-mermaids.js'));
+    w.eval(read('theme-bundle-shared.js'));
+    w.eval(read('theme-runtime.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
     const jingle = [659, 659, 659, 0, 659, 659, 659, 0, 659, 784, 523, 587, 659];
@@ -436,6 +448,10 @@ async function settle(promise, limit) {
     const dom = new JSDOM('<!doctype html><body></body>',
       { runScripts: 'outside-only' });
     dom.window.eval(read('little-treasures.js'));
+    dom.window.eval(read('theme-bundle-cars.js'));
+    dom.window.eval(read('theme-bundle-mermaids.js'));
+    dom.window.eval(read('theme-bundle-shared.js'));
+    dom.window.eval(read('theme-runtime.js'));
     dom.window.eval(read('quest-celebration.js'));
     const christmas = ['snowflake', 'tree', 'santa', 'snowman',
       'reindeer', 'present', 'sleigh', 'elf', 'bell', 'candy', 'cookie']
@@ -541,6 +557,10 @@ async function settle(promise, limit) {
     const w = dom.window, d = w.document;
     activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
+    w.eval(read('theme-bundle-cars.js'));
+    w.eval(read('theme-bundle-mermaids.js'));
+    w.eval(read('theme-bundle-shared.js'));
+    w.eval(read('theme-runtime.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
     const ctx = fakeCtx();
@@ -580,6 +600,10 @@ async function settle(promise, limit) {
     const w = dom.window, d = w.document;
     activeVt = installVirtualTime(w);
     w.eval(read('little-treasures.js'));
+    w.eval(read('theme-bundle-cars.js'));
+    w.eval(read('theme-bundle-mermaids.js'));
+    w.eval(read('theme-bundle-shared.js'));
+    w.eval(read('theme-runtime.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
     /* Discovery: two earned units, no ghost, no plus, no rosette,
@@ -701,6 +725,10 @@ async function settle(promise, limit) {
     // A visible document lets the fallback beat complete for real.
     Object.defineProperty(d, 'hidden', { value: false });
     w.eval(read('little-treasures.js'));
+    w.eval(read('theme-bundle-cars.js'));
+    w.eval(read('theme-bundle-mermaids.js'));
+    w.eval(read('theme-bundle-shared.js'));
+    w.eval(read('theme-runtime.js'));
     w.eval(read('quest-celebration.js'));
     const QC = w.QuestCelebration;
     const controller = QC.createController({

@@ -899,15 +899,20 @@ async function startSuper(t, game) {
   // external scripts without resources:'usable'), so this is the
   // page exactly as it first paints: profile/theme resolved, no
   // picker, speculative .page inert behind the gate, and no objects.
+  // The page boots ASSEMBLED (the assembler inlines the one theme
+  // resolver at the source token), exactly as the deploy serves it.
+  const assembler = require('./scripts/assemble-pages.cjs');
   for (const game of ['addition', 'cancellation']) {
     const key = game === 'addition' ? 'aq-theme' : 'cq-theme';
-    const firstPaint = (url, storedTheme, independentAnswers = true) => new JSDOM(read(game + '-quest.html'), {
+    const firstPaint = (url, storedTheme, independentAnswers = true) => new JSDOM(
+      assembler.themeResolverInline(read(game + '-quest.html'), __dirname), {
       url,
       runScripts: 'dangerously',
       beforeParse(window) {
         if (storedTheme) window.localStorage.setItem(key, storedTheme);
         seedParentConfig(window, {
           path: '/test/', quest: game, range: { lower: 10, upper: 50 },
+          theme: 'cars',
           independentAnswers
         });
       },
@@ -920,18 +925,23 @@ async function startSuper(t, game) {
         game + ': no objects exist before the quest script runs');
     };
     {
+      // ?theme= is dead as a theme input (theme-consistency
+      // redesign): the Cars configuration serves cars even on a
+      // ?theme=mermaids arrival.
       const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=mermaids`);
       const d = dom.window.document;
       assertGate(d, 'before quest scripts load');
-      assert.equal(d.body.dataset.theme, 'mermaids', game + ': first-paint theme follows ?theme=');
+      assert.equal(d.body.dataset.theme, 'cars', game + ': first-paint theme follows the configuration, ?theme= ignored');
       dom.window.close();
       checks++;
     }
     {
+      // The stored session theme is dead as an input too: a
+      // stored mermaids does not move a Cars configuration.
       const dom = firstPaint(`https://example.test/test/${game}-quest.html`, 'mermaids');
       const d = dom.window.document;
       assertGate(d, 'with stored theme');
-      assert.equal(d.body.dataset.theme, 'mermaids', game + ': first-paint theme follows the stored theme');
+      assert.equal(d.body.dataset.theme, 'cars', game + ': first-paint theme ignores the stored session theme');
       dom.window.close();
       checks++;
     }
@@ -939,7 +949,7 @@ async function startSuper(t, game) {
       const dom = firstPaint(`https://example.test/test/${game}-quest.html?theme=bogus`, 'bogus');
       const d = dom.window.document;
       assertGate(d, 'with fallback theme');
-      assert.equal(d.body.dataset.theme, 'cars', game + ': unknown theme falls back to cars on first paint');
+      assert.equal(d.body.dataset.theme, 'cars', game + ': the configuration decides, bogus inputs ignored');
       dom.window.close();
       checks++;
     }
@@ -987,8 +997,8 @@ async function startSuper(t, game) {
       game + ': no mode picker in static HTML');
     assert(html.includes('class="quest-initializing"'), game + ': initial gate in static HTML');
     assert(html.includes('<div class="page" inert>'), game + ': speculative page inert in static HTML');
-    assert(html.includes('First-paint profile/theme/environment'), game + ': first-paint script present');
-    assert(html.includes(game === 'addition' ? 'aq-theme' : 'cq-theme'), game + ': first-paint script reads the stored theme');
+    assert(html.includes('<!--theme-resolver-->'), game + ': the first-paint slot carries the resolver token (the assembler inlines the one resolver there)');
+    assert(!read('theme-resolver.js').includes("getItem('" + (game === 'addition' ? 'aq-theme' : 'cq-theme') + "')"), game + ': the resolver never reads the stored session theme');
     const js = read(game + '-quest.js');
     assert(read('quest-chest.js').includes('CHEST_SVG'), game + ': chest art is defined (single-source in quest-chest.js, slice 7)');
     assert(js.includes('treasureSound'), game + ': super win has its own sound');

@@ -9,15 +9,22 @@
     try{root.location.replace(root.__playForward);}catch(e){}
     return;
   }
-  let theme=(parentConfig&&parentConfig.theme)||(params.get('theme')==='mermaids'?'mermaids':'cars');
+  /* The world is the resolver's verdict (theme-consistency
+   * redesign): Parental Settings' configuration via the inline
+   * resolver — never the URL, never a default. */
+  let theme=root.__theme||null;
   const max=E.capacity(parentConfig?parentConfig.range.upper:20);
   let state=E.initial(max),serial=0,busy=false;
   let ids={blue:Array.from({length:state.blue},()=>++serial),gold:Array.from({length:state.gold},()=>++serial)};
   const nodes=new Map(),positions=new Map(),routes=[];
-  let themeControl=null;
   const specs=[['entry',10],['entry',1],['down',10],['down',1],['up',10],['up',1],['exit',10],['exit',1]];
-  const names=()=>theme==='cars'?['Blue','Gold','cars']:['Teal','Pink','mermaids'];
-  const symbol=side=>theme==='cars'?'car-'+side:'mermaid-'+(side==='blue'?'teal':'pink');
+  /* Side labels and symbols are the current world's bundle
+   * data, by role: 'blue' is the ones side, 'gold' the tens
+   * side (theme-consistency redesign). */
+  const bundle=()=>root.ThemeRuntime?root.ThemeRuntime.bundle():null;
+  const names=()=>{const b=bundle();return b?[b.colorOnes,b.colorTens,b.nouns.things]:['','',''];};
+  const symDatum=side=>root.ThemeRuntime?root.ThemeRuntime.sym(side==='blue'?'ones':'tens'):null;
+  const symbol=side=>{const d=symDatum(side);return d?d.id:'';};
   const el=(tag,attrs={})=>{const n=doc.createElementNS(NS,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,v);return n;};
   const caption=n=>Math.floor(n/10)+(Math.floor(n/10)===1?' ten':' tens')+' · '+n%10+(n%10===1?' one':' ones');
   const markup=n=>String(n).split('').map((v,i,a)=>'<span class="d-'+(a.length-i>2?'hun':a.length-i===2?'tens':'ones')+'">'+v+'</span>').join('');
@@ -45,14 +52,13 @@
       const w=n===1?32:11,h=n===1?23:9;
       const x=n===1?cx-16:cx-27.5+(i%5)*11;
       const y=n===1?cy-22:cy-23+Math.floor(i/5)*12;
-      return `<svg class="route-unit" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${theme==='mermaids'?'0 0 460 266':'0 0 44 26'}"><use href="#${symbol(side)}"/></svg>`;
+      const d=symDatum(side);return `<svg class="route-unit" x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${d?d.viewBox:''}"><use href="#${symbol(side)}"/></svg>`;
     }).join('');
   }
   function build(){
     const g=E.geometry(state),[blue,gold,things]=names();
     doc.querySelector('.equation').setAttribute('aria-label',blue+' minus '+gold+' equals difference');
-    doc.body.dataset.theme=theme;$('world-line').textContent=(theme==='cars'?"Ayan's Car World":"Aliya's Mermaid World")+' · Subtraction Explore';
-    themeControl?.refresh();
+    $('world-line').textContent=((bundle()||{}).label||'')+' · Subtraction Explore';
     $('garage-map').setAttribute('viewBox',`0 0 480 ${g.height}`);
     $('scenery').innerHTML=`<path d="M104 48 Q240 20 376 48" fill="none" stroke="#fff7cf" stroke-width="5" opacity=".6"/><path d="M104 ${g.bottom} Q240 ${g.bottom+28} 376 ${g.bottom}" fill="none" stroke="#80bba1" stroke-width="6" opacity=".5"/>`;
     $('shells').replaceChildren();
@@ -122,7 +128,7 @@
     for(const side of ['blue','gold']){$('num-'+side).textContent=state[side];$('cap-'+side).textContent=caption(state[side]);}
     updateControls();
   }
-  function updateControls(){routes.forEach(r=>root.PlayControls.update(r.button,E.canMove(state,r.kind,r.n),busy,[r.button],[r.hit]));$('garage-map').setAttribute('aria-busy',String(busy));themeControl?.refresh();}
+  function updateControls(){routes.forEach(r=>root.PlayControls.update(r.button,E.canMove(state,r.kind,r.n),busy,[r.button],[r.hit]));$('garage-map').setAttribute('aria-busy',String(busy));}
   function unitNode(id,side){
     let n=nodes.get(id);if(!n){n=el('g',{'data-id':id});n.append(el('rect',{x:-11,y:-9,width:22,height:18,rx:5,class:'unit-halo'}));const icon=el('svg',{x:-10,y:-7,width:20,height:14,viewBox:theme==='mermaids'?'0 0 460 266':'0 0 44 26'});icon.append(el('use'));n.append(icon);nodes.set(id,n);$('units').append(n);}
     n.querySelector('use').setAttribute('href','#'+symbol(side));n.dataset.side=side;return n;
@@ -186,8 +192,9 @@
       const [blue,gold]=names();$('feedback').textContent=`${blue} ${state.blue} minus ${gold} ${state.gold} equals ${state.blue-state.gold}.`;
     }finally{busy=false;updateControls();}
   }
-  function updateURL(){const u=new URL(root.location.href);u.search='?'+new URLSearchParams({theme});root.history.replaceState(null,'',u);}
-  $('game').hidden=false;updateURL();build();render();
+  /* No theme is written to the URL (theme-consistency
+   * redesign): the world lives only in Parental Settings. */
+  $('game').hidden=false;build();render();
   // Read-only state receipt for regression tests and troubleshooting.
   root.CancellationGarageView={snapshot:()=>({...state,difference:state.blue-state.gold,busy,theme})};
 })(window);

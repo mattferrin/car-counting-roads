@@ -49,17 +49,27 @@ function cardSlice(html) {
   return html.slice(start, end);
 }
 
-function boot(file, query) {
+function boot(file, theme) {
   const vc = new VirtualConsole();
   vc.on('jsdomError', () => {});
   let vt = null;
-  const dom = new JSDOM(read(file), {
-    url: 'https://example.org/test/' + file + (query || ''),
+  /* A configured device (theme-consistency redesign): the world
+   * the room paints comes from the parent configuration, read
+   * by the assembler-inlined resolver at first paint — an
+   * unconfigured page forwards to the gate and never stands
+   * here at all. The boot assembles the page exactly as the
+   * deploy does and seeds the configuration in beforeParse. */
+  const html = require('./scripts/assemble-pages.cjs')
+    .themeResolverInline(read(file), __dirname);
+  const dom = new JSDOM(html, {
+    url: 'https://example.org/test/' + file,
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       vt = installVirtualTime(w);
       w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
       try { w.sessionStorage.setItem('mathachoo:entered:/test/', '1'); } catch (e) {}
+      w.localStorage.setItem('quest-config:/test/:default',
+        JSON.stringify({ version: 2, theme: theme || 'cars' }));
     },
   });
   return { dom, w: dom.window, d: dom.window.document, vt,
@@ -162,7 +172,7 @@ function invariant(b, tag) {
 
   /* ---- dynamic: mermaids page, theme follows the dataset ---- */
   {
-    const b = boot('count-quest.html', '?theme=mermaids');
+    const b = boot('count-quest.html', 'mermaids');
     const tag = 'mermaids slow';
     eq(b.d.body.getAttribute('data-theme'), 'mermaids', tag + ': body theme is mermaids');
     await b.vt.advance(SLOW_MS);
