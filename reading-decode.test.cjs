@@ -290,7 +290,7 @@ const { boot, start } =
    * every decoding completion whose correct picture
    * stands as the answer carries the scatter at the
    * card's foot, this stage-1 completion included. */
-  const scatter = doc.querySelector('#wq-band .wq-pic-scatter');
+  const scatter = doc.querySelector('#wq-band .ab-pic-scatter');
   ok(scatter, 'decode scatter: the completed decoding word’s picture scatters across the band');
   const stations = scatter ? [...scatter.querySelectorAll('.ab-shape')] : [];
   eq(stations.length, 10, 'decode scatter: ten stations settle across the band');

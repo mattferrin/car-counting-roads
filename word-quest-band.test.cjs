@@ -205,4 +205,19 @@ for (const [rng, boxedLetter, plainLetter, windowLetters] of [
   dom.window.close();
 }
 
+/* ---- the picture scatter's dress (Matt, 2027-01-02 —
+ * the DOG ruling): the scatter wears the band's
+ * standard neutral, in the band's own sheet — a warm
+ * stone monochrome (greyscale warmed back), never the
+ * picture's own colours softened, and no Word-side
+ * dress rule remains to drift from it. */
+{
+  const bandCss = fs.readFileSync(path.join(__dirname, 'answer-band.css'), 'utf8');
+  const wordCss = fs.readFileSync(path.join(__dirname, 'word-quest.css'), 'utf8');
+  ok(bandCss.includes('.ab-pic-scatter .ab-shape') && bandCss.includes('grayscale(1)'),
+    'dress: the band’s sheet carries the picture scatter’s standard neutral (a stone monochrome)');
+  ok(!wordCss.includes('pic-scatter'),
+    'dress: no picture-scatter dress remains on the Word sheet — the neutral lives in the band’s one home');
+}
+
 console.log('word-quest-band: ' + checks + ' checks passed');

@@ -63,7 +63,7 @@ const pending = [];
   let slots = [...doc.querySelectorAll('#word-equation > span')];
   ok(slots[0].classList.contains('wq-lit'),
     'guide: the lit letter is the instructed letter at the deal');
-  eq(doc.querySelector('#wq-band .wq-pic-scatter'), null,
+  eq(doc.querySelector('#wq-band .ab-pic-scatter'), null,
     'scatter: no picture scatter while the question is open — the flourish is post-answer only');
   eq(dom.window.ReadingGuide.guideGapMs, 650,
     'guide: the gap between a step\u2019s praise and the next instruction is a declared 650 ms');
@@ -115,7 +115,7 @@ const pending = [];
      * answered word's picture sprinkled across the band at
      * the card's foot — the shapes landing flourish's twin
      * through the band's pic stations. */
-    const scatter = doc.querySelector('#wq-band .wq-pic-scatter');
+    const scatter = doc.querySelector('#wq-band .ab-pic-scatter');
     ok(scatter, 'scatter: the answered word\u2019s picture scatters across the band at the completion');
     const cats = scatter ? [...scatter.querySelectorAll('.ab-shape')] : [];
     eq(cats.length, 10, 'scatter: ten cats settle across the band');
