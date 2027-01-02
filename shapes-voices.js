@@ -330,7 +330,11 @@
     });
   }
 
-  function create(deps) {
+  /* The door's base, as its own factory: the dep
+   * defaults, one transport instance over the Count
+   * door's machinery, the narration hold, and the
+   * tap pop every entry below is composed over. */
+  function createDoorBase(deps) {
     deps = deps || {};
     var soundOn = deps.soundOn || function () { return true; };
     var getToken = deps.chantToken || function () { return 0; };
@@ -349,22 +353,22 @@
         NARRATION_HOLD_BOUND_MS;
     } });
     var pop = createTapPop({ transport: transport, soundOn: soundOn, onSound: deps.onSound || function () {} });
+    return { soundOn: soundOn, getToken: getToken, transport: transport,
+      narration: narration, pop: pop };
+  }
 
-    function alive(token) { return token === getToken() && soundOn(); }
-
-    /* The transport clips (module-level playClipWith /
-     * playStepWith, over this door's transport + alive). */
-    function playClip(token, voice, kind, onStart) {
-      return playClipWith(transport, alive, token, voice, kind, onStart);
-    }
-    function playStep(token, voice, value, onStart) {
-      return playStepWith(transport, alive, token, voice, value, onStart);
-    }
+  /* The name voice, as its own factory over a door's
+   * pieces (the correctResponseWith pattern): the name
+   * sounded once under both name entries, the wrong
+   * submit's name, and the prompt sentence. door:
+   * { transport, playClip, narration }. */
+  function createNameVoice(door) {
+    var transport = door.transport, narration = door.narration;
 
     /* The name, sounded once — one body under both name entries. */
     function playName(token, id, voice, done) {
       transport.ensureCtx();
-      playClip(token, voice, 'shape-' + id, null)
+      door.playClip(token, voice, 'shape-' + id, null)
         .then(function () { if (done) done(); });
     }
 
@@ -405,9 +409,36 @@
       transport.stop();
       narration.supersede();
       transport.ensureCtx();
-      playClip(token, voice, kind, null)
+      door.playClip(token, voice, kind, null)
         .then(function () { if (done) done(); });
     }
+
+    return { speakShapeName: speakShapeName, speakSubmitName: speakSubmitName,
+      speakPromptSentence: speakPromptSentence };
+  }
+
+  function create(deps) {
+    var base = createDoorBase(deps);
+    var transport = base.transport, narration = base.narration, pop = base.pop;
+    var soundOn = base.soundOn, getToken = base.getToken;
+
+    function alive(token) { return token === getToken() && soundOn(); }
+
+    /* The transport clips (module-level playClipWith /
+     * playStepWith, over this door's transport + alive). */
+    function playClip(token, voice, kind, onStart) {
+      return playClipWith(transport, alive, token, voice, kind, onStart);
+    }
+    function playStep(token, voice, value, onStart) {
+      return playStepWith(transport, alive, token, voice, value, onStart);
+    }
+
+    /* The name voice (module-level createNameVoice,
+     * over this door's pieces): both name entries, the
+     * wrong submit's name, and the prompt sentence. */
+    var nameVoice = createNameVoice({ transport: transport, playClip: playClip, narration: narration });
+    var speakShapeName = nameVoice.speakShapeName, speakSubmitName = nameVoice.speakSubmitName;
+    var speakPromptSentence = nameVoice.speakPromptSentence;
 
     /* The chant (module-level chantWith, below): this
      * door's pieces, bundled once for it. */

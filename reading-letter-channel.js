@@ -26,6 +26,44 @@
    * has booted. */
   function plans() { return window.ReadingPlans || null; }
 
+  /* The tap dedupe dance, ONE body under both claiming
+   * tap entries of this channel (speakLetter and
+   * speakWord — the same rule on the same door, never
+   * two copies): tap dedupe (Matt, 2026-12-31) — a
+   * re-tap of a key while its own clip is still sounding
+   * does not restart it: the shared tap guard's claim
+   * for this clip is still held, so no new chain starts
+   * (a new chain is what would cut the sounding clip at
+   * the channel's door); the tap's end chains to the
+   * claim's release, settling when the sounding clip
+   * ends or is cut. Returns { deduped: true } for such a
+   * re-tap (the caller starts nothing), else
+   * { deduped: false, claim } with a fresh claim the
+   * caller hands to releaseTap when its chain ends. The
+   * claim names the clip, not the voice: the channel
+   * alternates voices across taps by design, and the
+   * clip is the same clip in either voice — and a
+   * deduped tap does not consume the alternation (the
+   * callers run takeLead only on a claim that starts a
+   * sound). The tap still previews/selects at the
+   * keyboard, exactly as always — only the retrigger
+   * dedupes. A different key claims in its turn and cuts
+   * in at the channel exactly as before; a fresh tap
+   * after the clip ends claims again, because the
+   * chain's own end releases the handle. */
+  function claimTap(shared, tapKey, onstart, onend) {
+    var guard = shared.tapGuard;
+    if (guard && guard.active(tapKey)) {
+      if (onstart) onstart();
+      if (onend) guard.onRelease(tapKey, function () { onend(false); });
+      return { deduped: true, claim: null };
+    }
+    return { deduped: false, claim: guard ? guard.claim(tapKey) : null };
+  }
+  function releaseTap(shared, claim) {
+    if (shared.tapGuard) shared.tapGuard.release(claim);
+  }
+
   /* The per-key speech, on the clip channel's plan machinery:
    * a letter SOUND (decoding's key taps) or NAME (encoding's
    * minor-key taps, wrong-pick feedback) as a one-clip plan.
@@ -54,36 +92,15 @@
         shared.visualChant(onend, onstart); // unvouched: silent
         return;
       }
-      /* Tap dedupe (Matt, 2026-12-31): a re-tap of this key
-       * while its own clip is still sounding does not restart
-       * it — the shared tap guard's claim for this letter clip
-       * is still held, so no new chain starts (a new chain is
-       * what would cut the sounding clip at the channel's
-       * door); the tap's end chains to the claim's release,
-       * settling when the sounding clip ends or is cut. The
-       * claim names the clip, not the voice: the channel
-       * alternates voices across taps by design, and the
-       * letter's sound is the same sound in either voice —
-       * and a deduped tap does not consume the alternation
-       * (takeLead runs only on a claim that starts a sound).
-       * The tap still previews/selects at the keyboard,
-       * exactly as always — only the retrigger dedupes. A
-       * different key claims in its turn and cuts in at the
-       * channel exactly as before; a fresh tap after the
-       * clip ends claims again, because the chain's own end
-       * releases the handle. */
-      var guard = shared.tapGuard;
-      var tapKey = 'letter-' + kind + '-' + key;
-      if (guard && guard.active(tapKey)) {
-        if (onstart) onstart();
-        if (onend) guard.onRelease(tapKey, function () { onend(false); });
-        return;
-      }
+      /* Tap dedupe (claimTap, above): a re-tap of this
+       * key while its own clip still sounds claims
+       * nothing and starts no chain. */
+      var tap = claimTap(shared, 'letter-' + kind + '-' + key, onstart, onend);
+      if (tap.deduped) return;
       var v = voice || (shared.takeLead() ? 'girl' : 'boy');
-      var tapClaim = guard ? guard.claim(tapKey) : null;
       shared.startClipChant(token,
         [[v, 'letter-' + kind + '-' + key, 'phrase']], function (interrupted) {
-          if (guard) guard.release(tapClaim);
+          releaseTap(shared, tap.claim);
           if (onend) onend(interrupted);
         }, onstart);
     }
@@ -107,21 +124,15 @@
         shared.visualChant(onend, onstart); // unvouched: silent
         return;
       }
-      /* Tap dedupe, the letter rule above on the same door:
-       * a picture re-tapped while its word is still sounding
-       * does not restart the word. */
-      var guard = shared.tapGuard;
-      var tapKey = 'word-' + wordId;
-      if (guard && guard.active(tapKey)) {
-        if (onstart) onstart();
-        if (onend) guard.onRelease(tapKey, function () { onend(false); });
-        return;
-      }
+      /* Tap dedupe, the claimTap rule on the same door:
+       * a picture re-tapped while its word is still
+       * sounding does not restart the word. */
+      var tap = claimTap(shared, 'word-' + wordId, onstart, onend);
+      if (tap.deduped) return;
       var v = shared.takeLead() ? 'girl' : 'boy';
-      var tapClaim = guard ? guard.claim(tapKey) : null;
       shared.startClipChant(token, [[v, wordId, 'whole']],
         function (interrupted) {
-          if (guard) guard.release(tapClaim);
+          releaseTap(shared, tap.claim);
           if (onend) onend(interrupted);
         }, onstart);
     }
