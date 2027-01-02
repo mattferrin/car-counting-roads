@@ -272,9 +272,14 @@
     cur.word.units.forEach(function (u, i) {
       var filled = cur['filled' + i] || '';
       var span;
+      if (i === target && !revealed && u.g.length > 1) {
+        appendUnitSeats(host, u, filled);
+        return;
+      }
       if (i === target && !revealed) {
         span = boxedSpan('q', filled + '?'.repeat(u.g.length - filled.length));
-        if (cur.preview) window.ReadingSubmit.paintPreview(el, span, cur.preview, filled, u);
+        if (cur.preview) window.ReadingSubmit.paintPreview(el, span, cur.preview);
+        host.appendChild(span);
       } else if (i === target && revealed) {
         span = boxedSpan('q revealed', filled || u.g);
       } else if (cur.stage === 4 && i > cur.pos) {
@@ -288,6 +293,32 @@
       (target >= 0 && !revealed ? ' — find the missing letter' : ''));
     if (window.ReadingGlyphCentre) window.ReadingGlyphCentre.centreAll(host);
     if (alpha) alpha.renderLine();
+  }
+
+  /* The asked multi-letter unit (a digraph — Matt, 2027-01-01):
+   * 'sh' is ONE sound but TWO letters, so the unit renders ONE
+   * SEAT PER LETTER instead of one box holding both. The letter
+   * being asked wears the standard .q box with its '?'; a letter
+   * still waiting wears a smaller, neutral seat (.q-wait) with
+   * NO question mark yet; a letter already submitted stands
+   * plain, banked like any completed letter of the word. Each
+   * letter is asked and submitted separately (the submit door's
+   * letterIdx already walks them one at a time — this render
+   * finally shows that shape). When the unit completes, the
+   * revealed render above still shows the whole grapheme in
+   * one box: the pair presents as one sound there. */
+  function appendUnitSeats(host, u, filled) {
+    for (var k = 0; k < u.g.length; k++) {
+      if (k < filled.length) {
+        host.appendChild(el('span', null, filled.charAt(k)));
+      } else if (k === filled.length) {
+        var seat = boxedSpan('q', '?');
+        if (cur.preview) window.ReadingSubmit.paintPreview(el, seat, cur.preview);
+        host.appendChild(seat);
+      } else {
+        host.appendChild(boxedSpan('q-wait', '\u00A0'));
+      }
+    }
   }
 
   /* ---------- normal encounter ---------- */

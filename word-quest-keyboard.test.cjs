@@ -563,11 +563,30 @@ pending.push((async () => {
   await new Promise((r) => setTimeout(r, 60));
   const live = (g) => [...doc.querySelectorAll('.wq-key-live')]
     .find((b) => b.dataset.letter === g);
+  // The digraph's seats (Matt, 2027-01-01): 'sh' is two
+  // letters asked separately — one .q box for the letter
+  // being asked, one smaller .q-wait seat (no '?') for the
+  // letter still waiting.
+  const eqKids = () => [...doc.getElementById('word-equation').children];
+  const seatQ = () => eqKids().filter((s) => s.classList.contains('q'));
+  const seatWait = () => eqKids().filter((s) => s.classList.contains('q-wait'));
+  eq(seatQ().length, 1,
+    'digraph seats: exactly one asked box stands at the deal');
+  eq(seatQ()[0].textContent.trim(), '?',
+    'digraph seats: the asked box carries the question mark');
+  eq(seatWait().length, 1,
+    'digraph seats: the second letter waits in its own seat');
+  eq(seatWait()[0].textContent.includes('?'), false,
+    'digraph seats: the waiting seat has no question mark yet');
   let base = played.length;
   live('s').click();
   await until(() => played.length > base, 'the s sound sounds');
   eq(played[base], 'audio/girl/letter-sound-sss.mp3',
     'uniform taps: half a grapheme\u2019s key speaks its own sound');
+  eq(!!seatQ()[0].querySelector('.wq-preview-letter'), true,
+    'digraph seats: the preview stands in the asked seat');
+  eq(seatWait()[0].textContent.includes('?'), false,
+    'digraph seats: the waiting seat stays unquestioned under a preview');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'uniform taps: half a grapheme is not a completion');
   base = played.length;
@@ -577,6 +596,15 @@ pending.push((async () => {
     'uniform submits: half a grapheme still speaks its name');
   eq(doc.getElementById('celebrate-banner').hidden, true,
     'uniform submits: half a grapheme is not a completion');
+  eq(seatWait().length, 0,
+    'digraph seats: no waiting seat once the second letter is asked');
+  eq(seatQ().length, 1,
+    'digraph seats: the second letter now wears the asked box');
+  eq(seatQ()[0].textContent.trim(), '?',
+    'digraph seats: the question mark moved to the second letter');
+  eq(eqKids().some((s) => s.textContent === 's'
+    && !s.classList.contains('q')), true,
+    'digraph seats: the submitted S stands plain, banked');
   base = played.length;
   live('h').click();
   await until(() => played.length > base, 'the h sound sounds');

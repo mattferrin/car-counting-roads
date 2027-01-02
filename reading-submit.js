@@ -285,14 +285,15 @@
    * it), then the ?s still to come. The box itself never
    * moves, and the glyph centring still measures the box's
    * whole ink, preview included. */
-  function paintPreview(el, span, preview, filled, unit) {
+  /* Paint the standing preview into its seat: the previewed
+   * letter replaces the seat's '?' — one letter, one seat (the
+   * equation's per-letter seats are renderEquation's, in
+   * word-quest.js). */
+  function paintPreview(el, span, preview) {
     var glyph = span.querySelector('.wq-glyph') || span;
     glyph.textContent = '';
-    glyph.appendChild(document.createTextNode(filled));
     glyph.appendChild(el('span', 'wq-preview-letter',
       preview.upper ? preview.letter.toUpperCase() : preview.letter));
-    glyph.appendChild(document.createTextNode(
-      '?'.repeat(unit.g.length - filled.length - 1)));
   }
 
   window.ReadingSubmit = { createButton: createButton,
