@@ -161,12 +161,12 @@
     },
     {
       "id": "planner-lesson-add",
-      "label": "Solve Planner — Power lesson standing for Addition: finish the exercise on screen, press Next, and the planner directive raises the lesson on this page",
+      "label": "Solve Planner — Power lesson standing for Addition: the pattern visit stands first — press Next, and the planner directive raises the lesson on this page",
       "link": "https://mathachoo.com/test/addition-quest.html#v=1&kind=planner&op=add"
     },
     {
       "id": "planner-lesson-sub",
-      "label": "Solve Planner — Power lesson standing for Subtraction: finish the exercise on screen, press Next, and the planner directive raises the lesson on this page",
+      "label": "Solve Planner — Power lesson standing for Subtraction: the pattern visit stands first — press Next, and the planner directive raises the lesson on this page",
       "link": "https://mathachoo.com/test/cancellation-quest.html#v=1&kind=planner&op=sub"
     },
     {
