@@ -84,6 +84,8 @@ function pickLive(doc, letter) {
   eq(doc.getElementById('wq-band').classList.contains('on'), true,
     'alpha: the seat opens — the frame makes the room');
   eq(line.style.getPropertyValue('--wq-alpha-u'), '0.8', 'alpha: the band\u2019s letter scale');
+  eq(doc.querySelector('#wq-band .wq-pic-scatter'), null,
+    'alpha: an encoding completion carries no picture scatter — its foot is the letter window’s (the picture there is the question, not the revealed answer)');
   const spans = [...line.querySelectorAll('.wq-alpha-cell')];
   ok(spans.length === 6 && spans.map((s) => s.textContent).join('') === 'abcdef',
     'alpha: the symmetric window — three neighbours either side of c, c\u2019s own station among them');
