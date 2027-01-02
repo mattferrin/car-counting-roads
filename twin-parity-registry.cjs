@@ -2015,7 +2015,7 @@ const ENTRIES = [
    "addition": 1,
    "cancellation": 1
   },
-  "reason": "Declared 2027-01-01 (theme-consistency redesign): each controller derives its THEMES table from the theme bundles (window.ThemeBundles) — symbols by role, colours, nouns — instead of declaring world literals. Cancellation's derivation additionally carries the child names (leftName Ayan, rightName Aliya), which are family data, not world data; that is the one declared difference.",
+  "reason": "Declared 2027-01-01 (theme-consistency redesign): each controller derives its THEMES table from the theme bundles (window.ThemeBundles) — symbols by role, colours, nouns — instead of declaring world literals. Cancellation's derivation additionally carries per-child display names (the leftName/rightName fields), which are family data, not world data; that is the one declared difference.",
   "addHash": "cbe6bc88a9e3314c",
   "canHash": "c11a63f87c2ae8b5"
  },
