@@ -238,11 +238,26 @@
       if (deps.dir() === 'find-shape') { pulseCard(btn); deps.tapPop(); }
       else deps.speakItemName(id);
     }
-    function respondSettled(id, btn) {
+    /* The revealed-name answer, ONE body for its two seats:
+     * once a choice's name is no longer the unknown being
+     * tested, its taps speak the name (find-shape's card
+     * pulses, as its taps always have; neither seat pops —
+     * the name is the tap's answer). The name stands
+     * revealed for the SPENT choice the moment its wrong
+     * submit speaks it as feedback (respondSpent — Matt,
+     * 2027-01-01: the re-tap is the teaching moment), and
+     * for every choice once the correct submit settles the
+     * exercise (respondSettled). Unspent pre-submit taps in
+     * find-shape keep respond's pop alone: their names are
+     * still the prompt's alone. Find-name's chips speak on
+     * every tap in every seat, as they always have. */
+    function speakRevealed(id, btn) {
       if (deps.dir() === 'find-shape') pulseCard(btn);
       deps.speakItemName(id);
     }
-    return { respond: respond, respondSettled: respondSettled };
+    function respondSpent(id, btn) { speakRevealed(id, btn); }
+    function respondSettled(id, btn) { speakRevealed(id, btn); }
+    return { respond: respond, respondSpent: respondSpent, respondSettled: respondSettled };
   }
 
   /* ---------- the shape string ----------
