@@ -32,14 +32,38 @@
   }
 
   var guide = null;
+  /* The stage-4 pair pulse's seat (Matt, 2027-01-01): the
+   * unit index whose letter + key are mid-pulse from the
+   * guide's tap. The guide sets it in the tap's own frame,
+   * BEFORE the renders below run, so the freshly rendered
+   * slot and key are born wearing the pulse — the reaction
+   * is the tap itself, never a beat after it. The next
+   * issue/finish/begin clears it. -1 = no pulse standing. */
+  var pairPulsePos = -1;
   function ensureGuide() {
     if (guide || !window.ReadingGuide) return;
     guide = window.ReadingGuide.create({
       $: function (id) { return S.$(id); }, cur: function () { return S.cur(); },
       displayCase: function (g) { return S.displayCase(g); },
       renderSlots: renderDecodeSlots, rebuildBoard: function () { buildDecodeKeyboard(); S.syncMods(); },
+      pulsePair: function (pos) { pairPulsePos = pos; },
+      clearPairPulse: function () { pairPulsePos = -1; },
       speakInstruction: function (l, v, d) { S.speakInstruction(l, v, d); }, speakGuidedTap: function (s, t, p, d) { S.speakGuidedTap(s, t, p, d); }, speakReplay: function (l, s, v, d) { S.speakReplay(l, s, v, d); }, complete: function () { completeStage4(); },
       renderSeats: function () { if (S.renderSeats) S.renderSeats(); }
+    });
+  }
+
+  /* The spelling-path trace (reading-trace.js, split at
+   * the size cap in the guide's shape): this module owns
+   * the encounter; the factory owns the draw. */
+  var trace = null;
+  function ensureTrace() {
+    if (trace || !window.ReadingTrace) return;
+    trace = window.ReadingTrace.create({
+      $: function (id) { return S.$(id); },
+      cur: function () { return S.cur(); },
+      takeSkipTrace: function () { return S.takeSkipTrace(); },
+      revealChoices: function () { revealDecodeChoices(); }
     });
   }
 
@@ -47,6 +71,7 @@
     S = shared;
     ensureSubmitter();
     ensureGuide();
+    ensureTrace();
     if (!listenerBound) {
       listenerBound = true;
       /* A keyboard tap while the trace is still drawing
@@ -55,7 +80,7 @@
       S.$('keyboard').addEventListener('pointerdown', function () {
         if (!S || S.mode !== 'decoding' || !S.cur() || !S.cur().decoding) return;
         if (S.cur().stage === 4 || S.cur().done) return;
-        if (S.$('decode-zone').hidden) { traceToken++; finishTraceNow(); revealDecodeChoices(); }
+        if (S.$('decode-zone').hidden) { if (trace) { trace.bump(); trace.finishNow(); } revealDecodeChoices(); }
       });
     }
     startDecodeEncounter(entry);
@@ -72,7 +97,7 @@
  *   grey — grey reads as disabled — since they are tapped
  *   to hear), the
  *   stage's letter is lit in the word, and a glowing dot
- *   draws the spelling path across the keys (see drawTrace);
+ *   draws the spelling path across the keys (reading-trace.js);
  *   the arrows stay up for the whole encounter. Tapping any
  *   key plays that letter's SOUND — free exploration, never
  *   an answer, never counted, never locked.
@@ -85,8 +110,6 @@
  *   only the whole word breaks the tie.
  * Stages ("the light grows"): 1 first, 2 last, 3 middle,
  * 4 the whole word blended, 5 naked. */
-var traceToken = 0;
-
 function startDecodeEncounter(entry) {
   var word = S.W.wordById(entry.id);
   S.setCur(window.ReadingSession.encounterState(entry.id, entry.stage, word, {
@@ -113,7 +136,7 @@ function startDecodeEncounter(entry) {
   if (S.cur().stage === 4) {
     S.$('decode-zone').hidden = true;
   }
-  drawTrace();
+  if (trace) trace.draw();
   /* The guide's first instruction lands with the encounter. */
   if (guide) guide.deal();
 }
@@ -133,7 +156,13 @@ function renderDecodeSlots() {
     var isLit = i === lit &&
       !(S.cur().stage === 4 && S.cur().seq >= S.cur().word.units.length);
     var slot = S.el('span',
-      (isLit ? 'wq-lit' : '') + (done ? ' wq-done' : ''));
+      (isLit ? 'wq-lit' : '') + (done ? ' wq-done' : '') +
+      /* Stage 4's pair treatment (Matt, 2027-01-01): the lit
+       * letter wears the pair ring its key wears, so the two
+       * read as one live pair; a just-tapped letter wears
+       * the pulse in the tap's own frame. */
+      (isLit && S.cur().stage === 4 ? ' wq-pair' : '') +
+      (S.cur().stage === 4 && i === pairPulsePos ? ' wq-pair-pulse' : ''));
     /* The lit letter rides in the glyph span: the module centres its ink horizontally in the highlight and pins it to the word's shared baseline (reading-glyph-centre.js). */
     if (isLit && window.ReadingGlyphCentre) window.ReadingGlyphCentre.wrap(slot, u.g);
     else slot.textContent = u.g;
@@ -150,6 +179,15 @@ function renderDecodeSlots() {
  * keeps them the prompt, never a choice; no key wears a
  * filled "current" treatment either — the pointing is
  * carried by the trace and the lit letter in the word.
+ * ONE exception, stage 4 only (Matt, 2027-01-01): on the
+ * guide's steps the current letter's key wears the pair
+ * ring (wq-key-pair, an outline-and-glow treatment, never
+ * a fill — the face stays the live white), because the
+ * guided lesson IS the key↔letter association and a
+ * fast-tapping child needs the pair to read as one thing.
+ * Stages 1–3 keep the rule above: their taps are free
+ * exploration (any key sounds), so a "current" key would
+ * contradict the stage's own model.
  * Shift/Caps keep their real places, free
  * to press; case play changes only the labels, never a sound;
  * the ✓ keeps its Enter seat, hidden until a preview arms it. */
@@ -158,6 +196,24 @@ function buildDecodeKeyboard() {
   ['caps-btn', 'shift-btn', 'wq-submit'].forEach(function (id) { kb.appendChild(S.$(id)); });
   kb.querySelectorAll('.wq-krow').forEach(function (r) { r.remove(); });
   var wordLetters = S.cur().word.units.map(function (u) { return u.g; });
+  /* Stage 4's live pair (Matt, 2027-01-01): the guide's
+   * current letter's key wears the pair ring, agreeing
+   * with the lit letter in the word (decodeTargetPos is
+   * the guide's letter at this stage) — the same match
+   * the tap path itself uses, so the pair can never point
+   * at a key a tap would not claim. The pulsed key is the
+   * just-tapped unit's, in the tap's own frame. Other
+   * stages mark nothing: their pointing stays the trace
+   * and the lit letter alone (the audit in the header). */
+  var pairLetter = null, pulseLetter = null;
+  if (S.cur().stage === 4 && !S.cur().done) {
+    if (S.cur().seq < S.cur().word.units.length) {
+      pairLetter = S.cur().word.units[decodeTargetPos()].g;
+    }
+    if (pairPulsePos >= 0 && S.cur().word.units[pairPulsePos]) {
+      pulseLetter = S.cur().word.units[pairPulsePos].g;
+    }
+  }
   S.W.ROWS.forEach(function (rowStr, r) {
     var rowEl = S.el('div', 'wq-krow');
     rowEl.dataset.row = rowStr;
@@ -166,6 +222,8 @@ function buildDecodeKeyboard() {
     rowStr.split('').forEach(function (g, col) {
       var cls = 'wq-key-small';
       if (wordLetters.indexOf(g) >= 0) cls += ' wq-key-word';
+      if (g === pairLetter) cls += ' wq-key-pair';
+      if (g === pulseLetter) cls += ' wq-pair-pulse';
       var b = S.el('button', cls);
       b.type = 'button';
       // The letter rides in its own span so the trace can
@@ -222,188 +280,6 @@ function onDecodeKey(letter) {
   }
 }
 
-/* The arrow trace: a glowing dot draws little hop arrows across
- * the keyboard in spelling order (c→a→t), hand-drawn in the
- * inverse arrows' spirit — but as a SEMI-TRANSPARENT overlay,
- * so every key stays visible through it. Once drawn, the arrows
- * STAY for the rest of the encounter — through the answer and
- * the completion moment; the next encounter's draw replaces them.
- * Every hop carries its OWN arrowhead (Matt, 2026-12-29): a
- * single arrowhead at the very end left each hop's direction to
- * guesswork wherever the path doubles back on itself (c→a runs
- * left, a→t runs right again), so each hop is its own path
- * element and its arrowhead lands the moment that hop's draw
- * completes. The hops draw with staggered starts — the next hop
- * begins half a hop after the previous one started: sequential
- * enough that the order reads at a glance, never a dead wait.
- * Geometry never covers a letter (Matt, 2026-12-28): each key's
- * glyph is measured in its own span, and every hop runs from
- * the EDGE of one glyph's box to the EDGE of the next — the pen
- * lifts across each letter's ink (a moveto, not a stroke). The
- * dot is only the drawing cursor: it rides the head of the hop
- * currently drawing and is removed the moment the draw finishes,
- * so nothing sits on the last letter hiding it or its
- * arrowhead — each arrowhead ends a few px short of its glyph.
- * Geometry is measured from the real keys (never a guessed
- * grid); where measurement is impossible the trace is skipped
- * and the choices simply appear. The choices wait for the
- * trace; a keyboard tap finishes the draw early (the arrows
- * themselves remain). */
-var traceArt = null; // { paths, dot, raf, done } of the live trace
-
-/* The trace's pure geometry — the glyphs' edge anchors, the
- * bowed hop paths over them, the point at a drawn length —
- * lives in reading-trace-geometry.js (split at the size cap,
- * 2026-12-31, the reading-glyph-centre.js shape); the draw
- * below consumes it under the same local names. */
-var traceAnchors = window.ReadingTraceGeometry.traceAnchors;
-var tracePath = window.ReadingTraceGeometry.tracePath;
-var tracePointAt = window.ReadingTraceGeometry.tracePointAt;
-
-function drawTrace() {
-  var token = ++traceToken;
-  clearTrace();
-  if (S.takeSkipTrace()) { revealDecodeChoices(); return; }
-  var kb = S.$('keyboard');
-  var zone = S.$('trio-zone');
-  function measured() {
-    var kr = kb.getBoundingClientRect();
-    if (!kr.width || !kr.height) return null;
-    var pts = [];
-    for (var i = 0; i < S.cur().word.units.length; i++) {
-      var key = kb.querySelector('[data-letter="' + S.cur().word.units[i].g + '"]');
-      if (!key) return null;
-      var r = key.getBoundingClientRect();
-      var ink = key.querySelector('.wq-key-glyph');
-      var gr = ink ? ink.getBoundingClientRect() : r;
-      if (!gr.width && !gr.height) gr = r;
-      pts.push({ x: r.left - kr.left + r.width / 2,
-        y: r.top - kr.top + r.height / 2,
-        l: gr.left - kr.left, t: gr.top - kr.top,
-        r: gr.right - kr.left, b: gr.bottom - kr.top });
-    }
-    return { w: kr.width, h: kr.height, pts: pts };
-  }
-  function go() {
-    if (token !== traceToken || !S.cur() || !S.cur().decoding) return;
-    var m = measured();
-    if (!m || m.pts.length < 2) { revealDecodeChoices(); return; }
-    var NS = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'wq-trace');
-    svg.setAttribute('viewBox', '0 0 ' + m.w + ' ' + m.h);
-    svg.setAttribute('aria-hidden', 'true');
-    svg.id = 'trace-svg';
-    // Edge anchors for every glyph, then the hops over them:
-    // a bowed stroke from one glyph's edge to the next, with
-    // a pen lift across each letter — ink is never stroked.
-    // One path element PER HOP: each hop's own path carries
-    // its ArrowRender head in the same stroke (see
-    // tracePath), drawing in as that hop's dash completes.
-    var anchors = traceAnchors(m.pts);
-    var tp = tracePath(anchors.exits, anchors.entries);
-    var hopEls = tp.hops.map(function (h) {
-      var p = document.createElementNS(NS, 'path');
-      p.setAttribute('d', h.d);
-      p.setAttribute('class', 'wq-trace-path');
-      p.style.strokeDasharray = String(h.len + h.headLen);
-      p.style.strokeDashoffset = String(h.len + h.headLen);
-      svg.appendChild(p);
-      return p;
-    });
-    var dot = document.createElementNS(NS, 'circle');
-    dot.setAttribute('r', '5');
-    dot.setAttribute('class', 'wq-trace-dot');
-    dot.setAttribute('cx', anchors.exits[0].x);
-    dot.setAttribute('cy', anchors.exits[0].y);
-    svg.appendChild(dot);
-    zone.appendChild(svg);
-    var art = { paths: hopEls, dot: dot, raf: 0, done: false };
-    traceArt = art;
-    var HOP_MS = 420; // ms per hop, at production durations
-    /* Staggered starts (Matt, 2026-12-29): hop i+1 begins
-     * STAGGER_MS after hop i began — half a hop in, so the
-     * order reads unmistakably without a sequential wait. */
-    var STAGGER_MS = 210;
-    var drawMs = HOP_MS + (tp.hops.length - 1) * STAGGER_MS;
-    var t0 = null;
-    function frame(ts) {
-      if (traceArt !== art || art.done) return;
-      if (t0 == null) t0 = ts;
-      var t = ts - t0;
-      var dotPt = null;
-      tp.hops.forEach(function (h, hi) {
-        var f = Math.min(1, Math.max(0,
-          (t - hi * STAGGER_MS) / HOP_MS));
-        var e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
-        hopEls[hi].style.strokeDashoffset =
-          String((h.len + h.headLen) * (1 - e));
-        /* The dot leads the earliest hop still drawing,
-         * riding the shaft's own length (the head's share
-         * of the dash draws in at the tip, past the dot's
-         * ride — the dot parks on the tip for that beat). */
-        if (dotPt == null && f < 1) {
-          dotPt = tracePointAt(h, Math.min(h.len, (h.len + h.headLen) * e));
-        }
-      });
-      if (art.dot && dotPt) {
-        art.dot.setAttribute('cx', dotPt.x);
-        art.dot.setAttribute('cy', dotPt.y);
-      }
-      if (t < drawMs) art.raf = requestAnimationFrame(frame);
-    }
-    art.raf = requestAnimationFrame(frame);
-    schedule(svg, drawMs, token, art);
-  }
-  function schedule(svg, drawMs, token, art) {
-    setTimeout(function () {
-      if (token !== traceToken) return;
-      revealDecodeChoices();
-      svg.classList.add('wq-trace-hold');
-      if (traceArt === art) dropTraceDot();
-    }, drawMs + 60);
-  }
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go);
-  else go();
-}
-
-/* The dot was only the drawing cursor: it comes off once
- * the stroke is fully drawn — nothing parked on a letter. */
-function dropTraceDot() {
-  if (traceArt && traceArt.dot) {
-    traceArt.dot.remove();
-    traceArt.dot = null;
-  }
-}
-
-function clearTrace() {
-  if (traceArt && traceArt.raf &&
-      typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(traceArt.raf);
-  }
-  traceArt = null;
-  var old = S.$('trace-svg');
-  if (old) old.remove();
-}
-
-/* Snap a still-drawing trace to its finished state — every
- * hop fully drawn, each with its arrowhead, the cursor dot
- * off — without removing the arrows: they stay up for the
- * rest of the encounter (the keyboard tap that hurries the
- * draw and the completion moment both use it). */
-function finishTraceNow() {
-  if (!traceArt) return;
-  traceArt.done = true;
-  if (traceArt.raf && typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(traceArt.raf);
-  }
-  traceArt.paths.forEach(function (p) {
-    p.style.strokeDashoffset = '0';
-  });
-  dropTraceDot();
-  var svg = S.$('trace-svg');
-  if (svg) svg.classList.add('wq-trace-hold');
-}
 
 function revealDecodeChoices() {
   if (!S.cur() || !S.cur().decoding || S.cur().stage === 4 || S.cur().done) return;
@@ -578,7 +454,7 @@ function finishDecode() {
   if (S.cur().done) return;
   S.cur().done = true;
   if (guide) guide.finish(); // the guide retires with the completion
-  finishTraceNow(); // the arrows stay up through the party
+  if (trace) trace.finishNow(); // the arrows stay up through the party
   S.$('pic-zone').hidden = false;
   markCorrectPick(); // the submit is obvious in its own frame
   // The reward sequence is data, spoken by playCorrectFor.
@@ -590,8 +466,9 @@ function finishDecode() {
   }, pulseAnchorOnStep);
 }
 
-  window.ReadingDecode = { start: start, drawTrace: drawTrace,
-    clearTrace: clearTrace,
+  window.ReadingDecode = { start: start,
+    drawTrace: function () { if (trace) trace.draw(); },
+    clearTrace: function () { if (trace) trace.clear(); },
     replayGuide: function (done) {
       if (guide) guide.replay(done); else if (done) done();
     },

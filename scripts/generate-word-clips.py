@@ -76,9 +76,9 @@ to the correct answer alone:
     staged winning takes; a lost slice is re-derived from
     its source take by the same documented cut, and gated.
   * rival: NO praise. The answer is a teaching line —
-    "Almost! Letter K says ka too." (encoding: the rival
+    "Almost! Letter K can go ka too." (encoding: the rival
     letter and the sound it shares) or "Almost! Kite — K
-    says ka too." (decoding: the rival word's own form) —
+    can go ka too." (decoding: the rival word's own form) —
     then the rival's chant, unchanged. The line validates
     the child's ear (the rival really does make that
     sound) while "Almost!" marks the outcome first.
@@ -192,7 +192,7 @@ EXTRA_WORDS = [
 #     only the relation itself is a phrase clip. rel-swap's
 #     line reads "<landed> swaps the digits of <target>".
 # Two heard-spelling notes, both measured, not assumed:
-#   * after "Letter C says", Whisper spells the /ka/ sound
+#   * after "Letter C can go", Whisper spells the /ka/ sound
 #     "cah" in every take (6 of 6, both voices, three
 #     speeds) — the same sound the K line is heard as "ka"
 #     for. almost-c-ka's gate therefore expects "cah": it
@@ -209,11 +209,11 @@ PHRASES = [
     ("praise-great", ["great", "job", "you", "re", "right"]),
     ("praise-good", ["good", "job"]),
     ("praise-right", ["you", "re", "right"]),
-    ("almost-k-ka", ["almost", "letter", "k", "says", "ka", "too"]),
-    ("almost-c-ka", ["almost", "letter", "c", "says", "cah", "too"]),
-    ("almost-c-ss", ["almost", "letter", "c", "says", "sss", "too"]),
-    ("almost-kite", ["almost", "kite", "k", "says", "ka", "too"]),
-    ("almost-city", ["almost", "city", "c", "says", "sss", "too"]),
+    ("almost-k-ka", ["almost", "letter", "k", "can", "go", "ka", "too"]),
+    ("almost-c-ka", ["almost", "letter", "c", "can", "go", "cah", "too"]),
+    ("almost-c-ss", ["almost", "letter", "c", "can", "go", "sss", "too"]),
+    ("almost-kite", ["almost", "kite", "k", "can", "go", "ka", "too"]),
+    ("almost-city", ["almost", "city", "c", "can", "go", "sss", "too"]),
     ("almost", ["almost"]),
     ("rel-one-more", ["is", "one", "more", "than"]),
     ("rel-one-less", ["is", "one", "less", "than"]),
@@ -235,6 +235,25 @@ PHRASES = [
 PHRASES += [("tap", ["tap"])] + [
     ("tap-letter-" + c, ["tap", "letter", c])
     for c in "abcdefghijklmnopqrstuvwxyz"]
+
+# Documented spelling variants of a phrase's gate tokens:
+# pid -> further token lists check_phrase accepts, each one
+# measured, never assumed (the phrase gate's counterpart of
+# the letter gate's HOMOPHONES table).
+#   almost-city: the letter name C is spelled "sea" by
+#     Whisper in EVERY "can go" take — 11+ takes, both
+#     voices, speeds 92-108, period/comma/dash shapes and
+#     even a "Cee" feed (2027-01-01, the can-go
+#     regeneration). "Sea" is the name's homophone: the
+#     take was synthesized from the exact line, the sound
+#     in the letter-name slot is the name itself, and no
+#     listener can hear a difference. Under the old "says"
+#     wording Whisper wrote "C"; the sentence-like "can
+#     go" context is what tips its spelling to the word.
+PHRASE_VARIANTS = {
+    "almost-city": [["almost", "city", "sea", "can", "go",
+                     "sss", "too"]],
+}
 
 # Phrases that are CUTS of another phrase's vouched take,
 # never synthesized: pid -> (source pid, which end). The
@@ -474,7 +493,7 @@ def check_whole(word, transcript):
             "transcript %r != word %r" % (transcript, word))
 
 
-def check_phrase(words, transcript):
+def check_phrase(words, transcript, alt=()):
     toks = norm_tokens(transcript)
     # A bare hiss is spelled as an s-run of unstable length;
     # squeeze any all-s token to the canonical "sss" (see
@@ -484,6 +503,10 @@ def check_phrase(words, transcript):
             for t in toks]
     if toks == words:
         return True, "transcript %r is the phrase" % (transcript,)
+    for variant in alt:
+        if toks == variant:
+            return (True, "transcript %r is the phrase under a "
+                    "documented spelling variant" % (transcript,))
     return (False, "transcript %r != phrase %r"
             % (transcript, " ".join(words)))
 
@@ -504,30 +527,39 @@ def phrase_attempts(pid):
                 ("Great job! You're right!", 100),
                 ("Great job. You're right.", 108)]
     if pid == "almost-k-ka":
-        return [("Almost! Letter K says ka too.", 100),
-                ("Almost! Letter K says ka too!", 108),
-                ("Almost! Letter K says ka, too.", 95)]
+        # The fourth rung is the can-go regeneration's
+        # measured fix (2027-01-01): at 100-108 the girl's
+        # /ka/ after "can go" is spelled "cah" by Whisper
+        # (2 of 2); at 92 the same text is heard "ka".
+        return [("Almost! Letter K can go ka too.", 100),
+                ("Almost! Letter K can go ka too!", 108),
+                ("Almost! Letter K can go ka, too.", 95),
+                ("Almost! Letter K can go ka too.", 92)]
     if pid == "almost-c-ka":
-        return [("Almost! Letter C says ka too.", 100),
-                ("Almost! Letter C says ka too!", 108),
-                ("Almost! Letter C says ka, too.", 95)]
+        return [("Almost! Letter C can go ka too.", 100),
+                ("Almost! Letter C can go ka too!", 108),
+                ("Almost! Letter C can go ka, too.", 95)]
     if pid == "almost-c-ss":
-        return [("Almost! Letter C says sss too.", 100),
-                ("Almost! Letter C says ss too.", 100),
-                ("Almost! Letter C says sss too!", 108)]
+        return [("Almost! Letter C can go sss too.", 100),
+                ("Almost! Letter C can go ss too.", 100),
+                ("Almost! Letter C can go sss too!", 108)]
     if pid == "almost-kite":
-        return [("Almost! Kite — K says ka too.", 100),
-                ("Almost! Kite. K says ka too.", 100),
-                ("Almost! Kite — K says ka too!", 108)]
+        # Fourth rung likewise: the boy's /ka/ after "can
+        # go" is spelled "kah" at 100-108 (2 of 2); the
+        # period text at 92 is heard "ka" (2027-01-01).
+        return [("Almost! Kite — K can go ka too.", 100),
+                ("Almost! Kite. K can go ka too.", 100),
+                ("Almost! Kite — K can go ka too!", 108),
+                ("Almost! Kite. K can go ka too.", 92)]
     if pid == "almost-city":
         # The period variant (a2) is the girl's passing rung
         # and the comma variant (a3) the boy's: after "City"
         # the bare hiss is the hardest render in the set —
         # Whisper lexicalizes it as a letter ("C-2"/"S-2")
         # on the plain dash rung in both voices.
-        return [("Almost! City — C says sss too.", 100),
-                ("Almost! City. C says sss too.", 100),
-                ("Almost! City — C says sss, too!", 108)]
+        return [("Almost! City — C can go sss too.", 100),
+                ("Almost! City. C can go sss too.", 100),
+                ("Almost! City — C can go sss, too!", 108)]
     if pid == "tap":
         return [("Tap.", 100), ("Tap!", 100), ("Tap.", 108)]
     if pid.startswith("tap-letter-"):
@@ -711,7 +743,8 @@ def main():
                         continue
                     dur = process(raw, dest)
                 transcript = transcribe(dest)
-                ok, why = check_phrase(words, transcript)
+                ok, why = check_phrase(words, transcript,
+                                       PHRASE_VARIANTS.get(pid, ()))
                 lo, hi = PHRASE_WINDOWS.get(pid, (0.4, 3.0))
                 if not (lo <= dur <= hi):
                     ok, why = False, "implausible duration %.2fs" % dur

@@ -1498,10 +1498,14 @@ function create(options){
         if (current === handle) current = null;
       }
       /* Silent abort of a not-yet-started attempt: nothing
-       * sounds, the exercise slot stays unclaimed, and a later
-       * eligible move can still use it. */
+       * sounds, the slot stays unclaimed. A STARTED attempt
+       * is never aborted (see tryStart's guard). */
       function abort() {
         if (settled) { release(); return; }
+        if (handle.started) {
+          settled = true; clearDefer(); resolveAttempt(true);
+          return;
+        }
         settled = true;
         clearDefer();
         release();
@@ -1598,7 +1602,13 @@ function create(options){
         } catch (e) {}
       }
       function tryStart() {
-        if (settled) return;
+        /* A started attempt stands down the defer machinery:
+         * a re-entry (poll / kicked resume) would find the
+         * attempt's OWN source in the wait below and hold the
+         * sounding song "waiting" until the deadline aborted
+         * it live — the doubled-song orphan (the full account
+         * is song-single-instance.test.cjs's header). */
+        if (settled || handle.started) return;
         if (conditionsBroken()) { abort(); return; }
         if (state.audioCtx && state.audioCtx.state === 'running') sawRunning = true;
         if (!state.audioCtx || state.audioCtx.state !== 'running') {

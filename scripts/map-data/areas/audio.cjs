@@ -48,6 +48,7 @@ const AREA = {
       'sound-state.test.cjs', 'sound-state-pages.test.cjs',
       'sound-state-repro.test.cjs',
       'sound-state-recovery.test.cjs',
+      'song-single-instance.test.cjs',
       'sound-reliability-twins.test.cjs',
     ],
   };
@@ -58,6 +59,7 @@ const TOP_LEVEL_ALLOWED = [
 { file: 'audio-load-retry.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Quest transport\'s wedged-load recovery)' },
 { file: 'sing-control.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the shared component and the Word / Shapes subject pages)' },
 { file: 'sing-control-count.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the Count subject page — the visit seat, the mute cycle, the failed visit — split from sing-control.test.cjs at the size cap)' },
+{ file: 'song-single-instance.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the single-instance pins for the shared jingle machinery — the doubled arrival song: a started attempt is never orphaned by its own defer bookkeeping, forced in every ordering at the transport and on all three Solve arrival pages)' },
 { file: 'sing-control-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the Sing control pins for the arithmetic pages, the Power of Ten lesson and the inverse pair)' },
 { file: 'sing-one-sing-math.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the One Sing pins for the arithmetic pages — the closing-song Stop treatment and the celebration seat removal — split from sing-control-math.test.cjs at the size cap)' },
 { file: 'sing-replay-identity.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the party Sing replay-identity pins for the Solve subject pages — a replay re-stages the standing composition and motif, restored with the celebration seat by the 2027-01-01 15:05 ruling)' },
