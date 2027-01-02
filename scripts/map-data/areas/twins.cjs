@@ -49,7 +49,7 @@ const AREA = {
       'quest-completion.test.cjs', 'quest-review.test.cjs',
       'twin-parity.test.cjs', 'stylesheet-parity.test.cjs',
       'environment.test.cjs', 'release-check.test.cjs',
-      'startup-resilience.test.cjs',
+      'startup-resilience.test.cjs', 'waiting-room.test.cjs',
       'keypad-answer-speaker.test.cjs',
       'keypad-digit-speech.test.cjs', 'keypad-modal.test.cjs',
       'tap-speech-dedupe.test.cjs',
@@ -64,6 +64,7 @@ const AREA = {
 // allowed list is assembled from every area file + shared.cjs).
 const TOP_LEVEL_ALLOWED = [
 { file: 'quest-range.test.cjs', reason: 'quest silo suite (the range contract, exhaustively — every range x both operations: the legal enumeration, draws, Power specs and the inverse pool): root until the dedicated quest silo move, with every other quest suite' },
+{ file: 'waiting-room.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the counting waiting room inside the shared startup guard — the complements-to-ten trade on the slow surface of all six guarded pages: the numerals==sizes invariant sampled across the trade, stepwise-by-one in both directions, theme-symbol selection from the body dataset, failed-mode absence, ready mid-cycle and the Keep-waiting restart)' },
 { file: 'theme-leak-guard.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the theme-leak guard: the parent configuration\u2019s world reaches first paint, Count Solve\u2019s objects and labels, the shared Back artwork and the game-list card)' },
 { file: 'keypad-digit-speech.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the arithmetic keypad\u2019s digit speech: every digit tap speaks its own name through the canonical door, repeats and capped taps included, Delete silent, Enter unchanged)' },
 { file: 'choice-width.test.cjs', reason: 'quest silo suite: root with every other quest suite, co-located with its subject (the choice rows at phone width, cross-subject: Count decoding\u2019s tenframe cards and Word decoding\u2019s picture chips fit the page column by construction — the fit arithmetic over the sheets\u2019 declared measures, the tenframe scaling as one unit, and the Count chip\u2019s choice-key boundary)' },

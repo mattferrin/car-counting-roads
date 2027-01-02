@@ -22,6 +22,7 @@ const AREA = {
       // environment/startup-resilience verify seasonal state on the
       // pages the seasonal engine decorates.
       'environment.test.cjs', 'startup-resilience.test.cjs',
+      'waiting-room.test.cjs',
       'pressable-contract.test.cjs', 'counting-lane-occlusion.test.cjs',
     ],
     gates: ['seasonal'],
