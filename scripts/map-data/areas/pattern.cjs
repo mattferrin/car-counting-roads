@@ -19,6 +19,16 @@
  * subject areas, cross-claimed by load, as Step 3 filed them;
  * pattern-victories.js keeps its power cross-claim (the Power
  * lesson's pattern visit), exactly as before.
+ *
+ * quest-solve-routes.js is cross-claimed here (2027-01-02):
+ * the shared Solve routes factory stands the action line's
+ * move Undo in the pattern step's own Undo face (the
+ * pattern-play-undo class), and pattern-victories counts
+ * that face document-wide — a routes change that leaves a
+ * second such button standing fails there, not in the twins
+ * suites (PR #500's verify named exactly that gap: the
+ * branch's subset never ran this area). A solve-routes
+ * change therefore selects the pattern suites too.
  */
 
 const AREA = {
@@ -27,6 +37,7 @@ const AREA = {
       'pattern-victories.js', 'pattern-units.js',
       'pattern-state.js', 'pattern-play.js',
       'solve-pattern-host.js', 'quest-pattern-entry.js',
+      'quest-solve-routes.js',
     ],
     suites: [
       'adaptive-patterns.test.cjs', 'pattern-victories.test.cjs',
