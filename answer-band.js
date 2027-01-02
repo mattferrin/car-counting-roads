@@ -149,9 +149,11 @@
 
   /* The picture scatter: the answered word's own picture,
    * scattered around the line — the Word twin of the shape
-   * scatter above (Matt, 2027-01-01: after the answer on
-   * the stage-4 page, cats at various angles in a subdued
-   * colour across the question box's foot). The slots are
+   * scatter above (Matt, 2027-01-01 on the stage-4 page,
+   * extended to every decoding completion the next day:
+   * after the answer, the correct picture's scatter at
+   * various angles in a subdued colour across the
+   * question box's foot). The slots are
    * pic-sized (bigger than the shape glyphs — a picture
    * must read at a glance) and each carries its own turn,
    * riding on the svg itself: the settle animation owns

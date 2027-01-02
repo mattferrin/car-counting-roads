@@ -285,6 +285,18 @@ const { boot, start } =
   chips.find((b) => b.dataset.word === 'cat').click();
   doc.getElementById('wq-submit').click();
   eq(doc.getElementById('celebrate-banner').hidden, false, 'decode: the target submit completes, in place');
+  /* The decoding picture scatter, extended past the
+   * stage-4 page (Matt, 2027-01-02 — the DOG ruling):
+   * every decoding completion whose correct picture
+   * stands as the answer carries the scatter at the
+   * card's foot, this stage-1 completion included. */
+  const scatter = doc.querySelector('#wq-band .wq-pic-scatter');
+  ok(scatter, 'decode scatter: the completed decoding word’s picture scatters across the band');
+  const stations = scatter ? [...scatter.querySelectorAll('.ab-shape')] : [];
+  eq(stations.length, 10, 'decode scatter: ten stations settle across the band');
+  ok(stations.every((c) => c.querySelector('use') &&
+      c.querySelector('use').getAttribute('href') === '#pic-cat'),
+    'decode scatter: every station carries the answered word’s own picture');
   eq(doc.getElementById('wq-submit').hidden, true,
     'decode: the ✓ is gone once the encounter completes — its presence was the armed state alone');
   eq(doc.getElementById('wq-submit').disabled, false,
